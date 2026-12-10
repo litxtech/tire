@@ -1,0 +1,15 @@
+# wrangler dev için yerel secret şablonu. Kopyala: .dev.vars
+LIVEKIT_URL=wss://proje.livekit.cloud
+LIVEKIT_API_KEY=degistir-beni
+LIVEKIT_API_SECRET=degistir-beni
+
+# Yönetim yapay zekâsı. Üretimde: wrangler secret put AI_API_KEY
+# Panelden anahtar girilecekse: wrangler secret put AI_ENCRYPTION_KEY (en az 24 karakter)
+AI_BASE_URL=https://api.deepseek.com/v1
+AI_MODEL=deepseek-chat
+AI_API_KEY=degistir-beni
+AI_ENCRYPTION_KEY=degistir-beni-en-az-24-karakter
+
+# Sunucu tarafı ters geocoding (sohbet/profil konum etiketi).
+# İstemciye ASLA konmaz; üretimde: wrangler secret put MAPBOX_SECRET_TOKEN
+MAPBOX_SECRET_TOKEN=degistir-beni

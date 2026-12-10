@@ -1,0 +1,51 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter, type Href } from 'expo-router';
+import type { ReactNode } from 'react';
+import { Pressable, View } from 'react-native';
+import { colors, spacing } from '@/constants/theme';
+import { useI18n } from '@/i18n';
+import { AppText } from './AppText';
+
+interface BackHeaderProps {
+  title: string;
+  right?: ReactNode;
+  fallbackHref?: Href;
+}
+
+export function BackHeader({ title, right, fallbackHref = '/(tabs)/profile' }: BackHeaderProps) {
+  const router = useRouter();
+  const { t, isRTL } = useI18n();
+
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.md,
+        paddingTop: spacing.md,
+        paddingBottom: spacing.lg,
+      }}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('common.back')}
+        hitSlop={10}
+        onPress={() => (router.canGoBack() ? router.back() : router.replace(fallbackHref))}
+        style={{
+          width: 36,
+          height: 36,
+          borderRadius: 18,
+          backgroundColor: colors.surface,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Ionicons name={isRTL ? 'chevron-forward' : 'chevron-back'} size={20} color={colors.text} />
+      </Pressable>
+      <AppText variant="title" style={{ flex: 1 }} numberOfLines={1}>
+        {title}
+      </AppText>
+      {right}
+    </View>
+  );
+}

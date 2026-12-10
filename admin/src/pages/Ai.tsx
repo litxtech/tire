@@ -1,0 +1,843 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from '../auth/AuthProvider';
+import {
+  Badge,
+  Card,
+  Empty,
+  ErrorBox,
+  Field,
+  InfoBanner,
+  Loading,
+  Modal,
+  PageHeader,
+  Tabs,
+} from '../components/ui';
+import { useAsync } from '../lib/hooks';
+import { formatDateTime, formatNumber } from '../lib/format';
+import { friendlyError, rpc } from '../lib/rpc';
+import {
+  AI_ACTION_RPCS,
+  aiErrorMessage,
+  chatWithAi,
+  fetchAiStatus,
+  loadTranslationDraft,
+  saveAiConfig,
+  saveTranslationDraft,
+  testAiConnection,
+  translateWithAi,
+  type AiAction,
+  type AiChatMessage,
+  type AiStatus,
+} from '../lib/ai';
+import localeBundle from '../generated/locales.json';
+
+interface LanguageMeta {
+  code: string;
+  nativeName: string;
+  englishName: string;
+  locale: string;
+  rtl: boolean;
+  label: string;
+  tone: string;
+}
+
+interface LocaleBundle {
+  generated_at: string;
+  english: Record<string, string>;
+  languages: LanguageMeta[];
+  locales: Record<string, Record<string, string>>;
+}
+
+const bundle = localeBundle as LocaleBundle;
+const TARGET_LANGUAGES = bundle.languages.filter((language) => language.code !== 'en');
+const EN_KEYS = Object.keys(bundle.english);
+
+type TabId = 'assistant' | 'translation' | 'connection';
+
+const QUICK_PROMPTS = [
+  'Günlük durum özeti çıkar',
+  'Bekleyen KYC, çekim ve şikayetleri özetle',
+  'Son yönetici işlemlerinde risk var mı?',
+  'Bugünkü finans görünümünü yorumla',
+];
+
+export function Ai() {
+  const { hasPermission } = useAuth();
+  const [tab, setTab] = useState<TabId>('assistant');
+
+  return (
+    <>
+      <PageHeader
+        title="Yapay Zekâ"
+        subtitle="Canlı yönetim asistanı ve çeviri stüdyosu. Bağlantı bilgileri yalnızca sunucuda saklanır."
+      />
+
+      <Tabs
+        tabs={[
+          { id: 'assistant', label: 'Asistan' },
+          { id: 'translation', label: 'Çeviri' },
+          { id: 'connection', label: 'Bağlantı' },
+        ]}
+        active={tab}
+        onChange={setTab}
+      />
+
+      {tab === 'assistant' && (
+        <AssistantTab canUse={hasPermission('dashboard.view')} />
+      )}
+      {tab === 'translation' && (
+        <TranslationTab canManage={hasPermission('localization.manage')} />
+      )}
+      {tab === 'connection' && <ConnectionTab />}
+    </>
+  );
+}
+
+/* ------------------------------- Asistan ------------------------------- */
+
+function AssistantTab({ canUse }: { canUse: boolean }) {
+  const [messages, setMessages] = useState<AiChatMessage[]>([]);
+  const [actions, setActions] = useState<AiAction[]>([]);
+  const [input, setInput] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [pending, setPending] = useState<AiAction | null>(null);
+  const [reason, setReason] = useState('');
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [executing, setExecuting] = useState(false);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages, busy, actions]);
+
+  async function send(text: string) {
+    const content = text.trim();
+    if (!content || busy || !canUse) return;
+    const next: AiChatMessage[] = [...messages, { role: 'user', content }];
+    setMessages(next);
+    setInput('');
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    setActions([]);
+    try {
+      const reply = await chatWithAi(next);
+      setMessages([...next, { role: 'assistant', content: reply.reply }]);
+      setActions(reply.actions ?? []);
+    } catch (caught) {
+      setError(aiErrorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function startAction(action: AiAction) {
+    if (!AI_ACTION_RPCS.has(action.rpc)) {
+      setError('Bu işlem güvenli işlem listesinde değil.');
+      return;
+    }
+    setModalError(null);
+    setReason(action.reason || '');
+    setPending(action);
+  }
+
+  async function applyAction() {
+    if (!pending) return;
+    if (reason.trim().length < 3) {
+      setModalError('Gerekçe en az 3 karakter olmalıdır.');
+      return;
+    }
+    setExecuting(true);
+    setModalError(null);
+    try {
+      await rpc(pending.rpc, { ...pending.args, p_reason: reason.trim() });
+      setNotice(`İşlem uygulandı: ${pending.summary}`);
+      setActions((current) => current.filter((item) => item !== pending));
+      setMessages((current) => [
+        ...current,
+        {
+          role: 'assistant',
+          content: `İşlem uygulandı ve denetim kaydına yazıldı: ${pending.summary}`,
+        },
+      ]);
+      setPending(null);
+    } catch (caught) {
+      setModalError(friendlyError(caught));
+    } finally {
+      setExecuting(false);
+    }
+  }
+
+  if (!canUse) {
+    return (
+      <InfoBanner tone="warning">
+        Yönetim asistanını kullanmak için dashboard görüntüleme yetkisi gerekir.
+      </InfoBanner>
+    );
+  }
+
+  return (
+    <>
+      <div className="ai-grid">
+        <Card
+          title="Yönetim asistanı"
+          subtitle="Yetkiniz kapsamındaki canlı verileri sunucudan okur; işlemleri sizin onayınızla uygular."
+          actions={
+            messages.length > 0 ? (
+              <button
+                className="btn tiny subtle"
+                onClick={() => {
+                  setMessages([]);
+                  setActions([]);
+                  setError(null);
+                  setNotice(null);
+                }}
+                disabled={busy}
+              >
+                Temizle
+              </button>
+            ) : undefined
+          }
+        >
+          <div className="ai-quick">
+            {QUICK_PROMPTS.map((prompt) => (
+              <button
+                key={prompt}
+                className="btn tiny subtle"
+                onClick={() => void send(prompt)}
+                disabled={busy}
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+
+          <div className="ai-chat">
+            {messages.length === 0 && (
+              <div className="ai-empty">
+                <strong>Merhaba.</strong>
+                <p>
+                  Platformun durumunu, bekleyen işleri ve son yönetici hareketlerini sorabilirsiniz.
+                  Asistan işlem önerir; uygulamadan önce onayınızı ister.
+                </p>
+              </div>
+            )}
+            {messages.map((message, index) => (
+              <div key={`${message.role}-${index}`} className={`ai-msg ${message.role}`}>
+                <div className="ai-bubble">{message.content}</div>
+              </div>
+            ))}
+            {busy && (
+              <div className="ai-msg assistant">
+                <div className="ai-bubble">
+                  <span className="spinner" /> Düşünüyor…
+                </div>
+              </div>
+            )}
+            <div ref={endRef} />
+          </div>
+
+          {error && <div className="alert error">{error}</div>}
+          {notice && <div className="alert success">{notice}</div>}
+
+          <div className="ai-compose">
+            <textarea
+              rows={3}
+              value={input}
+              placeholder="Örn. Bugünkü şikayetleri ve bekleyen çekimleri özetle…"
+              onChange={(event) => setInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.shiftKey) {
+                  event.preventDefault();
+                  void send(input);
+                }
+              }}
+              disabled={busy}
+            />
+            <button
+              className="btn primary"
+              onClick={() => void send(input)}
+              disabled={busy || !input.trim()}
+            >
+              {busy ? 'Yanıtlıyor…' : 'Gönder'}
+            </button>
+          </div>
+        </Card>
+
+        <Card
+          title="Önerilen işlemler"
+          subtitle="Her işlem gerekçesiyle denetim kaydına yazılır. Tehlikeli işlemler kırmızı işaretlidir."
+        >
+          {actions.length === 0 ? (
+            <Empty title="Henüz işlem önerisi yok" hint="Asistana bir görev verin." />
+          ) : (
+            <div className="ai-actions">
+              {actions.map((action, index) => (
+                <div key={`${action.rpc}-${index}`} className={`ai-action ${action.danger ? 'danger' : ''}`}>
+                  <div className="ai-action-head">
+                    <div className="row gap">
+                      <Badge tone={action.danger ? 'red' : 'blue'}>{action.label}</Badge>
+                      {action.danger && <Badge tone="amber">yüksek risk</Badge>}
+                    </div>
+                    <button className="btn tiny" onClick={() => startAction(action)}>
+                      İncele
+                    </button>
+                  </div>
+                  <p>{action.summary}</p>
+                  <p className="muted small mono">{action.rpc}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
+
+      <Modal
+        open={Boolean(pending)}
+        wide
+        title={pending?.summary ?? 'İşlemi uygula'}
+        subtitle="İşlem, oturumunuzdaki yetkilerle ve denetim kaydıyla uygulanır."
+        onClose={() => {
+          if (!executing) setPending(null);
+        }}
+        footer={
+          <div className="row gap end">
+            <button className="btn subtle" onClick={() => setPending(null)} disabled={executing}>
+              Vazgeç
+            </button>
+            <button
+              className={`btn ${pending?.danger ? 'danger' : 'primary'}`}
+              onClick={() => void applyAction()}
+              disabled={executing}
+            >
+              {executing ? 'Uygulanıyor…' : 'Onayla ve uygula'}
+            </button>
+          </div>
+        }
+      >
+        {pending && (
+          <>
+            {pending.danger && (
+              <InfoBanner tone="danger">
+                Bu işlem kullanıcı, para veya yetki durumunu değiştirebilir. Ayrıntıları kontrol
+                edin.
+              </InfoBanner>
+            )}
+            <Field label="İşlem" hint={pending.rpc}>
+              <input value={pending.label} disabled />
+            </Field>
+            <Field label="Parametreler">
+              <pre className="json">{JSON.stringify(pending.args, null, 2)}</pre>
+            </Field>
+            <Field label="Gerekçe" required hint="En az 3 karakter; denetim kaydına yazılır.">
+              <textarea
+                rows={3}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                disabled={executing}
+              />
+            </Field>
+            {modalError && <div className="alert error">{modalError}</div>}
+          </>
+        )}
+      </Modal>
+    </>
+  );
+}
+
+/* ------------------------------- Bağlantı ------------------------------- */
+
+function ConnectionTab() {
+  const status = useAsync<AiStatus>(() => fetchAiStatus(), []);
+  const [apiKey, setApiKey] = useState('');
+  const [model, setModel] = useState('');
+  const [baseUrl, setBaseUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function save() {
+    const patch: { apiKey?: string; baseUrl?: string; model?: string } = {};
+    if (apiKey.trim()) patch.apiKey = apiKey.trim();
+    if (model.trim()) patch.model = model.trim();
+    if (baseUrl.trim()) patch.baseUrl = baseUrl.trim();
+    if (Object.keys(patch).length === 0) {
+      setError('Kaydetmek için yeni bir değer girin.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const next = await saveAiConfig(patch);
+      status.setData(next);
+      setApiKey('');
+      setNotice('Bağlantı ayarları sunucuda şifreli olarak kaydedildi.');
+    } catch (caught) {
+      setError(aiErrorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function test() {
+    setTesting(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await testAiConnection();
+      setNotice(`Bağlantı başarılı · ${result.latency_ms} ms`);
+      status.reload();
+    } catch (caught) {
+      setError(aiErrorMessage(caught));
+    } finally {
+      setTesting(false);
+    }
+  }
+
+  async function clearKey() {
+    if (!window.confirm('Kayıtlı API anahtarı kaldırılsın mı? Sunucu anahtarı varsa o kullanılır.')) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const next = await saveAiConfig({ apiKey: '' });
+      status.setData(next);
+      setNotice('Panel anahtarı kaldırıldı.');
+    } catch (caught) {
+      setError(aiErrorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resetAdvanced() {
+    setBusy(true);
+    setError(null);
+    try {
+      const next = await saveAiConfig({ baseUrl: '', model: '' });
+      status.setData(next);
+      setModel('');
+      setBaseUrl('');
+      setNotice('Gelişmiş ayarlar sunucu varsayılanına döndürüldü.');
+    } catch (caught) {
+      setError(aiErrorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (status.loading && !status.data) return <Loading label="Bağlantı durumu yükleniyor…" />;
+  if (status.error) return <ErrorBox error={status.error} onRetry={status.reload} />;
+  if (!status.data) return null;
+
+  const data = status.data;
+  const canManage = data.can_manage;
+
+  return (
+    <div className="detail-grid">
+      <Card title="Bağlantı durumu" subtitle="Sağlayıcı bilgisi arayüzde gösterilmez.">
+        <div className="ai-stats">
+          <Badge tone={data.configured ? 'green' : 'red'}>
+            {data.configured ? 'Bağlı' : 'Yapılandırılmadı'}
+          </Badge>
+          <Badge tone="slate">
+            {data.source === 'panel'
+              ? 'Panel anahtarı'
+              : data.source === 'server'
+                ? 'Sunucu anahtarı'
+                : 'Anahtar yok'}
+          </Badge>
+          <Badge tone={data.encryption_ready ? 'green' : 'amber'}>
+            {data.encryption_ready ? 'Şifreleme hazır' : 'Şifreleme anahtarı yok'}
+          </Badge>
+          {data.last_test_ok !== null && (
+            <Badge tone={data.last_test_ok ? 'green' : 'red'}>
+              {data.last_test_ok ? 'Son test başarılı' : 'Son test başarısız'}
+            </Badge>
+          )}
+        </div>
+
+        <div className="ai-stats">
+          <span className="muted small">Güncelleme: {formatDateTime(data.updated_at)}</span>
+          <span className="muted small">Son test: {formatDateTime(data.last_test_at)}</span>
+        </div>
+
+        <InfoBanner tone={data.configured ? 'info' : 'warning'}>
+          Anahtar tarayıcıya geri döndürülmez; sunucuda şifreli saklanır. Panel anahtarı yoksa
+          sunucu tarafındaki anahtar kullanılır.
+        </InfoBanner>
+
+        {data.panel_key_saved && !data.encryption_ready && (
+          <div className="alert error">
+            Panel anahtarı kayıtlı ancak sunucu şifreleme anahtarı tanımlı değil. Anahtar
+            çözülemiyor; sistem yöneticisinden şifreleme anahtarını tanımlamasını isteyin.
+          </div>
+        )}
+
+        <div className="row gap">
+          <button className="btn" onClick={() => void test()} disabled={testing || !data.configured}>
+            {testing ? 'Test ediliyor…' : 'Bağlantıyı test et'}
+          </button>
+          {canManage && data.panel_key_saved && (
+            <button className="btn subtle" onClick={() => void clearKey()} disabled={busy}>
+              Kayıtlı anahtarı kaldır
+            </button>
+          )}
+        </div>
+
+        {error && <div className="alert error">{error}</div>}
+        {notice && <div className="alert success">{notice}</div>}
+      </Card>
+
+      <Card
+        title="Bağlantı ayarları"
+        subtitle={
+          canManage
+            ? 'Yeni anahtar girin. Mevcut anahtar, yeni bir anahtar kaydedilene kadar korunur.'
+            : 'Bu ayarları yalnızca süper admin değiştirebilir.'
+        }
+      >
+        {!canManage && (
+          <InfoBanner tone="warning">
+            Bağlantıyı görüntüleyebilirsiniz; değiştirmek için yönetici yetkisi gerekir.
+          </InfoBanner>
+        )}
+
+        <Field
+          label="API anahtarı"
+          hint="Anahtar yalnızca sunucuya gönderilir ve geri okunamaz."
+        >
+          <input
+            type="password"
+            autoComplete="off"
+            value={apiKey}
+            onChange={(event) => setApiKey(event.target.value)}
+            placeholder={data.panel_key_saved ? 'Yeni anahtar (mevcut korunur)' : 'API anahtarını girin'}
+            disabled={!canManage || busy}
+          />
+        </Field>
+
+        <details className="ai-advanced">
+          <summary>Gelişmiş ayarlar</summary>
+          <div className="form-grid">
+            <Field label="Model" hint="Boş bırakılırsa sunucu varsayılanı kullanılır.">
+              <input
+                value={model}
+                onChange={(event) => setModel(event.target.value)}
+                placeholder="Varsayılan model"
+                disabled={!canManage || busy}
+              />
+            </Field>
+            <Field label="Sunucu adresi" hint="Sağlayıcıdan bağımsız API adresi; boşsa sunucu varsayılanı.">
+              <input
+                value={baseUrl}
+                onChange={(event) => setBaseUrl(event.target.value)}
+                placeholder="Varsayılan sunucu"
+                disabled={!canManage || busy}
+              />
+            </Field>
+          </div>
+          <div className="row gap">
+            <button className="btn tiny subtle" onClick={() => void resetAdvanced()} disabled={!canManage || busy}>
+              Varsayılana dön
+            </button>
+          </div>
+        </details>
+
+        {canManage && (
+          <div className="row gap">
+            <button className="btn primary" onClick={() => void save()} disabled={busy}>
+              {busy ? 'Kaydediliyor…' : 'Kaydet'}
+            </button>
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+/* -------------------------------- Çeviri -------------------------------- */
+
+function TranslationTab({ canManage }: { canManage: boolean }) {
+  const [lang, setLang] = useState('es');
+  const meta = TARGET_LANGUAGES.find((language) => language.code === lang) ?? TARGET_LANGUAGES[0];
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [loadingDraft, setLoadingDraft] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [showMissingOnly, setShowMissingOnly] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    setLoadingDraft(true);
+    setError(null);
+    setNotice(null);
+    loadTranslationDraft(lang)
+      .then((result) => {
+        if (alive) setDraft(result.entries ?? {});
+      })
+      .catch((caught) => {
+        if (alive) setError(aiErrorMessage(caught));
+      })
+      .finally(() => {
+        if (alive) setLoadingDraft(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [lang]);
+
+  const source = bundle.locales[lang] ?? {};
+  const merged = useMemo(() => ({ ...source, ...draft }), [source, draft]);
+  const missing = useMemo(
+    () => EN_KEYS.filter((key) => !merged[key] || !String(merged[key]).trim()),
+    [merged],
+  );
+  const translatedCount = EN_KEYS.length - missing.length;
+  const draftCount = Object.keys(draft).length;
+
+  const visibleKeys = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return EN_KEYS.filter((key) => {
+      if (showMissingOnly && !missing.includes(key)) return false;
+      if (!term) return true;
+      return (
+        key.toLowerCase().includes(term) ||
+        bundle.english[key].toLowerCase().includes(term) ||
+        String(merged[key] ?? '').toLowerCase().includes(term)
+      );
+    }).slice(0, 120);
+  }, [search, showMissingOnly, missing, merged]);
+
+  async function saveDraft() {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await saveTranslationDraft(lang, draft);
+      setNotice(`Taslak kaydedildi · ${formatNumber(result.count)} kayıt`);
+    } catch (caught) {
+      setError(aiErrorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function translateMissing() {
+    if (!canManage || busy || missing.length === 0) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const nextDraft = { ...draft };
+    const pendingItems = missing.map((key) => [key, bundle.english[key]] as [string, string]);
+    const batches: [string, string][][] = [];
+    for (let index = 0; index < pendingItems.length; index += 30) {
+      batches.push(pendingItems.slice(index, index + 30));
+    }
+    let done = 0;
+    try {
+      for (const batch of batches) {
+        setProgress({ done, total: pendingItems.length });
+        const result = await translateWithAi({
+          lang,
+          label: meta.label,
+          tone: meta.tone,
+          items: batch,
+        });
+        Object.assign(nextDraft, result.translations);
+        setDraft({ ...nextDraft });
+        done += batch.length;
+        setProgress({ done, total: pendingItems.length });
+      }
+      await saveTranslationDraft(lang, nextDraft);
+      setNotice('Eksik çeviriler üretildi ve taslak kaydedildi.');
+    } catch (caught) {
+      setError(aiErrorMessage(caught));
+      try {
+        await saveTranslationDraft(lang, nextDraft);
+      } catch {
+        // Kısmi taslak kaydedilemezse mevcut durum korunur.
+      }
+    } finally {
+      setProgress(null);
+      setBusy(false);
+    }
+  }
+
+  function buildFile(): string {
+    const lines = EN_KEYS.map((key) => {
+      const value = merged[key];
+      if (!value || !String(value).trim()) return null;
+      return `  '${key.replace(/'/g, "\\'")}': ${JSON.stringify(String(value))},`;
+    }).filter((line): line is string => Boolean(line));
+    return `import { makeLocale } from './makeLocale';\n\nexport const ${lang} = makeLocale({\n${lines.join('\n')}\n});\n`;
+  }
+
+  function downloadFile() {
+    const content = buildFile();
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${lang}.ts`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setNotice(`${lang}.ts indirildi. Dosyayı app/src/i18n/locales/ klasörüne koyun.`);
+  }
+
+  async function copyFile() {
+    try {
+      await navigator.clipboard.writeText(buildFile());
+      setNotice('Dosya içeriği panoya kopyalandı.');
+    } catch {
+      setError('Panoya kopyalama tarayıcı tarafından engellendi.');
+    }
+  }
+
+  return (
+    <>
+      <Card title="Çeviri stüdyosu" subtitle="Kaynak metinler uygulamanın güncel dil paketinden gelir.">
+        <div className="ai-stats">
+          <Badge tone="slate">{formatNumber(EN_KEYS.length)} kaynak anahtar</Badge>
+          <Badge tone={missing.length === 0 ? 'green' : 'amber'}>
+            {formatNumber(translatedCount)} / {formatNumber(EN_KEYS.length)} çevrili
+          </Badge>
+          <Badge tone={missing.length === 0 ? 'green' : 'red'}>
+            {formatNumber(missing.length)} eksik
+          </Badge>
+          <Badge tone="blue">{formatNumber(draftCount)} taslak kaydı</Badge>
+        </div>
+
+        <div className="form-grid two">
+          <Field label="Dil" hint="Kaynak dil İngilizcedir.">
+            <select value={lang} onChange={(event) => setLang(event.target.value)} disabled={busy}>
+              {TARGET_LANGUAGES.map((language) => (
+                <option key={language.code} value={language.code}>
+                  {language.nativeName} ({language.code})
+                </option>
+              ))}
+            </select>
+          </Field>
+          <div className="field">
+            <span>İşlem</span>
+            <div className="row gap wrap">
+              <button
+                className="btn primary"
+                onClick={() => void translateMissing()}
+                disabled={!canManage || busy || missing.length === 0 || loadingDraft}
+              >
+                {busy ? 'Çeviriyor…' : `Eksikleri çevir (${formatNumber(missing.length)})`}
+              </button>
+              <button className="btn" onClick={() => void saveDraft()} disabled={!canManage || busy || loadingDraft}>
+                Taslağı kaydet
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {progress && (
+          <>
+            <div className="ai-progress">
+              <span style={{ width: `${Math.round((progress.done / Math.max(1, progress.total)) * 100)}%` }} />
+            </div>
+            <p className="muted small">
+              {formatNumber(progress.done)} / {formatNumber(progress.total)} anahtar işlendi
+            </p>
+          </>
+        )}
+
+        <div className="row gap wrap">
+          <button className="btn subtle" onClick={() => void copyFile()} disabled={busy}>
+            Panoya kopyala
+          </button>
+          <button className="btn subtle" onClick={downloadFile} disabled={busy}>
+            {lang}.ts indir
+          </button>
+        </div>
+
+        <InfoBanner tone="info">
+          Taslaklar sunucuda saklanır. Uygulamaya almak için <code>{lang}.ts</code> dosyasını indirip{' '}
+          <code>app/src/i18n/locales/{lang}.ts</code> olarak kaydedin; ardından{' '}
+          <code>npm run i18n:verify</code> çalıştırın.
+        </InfoBanner>
+
+        {missing.length > 0 && (
+          <InfoBanner tone="warning">
+            Eksik anahtarlar uygulamada İngilizceye döner. Dosyayı indirmeden önce eksikleri
+            tamamlayın.
+          </InfoBanner>
+        )}
+
+        {error && <div className="alert error">{error}</div>}
+        {notice && <div className="alert success">{notice}</div>}
+        {loadingDraft && <Loading label="Taslak yükleniyor…" />}
+      </Card>
+
+      <Card
+        title="Anahtarlar"
+        subtitle={`${formatNumber(visibleKeys.length)} kayıt gösteriliyor. Düzenlemeler taslağa yazılır.`}
+        actions={
+          <div className="row gap">
+            <label className="search-box">
+              <input
+                placeholder="Anahtar veya metin ara…"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </label>
+            <label className="check-row">
+              <input
+                type="checkbox"
+                checked={showMissingOnly}
+                onChange={(event) => setShowMissingOnly(event.target.checked)}
+              />
+              <span>Yalnızca eksikler</span>
+            </label>
+          </div>
+        }
+        padded={false}
+      >
+        <div className="table-wrap ai-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Anahtar</th>
+                <th>İngilizce</th>
+                <th>Çeviri</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleKeys.map((key) => {
+                const value = draft[key] ?? source[key] ?? '';
+                return (
+                  <tr key={key}>
+                    <td className="mono small">{key}</td>
+                    <td>{bundle.english[key]}</td>
+                    <td>
+                      <input
+                        value={value}
+                        onChange={(event) =>
+                          setDraft((current) => ({ ...current, [key]: event.target.value }))
+                        }
+                        disabled={!canManage || busy}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {visibleKeys.length === 0 && <Empty title="Eşleşen anahtar yok" />}
+        </div>
+      </Card>
+    </>
+  );
+}

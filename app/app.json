@@ -1,0 +1,90 @@
+{
+  "expo": {
+    "name": "Sigo",
+    "slug": "six7",
+    "owner": "tiresix7",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.sigo.litxtech",
+      "supportsTablet": true,
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Camera access is required for video calls.",
+        "NSMicrophoneUsageDescription": "Microphone access is required to transmit your voice during video calls.",
+        "CFBundleLocalizations": [
+          "en",
+          "tr",
+          "es",
+          "fil",
+          "ko",
+          "zh-Hans",
+          "ar",
+          "pt-BR",
+          "hi",
+          "ja",
+          "fr",
+          "de",
+          "ru",
+          "id",
+          "th",
+          "ms",
+          "fa"
+        ]
+      }
+    },
+    "android": {
+      "package": "com.sigo.litxtech",
+      "googleServicesFile": "./google-services.json",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.VIBRATE",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "@livekit/react-native-expo-plugin",
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "Camera access is required for live video calls.",
+          "microphonePermission": "Microphone access is required for live voice and video calls."
+        }
+      ],
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Gallery access is required to choose a profile photo."
+        }
+      ],
+      "expo-web-browser",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Sigo to use your location to find nearby people and share your location in chat."
+        }
+      ]
+    ],
+    "scheme": "six7",
+    "extra": {
+      "eas": {
+        "projectId": "5ed474e8-0432-4ccb-bcd2-ec8a9fdaf231"
+      }
+    }
+  }
+}

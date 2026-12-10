@@ -1,0 +1,853 @@
+import { useEffect, useState } from 'react';
+import { useAuth } from '../auth/AuthProvider';
+import {
+  Badge,
+  Card,
+  Empty,
+  ErrorBox,
+  Field,
+  InfoBanner,
+  Loading,
+  Modal,
+  PageHeader,
+  ReasonModal,
+  Tabs,
+} from '../components/ui';
+import { useAsync, useDebouncedValue } from '../lib/hooks';
+import { friendlyError, rpc } from '../lib/rpc';
+import { formatDateTime, formatPercentBps } from '../lib/format';
+import { PERMISSION_LABELS, ROLE_LABELS, type AdminRole } from '../lib/types';
+
+const LANGUAGE_OPTIONS = [
+  ['en', 'English'],
+  ['tr', 'Türkçe'],
+  ['es', 'Español'],
+  ['fil', 'Filipino'],
+  ['ko', '한국어'],
+  ['zh', '简体中文'],
+  ['ar', 'العربية'],
+  ['pt', 'Português (Brasil)'],
+  ['hi', 'हिन्दी'],
+  ['ja', '日本語'],
+  ['fr', 'Français'],
+  ['de', 'Deutsch'],
+  ['ru', 'Русский'],
+  ['id', 'Bahasa Indonesia'],
+  ['th', 'ไทย'],
+  ['ms', 'Bahasa Melayu'],
+  ['fa', 'فارسی'],
+] as const;
+
+interface PlatformSettings {
+  platform: {
+    default_language: string;
+    min_call_price: number;
+    max_call_price: number;
+    support_email: string | null;
+    maintenance_mode: boolean;
+    updated_at: string;
+  };
+  finance: {
+    commission_rate_bps: number | null;
+    usd_per_coin_micros: number | null;
+    bonus_spend_first: boolean;
+    min_withdrawal_minor: number;
+    max_withdrawal_minor: number | null;
+    earnings_hold_hours: number | null;
+    payout_provider: string | null;
+    distribution_ready: boolean;
+  };
+}
+
+interface MemberRow {
+  user_id: string;
+  username: string;
+  email: string;
+  role: AdminRole;
+  active: boolean;
+  mfa_required: boolean;
+  display_name: string | null;
+  created_at: string;
+  updated_at: string;
+  permissions: string[];
+}
+
+interface Candidate {
+  id: string;
+  username: string;
+  email: string;
+  country_code: string | null;
+}
+
+type TabId = 'platform' | 'finance' | 'members';
+
+const ROLES: AdminRole[] = ['super_admin', 'admin', 'finance', 'moderator', 'support'];
+const ALL_PERMISSIONS = Object.keys(PERMISSION_LABELS);
+
+export function Settings() {
+  const { hasPermission } = useAuth();
+  const [tab, setTab] = useState<TabId>('platform');
+  const settings = useAsync<PlatformSettings>(() => rpc('admin_get_platform_settings'), []);
+
+  return (
+    <>
+      <PageHeader
+        title="Sistem Ayarları"
+        subtitle="Merkezi platform ayarları. Finansal değişiklikler yetki, gerekçe ve denetim kaydı gerektirir."
+      />
+
+      <Tabs
+        tabs={[
+          { id: 'platform', label: 'Platform' },
+          { id: 'finance', label: 'Finans Parametreleri' },
+          ...(hasPermission('admins.manage') ? [{ id: 'members' as const, label: 'Yöneticiler' }] : []),
+        ]}
+        active={tab}
+        onChange={setTab}
+      />
+
+      {settings.loading && !settings.data && <Loading />}
+      {settings.error && <ErrorBox error={settings.error} onRetry={settings.reload} />}
+
+      {tab === 'platform' && settings.data && (
+        <PlatformTab
+          settings={settings.data}
+          canManage={hasPermission('settings.manage')}
+          onChanged={settings.reload}
+        />
+      )}
+      {tab === 'finance' && settings.data && (
+        <FinanceTab
+          settings={settings.data}
+          canManage={hasPermission('finance.settings')}
+          onChanged={settings.reload}
+        />
+      )}
+      {tab === 'members' && hasPermission('admins.manage') && <MembersTab canManage />}
+    </>
+  );
+}
+
+function PlatformTab({
+  settings,
+  canManage,
+  onChanged,
+}: {
+  settings: PlatformSettings;
+  canManage: boolean;
+  onChanged: () => void;
+}) {
+  const [language, setLanguage] = useState(settings.platform.default_language);
+  const [email, setEmail] = useState(settings.platform.support_email ?? '');
+  const [maintenance, setMaintenance] = useState(settings.platform.maintenance_mode);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    setLanguage(settings.platform.default_language);
+    setEmail(settings.platform.support_email ?? '');
+    setMaintenance(settings.platform.maintenance_mode);
+  }, [settings]);
+
+  async function save() {
+    if (reason.trim().length < 3) {
+      setError('Gerekçe en az 3 karakter olmalıdır.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await rpc('admin_update_platform_settings', {
+        p_default_language: language,
+        p_support_email: email.trim() || null,
+        p_maintenance_mode: maintenance,
+        p_reason: reason.trim(),
+      });
+      setReason('');
+      setNotice('Platform ayarları güncellendi.');
+      onChanged();
+    } catch (caught) {
+      setError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="detail-grid">
+      <Card title="Genel" subtitle={`Son güncelleme: ${formatDateTime(settings.platform.updated_at)}`}>
+        <div className="form-grid">
+          <Field label="Varsayılan dil" hint="Yeni hesaplar bu dille başlar. Mevcut tercihler korunur.">
+            <select
+              value={language}
+              disabled={!canManage}
+              onChange={(event) => setLanguage(event.target.value)}
+            >
+              {LANGUAGE_OPTIONS.map(([code, name]) => (
+                <option key={code} value={code}>
+                  {name} ({code})
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Destek e-postası" hint="Kullanıcı arayüzünde gösterilecek adres.">
+            <input
+              type="email"
+              value={email}
+              disabled={!canManage}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="destek@ornek.com"
+            />
+          </Field>
+          <div className="field checks">
+            <label className="check-row">
+              <input
+                type="checkbox"
+                checked={maintenance}
+                disabled={!canManage}
+                onChange={(event) => setMaintenance(event.target.checked)}
+              />
+              <span>Bakım modu</span>
+            </label>
+            <small className="muted">
+              Bakım modu bayrağı merkezi ayarlarda saklanır; mobil istemcinin bu bayrağı okuması ayrı
+              bir sürümde ele alınmalıdır.
+            </small>
+          </div>
+        </div>
+        <InfoBanner tone="warning">
+          Ayarlar sunucuda doğrulanır ve gerekçesiyle denetim kaydına yazılır. Para birimi ve ödeme
+          sağlayıcısı kesinleşmeden varsayılan değerlerle aktif edilmez.
+        </InfoBanner>
+        {error && <div className="alert error">{error}</div>}
+        {notice && <div className="alert success">{notice}</div>}
+        {canManage ? (
+          <>
+            <Field label="Gerekçe" required>
+              <textarea rows={2} value={reason} onChange={(event) => setReason(event.target.value)} />
+            </Field>
+            <button className="btn primary" onClick={save} disabled={busy}>
+              {busy ? 'Kaydediliyor…' : 'Ayarları kaydet'}
+            </button>
+          </>
+        ) : (
+          <p className="muted">Platform ayarlarını değiştirme yetkiniz yok.</p>
+        )}
+      </Card>
+
+      <Card title="Fiyat ve dağıtım" subtitle="İlgili modüllerden yönetilir">
+        <div className="mini-stats">
+          <div>
+            <span>Dakika ücreti aralığı</span>
+            <strong>
+              {settings.platform.min_call_price}–{settings.platform.max_call_price} coin/dk
+            </strong>
+          </div>
+          <div>
+            <span>Komisyon</span>
+            <strong>{formatPercentBps(settings.finance.commission_rate_bps)}</strong>
+          </div>
+          <div>
+            <span>USD/coin</span>
+            <strong>
+              {settings.finance.usd_per_coin_micros != null
+                ? `$${(settings.finance.usd_per_coin_micros / 1_000_000).toFixed(6)}`
+                : 'Tanımsız'}
+            </strong>
+          </div>
+          <div>
+            <span>Dağıtım</span>
+            <strong>{settings.finance.distribution_ready ? 'Hazır' : 'Bekliyor'}</strong>
+          </div>
+        </div>
+        <p className="muted small">
+          Fiyat aralığı “Dakika Ücreti”, komisyon “Komisyon”, USD/coin ise Finans Parametreleri
+          sekmesinden yönetilir.
+        </p>
+      </Card>
+    </div>
+  );
+}
+
+function FinanceTab({
+  settings,
+  canManage,
+  onChanged,
+}: {
+  settings: PlatformSettings;
+  canManage: boolean;
+  onChanged: () => void;
+}) {
+  const [provider, setProvider] = useState(settings.finance.payout_provider ?? '');
+  const [holdHours, setHoldHours] = useState(
+    settings.finance.earnings_hold_hours == null ? '' : String(settings.finance.earnings_hold_hours),
+  );
+  const [minWithdrawal, setMinWithdrawal] = useState(
+    (settings.finance.min_withdrawal_minor / 100).toFixed(2),
+  );
+  const [maxWithdrawal, setMaxWithdrawal] = useState(
+    settings.finance.max_withdrawal_minor == null ? '' : (settings.finance.max_withdrawal_minor / 100).toFixed(2),
+  );
+  const [payoutReason, setPayoutReason] = useState('');
+  const [usdPerCoin, setUsdPerCoin] = useState(
+    settings.finance.usd_per_coin_micros == null
+      ? ''
+      : (settings.finance.usd_per_coin_micros / 1_000_000).toFixed(6),
+  );
+  const [usdReason, setUsdReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [usdModal, setUsdModal] = useState(false);
+
+  useEffect(() => {
+    setProvider(settings.finance.payout_provider ?? '');
+    setHoldHours(
+      settings.finance.earnings_hold_hours == null ? '' : String(settings.finance.earnings_hold_hours),
+    );
+    setMinWithdrawal((settings.finance.min_withdrawal_minor / 100).toFixed(2));
+    setMaxWithdrawal(
+      settings.finance.max_withdrawal_minor == null
+        ? ''
+        : (settings.finance.max_withdrawal_minor / 100).toFixed(2),
+    );
+  }, [settings]);
+
+  async function savePayout() {
+    if (payoutReason.trim().length < 3) {
+      setError('Gerekçe en az 3 karakter olmalıdır.');
+      return;
+    }
+    const minMinor = Math.round(Number(minWithdrawal) * 100);
+    const maxMinor = maxWithdrawal.trim() === '' ? null : Math.round(Number(maxWithdrawal) * 100);
+    if (!Number.isInteger(minMinor) || minMinor < 2000) {
+      setError('Minimum çekim tutarı en az 20 USD olmalıdır (platform alt sınırı).');
+      return;
+    }
+    if (maxMinor != null && maxMinor < minMinor) {
+      setError('Maksimum tutar minimumdan küçük olamaz.');
+      return;
+    }
+    const hold = holdHours.trim() === '' ? null : Number(holdHours);
+    if (hold != null && (!Number.isInteger(hold) || hold < 0 || hold > 720)) {
+      setError('Bekleme süresi 0-720 saat arasında olmalıdır.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await rpc('admin_update_payout_settings', {
+        p_payout_provider: provider.trim() || null,
+        p_earnings_hold_hours: hold,
+        p_min_withdrawal_minor: minMinor,
+        p_max_withdrawal_minor: maxMinor,
+        p_reason: payoutReason.trim(),
+      });
+      setPayoutReason('');
+      setNotice('Ödeme ayarları güncellendi. Sağlayıcı tanımlı değilse çekim tamamlanamaz.');
+      onChanged();
+    } catch (caught) {
+      setError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveUsd(reason: string) {
+    const value = Number(usdPerCoin.replace(',', '.'));
+    if (!(value > 0)) {
+      setError('Coin başına USD değeri sıfırdan büyük olmalıdır.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await rpc('admin_set_usd_per_coin', {
+        p_usd_per_coin_micros: Math.round(value * 1_000_000),
+        p_reason: reason,
+      });
+      setUsdModal(false);
+      setNotice('USD/coin değeri kaydedildi. Mevcut görüşmelerin kilitli değerleri değişmez.');
+      onChanged();
+    } catch (caught) {
+      setError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="stack">
+      {notice && <div className="alert success">{notice}</div>}
+      <InfoBanner title="Aktivasyon kuralı" tone="warning">
+        Komisyon oranı ve USD/coin değeri tanımlanmadan kazanç dağıtımı aktif sayılmaz. Değerler ürün
+        kararıyla kesinleşmeden tahmini rakam girmeyin.
+      </InfoBanner>
+
+      <div className="two-col">
+        <Card
+          title="Çekim parametreleri"
+          subtitle="Minimum 20 USD korunur; üst limit boş bırakılırsa limit yoktur."
+        >
+          <div className="form-grid two">
+            <Field label="Ödeme sağlayıcısı" hint="Kesinleşmeden boş bırakın.">
+              <input
+                value={provider}
+                disabled={!canManage}
+                onChange={(event) => setProvider(event.target.value)}
+                placeholder="örn. stripe / payoneer (henüz kesin değil)"
+              />
+            </Field>
+            <Field label="Kazanç bekleme süresi (saat)" hint="Boş = otomatik çevirim yok.">
+              <input
+                type="number"
+                min={0}
+                max={720}
+                value={holdHours}
+                disabled={!canManage}
+                onChange={(event) => setHoldHours(event.target.value)}
+              />
+            </Field>
+            <Field label="Minimum çekim (USD)" hint="Platform alt sınırı 20 USD; daha düşük değer kaydedilemez." required>
+              <input
+                type="number"
+                min={20}
+                step={0.01}
+                value={minWithdrawal}
+                disabled={!canManage}
+                onChange={(event) => setMinWithdrawal(event.target.value)}
+              />
+            </Field>
+            <Field label="Maksimum çekim (USD)" hint="Boş = üst limit yok.">
+              <input
+                type="number"
+                min={0.01}
+                step={0.01}
+                value={maxWithdrawal}
+                disabled={!canManage}
+                onChange={(event) => setMaxWithdrawal(event.target.value)}
+              />
+            </Field>
+          </div>
+          {error && <div className="alert error">{error}</div>}
+          {canManage && (
+            <>
+              <Field label="Gerekçe" required>
+                <textarea
+                  rows={2}
+                  value={payoutReason}
+                  onChange={(event) => setPayoutReason(event.target.value)}
+                />
+              </Field>
+              <button className="btn primary" onClick={savePayout} disabled={busy}>
+                {busy ? 'Kaydediliyor…' : 'Çekim ayarlarını kaydet'}
+              </button>
+            </>
+          )}
+        </Card>
+
+        <Card title="Kur ve komisyon" subtitle="Kilitli değerler geçmiş kayıtları etkilemez.">
+          <div className="mini-stats">
+            <div>
+              <span>Aktif komisyon</span>
+              <strong>{formatPercentBps(settings.finance.commission_rate_bps)}</strong>
+            </div>
+            <div>
+              <span>USD/coin</span>
+              <strong>
+                {settings.finance.usd_per_coin_micros != null
+                  ? `$${(settings.finance.usd_per_coin_micros / 1_000_000).toFixed(6)}`
+                  : 'Tanımsız'}
+              </strong>
+            </div>
+            <div>
+              <span>Dağıtım</span>
+              <strong>{settings.finance.distribution_ready ? 'Hazır' : 'Bekliyor'}</strong>
+            </div>
+            <div>
+              <span>Bonus önce harcanır</span>
+              <strong>{settings.finance.bonus_spend_first ? 'Evet' : 'Hayır'}</strong>
+            </div>
+          </div>
+          <div className="sub-block">
+            <Field label="Coin başına USD" hint="Örn. 0.010000. Mevcut kayıtlar değişmez.">
+              <input
+                type="number"
+                min={0.000001}
+                step="0.000001"
+                value={usdPerCoin}
+                disabled={!canManage}
+                onChange={(event) => setUsdPerCoin(event.target.value)}
+              />
+            </Field>
+            {canManage ? (
+              <button className="btn" onClick={() => setUsdModal(true)}>
+                USD/coin değerini kaydet
+              </button>
+            ) : (
+              <p className="muted small">Bu değeri yalnızca finans ayarı yetkisi olanlar değiştirebilir.</p>
+            )}
+          </div>
+          <p className="muted small">
+            Komisyon oranı “Komisyon Yönetimi” ekranından zamanlanır. Burada yalnızca mevcut durum
+            gösterilir.
+          </p>
+        </Card>
+      </div>
+
+      <ReasonModal
+        open={usdModal}
+        title="USD/coin değerini güncelle"
+        description={`Yeni değer: $${usdPerCoin || '—'}. Değer, yalnızca bundan sonra hesaplanacak kazançlarda kullanılır.`}
+        confirmLabel="Değeri kaydet"
+        busy={busy}
+        error={error}
+        onCancel={() => setUsdModal(false)}
+        onConfirm={saveUsd}
+      />
+    </div>
+  );
+}
+
+function MembersTab({ canManage }: { canManage: boolean }) {
+  const { me } = useAuth();
+  const { data, loading, error, reload } = useAsync<{ rows: MemberRow[]; total: number }>(
+    () => rpc('admin_list_members', { p_limit: 100 }),
+    [],
+  );
+  const [form, setForm] = useState<{
+    user_id: string | null;
+    username: string;
+    role: AdminRole;
+    active: boolean;
+    mfa_required: boolean;
+    display_name: string;
+    permissions: string[];
+    reason: string;
+  } | null>(null);
+  const [deactivateTarget, setDeactivateTarget] = useState<MemberRow | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [candidateSearch, setCandidateSearch] = useState('');
+  const debounced = useDebouncedValue(candidateSearch);
+  const candidates = useAsync<Candidate[]>(
+    () =>
+      rpc('admin_list_admin_candidates', {
+        p_search: debounced || null,
+        p_limit: 10,
+      }),
+    [debounced],
+  );
+
+  async function save() {
+    if (!form) return;
+    if (!form.user_id) {
+      setActionError('Bir kullanıcı seçin.');
+      return;
+    }
+    if (form.reason.trim().length < 3) {
+      setActionError('Gerekçe en az 3 karakter olmalıdır.');
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    try {
+      await rpc('admin_upsert_admin_member', {
+        p_user_id: form.user_id,
+        p_role: form.role,
+        p_active: form.active,
+        p_mfa_required: form.mfa_required,
+        p_display_name: form.display_name.trim() || null,
+        p_permissions: form.permissions,
+        p_reason: form.reason.trim(),
+      });
+      setForm(null);
+      setNotice('Yönetici kaydı güncellendi.');
+      reload();
+    } catch (caught) {
+      setActionError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deactivate(reason: string) {
+    if (!deactivateTarget) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await rpc('admin_deactivate_admin_member', {
+        p_user_id: deactivateTarget.user_id,
+        p_reason: reason,
+      });
+      setDeactivateTarget(null);
+      setNotice('Yönetici devre dışı bırakıldı.');
+      reload();
+    } catch (caught) {
+      setActionError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      {notice && <div className="alert success">{notice}</div>}
+      <InfoBanner tone="info">
+        Roller varsayılan izinlerle gelir; ek izinler kişi bazında tanımlanabilir. Son aktif Süper
+        Admin kaldırılamaz. Tüm değişiklikler gerekçe ve denetim kaydı gerektirir.
+      </InfoBanner>
+      {error && <ErrorBox error={error} onRetry={reload} />}
+      {loading && !data && <Loading />}
+      {data && (
+        <Card
+          padded={false}
+          title="Yönetici hesapları"
+          actions={
+            <button
+              className="btn primary"
+              onClick={() => {
+                setActionError(null);
+                setForm({
+                  user_id: null,
+                  username: '',
+                  role: 'support',
+                  active: true,
+                  mfa_required: true,
+                  display_name: '',
+                  permissions: [],
+                  reason: '',
+                });
+              }}
+            >
+              Yönetici ekle
+            </button>
+          }
+        >
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kullanıcı</th>
+                  <th>Rol</th>
+                  <th>MFA</th>
+                  <th>Durum</th>
+                  <th>Ek izinler</th>
+                  <th>Atanma</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {data.rows.map((member) => (
+                  <tr key={member.user_id}>
+                    <td>
+                      <strong>@{member.username}</strong>
+                      <small className="block muted">{member.email}</small>
+                      {member.display_name && <small className="block">{member.display_name}</small>}
+                    </td>
+                    <td>
+                      <Badge tone={member.role === 'super_admin' ? 'red' : 'blue'}>
+                        {ROLE_LABELS[member.role]}
+                      </Badge>
+                    </td>
+                    <td>{member.mfa_required ? 'Zorunlu' : 'Kapalı'}</td>
+                    <td>
+                      <Badge tone={member.active ? 'green' : 'gray'}>
+                        {member.active ? 'Aktif' : 'Pasif'}
+                      </Badge>
+                    </td>
+                    <td className="small">{member.permissions.length} izin</td>
+                    <td>{formatDateTime(member.created_at)}</td>
+                    <td className="right">
+                      {canManage && (
+                        <div className="row gap end">
+                          <button
+                            className="btn tiny"
+                            onClick={() => {
+                              setActionError(null);
+                              setForm({
+                                user_id: member.user_id,
+                                username: member.username,
+                                role: member.role,
+                                active: member.active,
+                                mfa_required: member.mfa_required,
+                                display_name: member.display_name ?? '',
+                                permissions: member.permissions,
+                                reason: '',
+                              });
+                            }}
+                          >
+                            Düzenle
+                          </button>
+                          {member.active && member.user_id !== me?.user_id && (
+                            <button
+                              className="btn tiny danger"
+                              onClick={() => {
+                                setActionError(null);
+                                setDeactivateTarget(member);
+                              }}
+                            >
+                              Devre dışı
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {data.rows.length === 0 && <Empty title="Yönetici kaydı yok" />}
+          </div>
+        </Card>
+      )}
+
+      <Modal
+        open={Boolean(form)}
+        wide
+        title={form?.user_id ? `Yöneticiyi düzenle · @${form.username}` : 'Yönetici ekle'}
+        subtitle="Sunucu, son Süper Admin korumasını ve izin kataloğunu ayrıca doğrular."
+        onClose={() => {
+          if (!busy) setForm(null);
+        }}
+        footer={
+          <div className="row gap end">
+            <button className="btn subtle" onClick={() => setForm(null)} disabled={busy}>
+              Vazgeç
+            </button>
+            <button className="btn primary" onClick={save} disabled={busy}>
+              {busy ? 'Kaydediliyor…' : 'Kaydet'}
+            </button>
+          </div>
+        }
+      >
+        {form && (
+          <>
+            {!form.user_id && (
+              <div className="sub-block">
+                <label className="search-box">
+                  <input
+                    placeholder="Kullanıcı adı veya e-posta ara…"
+                    value={candidateSearch}
+                    onChange={(event) => setCandidateSearch(event.target.value)}
+                  />
+                </label>
+                <div className="candidate-list">
+                  {(candidates.data ?? []).map((candidate) => (
+                    <button
+                      key={candidate.id}
+                      className={`candidate ${form.user_id === candidate.id ? 'selected' : ''}`}
+                      onClick={() => setForm({ ...form, user_id: candidate.id, username: candidate.username })}
+                    >
+                      <strong>@{candidate.username}</strong>
+                      <span className="muted small">{candidate.email}</span>
+                    </button>
+                  ))}
+                  {candidates.data?.length === 0 && <p className="muted">Aday bulunamadı.</p>}
+                  {candidates.error && <div className="alert error">{friendlyError(candidates.error)}</div>}
+                </div>
+                <p className="muted small">
+                  Aday listesi ilk 10 sonucu gösterir. Arama sunucuda yapılır.
+                </p>
+              </div>
+            )}
+
+            <div className="form-grid two">
+              <Field label="Rol" required>
+                <select
+                  value={form.role}
+                  onChange={(event) => setForm({ ...form, role: event.target.value as AdminRole })}
+                >
+                  {ROLES.map((role) => (
+                    <option key={role} value={role}>
+                      {ROLE_LABELS[role]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Görünen ad">
+                <input
+                  value={form.display_name}
+                  onChange={(event) => setForm({ ...form, display_name: event.target.value })}
+                />
+              </Field>
+              <div className="field checks">
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={form.active}
+                    onChange={(event) => setForm({ ...form, active: event.target.checked })}
+                  />
+                  <span>Aktif</span>
+                </label>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={form.mfa_required}
+                    onChange={(event) => setForm({ ...form, mfa_required: event.target.checked })}
+                  />
+                  <span>TOTP MFA zorunlu</span>
+                </label>
+              </div>
+            </div>
+
+            <div className="sub-block">
+              <h3>İzinler</h3>
+              <p className="muted small">
+                Rol varsayılanları otomatik uygulanır. İşaretlenen izinler kişiye ek olarak tanımlanır;
+                kaydettiğinizde kişi izinleri bu liste ile değiştirilir.
+              </p>
+              <div className="permission-grid">
+                {ALL_PERMISSIONS.map((permission) => (
+                  <label key={permission} className="check-row small">
+                    <input
+                      type="checkbox"
+                      checked={form.permissions.includes(permission)}
+                      onChange={(event) => {
+                        const next = event.target.checked
+                          ? [...form.permissions, permission]
+                          : form.permissions.filter((item) => item !== permission);
+                        setForm({ ...form, permissions: next });
+                      }}
+                    />
+                    <span title={permission}>
+                      {PERMISSION_LABELS[permission]} <code>{permission}</code>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <Field label="Gerekçe" required>
+              <textarea
+                rows={2}
+                value={form.reason}
+                onChange={(event) => setForm({ ...form, reason: event.target.value })}
+              />
+            </Field>
+            {actionError && <div className="alert error">{actionError}</div>}
+          </>
+        )}
+      </Modal>
+
+      <ReasonModal
+        open={Boolean(deactivateTarget)}
+        title="Yöneticiyi devre dışı bırak"
+        description={
+          deactivateTarget
+            ? `@${deactivateTarget.username} (${ROLE_LABELS[deactivateTarget.role]}) yeniden giriş yapamayacak. Son Süper Admin korunur.`
+            : undefined
+        }
+        danger
+        confirmLabel="Devre dışı bırak"
+        busy={busy}
+        error={actionError}
+        onCancel={() => setDeactivateTarget(null)}
+        onConfirm={deactivate}
+      />
+    </>
+  );
+}

@@ -1,0 +1,491 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useAuth } from '../auth/AuthProvider';
+import { Icon } from '../components/icons';
+import {
+  Badge,
+  Card,
+  ErrorBox,
+  Field,
+  KeyValue,
+  Loading,
+  Modal,
+  PageHeader,
+  ReasonModal,
+  Stat,
+} from '../components/ui';
+import { useAsync } from '../lib/hooks';
+import { friendlyError, rpc } from '../lib/rpc';
+import { formatCoins, formatDateTime, formatMoneyMinor, formatNumber, formatDate } from '../lib/format';
+import {
+  ageStatus,
+  kycStatus,
+  accountStatus,
+} from '../lib/labels';
+
+interface UserDetailData {
+  user_id: string;
+  username: string;
+  first_name: string | null;
+  last_name: string | null;
+  bio: string | null;
+  avatar_url: string | null;
+  country_code: string | null;
+  created_at: string;
+  updated_at: string;
+  price_per_minute: number;
+  discoverable: boolean;
+  email: string | null;
+  email_confirmed_at: string | null;
+  birth_date: string;
+  language: string;
+  status: string;
+  legacy_role: string;
+  show_last_seen: boolean;
+  age_verification: { status: string; provider: string | null; reviewed_at: string | null } | null;
+  kyc: {
+    status: string;
+    provider: string | null;
+    provider_reference: string | null;
+    decision_reason: string | null;
+    submitted_at: string | null;
+    reviewed_at: string | null;
+  } | null;
+  admin_member: {
+    role: string;
+    active: boolean;
+    mfa_required: boolean;
+    display_name: string | null;
+    created_at: string;
+  } | null;
+  last_seen_at: string | null;
+  online: boolean;
+  coin_wallet: { purchased_coins: number; bonus_coins: number; spent_coins: number; total_coins: number };
+  earnings_wallet: {
+    pending_minor: number;
+    available_minor: number;
+    in_transaction_minor: number;
+    withdrawn_minor: number;
+  };
+  payout_methods: {
+    id: string;
+    method: string;
+    account_holder: string | null;
+    bank_name: string | null;
+    bank_country: string | null;
+    iban_last4: string | null;
+    account_last4: string | null;
+    is_default: boolean;
+    active: boolean;
+  }[];
+  counts: {
+    calls_total: number;
+    reports_against: number;
+    open_reports_against: number;
+    blocks_made: number;
+    withdrawals_total: number;
+    pending_withdrawals: number;
+    support_tickets_open: number;
+  };
+}
+
+const STATUS_ACTIONS: { value: string; label: string; danger?: boolean }[] = [
+  { value: 'active', label: 'Aktifleştir' },
+  { value: 'suspended', label: 'Geçici askıya al', danger: true },
+  { value: 'restricted', label: 'Kalıcı kısıtla', danger: true },
+  { value: 'closed', label: 'Hesabı kapat', danger: true },
+];
+
+export function UserDetail() {
+  const { id } = useParams<{ id: string }>();
+  const { hasPermission, me } = useAuth();
+  const { data, loading, error, reload } = useAsync<UserDetailData>(
+    () => rpc('admin_get_user', { p_user_id: id }),
+    [id],
+  );
+
+  const [statusTarget, setStatusTarget] = useState<{ value: string; label: string; danger?: boolean } | null>(
+    null,
+  );
+  const [walletOpen, setWalletOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [purchasedDelta, setPurchasedDelta] = useState('');
+  const [bonusDelta, setBonusDelta] = useState('');
+  const [walletReason, setWalletReason] = useState('');
+
+  const canManage = hasPermission('users.manage');
+  const canAdjust = hasPermission('finance.adjust');
+
+  async function changeStatus(reason: string) {
+    if (!statusTarget || !id) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await rpc('admin_set_user_status', {
+        p_user_id: id,
+        p_status: statusTarget.value,
+        p_reason: reason,
+      });
+      setStatusTarget(null);
+      setNotice('Hesap durumu güncellendi ve denetim kaydına yazıldı.');
+      reload();
+    } catch (caught) {
+      setActionError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function adjustWallet() {
+    if (!id) return;
+    const purchased = Number(purchasedDelta || 0);
+    const bonus = Number(bonusDelta || 0);
+    if (!Number.isInteger(purchased) || !Number.isInteger(bonus) || (purchased === 0 && bonus === 0)) {
+      setActionError('En az bir alan için sıfırdan farklı tam sayı girin.');
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    try {
+      await rpc('admin_adjust_coin_wallet', {
+        p_user_id: id,
+        p_purchased_delta: purchased,
+        p_bonus_delta: bonus,
+        p_reason: walletReason,
+        p_idempotency_key: `ui-${crypto.randomUUID()}`,
+      });
+      setWalletOpen(false);
+      setPurchasedDelta('');
+      setBonusDelta('');
+      setNotice('Coin bakiyesi düzeltildi; önce/sonra değerleri denetim kaydına işlendi.');
+      reload();
+    } catch (caught) {
+      setActionError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading && !data) return <Loading label="Kullanıcı yükleniyor…" />;
+  if (error) return <ErrorBox error={error} onRetry={reload} />;
+  if (!data) return null;
+
+  const acc = accountStatus(data.status);
+  const age = ageStatus(data.age_verification?.status);
+  const kyc = kycStatus(data.kyc?.status);
+
+  return (
+    <>
+      <PageHeader
+        title={`@${data.username}`}
+        subtitle={
+          <span className="row gap wrap">
+            <Badge tone={acc.tone}>{acc.label}</Badge>
+            <Badge tone={age.tone}>Yaş: {age.label}</Badge>
+            <Badge tone={kyc.tone}>KYC: {kyc.label}</Badge>
+            <span className={`presence-text ${data.online ? 'online' : ''}`}>
+              {data.online ? 'Çevrimiçi' : `Son görülme: ${formatDateTime(data.last_seen_at)}`}
+            </span>
+          </span>
+        }
+        actions={
+          <>
+            <Link className="btn subtle" to={`/calls?user=${data.user_id}`}>
+              Görüşmeler
+            </Link>
+            {hasPermission('audit.view') && (
+              <Link className="btn subtle" to={`/audit?entity_id=${data.user_id}`}>
+                Denetim geçmişi
+              </Link>
+            )}
+            <Link className="btn subtle" to="/kyc">
+              KYC kuyruğu
+            </Link>
+          </>
+        }
+      />
+
+      {notice && <div className="alert success">{notice}</div>}
+
+      <div className="detail-grid">
+        <div className="stack">
+          <Card title="Profil">
+            <div className="profile-head">
+              {data.avatar_url ? (
+                <img src={data.avatar_url} alt="" className="avatar large" />
+              ) : (
+                <span className="avatar large placeholder">
+                  {data.username.slice(0, 2).toUpperCase()}
+                </span>
+              )}
+              <div>
+                <strong>
+                  {[data.first_name, data.last_name].filter(Boolean).join(' ') || 'İsim girilmemiş'}
+                </strong>
+                <p className="muted">{data.bio || 'Biyografi yok'}</p>
+              </div>
+            </div>
+            <KeyValue
+              rows={[
+                ['Kullanıcı ID', <span className="mono">{data.user_id}</span>],
+                ['E-posta', data.email ?? <span className="muted">görüntüleme yetkisi yok</span>],
+                [
+                  'E-posta doğrulama',
+                  data.email_confirmed_at ? formatDateTime(data.email_confirmed_at) : 'Doğrulanmadı',
+                ],
+                ['Ülke', data.country_code ?? '—'],
+                ['Dil', data.language],
+                ['Doğum tarihi', formatDate(data.birth_date)],
+                ['Kayıt', formatDateTime(data.created_at)],
+                ['Görünürlük', data.discoverable ? 'Keşfedilebilir' : 'Gizli'],
+                ['Dakika ücreti', formatCoins(data.price_per_minute)],
+                ['Son görülme görünürlüğü', data.show_last_seen ? 'Açık' : 'Kapalı'],
+                ['Eski rol', data.legacy_role],
+              ]}
+            />
+          </Card>
+
+          <Card title="Cüzdanlar">
+            <div className="stats-grid tight">
+              <Stat
+                label="Satın alınmış coin"
+                value={formatNumber(data.coin_wallet.purchased_coins)}
+                hint={`Toplam ${formatNumber(data.coin_wallet.total_coins)} coin`}
+              />
+              <Stat
+                label="Bonus coin"
+                value={formatNumber(data.coin_wallet.bonus_coins)}
+                hint="Harcanabilir bonus"
+              />
+              <Stat
+                label="Harcanan coin"
+                value={formatNumber(data.coin_wallet.spent_coins)}
+                hint="Toplam görüşme harcaması"
+              />
+              <Stat
+                label="Bekleyen kazanç"
+                value={formatMoneyMinor(data.earnings_wallet.pending_minor)}
+                hint="Hesaba geçmeyi bekliyor"
+              />
+              <Stat
+                label="Çekilebilir"
+                value={formatMoneyMinor(data.earnings_wallet.available_minor)}
+                hint={`İşlemde: ${formatMoneyMinor(data.earnings_wallet.in_transaction_minor)}`}
+              />
+              <Stat
+                label="Çekilen"
+                value={formatMoneyMinor(data.earnings_wallet.withdrawn_minor)}
+                hint="Tamamlanan toplam"
+              />
+            </div>
+          </Card>
+
+          <Card
+            title="Hesap işlemleri"
+            subtitle="Tüm işlemler gerekçe ve denetim kaydı ile sunucuda doğrulanır."
+          >
+            {!canManage ? (
+              <p className="muted">Hesap durumu değiştirme yetkiniz yok.</p>
+            ) : (
+              <div className="row gap wrap">
+                {STATUS_ACTIONS.filter((action) => action.value !== data.status).map((action) => (
+                  <button
+                    key={action.value}
+                    className={`btn ${action.danger ? 'danger' : ''}`}
+                    onClick={() => {
+                      setActionError(null);
+                      setStatusTarget(action);
+                    }}
+                  >
+                    {action.label}
+                  </button>
+                ))}
+                {data.counts.pending_withdrawals > 0 && (
+                  <span className="muted small">
+                    {data.counts.pending_withdrawals} bekleyen çekim nedeniyle kapatma engellenir.
+                  </span>
+                )}
+              </div>
+            )}
+            {canAdjust && (
+              <div className="sub-block">
+                <h3>Coin düzeltmesi</h3>
+                <p className="muted small">
+                  Bakiye düzeltmeleri denetlenebilir kayıt oluşturur; doğrudan tablo düzenlemesi yoktur.
+                </p>
+                <button
+                  className="btn"
+                  onClick={() => {
+                    setActionError(null);
+                    setWalletOpen(true);
+                  }}
+                >
+                  Bakiye düzelt
+                </button>
+              </div>
+            )}
+          </Card>
+        </div>
+
+        <div className="stack">
+          <Card title="KYC ve yaş doğrulama">
+            <KeyValue
+              rows={[
+                ['Yaş durumu', <Badge tone={age.tone}>{age.label}</Badge>],
+                ['Yaş sağlayıcı', data.age_verification?.provider ?? '—'],
+                ['Yaş incelendi', formatDateTime(data.age_verification?.reviewed_at)],
+                ['KYC durumu', <Badge tone={kyc.tone}>{kyc.label}</Badge>],
+                ['KYC sağlayıcı', data.kyc?.provider ?? '—'],
+                ['KYC referans', data.kyc?.provider_reference ?? '—'],
+                ['KYC notu', data.kyc?.decision_reason ?? '—'],
+                ['Gönderildi', formatDateTime(data.kyc?.submitted_at)],
+                ['İncelendi', formatDateTime(data.kyc?.reviewed_at)],
+              ]}
+            />
+          </Card>
+
+          <Card title="Sayaçlar">
+            <div className="mini-stats">
+              <div>
+                <span>Toplam görüşme</span>
+                <strong>{formatNumber(data.counts.calls_total)}</strong>
+              </div>
+              <div>
+                <span>Aleyhine şikayet</span>
+                <strong>{formatNumber(data.counts.reports_against)}</strong>
+              </div>
+              <div>
+                <span>Açık şikayet</span>
+                <strong>{formatNumber(data.counts.open_reports_against)}</strong>
+              </div>
+              <div>
+                <span>Çekim talebi</span>
+                <strong>{formatNumber(data.counts.withdrawals_total)}</strong>
+              </div>
+              <div>
+                <span>Açık destek talebi</span>
+                <strong>{formatNumber(data.counts.support_tickets_open)}</strong>
+              </div>
+              <div>
+                <span>Engelleme</span>
+                <strong>{formatNumber(data.counts.blocks_made)}</strong>
+              </div>
+            </div>
+          </Card>
+
+          <Card title="Ödeme yöntemleri" subtitle="Hesap numaraları yalnızca son 4 hane ile gösterilir.">
+            {data.payout_methods.length === 0 ? (
+              <p className="muted">Kayıtlı ödeme yöntemi yok.</p>
+            ) : (
+              <ul className="plain-list">
+                {data.payout_methods.map((method) => (
+                  <li key={method.id}>
+                    <div>
+                      <strong>{method.method}</strong>
+                      {method.is_default && <Badge tone="blue">varsayılan</Badge>}
+                      {!method.active && <Badge tone="gray">pasif</Badge>}
+                      <div className="muted small">
+                        {method.bank_name ?? '—'} · {method.bank_country ?? '—'}
+                      </div>
+                    </div>
+                    <span className="mono">
+                      {method.iban_last4
+                        ? `IBAN ••••${method.iban_last4}`
+                        : method.account_last4
+                          ? `Hesap ••••${method.account_last4}`
+                          : '—'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          {data.admin_member && (
+            <Card title="Yönetici kaydı">
+              <KeyValue
+                rows={[
+                  ['Rol', data.admin_member.role],
+                  ['Aktif', data.admin_member.active ? 'Evet' : 'Hayır'],
+                  ['MFA zorunlu', data.admin_member.mfa_required ? 'Evet' : 'Hayır'],
+                  ['Görünen ad', data.admin_member.display_name ?? '—'],
+                  ['Atanma', formatDateTime(data.admin_member.created_at)],
+                  ['Kendi hesabınız', data.user_id === me?.user_id ? 'Evet' : 'Hayır'],
+                ]}
+              />
+            </Card>
+          )}
+        </div>
+      </div>
+
+      <ReasonModal
+        open={Boolean(statusTarget)}
+        title={statusTarget?.label ?? ''}
+        description={`@${data.username} hesabı için yeni durum: ${statusTarget?.label}. Gerekçe denetim kaydına yazılır.`}
+        danger={statusTarget?.danger}
+        confirmLabel="Durumu uygula"
+        busy={busy}
+        error={actionError}
+        onCancel={() => setStatusTarget(null)}
+        onConfirm={changeStatus}
+      />
+
+      <Modal
+        open={walletOpen}
+        title="Coin bakiyesi düzelt"
+        subtitle={`@${data.username} · Mevcut: ${formatNumber(
+          data.coin_wallet.purchased_coins,
+        )} satın alınmış + ${formatNumber(data.coin_wallet.bonus_coins)} bonus`}
+        onClose={() => {
+          if (!busy) setWalletOpen(false);
+        }}
+        footer={
+          <div className="row gap end">
+            <button className="btn subtle" onClick={() => setWalletOpen(false)} disabled={busy}>
+              Vazgeç
+            </button>
+            <button className="btn primary" onClick={adjustWallet} disabled={busy}>
+              {busy ? 'Kaydediliyor…' : 'Düzeltmeyi uygula'}
+            </button>
+          </div>
+        }
+      >
+        <div className="form-grid two">
+          <Field label="Satın alınmış coin değişimi" hint="Negatif değer düşer.">
+            <input
+              type="number"
+              step="1"
+              value={purchasedDelta}
+              onChange={(event) => setPurchasedDelta(event.target.value)}
+              placeholder="0"
+            />
+          </Field>
+          <Field label="Bonus coin değişimi" hint="Negatif değer düşer.">
+            <input
+              type="number"
+              step="1"
+              value={bonusDelta}
+              onChange={(event) => setBonusDelta(event.target.value)}
+              placeholder="0"
+            />
+          </Field>
+        </div>
+        <Field label="Gerekçe" required>
+          <textarea
+            rows={3}
+            value={walletReason}
+            onChange={(event) => setWalletReason(event.target.value)}
+            placeholder="Düzeltmenin nedenini yazın…"
+          />
+        </Field>
+        {actionError && <div className="alert error">{actionError}</div>}
+        <div className="info-banner warning">
+          <Icon name="shield" size={16} />
+          <div>Bu işlem finans denetim kaydına önce/sonra bakiyeleriyle birlikte yazılır.</div>
+        </div>
+      </Modal>
+    </>
+  );
+}

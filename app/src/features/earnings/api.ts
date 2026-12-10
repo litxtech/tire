@@ -1,0 +1,347 @@
+import { DataError, toDataError } from '@/services/dataErrors';
+import { mediaApiFetch } from '@/services/apiClient';
+import { supabase } from '@/services/supabase';
+import type { TranslationKey } from '@/i18n';
+import {
+  mapCallChargeSummary,
+  mapEarningsOverview,
+  mapEarningsTransaction,
+  mapEarningsWallet,
+  mapFinanceNotification,
+  mapKycVerification,
+  mapPayoutMethod,
+  mapWithdrawal,
+  mapWithdrawalEvent,
+  type CallChargeSummary,
+  type EarningsLedgerRow,
+  type EarningsOverview,
+  type EarningsOverviewRow,
+  type EarningsTransaction,
+  type EarningsWallet,
+  type EarningsWalletRow,
+  type FinanceNotification,
+  type FinanceNotificationRow,
+  type KycVerification,
+  type KycVerificationRow,
+  type PayoutMethod,
+  type PayoutMethodKind,
+  type PayoutMethodRow,
+  type Withdrawal,
+  type WithdrawalEvent,
+  type WithdrawalEventRow,
+  type WithdrawalRow,
+} from './types';
+
+const RPC_ERROR_KEYS: Record<string, TranslationKey> = {
+  not_authenticated: 'errors.sessionRequired',
+  forbidden: 'errors.sessionRequired',
+  kyc_required: 'earnings.errors.kycRequired',
+  payout_provider_not_configured: 'earnings.errors.providerNotConfigured',
+  below_minimum_withdrawal: 'earnings.errors.belowMinimum',
+  above_maximum_withdrawal: 'earnings.errors.aboveMaximum',
+  insufficient_earnings: 'earnings.errors.insufficient',
+  payout_method_not_found: 'earnings.errors.methodNotFound',
+  invalid_iban: 'earnings.errors.invalidIban',
+  invalid_account_number: 'earnings.errors.invalidAccount',
+  invalid_payout_method: 'earnings.errors.invalidMethod',
+  invalid_account_holder: 'earnings.errors.invalidHolder',
+  invalid_bank_name: 'earnings.errors.invalidBank',
+  invalid_bank_country: 'earnings.errors.invalidCountry',
+  invalid_bank_address: 'earnings.errors.invalidAddress',
+  invalid_client_reference: 'errors.unknown',
+  kyc_already_pending: 'earnings.kyc.alreadyPending',
+  kyc_already_verified: 'earnings.kyc.alreadyVerified',
+  withdrawal_not_found: 'earnings.errors.withdrawalNotFound',
+  withdrawal_not_cancellable: 'earnings.errors.notCancellable',
+};
+
+function rpcError(error: { message?: string; code?: string }, fallback: TranslationKey): DataError {
+  const key = RPC_ERROR_KEYS[(error.message ?? '').toLowerCase()];
+  return new DataError(key ?? fallback, error.code, error);
+}
+
+async function requireUserId(): Promise<string> {
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+  if (error || !user) throw new DataError('errors.sessionRequired');
+  return user.id;
+}
+
+export async function fetchEarningsWallet(): Promise<EarningsWallet> {
+  const userId = await requireUserId();
+  const { data, error } = await supabase
+    .from('earnings_wallets')
+    .select('user_id, currency, pending_minor, available_minor, withdrawn_minor, updated_at')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) throw toDataError(error, 'errors.loadFailed');
+  if (!data) throw new DataError('errors.loadFailed');
+  return mapEarningsWallet(data as EarningsWalletRow);
+}
+
+export async function fetchEarningsOverview(): Promise<EarningsOverview> {
+  await requireUserId();
+  const { data, error } = await supabase.rpc('get_earnings_overview');
+  if (error) throw rpcError(error, 'errors.loadFailed');
+  if (!data) throw new DataError('errors.loadFailed');
+  return mapEarningsOverview(data as EarningsOverviewRow);
+}
+
+export async function fetchEarningsTransactions(limit = 30): Promise<EarningsTransaction[]> {
+  const userId = await requireUserId();
+  const { data, error } = await supabase
+    .from('earnings_ledger')
+    .select(
+      'id, entry_type, call_charge_id, gross_coins, commission_coins, net_coins, commission_rate_bps, usd_per_coin_micros, gross_minor, commission_minor, net_minor, status, created_at'
+    )
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+
+  if (error) throw toDataError(error, 'errors.loadFailed');
+  return ((data ?? []) as EarningsLedgerRow[]).map(mapEarningsTransaction);
+}
+
+export interface EarningDetail {
+  earning: EarningsTransaction;
+  charge: CallChargeSummary | null;
+}
+
+export async function fetchEarningDetail(earningId: string): Promise<EarningDetail> {
+  const userId = await requireUserId();
+  const { data, error } = await supabase
+    .from('earnings_ledger')
+    .select(
+      'id, entry_type, call_charge_id, gross_coins, commission_coins, net_coins, commission_rate_bps, usd_per_coin_micros, gross_minor, commission_minor, net_minor, status, created_at'
+    )
+    .eq('id', earningId)
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) throw toDataError(error, 'errors.loadFailed');
+  if (!data) throw new DataError('errors.loadFailed');
+
+  const earning = mapEarningsTransaction(data as EarningsLedgerRow);
+  let charge: CallChargeSummary | null = null;
+  if (earning.callChargeId) {
+    const { data: chargeData, error: chargeError } = await supabase
+      .from('call_charges')
+      .select('id, billed_seconds, price_per_minute, charged_coins, created_at')
+      .eq('id', earning.callChargeId)
+      .maybeSingle();
+    if (chargeError) throw toDataError(chargeError, 'errors.loadFailed');
+    if (chargeData) charge = mapCallChargeSummary(chargeData);
+  }
+  return { earning, charge };
+}
+
+export async function releaseMyEarnings(): Promise<number> {
+  await requireUserId();
+  const { data, error } = await supabase.rpc('release_my_earnings');
+  if (error) throw rpcError(error, 'errors.unknown');
+  return Number(data ?? 0);
+}
+
+// --- payout methods --------------------------------------------------------
+
+export async function fetchPayoutMethods(): Promise<PayoutMethod[]> {
+  const userId = await requireUserId();
+  const { data, error } = await supabase
+    .from('payout_methods')
+    .select(
+      'id, method, account_holder, bank_name, iban, account_number, bank_country, bank_address, currency, is_default, created_at'
+    )
+    .eq('user_id', userId)
+    .eq('active', true)
+    .order('is_default', { ascending: false })
+    .order('created_at', { ascending: false });
+
+  if (error) throw toDataError(error, 'errors.loadFailed');
+  return ((data ?? []) as PayoutMethodRow[]).map(mapPayoutMethod);
+}
+
+export interface PayoutMethodInput {
+  id?: string;
+  method: PayoutMethodKind;
+  accountHolder: string;
+  bankName: string;
+  iban?: string;
+  accountNumber?: string;
+  bankCountry: string;
+  bankAddress?: string;
+  isDefault: boolean;
+}
+
+export async function savePayoutMethod(input: PayoutMethodInput): Promise<PayoutMethod> {
+  await requireUserId();
+  const { data, error } = await supabase.rpc('upsert_payout_method', {
+    p_id: input.id ?? null,
+    p_method: input.method,
+    p_account_holder: input.accountHolder,
+    p_bank_name: input.bankName,
+    p_iban: input.method === 'iban' ? (input.iban ?? null) : null,
+    p_account_number: input.method === 'local_transfer' ? (input.accountNumber ?? null) : null,
+    p_bank_country: input.bankCountry,
+    p_bank_address: input.bankAddress ?? null,
+    p_is_default: input.isDefault,
+  });
+  if (error) throw rpcError(error, 'errors.saveFailed');
+  return mapPayoutMethod(data as PayoutMethodRow);
+}
+
+export async function removePayoutMethod(id: string): Promise<void> {
+  await requireUserId();
+  const { error } = await supabase.rpc('remove_payout_method', { p_id: id });
+  if (error) throw rpcError(error, 'errors.saveFailed');
+}
+
+// --- KYC -------------------------------------------------------------------
+
+export async function fetchKycVerification(): Promise<KycVerification | null> {
+  const userId = await requireUserId();
+  const { data, error } = await supabase
+    .from('kyc_verifications')
+    .select('status, provider, decision_reason, submitted_at, reviewed_at')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) throw toDataError(error, 'errors.loadFailed');
+  return data ? mapKycVerification(data as KycVerificationRow) : null;
+}
+
+export async function submitKycRequest(): Promise<KycVerification> {
+  await requireUserId();
+  const { data, error } = await supabase.rpc('submit_kyc_request');
+  if (error) throw rpcError(error, 'errors.saveFailed');
+  return mapKycVerification(data as KycVerificationRow);
+}
+
+// --- withdrawals -----------------------------------------------------------
+
+export async function fetchWithdrawals(limit = 50): Promise<Withdrawal[]> {
+  const userId = await requireUserId();
+  const { data, error } = await supabase
+    .from('withdrawal_requests')
+    .select(
+      'id, user_id, amount_minor, currency, status, payout_method_id, payout_snapshot, provider, provider_reference, failure_reason, requested_at, resolved_at, updated_at'
+    )
+    .eq('user_id', userId)
+    .order('requested_at', { ascending: false })
+    .limit(limit);
+
+  if (error) throw toDataError(error, 'errors.loadFailed');
+  return ((data ?? []) as WithdrawalRow[]).map(mapWithdrawal);
+}
+
+export async function fetchWithdrawal(id: string): Promise<Withdrawal> {
+  const userId = await requireUserId();
+  const { data, error } = await supabase
+    .from('withdrawal_requests')
+    .select(
+      'id, user_id, amount_minor, currency, status, payout_method_id, payout_snapshot, provider, provider_reference, failure_reason, requested_at, resolved_at, updated_at'
+    )
+    .eq('id', id)
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) throw toDataError(error, 'errors.loadFailed');
+  if (!data) throw new DataError('earnings.errors.withdrawalNotFound');
+  return mapWithdrawal(data as WithdrawalRow);
+}
+
+export async function fetchWithdrawalEvents(withdrawalId: string): Promise<WithdrawalEvent[]> {
+  await requireUserId();
+  const { data, error } = await supabase
+    .from('withdrawal_events')
+    .select('id, withdrawal_id, event_type, status, reason, provider_reference, created_at')
+    .eq('withdrawal_id', withdrawalId)
+    .order('created_at', { ascending: true });
+
+  if (error) throw toDataError(error, 'errors.loadFailed');
+  return ((data ?? []) as WithdrawalEventRow[]).map(mapWithdrawalEvent);
+}
+
+export async function createWithdrawal(
+  amountMinor: number,
+  payoutMethodId: string,
+  clientReference: string
+): Promise<Withdrawal> {
+  await requireUserId();
+  const { data, error } = await supabase.rpc('create_withdrawal_request', {
+    p_amount_minor: amountMinor,
+    p_payout_method_id: payoutMethodId,
+    p_client_reference: clientReference,
+  });
+  if (error) throw rpcError(error, 'errors.saveFailed');
+  return mapWithdrawal(data as WithdrawalRow);
+}
+
+export async function cancelWithdrawal(id: string): Promise<Withdrawal> {
+  await requireUserId();
+  const { data, error } = await supabase.rpc('cancel_withdrawal_request', {
+    p_withdrawal_id: id,
+  });
+  if (error) throw rpcError(error, 'errors.saveFailed');
+  return mapWithdrawal(data as WithdrawalRow);
+}
+
+// --- notifications ---------------------------------------------------------
+
+export async function fetchFinanceNotifications(limit = 20): Promise<FinanceNotification[]> {
+  const userId = await requireUserId();
+  const { data, error } = await supabase
+    .from('finance_notifications')
+    .select('id, kind, payload, read_at, created_at')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+
+  if (error) throw toDataError(error, 'errors.loadFailed');
+  return ((data ?? []) as FinanceNotificationRow[]).map(mapFinanceNotification);
+}
+
+export async function markFinanceNotificationsRead(id?: string): Promise<number> {
+  await requireUserId();
+  const { data, error } = await supabase.rpc('mark_finance_notifications_read', {
+    p_notification_id: id ?? null,
+  });
+  if (error) throw rpcError(error, 'errors.unknown');
+  return Number(data ?? 0);
+}
+
+// --- FX --------------------------------------------------------------------
+
+export interface FxRateInfo {
+  quote: string;
+  rateMicros: number;
+  source: string;
+  fetchedAt: string;
+}
+
+interface FxRatesResponse {
+  configured: boolean;
+  base: 'USD';
+  rates: { quote: string; rate_micros: number; source: string; fetched_at: string }[];
+}
+
+/**
+ * Gösterim amaçlı yerel kur. Kur yoksa null döner; tahmini değer üretilmez.
+ * Kaynak, Worker'ın servis anahtarıyla okuduğu exchange_rates tablosudur.
+ */
+export async function fetchExchangeRate(quote: string): Promise<FxRateInfo | null> {
+  const response = await mediaApiFetch<FxRatesResponse>(
+    `/fx/rates?quote=${encodeURIComponent(quote)}`
+  );
+  if (!response.configured) return null;
+  const match = response.rates.find((rate) => rate.quote === quote);
+  if (!match) return null;
+  return {
+    quote: match.quote,
+    rateMicros: match.rate_micros,
+    source: match.source,
+    fetchedAt: match.fetched_at,
+  };
+}

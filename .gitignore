@@ -1,0 +1,16 @@
+node_modules/
+.wrangler/
+.dev.vars
+.expo/
+supabase/.temp/
+*.out
+.env
+.env.*
+!.env.example
+dist/
+.DS_Store
+*.log
+
+# Firebase Admin SDK service account keys (server-only, never commit)
+*-firebase-adminsdk-*.json
+*service-account*.json
