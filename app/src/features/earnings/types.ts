@@ -134,10 +134,29 @@ export interface PayoutMethod {
 
 export interface KycVerification {
   status: KycStatus;
+  gender: 'female' | 'male' | null;
   provider: string | null;
   decisionReason: string | null;
   submittedAt: string | null;
   reviewedAt: string | null;
+}
+
+export type KycDocumentKind = 'id_front' | 'id_back' | 'selfie';
+
+export interface KycDocument {
+  id: string;
+  kind: KycDocumentKind;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedAt: string;
+}
+
+export interface KycDocumentRow {
+  id: string;
+  kind: KycDocumentKind;
+  mime_type: string;
+  size_bytes: number;
+  uploaded_at: string;
 }
 
 export interface FinanceNotification {
@@ -257,6 +276,7 @@ export interface PayoutMethodRow {
 
 export interface KycVerificationRow {
   status: KycStatus;
+  gender: 'female' | 'male' | null;
   provider: string | null;
   decision_reason: string | null;
   submitted_at: string | null;
@@ -397,10 +417,21 @@ export function mapPayoutMethod(row: PayoutMethodRow): PayoutMethod {
 export function mapKycVerification(row: KycVerificationRow): KycVerification {
   return {
     status: row.status,
+    gender: row.gender ?? null,
     provider: row.provider,
     decisionReason: row.decision_reason,
     submittedAt: row.submitted_at,
     reviewedAt: row.reviewed_at,
+  };
+}
+
+export function mapKycDocument(row: KycDocumentRow): KycDocument {
+  return {
+    id: row.id,
+    kind: row.kind,
+    mimeType: row.mime_type,
+    sizeBytes: row.size_bytes,
+    uploadedAt: row.uploaded_at,
   };
 }
 

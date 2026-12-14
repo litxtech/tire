@@ -2,7 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
+import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
+import { VipBadge } from '@/components/ui/VipBadge';
 import { colors, radius, spacing } from '@/constants/theme';
+import { useVipFlags } from '@/features/vip/flagsCache';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 import type { ConversationSummary } from '../types';
@@ -12,13 +15,16 @@ interface ConversationRowProps {
   conversation: ConversationSummary;
   onPress: () => void;
   onLongPress: () => void;
+  selectable?: boolean;
+  selected?: boolean;
 }
 
 function previewFor(
   conversation: ConversationSummary,
   t: (key: TranslationKey) => string
 ): string {
-  if (conversation.lastMessagePreview) return conversation.lastMessagePreview;
+  const rawPreview = conversation.lastMessagePreview?.trim() ?? '';
+  if (rawPreview && rawPreview !== `[${conversation.lastMessageKind ?? ''}]`) return rawPreview;
   switch (conversation.lastMessageKind) {
     case 'image':
       return t('messages.previewPhoto');
@@ -30,13 +36,22 @@ function previewFor(
       return t('messages.previewFile');
     case 'location':
       return t('messages.previewLocation');
+    case 'gift':
+      return t('messages.previewGift');
     default:
       return '';
   }
 }
 
-export function ConversationRow({ conversation, onPress, onLongPress }: ConversationRowProps) {
+export function ConversationRow({
+  conversation,
+  onPress,
+  onLongPress,
+  selectable = false,
+  selected = false,
+}: ConversationRowProps) {
   const { t, formatTime, formatShortDate } = useI18n();
+  const vip = useVipFlags(conversation.peer.id);
   const name = peerName(conversation.peer);
   const preview = previewFor(conversation, t);
   const unread = conversation.unreadCount > 0;
@@ -50,6 +65,7 @@ export function ConversationRow({ conversation, onPress, onLongPress }: Conversa
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={selectable ? { selected } : undefined}
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={300}
@@ -61,12 +77,28 @@ export function ConversationRow({ conversation, onPress, onLongPress }: Conversa
         paddingHorizontal: spacing.xs,
         borderBottomWidth: 1,
         borderBottomColor: colors.border,
-        backgroundColor: pressed ? colors.surface : 'transparent',
+        backgroundColor: selected ? colors.surface : pressed ? colors.surface : 'transparent',
       })}
     >
       <View>
-        <Avatar uri={conversation.peer.avatarUrl} name={name} size={52} />
-        {conversation.online ? (
+        <Avatar uri={conversation.peer.avatarUrl} name={name} size={52} userId={conversation.peer.id} />
+        {selectable ? (
+          <View
+            style={{
+              position: 'absolute',
+              right: -3,
+              bottom: -3,
+              borderRadius: radius.full,
+              backgroundColor: colors.background,
+            }}
+          >
+            <Ionicons
+              name={selected ? 'checkmark-circle' : 'ellipse-outline'}
+              size={21}
+              color={selected ? colors.accent : colors.muted}
+            />
+          </View>
+        ) : conversation.online ? (
           <View
             style={{
               position: 'absolute',
@@ -92,6 +124,10 @@ export function ConversationRow({ conversation, onPress, onLongPress }: Conversa
           >
             {name}
           </AppText>
+          {conversation.peer.identityVerified ? (
+            <VerifiedBadge size={13} gender={conversation.peer.identityGender} />
+          ) : null}
+          {vip.showBadge ? <VipBadge size="xs" /> : null}
           {conversation.pinned ? (
             <Ionicons name="pin" size={12} color={colors.muted} />
           ) : null}

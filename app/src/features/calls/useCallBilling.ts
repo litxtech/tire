@@ -56,6 +56,10 @@ export function useCallBilling({
         failures = 0;
         setBilling(next);
 
+        if (next.remainingSeconds !== null && next.remainingSeconds > 15) {
+          exhaustedRef.current = false;
+        }
+
         if (
           isCaller &&
           next.remainingSeconds !== null &&

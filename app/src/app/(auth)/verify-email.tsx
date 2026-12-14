@@ -2,23 +2,26 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Notice } from '@/components/ui/Notice';
-import { TextButton } from '@/components/ui/TextButton';
-import { colors, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   resendVerificationEmail,
   signOutLocal,
   verifyEmailCode,
 } from '@/features/auth/api';
-import { AuthScaffold } from '@/features/auth/components/AuthScaffold';
+import {
+  AuthGlassLink,
+  AuthGlassNotice,
+  AuthSecondaryButton,
+  AuthSubmitButton,
+} from '@/features/auth/components/AuthGlass';
+import { AuthHeroLobby } from '@/features/auth/components/AuthHeroLobby';
+import { OtpCodeField } from '@/features/auth/components/OtpCodeField';
 import { AuthError } from '@/features/auth/errors';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 
 const RESEND_SECONDS = 60;
+const VERIFY_HERO = require('../../../assets/images/auth-verify-hero.jpg');
 
 export default function VerifyEmailScreen() {
   const { t } = useI18n();
@@ -34,9 +37,10 @@ export default function VerifyEmailScreen() {
   const [resending, setResending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const submittingRef = useRef(false);
 
   useEffect(() => {
-    if (user?.email_confirmed_at) router.replace('/(tabs)/profile');
+    if (user?.email_confirmed_at) router.replace('/');
   }, [user?.email_confirmed_at, router]);
 
   useEffect(() => {
@@ -60,6 +64,7 @@ export default function VerifyEmailScreen() {
     setResending(true);
     try {
       await resendVerificationEmail(email);
+      setCode('');
       setInfo(t('auth.verify.resent'));
       setCooldown(RESEND_SECONDS);
     } catch (err) {
@@ -69,22 +74,34 @@ export default function VerifyEmailScreen() {
     }
   }
 
-  async function handleVerify() {
-    setError(null);
-    setInfo(null);
-    if (!code.trim()) {
-      setError('validation.required');
+  async function handleVerify(tokenOverride?: string) {
+    const token = (tokenOverride ?? code).trim();
+    if (token.length !== 6) {
+      setError('auth.verify.invalidCode');
       return;
     }
+    if (submittingRef.current) return;
+
+    submittingRef.current = true;
+    setError(null);
+    setInfo(null);
     setSubmitting(true);
     try {
-      await verifyEmailCode(email, code);
-      router.replace('/(tabs)/profile');
+      await verifyEmailCode(email, token);
+      router.replace('/');
     } catch (err) {
       setError(err instanceof AuthError ? err.messageKey : 'auth.verify.invalidCode');
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
+  }
+
+  function handleCodeChange(next: string) {
+    setError(null);
+    setCode(next);
+    // Kod tamamlanınca ayrıca butona basmaya gerek kalmadan doğrula.
+    if (next.length === 6) void handleVerify(next);
   }
 
   async function handleLogout() {
@@ -92,55 +109,76 @@ export default function VerifyEmailScreen() {
     router.replace('/login');
   }
 
-  if (!email) {
-    return (
-      <AuthScaffold title={t('auth.verify.title')}>
-        <Notice tone="error" message={t('errors.sessionRequired')} />
-        <Button label={t('auth.verify.logout')} onPress={handleLogout} variant="secondary" />
-      </AuthScaffold>
-    );
-  }
-
   return (
-    <AuthScaffold title={t('auth.verify.title')} subtitle={t('auth.verify.body', { email })}>
-      {error ? <Notice tone="error" message={t(error)} /> : null}
-      {info ? <Notice tone="success" message={info} /> : null}
-
-      <Input
-        label={t('auth.verify.codeLabel')}
-        value={code}
-        onChangeText={setCode}
-        placeholder={t('auth.verify.codePlaceholder')}
-        keyboardType="number-pad"
-        maxLength={6}
-        textContentType="oneTimeCode"
-        autoComplete="one-time-code"
-      />
-
-      <Button label={t('auth.verify.verifyButton')} onPress={handleVerify} loading={submitting} />
-
-      {cooldown > 0 ? (
-        <View style={{ alignItems: 'center' }}>
-          <AppText variant="caption" color={colors.muted}>
-            {t('auth.verify.resendIn', { seconds: cooldown })}
-          </AppText>
-        </View>
+    <AuthHeroLobby
+      showBack
+      onBack={() => void handleLogout()}
+      showLegalNote={false}
+      image={VERIFY_HERO}
+      showMembers={false}
+      showFaces={false}
+      badgeLabel={t('auth.verify.heroBadge')}
+      badgeIcon="mail"
+      headline={t('auth.verify.heroHeadline')}
+      features={[
+        { icon: 'keypad', label: t('auth.verify.heroFeatureCode') },
+        { icon: 'refresh', label: t('auth.verify.heroFeatureResend') },
+        { icon: 'checkmark-circle', label: t('auth.verify.heroFeatureReady') },
+      ]}
+    >
+      {!email ? (
+        <>
+          <AuthGlassNotice tone="error" message={t('errors.sessionRequired')} />
+          <AuthSecondaryButton
+            label={t('auth.verify.logout')}
+            icon="people-outline"
+            onPress={() => void handleLogout()}
+          />
+        </>
       ) : (
-        <Button
-          label={t('auth.verify.resend')}
-          onPress={handleResend}
-          loading={resending}
-          variant="secondary"
-        />
+        <>
+          {error ? <AuthGlassNotice tone="error" message={t(error)} /> : null}
+          {info ? <AuthGlassNotice tone="success" message={info} /> : null}
+
+          <AppText variant="caption" color="rgba(255,255,255,0.66)">
+            {t('auth.verify.body', { email })}
+          </AppText>
+
+          <AppText variant="caption" color="rgba(255,255,255,0.62)">
+            {t('auth.verify.codeLabel')}
+          </AppText>
+
+          <OtpCodeField
+            value={code}
+            onChange={handleCodeChange}
+            editable={!submitting}
+          />
+
+          <AuthSubmitButton
+            label={t('auth.verify.verifyButton')}
+            icon="checkmark"
+            loading={submitting}
+            onPress={() => void handleVerify()}
+          />
+
+          {cooldown > 0 ? (
+            <View style={{ alignItems: 'center' }}>
+              <AppText variant="caption" color="rgba(255,255,255,0.55)">
+                {t('auth.verify.resendIn', { seconds: cooldown })}
+              </AppText>
+            </View>
+          ) : (
+            <AuthSecondaryButton
+              label={t('auth.verify.resend')}
+              icon="refresh"
+              loading={resending}
+              onPress={() => void handleResend()}
+            />
+          )}
+
+          <AuthGlassLink label={t('auth.verify.logout')} onPress={() => void handleLogout()} />
+        </>
       )}
-
-      <AppText variant="caption" color={colors.textSecondary} style={{ textAlign: 'center' }}>
-        {t('auth.verify.linkHint')}
-      </AppText>
-
-      <View style={{ flexDirection: 'row', justifyContent: 'center', marginTop: spacing.sm }}>
-        <TextButton label={t('auth.verify.logout')} onPress={handleLogout} />
-      </View>
-    </AuthScaffold>
+    </AuthHeroLobby>
   );
 }

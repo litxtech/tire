@@ -1,4 +1,5 @@
 import { parseLocationMetadata } from '@/features/maps/api';
+import { fetchIdentityBadges } from '@/features/profile/identityBadges';
 import { mediaApiFetch } from '@/services/apiClient';
 import { DataError, toDataError } from '@/services/dataErrors';
 import { supabase } from '@/services/supabase';
@@ -23,6 +24,7 @@ interface RawPeer {
   last_name: string | null;
   avatar_url: string | null;
   country_code: string | null;
+  language?: string | null;
 }
 
 interface RawMessage {
@@ -38,6 +40,12 @@ interface RawMessage {
   deleted_for_all: boolean;
   created_at: string;
   sender: RawPeer;
+  gift: {
+    gift_id: string;
+    quantity: number;
+    total_coins: number;
+    rarity: string | null;
+  } | null;
   attachments: {
     id: string;
     kind: MessageAttachment['kind'];
@@ -78,6 +86,9 @@ function parsePeer(raw: RawPeer): ChatPeer {
     lastName: raw.last_name,
     avatarUrl: raw.avatar_url,
     countryCode: raw.country_code,
+    identityVerified: false,
+    identityGender: null,
+    language: raw.language ?? null,
   };
 }
 
@@ -116,6 +127,20 @@ export function resolveStatus(message: ChatMessage, viewerId: string | null): Me
   return 'sent';
 }
 
+function parseGift(raw: RawMessage['gift']): ChatMessage['gift'] {
+  if (!raw || typeof raw.gift_id !== 'string') return null;
+  const rarity =
+    raw.rarity === 'mini' || raw.rarity === 'premium' || raw.rarity === 'legendary'
+      ? raw.rarity
+      : null;
+  return {
+    giftId: raw.gift_id,
+    quantity: Math.max(1, Number(raw.quantity ?? 1)),
+    totalCoins: Math.max(0, Number(raw.total_coins ?? 0)),
+    rarity,
+  };
+}
+
 export function parseMessage(raw: RawMessage, viewerId?: string | null): ChatMessage {
   const message: ChatMessage = {
     id: raw.id,
@@ -130,6 +155,7 @@ export function parseMessage(raw: RawMessage, viewerId?: string | null): ChatMes
     deletedForAll: raw.deleted_for_all,
     createdAt: raw.created_at,
     sender: parsePeer(raw.sender),
+    gift: parseGift(raw.gift),
     attachments: (raw.attachments ?? []).map(parseAttachment),
     reactions: (raw.reactions ?? []).map(parseReaction),
     receipts: (raw.receipts ?? []).map(parseReceipt),
@@ -163,6 +189,8 @@ function errorKeyFor(message: string): TranslationKey | null {
   if (message.includes('peer_unavailable')) return 'messages.peerUnavailable';
   if (message.includes('empty_message')) return 'messages.emptyMessage';
   if (message.includes('invalid_reply')) return 'messages.sendFailed';
+  if (message.includes('restore_window_expired')) return 'messages.undoExpired';
+  if (message.includes('no_edit_history')) return 'messages.noEditHistory';
   return null;
 }
 
@@ -185,7 +213,18 @@ export async function listConversations(conversationId?: string): Promise<Conver
     p_conversation_id: conversationId ?? null,
   });
   if (error) throw toDataError(error, 'errors.loadFailed');
-  return ((data ?? []) as RawConversation[]).map(parseConversation);
+  const conversations = ((data ?? []) as RawConversation[]).map(parseConversation);
+  if (conversations.length > 0) {
+    const badges = await fetchIdentityBadges(conversations.map((item) => item.peer.id));
+    for (const conversation of conversations) {
+      const badge = badges.get(conversation.peer.id);
+      if (badge) {
+        conversation.peer.identityVerified = badge.verified;
+        conversation.peer.identityGender = badge.gender;
+      }
+    }
+  }
+  return conversations;
 }
 
 export async function fetchConversation(conversationId: string): Promise<ConversationSummary | null> {
@@ -217,19 +256,61 @@ export async function fetchMessage(messageId: string): Promise<ChatMessage> {
   return parseMessage(data as RawMessage);
 }
 
+/**
+ * Veritabanındaki sayısal ek alanları integer'dır; iOS video süresi ondalıklı
+ * milisaniye dönebildiği için `::integer` dönüşümü patlar (22P02). Gönderimden
+ * önce tüm sayısal alanları en yakın tam sayıya yuvarlarız.
+ */
+function wholeNumber(value: number | null | undefined): number | null {
+  if (value == null || !Number.isFinite(value)) return null;
+  return Math.round(value);
+}
+
+function attachmentPayload(attachment: OutgoingAttachment) {
+  return {
+    kind: attachment.kind,
+    url: attachment.url,
+    storage_key: attachment.storageKey ?? null,
+    file_name: attachment.fileName ?? null,
+    content_type: attachment.contentType ?? null,
+    size_bytes: wholeNumber(attachment.sizeBytes),
+    duration_ms: wholeNumber(attachment.durationMs),
+    width: wholeNumber(attachment.width),
+    height: wholeNumber(attachment.height),
+    ...(attachment.metadata
+      ? {
+          latitude: attachment.metadata.latitude,
+          longitude: attachment.metadata.longitude,
+          label: attachment.metadata.label,
+        }
+      : {}),
+  };
+}
+
 export async function sendMessage(item: QueuedMessage): Promise<ChatMessage> {
-  const attachment = item.attachment
-    ? {
-        ...item.attachment,
-        ...(item.attachment.metadata
-          ? {
-              latitude: item.attachment.metadata.latitude,
-              longitude: item.attachment.metadata.longitude,
-              label: item.attachment.metadata.label,
-            }
-          : {}),
-      }
-    : null;
+  const attachments =
+    item.attachments && item.attachments.length > 0
+      ? item.attachments
+      : item.attachment
+        ? [item.attachment]
+        : [];
+
+  // Birden fazla fotoğraf/video tek mesaj grubu olarak yazılır; tek ek eski
+  // RPC'den geçmeye devam eder (eski istemcilerle aynı sözleşme).
+  if (attachments.length > 1) {
+    const { data, error } = await supabase.rpc('send_media_message', {
+      p_conversation_id: item.conversationId,
+      p_client_id: item.clientId,
+      p_body: item.body,
+      p_kind: item.kind,
+      p_reply_to: item.replyToId,
+      p_attachments: attachments.map(attachmentPayload),
+    });
+    if (error) throw toMessageError(error, 'messages.sendFailed');
+    return parseMessage(data as RawMessage);
+  }
+
+  const attachment = attachments[0] ? attachmentPayload(attachments[0]) : null;
   const { data, error } = await supabase.rpc('send_message', {
     p_conversation_id: item.conversationId,
     p_client_id: item.clientId,
@@ -273,6 +354,37 @@ export async function deleteMessage(messageId: string, forAll: boolean): Promise
   if (error) throw toMessageError(error, 'messages.deleteFailed');
 }
 
+export async function deleteMessages(
+  messageIds: string[],
+  forAll = true
+): Promise<{ forAll: number; forMe: number }> {
+  const { data, error } = await supabase.rpc('delete_messages', {
+    p_message_ids: messageIds,
+    p_for_all: forAll,
+  });
+  if (error) throw toMessageError(error, 'messages.deleteFailed');
+  const row = (data ?? {}) as { for_all?: number; for_me?: number };
+  return { forAll: Number(row.for_all ?? 0), forMe: Number(row.for_me ?? 0) };
+}
+
+export async function restoreMessage(messageId: string): Promise<ChatMessage> {
+  const { data, error } = await supabase.rpc('restore_message', { p_message_id: messageId });
+  if (error) throw toMessageError(error, 'messages.deleteFailed');
+  return parseMessage(data as RawMessage);
+}
+
+export async function restoreMessages(messageIds: string[]): Promise<number> {
+  const { data, error } = await supabase.rpc('restore_messages', { p_message_ids: messageIds });
+  if (error) throw toMessageError(error, 'messages.deleteFailed');
+  return Number((data as { restored?: number } | null)?.restored ?? 0);
+}
+
+export async function undoMessageEdit(messageId: string): Promise<ChatMessage> {
+  const { data, error } = await supabase.rpc('undo_message_edit', { p_message_id: messageId });
+  if (error) throw toMessageError(error, 'messages.editFailed');
+  return parseMessage(data as RawMessage);
+}
+
 export async function toggleReaction(messageId: string, emoji: string): Promise<boolean> {
   const { data, error } = await supabase.rpc('toggle_message_reaction', {
     p_message_id: messageId,
@@ -300,6 +412,22 @@ export async function markConversationUnread(conversationId: string): Promise<vo
     p_conversation_id: conversationId,
   });
   if (error) throw toDataError(error, 'errors.saveFailed');
+}
+
+export async function deleteConversations(conversationIds: string[]): Promise<number> {
+  const { data, error } = await supabase.rpc('delete_conversations', {
+    p_conversation_ids: conversationIds,
+  });
+  if (error) throw toDataError(error, 'messages.deleteFailed');
+  return Number((data as { deleted?: number } | null)?.deleted ?? 0);
+}
+
+export async function restoreConversations(conversationIds: string[]): Promise<number> {
+  const { data, error } = await supabase.rpc('restore_conversations', {
+    p_conversation_ids: conversationIds,
+  });
+  if (error) throw toDataError(error, 'messages.deleteFailed');
+  return Number((data as { restored?: number } | null)?.restored ?? 0);
 }
 
 export async function searchMessages(

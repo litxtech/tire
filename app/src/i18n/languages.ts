@@ -100,15 +100,21 @@ export function findLanguageByDeviceCode(code: string | null | undefined): AppLa
   return DEVICE_LANGUAGE_MAP[code.toLowerCase()] ?? null;
 }
 
-/** Cihaz dili destekleniyorsa onu, aksi halde İngilizceyi döndürür. */
-export function detectDeviceLanguage(): AppLanguage {
-  const locales = getLocales();
+/** Verilen cihaz yerel ayarlarından desteklenen ilk dili seçer. */
+export function languageFromLocales(
+  locales: readonly { languageCode?: string | null; languageTag?: string }[]
+): AppLanguage {
   for (const item of locales) {
     const mapped = findLanguageByDeviceCode(item.languageCode);
     if (mapped) return mapped;
   }
   const tag = locales[0]?.languageTag?.split('-')[0];
   return findLanguageByDeviceCode(tag) ?? DEFAULT_LANGUAGE;
+}
+
+/** Cihaz dili destekleniyorsa onu, aksi halde İngilizceyi döndürür. */
+export function detectDeviceLanguage(): AppLanguage {
+  return languageFromLocales(getLocales());
 }
 
 /** Yalnızca cihaz bölge kodunu kullanır; konum izni veya GPS istenmez. */

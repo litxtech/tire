@@ -10,6 +10,12 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
         <rect x="3" y="16" width="7" height="5" rx="1.5" />
       </>
     ),
+    official: (
+      <>
+        <path d="M12 3l2.1 4.6 5 .7-3.6 3.5.9 5-4.4-2.4-4.4 2.4.9-5L4.9 8.3l5-.7L12 3Z" />
+        <path d="m9.4 12.6 1.8 1.8 3.4-3.6" />
+      </>
+    ),
     users: (
       <>
         <circle cx="9" cy="8" r="3.5" />
@@ -22,6 +28,35 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
       <>
         <path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9L12 3Z" />
         <path d="M3.5 7.5 12 12l8.5-4.5M12 12v9" />
+      </>
+    ),
+    frames: (
+      <>
+        <circle cx="12" cy="12" r="8.5" />
+        <circle cx="12" cy="12" r="3.5" />
+        <path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3" />
+      </>
+    ),
+    trophy: (
+      <>
+        <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />
+        <path d="M8 5H5v2a3 3 0 0 0 3 3M16 5h3v2a3 3 0 0 1-3 3" />
+        <path d="M12 13v5M8.5 21h7M10 18h4" />
+      </>
+    ),
+    feed: (
+      <>
+        <rect x="3" y="3" width="7" height="7" rx="1.5" />
+        <rect x="14" y="3" width="7" height="7" rx="1.5" />
+        <rect x="3" y="14" width="7" height="7" rx="1.5" />
+        <rect x="14" y="14" width="7" height="7" rx="1.5" />
+      </>
+    ),
+    policy: (
+      <>
+        <path d="M6 3h8l4 4v14H6V3Z" />
+        <path d="M14 3v4h4" />
+        <path d="M9 12h6M9 16h6" />
       </>
     ),
     pricing: (
@@ -99,10 +134,36 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
         <path d="m5 14 .7 1.8 1.8.7-1.8.7L5 19l-.7-1.8L2.5 16.5l1.8-.7L5 14Z" />
       </>
     ),
+    tasks: (
+      <>
+        <path d="M7 4h10v3a5 5 0 0 1-10 0V4Z" />
+        <path d="M7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3" />
+        <path d="M12 12v4M8 20h8M9 16h6v4H9z" />
+      </>
+    ),
+    gift: (
+      <>
+        <rect x="3.5" y="8.5" width="17" height="4" rx="1" />
+        <path d="M5 12.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7.5M12 8.5V21" />
+        <path d="M12 8.5C12 6 10.5 4 8.5 4S5.8 5.4 6.4 6.8C7 8.2 9.2 8.5 12 8.5ZM12 8.5c0-2.5 1.5-4.5 3.5-4.5s2.7 1.4 2.1 2.8c-.6 1.4-2.8 1.7-5.6 1.7Z" />
+      </>
+    ),
     search: (
       <>
         <circle cx="11" cy="11" r="7" />
         <path d="m20 20-3.5-3.5" />
+      </>
+    ),
+    trash: (
+      <>
+        <path d="M4 7h16M10 11v6M14 11v6" />
+        <path d="M6 7l1 14h10l1-14M9 7V4h6v3" />
+      </>
+    ),
+    restore: (
+      <>
+        <path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1" />
+        <path d="M3 4v5h5" />
       </>
     ),
     close: <path d="M6 6l12 12M18 6 6 18" />,

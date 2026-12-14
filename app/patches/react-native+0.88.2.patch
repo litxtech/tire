@@ -1,0 +1,22 @@
+diff --git a/node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios/ReactCommon/RCTTurboModule.mm b/node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios/ReactCommon/RCTTurboModule.mm
+index f3ec9bc..9f37a6f 100644
+--- a/node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios/ReactCommon/RCTTurboModule.mm
++++ b/node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios/ReactCommon/RCTTurboModule.mm
+@@ -539,9 +539,14 @@ void ObjCTurboModule::performVoidMethodInvocation(
+     @try {
+       [inv invokeWithTarget:strongModule];
+     } @catch (NSException *exception) {
+-      // Void methods are always async, re-throw instead of converting to
+-      // JSError, same as the async branch in performMethodInvocation.
+-      @throw addModuleIdentityToException(exception, std::string{moduleName}, methodNameStr);
++      // Void methods are always async and cannot surface a JSError. Re-throwing
++      // on the TurboModule queue aborts the app on iOS 26+ (see RN #54859), so
++      // log the failure and keep the process alive instead.
++      NSLog(
++          @"[RCTTurboModule] Ignored exception in async void method %s.%s: %@",
++          moduleName,
++          methodNameStr.c_str(),
++          exception.reason);
+     } @finally {
+       [retainedObjectsForInvocation removeAllObjects];
+     }

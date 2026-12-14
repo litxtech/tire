@@ -41,3 +41,13 @@ export function isLocalId(id: string): boolean {
 export function localMessageId(clientId: string): string {
   return `local:${clientId}`;
 }
+
+/** 01:23 / 1:02:03 biçiminde video süresi. */
+export function formatMediaDuration(ms: number): string {
+  const total = Math.max(0, Math.round(ms / 1000));
+  const seconds = total % 60;
+  const minutes = Math.floor(total / 60) % 60;
+  const hours = Math.floor(total / 3600);
+  const padded = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  return hours > 0 ? `${hours}:${padded}` : `${minutes}:${String(seconds).padStart(2, '0')}`;
+}

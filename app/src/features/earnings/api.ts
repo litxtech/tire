@@ -8,6 +8,7 @@ import {
   mapEarningsTransaction,
   mapEarningsWallet,
   mapFinanceNotification,
+  mapKycDocument,
   mapKycVerification,
   mapPayoutMethod,
   mapWithdrawal,
@@ -21,6 +22,8 @@ import {
   type EarningsWalletRow,
   type FinanceNotification,
   type FinanceNotificationRow,
+  type KycDocument,
+  type KycDocumentRow,
   type KycVerification,
   type KycVerificationRow,
   type PayoutMethod,
@@ -51,6 +54,9 @@ const RPC_ERROR_KEYS: Record<string, TranslationKey> = {
   invalid_client_reference: 'errors.unknown',
   kyc_already_pending: 'earnings.kyc.alreadyPending',
   kyc_already_verified: 'earnings.kyc.alreadyVerified',
+  kyc_documents_required: 'earnings.kyc.documentsRequired',
+  gender_required: 'verification.genderRequiredError',
+  invalid_gender: 'verification.genderRequiredError',
   withdrawal_not_found: 'earnings.errors.withdrawalNotFound',
   withdrawal_not_cancellable: 'earnings.errors.notCancellable',
 };
@@ -204,7 +210,7 @@ export async function fetchKycVerification(): Promise<KycVerification | null> {
   const userId = await requireUserId();
   const { data, error } = await supabase
     .from('kyc_verifications')
-    .select('status, provider, decision_reason, submitted_at, reviewed_at')
+    .select('status, gender, provider, decision_reason, submitted_at, reviewed_at')
     .eq('user_id', userId)
     .maybeSingle();
 
@@ -212,9 +218,21 @@ export async function fetchKycVerification(): Promise<KycVerification | null> {
   return data ? mapKycVerification(data as KycVerificationRow) : null;
 }
 
-export async function submitKycRequest(): Promise<KycVerification> {
+export async function fetchKycDocuments(): Promise<KycDocument[]> {
+  const userId = await requireUserId();
+  const { data, error } = await supabase
+    .from('kyc_documents')
+    .select('id, kind, mime_type, size_bytes, uploaded_at')
+    .eq('user_id', userId)
+    .order('uploaded_at', { ascending: false });
+
+  if (error) throw toDataError(error, 'errors.loadFailed');
+  return (data as KycDocumentRow[]).map(mapKycDocument);
+}
+
+export async function submitKycRequest(gender: 'female' | 'male'): Promise<KycVerification> {
   await requireUserId();
-  const { data, error } = await supabase.rpc('submit_kyc_request');
+  const { data, error } = await supabase.rpc('submit_kyc_request', { p_gender: gender });
   if (error) throw rpcError(error, 'errors.saveFailed');
   return mapKycVerification(data as KycVerificationRow);
 }

@@ -1,14 +1,17 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/services/supabase';
 import { DataError } from '@/services/dataErrors';
 import type { TranslationKey } from '@/i18n';
 import {
+  deleteConversations,
   listConversations,
   markConversationUnread,
   markMessagesDelivered,
+  restoreConversations,
   setConversationFlags,
 } from './api';
 import type { ConversationSummary } from './types';
@@ -18,6 +21,9 @@ interface LoadOptions {
   refresh?: boolean;
 }
 
+// Sekmeye her dönüşte ağ isteği atılmaz; liste bu süre tazeyse korunur.
+const CONVERSATIONS_REVALIDATE_MS = 15_000;
+
 export function useConversations() {
   const { user } = useAuth();
   const [items, setItems] = useState<ConversationSummary[]>([]);
@@ -25,7 +31,13 @@ export function useConversations() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
   const mountedRef = useRef(true);
+  const itemsRef = useRef<ConversationSummary[]>([]);
+  const lastLoadedAtRef = useRef(0);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -46,6 +58,7 @@ export function useConversations() {
         if (!mountedRef.current) return;
         setItems(rows);
         setError(null);
+        lastLoadedAtRef.current = Date.now();
       } catch (loadError) {
         if (!mountedRef.current) return;
         if (!options.silent) {
@@ -63,9 +76,31 @@ export function useConversations() {
 
   useFocusEffect(
     useCallback(() => {
+      // Elde liste varsa simge göstermeden yalnızca bayat veri tazelenir.
+      if (itemsRef.current.length > 0) {
+        if (Date.now() - lastLoadedAtRef.current > CONVERSATIONS_REVALIDATE_MS) {
+          void load({ silent: true });
+        }
+        return;
+      }
       void load({ silent: false });
     }, [load])
   );
+
+  // Uygulama arka plandan dönünce kaçırılan Realtime olayları sessizce telafi edilir.
+  useEffect(() => {
+    if (!user) return;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (
+        state === 'active' &&
+        itemsRef.current.length > 0 &&
+        Date.now() - lastLoadedAtRef.current > CONVERSATIONS_REVALIDATE_MS
+      ) {
+        void load({ silent: true });
+      }
+    });
+    return () => subscription.remove();
+  }, [load, user]);
 
   useEffect(() => {
     if (!user) return;
@@ -147,6 +182,32 @@ export function useConversations() {
     [load]
   );
 
+  // Sohbeti yalnızca bu kullanıcı için siler; karşı tarafın geçmişi korunur.
+  // Yeni bir mesaj gelirse sunucu sohbeti yeniden listeler.
+  const deleteMany = useCallback(
+    async (conversationIds: string[]) => {
+      const ids = [...new Set(conversationIds)];
+      if (!ids.length) return;
+      setItems((prev) => prev.filter((item) => !ids.includes(item.id)));
+      try {
+        await deleteConversations(ids);
+      } catch (error) {
+        await load({ silent: true });
+        throw error;
+      }
+    },
+    [load]
+  );
+
+  const restoreMany = useCallback(
+    async (conversationIds: string[]) => {
+      if (!conversationIds.length) return;
+      await restoreConversations(conversationIds);
+      await load({ silent: true });
+    },
+    [load]
+  );
+
   return {
     items,
     loading,
@@ -156,5 +217,7 @@ export function useConversations() {
     reload: () => load({ silent: false }),
     setFlags,
     markUnread,
+    deleteMany,
+    restoreMany,
   };
 }

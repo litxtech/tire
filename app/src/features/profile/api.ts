@@ -1,19 +1,43 @@
 import { mediaApiFetch } from '@/services/apiClient';
 import { DataError, toDataError } from '@/services/dataErrors';
+import type { TranslationKey } from '@/i18n';
 import { isAppLanguage } from '@/i18n/languages';
 import { supabase } from '@/services/supabase';
-import type { AppLanguage, MyProfile, PublicProfile, ProfileUpdateInput } from './types';
+import type {
+  AppLanguage,
+  MyProfile,
+  ProfileStats,
+  ProfileViewer,
+  PublicProfile,
+  ProfileUpdateInput,
+} from './types';
 
-const PUBLIC_COLUMNS = 'id, username, first_name, last_name, bio, avatar_url, country_code, price_per_minute, created_at';
+const PUBLIC_COLUMNS = 'id, public_id, username, first_name, last_name, bio, avatar_url, country_code, gender, identity_verified, identity_gender, price_per_minute, created_at';
+
+/**
+ * Oturum bu ekranlarda yerel olarak doğrulanmış olur; RLS reddi (42501) yanlışlıkla
+ * "giriş yapmalısın" olarak gösterilmesin diye gerçek hata anahtarına geri döner.
+ */
+function profileError(error: unknown, fallback: TranslationKey): DataError {
+  const mapped = toDataError(error, fallback);
+  if (mapped.messageKey === 'errors.sessionRequired') {
+    return new DataError(fallback, mapped.code, error);
+  }
+  return mapped;
+}
 
 interface PublicProfileRow {
   id: string;
+  public_id: string;
   username: string;
   first_name: string | null;
   last_name: string | null;
   bio: string | null;
   avatar_url: string | null;
   country_code: string | null;
+  gender: MyProfile['gender'];
+  identity_verified?: boolean | null;
+  identity_gender?: string | null;
   price_per_minute: number;
   created_at: string;
 }
@@ -35,33 +59,52 @@ interface VerificationRow {
 export function mapPublicProfile(row: PublicProfileRow): PublicProfile {
   return {
     id: row.id,
+    publicId: row.public_id,
     username: row.username,
     firstName: row.first_name,
     lastName: row.last_name,
     bio: row.bio,
     avatarUrl: row.avatar_url,
     countryCode: row.country_code,
+    gender: row.gender,
+    identityVerified: row.identity_verified === true,
+    identityGender:
+      row.identity_gender === 'male' || row.identity_gender === 'female'
+        ? row.identity_gender
+        : null,
     pricePerMinute: row.price_per_minute,
     createdAt: row.created_at,
   };
 }
 
-export async function fetchMyProfile(): Promise<MyProfile> {
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-  if (authError || !user) throw new DataError('errors.sessionRequired');
+/**
+ * `userId` verilirse oturum okuması atlanır; uygulama katmanında oturum açmış
+ * kullanıcı zaten doğrulanmıştır. Bu, geçici `getSession` boş dönüşlerinin
+ * yanlışlıkla "giriş yapmalısın" hatasına dönüşmesini engeller.
+ */
+export async function fetchMyProfile(userId?: string): Promise<MyProfile> {
+  let id = userId?.trim() || null;
+  if (!id) {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    id = session?.user?.id ?? null;
+  }
+  if (!id) throw new DataError('errors.sessionRequired');
 
   const [profileRes, privateRes, verificationRes] = await Promise.all([
-    supabase.from('profiles').select(`${PUBLIC_COLUMNS}, avatar_key, discoverable`).eq('id', user.id).single(),
-    supabase.from('profiles_private').select('*').eq('user_id', user.id).single(),
-    supabase.from('age_verifications').select('status').eq('user_id', user.id).maybeSingle(),
+    supabase.from('profiles').select(`${PUBLIC_COLUMNS}, avatar_key, discoverable`).eq('id', id).single(),
+    supabase
+      .from('profiles_private')
+      .select('user_id, birth_date, language, role, status, show_last_seen, updated_at')
+      .eq('user_id', id)
+      .single(),
+    supabase.from('age_verifications').select('status').eq('user_id', id).maybeSingle(),
   ]);
 
-  if (profileRes.error) throw toDataError(profileRes.error, 'errors.loadFailed');
-  if (privateRes.error) throw toDataError(privateRes.error, 'errors.loadFailed');
-  if (verificationRes.error) throw toDataError(verificationRes.error, 'errors.loadFailed');
+  if (profileRes.error) throw profileError(profileRes.error, 'errors.loadFailed');
+  if (privateRes.error) throw profileError(privateRes.error, 'errors.loadFailed');
+  if (verificationRes.error) throw profileError(verificationRes.error, 'errors.loadFailed');
 
   const profile = profileRes.data as PublicProfileRow & { avatar_key: string | null; discoverable: boolean };
   const priv = privateRes.data as PrivateProfileRow;
@@ -100,6 +143,47 @@ export async function fetchPublicProfileById(id: string): Promise<PublicProfile 
   return data ? mapPublicProfile(data as PublicProfileRow) : null;
 }
 
+export async function fetchProfileGender(userId: string): Promise<MyProfile['gender']> {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('gender')
+    .eq('id', userId)
+    .maybeSingle();
+  if (error) throw toDataError(error, 'errors.loadFailed');
+  return ((data as { gender: MyProfile['gender'] } | null)?.gender ?? null);
+}
+
+export async function fetchProfileStats(userId: string): Promise<ProfileStats> {  const { data, error } = await supabase.rpc('get_profile_stats', { p_user_id: userId });
+  if (error) throw toDataError(error, 'errors.loadFailed');
+  const row = (data ?? null) as { views?: number | string; calls?: number | string } | null;
+  return {
+    views: Number(row?.views ?? 0),
+    calls: Number(row?.calls ?? 0),
+  };
+}
+
+export async function fetchProfileViewers(limit = 50): Promise<ProfileViewer[]> {
+  const { data, error } = await supabase.rpc('profile_viewers', { p_limit: limit });
+  if (error) throw toDataError(error, 'friends.errors.load');
+  const raw = (data ?? {}) as {
+    items?: {
+      user_id?: string;
+      username?: string;
+      avatar_url?: string | null;
+      viewed_at?: string | null;
+    }[];
+  };
+  if (!Array.isArray(raw.items)) return [];
+  return raw.items
+    .map((item) => ({
+      userId: item.user_id ?? '',
+      username: item.username ?? '',
+      avatarUrl: item.avatar_url ?? null,
+      viewedAt: item.viewed_at ?? null,
+    }))
+    .filter((item) => item.userId && item.username);
+}
+
 export async function updateMyProfile(userId: string, input: ProfileUpdateInput): Promise<void> {
   const { error } = await supabase
     .from('profiles')
@@ -109,11 +193,12 @@ export async function updateMyProfile(userId: string, input: ProfileUpdateInput)
       last_name: input.lastName?.trim() || null,
       bio: input.bio?.trim() || null,
       country_code: input.countryCode.toUpperCase(),
+      gender: input.gender,
       price_per_minute: input.pricePerMinute,
       discoverable: input.discoverable,
     })
     .eq('id', userId);
-  if (error) throw toDataError(error, 'errors.saveFailed');
+  if (error) throw profileError(error, 'errors.saveFailed');
 }
 
 export async function updateCountry(userId: string, countryCode: string): Promise<void> {
@@ -121,7 +206,7 @@ export async function updateCountry(userId: string, countryCode: string): Promis
     .from('profiles')
     .update({ country_code: countryCode.toUpperCase() })
     .eq('id', userId);
-  if (error) throw toDataError(error, 'errors.saveFailed');
+  if (error) throw profileError(error, 'errors.saveFailed');
 }
 
 export async function updatePrivacy(userId: string, showLastSeen: boolean): Promise<void> {
@@ -129,7 +214,7 @@ export async function updatePrivacy(userId: string, showLastSeen: boolean): Prom
     .from('profiles_private')
     .update({ show_last_seen: showLastSeen })
     .eq('user_id', userId);
-  if (error) throw toDataError(error, 'errors.saveFailed');
+  if (error) throw profileError(error, 'errors.saveFailed');
 }
 
 export async function fetchAccountLanguage(userId: string): Promise<AppLanguage | null> {
@@ -160,7 +245,7 @@ export async function updateAvatar(
     .from('profiles')
     .update({ avatar_url: avatarUrl, avatar_key: avatarKey })
     .eq('id', userId);
-  if (error) throw toDataError(error, 'errors.uploadFailed');
+  if (error) throw profileError(error, 'errors.uploadFailed');
 }
 
 /** R2'den eski avatarı siler (Worker yalnızca kullanıcının kendi klasörünü silmeye izin verir). */

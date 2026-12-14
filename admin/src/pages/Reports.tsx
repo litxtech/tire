@@ -40,18 +40,47 @@ interface ReportRow {
   handled_by: string | null;
   resolved_at: string | null;
   handled_by_username: string | null;
+  content_type: string | null;
+  content_id: string | null;
+  content_status: string | null;
+  content_preview: string | null;
+}
+
+interface ReportContent {
+  type: 'feed_post' | 'feed_comment';
+  id: string;
+  status: string;
+  text: string | null;
+  username: string;
+  created_at: string;
+  post_id?: string;
+  media: { kind: string; url: string; thumb_url: string | null }[];
 }
 
 interface ReportDetail extends ReportRow {
   reporter_country: string | null;
   reported_country: string | null;
+  content: ReportContent | null;
 }
+
+const CONTENT_TYPE_META: Record<string, { label: string; tone: 'blue' | 'violet' }> = {
+  feed_post: { label: 'Gönderi', tone: 'blue' },
+  feed_comment: { label: 'Yorum', tone: 'violet' },
+};
+
+const CONTENT_STATUS_META: Record<string, { label: string; tone: 'green' | 'amber' | 'red' | 'gray' }> = {
+  visible: { label: 'Yayında', tone: 'green' },
+  under_review: { label: 'İncelemede', tone: 'amber' },
+  removed: { label: 'Kaldırıldı', tone: 'red' },
+  deleted: { label: 'Silindi', tone: 'gray' },
+};
 
 const LIMIT = 25;
 
 export function Reports() {
   const { hasPermission } = useAuth();
   const canManage = hasPermission('reports.manage');
+  const canModerateContent = hasPermission('feed.moderate');
   const [status, setStatus] = useState('open');
   const [reason, setReason] = useState('');
   const [search, setSearch] = useState('');
@@ -134,6 +163,7 @@ export function Reports() {
                   <tr>
                     <th>Şikayet</th>
                     <th>Neden</th>
+                    <th>İçerik</th>
                     <th>Bildiren</th>
                     <th>Hakkında</th>
                     <th>Durum</th>
@@ -151,6 +181,18 @@ export function Reports() {
                         <td className="mono">{shortId(row.id)}</td>
                         <td>
                           <Badge tone={rs.tone}>{rs.label}</Badge>
+                        </td>
+                        <td>
+                          {row.content_type ? (
+                            <>
+                              <Badge tone={CONTENT_TYPE_META[row.content_type]?.tone ?? 'gray'}>
+                                {CONTENT_TYPE_META[row.content_type]?.label ?? row.content_type}
+                              </Badge>
+                              <div className="muted small clamp">{row.content_preview || '—'}</div>
+                            </>
+                          ) : (
+                            '—'
+                          )}
                         </td>
                         <td>
                           <Link to={`/users/${row.reporter_id}`}>@{row.reporter_username}</Link>
@@ -187,6 +229,7 @@ export function Reports() {
         <ReportModal
           reportId={selected}
           canManage={canManage}
+          canModerateContent={canModerateContent}
           onClose={() => setSelected(null)}
           onChanged={() => reload()}
         />
@@ -198,11 +241,13 @@ export function Reports() {
 function ReportModal({
   reportId,
   canManage,
+  canModerateContent,
   onClose,
   onChanged,
 }: {
   reportId: string;
   canManage: boolean;
+  canModerateContent: boolean;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -214,9 +259,12 @@ function ReportModal({
   const [note, setNote] = useState('');
   const [resolution, setResolution] = useState('');
   const [reason, setReason] = useState('');
+  const [decisionReason, setDecisionReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const pendingContentReport =
+    Boolean(data?.content_type) && (data?.status === 'open' || data?.status === 'reviewing');
 
   async function save() {
     if (!status) {
@@ -242,6 +290,35 @@ function ReportModal({
       setNote('');
       setResolution('');
       setReason('');
+      reload();
+      onChanged();
+    } catch (caught) {
+      setActionError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function decide(decision: 'remove' | 'dismiss') {
+    const trimmed = decisionReason.trim();
+    if (trimmed.length < 3) {
+      setActionError('Karar gerekçesi en az 3 karakter olmalı.');
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    try {
+      await rpc('admin_decide_feed_report', {
+        p_report_id: reportId,
+        p_decision: decision,
+        p_reason: trimmed,
+      });
+      setNotice(
+        decision === 'remove'
+          ? 'İçerik kaldırıldı; ilgili açık şikâyetler sonuçlandırıldı.'
+          : 'Şikâyet reddedildi; içerik yayında kaldı.'
+      );
+      setDecisionReason('');
       reload();
       onChanged();
     } catch (caught) {
@@ -296,6 +373,79 @@ function ReportModal({
               ['Sonuçlanma', formatDateTime(data.resolved_at)],
             ]}
           />
+          {data.content ? (
+            <div className="sub-block bordered">
+              <h3>Şikâyet edilen içerik</h3>
+              <KeyValue
+                rows={[
+                  [
+                    'Tür',
+                    <Badge tone={CONTENT_TYPE_META[data.content.type]?.tone ?? 'gray'}>
+                      {CONTENT_TYPE_META[data.content.type]?.label ?? data.content.type}
+                    </Badge>,
+                  ],
+                  [
+                    'Durum',
+                    <Badge tone={CONTENT_STATUS_META[data.content.status]?.tone ?? 'gray'}>
+                      {CONTENT_STATUS_META[data.content.status]?.label ?? data.content.status}
+                    </Badge>,
+                  ],
+                  [
+                    'Kullanıcı',
+                    <Link to={`/users/${data.reported_user_id}`} onClick={onClose}>
+                      @{data.content.username}
+                    </Link>,
+                  ],
+                  ['Tarih', formatDateTime(data.content.created_at)],
+                ]}
+              />
+              <p className="pre-wrap">{data.content.text || 'Açıklama yok.'}</p>
+              {data.content.media.length > 0 ? (
+                <div className="media-grid">
+                  {data.content.media.map((media, index) =>
+                    media.kind === 'video' ? (
+                      <video key={index} controls src={media.url} poster={media.thumb_url ?? undefined} />
+                    ) : (
+                      <a key={index} href={media.url} target="_blank" rel="noreferrer">
+                        <img src={media.thumb_url ?? media.url} alt="" />
+                      </a>
+                    )
+                  )}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          {canManage && pendingContentReport ? (
+            <div className="sub-block bordered">
+              <h3>İçerik kararı</h3>
+              <p className="muted small">
+                Kaldırma yalnızca bu onaydan sonra uygulanır. Kaldırma kararı aynı içerikteki tüm açık
+                şikâyetleri sonuçlandırır; reddetme yalnızca bu şikâyeti kapatır ve içerik yayında kalır.
+              </p>
+              <Field
+                label="Karar gerekçesi"
+                required
+                hint="Denetim kaydına ve kullanıcıya gösterilen sonuç notuna yazılır."
+              >
+                <textarea
+                  rows={2}
+                  value={decisionReason}
+                  onChange={(event) => setDecisionReason(event.target.value)}
+                />
+              </Field>
+              {actionError && <div className="alert error">{actionError}</div>}
+              <div className="row gap end">
+                <button className="btn subtle" onClick={() => void decide('dismiss')} disabled={busy}>
+                  İhlal yok, şikâyeti reddet
+                </button>
+                {canModerateContent && (
+                  <button className="btn danger" onClick={() => void decide('remove')} disabled={busy}>
+                    İhlal var, içeriği kaldır
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : null}
           <div className="sub-block">
             <h3>Açıklama</h3>
             <p className="pre-wrap">{data.details || 'Açıklama girilmemiş.'}</p>
@@ -313,7 +463,7 @@ function ReportModal({
             </div>
           )}
 
-          {canManage ? (
+          {canManage && !pendingContentReport ? (
             <div className="sub-block bordered">
               <h3>İnceleme kararı</h3>
               <div className="form-grid two">
@@ -347,9 +497,9 @@ function ReportModal({
                 {busy ? 'Kaydediliyor…' : 'Kararı kaydet'}
               </button>
             </div>
-          ) : (
+          ) : !canManage ? (
             <p className="muted">Şikayet kararı verme yetkiniz yok.</p>
-          )}
+          ) : null}
         </div>
       )}
     </Modal>

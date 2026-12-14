@@ -2,7 +2,8 @@ import * as Linking from 'expo-linking';
 
 /**
  * Supabase e-posta yönlendirmeleri.
- * Dashboard'da `uri_allow_list` içinde `six7://**` ve dev için `exp://**` bulunmalı.
+ * Dashboard'da `uri_allow_list` içinde `sigo://**` (eski derlemeler için `six7://**`)
+ * ve dev için `exp://**` bulunmalı.
  */
 export function authRedirectUrl(path: '/auth/callback' | '/reset-password'): string {
   return Linking.createURL(path);

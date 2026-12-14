@@ -495,7 +495,7 @@ begin
 
   insert into public.finance_audit_log (actor_id, action, entity, entity_id, details)
   values (
-    (select auth.uid()), 'usd_per_coin_updated', 'finance_settings', '1',
+    (select auth.uid()), 'usd_per_coin_updated', 'finance_settings', null,
     jsonb_build_object('usd_per_coin_micros', p_usd_per_coin_micros, 'reason', v_reason)
   );
 

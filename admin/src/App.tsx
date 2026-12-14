@@ -10,7 +10,17 @@ import { ResetPassword } from './pages/ResetPassword';
 import { Dashboard } from './pages/Dashboard';
 import { Users } from './pages/Users';
 import { UserDetail } from './pages/UserDetail';
+import { DeletedUsers } from './pages/DeletedUsers';
+import { UserReport } from './pages/UserReport';
 import { CoinPackages } from './pages/CoinPackages';
+import { AvatarFrames } from './pages/AvatarFrames';
+import { Wealth } from './pages/Wealth';
+import { Feed } from './pages/Feed';
+import { Star } from './pages/Star';
+import { Policies } from './pages/Policies';
+import { Tasks } from './pages/Tasks';
+import { TaskEarn } from './pages/TaskEarn';
+import { Invite } from './pages/Invite';
 import { Pricing } from './pages/Pricing';
 import { Commission } from './pages/Commission';
 import { Finance } from './pages/Finance';
@@ -23,6 +33,8 @@ import { Localization } from './pages/Localization';
 import { Settings } from './pages/Settings';
 import { Audit } from './pages/Audit';
 import { Ai } from './pages/Ai';
+import { Agencies } from './pages/Agencies';
+import { Official } from './pages/Official';
 
 function ConfigScreen() {
   return (
@@ -96,10 +108,108 @@ export function App() {
               }
             />
             <Route
+              path="deleted-users"
+              element={
+                <Guard any={['users.manage']}>
+                  <DeletedUsers />
+                </Guard>
+              }
+            />
+            <Route
+              path="users/:id/coins"
+              element={
+                <Guard any={['users.view']}>
+                  <Guard any={['finance.view']}>
+                    <UserReport />
+                  </Guard>
+                </Guard>
+              }
+            />
+            <Route
               path="packages"
               element={
                 <Guard any={['coin_packages.view']}>
                   <CoinPackages />
+                </Guard>
+              }
+            />
+            <Route
+              path="frames"
+              element={
+                <Guard any={['frames.view']}>
+                  <AvatarFrames />
+                </Guard>
+              }
+            />
+            <Route
+              path="invite"
+              element={
+                <Guard any={['invite.view']}>
+                  <Invite />
+                </Guard>
+              }
+            />
+            <Route
+              path="wealth"
+              element={
+                <Guard any={['wealth.view']}>
+                  <Wealth />
+                </Guard>
+              }
+            />
+            <Route
+              path="feed"
+              element={
+                <Guard any={['feed.view']}>
+                  <Feed />
+                </Guard>
+              }
+            />
+            <Route
+              path="star"
+              element={
+                <Guard any={['star.view']}>
+                  <Star />
+                </Guard>
+              }
+            />
+            <Route
+              path="policies"
+              element={
+                <Guard any={['legal.view']}>
+                  <Policies />
+                </Guard>
+              }
+            />
+            <Route
+              path="agencies"
+              element={
+                <Guard any={['agencies.view']}>
+                  <Agencies />
+                </Guard>
+              }
+            />
+            <Route
+              path="official"
+              element={
+                <Guard any={['official_messages.view']}>
+                  <Official />
+                </Guard>
+              }
+            />
+            <Route
+              path="tasks"
+              element={
+                <Guard any={['tasks.view']}>
+                  <Tasks />
+                </Guard>
+              }
+            />
+            <Route
+              path="task-earn"
+              element={
+                <Guard any={['tasks.view']}>
+                  <TaskEarn />
                 </Guard>
               }
             />

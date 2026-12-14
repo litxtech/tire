@@ -1,7 +1,16 @@
 import type { TranslationKey } from '@/i18n';
+import type { GiftRarity } from '@/features/gifts/types';
 import type { LocationMetadata } from '@/features/maps/types';
 
-export type MessageKind = 'text' | 'image' | 'video' | 'audio' | 'file' | 'location' | 'system';
+export type MessageKind =
+  | 'text'
+  | 'image'
+  | 'video'
+  | 'audio'
+  | 'file'
+  | 'location'
+  | 'system'
+  | 'gift';
 
 export type MessageStatus = 'queued' | 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
 
@@ -12,6 +21,15 @@ export interface ChatPeer {
   lastName: string | null;
   avatarUrl: string | null;
   countryCode: string | null;
+  /** Sunucudaki kimlik doğrulaması onaylı mı (sohbet listesi/başlığındaki tik). */
+  identityVerified: boolean;
+  /** Onaylanan kimlikteki cinsiyet; tik rengini belirler. */
+  identityGender: 'male' | 'female' | null;
+  /**
+   * Karşı tarafın uygulama dili. Yalnızca sohbet özetinde (list_conversations)
+   * doldurulur; mesaj göndericisi JSON'unda null gelir.
+   */
+  language: string | null;
 }
 
 export interface MessageAttachment {
@@ -38,6 +56,14 @@ export interface MessageReceipt {
   readAt: string | null;
 }
 
+/** Sohbet akışına yazılan görüşme/işlem hediyesinin doğrulanmış özeti. */
+export interface GiftMessageInfo {
+  giftId: string;
+  quantity: number;
+  totalCoins: number;
+  rarity: GiftRarity | null;
+}
+
 export interface ChatMessage {
   id: string;
   conversationId: string;
@@ -51,6 +77,8 @@ export interface ChatMessage {
   deletedForAll: boolean;
   createdAt: string;
   sender: ChatPeer;
+  /** Yalnızca `kind === 'gift'` mesajlarında dolu. */
+  gift: GiftMessageInfo | null;
   attachments: MessageAttachment[];
   reactions: MessageReaction[];
   receipts: MessageReceipt[];
@@ -94,7 +122,10 @@ export interface QueuedMessage {
   body: string | null;
   kind: MessageKind;
   replyToId: string | null;
+  /** Tek ek (eski kuyruk kayıtları ve konum/hediye mesajları). */
   attachment?: OutgoingAttachment;
+  /** Aynı mesajda gönderilen fotoğraf/video grubu (en fazla 20). */
+  attachments?: OutgoingAttachment[];
   createdAt: string;
   attempts: number;
 }

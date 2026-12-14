@@ -107,7 +107,7 @@ export default function WithdrawalDetailScreen() {
   if (!user) {
     return (
       <Screen>
-        <BackHeader title={t('earnings.withdrawal.details')} fallbackHref="/(tabs)/wallet" />
+        <BackHeader title={t('earnings.withdrawal.details')} fallbackHref="/wallet" />
         <Notice tone="info" message={t('errors.sessionRequired')} />
       </Screen>
     );
@@ -124,7 +124,7 @@ export default function WithdrawalDetailScreen() {
   if (loadError || !withdrawal) {
     return (
       <Screen>
-        <BackHeader title={t('earnings.withdrawal.details')} fallbackHref="/(tabs)/wallet" />
+        <BackHeader title={t('earnings.withdrawal.details')} fallbackHref="/wallet" />
         <Notice tone="error" message={t(loadError ?? 'earnings.withdrawal.notFound')} />
         <Button
           label={t('common.retry')}
@@ -141,7 +141,7 @@ export default function WithdrawalDetailScreen() {
 
   return (
     <Screen scroll>
-      <BackHeader title={t('earnings.withdrawal.details')} fallbackHref="/(tabs)/wallet" />
+      <BackHeader title={t('earnings.withdrawal.details')} fallbackHref="/wallet" />
 
       {actionError ? <Notice tone="error" message={t(actionError)} /> : null}
 

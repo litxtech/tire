@@ -10,14 +10,23 @@ interface NoticeProps {
   message: string;
 }
 
-const TONES: Record<NoticeTone, { icon: keyof typeof Ionicons.glyphMap; color: string; background: string }> = {
-  error: { icon: 'alert-circle', color: colors.danger, background: colors.dangerSoft },
-  success: { icon: 'checkmark-circle', color: colors.success, background: colors.successSoft },
-  info: { icon: 'information-circle', color: colors.accent, background: colors.accentSoft },
-};
+function toneConfig(tone: NoticeTone): {
+  icon: keyof typeof Ionicons.glyphMap;
+  color: string;
+  background: string;
+} {
+  switch (tone) {
+    case 'error':
+      return { icon: 'alert-circle', color: colors.danger, background: colors.dangerSoft };
+    case 'success':
+      return { icon: 'checkmark-circle', color: colors.success, background: colors.successSoft };
+    case 'info':
+      return { icon: 'information-circle', color: colors.accent, background: colors.accentSoft };
+  }
+}
 
 export function Notice({ tone, message }: NoticeProps) {
-  const config = TONES[tone];
+  const config = toneConfig(tone);
   return (
     <View
       style={{

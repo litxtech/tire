@@ -3,17 +3,25 @@
     "name": "Sigo",
     "slug": "six7",
     "owner": "tiresix7",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.sigo.litxtech",
-      "supportsTablet": true,
+      "supportsTablet": false,
       "usesAppleSignIn": true,
+      "associatedDomains": [
+        "applinks:litxtech.com",
+        "applinks:www.litxtech.com"
+      ],
       "infoPlist": {
         "NSCameraUsageDescription": "Camera access is required for video calls.",
         "NSMicrophoneUsageDescription": "Microphone access is required to transmit your voice during video calls.",
+        "UIBackgroundModes": [
+          "audio"
+        ],
+        "ITSAppUsesNonExemptEncryption": false,
         "CFBundleLocalizations": [
           "en",
           "tr",
@@ -33,7 +41,8 @@
           "ms",
           "fa"
         ]
-      }
+      },
+      "buildNumber": "4"
     },
     "android": {
       "package": "com.sigo.litxtech",
@@ -42,16 +51,40 @@
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
         "android.permission.VIBRATE",
+        "android.permission.POST_NOTIFICATIONS",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"
       ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "litxtech.com",
+              "pathPrefix": "/sigo"
+            },
+            {
+              "scheme": "https",
+              "host": "www.litxtech.com",
+              "pathPrefix": "/sigo"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ],
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "softwareKeyboardLayoutMode": "resize",
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 6
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -73,14 +106,49 @@
         }
       ],
       "expo-web-browser",
+      "expo-iap",
       [
         "expo-location",
         {
           "locationWhenInUsePermission": "Allow Sigo to use your location to find nearby people and share your location in chat."
         }
+      ],
+      "@react-native-google-signin/google-signin",
+      "react-native-compressor",
+      "expo-video",
+      [
+        "expo-notifications",
+        {
+          "color": "#5B5BD6",
+          "defaultChannel": "default"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FFFFFF",
+          "image": "./assets/splash-blank.png",
+          "imageWidth": 1,
+          "dark": {
+            "backgroundColor": "#080A14",
+            "image": "./assets/splash-blank.png",
+            "imageWidth": 1
+          }
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "buildReactNativeFromSource": true
+          }
+        }
       ]
     ],
-    "scheme": "six7",
+    "scheme": [
+      "sigo",
+      "six7"
+    ],
     "extra": {
       "eas": {
         "projectId": "5ed474e8-0432-4ccb-bcd2-ec8a9fdaf231"

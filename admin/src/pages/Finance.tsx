@@ -30,6 +30,11 @@ import {
   COIN_ENTRY_OPTIONS,
   PAYMENT_STATUS_OPTIONS,
   coinEntry,
+  coinKindLabel,
+  coinStatusLabel,
+  commissionStatus,
+  packageLabel,
+  paymentProviderLabel,
   paymentStatus,
   withdrawalStatus,
 } from '../lib/labels';
@@ -421,13 +426,15 @@ function PaymentsTab({ from, to }: { from: string; to: string }) {
                     <tr key={row.id}>
                       <td>
                         <span className="mono">{shortId(row.id)}</span>
-                        {row.failure_code && <small className="muted block">{row.failure_code}</small>}
+                        {row.failure_code && (
+                          <small className="muted block">Hata kodu: {row.failure_code}</small>
+                        )}
                       </td>
                       <td>
                         <Link to={`/users/${row.user_id}`}>@{row.username}</Link>
                         {row.email && <small className="block muted">{row.email}</small>}
                       </td>
-                      <td>{row.package_code ?? '—'}</td>
+                      <td>{packageLabel(row.package_code)}</td>
                       <td>{formatMoneyMinor(row.amount_minor, row.currency)}</td>
                       <td>
                         {formatNumber(row.total_coins)}
@@ -435,7 +442,7 @@ function PaymentsTab({ from, to }: { from: string; to: string }) {
                           {formatNumber(row.base_coins)} + {formatNumber(row.bonus_coins)}
                         </small>
                       </td>
-                      <td>{row.provider}</td>
+                      <td>{paymentProviderLabel(row.provider)}</td>
                       <td>
                         <Badge tone={meta.tone}>{meta.label}</Badge>
                       </td>
@@ -507,7 +514,7 @@ function LedgerTab({ from, to }: { from: string; to: string }) {
                   <th>Tarih</th>
                   <th>Kullanıcı</th>
                   <th>Tip</th>
-                  <th>Cins</th>
+                  <th>Coin türü</th>
                   <th>Değişim</th>
                   <th>Önce</th>
                   <th>Sonra</th>
@@ -524,14 +531,14 @@ function LedgerTab({ from, to }: { from: string; to: string }) {
                       <td>
                         <Badge tone={meta.tone}>{meta.label}</Badge>
                       </td>
-                      <td>{row.coin_kind}</td>
+                      <td>{coinKindLabel(row.coin_kind)}</td>
                       <td className={row.delta >= 0 ? 'positive-text' : 'negative-text'}>
                         {row.delta > 0 ? '+' : ''}
                         {formatNumber(row.delta)}
                       </td>
                       <td>{formatNumber(row.balance_before)}</td>
                       <td>{formatNumber(row.balance_after)}</td>
-                      <td>{row.status}</td>
+                      <td>{coinStatusLabel(row.status)}</td>
                     </tr>
                   );
                 })}
@@ -586,21 +593,22 @@ function CommissionsTab({ from, to }: { from: string; to: string }) {
                 </tr>
               </thead>
               <tbody>
-                {data.rows.map((row) => (
-                  <tr key={row.id}>
-                    <td>{formatDateTime(row.created_at)}</td>
-                    <td>{row.callee_username ? `@${row.callee_username}` : '—'}</td>
-                    <td>{formatNumber(row.gross_coins)}</td>
-                    <td>{formatPercentBps(row.commission_rate_bps)}</td>
-                    <td>{formatNumber(row.commission_coins)}</td>
-                    <td>{formatMoneyMinor(row.commission_minor)}</td>
-                    <td>
-                      <Badge tone={row.status === 'accrued' ? 'green' : row.status === 'reversed' ? 'red' : 'amber'}>
-                        {row.status}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}
+                {data.rows.map((row) => {
+                  const meta = commissionStatus(row.status);
+                  return (
+                    <tr key={row.id}>
+                      <td>{formatDateTime(row.created_at)}</td>
+                      <td>{row.callee_username ? `@${row.callee_username}` : '—'}</td>
+                      <td>{formatNumber(row.gross_coins)}</td>
+                      <td>{formatPercentBps(row.commission_rate_bps)}</td>
+                      <td>{formatNumber(row.commission_coins)}</td>
+                      <td>{formatMoneyMinor(row.commission_minor)}</td>
+                      <td>
+                        <Badge tone={meta.tone}>{meta.label}</Badge>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

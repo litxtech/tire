@@ -1564,6 +1564,344 @@ td .badge + .badge {
   margin-right: 6px;
 }
 
+/* ------------------------------------------------------- coin user report */
+
+.coin-report-identity-card .card-body {
+  padding: 18px 20px;
+}
+
+.coin-report-identity {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.coin-report-identity-main {
+  flex: 1;
+  min-width: 230px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.coin-report-identity-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 17px;
+}
+
+.coin-report-identity-sub {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.coin-report-identity-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.coin-report-identity-tags span + span::before {
+  content: "·";
+  margin-right: 12px;
+  color: var(--line-strong);
+}
+
+.coin-report-identity-id {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.coin-report-identity-id code {
+  max-width: 260px;
+  overflow-wrap: anywhere;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--ink-soft);
+  font-size: 10.5px;
+}
+
+.coin-report-stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.coin-report-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.flow-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  margin: 0;
+  padding: 0;
+}
+
+.flow-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.flow-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.flow-head strong {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.flow-track {
+  display: flex;
+  height: 9px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-soft);
+}
+
+.flow-track span {
+  height: 100%;
+  min-width: 0;
+  transition: width 0.2s ease;
+}
+
+.flow-in {
+  background: var(--green);
+}
+
+.flow-out {
+  background: var(--red);
+}
+
+.flow-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.coin-report-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+  margin: 0 0 14px;
+}
+
+.coin-report-facts dt {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.coin-report-facts dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.coin-report-filters {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+
+.coin-report-filters .input {
+  width: auto;
+  min-width: 210px;
+}
+
+.coin-report-filters .inline-field {
+  align-items: center;
+}
+
+.coin-report-filters .date-range {
+  gap: 8px;
+}
+
+.coin-timeline {
+  padding-left: 18px;
+  border-left-color: var(--line-strong);
+}
+
+.coin-timeline li {
+  padding: 0 0 18px 12px;
+}
+
+.coin-timeline li:last-child {
+  padding-bottom: 0;
+}
+
+.coin-timeline .dot {
+  left: -24px;
+  top: 6px;
+  width: 11px;
+  height: 11px;
+  background: var(--surface);
+  border-color: var(--accent);
+}
+
+.coin-timeline .dot.green { border-color: var(--green); }
+.coin-timeline .dot.red { border-color: var(--red); }
+.coin-timeline .dot.amber { border-color: var(--amber); }
+.coin-timeline .dot.blue { border-color: var(--blue); }
+.coin-timeline .dot.violet { border-color: var(--violet); }
+.coin-timeline .dot.gray,
+.coin-timeline .dot.slate { border-color: var(--line-strong); }
+
+.coin-timeline-entry {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 14px;
+  border-bottom: 1px dashed var(--line);
+}
+
+.coin-timeline li:last-child .coin-timeline-entry {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.coin-timeline-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.coin-timeline-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.coin-timeline-title strong {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.coin-delta {
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.coin-timeline-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px 12px;
+  flex-wrap: wrap;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.coin-timeline-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 8px;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.coin-timeline-detail span {
+  display: block;
+}
+
+.coin-timeline-person {
+  margin-top: 7px;
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+@media (max-width: 1100px) {
+  .coin-report-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .coin-report-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .coin-report-identity-id {
+    width: 100%;
+  }
+
+  .coin-report-identity-id code {
+    max-width: 100%;
+  }
+
+  .coin-report-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .coin-report-filters {
+    align-items: stretch;
+  }
+
+  .coin-report-filters .input,
+  .coin-report-filters .inline-field {
+    width: 100%;
+  }
+
+  .coin-report-filters .date-range {
+    width: 100%;
+  }
+
+  .coin-timeline-head {
+    flex-direction: column;
+    gap: 4px;
+  }
+}
+
+
 .doc-list {
   list-style: none;
   margin: 0;
@@ -2404,4 +2742,128 @@ td .badge + .badge {
   .ai-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Keşfet / Feed yönetimi */
+.thumb-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 8px;
+  overflow: hidden;
+  line-height: 0;
+}
+
+.admin-thumb {
+  width: 46px;
+  height: 46px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #111;
+}
+
+.admin-thumb.video {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 14px;
+}
+
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.media-grid img,
+.media-grid video {
+  width: 100%;
+  border-radius: 10px;
+  background: #000;
+  max-height: 280px;
+  object-fit: contain;
+}
+
+.clamp {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------- denetim kaydı */
+.audit-raw {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: var(--surface-soft);
+}
+
+.audit-raw summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.audit-raw[open] summary {
+  margin-bottom: 10px;
+}
+
+.audit-raw h3 {
+  margin: 6px 0;
+}
+
+/* ----------------------------------------------------------------- agencies */
+
+.btn-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.inline-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.inline-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.inline-filters input,
+.inline-filters select {
+  min-height: 34px;
+}
+
+.link-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--accent-dark);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  text-align: left;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
+}
+
+tbody tr.clickable {
+  cursor: pointer;
+}
+
+.modal-body .card {
+  margin-top: 4px;
 }

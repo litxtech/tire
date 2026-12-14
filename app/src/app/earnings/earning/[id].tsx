@@ -61,7 +61,7 @@ export default function EarningDetailScreen() {
   if (!user) {
     return (
       <Screen>
-        <BackHeader title={t('earnings.detail.title')} fallbackHref="/(tabs)/wallet" />
+        <BackHeader title={t('earnings.detail.title')} fallbackHref="/wallet" />
         <Notice tone="info" message={t('errors.sessionRequired')} />
       </Screen>
     );
@@ -78,7 +78,7 @@ export default function EarningDetailScreen() {
   if (loadError || !detail) {
     return (
       <Screen>
-        <BackHeader title={t('earnings.detail.title')} fallbackHref="/(tabs)/wallet" />
+        <BackHeader title={t('earnings.detail.title')} fallbackHref="/wallet" />
         <Notice tone="error" message={t(loadError ?? 'earnings.detail.notFound')} />
         <Button
           label={t('common.retry')}
@@ -105,7 +105,7 @@ export default function EarningDetailScreen() {
 
   return (
     <Screen scroll>
-      <BackHeader title={t('earnings.detail.title')} fallbackHref="/(tabs)/wallet" />
+      <BackHeader title={t('earnings.detail.title')} fallbackHref="/wallet" />
 
       <Card style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

@@ -113,8 +113,22 @@ async function rpcCall(name: string, params: Record<string, unknown>): Promise<C
   return mapCall(row);
 }
 
-export function createCall(calleeId: string): Promise<CallRecord> {
-  return rpcCall('create_call', { p_callee_id: calleeId });
+/**
+ * Kuyruktaki gelen-arama push'unu çağrı halkası bitmeden hemen gönderir.
+ * Worker'a ulaşamazsa 2 dakikalık cron yedeği devreye girer.
+ */
+function dispatchCallPush(callId: string): void {
+  void mediaApiFetch<{ ok: boolean }>('/push/call', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ callId }),
+  }).catch(() => undefined);
+}
+
+export async function createCall(calleeId: string): Promise<CallRecord> {
+  const call = await rpcCall('create_call', { p_callee_id: calleeId });
+  dispatchCallPush(call.id);
+  return call;
 }
 
 export function respondCall(callId: string, accept: boolean): Promise<CallRecord> {
@@ -160,12 +174,10 @@ export async function fetchCall(callId: string): Promise<CallRecord | null> {
 
 export async function fetchCallHistory(limit = 30, offset = 0): Promise<CallHistoryEntry[]> {
   const userId = await requireUserId();
-  const { data, error } = await supabase
-    .from('calls')
-    .select(CALL_COLUMNS)
-    .or(`caller_id.eq.${userId},callee_id.eq.${userId}`)
-    .order('created_at', { ascending: false })
-    .range(offset, offset + limit - 1);
+  const { data, error } = await supabase.rpc('get_call_history', {
+    p_limit: limit,
+    p_offset: offset,
+  });
 
   if (error) throw toCallError(error);
   const calls = ((data ?? []) as CallRow[]).map(mapCall);
@@ -177,7 +189,7 @@ export async function fetchCallHistory(limit = 30, offset = 0): Promise<CallHist
 
   const { data: profileRows, error: profileError } = await supabase
     .from('profiles')
-    .select('id, username, first_name, last_name, bio, avatar_url, country_code, price_per_minute, created_at')
+    .select('id, public_id, username, first_name, last_name, bio, avatar_url, country_code, price_per_minute, created_at')
     .in('id', peerIds);
   if (profileError) throw toCallError(profileError);
 
@@ -196,6 +208,14 @@ export async function fetchCallHistory(limit = 30, offset = 0): Promise<CallHist
       direction: call.callerId === userId ? 'outgoing' : 'incoming',
     };
   });
+}
+
+export async function hideCallsFromHistory(callIds: string[]): Promise<void> {
+  if (callIds.length === 0) return;
+  const { error } = await supabase.rpc('hide_calls_from_history', {
+    p_call_ids: callIds,
+  });
+  if (error) throw toCallError(error);
 }
 
 export interface CallBilling {

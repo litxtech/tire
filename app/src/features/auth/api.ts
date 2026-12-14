@@ -1,7 +1,9 @@
 import { supabase } from '@/services/supabase';
 import type { AppLanguage } from '@/i18n/languages';
+import type { Gender } from '@/features/profile/types';
 import { toAuthError } from './errors';
 import { authRedirectUrl } from './redirect';
+import { rememberAccount } from './savedAccounts';
 
 export interface SignUpInput {
   email: string;
@@ -10,6 +12,7 @@ export interface SignUpInput {
   /** YYYY-MM-DD */
   birthDate: string;
   countryCode: string;
+  gender?: Gender | null;
   language: AppLanguage;
 }
 
@@ -34,11 +37,12 @@ export async function signUpWithEmail(input: SignUpInput): Promise<SignUpResult>
     email: input.email.trim().toLowerCase(),
     password: input.password,
     options: {
-      emailRedirectTo: authRedirectUrl('/auth/callback'),
+      // Doğrulama e-postası bağlantı değil 6 haneli kod içerir; yönlendirme gerekmez.
       data: {
         username: input.username.trim().toLowerCase(),
         birth_date: input.birthDate,
         country_code: input.countryCode,
+        gender: input.gender ?? undefined,
         language: input.language,
       },
     },
@@ -56,6 +60,9 @@ export async function signInWithEmail(email: string, password: string): Promise<
 }
 
 export async function signOutLocal(): Promise<void> {
+  // Yerel çıkıştan önce hesap, giriş lobisindeki avatar listesine kaydedilir.
+  const { data } = await supabase.auth.getSession();
+  if (data.session) await rememberAccount(data.session, false);
   const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error) throw toAuthError(error);
 }
@@ -73,10 +80,10 @@ export async function updatePassword(newPassword: string): Promise<void> {
 }
 
 export async function resendVerificationEmail(email: string): Promise<void> {
+  // Yalnızca 6 haneli kod gönderilir; bağlantı yönlendirmesi kullanılmaz.
   const { error } = await supabase.auth.resend({
     type: 'signup',
     email: email.trim().toLowerCase(),
-    options: { emailRedirectTo: authRedirectUrl('/auth/callback') },
   });
   if (error) throw toAuthError(error);
 }
@@ -111,4 +118,14 @@ export async function createSessionFromTokens(
     refresh_token: refreshToken,
   });
   if (error) throw toAuthError(error);
+}
+
+/**
+ * Giriş ekranındaki üye sayacı. Sunucudaki `get_public_member_count` yalnızca
+ * kayıtlı profil sayısını döndürür ve anonim çağrıya açıktır.
+ */
+export async function fetchPublicMemberCount(): Promise<number> {
+  const { data, error } = await supabase.rpc('get_public_member_count');
+  if (error) throw error;
+  return Number(data ?? 0);
 }

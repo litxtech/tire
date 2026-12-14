@@ -36,7 +36,7 @@ function buildChunks(items) {
   let current = [];
   let chars = 0;
   for (const [key, value] of items) {
-    if (current.length >= 38 || chars + value.length > 4200) {
+    if (current.length >= 18 || chars + value.length > 2200) {
       result.push(current);
       current = [];
       chars = 0;
@@ -99,7 +99,11 @@ async function ask(target, label, tone, items, attempt = 0) {
           stream: false,
           think: false,
           format: 'json',
-          options: { temperature: 0.1, num_predict: 8000 },
+          options: {
+            temperature: 0.1,
+            num_predict: 8000,
+            num_thread: Math.max(2, Number(process.env.OLLAMA_THREADS) || 4),
+          },
           messages,
         }
   );
@@ -113,7 +117,7 @@ async function ask(target, label, tone, items, attempt = 0) {
         ...(cloudApiKey ? { authorization: `Bearer ${cloudApiKey}` } : {}),
       },
       body,
-      signal: AbortSignal.timeout(180000),
+      signal: AbortSignal.timeout(240000),
     }
   );
   if (!res.ok) throw new Error(`HTTP ${res.status}`);

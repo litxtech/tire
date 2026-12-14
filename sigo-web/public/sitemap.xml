@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <sitemap>
+    <loc>https://sigochat.com/sitemaps/languages.xml</loc>
+    <lastmod>2026-12-13</lastmod>
+  </sitemap>
+  <sitemap>
+    <loc>https://sigochat.com/sitemaps/pages.xml</loc>
+    <lastmod>2026-12-13</lastmod>
+  </sitemap>
+  <sitemap>
+    <loc>https://sigochat.com/sitemaps/countries.xml</loc>
+    <lastmod>2026-12-13</lastmod>
+  </sitemap>
+  <sitemap>
+    <loc>https://sigochat.com/sitemaps/landing-pages.xml</loc>
+    <lastmod>2026-12-13</lastmod>
+  </sitemap>
+  <sitemap>
+    <loc>https://sigochat.com/sitemaps/blog.xml</loc>
+    <lastmod>2026-12-13</lastmod>
+  </sitemap>
+</sitemapindex>

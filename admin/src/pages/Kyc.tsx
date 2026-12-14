@@ -26,6 +26,9 @@ interface KycRow {
   username: string;
   country_code: string | null;
   status: string;
+  gender: string | null;
+  profile_gender: string | null;
+  identity_verified: boolean | null;
   provider: string | null;
   provider_reference: string | null;
   decision_reason: string | null;
@@ -42,6 +45,9 @@ interface KycDetail {
     country_code: string | null;
     created_at: string;
     status: string | null;
+    gender: string | null;
+    profile_gender: string | null;
+    identity_verified: boolean | null;
     provider: string | null;
     provider_reference: string | null;
     decision_reason: string | null;
@@ -61,6 +67,13 @@ interface KycDetail {
 }
 
 const LIMIT = 25;
+
+function genderLabel(value: string | null | undefined): string {
+  if (value === 'female') return 'Kadın';
+  if (value === 'male') return 'Erkek';
+  if (value === 'other') return 'Diğer';
+  return '—';
+}
 
 export function Kyc() {
   const [status, setStatus] = useState('pending');
@@ -134,6 +147,7 @@ export function Kyc() {
                     <th>Kullanıcı</th>
                     <th>Ülke</th>
                     <th>Durum</th>
+                    <th>Cinsiyet</th>
                     <th>Belge</th>
                     <th>Sağlayıcı</th>
                     <th>Gönderim</th>
@@ -154,6 +168,7 @@ export function Kyc() {
                         <td>
                           <Badge tone={meta.tone}>{meta.label}</Badge>
                         </td>
+                        <td>{genderLabel(row.gender ?? row.profile_gender)}</td>
                         <td>{row.document_count}</td>
                         <td>{row.provider ?? '—'}</td>
                         <td>{formatDateTime(row.submitted_at)}</td>
@@ -286,6 +301,15 @@ function KycModal({
               [
                 'KYC durumu',
                 <Badge tone={kycStatus(data.review.status).tone}>{kycStatus(data.review.status).label}</Badge>,
+              ],
+              ['Cinsiyet', genderLabel(data.review.gender ?? data.review.profile_gender)],
+              [
+                'Kimlik tiki',
+                data.review.identity_verified ? (
+                  <Badge tone="green">Doğrulanmış</Badge>
+                ) : (
+                  <span className="muted">yok</span>
+                ),
               ],
               [
                 'Yaş durumu',

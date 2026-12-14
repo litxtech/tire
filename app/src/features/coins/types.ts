@@ -1,4 +1,13 @@
-export type CoinEntryType = 'purchase' | 'bonus' | 'call_spend' | 'refund' | 'admin_adjustment';
+export type CoinEntryType =
+  | 'purchase'
+  | 'bonus'
+  | 'call_spend'
+  | 'refund'
+  | 'admin_adjustment'
+  | 'task_reward'
+  | 'frame_purchase'
+  | 'gift_spend'
+  | 'welcome_bonus';
 export type CoinKind = 'purchased' | 'bonus';
 export type CoinLedgerStatus = 'completed' | 'reversed';
 
@@ -21,6 +30,9 @@ export interface CoinTransaction {
   status: CoinLedgerStatus;
   paymentId: string | null;
   callChargeId: string | null;
+  taskEarnRewardId: string | null;
+  /** Kazanç görevi ödülüyse görevin görünen başlığı. */
+  taskTitle: string | null;
   createdAt: string;
 }
 
@@ -43,6 +55,7 @@ export interface CoinLedgerRow {
   status: CoinLedgerStatus;
   payment_id: string | null;
   call_charge_id: string | null;
+  task_earn_reward_id: string | null;
   created_at: string;
 }
 
@@ -68,6 +81,8 @@ export function mapCoinTransaction(row: CoinLedgerRow): CoinTransaction {
     status: row.status,
     paymentId: row.payment_id,
     callChargeId: row.call_charge_id,
+    taskEarnRewardId: row.task_earn_reward_id,
+    taskTitle: null,
     createdAt: row.created_at,
   };
 }

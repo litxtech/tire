@@ -5,6 +5,7 @@ import {
   DateRange,
   Empty,
   ErrorBox,
+  InfoBanner,
   JsonBlock,
   KeyValue,
   Loading,
@@ -15,6 +16,14 @@ import {
 } from '../components/ui';
 import { useAsync, useDebouncedValue } from '../lib/hooks';
 import { rpc } from '../lib/rpc';
+import {
+  auditActionLabel,
+  auditActor,
+  auditChanges,
+  auditDetailRows,
+  auditEntityLabel,
+  auditRoleLabel,
+} from '../lib/audit';
 import { dateInputValue, formatDateTime, shortId, toIsoEnd, toIsoStart } from '../lib/format';
 import type { Paged } from '../lib/types';
 
@@ -73,6 +82,12 @@ export function Audit() {
         onChange={setTab}
       />
 
+      <InfoBanner title="Bu sayfa ne gösterir?">
+        Her satır bir yöneticinin yaptığı işlemi gösterir. “İşlem” sütunu yapılan işi Türkçe
+        özetler; “Detay” düğmesi eski ve yeni değerleri, gerekçeyi ve teknik kaydı gösterir.
+        Kayıtlar silinemez veya değiştirilemez.
+      </InfoBanner>
+
       {tab === 'admin' ? (
         <AdminAudit from={from} to={to} initialEntityId={entityId} />
       ) : (
@@ -111,6 +126,9 @@ function AdminAudit({
     [debouncedAction, debouncedEntity, entityId, from, to, offset],
   );
   const [selected, setSelected] = useState<AuditRow | null>(null);
+  const changes = selected
+    ? auditChanges(selected.before_data, selected.after_data).filter((row) => row.changed)
+    : [];
 
   return (
     <>
@@ -118,7 +136,7 @@ function AdminAudit({
         <div className="toolbar">
           <input
             className="input"
-            placeholder="İşlem (örn. user_status_changed)"
+            placeholder="İşlem kodu (örn. user_status_changed)"
             value={action}
             onChange={(event) => {
               setAction(event.target.value);
@@ -127,7 +145,7 @@ function AdminAudit({
           />
           <input
             className="input"
-            placeholder="Varlık (örn. profiles)"
+            placeholder="Kayıt türü kodu (örn. profiles)"
             value={entity}
             onChange={(event) => {
               setEntity(event.target.value);
@@ -170,11 +188,14 @@ function AdminAudit({
                   {data.rows.map((row) => (
                     <tr key={row.id}>
                       <td>{formatDateTime(row.created_at)}</td>
-                      <td>{row.actor_username ? `@${row.actor_username}` : shortId(row.actor_id)}</td>
-                      <td>{row.actor_role ?? '—'}</td>
-                      <td className="mono">{row.action}</td>
+                      <td>{auditActor(row)}</td>
+                      <td>{auditRoleLabel(row.actor_role)}</td>
                       <td>
-                        {row.entity}
+                        {auditActionLabel(row.action)}
+                        <small className="block muted mono">{row.action}</small>
+                      </td>
+                      <td>
+                        {auditEntityLabel(row.entity)}
                         {row.entity_id && <small className="block muted mono">{shortId(row.entity_id)}</small>}
                       </td>
                       <td className="wrap-cell">{row.reason ?? '—'}</td>
@@ -201,8 +222,12 @@ function AdminAudit({
       <Modal
         open={Boolean(selected)}
         wide
-        title={selected ? selected.action : 'Denetim kaydı'}
-        subtitle={selected ? `${selected.entity} · ${formatDateTime(selected.created_at)}` : undefined}
+        title={selected ? auditActionLabel(selected.action) : 'Denetim kaydı'}
+        subtitle={
+          selected
+            ? `${auditEntityLabel(selected.entity)} · ${formatDateTime(selected.created_at)}`
+            : undefined
+        }
         onClose={() => setSelected(null)}
         footer={
           <div className="row gap end">
@@ -216,26 +241,50 @@ function AdminAudit({
           <div className="stack">
             <KeyValue
               rows={[
-                ['Kayıt ID', String(selected.id)],
-                ['Yönetici', selected.actor_username ? `@${selected.actor_username}` : shortId(selected.actor_id)],
-                ['Rol', selected.actor_role ?? '—'],
-                ['Varlık', `${selected.entity}${selected.entity_id ? ` · ${selected.entity_id}` : ''}`],
+                ['Yapılan işlem', auditActionLabel(selected.action)],
+                ['İşlem kodu', <code key="code">{selected.action}</code>],
+                ['Yönetici', auditActor(selected)],
+                ['Rol', auditRoleLabel(selected.actor_role)],
+                [
+                  'Etkilenen kayıt',
+                  `${auditEntityLabel(selected.entity)}${
+                    selected.entity_id ? ` · ${shortId(selected.entity_id)}` : ''
+                  }`,
+                ],
                 ['Gerekçe', selected.reason ?? '—'],
+                ['Tarih', formatDateTime(selected.created_at)],
                 ['IP', selected.ip ?? '—'],
                 ['Tarayıcı', selected.user_agent ?? '—'],
-                ['Tarih', formatDateTime(selected.created_at)],
               ]}
             />
-            <div className="two-col">
-              <div>
-                <h3>Önce</h3>
-                <JsonBlock value={selected.before_data} />
+            <h3>Değişiklikler</h3>
+            {changes.length > 0 ? (
+              <KeyValue
+                rows={changes.map((row) => [
+                  row.label,
+                  <span key={row.key}>
+                    <span className="muted">{row.before}</span>
+                    {' → '}
+                    <strong>{row.after}</strong>
+                  </span>,
+                ])}
+              />
+            ) : (
+              <p className="muted">Kaydedilmiş bir alan değişikliği yok.</p>
+            )}
+            <details className="audit-raw">
+              <summary>Teknik kaydı göster (ham veri)</summary>
+              <div className="two-col">
+                <div>
+                  <h3>Önce</h3>
+                  <JsonBlock value={selected.before_data} />
+                </div>
+                <div>
+                  <h3>Sonra</h3>
+                  <JsonBlock value={selected.after_data} />
+                </div>
               </div>
-              <div>
-                <h3>Sonra</h3>
-                <JsonBlock value={selected.after_data} />
-              </div>
-            </div>
+            </details>
           </div>
         )}
       </Modal>
@@ -259,6 +308,7 @@ function FinanceAudit({ from, to }: { from: string; to: string }) {
     [debounced, from, to, offset],
   );
   const [selected, setSelected] = useState<FinanceAuditRow | null>(null);
+  const detailRows = selected ? auditDetailRows(selected.details) : [];
 
   return (
     <>
@@ -266,7 +316,7 @@ function FinanceAudit({ from, to }: { from: string; to: string }) {
         <div className="toolbar">
           <input
             className="input"
-            placeholder="Finans işlemi (örn. coin_adjusted)"
+            placeholder="Finans işlem kodu (örn. coin_wallet_adjusted)"
             value={action}
             onChange={(event) => {
               setAction(event.target.value);
@@ -298,11 +348,14 @@ function FinanceAudit({ from, to }: { from: string; to: string }) {
                   {data.rows.map((row) => (
                     <tr key={row.id}>
                       <td>{formatDateTime(row.created_at)}</td>
-                      <td>{row.actor_username ? `@${row.actor_username}` : shortId(row.actor_id)}</td>
-                      <td className="mono">{row.action}</td>
+                      <td>{auditActor(row)}</td>
+                      <td>
+                        {auditActionLabel(row.action)}
+                        <small className="block muted mono">{row.action}</small>
+                      </td>
                       <td>{row.target_username ? `@${row.target_username}` : '—'}</td>
                       <td>
-                        {row.entity}
+                        {auditEntityLabel(row.entity)}
                         {row.entity_id && <small className="block muted mono">{shortId(row.entity_id)}</small>}
                       </td>
                       <td className="right">
@@ -327,8 +380,12 @@ function FinanceAudit({ from, to }: { from: string; to: string }) {
       <Modal
         open={Boolean(selected)}
         wide
-        title={selected ? selected.action : 'Finans denetim kaydı'}
-        subtitle={selected ? `${selected.entity} · ${formatDateTime(selected.created_at)}` : undefined}
+        title={selected ? auditActionLabel(selected.action) : 'Finans denetim kaydı'}
+        subtitle={
+          selected
+            ? `${auditEntityLabel(selected.entity)} · ${formatDateTime(selected.created_at)}`
+            : undefined
+        }
         onClose={() => setSelected(null)}
         footer={
           <div className="row gap end">
@@ -342,15 +399,29 @@ function FinanceAudit({ from, to }: { from: string; to: string }) {
           <div className="stack">
             <KeyValue
               rows={[
-                ['Kayıt ID', selected.id],
-                ['Yönetici', selected.actor_username ? `@${selected.actor_username}` : shortId(selected.actor_id)],
-                ['Hedef kullanıcı', selected.target_username ?? '—'],
-                ['Varlık', `${selected.entity}${selected.entity_id ? ` · ${selected.entity_id}` : ''}`],
+                ['Yapılan işlem', auditActionLabel(selected.action)],
+                ['İşlem kodu', <code key="code">{selected.action}</code>],
+                ['Yönetici', auditActor(selected)],
+                ['Hedef kullanıcı', selected.target_username ? `@${selected.target_username}` : '—'],
+                [
+                  'Etkilenen kayıt',
+                  `${auditEntityLabel(selected.entity)}${
+                    selected.entity_id ? ` · ${shortId(selected.entity_id)}` : ''
+                  }`,
+                ],
                 ['Tarih', formatDateTime(selected.created_at)],
               ]}
             />
-            <h3>Detay</h3>
-            <JsonBlock value={selected.details} />
+            <h3>Ayrıntılar</h3>
+            {detailRows.length > 0 ? (
+              <KeyValue rows={detailRows.map((row) => [row.label, row.value])} />
+            ) : (
+              <p className="muted">Ayrıntı kaydedilmemiş.</p>
+            )}
+            <details className="audit-raw">
+              <summary>Teknik kaydı göster (ham veri)</summary>
+              <JsonBlock value={selected.details} />
+            </details>
           </div>
         )}
       </Modal>

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Keyboard, Pressable, View, type ScrollViewInstance } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
 import { BackHeader } from '@/components/ui/BackHeader';
@@ -32,6 +32,30 @@ export default function ReportUserScreen() {
   const [error, setError] = useState<TranslationKey | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
+  const detailsFocused = useRef(false);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const showSub = Keyboard.addListener('keyboardDidShow', () => {
+      // Ayrıntılar alanı odaktayken klavye açılınca içeriği yukarı kaydır;
+      // aksi halde input klavyenin altında kalıp yazılan metin görünmüyor.
+      // Kısa gecikme, Screen'deki KeyboardAvoidingView'ın alanı küçültmesini bekler.
+      if (detailsFocused.current) {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 250);
+      }
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      if (timer) clearTimeout(timer);
+      timer = undefined;
+    });
+    return () => {
+      if (timer) clearTimeout(timer);
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   useEffect(() => {
     if (authLoading) return;
@@ -68,22 +92,50 @@ export default function ReportUserScreen() {
   }
 
   if (submitted) {
+    const reportedName = profile ? displayName(profile) : t('safety.reportAction');
     return (
       <Screen>
         <BackHeader title={t('safety.reportTitle')} />
-        <Notice tone="success" message={t('safety.submitted')} />
+        <View
+          style={{
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: spacing.md,
+            paddingVertical: spacing.xxl,
+          }}
+        >
+          <View
+            style={{
+              width: 64,
+              height: 64,
+              borderRadius: radius.full,
+              backgroundColor: colors.successSoft,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons name="checkmark-circle" size={34} color={colors.success} />
+          </View>
+          <AppText variant="heading" style={{ textAlign: 'center' }}>
+            {t('safety.reportedNotice', { name: reportedName })}
+          </AppText>
+        </View>
+        <Button
+          label={t('safety.viewMyReports')}
+          onPress={() => router.replace('/safety/reports')}
+        />
         <Button
           label={t('common.back')}
           variant="secondary"
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/profile'))}
-          style={{ marginTop: spacing.lg }}
+          style={{ marginTop: spacing.sm }}
         />
       </Screen>
     );
   }
 
   return (
-    <Screen scroll>
+    <Screen scroll scrollRef={scrollRef}>
       <BackHeader title={t('safety.reportTitle')} />
 
       {loading ? (
@@ -97,6 +149,7 @@ export default function ReportUserScreen() {
               uri={profile?.avatarUrl}
               name={profile ? displayName(profile) : userId ?? ''}
               size={52}
+              userId={profile?.id ?? userId}
             />
             <View style={{ flex: 1 }}>
               <AppText variant="heading">
@@ -113,6 +166,71 @@ export default function ReportUserScreen() {
           {error ? (
             <View style={{ marginTop: spacing.md }}>
               <Notice tone="error" message={t(error)} />
+            </View>
+          ) : null}
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: reason === 'child_safety' }}
+            accessibilityHint={t('safety.childProtectionHint')}
+            onPress={() => setReason('child_safety')}
+            style={({ pressed }) => ({
+              marginTop: spacing.lg,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: spacing.md,
+              padding: spacing.md,
+              borderRadius: radius.lg,
+              backgroundColor: colors.dangerSoft,
+              borderWidth: 1,
+              borderColor: reason === 'child_safety' ? colors.danger : 'rgba(217,45,32,0.35)',
+              opacity: pressed ? 0.88 : 1,
+            })}
+          >
+            <View
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: radius.full,
+                backgroundColor: 'rgba(217,45,32,0.16)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="shield-half-outline" size={21} color={colors.danger} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="body" style={{ fontWeight: '600', color: colors.danger }}>
+                {t('safety.childProtection')}
+              </AppText>
+              <AppText variant="small" color={colors.danger} style={{ opacity: 0.85 }}>
+                {t('safety.childProtectionHint')}
+              </AppText>
+            </View>
+            <Ionicons
+              name={reason === 'child_safety' ? 'checkmark-circle' : 'chevron-forward'}
+              size={22}
+              color={colors.danger}
+            />
+          </Pressable>
+          {reason === 'child_safety' ? (
+            <View
+              style={{
+                marginTop: spacing.sm,
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                gap: spacing.xs,
+              }}
+            >
+              <Ionicons
+                name="information-circle-outline"
+                size={14}
+                color={colors.danger}
+                style={{ marginTop: 1 }}
+              />
+              <AppText variant="small" color={colors.danger} style={{ flex: 1, opacity: 0.9 }}>
+                {t('safety.childProtectionNotice')}
+              </AppText>
             </View>
           ) : null}
 
@@ -158,6 +276,12 @@ export default function ReportUserScreen() {
               placeholder={t('safety.detailsPlaceholder')}
               multiline
               maxLength={1000}
+              onFocus={() => {
+                detailsFocused.current = true;
+              }}
+              onBlur={() => {
+                detailsFocused.current = false;
+              }}
               style={{ height: 100, paddingTop: spacing.md, textAlignVertical: 'top' }}
             />
           </View>

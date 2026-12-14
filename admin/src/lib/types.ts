@@ -45,6 +45,8 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'calls.view': 'Görüşme metaverisi',
   'coin_packages.view': 'Paket görünümü',
   'coin_packages.manage': 'Paket yönetimi',
+  'tasks.view': 'Görev görünümü',
+  'tasks.manage': 'Görev yönetimi',
   'finance.view': 'Finans görünümü',
   'finance.settings': 'Finans parametreleri',
   'finance.adjust': 'Coin düzeltmesi',
@@ -62,6 +64,8 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'settings.view': 'Ayar görünümü',
   'settings.manage': 'Ayar yönetimi',
   'commission.manage': 'Komisyon yönetimi',
+  'star.view': 'SIGO STAR görünümü',
+  'star.manage': 'SIGO STAR yönetimi',
   'admins.manage': 'Yönetici yönetimi',
   'audit.view': 'Denetim kaydı',
 };

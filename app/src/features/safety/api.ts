@@ -33,7 +33,7 @@ export async function listBlockedUsers(): Promise<BlockedUser[]> {
   const ids = rows.map((row) => row.blocked_id);
   const { data: profiles, error: profilesError } = await supabase
     .from('profiles')
-    .select('id, username, first_name, last_name, bio, avatar_url, country_code, price_per_minute, created_at')
+    .select('id, public_id, username, first_name, last_name, bio, avatar_url, country_code, price_per_minute, created_at')
     .in('id', ids);
   if (profilesError) throw toDataError(profilesError, 'errors.loadFailed');
 
@@ -107,20 +107,38 @@ export async function listMyReports(): Promise<UserReport[]> {
     .order('created_at', { ascending: false });
   if (error) throw toDataError(error, 'errors.loadFailed');
 
-  return ((data ?? []) as {
+  const rows = (data ?? []) as {
     id: string;
     reported_user_id: string;
     reason: ReportReason;
     details: string | null;
     status: ReportStatus;
     created_at: string;
-  }[]).map((row) => ({
+  }[];
+  if (rows.length === 0) return [];
+
+  const ids = Array.from(new Set(rows.map((row) => row.reported_user_id)));
+  const { data: profiles, error: profilesError } = await supabase
+    .from('profiles')
+    .select('id, public_id, username, first_name, last_name, bio, avatar_url, country_code, price_per_minute, created_at')
+    .in('id', ids);
+  if (profilesError) throw toDataError(profilesError, 'errors.loadFailed');
+
+  const byId = new Map<string, PublicProfile>(
+    ((profiles ?? []) as Parameters<typeof mapPublicProfile>[0][]).map((row) => {
+      const profile = mapPublicProfile(row);
+      return [profile.id, profile];
+    })
+  );
+
+  return rows.map((row) => ({
     id: row.id,
     reportedUserId: row.reported_user_id,
     reason: row.reason,
     details: row.details,
     status: row.status,
     createdAt: row.created_at,
+    profile: byId.get(row.reported_user_id) ?? null,
   }));
 }
 
@@ -130,9 +148,11 @@ export const REPORT_REASON_KEYS: { value: ReportReason; labelKey: TranslationKey
   { value: 'minor_suspicion', labelKey: 'safety.reason.minor' },
   { value: 'inappropriate_behavior', labelKey: 'safety.reason.inappropriate' },
   { value: 'fraud', labelKey: 'safety.reason.fraud' },
+  { value: 'spam', labelKey: 'safety.reason.spam' },
   { value: 'other', labelKey: 'safety.reason.other' },
 ];
 
 export function reasonLabelKey(reason: ReportReason): TranslationKey {
+  if (reason === 'child_safety') return 'safety.reason.childSafety';
   return REPORT_REASON_KEYS.find((entry) => entry.value === reason)?.labelKey ?? 'safety.reason.other';
 }

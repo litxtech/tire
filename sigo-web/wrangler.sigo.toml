@@ -1,0 +1,19 @@
+name = "sigo-web"
+account_id = "e48e4b7e99fd87465196ab1a83a36f65"
+main = "src/worker.js"
+compatibility_date = "2026-12-13"
+workers_dev = false
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+not_found_handling = "404-page"
+
+[[routes]]
+pattern = "sigochat.com"
+custom_domain = true
+
+[[routes]]
+pattern = "www.sigochat.com"
+custom_domain = true

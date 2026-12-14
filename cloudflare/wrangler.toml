@@ -14,7 +14,46 @@ SUPABASE_ANON_KEY = "sb_publishable_ARcrTds2wWG8iW3xpcXA_g_sTR6DqJx"
 LIVEKIT_URL = "wss://tire-986d04vg.livekit.cloud"
 AI_BASE_URL = "https://api.deepseek.com/v1"
 AI_MODEL = "deepseek-chat"
+# Yedek çeviri sağlayıcısı (isteğe bağlı, OpenAI uyumlu). Ana sağlayıcı
+# 429/5xx/401 verirse önce buraya, sonra Workers AI'a düşülür.
+# AI_HEDGE_MS = "2000"
+# AI_BACKUP_BASE_URL = "https://..."
+# AI_BACKUP_MODEL = "..."
+# wrangler secret put AI_BACKUP_API_KEY
+GOOGLE_PLAY_PACKAGE_NAME = "com.sigo.litxtech"
+APPLE_BUNDLE_ID = "com.sigo.litxtech"
+# FCM HTTP v1 proje kimliği (google-services.json project_id). Ayrı FCM
+# anahtarı yoksa push, GOOGLE_PLAY_SA_* kimliğiyle bu projeye gönderilir.
+FCM_PROJECT_ID = "sigo-5594b"
+GOOGLE_PUBSUB_AUDIENCE = "https://tire.litxtech.com/payments/google/webhook"
 
 [[r2_buckets]]
 binding = "BUCKET"
 bucket_name = "tire-media"
+
+# Silinen kullanıcıların özel arşivi (public erişim yok).
+[[r2_buckets]]
+binding = "ARCHIVE"
+bucket_name = "tire-media-archive"
+
+[ai]
+binding = "AI"
+
+# Haftalık işler + bildirim kuyruğu. Push gönderimi için gerekli secret'lar:
+# wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+# wrangler secret put APNS_KEY_ID / APNS_TEAM_ID / APNS_KEY_P8 / APNS_TOPIC
+# wrangler secret put FCM_SERVICE_ACCOUNT_JSON
+# Ayrı FCM anahtarı yoksa GOOGLE_PLAY_SA_* kimliği kullanılır; o hesabın
+# sigo-5594b projesinde roles/firebasecloudmessaging.admin yetkisi olmalıdır.
+# Google Play satın alma doğrulaması için (Play Console > Finansal erişimli
+# hizmet hesabı; Android Publisher API etkin):
+# wrangler secret put GOOGLE_PLAY_SA_EMAIL
+# wrangler secret put GOOGLE_PLAY_SA_PRIVATE_KEY
+# Apple App Store Server API + App Store Server Notifications V2:
+# wrangler secret put APPLE_ISSUER_ID
+# wrangler secret put APPLE_KEY_ID
+# wrangler secret put APPLE_PRIVATE_KEY_P8
+# Google Play gerçek zamanlı abonelik bildirimleri (Pub/Sub push OIDC):
+# wrangler secret put GOOGLE_PUBSUB_SERVICE_ACCOUNT_EMAIL
+[triggers]
+crons = ["*/2 * * * *"]

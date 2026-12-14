@@ -1,0 +1,61 @@
+# EAS Build archive rules.
+# NOTE: While this file exists at the git root, EAS CLI ignores every .gitignore,
+# so the rules below must cover everything that must stay out of the archive.
+
+# Git metadata and dependencies
+.git
+node_modules/
+**/node_modules/
+
+# Local build output, caches and logs
+.expo/
+**/.expo/
+dist/
+**/dist/
+**/.kotlin/
+.metro-health-check*
+**/.metro-health-check*
+*.log
+*.tsbuildinfo
+*.out
+.DS_Store
+
+# Generated native projects (EAS runs prebuild)
+app/android/
+app/ios/
+
+# Heavy local artifacts not needed for the app build
+/builds/
+/.tmp/
+/shots/
+/vibe_images/
+/.scratch/
+/user_msgs.txt
+
+# Other workspaces (admin panel, marketing site, Cloudflare worker, Supabase)
+/admin/
+/cloudflare/
+/marketing/
+/supabase/
+/assets/
+.wrangler/
+.dev.vars
+
+# Secrets and local environment files (EAS environment variables are used instead)
+.env
+.env.*
+!/.env.example
+**/.env
+**/.env.*
+!**/.env.example
+/credentials/
+/app/credentials/
+credentials.json
+**/credentials.json
+*.keystore
+*.p12
+*.p8
+*.key
+*.mobileprovision
+*-firebase-adminsdk-*.json
+*service-account*.json

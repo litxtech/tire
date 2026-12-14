@@ -17,38 +17,79 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
+import { FullscreenImageModal } from '@/components/ui/FullscreenImageModal';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
+import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
+import { VipBadge } from '@/components/ui/VipBadge';
 import { colors, radius, spacing } from '@/constants/theme';
 import { callErrorMessage } from '@/features/calls/api';
 import { useCall } from '@/features/calls/CallContext';
 import { formatLastSeen } from '@/features/discover/utils';
-import { fetchMyLocation } from '@/features/maps/api';
+import { mediaCompressionAvailable } from '@/features/media/compress';
 import type { GeoPoint } from '@/features/maps/types';
-import { LocationPickerModal, type LocationPickerResult } from '@/features/maps/components/LocationPickerModal';
 import { LocationViewModal } from '@/features/maps/components/LocationViewModal';
 import { BottomSheet } from '@/features/messages/components/BottomSheet';
+import { MediaComposerModal } from '@/features/messages/components/MediaComposerModal';
+import { MediaSendTray } from '@/features/messages/components/MediaSendTray';
+import { MediaViewerModal } from '@/features/messages/components/MediaViewerModal';
 import { MessageBubble } from '@/features/messages/components/MessageBubble';
 import { SheetAction } from '@/features/messages/components/SheetAction';
+import { VideoPlayerModal } from '@/features/messages/components/VideoPlayerModal';
 import {
   listConversations,
   markConversationUnread,
-  putTranslation,
   sendMessage,
-  translateText,
 } from '@/features/messages/api';
 import type { ChatMessage, ConversationSummary, MessageAttachment } from '@/features/messages/types';
-import { newClientId, peerName, sameDay } from '@/features/messages/utils';import { useChat } from '@/features/messages/useChat';
-import { uploadMedia } from '@/features/media/upload';
+import { newClientId, peerName, sameDay } from '@/features/messages/utils';
+import { useAutoTranslate } from '@/features/messages/useAutoTranslate';
+import { useChat } from '@/features/messages/useChat';
+import {
+  MAX_CHAT_MEDIA,
+  useChatMediaSend,
+  type ChatMediaAsset,
+  type ChatMediaGroupDestination,
+} from '@/features/messages/useChatMediaSend';
 import { blockUser } from '@/features/safety/api';
+import { useScreenProtection } from '@/features/security/useScreenProtection';
+import { useVipFlags } from '@/features/vip/flagsCache';
 import { useI18n } from '@/i18n';
-import { DataError } from '@/services/dataErrors';
 
 type Row =
   | { type: 'message'; message: ChatMessage }
   | { type: 'date'; id: string; date: string };
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+const IMAGE_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const VIDEO_CONTENT_TYPES = ['video/mp4', 'video/quicktime', 'video/webm', 'video/x-m4v', 'video/3gpp'];
+const EXTENSION_CONTENT_TYPES: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  heic: 'image/jpeg',
+  heif: 'image/jpeg',
+  mp4: 'video/mp4',
+  mov: 'video/quicktime',
+  qt: 'video/quicktime',
+  webm: 'video/webm',
+  m4v: 'video/x-m4v',
+  '3gp': 'video/3gpp',
+};
+
+/** Worker yalnızca bu MIME'ları kabul eder; uzantıdan güvenli bir tür türet. */
+function resolveMediaContentType(
+  kind: 'image' | 'video',
+  mimeType: string | null | undefined,
+  fileName: string
+): string {
+  const allowed = kind === 'video' ? VIDEO_CONTENT_TYPES : IMAGE_CONTENT_TYPES;
+  if (mimeType && allowed.includes(mimeType)) return mimeType;
+  const extension = fileName.split('?')[0].split('.').pop()?.toLowerCase() ?? '';
+  return EXTENSION_CONTENT_TYPES[extension] ?? (kind === 'video' ? 'video/mp4' : 'image/jpeg');
+}
 
 function dateLabel(iso: string, today: string, yesterday: string, formatDate: (value: string) => string): string {
   if (sameDay(iso, new Date().toISOString())) return today;
@@ -66,6 +107,8 @@ export default function ChatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const conversationId = id ?? '';
 
+  useScreenProtection(`chat:${conversationId || 'unknown'}`);
+
   const {
     messages,
     conversation,
@@ -81,6 +124,9 @@ export default function ChatScreen() {
     loadOlder,
     edit,
     remove,
+    removeMany,
+    restoreByIds,
+    undoEdit,
     react,
     notifyTyping,
     markReadSoon,
@@ -88,33 +134,80 @@ export default function ChatScreen() {
     addTranslation,
   } = useChat(conversationId);
 
+  const { translatingIds } = useAutoTranslate({
+    conversationId,
+    messages,
+    viewerId,
+    language,
+    addTranslation,
+  });
+
+  // Fotoğraf/video grubu: cihazda sıkıştır → en fazla üçü eşzamanlı yükle →
+  // hepsi hazır olunca tek mesaj olarak gönder. Başarısız öğeler şeritte kalır.
+  const mediaSend = useChatMediaSend(
+    useCallback(
+      async (group: ChatMediaGroupDestination) => {
+        await send('', {
+          kind: group.kind,
+          attachments: group.attachments.map((media) => ({
+            kind: media.kind,
+            url: media.url,
+            storageKey: media.storageKey,
+            fileName: media.fileName,
+            contentType: media.contentType,
+            sizeBytes: media.sizeBytes ?? undefined,
+            durationMs: media.durationMs,
+            width: media.width,
+            height: media.height,
+          })),
+        });
+      },
+      [send]
+    )
+  );
+
   const [draft, setDraft] = useState('');
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [undoState, setUndoState] = useState<{ ids: string[]; label: string } | null>(null);
+  const [busy, setBusy] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const [uploading, setUploading] = useState(false);
-  const [translatingId, setTranslatingId] = useState<string | null>(null);
   const [forwarding, setForwarding] = useState<ChatMessage | null>(null);
   const [forwardTargets, setForwardTargets] = useState<ConversationSummary[]>([]);
   const [forwardLoading, setForwardLoading] = useState(false);
   const [forwardBusyId, setForwardBusyId] = useState<string | null>(null);
   const [atBottom, setAtBottom] = useState(true);
-  const [locationPickerOpen, setLocationPickerOpen] = useState(false);
-  const [locationInitial, setLocationInitial] = useState<{
-    point: GeoPoint | null;
-    label: string | null;
-  }>({ point: null, label: null });
   const [viewingLocation, setViewingLocation] = useState<{
     point: GeoPoint;
     label: string | null;
   } | null>(null);
+  const [viewingVideo, setViewingVideo] = useState<string | null>(null);
+  const [viewingImage, setViewingImage] = useState<string | null>(null);
+  const [viewingMedia, setViewingMedia] = useState<{
+    attachments: MessageAttachment[];
+    index: number;
+  } | null>(null);
+  const [peerPhotoOpen, setPeerPhotoOpen] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [composerAssets, setComposerAssets] = useState<ChatMediaAsset[]>([]);
 
   const listRef = useRef<FlatList<Row>>(null);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const previousFirstRef = useRef<string | null>(null);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    },
+    []
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -151,6 +244,7 @@ export default function ChatScreen() {
   }, [atBottom, newestId]);
 
   const name = peer ? peerName(peer) : t('common.loading');
+  const vip = useVipFlags(peer?.id);
   const lastSeen = conversation?.lastSeenAt
     ? formatLastSeen(conversation.lastSeenAt, locale)
     : null;
@@ -178,87 +272,148 @@ export default function ChatScreen() {
     setReplyTo(null);
   }
 
-  async function handlePickPhoto() {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert(t('messages.photoPermissionTitle'), t('messages.photoPermissionBody'));
+  function assetsFromPicker(picked: ImagePicker.ImagePickerAsset[]): ChatMediaAsset[] {
+    return picked.flatMap((asset) => {
+      // Canlı fotoğraf görsel sayılır; türü belirsiz öğeler atlanır.
+      const kind: 'image' | 'video' | null =
+        asset.type === 'video'
+          ? 'video'
+          : asset.type === 'image' || asset.type === 'livePhoto'
+            ? 'image'
+            : null;
+      if (!kind) return [];
+      const rawName = asset.fileName ?? `chat-${Date.now()}.${kind === 'video' ? 'mp4' : 'jpg'}`;
+      const contentType = resolveMediaContentType(kind, asset.mimeType, rawName);
+      const fileName =
+        contentType === 'image/jpeg' && /\.(heic|heif)$/i.test(rawName)
+          ? rawName.replace(/\.(heic|heif)$/i, '.jpg')
+          : rawName;
+      // Boyut sınırı yok: büyük dosyalar sıkıştırılıp parçalı yüklenir.
+      return [
+        {
+          kind,
+          uri: asset.uri,
+          fileName,
+          contentType,
+          // iOS video süresi ondalıklı milisaniye dönebilir; veritabanı integer
+          // beklediği için seçim anında en yakın tam sayıya yuvarlanır.
+          sizeBytes:
+            asset.fileSize != null && Number.isFinite(asset.fileSize)
+              ? Math.round(asset.fileSize)
+              : null,
+          durationMs:
+            kind === 'video' && asset.duration != null && Number.isFinite(asset.duration)
+              ? Math.round(asset.duration)
+              : undefined,
+          width: asset.width ? Math.round(asset.width) : undefined,
+          height: asset.height ? Math.round(asset.height) : undefined,
+        },
+      ];
+    });
+  }
+
+  function appendComposerAssets(assets: ChatMediaAsset[]) {
+    if (assets.length === 0) return;
+    const room = MAX_CHAT_MEDIA - composerAssets.length;
+    if (room <= 0) {
+      Alert.alert(t('messages.errorTitle'), t('messages.mediaTooMany'));
       return;
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.8,
-    });
-    if (result.canceled || !result.assets[0]) return;
-    const asset = result.assets[0];
-    setUploading(true);
+    if (assets.length > room) {
+      Alert.alert(t('messages.errorTitle'), t('messages.mediaTooMany'));
+    }
+    setComposerAssets([...composerAssets, ...assets.slice(0, room)]);
+    setComposerOpen(true);
+  }
+
+  async function openMediaLibrary() {
+    setMediaOpen(false);
+    // Modal kapanış animasyonu bitmeden picker sunulursa iOS sunum çakışır ve picker sessizce açılmaz.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+
+    // Android 13+ sistem fotoğraf seçicisini kullanır ve çalışma zamanı izni
+    // gerektirmez. Android 14'te "Seçili fotoğraflar" (limited) modunda izin
+    // yanıtı granted=false dönebildiği için burada izin istemiyoruz; aksi
+    // halde kullanıcı medya seçemeden hata görüyordu.
+    if (Platform.OS !== 'android') {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted && permission.accessPrivileges !== 'limited') {
+        Alert.alert(t('messages.photoPermissionTitle'), t('messages.photoPermissionBody'));
+        return;
+      }
+    }
+
     try {
-      const uploaded = await uploadMedia(
-        {
-          uri: asset.uri,
-          name: asset.fileName ?? `chat-${Date.now()}.jpg`,
-          contentType: asset.mimeType ?? 'image/jpeg',
-        },
-        'chat'
-      );
-      const attachment: MessageAttachment = {
-        id: uploaded.key,
-        kind: 'image',
-        url: uploaded.url,
-        fileName: asset.fileName ?? null,
-        contentType: uploaded.contentType,
-        sizeBytes: uploaded.size,
-        durationMs: null,
-        width: asset.width ?? null,
-        height: asset.height ?? null,
-        metadata: null,
-      };
-      await send('', {
-        kind: 'image',
-        attachment: {
-          kind: 'image',
-          url: attachment.url,
-          storageKey: uploaded.key,
-          fileName: attachment.fileName ?? undefined,
-          contentType: attachment.contentType ?? undefined,
-          sizeBytes: attachment.sizeBytes ?? undefined,
-          width: attachment.width ?? undefined,
-          height: attachment.height ?? undefined,
-        },
+      const result = await ImagePicker.launchImageLibraryAsync({
+        // Tek seferde karışık fotoğraf + video seçimi.
+        mediaTypes: ['images', 'videos'],
+        allowsMultipleSelection: true,
+        orderedSelection: true,
+        selectionLimit: Math.max(1, MAX_CHAT_MEDIA - composerAssets.length),
+        // Cihazda sıkıştırma varsa picker'da ikinci kez kodlamayız: tam boy
+        // görsel gelir, sohbete özel tek geçişte 1440 px JPEG'e indirilir (daha hızlı).
+        quality: mediaCompressionAvailable() ? 1 : 0.8,
+        // iOS varsayılanı HEIC/HEVC döndürebiliyor; uyumlu (H.264/JPEG) temsili iste.
+        ...(Platform.OS === 'ios'
+          ? {
+              preferredAssetRepresentationMode:
+                ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+            }
+          : {}),
       });
-    } catch {
-      Alert.alert(t('messages.errorTitle'), t('errors.uploadFailed'));
-    } finally {
-      setUploading(false);
+      if (result.canceled) return;
+      appendComposerAssets(assetsFromPicker(result.assets));
+    } catch (error) {
+      const detail = __DEV__ && error instanceof Error ? `\n${error.message}` : '';
+      Alert.alert(t('messages.errorTitle'), `${t('messages.mediaUploadFailed')}${detail}`);
     }
   }
 
-  async function openLocationPicker() {
+  async function openCamera(kind: 'image' | 'video') {
+    setMediaOpen(false);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(t('messages.cameraPermissionTitle'), t('messages.cameraPermissionBody'));
+      return;
+    }
     try {
-      const current = await fetchMyLocation();
-      setLocationInitial({ point: current.point, label: current.label });
-    } catch {
-      setLocationInitial({ point: null, label: null });
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: [kind === 'video' ? 'videos' : 'images'],
+        quality: kind === 'video' || mediaCompressionAvailable() ? 1 : 0.8,
+        // iPhone kamera videoları HEVC olabiliyor; uyumlu H.264 720p çıktısı iste.
+        ...(Platform.OS === 'ios' && kind === 'video'
+          ? { videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720 }
+          : {}),
+      });
+      if (result.canceled) return;
+      appendComposerAssets(assetsFromPicker(result.assets));
+    } catch (error) {
+      const detail = __DEV__ && error instanceof Error ? `\n${error.message}` : '';
+      Alert.alert(t('messages.errorTitle'), `${t('messages.mediaUploadFailed')}${detail}`);
     }
-    setLocationPickerOpen(true);
   }
 
-  async function handleShareLocation(result: LocationPickerResult) {
-    const { latitude, longitude } = result.point;
-    const url =
-      `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}` +
-      `#map=16/${latitude}/${longitude}`;
-    await send('', {
-      kind: 'location',
-      attachment: {
-        kind: 'location',
-        url,
-        metadata: {
-          latitude,
-          longitude,
-          label: result.label,
+  function handleComposerSend(assets: ChatMediaAsset[]) {
+    if (assets.length === 0) return;
+    mediaSend.start(assets);
+    setComposerAssets([]);
+    setComposerOpen(false);
+  }
+
+  function handleDismissMedia() {
+    if (mediaSend.busy) {
+      Alert.alert(t('messages.mediaCancelTitle'), t('messages.mediaCancelBody'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('messages.mediaCancelAll'),
+          style: 'destructive',
+          onPress: mediaSend.dismissAll,
         },
-      },
-    });
+      ]);
+      return;
+    }
+    mediaSend.dismissAll();
   }
 
   function handleCall() {
@@ -269,7 +424,86 @@ export default function ChatScreen() {
   }
 
   function openMessageActions(message: ChatMessage) {
+    if (selectionMode) {
+      toggleSelect(message.id);
+      return;
+    }
     setActionMessage(message);
+  }
+
+  function showUndo(ids: string[], label: string) {
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    setUndoState({ ids, label });
+    undoTimerRef.current = setTimeout(() => setUndoState(null), 12000);
+  }
+
+  async function handleUndo() {
+    if (!undoState) return;
+    const ids = undoState.ids;
+    setUndoState(null);
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    try {
+      await restoreByIds(ids);
+    } catch {
+      Alert.alert(t('messages.errorTitle'), t('messages.undoExpired'));
+    }
+  }
+
+  function toggleSelect(id: string) {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((entry) => entry !== id) : [...prev, id]));
+  }
+
+  function enterSelection(message: ChatMessage) {
+    setActionMessage(null);
+    setSelectionMode(true);
+    setSelectedIds([message.id]);
+  }
+
+  function exitSelection() {
+    setSelectionMode(false);
+    setSelectedIds([]);
+  }
+
+  function toggleSelectAll() {
+    const ids = messages.filter((message) => !message.deletedForAll).map((message) => message.id);
+    setSelectedIds((prev) => (prev.length === ids.length ? [] : ids));
+  }
+
+  function confirmBulkDelete() {
+    if (!selectedIds.length) return;
+    const count = selectedIds.length;
+    Alert.alert(
+      t('messages.bulkDeleteTitle'),
+      t('messages.bulkDeleteBody', { count }),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('messages.delete'),
+          style: 'destructive',
+          onPress: () => {
+            const ids = [...selectedIds];
+            setBusy(true);
+            void removeMany(ids)
+              .then(() => {
+                exitSelection();
+                showUndo(ids, t('messages.bulkDeleted', { count }));
+              })
+              .catch(() => Alert.alert(t('messages.errorTitle'), t('messages.deleteFailed')))
+              .finally(() => setBusy(false));
+          },
+        },
+      ]
+    );
+  }
+
+  async function handleUndoEdit(message: ChatMessage) {
+    setActionMessage(null);
+    try {
+      await undoEdit(message.id);
+      Alert.alert(t('messages.editUndone'));
+    } catch {
+      Alert.alert(t('messages.errorTitle'), t('messages.noEditHistory'));
+    }
   }
 
   function startReply(message: ChatMessage) {
@@ -297,9 +531,9 @@ export default function ChatScreen() {
         text: t('messages.deleteForMe'),
         style: 'destructive',
         onPress: () => {
-          void remove(message, false).catch(() =>
-            Alert.alert(t('messages.errorTitle'), t('messages.deleteFailed'))
-          );
+          void remove(message, false)
+            .then(() => showUndo([message.id], t('messages.deletedForEveryone')))
+            .catch(() => Alert.alert(t('messages.errorTitle'), t('messages.deleteFailed')));
         },
       },
       ...(canForAll
@@ -308,9 +542,9 @@ export default function ChatScreen() {
               text: t('messages.deleteForAll'),
               style: 'destructive' as const,
               onPress: () => {
-                void remove(message, true).catch(() =>
-                  Alert.alert(t('messages.errorTitle'), t('messages.deleteFailed'))
-                );
+                void remove(message, true)
+                  .then(() => showUndo([message.id], t('messages.deletedForEveryone')))
+                  .catch(() => Alert.alert(t('messages.errorTitle'), t('messages.deleteFailed')));
               },
             },
           ]
@@ -334,24 +568,6 @@ export default function ChatScreen() {
     ]);
   }
 
-  async function handleTranslate(message: ChatMessage) {
-    setActionMessage(null);
-    if (!message.body || message.deletedForAll || message.translations[language]) return;
-    setTranslatingId(message.id);
-    try {
-      const translation = await translateText(message.body, language);
-      await putTranslation(message.id, language, translation);
-      addTranslation(message.id, language, translation);
-    } catch (error) {
-      Alert.alert(
-        t('messages.errorTitle'),
-        t(error instanceof DataError ? error.messageKey : 'messages.translateFailed')
-      );
-    } finally {
-      setTranslatingId(null);
-    }
-  }
-
   function openForward(message: ChatMessage) {
     setActionMessage(null);
     setForwarding(message);
@@ -365,7 +581,6 @@ export default function ChatScreen() {
 
   async function forwardTo(target: ConversationSummary) {
     if (!forwarding) return;
-    const attachment = forwarding.attachments[0];
     setForwardBusyId(target.id);
     try {
       await sendMessage({
@@ -374,19 +589,20 @@ export default function ChatScreen() {
         body: forwarding.body,
         kind: forwarding.kind,
         replyToId: null,
-        attachment: attachment
-          ? {
-              kind: attachment.kind,
-              url: attachment.url,
-              fileName: attachment.fileName ?? undefined,
-              contentType: attachment.contentType ?? undefined,
-              sizeBytes: attachment.sizeBytes ?? undefined,
-              durationMs: attachment.durationMs ?? undefined,
-              width: attachment.width ?? undefined,
-              height: attachment.height ?? undefined,
-              metadata: attachment.metadata ?? undefined,
-            }
-          : undefined,
+        attachments:
+          forwarding.attachments.length > 0
+            ? forwarding.attachments.map((attachment) => ({
+                kind: attachment.kind,
+                url: attachment.url,
+                fileName: attachment.fileName ?? undefined,
+                contentType: attachment.contentType ?? undefined,
+                sizeBytes: attachment.sizeBytes ?? undefined,
+                durationMs: attachment.durationMs ?? undefined,
+                width: attachment.width ?? undefined,
+                height: attachment.height ?? undefined,
+                metadata: attachment.metadata ?? undefined,
+              }))
+            : undefined,
         createdAt: new Date().toISOString(),
         attempts: 0,
       });
@@ -402,10 +618,72 @@ export default function ChatScreen() {
   const chatActionsVisible = actionsOpen;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top']}>      <KeyboardAvoidingView
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top']}>
+      <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
+        {selectionMode ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: spacing.sm,
+              paddingHorizontal: spacing.md,
+              paddingVertical: spacing.sm,
+              borderBottomWidth: 1,
+              borderBottomColor: colors.border,
+              backgroundColor: colors.surface,
+            }}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('common.close')}
+              hitSlop={8}
+              onPress={exitSelection}
+              style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Ionicons name="close" size={22} color={colors.text} />
+            </Pressable>
+            <AppText variant="body" style={{ flex: 1, fontWeight: '600' }}>
+              {t('messages.selectedCount', { count: selectedIds.length })}
+            </AppText>
+            <Pressable
+              accessibilityRole="button"
+              onPress={toggleSelectAll}
+              hitSlop={8}
+              style={{ paddingHorizontal: spacing.sm, paddingVertical: spacing.xs }}
+            >
+              <AppText variant="caption" color={colors.accent} style={{ fontWeight: '600' }}>
+                {t('messages.selectAll')}
+              </AppText>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('messages.delete')}
+              disabled={!selectedIds.length || busy}
+              onPress={confirmBulkDelete}
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 18,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: selectedIds.length ? colors.dangerSoft : 'transparent',
+              }}
+            >
+              {busy ? (
+                <ActivityIndicator size="small" color={colors.danger} />
+              ) : (
+                <Ionicons
+                  name="trash-outline"
+                  size={20}
+                  color={selectedIds.length ? colors.danger : colors.muted}
+                />
+              )}
+            </Pressable>
+          </View>
+        ) : (
         <View
           style={{
             flexDirection: 'row',
@@ -439,11 +717,24 @@ export default function ChatScreen() {
             onPress={() => peer && router.push(`/u/${peer.username}`)}
             style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 }}
           >
-            <Avatar uri={peer?.avatarUrl} name={name} size={38} />
+            <Avatar
+              uri={peer?.avatarUrl}
+              name={name}
+              size={38}
+              userId={peer?.id}
+              onPress={peer?.avatarUrl ? () => setPeerPhotoOpen(true) : undefined}
+              accessibilityLabel={t('profile.avatar.view')}
+            />
             <View style={{ flex: 1 }}>
-              <AppText variant="body" style={{ fontWeight: '600' }} numberOfLines={1}>
-                {name}
-              </AppText>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <AppText variant="body" style={{ fontWeight: '600', flexShrink: 1 }} numberOfLines={1}>
+                  {name}
+                </AppText>
+                {peer?.identityVerified ? (
+                  <VerifiedBadge size={14} gender={peer.identityGender} />
+                ) : null}
+                {vip.showBadge ? <VipBadge size="xs" /> : null}
+              </View>
               {statusText ? (
                 <AppText
                   variant="small"
@@ -475,6 +766,7 @@ export default function ChatScreen() {
             <Ionicons name="ellipsis-vertical" size={20} color={colors.text} />
           </Pressable>
         </View>
+        )}
 
         {searchOpen ? (
           <View
@@ -516,8 +808,19 @@ export default function ChatScreen() {
         ) : null}
 
         {loading ? (
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-            <ActivityIndicator color={colors.accent} />
+          <View style={{ flex: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.xl, gap: spacing.md }}>
+            {[0, 1, 2, 3, 4, 5].map((slot) => (
+              <View
+                key={slot}
+                style={{
+                  alignSelf: slot % 2 === 0 ? 'flex-start' : 'flex-end',
+                  width: slot % 2 === 0 ? '62%' : '48%',
+                  height: slot % 3 === 0 ? 54 : 40,
+                  borderRadius: radius.lg,
+                  backgroundColor: colors.surface,
+                }}
+              />
+            ))}
           </View>
         ) : (
           <FlatList
@@ -541,6 +844,10 @@ export default function ChatScreen() {
               if (hasMore) void loadOlder();
             }}
             onEndReachedThreshold={0.25}
+            initialNumToRender={12}
+            maxToRenderPerBatch={8}
+            windowSize={9}
+            updateCellsBatchingPeriod={40}
             ListFooterComponent={
               loadingMore ? (
                 <View style={{ paddingVertical: spacing.md }}>
@@ -588,10 +895,16 @@ export default function ChatScreen() {
                   viewerId={viewerId}
                   replyTo={item.message.replyToId ? (byId.get(item.message.replyToId) ?? null) : null}
                   translation={item.message.translations[language] ?? null}
-                  translating={translatingId === item.message.id}
+                  translating={translatingIds.has(item.message.id)}
                   onLongPress={openMessageActions}
                   onRetry={(message) => void retry(message)}
                   onOpenLocation={(point, label) => setViewingLocation({ point, label })}
+                  onOpenVideo={(url) => setViewingVideo(url)}
+                  onOpenImage={(url) => setViewingImage(url)}
+                  onOpenMedia={(attachments, index) => setViewingMedia({ attachments, index })}
+                  selectable={selectionMode}
+                  selected={selectedIds.includes(item.message.id)}
+                  onToggleSelect={(message) => toggleSelect(message.id)}
                 />
               )
             }
@@ -612,7 +925,7 @@ export default function ChatScreen() {
               width: 40,
               height: 40,
               borderRadius: 20,
-              backgroundColor: colors.text,
+              backgroundColor: colors.primary,
               alignItems: 'center',
               justifyContent: 'center',
               shadowColor: colors.text,
@@ -626,14 +939,92 @@ export default function ChatScreen() {
           </Pressable>
         ) : null}
 
+        {undoState ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: spacing.sm,
+              marginHorizontal: spacing.md,
+              marginBottom: spacing.xs,
+              paddingHorizontal: spacing.md,
+              paddingVertical: spacing.sm,
+              borderRadius: radius.md,
+              backgroundColor: colors.primary,
+            }}
+          >
+            <Ionicons name="checkmark-circle" size={17} color={colors.onPrimary} />
+            <AppText variant="caption" color={colors.onPrimary} style={{ flex: 1 }} numberOfLines={2}>
+              {undoState.label}
+            </AppText>
+            <Pressable accessibilityRole="button" onPress={() => void handleUndo()} hitSlop={8}>
+              <AppText variant="caption" color={colors.onPrimary} style={{ fontWeight: '700' }}>
+                {t('messages.undo')}
+              </AppText>
+            </Pressable>
+          </View>
+        ) : null}
+
         <View
           style={{
+            display: selectionMode ? 'none' : 'flex',
             borderTopWidth: 1,
             borderTopColor: colors.border,
             paddingHorizontal: spacing.md,
             paddingBottom: insets.bottom > 0 ? insets.bottom : 0,
           }}
         >
+          {!editing && !replyTo && messages.length === 0 && !draft ? (
+            <View style={{ paddingTop: spacing.sm, gap: 6 }}>
+              <AppText variant="small" color={colors.muted} style={{ fontWeight: '600' }}>
+                {t('messages.suggestionsTitle')}
+              </AppText>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: spacing.sm, paddingRight: spacing.md }}
+                keyboardShouldPersistTaps="handled"
+              >
+                {(
+                  [
+                    'messages.suggestionHi',
+                    'messages.suggestionHow',
+                    'messages.suggestionNice',
+                    'messages.suggestionCall',
+                  ] as const
+                ).map((key) => (
+                  <Pressable
+                    key={key}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setDraft(t(key));
+                      inputRef.current?.focus();
+                    }}
+                    style={{
+                      borderRadius: radius.full,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      backgroundColor: colors.surface,
+                      paddingHorizontal: spacing.md,
+                      paddingVertical: 7,
+                    }}
+                  >
+                    <AppText variant="caption" color={colors.text}>
+                      {t(key)}
+                    </AppText>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
+          {mediaSend.pending.length > 0 ? (
+            <MediaSendTray
+              items={mediaSend.pending}
+              onRetry={mediaSend.retry}
+              onCancel={mediaSend.cancel}
+              onDismiss={handleDismissMedia}
+            />
+          ) : null}
           {replyTo || editing ? (
             <View
               style={{
@@ -684,8 +1075,8 @@ export default function ChatScreen() {
           >
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={t('maps.shareLocation')}
-              onPress={() => void openLocationPicker()}
+              accessibilityLabel={t('messages.addMedia')}
+              onPress={() => setMediaOpen(true)}
               style={{
                 width: 38,
                 height: 38,
@@ -695,29 +1086,7 @@ export default function ChatScreen() {
                 backgroundColor: colors.surface,
               }}
             >
-              <Ionicons name="location-outline" size={20} color={colors.accent} />
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('messages.addPhoto')}
-              onPress={() => void handlePickPhoto()}
-              disabled={uploading}
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: 19,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: colors.surface,
-                opacity: uploading ? 0.5 : 1,
-              }}
-            >
-              {uploading ? (
-                <ActivityIndicator size="small" color={colors.accent} />
-              ) : (
-                <Ionicons name="image-outline" size={20} color={colors.accent} />
-              )}
+              <Ionicons name="add" size={22} color={colors.accent} />
             </Pressable>
 
             <TextInput
@@ -770,6 +1139,28 @@ export default function ChatScreen() {
           </View>
         </View>
       </KeyboardAvoidingView>
+
+      <BottomSheet
+        visible={mediaOpen}
+        title={t('messages.addMedia')}
+        onClose={() => setMediaOpen(false)}
+      >
+        <SheetAction
+          icon="images-outline"
+          label={t('messages.mediaLibraryTitle')}
+          onPress={() => void openMediaLibrary()}
+        />
+        <SheetAction
+          icon="camera-outline"
+          label={t('feed.cameraPhoto')}
+          onPress={() => void openCamera('image')}
+        />
+        <SheetAction
+          icon="videocam-outline"
+          label={t('feed.recordVideo')}
+          onPress={() => void openCamera('video')}
+        />
+      </BottomSheet>
 
       <BottomSheet
         visible={Boolean(actionMessage)}
@@ -825,15 +1216,6 @@ export default function ChatScreen() {
             !actionMessage.deletedForAll ? (
               <SheetAction icon="pencil-outline" label={t('messages.edit')} onPress={() => startEdit(actionMessage)} />
             ) : null}
-            {actionMessage.body &&
-            !actionMessage.deletedForAll &&
-            !actionMessage.translations[language] ? (
-              <SheetAction
-                icon="language-outline"
-                label={t('messages.translate')}
-                onPress={() => void handleTranslate(actionMessage)}
-              />
-            ) : null}
             {(actionMessage.body || actionMessage.attachments.length > 0) &&
             !actionMessage.deletedForAll ? (
               <SheetAction
@@ -842,12 +1224,43 @@ export default function ChatScreen() {
                 onPress={() => openForward(actionMessage)}
               />
             ) : null}
-            <SheetAction
-              icon="trash-outline"
-              label={t('messages.delete')}
-              tone="danger"
-              onPress={() => confirmDelete(actionMessage)}
-            />
+            {!actionMessage.deletedForAll ? (
+              <SheetAction
+                icon="checkmark-circle-outline"
+                label={t('messages.select')}
+                onPress={() => enterSelection(actionMessage)}
+              />
+            ) : null}
+            {actionMessage.senderId === viewerId &&
+            actionMessage.editedAt &&
+            !actionMessage.deletedForAll ? (
+              <SheetAction
+                icon="time-outline"
+                label={t('messages.undoEdit')}
+                onPress={() => void handleUndoEdit(actionMessage)}
+              />
+            ) : null}
+            {actionMessage.senderId === viewerId && actionMessage.deletedForAll ? (
+              <SheetAction
+                icon="arrow-undo-outline"
+                label={t('messages.undo')}
+                onPress={() => {
+                  const id = actionMessage.id;
+                  setActionMessage(null);
+                  void restoreByIds([id]).catch(() =>
+                    Alert.alert(t('messages.errorTitle'), t('messages.undoExpired'))
+                  );
+                }}
+              />
+            ) : null}
+            {!actionMessage.deletedForAll ? (
+              <SheetAction
+                icon="trash-outline"
+                label={t('messages.delete')}
+                tone="danger"
+                onPress={() => confirmDelete(actionMessage)}
+              />
+            ) : null}
           </>
         ) : null}
       </BottomSheet>
@@ -953,7 +1366,7 @@ export default function ChatScreen() {
                     backgroundColor: pressed ? colors.surface : 'transparent',
                   })}
                 >
-                  <Avatar uri={target.peer.avatarUrl} name={targetName} size={40} />
+                  <Avatar uri={target.peer.avatarUrl} name={targetName} size={40} userId={target.peer.id} />
                   <View style={{ flex: 1 }}>
                     <AppText variant="body" style={{ fontWeight: '500' }} numberOfLines={1}>
                       {targetName}
@@ -974,19 +1387,57 @@ export default function ChatScreen() {
         )}
       </BottomSheet>
 
-      <LocationPickerModal
-        visible={locationPickerOpen}
-        initialPoint={locationInitial.point}
-        initialLabel={locationInitial.label}
-        mode="chat"
-        onClose={() => setLocationPickerOpen(false)}
-        onConfirm={handleShareLocation}
-      />
       <LocationViewModal
         visible={Boolean(viewingLocation)}
         point={viewingLocation?.point ?? null}
         label={viewingLocation?.label ?? null}
         onClose={() => setViewingLocation(null)}
+      />
+      <VideoPlayerModal
+        visible={Boolean(viewingVideo)}
+        url={viewingVideo}
+        onClose={() => setViewingVideo(null)}
+      />
+      <FullscreenImageModal
+        visible={Boolean(viewingImage)}
+        uri={viewingImage}
+        onClose={() => setViewingImage(null)}
+      />
+      <FullscreenImageModal
+        visible={peerPhotoOpen}
+        uri={peer?.avatarUrl ?? null}
+        onClose={() => setPeerPhotoOpen(false)}
+      />
+
+      {viewingMedia ? (
+        <MediaViewerModal
+          visible
+          attachments={viewingMedia.attachments}
+          initialIndex={viewingMedia.index}
+          onClose={() => setViewingMedia(null)}
+        />
+      ) : null}
+
+      <MediaComposerModal
+        visible={composerOpen}
+        assets={composerAssets}
+        onClose={() => {
+          setComposerOpen(false);
+          setComposerAssets([]);
+        }}
+        onSend={handleComposerSend}
+        onPickMore={() => void openMediaLibrary()}
+        onRemove={(index) =>
+          setComposerAssets((prev) => prev.filter((_, itemIndex) => itemIndex !== index))
+        }
+        onMove={(from, to) =>
+          setComposerAssets((prev) => {
+            const next = [...prev];
+            const [item] = next.splice(from, 1);
+            if (item) next.splice(to, 0, item);
+            return next;
+          })
+        }
       />
     </SafeAreaView>
   );

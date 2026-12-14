@@ -31,6 +31,7 @@ import {
   type CallRow,
 } from './api';
 import { isActiveCall, type CallEndReason, type CallPhase, type CallRecord } from './types';
+import { useCallPreferences } from './preferences';
 
 interface CallContextValue {
   call: CallRecord | null;
@@ -56,6 +57,7 @@ export function CallProvider({ children }: PropsWithChildren) {
   const router = useRouter();
   const pathname = usePathname();
   const { user } = useAuth();
+  const { prefs } = useCallPreferences();
   const userId = user?.id ?? null;
 
   const [call, setCall] = useState<CallRecord | null>(null);
@@ -72,6 +74,7 @@ export function CallProvider({ children }: PropsWithChildren) {
   const peerRequestRef = useRef(0);
   const openedCallRef = useRef<string | null>(null);
   const vibratedCallRef = useRef<string | null>(null);
+  const processRecoveredRef = useRef(false);
 
   useEffect(() => {
     pathRef.current = pathname;
@@ -138,7 +141,12 @@ export function CallProvider({ children }: PropsWithChildren) {
       }
 
       if (next.status === 'ringing') {
-        if (next.calleeId === userId && vibratedCallRef.current !== next.id) {
+        if (
+          next.calleeId === userId &&
+          vibratedCallRef.current !== next.id &&
+          prefs.vibration &&
+          !prefs.dnd
+        ) {
           vibratedCallRef.current = next.id;
           Vibration.vibrate([0, 700, 500, 700, 500, 700]);
         }
@@ -154,7 +162,7 @@ export function CallProvider({ children }: PropsWithChildren) {
       setConnected(false);
       setReconnecting(false);
     },
-    [commitCall, loadPeer, openCallScreen, userId]
+    [commitCall, loadPeer, openCallScreen, prefs.dnd, prefs.vibration, userId]
   );
 
   const refreshCurrent = useCallback(async () => {
@@ -180,6 +188,13 @@ export function CallProvider({ children }: PropsWithChildren) {
       setBusy(true);
       try {
         const created = await createCall(targetUserId);
+        // Aranan başka bir görüşmedeyse sunucu çağrıyı rejected açar ve
+        // "X seni aradı" bildirimini gönderir; arayan meşgul mesajı görür.
+        if (created.status !== 'ringing') {
+          throw new DataError(
+            created.endReason === 'unavailable' ? 'calls.error.busy' : 'calls.error.failed'
+          );
+        }
         setFailure(null);
         setConnected(false);
         setReconnecting(false);
@@ -367,7 +382,22 @@ export function CallProvider({ children }: PropsWithChildren) {
         await closeStaleCalls();
         const activeCall = await getActiveCall();
         if (!active) return;
+        // Bu JS sürecinde ilk kez çağrı durumu okunuyor: uygulama kapatılıp
+        // yeniden açılmış olabilir, bu yüzden LiveKit odası bu cihazda canlı değildir.
+        const firstRecovery = !processRecoveredRef.current;
+        processRecoveredRef.current = true;
         if (activeCall) {
+          if (firstRecovery && activeCall.status === 'accepted') {
+            // Uygulama görüşme sırasında kapatıldı: kart açılmaz, görüşme sonlandırılır.
+            // Karşı taraf Realtime üzerinden aynı anda bilgilendirilir.
+            try {
+              const ended = await endCall(activeCall.id, 'connection_lost');
+              if (active) applyServerCall(ended, false);
+            } catch {
+              // Sunucuya ulaşılamıyorsa yarım kalan kayıt close_stale_calls ile temizlenir.
+            }
+            return;
+          }
           applyServerCall(activeCall);
         } else if (callRef.current && isActiveCall(callRef.current)) {
           await refreshCurrent();

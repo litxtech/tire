@@ -1,14 +1,27 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { colors, radius } from '@/constants/theme';
+import { useAvatarFrame } from '@/features/frames/equippedCache';
+import { useVipFlags } from '@/features/vip/flagsCache';
+import { VIP_COLORS } from '@/features/vip/vipTheme';
 import { AppText } from './AppText';
+import { AvatarFrame, type AvatarFrameStyle } from './AvatarFrame';
 
 interface AvatarProps {
   uri?: string | null;
   /** Avatar yoksa gösterilecek baş harfler için ad. */
   name?: string | null;
   size?: number;
+  /** Sahibinin taktığı çerçeveyi göstermek için kullanıcı kimliği. */
+  userId?: string | null;
+  /** Önizleme için doğrudan çerçeve; verilirse userId yok sayılır. */
+  frame?: AvatarFrameStyle | null;
+  /** Verilirse avatar dokunulabilir olur (örn. tam ekran görüntüleme). */
+  onPress?: () => void;
+  /** Dokunulabilir avatar için erişilebilirlik etiketi. */
+  accessibilityLabel?: string;
 }
 
 function initialsOf(name: string | null | undefined): string {
@@ -19,37 +32,97 @@ function initialsOf(name: string | null | undefined): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-export function Avatar({ uri, name, size = 52 }: AvatarProps) {
+export function Avatar({
+  uri,
+  name,
+  size = 52,
+  userId,
+  frame,
+  onPress,
+  accessibilityLabel,
+}: AvatarProps) {
+  const fetched = useAvatarFrame(userId);
+  const activeFrame = frame !== undefined ? frame : fetched;
+  const flags = useVipFlags(userId);
   const initials = initialsOf(name);
+  const showVip = flags.showBadge && size >= 32;
+  const vipSize = Math.min(26, Math.max(14, Math.round(size * 0.3)));
 
-  if (uri) {
-    return (
-      <Image
-        source={{ uri }}
-        style={{ width: size, height: size, borderRadius: radius.full, backgroundColor: colors.surfaceStrong }}
-        contentFit="cover"
-        cachePolicy="memory-disk"
-        transition={120}
-      />
-    );
-  }
+  const content = (
+    <View>
+      <AvatarFrame frame={activeFrame} size={size}>
+        {(innerSize) =>
+          uri ? (
+            <Image
+              source={{ uri }}
+              style={{
+                width: innerSize,
+                height: innerSize,
+                borderRadius: radius.full,
+                backgroundColor: colors.surfaceStrong,
+              }}
+              contentFit="cover"
+              cachePolicy="memory-disk"
+              transition={120}
+            />
+          ) : (
+            <View
+              style={{
+                width: innerSize,
+                height: innerSize,
+                borderRadius: radius.full,
+                backgroundColor: colors.surfaceStrong,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {initials ? (
+                <AppText variant="heading">{initials}</AppText>
+              ) : (
+                <Ionicons name="person" size={innerSize * 0.42} color={colors.muted} />
+              )}
+            </View>
+          )
+        }
+      </AvatarFrame>
+      {showVip ? (
+        <LinearGradient
+          colors={[VIP_COLORS.gold, VIP_COLORS.goldDeep]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{
+            position: 'absolute',
+            right: -2,
+            bottom: -2,
+            width: vipSize,
+            height: vipSize,
+            borderRadius: vipSize / 2,
+            borderWidth: 1.5,
+            borderColor: colors.background,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <MaterialCommunityIcons
+            name="crown"
+            size={Math.round(vipSize * 0.58)}
+            color={VIP_COLORS.goldInk}
+          />
+        </LinearGradient>
+      ) : null}
+    </View>
+  );
+
+  if (!onPress) return content;
 
   return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: radius.full,
-        backgroundColor: colors.surfaceStrong,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
+    <Pressable
+      accessibilityRole="imagebutton"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      style={({ pressed }) => (pressed ? { opacity: 0.8 } : undefined)}
     >
-      {initials ? (
-        <AppText variant="heading">{initials}</AppText>
-      ) : (
-        <Ionicons name="person" size={size * 0.42} color={colors.muted} />
-      )}
-    </View>
+      {content}
+    </Pressable>
   );
 }

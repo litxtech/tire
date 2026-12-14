@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sigo gift card</title>
+<style>
+  @font-face { font-family:'Baloo 2'; src:url('fonts/baloo2-800.woff2') format('woff2'); font-weight:800; font-style:normal; }
+  @font-face { font-family:'Inter'; src:url('fonts/inter-var.woff2') format('woff2'); font-weight:100 900; font-style:normal; }
+  @font-face { font-family:'Montserrat'; src:url('fonts/montserrat-italic-800.woff2') format('woff2'); font-weight:800; font-style:italic; }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:1320px; height:2868px; overflow:hidden; }
+  body {
+    font-family:'Inter', sans-serif;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:geometricPrecision;
+    background:#EB0087;
+  }
+  .stage {
+    position:relative; width:1320px; height:2868px; overflow:hidden;
+    background:
+      radial-gradient(800px 700px at 82% 4%, rgba(255,150,215,.55), transparent 62%),
+      radial-gradient(900px 1000px at 4% 24%, rgba(255,110,200,.6), transparent 60%),
+      radial-gradient(1200px 900px at 50% 100%, rgba(255,90,190,.5), transparent 65%),
+      linear-gradient(158deg, #FF55C2 0%, #F30A96 22%, #E3007F 46%, #EA0085 66%, #FF4CB8 100%);
+  }
+  /* glossy wave overlays like the shared artwork */
+  .wave { position:absolute; border-radius:50%; pointer-events:none; }
+  .w1 { width:1700px; height:1700px; left:-620px; top:-560px; border:70px solid rgba(255,255,255,.055); transform:rotate(-18deg); }
+  .w2 { width:2100px; height:2100px; right:-900px; top:120px; border:90px solid rgba(255,255,255,.045); transform:rotate(14deg); }
+  .w3 { width:1500px; height:1500px; left:-380px; bottom:-720px; border:80px solid rgba(255,255,255,.05); }
+  .w4 { width:1200px; height:1200px; right:-420px; bottom:-420px; background:radial-gradient(circle, rgba(255,255,255,.12), transparent 65%); }
+  .grain { position:absolute; inset:0; opacity:.05; mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.7'/%3E%3C/svg%3E");
+  }
+
+  /* decorative line icons */
+  .deco { position:absolute; opacity:.5; }
+  .deco.heart { right:64px; top:86px; width:190px; transform:rotate(7deg); filter:drop-shadow(0 0 22px rgba(255,255,255,.45)); }
+  .deco.bubble { left:-20px; top:760px; width:190px; transform:rotate(-10deg); opacity:.32; }
+  .deco.giftline { right:-26px; top:640px; width:170px; transform:rotate(9deg); opacity:.34; }
+  .spark { position:absolute; filter:drop-shadow(0 0 16px rgba(255,255,255,.7)); }
+  .s1 { left:112px; top:470px; width:54px; }
+  .s2 { right:140px; top:1290px; width:42px; }
+  .s3 { left:74px; top:1900px; width:36px; }
+  .s4 { right:92px; top:2210px; width:48px; }
+  .bokeh { position:absolute; border-radius:50%; background:radial-gradient(circle, rgba(255,255,255,.55), rgba(255,255,255,0) 68%); filter:blur(2px); }
+  .b1 { width:120px; height:120px; left:70px; top:580px; opacity:.5; }
+  .b2 { width:180px; height:180px; right:40px; top:1860px; opacity:.42; }
+  .b3 { width:90px; height:90px; left:150px; top:2100px; opacity:.4; }
+
+  .hero { position:absolute; top:0; left:0; width:1320px; text-align:center; }
+  .logo { display:flex; align-items:center; justify-content:center; gap:26px; margin-top:60px; height:180px; }
+  .logo svg.bubble { width:160px; height:160px; filter:drop-shadow(0 10px 24px rgba(120,0,70,.25)); }
+  .word { font-family:'Baloo 2', sans-serif; font-weight:800; font-size:156px; line-height:1; color:#fff; letter-spacing:-2px; display:flex; align-items:center; }
+  .word .i { position:relative; display:inline-block; }
+  .word .i .crown { position:absolute; left:50%; top:0px; width:64px; transform:translateX(-50%) rotate(-7deg); filter:drop-shadow(0 4px 6px rgba(120,60,0,.3)); }
+
+  h1 { margin-top:34px; font-family:'Montserrat', sans-serif; font-style:italic; font-weight:800;
+       font-size:104px; line-height:1.05; letter-spacing:-2.5px; color:#fff;
+       text-shadow:0 8px 26px rgba(120,0,70,.28); white-space:nowrap; }
+  h1 .y { color:#FFE94A; }
+  .sub { margin:18px auto 0; font-size:37px; line-height:1.34; font-weight:500; color:rgba(255,255,255,.95); letter-spacing:-.3px; }
+  .sub b { font-weight:700; }
+
+  /* phone */
+  .phone {
+    position:absolute; left:160px; top:562px; width:1000px; height:1820px; border-radius:150px; padding:14px;
+    background:linear-gradient(148deg,#FFE0F1 0%,#FF9ED4 7%,#8C2A5B 19%,#39172E 34%,#1B0F1F 52%,#2A1124 70%,#7C2B57 86%,#FFC4E6 100%);
+    box-shadow:0 60px 130px rgba(80,0,45,.55), 0 0 0 2px rgba(255,255,255,.30) inset, 0 0 110px rgba(255,61,200,.5);
+    z-index:4;
+  }
+  .phone::after { content:''; position:absolute; inset:8px; border-radius:144px; box-shadow:0 0 0 2px rgba(0,0,0,.55), 0 0 0 4px rgba(255,255,255,.10) inset; pointer-events:none; }
+  .btn { position:absolute; width:5px; border-radius:3px; background:linear-gradient(180deg,#9a4a72,#3a1c2d 40%,#9a4a72); }
+  .btn.b1 { left:-5px; top:330px; height:64px; }
+  .btn.b2 { left:-5px; top:430px; height:104px; }
+  .btn.b3 { left:-5px; top:556px; height:104px; }
+  .btn.b4 { right:-5px; top:470px; height:150px; }
+
+  .screen { position:relative; width:972px; height:1792px; border-radius:136px; overflow:hidden;
+    background:linear-gradient(168deg,#421F55 0%,#2A1238 26%,#150C22 52%,#0B0916 100%); }
+  .screen::before { content:''; position:absolute; inset:-20%; background:
+      radial-gradient(520px 340px at 50% 0%, rgba(199,125,255,.42), transparent 70%),
+      radial-gradient(420px 300px at 96% 12%, rgba(255,61,200,.22), transparent 72%); }
+  .screen .blur-gift { position:absolute; right:-60px; top:-80px; width:420px; opacity:.16; filter:blur(26px); transform:rotate(12deg); }
+
+  .island { position:absolute; top:13px; left:50%; transform:translateX(-50%); width:282px; height:76px; background:#000; border-radius:38px; z-index:30; box-shadow:0 0 0 2px rgba(255,255,255,.06) inset; }
+  .statusbar { position:absolute; top:0; left:0; right:0; height:100px; z-index:25; display:flex; align-items:center; justify-content:space-between; padding:0 78px 0 82px; color:#fff; }
+  .time { font-size:31px; font-weight:700; letter-spacing:.2px; }
+  .sicons { display:flex; align-items:center; gap:13px; transform:scale(1.1); transform-origin:right center; }
+  .sicons svg { display:block; }
+
+  .sheet { position:absolute; left:0; right:0; top:96px; bottom:0; border-radius:46px 46px 0 0;
+    background:linear-gradient(180deg, rgba(28,20,52,.985) 0%, rgba(11,9,22,.995) 62%);
+    border-top:1px solid rgba(199,125,255,.30); box-shadow:0 -20px 60px rgba(0,0,0,.35);
+    padding:18px 36px 0; display:flex; flex-direction:column; z-index:20; }
+  .handle { width:78px; height:8px; border-radius:4px; background:rgba(255,255,255,.22); margin:0 auto 18px; }
+
+  .ghead { display:flex; align-items:flex-start; gap:14px; }
+  .ghead .txt { flex:1; }
+  .ghead h2 { font-size:48px; line-height:1.1; font-weight:800; letter-spacing:-.8px; color:#fff; }
+  .ghead p { margin-top:4px; font-size:22px; line-height:1.25; font-weight:400; color:rgba(255,255,255,.62); }
+  .bal { display:flex; align-items:center; gap:8px; height:58px; padding:0 14px 0 16px; border-radius:29px;
+    background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.1); }
+  .bal .num { font-size:23px; font-weight:700; color:#F6E3B4; letter-spacing:.2px; }
+  .plus { width:32px; height:32px; border-radius:16px; background:#FFC94A; display:flex; align-items:center; justify-content:center; }
+  .close { width:60px; height:60px; border-radius:30px; background:rgba(255,255,255,.12); display:flex; align-items:center; justify-content:center; flex:0 0 auto; }
+
+  .chips { display:flex; gap:12px; margin-top:16px; height:56px; flex:0 0 auto; }
+  .chip { height:56px; padding:0 25px; border-radius:28px; display:flex; align-items:center; font-size:22px; font-weight:500;
+    color:rgba(255,255,255,.66); background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.1); white-space:nowrap; }
+  .chip.on { color:#fff; font-weight:700; background:rgba(255,61,200,.22); border-color:rgba(255,61,200,.6); }
+
+  .grid { margin-top:12px; display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; }
+  .card { position:relative; height:210px; border-radius:28px; border:1px solid rgba(255,255,255,.08);
+    background:rgba(255,255,255,.05); display:flex; flex-direction:column; align-items:center; padding-top:8px; overflow:hidden; }
+  .card .rl { position:absolute; top:0; left:16px; right:16px; height:3px; border-bottom-left-radius:3px; border-bottom-right-radius:3px; opacity:.9; }
+  .card img { width:128px; height:128px; object-fit:contain; }
+  .card .nm { margin-top:2px; font-size:20px; font-weight:500; color:#fff; letter-spacing:-.2px; white-space:nowrap; max-width:96%; overflow:hidden; }
+  .card .pr { margin-top:2px; display:flex; align-items:center; gap:6px; }
+  .card .pr span { font-size:20px; font-weight:700; color:#F6E3B4; }
+  .coin { border-radius:50%; background:radial-gradient(circle at 35% 30%, #FFF2BE 0%, #FFD35E 45%, #F0A81E 100%);
+    border:2px solid rgba(255,240,184,.95); box-shadow:0 0 12px rgba(255,201,74,.45); }
+  .card .coin { width:19px; height:19px; }
+  .card.on { border:2px solid rgba(255,61,200,.95); background:rgba(255,61,200,.14); box-shadow:0 0 26px rgba(255,61,200,.45); }
+  .check { position:absolute; top:8px; right:8px; width:30px; height:30px; border-radius:15px; background:#FF3DC8; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 8px rgba(0,0,0,.3); }
+
+  .sel { display:flex; align-items:center; margin-top:16px; height:76px; }
+  .sel .name { font-size:27px; font-weight:800; color:#fff; letter-spacing:-.3px; }
+  .sel .meta { margin-top:2px; font-size:20px; font-weight:500; color:#59E3FF; }
+  .qty { margin-left:auto; display:flex; align-items:center; height:64px; padding:0 6px; border-radius:32px;
+    background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.1); }
+  .qbtn { width:44px; height:44px; border-radius:22px; background:rgba(255,255,255,.10); display:flex; align-items:center; justify-content:center; }
+  .qnum { width:44px; text-align:center; font-size:25px; font-weight:700; color:#fff; }
+
+  .total { display:flex; align-items:center; justify-content:space-between; margin-top:10px; height:54px; }
+  .total .lab { font-size:22px; color:rgba(255,255,255,.62); }
+  .total .val { display:flex; align-items:center; gap:8px; }
+  .total .val .coin { width:26px; height:26px; }
+  .total .val b { font-size:32px; color:#F6E3B4; font-weight:800; letter-spacing:-.5px; }
+
+  .send { margin-top:14px; height:94px; border-radius:47px; background:linear-gradient(115deg,#FF3DC8 0%,#D946D6 48%,#A855F7 100%);
+    display:flex; align-items:center; justify-content:center; gap:12px; box-shadow:0 14px 34px rgba(200,20,150,.42), 0 1px 0 rgba(255,255,255,.35) inset; }
+  .send span { font-size:29px; font-weight:800; color:#fff; letter-spacing:.2px; }
+
+  .home { position:absolute; bottom:16px; left:50%; transform:translateX(-50%); width:292px; height:8px; border-radius:4px; background:rgba(255,255,255,.55); z-index:40; }
+
+  /* floating hero gifts behind the phone */
+  .float { position:absolute; z-index:3; pointer-events:none; }
+  .f1 { left:16px; top:1980px; width:300px; transform:rotate(-16deg); filter:drop-shadow(0 26px 34px rgba(80,0,40,.55)); }
+  .f2 { right:8px; top:1900px; width:310px; transform:rotate(14deg); filter:drop-shadow(0 26px 34px rgba(80,0,40,.55)); }
+  .f3 { left:38px; top:640px; width:220px; transform:rotate(-8deg); opacity:.96; filter:drop-shadow(0 22px 30px rgba(80,0,40,.5)); }
+
+  .tiles { position:absolute; left:60px; top:2422px; width:1200px; display:flex; gap:24px; z-index:6; }
+  .tile { width:282px; height:158px; border-radius:32px; background:rgba(255,255,255,.17); border:2px solid rgba(255,255,255,.42);
+    box-shadow:0 18px 40px rgba(120,0,70,.22), 0 1px 0 rgba(255,255,255,.4) inset; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; }
+  .tile span { font-size:25px; font-weight:700; color:#fff; letter-spacing:-.2px; text-shadow:0 2px 8px rgba(120,0,70,.3); }
+  .tile svg { width:48px; height:48px; filter:drop-shadow(0 2px 6px rgba(120,0,70,.25)); }
+
+  .globe-svg { position:absolute; left:50%; transform:translateX(-50%); bottom:-1240px; width:1600px; height:1600px; z-index:1;
+    filter:drop-shadow(0 0 46px rgba(255,255,255,.14)); }
+  .pin { position:absolute; z-index:2; filter:drop-shadow(0 4px 10px rgba(120,0,60,.5)); }
+
+  .tag { position:absolute; z-index:9; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="wave w1"></div><div class="wave w2"></div><div class="wave w3"></div><div class="wave w4"></div>
+  <div class="grain"></div>
+
+  <svg class="deco heart" viewBox="0 0 100 92" fill="none">
+    <path d="M50 84C50 84 6 58 6 30.5C6 15 18 5 31 5C40 5 47 10 50 17C53 10 60 5 69 5C82 5 94 15 94 30.5C94 58 50 84 50 84Z" stroke="rgba(255,255,255,.75)" stroke-width="4.5" stroke-linejoin="round"/>
+  </svg>
+  <svg class="deco bubble" viewBox="0 0 100 100" fill="none">
+    <path d="M50 8C26 8 7 25 7 46C7 58 13 68 23 75L19 93L37 85C41 86 45 87 50 87C74 87 93 70 93 49C93 28 74 8 50 8Z" stroke="rgba(255,255,255,.8)" stroke-width="4.5" stroke-linejoin="round"/>
+  </svg>
+  <svg class="deco giftline" viewBox="0 0 100 100" fill="none">
+    <rect x="12" y="38" width="76" height="54" rx="8" stroke="rgba(255,255,255,.8)" stroke-width="4.5"/>
+    <path d="M8 38H92M50 38V92" stroke="rgba(255,255,255,.8)" stroke-width="4.5"/>
+    <path d="M50 38C38 38 24 33 24 21C24 14 30 10 36 12C45 15 50 26 50 38C50 26 55 15 64 12C70 10 76 14 76 21C76 33 62 38 50 38Z" stroke="rgba(255,255,255,.8)" stroke-width="4.5" stroke-linejoin="round"/>
+  </svg>
+
+  <svg class="spark s1" viewBox="0 0 40 40"><path d="M20 0L24 15L40 20L24 25L20 40L16 25L0 20L16 15Z" fill="rgba(255,255,255,.9)"/></svg>
+  <svg class="spark s2" viewBox="0 0 40 40"><path d="M20 0L24 15L40 20L24 25L20 40L16 25L0 20L16 15Z" fill="rgba(255,255,255,.85)"/></svg>
+  <svg class="spark s3" viewBox="0 0 40 40"><path d="M20 0L24 15L40 20L24 25L20 40L16 25L0 20L16 15Z" fill="rgba(255,255,255,.75)"/></svg>
+  <svg class="spark s4" viewBox="0 0 40 40"><path d="M20 0L24 15L40 20L24 25L20 40L16 25L0 20L16 15Z" fill="rgba(255,255,255,.9)"/></svg>
+  <div class="bokeh b1"></div><div class="bokeh b2"></div><div class="bokeh b3"></div>
+
+  <div class="hero">
+    <div class="logo">
+      <svg class="bubble" viewBox="0 0 120 120" fill="none">
+        <path d="M62 8C35 8 13 29 13 55C13 67 18 78 27 85L23 107C23 110 26 112 28 110L47 101C52 102 57 103 62 103C89 103 111 82 111 56C111 30 89 8 62 8Z" stroke="#fff" stroke-width="8" stroke-linejoin="round"/>
+        <path d="M53 38L79 56L53 74Z" fill="#fff"/>
+      </svg>
+      <div class="word">S<span class="i">ı<svg class="crown" viewBox="0 0 100 76">
+        <path d="M6 64L2 18L28 34L50 6L72 34L98 18L94 64Z" fill="#FFC61E"/>
+        <path d="M6 64L2 18L28 34L50 6L72 34L98 18L94 64Z" fill="url(#cg)"/>
+        <rect x="8" y="64" width="84" height="8" rx="4" fill="#FFB300"/>
+        <circle cx="2" cy="17" r="6" fill="#FFD84D"/><circle cx="50" cy="6" r="7" fill="#FFE071"/><circle cx="98" cy="17" r="6" fill="#FFD84D"/>
+        <defs><linearGradient id="cg" x1="50" y1="6" x2="50" y2="72" gradientUnits="userSpaceOnUse"><stop stop-color="#FFF0A8"/><stop offset="1" stop-color="#FFB300"/></linearGradient></defs>
+      </svg></span>go</div>
+    </div>
+    <h1><span>Send</span> <span class="y">Amazing Gifts</span></h1>
+    <p class="sub">Choose from <b>18 animated gifts</b> and make<br>every moment unforgettable.</p>
+  </div>
+
+  <div class="phone">
+    <div class="btn b1"></div><div class="btn b2"></div><div class="btn b3"></div><div class="btn b4"></div>
+    <div class="screen">
+      <img class="blur-gift" src="../app/assets/gifts/sigo_gift_heart_storm.webp" alt="">
+      <div class="island"></div>
+      <div class="statusbar">
+        <div class="time">9:41</div>
+        <div class="sicons">
+          <svg width="42" height="28" viewBox="0 0 42 28" fill="none">
+            <rect x="0" y="17" width="6" height="9" rx="2" fill="#fff"/><rect x="9" y="13" width="6" height="13" rx="2" fill="#fff"/>
+            <rect x="18" y="9" width="6" height="17" rx="2" fill="#fff"/><rect x="27" y="4" width="6" height="22" rx="2" fill="#fff"/>
+          </svg>
+          <svg width="38" height="28" viewBox="0 0 38 28" fill="none">
+            <path d="M3 10C12 1 26 1 35 10" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+            <path d="M9 16C15 10 23 10 29 16" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+            <path d="M15 22C17.5 19.5 20.5 19.5 23 22" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+          </svg>
+          <svg width="54" height="28" viewBox="0 0 54 28" fill="none">
+            <rect x="1.5" y="2" width="45" height="24" rx="7" stroke="rgba(255,255,255,.55)" stroke-width="3"/>
+            <rect x="6" y="6.5" width="32" height="15" rx="4" fill="#fff"/>
+            <path d="M50 10V18C52.2 17.2 52.2 10.8 50 10Z" fill="rgba(255,255,255,.55)"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="sheet">
+        <div class="handle"></div>
+        <div class="ghead">
+          <div class="txt">
+            <h2>Send a Gift</h2>
+            <p>Add a cinematic touch to the call.</p>
+          </div>
+          <div class="bal">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+              <path d="M3 7.5C3 6.1 4.1 5 5.5 5H18C19.4 5 20.5 6.1 20.5 7.5V9" stroke="#FFC94A" stroke-width="2" stroke-linecap="round"/>
+              <rect x="2.5" y="8.5" width="19" height="11.5" rx="3.2" stroke="#FFC94A" stroke-width="2"/>
+              <circle cx="17" cy="14.3" r="1.6" fill="#FFC94A"/>
+            </svg>
+            <div class="num">5,500</div>
+            <div class="plus"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M9 3V15M3 9H15" stroke="#0B0916" stroke-width="2.6" stroke-linecap="round"/></svg></div>
+          </div>
+          <div class="close"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M6 6L18 18M18 6L6 18" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></div>
+        </div>
+
+        <div class="chips">
+          <div class="chip on">All</div>
+          <div class="chip">Love</div>
+          <div class="chip">Nature &amp; Cosmos</div>
+          <div class="chip">Legendary</div>
+          <div class="chip">Luxury</div>
+        </div>
+
+        <div class="grid" id="grid"></div>
+
+        <div class="sel">
+          <div>
+            <div class="name">Ruby Rose</div>
+            <div class="meta">Mini · Love</div>
+          </div>
+          <div class="qty">
+            <div class="qbtn"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M4 10H16" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></div>
+            <div class="qnum">1</div>
+            <div class="qbtn"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M10 4V16M4 10H16" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></div>
+          </div>
+        </div>
+
+        <div class="total">
+          <div class="lab">Total</div>
+          <div class="val"><div class="coin"></div><b>40</b></div>
+        </div>
+
+        <div class="send">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="8" width="18" height="12" rx="2.5" stroke="#fff" stroke-width="2"/>
+            <path d="M2 8H22M12 8V20" stroke="#fff" stroke-width="2"/>
+            <path d="M12 8C9.5 8 6.5 6.8 6.5 4.6C6.5 3.2 8 2.4 9.2 3C10.8 3.8 12 6 12 8C12 6 13.2 3.8 14.8 3C16 2.4 17.5 3.2 17.5 4.6C17.5 6.8 14.5 8 12 8Z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+          </svg>
+          <span>Send Gift</span>
+        </div>
+
+        <div class="home"></div>
+      </div>
+    </div>
+  </div>
+
+  <svg class="globe-svg" viewBox="0 0 1600 1600" fill="none">
+    <defs>
+      <radialGradient id="sphere" cx="50%" cy="26%" r="78%">
+        <stop offset="0" stop-color="#FFD2EE" stop-opacity=".16"/>
+        <stop offset=".38" stop-color="#E5008A" stop-opacity=".18"/>
+        <stop offset=".72" stop-color="#9C0058" stop-opacity=".34"/>
+        <stop offset="1" stop-color="#5E0034" stop-opacity=".6"/>
+      </radialGradient>
+      <pattern id="dotpat" width="26" height="26" patternUnits="userSpaceOnUse">
+        <circle cx="7" cy="7" r="2.5" fill="rgba(255,255,255,.72)"/>
+      </pattern>
+      <clipPath id="ball"><circle cx="800" cy="800" r="744"/></clipPath>
+    </defs>
+    <circle cx="800" cy="800" r="744" fill="url(#sphere)"/>
+    <rect x="40" y="40" width="1520" height="1520" fill="url(#dotpat)" clip-path="url(#ball)" opacity=".55"/>
+    <g clip-path="url(#ball)" opacity=".30" stroke="rgba(255,255,255,.85)" stroke-width="3">
+      <ellipse cx="800" cy="800" rx="260" ry="744"/>
+      <ellipse cx="800" cy="800" rx="510" ry="744"/>
+      <ellipse cx="800" cy="800" rx="700" ry="744"/>
+      <ellipse cx="800" cy="800" rx="744" ry="260"/>
+      <ellipse cx="800" cy="800" rx="744" ry="510"/>
+    </g>
+    <circle cx="800" cy="800" r="744" stroke="rgba(255,255,255,.35)" stroke-width="5"/>
+    <circle cx="800" cy="800" r="720" stroke="rgba(255,255,255,.16)" stroke-width="22"/>
+  </svg>
+  <svg class="pin" style="left:386px; top:2616px; width:58px;" viewBox="0 0 40 54"><path d="M20 2C10.6 2 3 9.6 3 19C3 31.5 20 52 20 52S37 31.5 37 19C37 9.6 29.4 2 20 2Z" fill="#fff"/><circle cx="20" cy="19" r="6.5" fill="#E3007F"/></svg>
+  <svg class="pin" style="left:642px; top:2596px; width:46px;" viewBox="0 0 40 54"><path d="M20 2C10.6 2 3 9.6 3 19C3 31.5 20 52 20 52S37 31.5 37 19C37 9.6 29.4 2 20 2Z" fill="#fff"/><circle cx="20" cy="19" r="6.5" fill="#E3007F"/></svg>
+  <svg class="pin" style="left:918px; top:2620px; width:52px;" viewBox="0 0 40 54"><path d="M20 2C10.6 2 3 9.6 3 19C3 31.5 20 52 20 52S37 31.5 37 19C37 9.6 29.4 2 20 2Z" fill="#fff"/><circle cx="20" cy="19" r="6.5" fill="#E3007F"/></svg>
+
+  <div class="tiles">
+    <div class="tile">
+      <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="8" width="18" height="12" rx="2.5" stroke="#fff" stroke-width="1.8"/><path d="M2 8H22M12 8V20" stroke="#fff" stroke-width="1.8"/><path d="M12 8C9.5 8 6.5 6.8 6.5 4.6C6.5 3.2 8 2.4 9.2 3C10.8 3.8 12 6 12 8C12 6 13.2 3.8 14.8 3C16 2.4 17.5 3.2 17.5 4.6C17.5 6.8 14.5 8 12 8Z" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      <span>18 Gifts</span>
+    </div>
+    <div class="tile">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 2L14.6 8.4L21.5 9.1L16.3 13.7L17.9 20.5L12 16.9L6.1 20.5L7.7 13.7L2.5 9.1L9.4 8.4L12 2Z" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      <span>3 Rarities</span>
+    </div>
+    <div class="tile">
+      <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.2" stroke="#fff" stroke-width="1.8"/><path d="M10 8.6L16 12L10 15.4V8.6Z" fill="#fff"/></svg>
+      <span>Animated</span>
+    </div>
+    <div class="tile">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M3 7.5C3 6.1 4.1 5 5.5 5H18C19.4 5 20.5 6.1 20.5 7.5V9" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><rect x="2.5" y="8.5" width="19" height="11.5" rx="3.2" stroke="#fff" stroke-width="1.8"/><circle cx="17" cy="14.3" r="1.6" fill="#fff"/></svg>
+      <span>Coin Balance</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const gifts = [
+  ['ruby_rose','Ruby Rose',40,'#59E3FF',true],
+  ['love_capsule','Love Capsule',90,'#59E3FF',false],
+  ['star_rain','Star Rain',120,'#C77DFF',false],
+  ['moonlight','Moonlight',120,'#C77DFF',false],
+  ['love_balloon','Love Balloon',160,'#C77DFF',false],
+  ['heart_storm','Heart Storm',320,'#FFC94A',false],
+  ['aurora','Aurora',500,'#C77DFF',false],
+  ['ocean_yacht','Ocean Yacht',600,'#C77DFF',false],
+  ['mermaid','Mermaid',700,'#C77DFF',false],
+  ['dragon_flame','Dragon Flame',750,'#FFC94A',false],
+  ['golden_lion','Golden Lion',900,'#FFC94A',false],
+  ['royal_throne','Royal Throne',1200,'#FFC94A',false],
+  ['sigo_jet','SIGO Jet',1450,'#FFC94A',false],
+  ['legendary_meteor','Legendary Meteor',1600,'#FFC94A',false],
+  ['diamond_fall','Diamond Fall',2000,'#FFC94A',false],
+  ['galaxy_portal','Galaxy Portal',3200,'#FFC94A',false],
+  ['infinity_ring','Infinity Ring',3500,'#FFC94A',false],
+  ['imperial_car','Imperial Car',5000,'#FFC94A',false],
+];
+const grid = document.getElementById('grid');
+for (const [id,name,price,rarity,on] of gifts) {
+  const card = document.createElement('div');
+  card.className = 'card' + (on ? ' on' : '');
+  card.innerHTML = `
+    <div class="rl" style="background:${rarity}"></div>
+    <img src="../app/assets/gifts/sigo_gift_${id}.webp" alt="">
+    <div class="nm">${name}</div>
+    <div class="pr"><div class="coin"></div><span>${price.toLocaleString('en-US')}</span></div>
+    ${on ? '<div class="check"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M5 12.5L10 17.5L19 7" stroke="#0B0916" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>' : ''}
+  `;
+  grid.appendChild(card);
+}
+</script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import type { PropsWithChildren } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
@@ -20,13 +21,14 @@ export function AuthScaffold({ title, subtitle, showBack = true, children }: Aut
 
   return (
     <Screen scroll>
+      <StatusBar style="dark" />
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, marginTop: spacing.sm }}>
         {showBack ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('common.back')}
             hitSlop={10}
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/profile'))}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
             style={{
               width: 36,
               height: 36,

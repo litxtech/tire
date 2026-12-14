@@ -33,7 +33,7 @@ export function Checkbox({ checked, onToggle, label, disabled }: CheckboxProps) 
           marginTop: 1,
         }}
       >
-        {checked ? <Ionicons name="checkmark" size={15} color={colors.background} /> : null}
+        {checked ? <Ionicons name="checkmark" size={15} color={colors.onPrimary} /> : null}
       </View>
       <View style={{ flex: 1 }}>
         {typeof label === 'string' ? (

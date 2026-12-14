@@ -1,18 +1,18 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Notice } from '@/components/ui/Notice';
-import { TextButton } from '@/components/ui/TextButton';
-import { colors, spacing } from '@/constants/theme';
 import {
   createSessionFromTokens,
   updatePassword,
   verifyRecoveryCode,
 } from '@/features/auth/api';
-import { AuthScaffold } from '@/features/auth/components/AuthScaffold';
+import {
+  AuthGlassLink,
+  AuthGlassNotice,
+  AuthSubmitButton,
+  GlassField,
+} from '@/features/auth/components/AuthGlass';
+import { AuthHeroLobby } from '@/features/auth/components/AuthHeroLobby';
 import { AuthError } from '@/features/auth/errors';
 import { parseAuthRedirect } from '@/features/auth/redirect';
 import { useIncomingUrl } from '@/features/auth/useIncomingUrl';
@@ -21,6 +21,8 @@ import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 
 type LinkState = 'ready' | 'checking' | 'invalid';
+
+const RESET_HERO = require('../../../assets/images/auth-reset-hero.jpg');
 
 export default function ResetPasswordScreen() {
   const { t } = useI18n();
@@ -47,15 +49,27 @@ export default function ResetPasswordScreen() {
     if (!parsed.accessToken && !parsed.refreshToken && !parsed.error) return;
     processedUrl.current = true;
 
-    if (parsed.error || !parsed.accessToken || !parsed.refreshToken) {
-      setLinkState('invalid');
-      return;
-    }
-    setLinkState('checking');
-    createSessionFromTokens(parsed.accessToken, parsed.refreshToken)
-      .then(() => setVerified(true))
-      .catch(() => setLinkState('invalid'))
-      .finally(() => setLinkState((state) => (state === 'invalid' ? 'invalid' : 'ready')));
+    // Durum güncellemeleri mikro görevde yapılır; efekt gövdesinde senkron setState yok.
+    let active = true;
+    void Promise.resolve().then(async () => {
+      if (!active) return;
+      if (parsed.error || !parsed.accessToken || !parsed.refreshToken) {
+        setLinkState('invalid');
+        return;
+      }
+      setLinkState('checking');
+      try {
+        await createSessionFromTokens(parsed.accessToken, parsed.refreshToken);
+        if (active) setVerified(true);
+      } catch {
+        if (active) setLinkState('invalid');
+      } finally {
+        if (active) setLinkState((state) => (state === 'invalid' ? 'invalid' : 'ready'));
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [incomingUrl]);
 
   async function handleVerifyCode() {
@@ -98,87 +112,119 @@ export default function ResetPasswordScreen() {
     }
   }
 
-  if (success) {
-    return (
-      <AuthScaffold title={t('auth.reset.title')} showBack={false}>
-        <Notice tone="success" message={t('auth.reset.success')} />
-        <Button label={t('common.continue')} onPress={() => router.replace('/(tabs)/profile')} />
-      </AuthScaffold>
-    );
-  }
-
-  if (linkState === 'invalid') {
-    return (
-      <AuthScaffold title={t('auth.reset.invalidTitle')}>
-        <Notice tone="error" message={t('auth.reset.invalidBody')} />
-        <Button label={t('auth.reset.requestNew')} onPress={() => router.replace('/forgot-password')} />
-      </AuthScaffold>
-    );
-  }
-
-  if (verified) {
-    return (
-      <AuthScaffold title={t('auth.reset.title')}>
-        {error ? <Notice tone="error" message={t(error)} /> : null}
-        <Input
-          label={t('auth.reset.password')}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          autoComplete="new-password"
-          textContentType="newPassword"
-          placeholder="••••••••"
-        />
-        <Input
-          label={t('auth.reset.confirm')}
-          value={confirm}
-          onChangeText={setConfirm}
-          secureTextEntry
-          autoComplete="new-password"
-          textContentType="newPassword"
-          placeholder="••••••••"
-          error={fieldError ? t(fieldError) : undefined}
-        />
-        <Button label={t('auth.reset.submit')} onPress={handleUpdate} loading={submitting} />
-      </AuthScaffold>
-    );
-  }
-
   return (
-    <AuthScaffold title={t('auth.reset.title')} subtitle={t('auth.reset.codeHint')}>
-      {error ? <Notice tone="error" message={t(error)} /> : null}
-      <Input
-        label={t('auth.reset.emailLabel')}
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        keyboardType="email-address"
-        autoComplete="email"
-        textContentType="emailAddress"
-        placeholder={t('auth.emailPlaceholder')}
-      />
-      <Input
-        label={t('auth.reset.codeLabel')}
-        value={code}
-        onChangeText={setCode}
-        keyboardType="number-pad"
-        maxLength={6}
-        textContentType="oneTimeCode"
-        autoComplete="one-time-code"
-        placeholder={t('auth.verify.codePlaceholder')}
-        error={fieldError ? t(fieldError) : undefined}
-      />
-      <Button
-        label={t('auth.reset.verifyCode')}
-        onPress={handleVerifyCode}
-        loading={submitting}
-      />
-      <View style={{ flexDirection: 'row', justifyContent: 'center', marginTop: spacing.sm }}>
-        <TextButton label={t('auth.reset.requestNew')} onPress={() => router.replace('/forgot-password')} />
-      </View>
-      <AppText variant="caption" color={colors.muted} style={{ textAlign: 'center' }}>
-        {t('auth.reset.codeHint')}
-      </AppText>
-    </AuthScaffold>
+    <AuthHeroLobby
+      showBack
+      onBack={() => router.replace('/login')}
+      showLegalNote={false}
+      image={RESET_HERO}
+      showMembers={false}
+      showFaces={false}
+      badgeLabel={t('auth.reset.heroBadge')}
+      badgeIcon="key"
+      headline={t('auth.reset.heroHeadline')}
+      features={[
+        { icon: 'keypad', label: t('auth.reset.heroFeatureCode') },
+        { icon: 'shield-checkmark', label: t('auth.reset.heroFeatureStrong') },
+        { icon: 'flash', label: t('auth.reset.heroFeatureInstant') },
+      ]}
+    >
+      {success ? (
+        <>
+          <AuthGlassNotice tone="success" message={t('auth.reset.success')} />
+          <AuthSubmitButton label={t('common.continue')} onPress={() => router.replace('/')} />
+        </>
+      ) : linkState === 'invalid' ? (
+        <>
+          <AuthGlassNotice tone="error" message={t('auth.reset.invalidBody')} />
+          <AuthSubmitButton
+            label={t('auth.reset.requestNew')}
+            onPress={() => router.replace('/forgot-password')}
+          />
+        </>
+      ) : verified ? (
+        <>
+          {error ? <AuthGlassNotice tone="error" message={t(error)} /> : null}
+          <GlassField
+            icon="lock-closed-outline"
+            value={password}
+            onChangeText={setPassword}
+            secureToggle
+            autoComplete="new-password"
+            textContentType="newPassword"
+            placeholder={t('auth.reset.password')}
+            error={fieldError === 'validation.password' ? t(fieldError) : undefined}
+          />
+          <GlassField
+            icon="shield-checkmark-outline"
+            value={confirm}
+            onChangeText={setConfirm}
+            secureToggle
+            autoComplete="new-password"
+            textContentType="newPassword"
+            placeholder={t('auth.reset.confirm')}
+            error={fieldError === 'validation.passwordMismatch' ? t(fieldError) : undefined}
+          />
+          <AuthSubmitButton
+            label={t('auth.reset.submit')}
+            icon="checkmark"
+            loading={submitting}
+            onPress={() => void handleUpdate()}
+          />
+        </>
+      ) : (
+        <>
+          {linkState === 'checking' ? (
+            <AuthGlassNotice tone="info" message={t('auth.callback.processing')} />
+          ) : null}
+          {error ? <AuthGlassNotice tone="error" message={t(error)} /> : null}
+
+          <GlassField
+            icon="mail-outline"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            autoComplete="email"
+            textContentType="emailAddress"
+            placeholder={t('auth.emailPlaceholder')}
+          />
+          <GlassField
+            icon="key-outline"
+            value={code}
+            onChangeText={setCode}
+            keyboardType="number-pad"
+            maxLength={6}
+            textContentType="oneTimeCode"
+            autoComplete="one-time-code"
+            placeholder={t('auth.reset.codeLabel')}
+            style={{ fontSize: 20, letterSpacing: 6, textAlign: 'center' }}
+            returnKeyType="go"
+            onSubmitEditing={() => void handleVerifyCode()}
+          />
+          {fieldError ? (
+            <AppText variant="caption" color="#FCA5A5" style={{ marginLeft: 4 }}>
+              {t(fieldError)}
+            </AppText>
+          ) : null}
+          <AuthSubmitButton
+            label={t('auth.reset.verifyCode')}
+            loading={submitting}
+            onPress={() => void handleVerifyCode()}
+          />
+          <AuthGlassLink
+            label={t('auth.reset.requestNew')}
+            onPress={() => router.replace('/forgot-password')}
+          />
+          <AppText
+            variant="caption"
+            color="rgba(255,255,255,0.5)"
+            style={{ textAlign: 'center' }}
+          >
+            {t('auth.reset.codeHint')}
+          </AppText>
+        </>
+      )}
+    </AuthHeroLobby>
   );
 }

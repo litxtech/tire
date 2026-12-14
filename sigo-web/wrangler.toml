@@ -1,0 +1,15 @@
+name = "sigo-web"
+account_id = "acf99dc4d05885166e2c3300aff7b2ef"
+main = "src/worker.js"
+compatibility_date = "2026-12-13"
+workers_dev = false
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+not_found_handling = "404-page"
+
+[[routes]]
+pattern = "sigo.litxtech.com"
+custom_domain = true

@@ -1,0 +1,36 @@
+{
+  "cli": {
+    "version": ">= 16.0.0"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "credentialsSource": "local",
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "environment": "production",
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "credentialsSource": "local"
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "ascAppId": "6845802520",
+        "ascApiKeyPath": "./credentials/AuthKey_8P32MA78UZ.p8",
+        "ascApiKeyId": "8P32MA78UZ",
+        "ascApiKeyIssuerId": "ab60026c-ee94-470a-82ef-09dd1f902aa9"
+      }
+    }
+  }
+}

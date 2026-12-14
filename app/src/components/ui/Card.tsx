@@ -7,22 +7,24 @@ interface CardProps extends PropsWithChildren {
   style?: StyleProp<ViewStyle>;
 }
 
-const baseStyle: ViewStyle = {
-  backgroundColor: colors.surface,
-  borderRadius: radius.lg,
-  padding: spacing.lg,
-};
+function baseStyle(): ViewStyle {
+  return {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+  };
+}
 
 export function Card({ children, onPress, style }: CardProps) {
   if (!onPress) {
-    return <View style={[baseStyle, style]}>{children}</View>;
+    return <View style={[baseStyle(), style]}>{children}</View>;
   }
 
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [baseStyle, pressed && { opacity: 0.85 }, style]}
+      style={({ pressed }) => [baseStyle(), pressed && { opacity: 0.85 }, style]}
     >
       {children}
     </Pressable>

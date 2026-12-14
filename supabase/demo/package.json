@@ -1,0 +1,9 @@
+{
+  "name": "sigo-demo-tools",
+  "private": true,
+  "type": "module",
+  "description": "Sigo demo/test araçları: demo kullanıcı seed, çağrı botu",
+  "dependencies": {
+    "playwright-core": "^1.49.0"
+  }
+}

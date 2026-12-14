@@ -1,17 +1,22 @@
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Notice } from '@/components/ui/Notice';
-import { TextButton } from '@/components/ui/TextButton';
-import { colors, spacing } from '@/constants/theme';
+import { radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { signInWithEmail } from '@/features/auth/api';
-import { AuthScaffold } from '@/features/auth/components/AuthScaffold';
+import { AuthGlassLink, AuthGlassNotice, AuthSubmitButton, GlassField } from '@/features/auth/components/AuthGlass';
+import { AuthHeroLobby } from '@/features/auth/components/AuthHeroLobby';
+import { SavedAccountsLobby } from '@/features/auth/components/SavedAccountsLobby';
 import { SocialAuthButtons } from '@/features/auth/components/SocialAuthButtons';
 import { AuthError } from '@/features/auth/errors';
+import {
+  loadSavedAccounts,
+  removeSavedAccount,
+  restoreSavedAccount,
+  type SavedAccount,
+} from '@/features/auth/savedAccounts';
 import { isValidEmail } from '@/features/auth/validation';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
@@ -28,12 +33,62 @@ export default function LoginScreen() {
   const [formError, setFormError] = useState<TranslationKey | null>(null);
   const [socialError, setSocialError] = useState<TranslationKey | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [savedAccounts, setSavedAccounts] = useState<SavedAccount[]>([]);
+  const [savedError, setSavedError] = useState<TranslationKey | null>(null);
+  const [restoringUserId, setRestoringUserId] = useState<string | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void loadSavedAccounts().then((accounts) => {
+        if (active) setSavedAccounts(accounts);
+      });
+      return () => {
+        active = false;
+      };
+    }, [])
+  );
 
   useEffect(() => {
     if (!loading && session?.user?.email_confirmed_at) {
-      router.replace('/(tabs)/profile');
+      router.replace('/');
     }
   }, [loading, session, router]);
+
+  async function handleUseSaved(account: SavedAccount) {
+    if (restoringUserId) return;
+    setSavedError(null);
+    setRestoringUserId(account.userId);
+    try {
+      const restored = await restoreSavedAccount(account);
+      if (!restored) {
+        setEmail(account.email ?? '');
+        setSavedError('auth.saved.expired');
+        setSavedAccounts(await loadSavedAccounts());
+      }
+    } catch {
+      setEmail(account.email ?? '');
+      setSavedError('auth.saved.expired');
+    } finally {
+      setRestoringUserId(null);
+    }
+  }
+
+  function handleRemoveSaved(account: SavedAccount) {
+    Alert.alert(t('auth.saved.removeTitle'), t('auth.saved.removeBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('auth.saved.removeAction'),
+        style: 'destructive',
+        onPress: () => {
+          void (async () => {
+            await removeSavedAccount(account.userId);
+            setSavedAccounts(await loadSavedAccounts());
+          })();
+        },
+      },
+    ]);
+  }
 
   async function handleSubmit() {
     setFormError(null);
@@ -50,7 +105,7 @@ export default function LoginScreen() {
     setSubmitting(true);
     try {
       await signInWithEmail(email, password);
-      router.replace('/(tabs)/profile');
+      router.replace('/');
     } catch (error) {
       const authError = error instanceof AuthError ? error : null;
       if (authError?.messageKey === 'errors.emailNotConfirmed') {
@@ -64,46 +119,127 @@ export default function LoginScreen() {
   }
 
   return (
-    <AuthScaffold title={t('auth.login.title')} subtitle={t('auth.login.subtitle')}>
-      {formError ? <Notice tone="error" message={t(formError)} /> : null}
+    <AuthHeroLobby>
+      {savedAccounts.length > 0 ? (
+        <>
+          <SavedAccountsLobby
+            accounts={savedAccounts}
+            restoringUserId={restoringUserId}
+            onUse={(account) => void handleUseSaved(account)}
+            onRemove={handleRemoveSaved}
+          />
+          <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.12)' }} />
+        </>
+      ) : null}
 
-      <SocialAuthButtons disabled={submitting} onError={setSocialError} />
-      {socialError ? <Notice tone="error" message={t(socialError)} /> : null}
+      {savedError ? <AuthGlassNotice tone="error" message={t(savedError)} /> : null}
+      {formError ? <AuthGlassNotice tone="error" message={t(formError)} /> : null}
 
-      <Input
-        label={t('auth.login.email')}
+      <GlassField
+        icon="mail-outline"
         value={email}
         onChangeText={setEmail}
         autoCapitalize="none"
         autoComplete="email"
         keyboardType="email-address"
         textContentType="emailAddress"
-        placeholder={t('auth.emailPlaceholder')}
+        placeholder={t('auth.login.emailPlaceholder')}
         error={emailError ? t(emailError) : undefined}
+        returnKeyType="next"
       />
-      <Input
-        label={t('auth.login.password')}
+      <GlassField
+        icon="lock-closed-outline"
         value={password}
         onChangeText={setPassword}
-        secureTextEntry
+        secureToggle
         autoComplete="password"
         textContentType="password"
-        placeholder="••••••••"
+        placeholder={t('auth.login.password')}
         error={passwordError ? t(passwordError) : undefined}
+        returnKeyType="go"
+        onSubmitEditing={() => void handleSubmit()}
+        blurOnSubmit={false}
       />
 
-      <View style={{ alignItems: 'flex-end' }}>
-        <TextButton label={t('auth.login.forgot')} onPress={() => router.push('/forgot-password')} />
+      <View style={{ alignItems: 'flex-end', marginTop: -spacing.xs }}>
+        <AuthGlassLink
+          label={t('auth.login.forgot')}
+          align="flex-end"
+          onPress={() => router.push('/forgot-password')}
+        />
       </View>
 
-      <Button label={t('auth.login.submit')} onPress={handleSubmit} loading={submitting} />
+      <AuthSubmitButton
+        label={t('auth.login.submit')}
+        loading={submitting}
+        onPress={() => void handleSubmit()}
+      />
 
-      <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing.xs }}>
-        <AppText variant="caption" color={colors.textSecondary}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        <View style={styles.dividerLine} />
+        <AppText variant="caption" color="rgba(255,255,255,0.6)">
+          {t('auth.social.divider')}
+        </AppText>
+        <View style={styles.dividerLine} />
+      </View>
+
+      <SocialAuthButtons variant="hero" disabled={submitting} onError={setSocialError} />
+      {socialError ? <AuthGlassNotice tone="error" message={t(socialError)} /> : null}
+
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'center',
+          alignItems: 'center',
+          gap: 5,
+          marginTop: 0,
+        }}
+      >
+        <AppText variant="caption" color="rgba(255,255,255,0.62)">
           {t('auth.login.noAccount')}
         </AppText>
-        <TextButton label={t('auth.login.register')} onPress={() => router.replace('/register')} />
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.replace('/register')}>
+          <AppText variant="caption" color="#67E8F9" style={{ fontWeight: '700' }}>
+            {t('auth.login.register')}
+          </AppText>
+        </Pressable>
       </View>
-    </AuthScaffold>
+
+      <View style={styles.supportDivider} />
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('auth.login.support')}
+        hitSlop={8}
+        onPress={() => router.push('/help')}
+        style={({ pressed }) => [styles.supportButton, pressed ? { opacity: 0.7 } : null]}
+      >
+        <Ionicons name="help-buoy-outline" size={17} color="rgba(255,255,255,0.72)" />
+        <AppText variant="caption" color="rgba(255,255,255,0.72)" style={{ fontWeight: '600' }}>
+          {t('auth.login.support')}
+        </AppText>
+      </Pressable>
+    </AuthHeroLobby>
   );
 }
+
+const styles = StyleSheet.create({
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+  },
+  supportDivider: {
+    height: 1,
+    backgroundColor: 'rgba(255,255,255,0.09)',
+    marginTop: 0,
+  },
+  supportButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    borderRadius: radius.full,
+  },
+});

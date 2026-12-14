@@ -167,7 +167,7 @@ export default function PayoutMethodsScreen() {
   if (!user) {
     return (
       <Screen>
-        <BackHeader title={t('earnings.methods.title')} fallbackHref="/(tabs)/wallet" />
+        <BackHeader title={t('earnings.methods.title')} fallbackHref="/wallet" />
         <Notice tone="info" message={t('errors.sessionRequired')} />
       </Screen>
     );
@@ -175,18 +175,20 @@ export default function PayoutMethodsScreen() {
 
   if (loading) {
     return (
-      <Screen centered>
-        <ActivityIndicator color={colors.accent} />
-        <AppText variant="caption" color={colors.muted}>
-          {t('common.loading')}
-        </AppText>
+      <Screen scroll>
+        <BackHeader title={t('earnings.methods.title')} fallbackHref="/wallet" />
+        <View style={{ paddingTop: spacing.sm, gap: spacing.md }}>
+          <View style={{ height: 96, borderRadius: radius.lg, backgroundColor: colors.surface }} />
+          <View style={{ height: 96, borderRadius: radius.lg, backgroundColor: colors.surface }} />
+          <View style={{ height: 52, borderRadius: radius.full, backgroundColor: colors.surface }} />
+        </View>
       </Screen>
     );
   }
 
   return (
     <Screen scroll>
-      <BackHeader title={t('earnings.methods.title')} fallbackHref="/(tabs)/wallet" />
+      <BackHeader title={t('earnings.methods.title')} fallbackHref="/wallet" />
 
       {loadError ? (
         <>

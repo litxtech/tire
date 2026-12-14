@@ -1,0 +1,455 @@
+import { formatDateTime, formatNumber, formatPercentBps, shortId } from './format';
+import { roleLabel } from './labels';
+import { PERMISSION_LABELS } from './types';
+
+/**
+ * Denetim kayıtlarındaki teknik kodları yöneticinin okuyabileceği
+ * Türkçe etiketlere çevirir. Kodlar RPC'lerde üretildiği için burada
+ * tek bir sözlükte toplanır; yeni kod eklendiğinde yalnızca bu dosya güncellenir.
+ */
+
+const ACTION_LABELS: Record<string, string> = {
+  admin_member_upserted: 'Yönetici yetkisi kaydedildi',
+  admin_member_deactivated: 'Yönetici yetkisi kaldırıldı',
+  avatar_frame_created: 'Profil çerçevesi oluşturuldu',
+  avatar_frame_updated: 'Profil çerçevesi güncellendi',
+  avatar_level_upserted: 'Çerçeve seviye kuralı kaydedildi',
+  avatar_frame_granted: 'Kullanıcıya profil çerçevesi verildi',
+  coin_package_created: 'Coin paketi oluşturuldu',
+  coin_package_updated: 'Coin paketi güncellendi',
+  coin_wallet_adjusted: 'Coin bakiyesi düzenlendi',
+  commission_scheduled: 'Komisyon oranı planlandı',
+  country_activation_changed: 'Ülke aktiflik durumu değiştirildi',
+  country_created: 'Ülke eklendi',
+  country_updated: 'Ülke güncellendi',
+  default_language_changed: 'Varsayılan dil değiştirildi',
+  finance_settings_updated: 'Finans ayarları güncellendi',
+  'friendship.remove': 'Arkadaşlık kaldırıldı',
+  kyc_created: 'KYC doğrulama kaydı oluşturuldu',
+  kyc_reviewed: 'KYC incelemesi sonuçlandırıldı',
+  kyc_status_changed: 'KYC doğrulama durumu değişti',
+  language_updated: 'Dil bilgisi güncellendi',
+  payout_settings_updated: 'Para çekme ayarları güncellendi',
+  platform_settings_updated: 'Platform ayarları güncellendi',
+  price_limits_updated: 'Fiyat sınırları güncellendi',
+  report_updated: 'Şikayet güncellendi',
+  support_ticket_assigned: 'Destek talebi bir yetkiliye atandı',
+  support_ticket_replied: 'Destek talebine yanıt verildi',
+  task_archived: 'Görev arşivlendi',
+  task_created: 'Görev oluşturuldu',
+  task_unarchived: 'Görev arşivden çıkarıldı',
+  task_updated: 'Görev güncellendi',
+  user_sessions_terminated: 'Kullanıcının tüm oturumları kapatıldı',
+  user_status_changed: 'Kullanıcı hesap durumu değiştirildi',
+  usd_per_coin_updated: 'Coin USD kuru güncellendi',
+  vip_entitlement_updated: 'VIP avantajı güncellendi',
+  vip_price_upserted: 'VIP fiyatı kaydedildi',
+  vip_product_upserted: 'VIP ürünü kaydedildi',
+  vip_settings_updated: 'VIP ayarları güncellendi',
+  withdrawal_status_changed: 'Para çekme talebinin durumu değişti',
+  'feed.settings': 'Akış ayarları güncellendi',
+  'feed.report.remove': 'Şikayet sonucu içerik kaldırıldı',
+  'feed.report.dismiss': 'Şikayet reddedildi, içerik korundu',
+  'feed.post.remove': 'Gönderi yayından kaldırıldı',
+  'feed.post.restore': 'Gönderi yeniden yayınlandı',
+  'feed.post.review': 'Gönderi incelemeye alındı',
+  'feed.post.delete': 'Gönderi silindi',
+  'referral.campaign_update': 'Davet kampanyası güncellendi',
+  'referral.referral_approve': 'Davet onaylandı',
+  'referral.referral_hold': 'Davet incelemeye alındı',
+  'referral.referral_reject': 'Davet reddedildi',
+  'referral.referral_extend': 'Davet süresi uzatıldı',
+  'referral.referral_refresh': 'Davet durumu yenilendi',
+  'referral.reward_retry': 'Davet ödülü yeniden denendi',
+  'legal.policy.create': 'Politika oluşturuldu',
+  'legal.policy.update': 'Politika güncellendi',
+  'legal.policy.delete': 'Politika silindi',
+  'legal.translation.create': 'Politika çevirisi eklendi',
+  'legal.translation.update': 'Politika çevirisi güncellendi',
+  'legal.translation.delete': 'Politika çevirisi silindi',
+  'notification.device.enable': 'Bildirim cihazı etkinleştirildi',
+  'notification.device.disable': 'Bildirim cihazı devre dışı bırakıldı',
+  'star.contest.create': 'STAR yarışması oluşturuldu',
+  'star.contest.update': 'STAR yarışması güncellendi',
+  'star.contest.start': 'STAR yarışması başlatıldı',
+  'star.contest.resume': 'STAR yarışması yeniden başlatıldı',
+  'star.contest.pause': 'STAR yarışması duraklatıldı',
+  'star.contest.cancel': 'STAR yarışması iptal edildi',
+  'star.contest.finalize': 'STAR yarışması sonuçlandırıldı',
+  'star.rewards.distribute': 'STAR ödülleri dağıtıldı',
+  'star.reward.cancel': 'STAR ödülü iptal edildi',
+  'star.featured.remove': 'Öne çıkarılan gönderi kaldırıldı',
+  'star.post.disqualify': 'STAR gönderisi diskalifiye edildi',
+  'star.moderation.resolve': 'STAR moderasyon kararı verildi',
+  'star.settings.update': 'STAR ayarları güncellendi',
+  'star.badge.update': 'STAR rozeti güncellendi',
+  'wealth.run_jobs': 'Haftalık servet sıralaması hesaplandı',
+  'wealth.settings': 'Servet ayarları güncellendi',
+};
+
+const MODULE_LABELS: Record<string, string> = {
+  admin: 'Yönetici',
+  avatar: 'Profil çerçevesi',
+  coin: 'Coin',
+  commission: 'Komisyon',
+  country: 'Ülke',
+  default: 'Varsayılan',
+  feed: 'Akış',
+  finance: 'Finans',
+  friendship: 'Arkadaşlık',
+  kyc: 'KYC',
+  language: 'Dil',
+  legal: 'Politika',
+  notification: 'Bildirim',
+  payout: 'Para çekme',
+  platform: 'Platform',
+  report: 'Şikayet',
+  referral: 'Davet',
+  star: 'STAR',
+  support: 'Destek',
+  task: 'Görev',
+  user: 'Kullanıcı',
+  vip: 'VIP',
+  wealth: 'Servet',
+  withdrawal: 'Para çekme',
+};
+
+const VERB_LABELS: Record<string, string> = {
+  create: 'oluşturuldu',
+  update: 'güncellendi',
+  delete: 'silindi',
+  remove: 'kaldırıldı',
+  restore: 'geri yüklendi',
+  review: 'incelemeye alındı',
+  start: 'başlatıldı',
+  resume: 'yeniden başlatıldı',
+  pause: 'duraklatıldı',
+  cancel: 'iptal edildi',
+  finalize: 'sonuçlandırıldı',
+  distribute: 'dağıtıldı',
+  resolve: 'sonuçlandırıldı',
+  disqualify: 'diskalifiye edildi',
+  enable: 'etkinleştirildi',
+  disable: 'devre dışı bırakıldı',
+  grant: 'verildi',
+  adjust: 'düzenlendi',
+  upsert: 'kaydedildi',
+  assign: 'atandı',
+  reply: 'yanıtlandı',
+  archive: 'arşivlendi',
+  unarchive: 'arşivden çıkarıldı',
+  dismiss: 'reddedildi',
+};
+
+const ENTITY_LABELS: Record<string, string> = {
+  admin_members: 'Yönetici yetkileri',
+  auth_users: 'Kullanıcı hesabı',
+  avatar_frames: 'Profil çerçeveleri',
+  avatar_levels: 'Çerçeve seviyeleri',
+  coin_packages: 'Coin paketleri',
+  coin_wallets: 'Coin cüzdanları',
+  commission_rate_history: 'Komisyon oranı geçmişi',
+  countries: 'Ülkeler',
+  feed_posts: 'Akış gönderileri',
+  feed_settings: 'Akış ayarları',
+  finance_settings: 'Finans ayarları',
+  friendships: 'Arkadaşlıklar',
+  kyc_verifications: 'KYC doğrulamaları',
+  legal_policies: 'Politikalar',
+  legal_policy_translations: 'Politika çevirileri',
+  platform_settings: 'Platform ayarları',
+  profiles: 'Kullanıcı profili',
+  profiles_private: 'Kullanıcının özel bilgileri',
+  push_devices: 'Bildirim cihazları',
+  referral: 'Davetler',
+  referral_rewards: 'Davet ödülleri',
+  referral_campaigns: 'Davet kampanyaları',
+  reports: 'Şikayetler',
+  star_badges: 'STAR rozetleri',
+  star_contest: 'STAR yarışması',
+  star_featured: 'Öne çıkan gönderiler',
+  star_moderation: 'STAR moderasyonu',
+  star_post: 'STAR gönderisi',
+  star_reward: 'STAR ödülü',
+  star_settings: 'STAR ayarları',
+  support_tickets: 'Destek talepleri',
+  supported_languages: 'Desteklenen diller',
+  tasks: 'Görevler',
+  user_avatar_frames: 'Kullanıcı çerçeveleri',
+  vip_entitlements: 'VIP avantajları',
+  vip_prices: 'VIP fiyatları',
+  vip_products: 'VIP ürünleri',
+  vip_settings: 'VIP ayarları',
+  wealth_settings: 'Servet ayarları',
+  withdrawal_requests: 'Para çekme talepleri',
+};
+
+const FIELD_LABELS: Record<string, string> = {
+  active: 'Aktif',
+  amount: 'Tutar',
+  amount_minor: 'Tutar (kuruş)',
+  archived_at: 'Arşivlenme tarihi',
+  auto_claim: 'Otomatik alma',
+  base_coins: 'Temel coin',
+  bonus_coins: 'Bonus coin',
+  bonus_delta: 'Bonus coin değişimi',
+  code: 'Kod',
+  commission_rate_bps: 'Komisyon oranı',
+  condition_type: 'Koşul türü',
+  country_codes: 'Ülke kodları',
+  created_at: 'Oluşturulma',
+  created_by: 'Oluşturan',
+  currency: 'Para birimi',
+  current_rate_bps: 'Mevcut oran',
+  daily_budget_coins: 'Günlük bütçe (coin)',
+  description: 'Açıklama',
+  earnings_hold_hours: 'Kazanç bekleme süresi (saat)',
+  effective_from: 'Geçerlilik başlangıcı',
+  ends_at: 'Bitiş',
+  frame_id: 'Profil çerçevesi',
+  highlighted: 'Öne çıkarıldı',
+  id: 'Kayıt kimliği',
+  inserted: 'Eklendi',
+  max_claims_total: 'Toplam talep sınırı',
+  max_withdrawal_minor: 'Maksimum çekim (kuruş)',
+  member: 'Üye',
+  min_withdrawal_minor: 'Minimum çekim (kuruş)',
+  name: 'Ad',
+  payout_provider: 'Ödeme sağlayıcı',
+  permissions: 'Yetkiler',
+  price_minor: 'Fiyat (kuruş)',
+  purchased_coins: 'Satın alınan coin',
+  purchased_delta: 'Satın alınan coin değişimi',
+  rate_bps: 'Oran',
+  reason: 'Gerekçe',
+  reward_coins: 'Ödül coin',
+  role: 'Rol',
+  scheduled: 'Planlandı',
+  segment: 'Segment',
+  settings_id: 'Ayar kaydı',
+  signup_after: 'Yeni kayıt tarihi',
+  signup_before: 'Önceki kayıt tarihi',
+  sort_order: 'Sıra',
+  starts_at: 'Başlangıç',
+  status: 'Durum',
+  store_product_id: 'Mağaza ürün kimliği',
+  target_count: 'Hedef sayı',
+  task_type: 'Görev türü',
+  title: 'Başlık',
+  total_coins: 'Toplam coin',
+  updated_at: 'Güncellenme',
+  usd_per_coin_micros: 'Coin başına USD',
+  user_id: 'Kullanıcı',
+};
+
+const VALUE_LABELS: Record<string, string> = {
+  active: 'Aktif',
+  restricted: 'Kısıtlı',
+  suspended: 'Askıda',
+  closed: 'Kapatıldı',
+  declared: 'Beyan edildi',
+  pending: 'Bekliyor',
+  under_review: 'İnceleniyor',
+  approved: 'Onaylandı',
+  processing: 'İşleniyor',
+  completed: 'Tamamlandı',
+  rejected: 'Reddedildi',
+  failed: 'Başarısız',
+  cancelled: 'İptal',
+  verified: 'Doğrulandı',
+  required: 'Gerekli',
+  resubmission_required: 'Yeniden gönderim',
+  paid: 'Ödendi',
+  requires_action: 'İşlem gerekli',
+  refunded: 'İade edildi',
+  open: 'Yeni',
+  reviewing: 'İnceleniyor',
+  resolved: 'Sonuçlandı',
+  dismissed: 'Reddedildi',
+  visible: 'Yayında',
+  removed: 'Kaldırıldı',
+  deleted: 'Silindi',
+  accepted: 'Kabul edildi',
+  declined: 'Reddedildi',
+  ringing: 'Çalıyor',
+  timeout: 'Zaman aşımı',
+  ended: 'Tamamlandı',
+  draft: 'Taslak',
+  scheduled: 'Planlandı',
+  running: 'Çalışıyor',
+  paused: 'Duraklatıldı',
+  finalized: 'Sonuçlandı',
+  daily: 'Günlük',
+  weekly: 'Haftalık',
+  special: 'Özel',
+  google_play: 'Google Play',
+  app_store: 'App Store',
+  apple: 'Apple',
+  manual: 'Elle işlem',
+  bank_transfer: 'Banka havalesi',
+  iyzico: 'iyzico',
+  paytr: 'PayTR',
+  stripe: 'Stripe',
+  paypal: 'PayPal',
+  shopier: 'Shopier',
+  revenuecat: 'RevenueCat',
+  simulator: 'Test ortamı',
+};
+
+const VALUE_KEYS = new Set([
+  'status',
+  'role',
+  'actor_role',
+  'task_type',
+  'condition_type',
+  'priority',
+  'payout_provider',
+  'provider',
+]);
+
+function humanizeCode(code: string): string {
+  return code
+    .replace(/[._]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\b\w/g, (char) => char.toLocaleUpperCase('tr-TR'));
+}
+
+export function auditActionLabel(action: string | null | undefined): string {
+  if (!action) return '—';
+  const exact = ACTION_LABELS[action];
+  if (exact) return exact;
+  const parts = action.split('.').filter(Boolean);
+  if (parts.length >= 2) {
+    const moduleLabel = MODULE_LABELS[parts[0]] ?? humanizeCode(parts[0]);
+    const verbLabel = VERB_LABELS[parts[parts.length - 1]];
+    if (verbLabel) return `${moduleLabel}: ${verbLabel}`;
+  }
+  return `İşlem: ${humanizeCode(action)}`;
+}
+
+export function auditEntityLabel(entity: string | null | undefined): string {
+  if (!entity) return '—';
+  return ENTITY_LABELS[entity] ?? humanizeCode(entity);
+}
+
+export function auditRoleLabel(role: string | null | undefined): string {
+  return role ? roleLabel(role) : 'Sistem';
+}
+
+export function auditFieldLabel(key: string): string {
+  return FIELD_LABELS[key] ?? humanizeCode(key);
+}
+
+function isDateKey(key: string): boolean {
+  return (
+    key.endsWith('_at') ||
+    key === 'effective_from' ||
+    key === 'starts_at' ||
+    key === 'ends_at' ||
+    key === 'signup_before' ||
+    key === 'signup_after'
+  );
+}
+
+function localizeString(key: string, value: string): string {
+  if (VALUE_KEYS.has(key)) {
+    if (key === 'role' || key === 'actor_role') return roleLabel(value);
+    const label = VALUE_LABELS[value];
+    if (label) return label;
+  }
+  if (isDateKey(key)) {
+    const formatted = formatDateTime(value);
+    if (formatted !== '—') return formatted;
+  }
+  return value;
+}
+
+export function auditValueText(key: string, value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'boolean') return value ? 'Evet' : 'Hayır';
+  if (typeof value === 'number') {
+    if (key === 'usd_per_coin_micros') return `${formatNumber(value / 1_000_000)} USD`;
+    if (key.endsWith('_bps')) return formatPercentBps(value);
+    if (key.endsWith('_minor')) return formatNumber(value);
+    return formatNumber(value);
+  }
+  if (typeof value === 'string') return localizeString(key, value);
+  if (Array.isArray(value)) {
+    if (key === 'permissions') {
+      return value.map((item) => PERMISSION_LABELS[String(item)] ?? String(item)).join(', ');
+    }
+    if (value.every((item) => typeof item === 'string' || typeof item === 'number')) {
+      return value.map((item) => String(item)).join(', ');
+    }
+    return JSON.stringify(value);
+  }
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+}
+
+export interface AuditChangeRow {
+  key: string;
+  label: string;
+  before: string;
+  after: string;
+  changed: boolean;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+export function auditChanges(before: unknown, after: unknown): AuditChangeRow[] {
+  const beforeRecord = asRecord(before);
+  const afterRecord = asRecord(after);
+
+  if (!beforeRecord && !afterRecord) {
+    if (before === null || before === undefined) return [];
+    return [
+      {
+        key: 'value',
+        label: 'Değer',
+        before: '—',
+        after: auditValueText('value', after),
+        changed: true,
+      },
+    ];
+  }
+
+  const keys: string[] = [];
+  for (const key of Object.keys(afterRecord ?? {})) keys.push(key);
+  for (const key of Object.keys(beforeRecord ?? {})) {
+    if (!keys.includes(key)) keys.push(key);
+  }
+
+  return keys.map((key) => {
+    const beforeValue = beforeRecord?.[key];
+    const afterValue = afterRecord?.[key];
+    return {
+      key,
+      label: auditFieldLabel(key),
+      before: auditValueText(key, beforeValue),
+      after: auditValueText(key, afterValue),
+      changed: JSON.stringify(beforeValue) !== JSON.stringify(afterValue),
+    };
+  });
+}
+
+export function auditDetailRows(details: unknown): { label: string; value: string }[] {
+  const record = asRecord(details);
+  if (!record) {
+    if (details === null || details === undefined) return [];
+    return [{ label: 'Ayrıntı', value: auditValueText('details', details) }];
+  }
+  return Object.entries(record).map(([key, value]) => ({
+    label: auditFieldLabel(key),
+    value: auditValueText(key, value),
+  }));
+}
+
+export function auditActor(row: { actor_username: string | null; actor_id: string | null }): string {
+  return row.actor_username ? `@${row.actor_username}` : shortId(row.actor_id);
+}

@@ -1,0 +1,15 @@
+# Sigo — robots.txt
+# Crawling rules only. Private data is protected by authentication and
+# server-side authorization, never by this file.
+
+User-agent: *
+Allow: /
+Disallow: /app/
+Disallow: /app
+Disallow: /api/
+Disallow: /admin/
+Disallow: /account/
+Disallow: /messages/
+Disallow: /checkout/
+
+Sitemap: https://sigochat.com/sitemap.xml

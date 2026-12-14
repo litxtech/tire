@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { isAdminUserId } from '@/config/admin';
+import { rememberAccount } from '@/features/auth/savedAccounts';
+import { unregisterCurrentPushDevice } from '@/features/notifications/push';
 import { supabase } from '@/services/supabase';
 
 interface AuthContextValue {
@@ -25,11 +27,20 @@ export function AuthProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     supabase.auth
       .getSession()
-      .then(({ data }) => setSession(data.session))
+      .then(({ data }) => {
+        setSession(data.session);
+        if (data.session) void rememberAccount(data.session, true);
+      })
       .finally(() => setLoading(false));
 
-    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
+      if (nextSession) {
+        void rememberAccount(
+          nextSession,
+          event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'USER_UPDATED'
+        );
+      }
     });
 
     return () => data.subscription.unsubscribe();
@@ -64,7 +75,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
       onboardingCompleted,
       refreshOnboarding,
       signOut: async () => {
-        await supabase.auth.signOut();
+        // Oturum kapatmadan önce hesabı cihaz listesine kaydet; yerel çıkış
+        // yenileme belirtecini geçersiz kılmaz, lobiden tekrar girilebilir.
+        const { data } = await supabase.auth.getSession();
+        if (data.session) await rememberAccount(data.session, false);
+        await unregisterCurrentPushDevice();
+        await supabase.auth.signOut({ scope: 'local' });
       },
     };
   }, [session, loading, onboardingCompleted, refreshOnboarding]);

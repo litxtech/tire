@@ -1,0 +1,138 @@
+import { useEffect } from 'react';
+import {
+  BrowserRouter,
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+} from 'react-router-dom';
+import { AuthProvider, useAuth } from '@/contexts/AuthContext';
+import { ToastProvider } from '@/contexts/ToastContext';
+import { WalletProvider } from '@/contexts/WalletContext';
+import { CallProvider } from '@/contexts/CallContext';
+import { UnreadProvider } from '@/contexts/UnreadContext';
+import { AppShell } from '@/components/AppShell';
+import { CallOverlay } from '@/components/CallOverlay';
+import { Logo } from '@/components/ui';
+import { LoginPage } from '@/pages/auth/LoginPage';
+import { RegisterPage } from '@/pages/auth/RegisterPage';
+import { VerifyPage } from '@/pages/auth/VerifyPage';
+import { ForgotPage } from '@/pages/auth/ForgotPage';
+import { ResetPage } from '@/pages/auth/ResetPage';
+import { CompleteProfilePage } from '@/pages/auth/CompleteProfilePage';
+import { DiscoverPage } from '@/pages/DiscoverPage';
+import { MessagesPage } from '@/pages/MessagesPage';
+import { CoinsPage } from '@/pages/CoinsPage';
+import { ProfilePage } from '@/pages/ProfilePage';
+
+function Splash() {
+  return (
+    <div className="splash">
+      <Logo />
+      <span className="splash__pulse" aria-hidden="true" />
+      <p>Opening Sigo…</p>
+    </div>
+  );
+}
+
+function RequireSession() {
+  const { session, loading, onboardingCompleted } = useAuth();
+  const location = useLocation();
+  if (loading) return <Splash />;
+  // The web app is new, so a visitor who taps a link without an account should
+  // land on the sign-up screen first. Existing users can switch to sign-in there.
+  if (!session) return <Navigate to="/register" replace state={{ from: location.pathname }} />;
+  if (
+    onboardingCompleted === false &&
+    location.pathname !== '/complete-profile'
+  ) {
+    return <Navigate to="/complete-profile" replace />;
+  }
+  return <Outlet />;
+}
+
+function PublicOnly() {
+  const { session, loading, onboardingCompleted } = useAuth();
+  if (loading) return <Splash />;
+  if (session) {
+    return <Navigate to={onboardingCompleted === false ? '/complete-profile' : '/discover'} replace />;
+  }
+  return <Outlet />;
+}
+
+function CompleteProfileGate() {
+  const { session, loading, onboardingCompleted } = useAuth();
+  if (loading) return <Splash />;
+  if (!session) return <Navigate to="/register" replace />;
+  if (onboardingCompleted === true) return <Navigate to="/discover" replace />;
+  return <CompleteProfilePage />;
+}
+
+function ShellProviders() {
+  return (
+    <WalletProvider>
+      <CallProvider>
+        <UnreadProvider>
+          <AppShell />
+          <CallOverlay />
+        </UnreadProvider>
+      </CallProvider>
+    </WalletProvider>
+  );
+}
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [pathname]);
+  return null;
+}
+
+function NotFound() {
+  return (
+    <div className="splash">
+      <Logo />
+      <h1>Page not found</h1>
+      <p>The page you’re looking for doesn’t exist.</p>
+      <a className="btn btn--primary btn--md" href="/app/discover">
+        Go to Discover
+      </a>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter basename="/app">
+      <ToastProvider>
+        <AuthProvider>
+          <ScrollToTop />
+          <Routes>
+            <Route path="/" element={<Navigate to="/discover" replace />} />
+            <Route element={<PublicOnly />}>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+              <Route path="/verify" element={<VerifyPage />} />
+              <Route path="/forgot" element={<ForgotPage />} />
+              <Route path="/reset" element={<ResetPage />} />
+            </Route>
+            <Route path="/complete-profile" element={<CompleteProfileGate />} />
+            <Route element={<RequireSession />}>
+              <Route element={<ShellProviders />}>
+                <Route path="/discover" element={<DiscoverPage />} />
+                <Route path="/messages" element={<MessagesPage />} />
+                <Route path="/messages/:conversationId" element={<MessagesPage />} />
+                <Route path="/coins" element={<CoinsPage />} />
+                <Route path="/profile" element={<ProfilePage />} />
+              </Route>
+            </Route>
+            <Route path="/auth/callback" element={<Navigate to="/discover" replace />} />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </AuthProvider>
+      </ToastProvider>
+    </BrowserRouter>
+  );
+}

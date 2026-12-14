@@ -11,6 +11,32 @@ dist/
 .DS_Store
 *.log
 
+# Signing material (certificates, profiles, keystores)
+credentials/
+*.p12
+*.mobileprovision
+*.keystore
+credentials.json
+
 # Firebase Admin SDK service account keys (server-only, never commit)
 *-firebase-adminsdk-*.json
 *service-account*.json
+
+# Yerel geçici çalışma klasörü (agent scratch)
+.scratch/
+.tmp/
+.tmp-*
+.devtmp/
+.tmp-aab/
+
+# Yerel derleme çıktıları (APK/AAB/IPA; GitHub dosya başına 100 MB sınırı)
+builds/
+*.apk
+*.aab
+*.ipa
+
+# İmzalama yedeği (credentials/ ve credentials.json zaten hariç)
+app/credentials.dev.backup.json
+
+# Kişisel not dosyası
+user_msgs.txt

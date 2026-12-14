@@ -11,21 +11,34 @@ interface ButtonProps {
   disabled?: boolean;
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
+  labelColor?: string;
 }
 
-const containerByVariant: Record<ButtonVariant, ViewStyle> = {
-  primary: { backgroundColor: colors.primary },
-  secondary: { backgroundColor: colors.surfaceStrong },
-  ghost: { backgroundColor: 'transparent' },
-  danger: { backgroundColor: colors.dangerSoft },
-};
+function containerFor(variant: ButtonVariant): ViewStyle {
+  switch (variant) {
+    case 'primary':
+      return { backgroundColor: colors.primary };
+    case 'secondary':
+      return { backgroundColor: colors.surfaceStrong };
+    case 'ghost':
+      return { backgroundColor: 'transparent' };
+    case 'danger':
+      return { backgroundColor: colors.dangerSoft };
+  }
+}
 
-const labelColorByVariant: Record<ButtonVariant, string> = {
-  primary: colors.onPrimary,
-  secondary: colors.text,
-  ghost: colors.accent,
-  danger: colors.danger,
-};
+function labelColorFor(variant: ButtonVariant): string {
+  switch (variant) {
+    case 'primary':
+      return colors.onPrimary;
+    case 'secondary':
+      return colors.text;
+    case 'ghost':
+      return colors.accent;
+    case 'danger':
+      return colors.danger;
+  }
+}
 
 export function Button({
   label,
@@ -34,8 +47,10 @@ export function Button({
   disabled = false,
   loading = false,
   style,
+  labelColor,
 }: ButtonProps) {
   const inactive = disabled || loading;
+  const tint = labelColor ?? labelColorFor(variant);
 
   return (
     <Pressable
@@ -52,16 +67,16 @@ export function Button({
           flexDirection: 'row',
           gap: spacing.sm,
         },
-        containerByVariant[variant],
+        containerFor(variant),
         pressed && !inactive ? { opacity: 0.85 } : null,
         inactive ? { opacity: 0.5 } : null,
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={labelColorByVariant[variant]} />
+        <ActivityIndicator color={tint} />
       ) : (
-        <AppText variant="heading" color={labelColorByVariant[variant]}>
+        <AppText variant="heading" color={tint}>
           {label}
         </AppText>
       )}

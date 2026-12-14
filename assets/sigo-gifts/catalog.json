@@ -1,0 +1,355 @@
+{
+  "collection": "SIGO Original Gifts",
+  "version": "1.0.0",
+  "date": "2026-12-12",
+  "currency": "coin",
+  "tiers": {
+    "mini": { "label": "Mini", "overlay": "kucuk", "duration_range": "2.0 sn" },
+    "premium": { "label": "Premium", "overlay": "orta", "duration_range": "3.5 - 4.5 sn" },
+    "legendary": { "label": "Efsanevi", "overlay": "buyuk", "duration_range": "4.5 - 6.0 sn" }
+  },
+  "gifts": [
+    {
+      "id": "heart_storm",
+      "name": "Kalp Fırtınası",
+      "name_en": "Heart Storm",
+      "collection": "Aşk",
+      "rarity": "legendary",
+      "coin_price": 320,
+      "duration_s": 5.0,
+      "file": "sigo_gift_heart_storm.png",
+      "design": "Fuşya-mor çok yüzeyli kristal kalp, iki neon pembe enerji halkası, yörüngede kristal kırıkları ve mini kalpler. Koleksiyonun amiral gemisi.",
+      "animation": {
+        "intro": "0.0-0.4 sn: neon parlama; kalp %60 ölçekten hafif dönüşle büyür.",
+        "main": "0.4-2.8 sn: halkalar zıt yönde döner, kalp nabız gibi atar, yüzeylerde ışık süpürmesi.",
+        "particles": "1.0-4.2 sn: yörüngedeki kırıklar ve mini kalpler; 2.8 sn'de pembe kristal patlaması.",
+        "outro": "4.0-5.0 sn: kalp pembe parçacıklara çözülür, ışıma söner, overlay yumuşak kapanır.",
+        "sound": "Yükselen kristal çınlaması + kısa shimmer patlaması (5 sn).",
+        "sound_file": "sfx_gift_heart_storm"
+      }
+    },
+    {
+      "id": "ruby_rose",
+      "name": "Yakut Gül",
+      "name_en": "Ruby Rose",
+      "collection": "Aşk",
+      "rarity": "mini",
+      "coin_price": 40,
+      "duration_s": 2.0,
+      "file": "sigo_gift_ruby_rose.png",
+      "design": "Tamamen yakut kristalinden yapraklı lüks gül; altın gövde ve altın damarlı taç yapraklar, çiy damlaları.",
+      "animation": {
+        "intro": "0.0-0.3 sn: tomurcuk altın izle ekrana düşer.",
+        "main": "0.3-1.2 sn: taç yapraklar üç aşamada açılır, yakutlarda ışık kayması.",
+        "particles": "0.6-1.6 sn: altın toz ve çiy parıltıları.",
+        "outro": "1.6-2.0 sn: hızlı küçülme + parıltı kırılması.",
+        "sound": "Yumuşak yaprak açılması + altın parıltı (2 sn).",
+        "sound_file": "sfx_gift_ruby_rose"
+      }
+    },
+    {
+      "id": "love_capsule",
+      "name": "Aşk Kapsülü",
+      "name_en": "Love Capsule",
+      "collection": "Aşk",
+      "rarity": "mini",
+      "coin_price": 90,
+      "duration_s": 2.4,
+      "file": "sigo_gift_love_capsule.png",
+      "design": "Gül-altın kapaklı kristal cam kapsül; içinde birbirine dolanan iki pembe kalp ve dönen aşk buharı, güçlü kırılmalar.",
+      "animation": {
+        "intro": "0.0-0.35 sn: cam kırılma parlamasıyla kapsül belirir.",
+        "main": "0.35-1.4 sn: iki kalp içeride yörüngeye girer, pembe buhar döner, sıvı ışıması yükselir.",
+        "particles": "0.8-1.8 sn: camdan kaçan minik baloncuklar.",
+        "outro": "1.8-2.4 sn: kapak kapanır, kapsül nabız atıp kaybolur.",
+        "sound": "Cam çınlaması + iki vuruşluk kalp atışı (2.4 sn).",
+        "sound_file": "sfx_gift_love_capsule"
+      }
+    },
+    {
+      "id": "love_balloon",
+      "name": "Aşk Balonu",
+      "name_en": "Love Balloon",
+      "collection": "Aşk",
+      "rarity": "premium",
+      "coin_price": 160,
+      "duration_s": 4.0,
+      "file": "sigo_gift_love_balloon.png",
+      "design": "Kalp biçimli pembe-fuşya sıcak hava balonu; gövdede SIGO yazısı, altın dokuma sepet ve ışıyan halatlar.",
+      "animation": {
+        "intro": "0.0-0.5 sn: ekranın altından yükselerek girer.",
+        "main": "0.5-2.8 sn: sağa-sola hafif salınır, gövde şişer, SIGO dikişi ışır.",
+        "particles": "1.2-3.4 sn: sepet çevresinde altın kıvılcımlar.",
+        "outro": "2.8-4.0 sn: yukarı süzülüp çıkar, halatlardan parıltı izi kalır.",
+        "sound": "Sıcak hava üflemesi + neşeli parıltı (4 sn).",
+        "sound_file": "sfx_gift_love_balloon"
+      }
+    },
+    {
+      "id": "star_rain",
+      "name": "Yıldız Yağmuru",
+      "name_en": "Star Rain",
+      "collection": "Doğa ve Evren",
+      "rarity": "premium",
+      "coin_price": 120,
+      "duration_s": 3.5,
+      "file": "sigo_gift_star_rain.png",
+      "design": "Altın çok yüzlü yıldızların çapraz akışı; uzun ışık izleri ve yoğun yıldız tozu.",
+      "animation": {
+        "intro": "0.0-0.5 sn: ilk yıldız sağ üstten çapraz kayar.",
+        "main": "0.5-2.4 sn: 12-18 yıldız kademeli akar, izler parlar, yıldızlar kendi ekseninde döner.",
+        "particles": "1.0-3.0 sn: altın toz ve pırıltılar.",
+        "outro": "2.4-3.5 sn: yıldızlar toza dönüşür, yavaşça çöker.",
+        "sound": "Yıldız kayması whoosh + kristal çan (3.5 sn).",
+        "sound_file": "sfx_gift_star_rain"
+      }
+    },
+    {
+      "id": "moonlight",
+      "name": "Ay Işığı",
+      "name_en": "Moonlight",
+      "collection": "Doğa ve Evren",
+      "rarity": "premium",
+      "coin_price": 120,
+      "duration_s": 4.0,
+      "file": "sigo_gift_moonlight.png",
+      "design": "Gümüş-mor parlayan dolunay, büyülü bulut kıvrımları ve altında ışıklı deniz yansıması.",
+      "animation": {
+        "intro": "0.0-0.6 sn: ay ufuktan haleli bir patlamayla yükselir.",
+        "main": "0.6-2.8 sn: bulutlar kenara çekilir, denizdeki ışık yolu genişler.",
+        "particles": "1.2-3.4 sn: deniz üzerinde ateşböceği benzeri ışıklar.",
+        "outro": "2.8-4.0 sn: hale yumuşar, görüntü kararır.",
+        "sound": "Yumuşak dalga + gece ambiyansı (4 sn).",
+        "sound_file": "sfx_gift_moonlight"
+      }
+    },
+    {
+      "id": "aurora",
+      "name": "Kutup Işıkları",
+      "name_en": "Aurora",
+      "collection": "Doğa ve Evren",
+      "rarity": "premium",
+      "coin_price": 500,
+      "duration_s": 4.5,
+      "file": "sigo_gift_aurora.png",
+      "design": "Zümrüt-mor aurora şeritleri, içten ışıyan kristal buz dağları ve kar parıltıları.",
+      "animation": {
+        "intro": "0.0-0.6 sn: karanlıkta dağ siluetleri, aurora yukarıdan tutuşur.",
+        "main": "0.6-3.2 sn: üç şerit dalgalanır, yeşil-cyan-mor akar, dağlar içten ışır.",
+        "particles": "1.4-3.8 sn: düşen buz kıvılcımları.",
+        "outro": "3.2-4.5 sn: şeritler yukarı doğru sönümlenir.",
+        "sound": "Kristal rüzgar + aurora pad (4.5 sn).",
+        "sound_file": "sfx_gift_aurora"
+      }
+    },
+    {
+      "id": "mermaid",
+      "name": "Deniz Kızı",
+      "name_en": "Mermaid",
+      "collection": "Doğa ve Evren",
+      "rarity": "premium",
+      "coin_price": 700,
+      "duration_s": 4.5,
+      "file": "sigo_gift_mermaid.png",
+      "design": "İnci ışıltılı saçlı, turkuaz-mor pullu kuyruğu kıvrılan fantastik deniz kızı; mavi enerji dalgaları ve baloncuklar.",
+      "animation": {
+        "intro": "0.0-0.6 sn: su girdabı açılır, mavi enerji halkası belirir.",
+        "main": "0.6-3.0 sn: deniz kızı yükselir, kuyruk kıvrılır, saç ve enerji şeritleri akar.",
+        "particles": "1.0-4.0 sn: baloncuklar ve mavi ışık zerreleri.",
+        "outro": "3.0-4.5 sn: girdaba geri dalar, su sıçraması parıldar.",
+        "sound": "Su dalgası + büyülü arp (4.5 sn).",
+        "sound_file": "sfx_gift_mermaid"
+      }
+    },
+    {
+      "id": "dragon_flame",
+      "name": "Ejder Alevi",
+      "name_en": "Dragon Flame",
+      "collection": "Efsanevi",
+      "rarity": "legendary",
+      "coin_price": 750,
+      "duration_s": 5.0,
+      "file": "sigo_gift_dragon_flame.png",
+      "design": "Kızıl yakut pullu, altın boynuzlu güçlü ejderha; ağzından altın-turuncu alev ve kor akışı.",
+      "animation": {
+        "intro": "0.0-0.5 sn: kenarlardan kor spirali toplanır.",
+        "main": "0.5-3.2 sn: ejderha dumanın içinden yükselir, gözler tutuşur, kükrer; alev kameraya doğru kıvrılır (ekran sarsıntısı yok).",
+        "particles": "1.2-4.2 sn: korlar ve duman lifleri.",
+        "outro": "4.2-5.0 sn: ejderha korlara karışarak geri çekilir.",
+        "sound": "Ejder kükremesi + ateş whoosh (5 sn).",
+        "sound_file": "sfx_gift_dragon_flame"
+      }
+    },
+    {
+      "id": "legendary_meteor",
+      "name": "Efsane Meteor",
+      "name_en": "Legendary Meteor",
+      "collection": "Efsanevi",
+      "rarity": "legendary",
+      "coin_price": 1600,
+      "duration_s": 5.0,
+      "file": "sigo_gift_legendary_meteor.png",
+      "design": "Çatlaklarından mor erimiş çekirdek sızan kristal gök taşı; altın-mor alev kuyruğu ve kopan parçalar.",
+      "animation": {
+        "intro": "0.0-0.5 sn: sağ üstten uzun bir ateş iziyle girer.",
+        "main": "0.5-2.5 sn: merkezde yavaşlar, döner, çatlaklardan ışık nabzı.",
+        "particles": "1.0-3.6 sn: kuyruktan kopan parçalar ve kıvılcımlar.",
+        "outro": "3.0-3.4 sn: ışık patlaması (yalnızca parlaklık, sarsıntı yok); 3.6-5.0 sn parçalar dağılır.",
+        "sound": "Yaklaşan gök taşı uğultusu + patlama (5 sn).",
+        "sound_file": "sfx_gift_legendary_meteor"
+      }
+    },
+    {
+      "id": "galaxy_portal",
+      "name": "Galaksi Kapısı",
+      "name_en": "Galaxy Portal",
+      "collection": "Efsanevi",
+      "rarity": "legendary",
+      "coin_price": 3200,
+      "duration_s": 6.0,
+      "file": "sigo_gift_galaxy_portal.png",
+      "design": "Mavi-mor enerjiden halka; içinde sarmal galaksi, yıldız akışı ve nebula tozu derin uzaya açılır.",
+      "animation": {
+        "intro": "0.0-0.7 sn: halka parça parça tutuşur.",
+        "main": "0.7-4.2 sn: girdap hızlanır, yıldızlar içeri sarmalanır, nebula parlar.",
+        "particles": "1.5-5.2 sn: yıldız çizgileri ve toz akışı.",
+        "outro": "4.2-6.0 sn: portal parlak bir noktaya çöker, nokta yıldız patlamasına dönüşür.",
+        "sound": "Derin uzay uğultusu + portal açılışı (6 sn).",
+        "sound_file": "sfx_gift_galaxy_portal"
+      }
+    },
+    {
+      "id": "golden_lion",
+      "name": "Altın Aslan",
+      "name_en": "Golden Lion",
+      "collection": "Lüks",
+      "rarity": "legendary",
+      "coin_price": 900,
+      "duration_s": 4.5,
+      "file": "sigo_gift_golden_lion.png",
+      "design": "Sıvı altından akan yeleli, kehribar gözlü heybetli aslan başı; işlemeli altın-bronz yüzey.",
+      "animation": {
+        "intro": "0.0-0.5 sn: altın tozu merkeze akar.",
+        "main": "0.5-2.8 sn: yele sıvı altın dalgalarıyla oluşur, baş hafifçe döner, gözler tutuşur, kükreme halkası yayılır.",
+        "particles": "1.0-3.6 sn: altın pullar ve kıvılcımlar.",
+        "outro": "3.6-4.5 sn: altın toza dağılır.",
+        "sound": "Metalik kükreme + altın parıltı (4.5 sn).",
+        "sound_file": "sfx_gift_golden_lion"
+      }
+    },
+    {
+      "id": "royal_throne",
+      "name": "Kraliyet Tahtı",
+      "name_en": "Royal Throne",
+      "collection": "Lüks",
+      "rarity": "legendary",
+      "coin_price": 1200,
+      "duration_s": 5.0,
+      "file": "sigo_gift_royal_throne.png",
+      "design": "Mor kadife ve altın işlemeli taht; safir-yakut taşlar, tepesinde ışıyan taç motifi.",
+      "animation": {
+        "intro": "0.0-0.6 sn: altın çerçeve ışık çizgilerinden birleşir.",
+        "main": "0.6-3.2 sn: kadife belirir, mücevherler sırayla yanar, taç motifi parlar.",
+        "particles": "1.4-4.0 sn: yüzen altın toz.",
+        "outro": "4.0-5.0 sn: ışıklar söner, taht aşağı doğru çözülür.",
+        "sound": "Kısa kraliyet fanfarı + taş yerleşme (5 sn).",
+        "sound_file": "sfx_gift_royal_throne"
+      }
+    },
+    {
+      "id": "diamond_fall",
+      "name": "Elmas Şelale",
+      "name_en": "Diamond Fall",
+      "collection": "Lüks",
+      "rarity": "legendary",
+      "coin_price": 2000,
+      "duration_s": 5.0,
+      "file": "sigo_gift_diamond_fall.png",
+      "design": "Safir-mavi elmaslardan çağlayan şelale; kristal kaya kenarları, cyan su şeridi ve ışık kırılmaları.",
+      "animation": {
+        "intro": "0.0-0.5 sn: ilk elmaslar üstten düşer.",
+        "main": "0.5-3.4 sn: şelale akar, elmaslar ışık havuzuna sıçrar, kırılmalar parlar.",
+        "particles": "1.0-4.2 sn: cyan damlalar ve toz.",
+        "outro": "4.2-5.0 sn: akış durur, son elmaslar düşer, sahne kararır.",
+        "sound": "Kristal şelale + su damlaları (5 sn).",
+        "sound_file": "sfx_gift_diamond_fall"
+      }
+    },
+    {
+      "id": "sigo_jet",
+      "name": "SIGO Jet",
+      "name_en": "SIGO Jet",
+      "collection": "Teknoloji",
+      "rarity": "legendary",
+      "coin_price": 1450,
+      "duration_s": 4.5,
+      "file": "sigo_gift_sigo_jet.png",
+      "design": "Grafit-magenta krom gövdeli fütüristik jet; elektrik mavisi kokpit ve motor, mor-mavi ışık izleri.",
+      "animation": {
+        "intro": "0.0-0.4 sn: motor ışıması tutuşur, izler oluşur.",
+        "main": "0.4-2.6 sn: jet hafif yatışla merkezden geçer, afterburner parlar.",
+        "particles": "0.8-3.4 sn: iz boyunca kıvılcımlar.",
+        "outro": "3.4-4.5 sn: jet kadrajdan çıkar, izler dağılır.",
+        "sound": "Jet afterburner geçişi (4.5 sn).",
+        "sound_file": "sfx_gift_sigo_jet"
+      }
+    },
+    {
+      "id": "ocean_yacht",
+      "name": "Okyanus Yatı",
+      "name_en": "Ocean Yacht",
+      "collection": "Teknoloji",
+      "rarity": "premium",
+      "coin_price": 600,
+      "duration_s": 4.0,
+      "file": "sigo_gift_ocean_yacht.png",
+      "design": "Beyaz-grafit lüks süper yat; sıcak iç aydınlatma, gövdede magenta-cyan neon şeritler ve suda canlı yansıma.",
+      "animation": {
+        "intro": "0.0-0.6 sn: neon su parıltısı belirir.",
+        "main": "0.6-2.8 sn: yat sağdan merkeze süzülür, ışıklar nabız atar, yansıma dalgalanır.",
+        "particles": "1.0-3.6 sn: su üstünde parıltılar.",
+        "outro": "2.8-4.0 sn: yat sola süzülür, yansıma söner.",
+        "sound": "Su üstü motor + lounge pad (4 sn).",
+        "sound_file": "sfx_gift_ocean_yacht"
+      }
+    },
+    {
+      "id": "infinity_ring",
+      "name": "Sonsuzluk Yüzüğü",
+      "name_en": "Infinity Ring",
+      "collection": "Özel",
+      "rarity": "legendary",
+      "coin_price": 3500,
+      "duration_s": 5.5,
+      "file": "sigo_gift_infinity_ring.png",
+      "design": "Dev mavi pırlanta taşlı lüks yüzük; platin bant, küçük elmaslar ve sonsuzluk sembolü gravürü.",
+      "animation": {
+        "intro": "0.0-0.5 sn: bir parıltı noktasından yüzük oluşur.",
+        "main": "0.5-3.6 sn: yüzük 3/4 tur döner, elmas ışınları fışkırır, bantta sonsuzluk ışık izi dolaşır.",
+        "particles": "1.2-4.6 sn: yıldız parıltıları.",
+        "outro": "4.6-5.5 sn: yüzük eğilir, elmas parlamasına çökerek kaybolur.",
+        "sound": "Elmas parıltısı + orkestral vurgu (5.5 sn).",
+        "sound_file": "sfx_gift_infinity_ring"
+      }
+    },
+    {
+      "id": "imperial_car",
+      "name": "İmparatorluk Arabası",
+      "name_en": "Imperial Car",
+      "collection": "Özel",
+      "rarity": "legendary",
+      "coin_price": 5000,
+      "duration_s": 5.5,
+      "file": "sigo_gift_imperial_car.png",
+      "design": "Altın krom gövdeli fütüristik süper otomobil; magenta-mor vurgular, neon yer ışığı ve hız izleri.",
+      "animation": {
+        "intro": "0.0-0.5 sn: yer ışığı tutuşur, hız izleri belirir.",
+        "main": "0.5-3.4 sn: araba kayarak girer, 30° döner, altın gövdede ışık süpürmesi, jantlar döner.",
+        "particles": "1.0-4.6 sn: hız kıvılcımları.",
+        "outro": "4.6-5.5 sn: araba hızlanıp sağdan çıkar, iz yumuşakça söner.",
+        "sound": "Motor kükremesi + neon geçiş (5.5 sn).",
+        "sound_file": "sfx_gift_imperial_car"
+      }
+    }
+  ]
+}

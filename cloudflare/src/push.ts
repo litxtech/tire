@@ -1,0 +1,874 @@
+interface PushEnv {
+  SUPABASE_URL: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+  APNS_KEY_ID?: string;
+  APNS_TEAM_ID?: string;
+  APNS_KEY_P8?: string;
+  APNS_TOPIC?: string;
+  FCM_SERVICE_ACCOUNT_JSON?: string;
+  /** FCM v1 proje kimliği (Firebase/GCP proje kimliği, ör. sigo-5594b). */
+  FCM_PROJECT_ID?: string;
+  /**
+   * Ayrı bir FCM anahtarı yoksa mevcut Google Play hizmet hesabı kullanılabilir.
+   * Bu hesabın Firebase projesinde Cloud Messaging yetkisi olmalıdır.
+   */
+  GOOGLE_PLAY_SA_EMAIL?: string;
+  GOOGLE_PLAY_SA_PRIVATE_KEY?: string;
+  /** Tek çağrıda işlenecek kuyruk satırı sayısı (varsayılan 6). */
+  PUSH_BATCH_LIMIT?: string;
+}
+
+interface QueueRow {
+  id: string;
+  user_id: string;
+  dedupe_key: string;
+  payload: {
+    title?: string;
+    body?: string;
+    data?: Record<string, unknown>;
+  };
+  attempts: number;
+  created_at: string;
+}
+
+interface DeviceRow {
+  id: string;
+  token: string;
+  platform: "ios" | "android";
+  environment: "production" | "sandbox";
+}
+
+type SendResult =
+  | { ok: true }
+  | {
+      ok: false;
+      invalid: boolean;
+      configMissing: boolean;
+      // APNs, token'ın diğer ortama (sandbox/production) ait olduğunu söylüyor.
+      // İstemci __DEV__ bayrağına göre yanlış ortam bildirebilir.
+      wrongEnvironment?: boolean;
+      error: string;
+    };
+
+const MAX_ATTEMPTS = 5;
+
+function base64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function base64UrlText(text: string): string {
+  return base64Url(new TextEncoder().encode(text));
+}
+
+function pemBody(pem: string): Uint8Array {
+  const body = pem
+    .replace(/\\n/g, "")
+    .replace(/-----BEGIN [^-]+-----/g, "")
+    .replace(/-----END [^-]+-----/g, "")
+    .replace(/\s+/g, "");
+  const binary = atob(body);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+function serviceHeaders(key: string): Record<string, string> {
+  return {
+    apikey: key,
+    authorization: `Bearer ${key}`,
+    "content-type": "application/json",
+  };
+}
+
+async function supabaseRpc(env: PushEnv, fn: string): Promise<unknown> {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) throw new Error("service_role_not_configured");
+  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: serviceHeaders(key),
+    body: "{}",
+  });
+  if (!res.ok) {
+    throw new Error(`${fn}_failed:${res.status}:${(await res.text()).slice(0, 300)}`);
+  }
+  return res.json().catch(() => null);
+}
+
+export async function runWeeklyWealthJobs(env: PushEnv): Promise<unknown> {
+  const result = await supabaseRpc(env, "run_weekly_wealth_jobs");
+  console.log("weekly_wealth_jobs", JSON.stringify(result));
+  return result;
+}
+
+// ---------------------------------------------------------------------------
+// APNs (token auth, ES256)
+// ---------------------------------------------------------------------------
+
+let apnsAuth: { token: string; expiresAt: number } | null = null;
+
+async function apnsConfig(
+  env: PushEnv
+): Promise<{ keyId: string; teamId: string; keyP8: string; topic: string } | null> {
+  const keyId = env.APNS_KEY_ID?.trim();
+  const teamId = env.APNS_TEAM_ID?.trim();
+  const keyP8 = env.APNS_KEY_P8?.trim();
+  if (!keyId || !teamId || !keyP8) return null;
+  return { keyId, teamId, keyP8, topic: env.APNS_TOPIC?.trim() || "com.sigo.litxtech" };
+}
+
+async function apnsJwt(config: { keyId: string; teamId: string; keyP8: string }): Promise<string> {
+  if (apnsAuth && apnsAuth.expiresAt > Date.now() + 60_000) return apnsAuth.token;
+
+  const header = base64UrlText(JSON.stringify({ alg: "ES256", kid: config.keyId }));
+  const claims = base64UrlText(
+    JSON.stringify({ iss: config.teamId, iat: Math.floor(Date.now() / 1000) })
+  );
+  const signingInput = `${header}.${claims}`;
+
+  const key = await crypto.subtle.importKey(
+    "pkcs8",
+    pemBody(config.keyP8),
+    { name: "ECDSA", namedCurve: "P-256" },
+    false,
+    ["sign"]
+  );
+  const signature = await crypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" },
+    key,
+    new TextEncoder().encode(signingInput)
+  );
+
+  const token = `${signingInput}.${base64Url(new Uint8Array(signature))}`;
+  apnsAuth = { token, expiresAt: Date.now() + 50 * 60_000 };
+  return token;
+}
+
+async function sendApns(
+  env: PushEnv,
+  device: DeviceRow,
+  payload: QueueRow["payload"],
+  badge: number | null,
+  environmentOverride?: "production" | "sandbox"
+): Promise<SendResult> {
+  const config = await apnsConfig(env);
+  if (!config) {
+    return { ok: false, invalid: false, configMissing: true, error: "apns_not_configured" };
+  }
+
+  try {
+    const jwt = await apnsJwt(config);
+    const environment = environmentOverride ?? device.environment;
+    const host =
+      environment === "sandbox"
+        ? "https://api.sandbox.push.apple.com"
+        : "https://api.push.apple.com";
+
+    const data = payload.data ?? {};
+    const type = typeof data.type === "string" ? data.type : "";
+    const collapseKey = typeof data.collapse_key === "string" ? data.collapse_key : "";
+    const expiration =
+      type === "incoming_call"
+        ? Math.floor(Date.now() / 1000) + 45
+        : type === "missed_call"
+          ? Math.floor(Date.now() / 1000) + 86_400
+          : null;
+
+    const body: Record<string, unknown> = {
+      aps: {
+        alert: { title: payload.title ?? "Sigo", body: payload.body ?? "" },
+        sound: "default",
+        // Rozet gönderilmezse uygulama arka plandayken ikon sayısı hiç değişmez.
+        ...(badge !== null ? { badge } : {}),
+      },
+      ...data,
+    };
+
+    const headers: Record<string, string> = {
+      authorization: `bearer ${jwt}`,
+      "apns-topic": config.topic,
+      "apns-push-type": "alert",
+      "apns-priority": "10",
+      "content-type": "application/json",
+    };
+    if (collapseKey) headers["apns-collapse-id"] = collapseKey.slice(0, 64);
+    if (expiration !== null) headers["apns-expiration"] = String(expiration);
+
+    const res = await fetch(`${host}/3/device/${device.token}`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    });
+
+    if (res.status === 200) return { ok: true };
+
+    const text = (await res.text().catch(() => "")).slice(0, 300);
+    // BadDeviceToken çoğu zaman ortam uyuşmazlığıdır (sandbox token'ına
+    // production sunucusuna yazmak gibi) ya da gerçekten geçersiz tokendır.
+    // Çağıran taraf diğer ortamı dener; o da reddederse cihaz kapatılır.
+    const wrongEnvironment = /BadDeviceToken/.test(text);
+    const invalid =
+      res.status === 410 ||
+      /Unregistered|DeviceTokenNotForTopic/.test(text);
+    return {
+      ok: false,
+      invalid,
+      configMissing: false,
+      wrongEnvironment,
+      error: `apns_${res.status}:${text}`,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      invalid: false,
+      configMissing: false,
+      error: `apns_error:${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// FCM HTTP v1 (service account, RS256)
+// ---------------------------------------------------------------------------
+
+let fcmAuth: { token: string; expiresAt: number } | null = null;
+
+interface FcmServiceAccount {
+  project_id: string;
+  client_email: string;
+  private_key: string;
+  token_uri?: string;
+}
+
+function fcmConfig(env: PushEnv): FcmServiceAccount | null {
+  const raw = env.FCM_SERVICE_ACCOUNT_JSON?.trim();
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as Partial<FcmServiceAccount>;
+      if (parsed.project_id && parsed.client_email && parsed.private_key) {
+        return {
+          project_id: parsed.project_id,
+          client_email: parsed.client_email,
+          private_key: parsed.private_key,
+          token_uri: parsed.token_uri || "https://oauth2.googleapis.com/token",
+        };
+      }
+    } catch {
+      // Bozuk JSON aşağıdaki yedek kimliğe düşer.
+    }
+  }
+
+  // Ayrı FCM hizmet hesabı yoksa Play hizmet hesabıyla imzalanır. FCM v1
+  // yetkisi proje tarafında verilmişse anahtar olmadan da gönderim yapılır.
+  const email = env.GOOGLE_PLAY_SA_EMAIL?.trim();
+  const privateKey = env.GOOGLE_PLAY_SA_PRIVATE_KEY?.trim();
+  const projectId = env.FCM_PROJECT_ID?.trim();
+  if (!email || !privateKey || !projectId) return null;
+  return {
+    project_id: projectId,
+    client_email: email,
+    private_key: privateKey,
+    token_uri: "https://oauth2.googleapis.com/token",
+  };
+}
+
+async function fcmAccessToken(config: FcmServiceAccount): Promise<string> {
+  if (fcmAuth && fcmAuth.expiresAt > Date.now() + 60_000) return fcmAuth.token;
+
+  const tokenUri = config.token_uri ?? "https://oauth2.googleapis.com/token";
+  const now = Math.floor(Date.now() / 1000);
+  const header = base64UrlText(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claims = base64UrlText(
+    JSON.stringify({
+      iss: config.client_email,
+      scope: "https://www.googleapis.com/auth/firebase.messaging",
+      aud: tokenUri,
+      iat: now,
+      exp: now + 3600,
+    })
+  );
+  const signingInput = `${header}.${claims}`;
+
+  const key = await crypto.subtle.importKey(
+    "pkcs8",
+    pemBody(config.private_key),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const signature = await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    key,
+    new TextEncoder().encode(signingInput)
+  );
+  const assertion = `${signingInput}.${base64Url(new Uint8Array(signature))}`;
+
+  const res = await fetch(tokenUri, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion,
+    }).toString(),
+  });
+
+  if (!res.ok) {
+    throw new Error(`fcm_oauth_${res.status}:${(await res.text()).slice(0, 300)}`);
+  }
+  const data = (await res.json()) as { access_token?: string; expires_in?: number };
+  if (!data.access_token) throw new Error("fcm_oauth_missing_token");
+
+  fcmAuth = {
+    token: data.access_token,
+    expiresAt: Date.now() + Math.max(60, (data.expires_in ?? 3600) - 60) * 1000,
+  };
+  return data.access_token;
+}
+
+async function sendFcm(
+  env: PushEnv,
+  device: DeviceRow,
+  payload: QueueRow["payload"],
+  badge: number | null,
+  options?: { validateOnly?: boolean }
+): Promise<SendResult> {
+  const config = fcmConfig(env);
+  if (!config) {
+    return { ok: false, invalid: false, configMissing: true, error: "fcm_not_configured" };
+  }
+
+  try {
+    const accessToken = await fcmAccessToken(config);
+    const data: Record<string, string> = {};
+    for (const [key, value] of Object.entries(payload.data ?? {})) {
+      if (value !== null && value !== undefined) data[key] = String(value);
+    }
+
+    const type = data.type ?? "";
+    const collapseKey = data.collapse_key ?? "";
+    const ttl = type === "incoming_call" ? "45s" : type === "missed_call" ? "3600s" : undefined;
+
+    const res = await fetch(
+      `https://fcm.googleapis.com/v1/projects/${config.project_id}/messages:send`,
+      {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${accessToken}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          ...(options?.validateOnly ? { validate_only: true } : {}),
+          message: {
+            token: device.token,
+            notification: {
+              title: payload.title ?? "Sigo",
+              body: payload.body ?? "",
+            },
+            data,
+            android: {
+              priority: "high",
+              ...(collapseKey ? { collapse_key: collapseKey } : {}),
+              ...(ttl ? { ttl } : {}),
+              notification: {
+                // Kanall ve öncelik AndroidNotification altında olmalı; üst
+                // seviye notification alanına yazılırsa FCM bu alanları yok sayar
+                // ve 8+ sürümlerde tepeden bildirim (heads-up) çıkmaz.
+                channel_id: "default",
+                sound: "default",
+                default_vibrate_timings: true,
+                notification_priority: "PRIORITY_MAX",
+                ...(badge !== null && badge > 0 ? { notification_count: badge } : {}),
+              },
+            },
+          },
+        }),
+      }
+    );
+
+    if (res.ok) return { ok: true };
+
+    const text = (await res.text().catch(() => "")).slice(0, 300);
+    const invalid = res.status === 404 || /UNREGISTERED/.test(text);
+    // 401/403: anahtar geçersiz ya da hizmet hesabının projede FCM yetkisi
+    // yok. Yapılandırma eksikliği sayılır; kuyruk denemeyi tüketmeden bekler.
+    const configMissing = res.status === 401 || res.status === 403;
+    return { ok: false, invalid, configMissing, error: `fcm_${res.status}:${text}` };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    // Kimlik doğrulama (imza/izin) hataları yapılandırma sayılır.
+    const configMissing = message.startsWith("fcm_oauth_");
+    return { ok: false, invalid: false, configMissing, error: `fcm_error:${message}` };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Kuyruk boşaltma
+// ---------------------------------------------------------------------------
+
+interface QueueUpdate {
+  status: "queued" | "sending" | "sent" | "failed" | "skipped";
+  attempts?: number;
+  next_attempt_at?: string;
+  last_error?: string | null;
+  sent_at?: string;
+}
+
+async function patchQueue(
+  env: PushEnv,
+  id: string,
+  update: QueueUpdate,
+  expectedStatus?: string
+): Promise<boolean> {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY as string;
+  const filter = expectedStatus
+    ? `?id=eq.${id}&status=eq.${expectedStatus}`
+    : `?id=eq.${id}`;
+  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/push_queue${filter}`, {
+    method: "PATCH",
+    headers: { ...serviceHeaders(key), prefer: "return=representation" },
+    body: JSON.stringify(update),
+  });
+  if (!res.ok) {
+    console.error("push_queue_update_failed", res.status, (await res.text()).slice(0, 200));
+    return false;
+  }
+  const rows = (await res.json().catch(() => [])) as unknown[];
+  return rows.length > 0;
+}
+
+async function disableDevice(env: PushEnv, id: string): Promise<void> {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY as string;
+  await fetch(`${env.SUPABASE_URL}/rest/v1/push_devices?id=eq.${id}`, {
+    method: "PATCH",
+    headers: serviceHeaders(key),
+    body: JSON.stringify({ disabled: true }),
+  }).catch(() => undefined);
+}
+
+/** İstemcinin bildirdiği APNs ortamı yanlışsa doğrusunu kalıcı yazar. */
+async function updateDeviceEnvironment(
+  env: PushEnv,
+  id: string,
+  environment: "production" | "sandbox"
+): Promise<void> {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY as string;
+  await fetch(`${env.SUPABASE_URL}/rest/v1/push_devices?id=eq.${id}`, {
+    method: "PATCH",
+    headers: serviceHeaders(key),
+    body: JSON.stringify({ environment }),
+  }).catch(() => undefined);
+}
+
+async function loadDevices(env: PushEnv, userId: string): Promise<DeviceRow[]> {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY as string;
+  const res = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/push_devices?user_id=eq.${userId}&disabled=eq.false&select=id,token,platform,environment`,
+    { headers: serviceHeaders(key) }
+  );
+  if (!res.ok) throw new Error(`push_devices_${res.status}`);
+  return (await res.json()) as DeviceRow[];
+}
+
+/**
+ * Okunmamış toplam: bildirim merkezi + sohbet mesajları. APNs `badge` ve FCM
+ * `notification_count` için kullanılır. Mesajlar bildirim merkezine
+ * yazılmadığından yalnızca notifications tablosunu saymak mesaj rozetini
+ * kaçırıyordu; sayım unread_badge_total RPC'sinde tek yerde yapılır.
+ * Sayı alınamazsa rozet alanı gönderilmez, mevcut rozet korunur.
+ */
+async function loadUnreadBadge(env: PushEnv, userId: string): Promise<number | null> {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) return null;
+  try {
+    const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/unread_badge_total`, {
+      method: "POST",
+      headers: serviceHeaders(key),
+      body: JSON.stringify({ p_user_id: userId }),
+    });
+    if (!res.ok) return null;
+    const value: unknown = await res.json().catch(() => null);
+    const total = typeof value === "number" ? value : Number(value);
+    return Number.isFinite(total) ? total : null;
+  } catch {
+    return null;
+  }
+}
+
+async function loadDueQueue(
+  env: PushEnv,
+  options?: { dedupeKey?: string; limit?: number }
+): Promise<QueueRow[]> {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY as string;
+  const now = encodeURIComponent(new Date().toISOString());
+  const filter = options?.dedupeKey
+    ? `&dedupe_key=eq.${encodeURIComponent(options.dedupeKey)}`
+    : "";
+  // Cloudflare, tek bir Worker çağrısında sınırlı sayıda alt isteğe izin verir.
+  // Her satır en az 5 istek harcadığı için parti boyutu küçük tutulur; aksi
+  // halde "Too many subrequests" hatası kuyruğun tamamını durdurur.
+  const rawLimit = Number(env.PUSH_BATCH_LIMIT);
+  const limit =
+    Number.isFinite(rawLimit) && rawLimit >= 1
+      ? Math.min(Math.trunc(rawLimit), 12)
+      : 6;
+  const res = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/push_queue?status=eq.queued&next_attempt_at=lte.${now}` +
+      `${filter}&select=id,user_id,dedupe_key,payload,attempts,created_at&order=created_at.asc&limit=${limit}`,
+    { headers: serviceHeaders(key) }
+  );
+  if (!res.ok) throw new Error(`push_queue_${res.status}`);
+  return (await res.json()) as QueueRow[];
+}
+
+async function recoverStaleClaims(env: PushEnv): Promise<void> {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY as string;
+  const now = new Date().toISOString();
+  await fetch(
+    `${env.SUPABASE_URL}/rest/v1/push_queue?status=eq.sending&next_attempt_at=lte.${encodeURIComponent(now)}`,
+    {
+      method: "PATCH",
+      headers: serviceHeaders(key),
+      body: JSON.stringify({ status: "queued", last_error: "stale_claim_recovered" }),
+    }
+  ).catch(() => undefined);
+}
+
+// Sağlayıcı kesintisi boyunca biriken bildirimler saatler sonra toplu halde
+// gelirse bildirim spam'i gibi düşer. 20 dakikadan eski bekleyen satırları tek
+// istekte "skipped" işaretle ki yeni bildirimler kuyruğun arkasında beklemesin.
+async function expireStaleQueue(env: PushEnv): Promise<void> {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY as string;
+  const cutoff = encodeURIComponent(new Date(Date.now() - 20 * 60_000).toISOString());
+  await fetch(
+    `${env.SUPABASE_URL}/rest/v1/push_queue?status=eq.queued&created_at=lt.${cutoff}`,
+    {
+      method: "PATCH",
+      headers: serviceHeaders(key),
+      body: JSON.stringify({ status: "skipped", last_error: "expired" }),
+    }
+  ).catch(() => undefined);
+}
+
+export async function dispatchPushQueue(
+  env: PushEnv,
+  options?: { dedupeKey?: string }
+): Promise<{ processed: number; sent: number; failed: number; skipped: number }> {
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) {
+    return { processed: 0, sent: 0, failed: 0, skipped: 0 };
+  }
+
+  const stats = { processed: 0, sent: 0, failed: 0, skipped: 0 };
+  await recoverStaleClaims(env);
+  if (!options?.dedupeKey) await expireStaleQueue(env);
+  const rows = await loadDueQueue(env, options);
+
+  for (const row of rows) {
+    try {
+    const claimed = await patchQueue(
+      env,
+      row.id,
+      { status: "sending", next_attempt_at: new Date(Date.now() + 10 * 60_000).toISOString() },
+      "queued"
+    );
+    if (!claimed) continue;
+
+    const devices = await loadDevices(env, row.user_id).catch(() => []);
+    if (devices.length === 0) {
+      await patchQueue(env, row.id, {
+        status: "skipped",
+        last_error: "no_devices",
+      });
+      stats.skipped += 1;
+      continue;
+    }
+
+    const badge = await loadUnreadBadge(env, row.user_id);
+
+    let success = 0;
+    let configMissing = 0;
+    const errors: string[] = [];
+
+    for (const device of devices) {
+      let result =
+        device.platform === "ios"
+          ? await sendApns(env, device, row.payload, badge)
+          : await sendFcm(env, device, row.payload, badge);
+
+      // İstemci __DEV__ bayrağıyla ortamı yanlış bildirmiş olabilir. APNs
+      // BadDeviceToken döndüğünde diğer ortamı dene; başarılıysa cihazın
+      // ortamını düzelt ki sonraki gönderimler doğrudan doğru host'a gitsin.
+      if (
+        !result.ok &&
+        device.platform === "ios" &&
+        result.wrongEnvironment &&
+        !result.configMissing
+      ) {
+        const alternate = device.environment === "sandbox" ? "production" : "sandbox";
+        const retry = await sendApns(env, device, row.payload, badge, alternate);
+        if (retry.ok) {
+          await updateDeviceEnvironment(env, device.id, alternate);
+          result = retry;
+        } else if (retry.wrongEnvironment && !retry.configMissing) {
+          // Her iki ortam da BadDeviceToken verdi: token gerçekten geçersiz.
+          result = { ...retry, invalid: true };
+        } else {
+          result = retry;
+        }
+      }
+
+      if (result.ok) {
+        success += 1;
+      } else {
+        if (result.invalid) await disableDevice(env, device.id);
+        if (result.configMissing) configMissing += 1;
+        errors.push(`${device.platform}:${result.error}`);
+      }
+    }
+
+    if (success > 0 || (configMissing > 0 && errors.length === configMissing)) {
+      if (success > 0) {
+        await patchQueue(env, row.id, {
+          status: "sent",
+          sent_at: new Date().toISOString(),
+          attempts: row.attempts + 1,
+          last_error: errors.length > 0 ? errors.join(" | ").slice(0, 500) : null,
+        });
+        stats.sent += 1;
+      } else {
+        // Sağlayıcı anahtarları yok/geçersiz: denemeyi tüketmeden kuyrukta
+        // tut. Hata metni teşhis için saklanır (gizli değer içermez).
+        await patchQueue(env, row.id, {
+          status: "queued",
+          next_attempt_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+          last_error: errors.join(" | ").slice(0, 500) || "push_not_configured",
+        });
+      }
+    } else {
+      const attempts = row.attempts + 1;
+      const terminal = attempts >= MAX_ATTEMPTS;
+      const delayMinutes = Math.min(60, 2 ** attempts);
+      await patchQueue(env, row.id, {
+        status: terminal ? "failed" : "queued",
+        attempts,
+        next_attempt_at: new Date(Date.now() + delayMinutes * 60_000).toISOString(),
+        last_error: errors.join(" | ").slice(0, 500),
+      });
+      stats.failed += 1;
+    }
+
+    stats.processed += 1;
+    } catch (error) {
+      // Alt istek bütçesi dolduğunda (Free plan) kalan satırları bu turda
+      // göndermeye çalışma; satırı hemen kuyruğa geri bırak.
+      console.error(
+        "push_row_error",
+        row.id,
+        error instanceof Error ? error.message : error
+      );
+      await patchQueue(env, row.id, {
+        status: "queued",
+        next_attempt_at: new Date(Date.now() + 120_000).toISOString(),
+        last_error: "dispatch_error",
+      }).catch(() => undefined);
+      break;
+    }
+  }
+
+  return stats;
+}
+
+export async function runPushDiagnostics(env: PushEnv): Promise<unknown> {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) return { error: "service_role_missing" };
+  const headers = serviceHeaders(key);
+  const counts: Record<string, number | null> = {};
+  for (const status of ["queued", "sending", "sent", "failed", "skipped"]) {
+    try {
+      const res = await fetch(
+        `${env.SUPABASE_URL}/rest/v1/push_queue?status=eq.${status}&select=id&limit=1`,
+        { headers: { ...headers, prefer: "count=exact" } }
+      );
+      const range = res.headers.get("content-range") ?? "";
+      counts[status] = Number(range.split("/")[1]) || 0;
+    } catch {
+      counts[status] = null;
+    }
+  }
+  let recent: unknown[] = [];
+  try {
+    const res = await fetch(
+      `${env.SUPABASE_URL}/rest/v1/push_queue?status=in.(queued,failed)&order=created_at.desc&limit=8&select=status,attempts,last_error,created_at,next_attempt_at`,
+      { headers }
+    );
+    recent = (await res.json().catch(() => [])) as unknown[];
+  } catch {
+    recent = [];
+  }
+  let dueNow: number | null = null;
+  try {
+    const now = encodeURIComponent(new Date().toISOString());
+    const res = await fetch(
+      `${env.SUPABASE_URL}/rest/v1/push_queue?status=eq.queued&next_attempt_at=lte.${now}&select=id&limit=1`,
+      { headers: { ...headers, prefer: "count=exact" } }
+    );
+    const range = res.headers.get("content-range") ?? "";
+    dueNow = Number(range.split("/")[1]) || 0;
+  } catch {
+    dueNow = null;
+  }
+  let devices: { total: number; ios: number; android: number; iosEnvironments: Record<string, number> } = {
+    total: 0,
+    ios: 0,
+    android: 0,
+    iosEnvironments: {},
+  };
+  try {
+    const res = await fetch(
+      `${env.SUPABASE_URL}/rest/v1/push_devices?disabled=eq.false&limit=1000&select=platform,environment`,
+      { headers }
+    );
+    const rows = (await res.json().catch(() => [])) as { platform: string; environment: string | null }[];
+    devices = {
+      total: rows.length,
+      ios: rows.filter((r) => r.platform === "ios").length,
+      android: rows.filter((r) => r.platform === "android").length,
+      iosEnvironments: rows.reduce<Record<string, number>>((acc, r) => {
+        if (r.platform === "ios") {
+          const envName = r.environment ?? "unknown";
+          acc[envName] = (acc[envName] ?? 0) + 1;
+        }
+        return acc;
+      }, {}),
+    };
+  } catch {
+    devices = { total: -1, ios: -1, android: -1, iosEnvironments: {} };
+  }
+
+  // Rozet sayacı canlı DB'de gerçekten var mı ve bildirim toplamıyla tutarlı
+  // mı? Kullanıcı kimliği döndürülmez; yalnızca toplamlar raporlanır.
+  let badgeProbe: unknown = null;
+  try {
+    const res = await fetch(
+      `${env.SUPABASE_URL}/rest/v1/push_devices?disabled=eq.false&select=user_id&limit=1000`,
+      { headers }
+    );
+    const rows = (await res.json().catch(() => [])) as { user_id?: string }[];
+    const seen = new Set<string>();
+    const uids: string[] = [];
+    for (const row of rows) {
+      if (row.user_id && !seen.has(row.user_id)) {
+        seen.add(row.user_id);
+        uids.push(row.user_id);
+      }
+    }
+    const out: unknown[] = [];
+    for (const uid of uids.slice(0, 6)) {
+      const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/unread_badge_total`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ p_user_id: uid }),
+      });
+      const text = await r.text();
+      const total = Number(text);
+      const n = await fetch(
+        `${env.SUPABASE_URL}/rest/v1/notifications?user_id=eq.${uid}&read_at=is.null&select=id&limit=1`,
+        { headers: { ...headers, prefer: "count=exact" } }
+      );
+      const range = n.headers.get("content-range") ?? "";
+      out.push({
+        status: r.status,
+        total: Number.isFinite(total) ? total : null,
+        unreadNotifications: Number(range.split("/")[1]) || 0,
+      });
+    }
+    badgeProbe = out;
+  } catch (error) {
+    badgeProbe = { error: error instanceof Error ? error.message : String(error) };
+  }
+
+  const apnsConfigured = (await apnsConfig(env)) !== null;
+  let apnsProbe: SendResult | null = null;
+  if (apnsConfigured) {
+    apnsProbe = await sendApns(
+      env,
+      { id: "probe", token: "d".repeat(64), platform: "ios", environment: "production" },
+      { title: "probe", body: "probe" },
+      null
+    );
+  }
+  const fcmCfg = fcmConfig(env);
+  let fcmProbe: SendResult | null = null;
+  if (fcmCfg) {
+    fcmProbe = await sendFcm(
+      env,
+      { id: "probe", token: "diag-invalid-token", platform: "android", environment: "production" },
+      { title: "probe", body: "probe" },
+      null
+    );
+  }
+  // Gerçek bir Android token'a FCM dry-run: hata dönerse token/bildirim
+  // yapısı sorunludur; ok ise cihaza görünür bir bildirim gitmeden uçtan uca
+  // gönderim yolu doğrulanmış olur.
+  let fcmDeviceProbe: SendResult | null = null;
+  if (fcmCfg) {
+    try {
+      const res = await fetch(
+        `${env.SUPABASE_URL}/rest/v1/push_devices?disabled=eq.false&platform=eq.android&select=id,token,platform,environment&limit=1`,
+        { headers }
+      );
+      const rows = (await res.json().catch(() => [])) as DeviceRow[];
+      if (rows[0]) {
+        fcmDeviceProbe = await sendFcm(
+          env,
+          rows[0],
+          { title: "probe", body: "probe" },
+          null,
+          { validateOnly: true }
+        );
+      }
+    } catch {
+      fcmDeviceProbe = null;
+    }
+  }
+
+  return {
+    counts,
+    dueNow,
+    recent,
+    badge: badgeProbe,
+    devices,
+    apns: { configured: apnsConfigured, probe: apnsProbe },
+    fcm: {
+      configured: fcmCfg !== null,
+      projectId: fcmCfg?.project_id ?? null,
+      email: fcmCfg?.client_email ?? null,
+      probe: fcmProbe,
+      deviceProbe: fcmDeviceProbe,
+    },
+  };
+}
+
+export async function runScheduledPushJobs(env: PushEnv): Promise<{
+  jobs: unknown;
+  dispatch: unknown;
+}> {
+  let jobs: unknown = null;
+  try {
+    jobs = await runWeeklyWealthJobs(env);
+  } catch (error) {
+    console.error("weekly_wealth_jobs_error", error instanceof Error ? error.message : error);
+    jobs = { error: "jobs_failed" };
+  }
+
+  let dispatch: unknown = null;
+  try {
+    dispatch = await dispatchPushQueue(env);
+    console.log("push_dispatch", JSON.stringify(dispatch));
+  } catch (error) {
+    console.error("push_dispatch_error", error instanceof Error ? error.message : error);
+    dispatch = { error: "dispatch_failed" };
+  }
+
+  return { jobs, dispatch };
+}

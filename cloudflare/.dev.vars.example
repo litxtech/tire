@@ -10,6 +10,26 @@ AI_MODEL=deepseek-chat
 AI_API_KEY=degistir-beni
 AI_ENCRYPTION_KEY=degistir-beni-en-az-24-karakter
 
+# Yedek çeviri sağlayıcısı (isteğe bağlı, OpenAI uyumlu). Ana sağlayıcı
+# 429/5xx/401 dönerse Worker önce buraya, sonra Workers AI'a düşer.
+# Üretimde: wrangler secret put AI_BACKUP_API_KEY
+# AI_BACKUP_BASE_URL=
+# AI_BACKUP_MODEL=
+# AI_BACKUP_API_KEY=
+# Ana sağlayıcı yavaşlarsa yedeğin erken başlatılma süresi (ms, varsayılan 2000)
+# AI_HEDGE_MS=2000
+
 # Sunucu tarafı ters geocoding (sohbet/profil konum etiketi).
 # İstemciye ASLA konmaz; üretimde: wrangler secret put MAPBOX_SECRET_TOKEN
 MAPBOX_SECRET_TOKEN=degistir-beni
+
+# Push gönderimi. Üretimde her biri: wrangler secret put <AD>
+# APNs anahtarı: Apple Developer > Keys > Apple Push Notifications service key (.p8)
+APNS_KEY_ID=
+APNS_TEAM_ID=
+APNS_KEY_P8=
+APNS_TOPIC=com.sigo.litxtech
+# Firebase > Proje ayarları > Hizmet hesapları > Yeni özel anahtar (tek satır JSON)
+FCM_SERVICE_ACCOUNT_JSON=
+# Kuyruk, cihaz ve bildirim tablolarını okumak/yazmak için
+SUPABASE_SERVICE_ROLE_KEY=

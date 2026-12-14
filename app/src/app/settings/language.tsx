@@ -11,11 +11,12 @@ import { Screen } from '@/components/ui/Screen';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { updateLanguage } from '@/features/profile/api';
-import { LANGUAGES, type AppLanguage } from '@/i18n';
+import { LANGUAGES, languageMeta, type AppLanguage } from '@/i18n';
 import { useI18n } from '@/i18n';
 
 export default function LanguageSettingsScreen() {
-  const { t, language, setLanguage, translateFor } = useI18n();
+  const { t, language, languageMode, deviceLanguage, setLanguage, followDeviceLanguage, translateFor } =
+    useI18n();
   const { user } = useAuth();
   const [pending, setPending] = useState<AppLanguage>(language);
   const [query, setQuery] = useState('');
@@ -24,15 +25,21 @@ export default function LanguageSettingsScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const results = useMemo(() => {
+    // Geçerli dil listenin başında karşılar; diğerleri sabit sırada kalır.
+    const ordered = [...LANGUAGES].sort((a, b) => {
+      if (a.code === language) return -1;
+      if (b.code === language) return 1;
+      return 0;
+    });
     const q = query.trim().toLowerCase();
-    if (!q) return LANGUAGES;
-    return LANGUAGES.filter(
+    if (!q) return ordered;
+    return ordered.filter(
       (item) =>
         item.nativeName.toLowerCase().includes(q) ||
         item.englishName.toLowerCase().includes(q) ||
         item.code.toLowerCase() === q
     );
-  }, [query]);
+  }, [language, query]);
 
   async function apply(next: AppLanguage) {
     setSaving(true);
@@ -50,6 +57,28 @@ export default function LanguageSettingsScreen() {
         }
       }
       setNotice(translateFor(next, 'localization.languageSaved'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function applyAuto() {
+    if (languageMode === 'auto') return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await followDeviceLanguage();
+      setPending(deviceLanguage);
+      if (user) {
+        try {
+          await updateLanguage(user.id, deviceLanguage);
+        } catch {
+          setError(translateFor(deviceLanguage, 'localization.accountSyncError'));
+          return;
+        }
+      }
+      setNotice(translateFor(deviceLanguage, 'localization.languageSaved'));
     } finally {
       setSaving(false);
     }
@@ -73,6 +102,53 @@ export default function LanguageSettingsScreen() {
         </View>
       ) : null}
 
+      <Card style={{ marginBottom: spacing.md, paddingVertical: 0, paddingHorizontal: spacing.md }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: languageMode === 'auto' }}
+          disabled={saving || languageMode === 'auto'}
+          onPress={() => void applyAuto()}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: spacing.md,
+            paddingVertical: spacing.md,
+          }}
+        >
+          <Ionicons name="phone-portrait-outline" size={22} color={colors.accent} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <AppText variant="body" style={{ fontWeight: languageMode === 'auto' ? '600' : '400' }}>
+                {t('localization.languageAuto')}
+              </AppText>
+              {languageMode === 'auto' ? (
+                <View
+                  style={{
+                    backgroundColor: colors.accentSoft,
+                    borderRadius: radius.full,
+                    paddingHorizontal: spacing.sm,
+                    paddingVertical: 1,
+                  }}
+                >
+                  <AppText variant="small" color={colors.accent}>
+                    {t('localization.current')}
+                  </AppText>
+                </View>
+              ) : null}
+            </View>
+            <AppText variant="small" color={colors.muted}>
+              {t('localization.languageAutoBody')}
+            </AppText>
+            <AppText variant="small" color={colors.textSecondary}>
+              {languageMeta(deviceLanguage).nativeName}
+            </AppText>
+          </View>
+          {languageMode === 'auto' ? (
+            <Ionicons name="checkmark-circle" size={22} color={colors.accent} />
+          ) : null}
+        </Pressable>
+      </Card>
+
       <Input
         placeholder={t('localization.searchPlaceholder')}
         value={query}
@@ -91,7 +167,8 @@ export default function LanguageSettingsScreen() {
                 key={item.code}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
-                onPress={() => setPending(item.code)}
+                disabled={saving || current}
+                onPress={() => void apply(item.code)}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -154,18 +231,11 @@ export default function LanguageSettingsScreen() {
       </View>
 
       <Button
-        label={t('localization.saveLanguage')}
-        onPress={() => void apply(pending)}
-        loading={saving}
-        disabled={saving || pending === language}
-        style={{ marginTop: spacing.xl }}
-      />
-      <Button
         label={t('localization.reset')}
         variant="secondary"
         onPress={() => void apply('en')}
         disabled={saving}
-        style={{ marginTop: spacing.sm }}
+        style={{ marginTop: spacing.xl }}
       />
       <View style={{ height: spacing.xxl }} />
     </Screen>

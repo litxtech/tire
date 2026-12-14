@@ -2,6 +2,7 @@ import { env } from '@/config/env';
 import { mediaApiFetch } from '@/services/apiClient';
 import { toDataError } from '@/services/dataErrors';
 import { supabase } from '@/services/supabase';
+import { fetchIdentityBadges } from '@/features/profile/identityBadges';
 import type { GeoPoint, LocationMetadata, MyLocation, NearbyUser } from './types';
 import type { DiscoverUser } from '@/features/discover/types';
 
@@ -17,6 +18,7 @@ interface NearbyRow {
   created_at: string;
   is_online: boolean;
   last_seen_at: string | null;
+  is_vip: boolean;
   distance_km: number;
   approximate_latitude: number;
   approximate_longitude: number;
@@ -106,20 +108,26 @@ export async function fetchNearbyUsers(radiusKm = 50, limit = 50): Promise<Nearb
     p_limit: limit,
   });
   if (error) throw toDataError(error, 'errors.loadFailed');
-  return ((data ?? []) as NearbyRow[]).map(
+  const users = ((data ?? []) as NearbyRow[]).map(
     (row): NearbyUser => {
       const base: DiscoverUser = {
         id: row.id,
+        publicId: '',
         username: row.username,
         firstName: row.first_name,
         lastName: row.last_name,
         bio: row.bio,
         avatarUrl: row.avatar_url,
         countryCode: row.country_code,
+        gender: null,
+        identityVerified: false,
+        identityGender: null,
         pricePerMinute: row.price_per_minute,
         createdAt: row.created_at,
         isOnline: Boolean(row.is_online),
         lastSeenAt: row.last_seen_at,
+        inCall: false,
+        isVip: Boolean(row.is_vip),
       };
       return {
         ...base,
@@ -131,6 +139,15 @@ export async function fetchNearbyUsers(radiusKm = 50, limit = 50): Promise<Nearb
       };
     }
   );
+  if (users.length > 0) {
+    const badges = await fetchIdentityBadges(users.map((user) => user.id));
+    for (const user of users) {
+      const badge = badges.get(user.id);
+      user.identityVerified = badge?.verified ?? false;
+      user.identityGender = badge?.gender ?? null;
+    }
+  }
+  return users;
 }
 
 /** Sunucu tarafı ters geocoding; Worker yapılandırılmadıysa null döner. */

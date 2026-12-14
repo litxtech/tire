@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Switch, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { ActivityIndicator, Pressable, Switch, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
 import { BackHeader } from '@/components/ui/BackHeader';
@@ -11,20 +11,17 @@ import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
+import { TextButton } from '@/components/ui/TextButton';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
-import { isUsernameAvailable } from '@/features/auth/api';
-import { isValidUsername, normalizeUsername } from '@/features/auth/validation';
+import { isUsernameAvailable, signInWithEmail, updatePassword } from '@/features/auth/api';
+import { AuthError } from '@/features/auth/errors';
+import { isStrongPassword, isValidUsername, normalizeUsername } from '@/features/auth/validation';
 import { CountryPicker } from '@/features/countries/CountryPicker';
 import { countryName, flagEmoji, getCountry } from '@/features/countries/helpers';
+import { GenderSelector } from '@/features/profile/components/GenderSelector';
 import { savePreferredCountryCode } from '@/features/localization/countryPreference';
 import { uploadMedia } from '@/features/media/upload';
-import { clearMyLocation, fetchMyLocation, setMyLocation } from '@/features/maps/api';
-import {
-  LocationPickerModal,
-  type LocationPickerResult,
-} from '@/features/maps/components/LocationPickerModal';
-import type { MyLocation } from '@/features/maps/types';
 import { PriceStepper } from '@/features/discover/components/PriceStepper';
 import {
   DEFAULT_PRICE_PER_MINUTE,
@@ -32,6 +29,8 @@ import {
   MIN_PRICE_PER_MINUTE,
 } from '@/features/discover/constants';
 import { AvatarPickError, pickAvatar } from '@/features/profile/avatar';
+import { fetchKycVerification } from '@/features/earnings/api';
+import type { KycStatus } from '@/features/earnings/types';
 import {
   deleteAvatarObject,
   fetchMyProfile,
@@ -39,12 +38,15 @@ import {
   updateMyProfile,
   updatePrivacy,
 } from '@/features/profile/api';
-import type { AccountStatus, AgeVerificationStatus, MyProfile } from '@/features/profile/types';
+import type { AccountStatus, AgeVerificationStatus, Gender, MyProfile } from '@/features/profile/types';
 import { formatDate, profileCompletion } from '@/features/profile/utils';
+import { markProfileDirty } from '@/features/profile/refreshFlag';
 import { ApiError } from '@/services/errors';
 import { DataError } from '@/services/dataErrors';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
+
+type IconName = ComponentProps<typeof Ionicons>['name'];
 
 const STATUS_TONE: Record<AccountStatus, 'success' | 'warning' | 'danger'> = {
   active: 'success',
@@ -60,12 +62,105 @@ const VERIFICATION_TONE: Record<AgeVerificationStatus, 'neutral' | 'accent' | 's
   restricted: 'danger',
 };
 
+const KYC_TONE: Record<KycStatus, 'neutral' | 'accent' | 'success' | 'warning' | 'danger'> = {
+  required: 'neutral',
+  pending: 'warning',
+  verified: 'success',
+  rejected: 'danger',
+  resubmission_required: 'warning',
+};
+
+const KYC_LABEL: Record<KycStatus, TranslationKey> = {
+  required: 'earnings.kyc.status.required',
+  pending: 'earnings.kyc.status.pending',
+  verified: 'earnings.kyc.status.verified',
+  rejected: 'earnings.kyc.status.rejected',
+  resubmission_required: 'earnings.kyc.status.resubmission',
+};
+
+function SectionCard({ icon, title, children }: { icon: IconName; title: string; children: ReactNode }) {
+  return (
+    <Card
+      style={{
+        marginTop: spacing.lg,
+        gap: spacing.md,
+        borderWidth: 1,
+        borderColor: colors.border,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        <View
+          style={{
+            width: 30,
+            height: 30,
+            borderRadius: radius.sm,
+            backgroundColor: colors.accentSoft,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Ionicons name={icon} size={16} color={colors.accent} />
+        </View>
+        <AppText variant="heading" style={{ fontSize: 16, flex: 1 }} numberOfLines={1}>
+          {title}
+        </AppText>
+      </View>
+      {children}
+    </Card>
+  );
+}
+
+function ToggleRow({
+  title,
+  hint,
+  value,
+  onChange,
+  disabled,
+}: {
+  title: string;
+  hint: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <AppText variant="body">{title}</AppText>
+        <AppText variant="caption" color={colors.muted}>
+          {hint}
+        </AppText>
+      </View>
+      <Switch
+        value={value}
+        onValueChange={onChange}
+        disabled={disabled}
+        trackColor={{ false: colors.surfaceStrong, true: colors.accent }}
+        thumbColor={colors.background}
+        ios_backgroundColor={colors.surfaceStrong}
+      />
+    </View>
+  );
+}
+
+function InfoRow({ label, right }: { label: string; right: ReactNode }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
+      <AppText variant="caption" color={colors.textSecondary}>
+        {label}
+      </AppText>
+      {right}
+    </View>
+  );
+}
+
 export default function EditProfileScreen() {
   const { t, language, locale } = useI18n();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
 
   const [profile, setProfile] = useState<MyProfile | null>(null);
+  const [kycStatus, setKycStatus] = useState<KycStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<TranslationKey | null>(null);
 
@@ -74,18 +169,24 @@ export default function EditProfileScreen() {
   const [lastName, setLastName] = useState('');
   const [bio, setBio] = useState('');
   const [countryCode, setCountryCode] = useState<string | null>(null);
+  const [gender, setGender] = useState<Gender | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [price, setPrice] = useState(DEFAULT_PRICE_PER_MINUTE);
   const [discoverable, setDiscoverable] = useState(true);
   const [showLastSeen, setShowLastSeen] = useState(true);
-  const [location, setLocation] = useState<MyLocation>({
-    point: null,
-    label: null,
-    share: false,
-    updatedAt: null,
-  });
-  const [locationPickerOpen, setLocationPickerOpen] = useState(false);
-  const [locationBusy, setLocationBusy] = useState(false);
+
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordErrors, setPasswordErrors] = useState<{
+    current?: TranslationKey;
+    next?: TranslationKey;
+    confirm?: TranslationKey;
+  }>({});
+  const [passwordError, setPasswordError] = useState<TranslationKey | null>(null);
+  const [passwordNotice, setPasswordNotice] = useState<TranslationKey | null>(null);
+  const [passwordSaving, setPasswordSaving] = useState(false);
 
   const [availability, setAvailability] = useState<'idle' | 'checking' | 'available' | 'taken'>('idle');
   const [fieldError, setFieldError] = useState<TranslationKey | null>(null);
@@ -94,26 +195,21 @@ export default function EditProfileScreen() {
   const [saving, setSaving] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (userId: string) => {
     setLoading(true);
     setLoadError(null);
     try {
-      const data = await fetchMyProfile();
+      const data = await fetchMyProfile(userId);
       setProfile(data);
       setUsername(data.username);
       setFirstName(data.firstName ?? '');
       setLastName(data.lastName ?? '');
       setBio(data.bio ?? '');
       setCountryCode(data.countryCode);
+      setGender(data.gender);
       setPrice(data.pricePerMinute);
       setDiscoverable(data.discoverable);
       setShowLastSeen(data.showLastSeen);
-
-      try {
-        setLocation(await fetchMyLocation());
-      } catch {
-        setLocation({ point: null, label: null, share: false, updatedAt: null });
-      }
     } catch (err) {
       setLoadError(err instanceof DataError ? err.messageKey : 'errors.loadFailed');
     } finally {
@@ -121,31 +217,51 @@ export default function EditProfileScreen() {
     }
   }, []);
 
+  const userId = user?.id ?? null;
+
   useEffect(() => {
-    if (!authLoading && !user) {
+    if (authLoading) return;
+    if (!userId) {
       router.replace('/login');
       return;
     }
-    if (user) load();
-  }, [authLoading, user, load, router]);
+    const timer = setTimeout(() => void load(userId), 0);
+    return () => clearTimeout(timer);
+  }, [authLoading, userId, load, router]);
+
+  // Kimlik doğrulama ekranından dönünce rozet durumu tazelenir.
+  useFocusEffect(
+    useCallback(() => {
+      if (!userId) return;
+      let active = true;
+      fetchKycVerification()
+        .then((row) => {
+          if (active) setKycStatus(row?.status ?? null);
+        })
+        .catch(() => {});
+      return () => {
+        active = false;
+      };
+    }, [userId])
+  );
 
   useEffect(() => {
     const normalized = normalizeUsername(username);
-    if (!profile || normalized === profile.username) {
-      setAvailability('idle');
-      return;
-    }
-    if (!isValidUsername(normalized)) {
-      setAvailability('idle');
-      return;
-    }
-    setAvailability('checking');
+    const skipCheck = !profile || normalized === profile.username || !isValidUsername(normalized);
     let active = true;
-    const timer = setTimeout(() => {
-      isUsernameAvailable(normalized)
-        .then((ok) => active && setAvailability(ok ? 'available' : 'taken'))
-        .catch(() => active && setAvailability('idle'));
-    }, 450);
+    const timer = setTimeout(
+      () => {
+        if (skipCheck) {
+          setAvailability('idle');
+          return;
+        }
+        setAvailability('checking');
+        isUsernameAvailable(normalized)
+          .then((ok) => active && setAvailability(ok ? 'available' : 'taken'))
+          .catch(() => active && setAvailability('idle'));
+      },
+      skipCheck ? 0 : 450
+    );
     return () => {
       active = false;
       clearTimeout(timer);
@@ -186,6 +302,7 @@ export default function EditProfileScreen() {
         lastName,
         bio,
         countryCode,
+        gender,
         pricePerMinute: price,
         discoverable,
       });
@@ -197,10 +314,12 @@ export default function EditProfileScreen() {
         lastName: lastName.trim() || null,
         bio: bio.trim() || null,
         countryCode: countryCode.toUpperCase(),
+        gender,
         pricePerMinute: price,
         discoverable,
         showLastSeen,
       });
+      markProfileDirty();
       setNotice('profile.edit.saved');
     } catch (err) {
       const next = err instanceof DataError ? err.messageKey : 'errors.saveFailed';
@@ -208,6 +327,55 @@ export default function EditProfileScreen() {
       else setError(next);
     } finally {
       setSaving(false);
+    }
+  }
+
+  function resetPasswordForm() {
+    setPasswordOpen(false);
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setPasswordErrors({});
+    setPasswordError(null);
+  }
+
+  async function handleChangePassword() {
+    setPasswordError(null);
+    setPasswordNotice(null);
+    if (!user?.email) {
+      setPasswordError('errors.sessionRequired');
+      return;
+    }
+
+    const nextErrors: typeof passwordErrors = {};
+    if (!currentPassword) nextErrors.current = 'validation.required';
+    if (!isStrongPassword(newPassword)) nextErrors.next = 'validation.password';
+    if (newPassword !== confirmPassword) nextErrors.confirm = 'validation.passwordMismatch';
+    if (Object.keys(nextErrors).length > 0) {
+      setPasswordErrors(nextErrors);
+      return;
+    }
+
+    setPasswordErrors({});
+    setPasswordSaving(true);
+    try {
+      // Supabase "güvenli şifre değişimi" istese bile oturum tazelenir; mevcut
+      // şifre doğrulanmadan yeni şifre atanmaz.
+      await signInWithEmail(user.email, currentPassword);
+      await updatePassword(newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordOpen(false);
+      setPasswordNotice('profile.edit.passwordUpdated');
+    } catch (err) {
+      if (err instanceof AuthError && err.messageKey === 'errors.invalidCredentials') {
+        setPasswordErrors({ current: 'profile.edit.wrongPassword' });
+      } else {
+        setPasswordError(err instanceof AuthError ? err.messageKey : 'errors.unknown');
+      }
+    } finally {
+      setPasswordSaving(false);
     }
   }
 
@@ -225,6 +393,7 @@ export default function EditProfileScreen() {
         deleteAvatarObject(profile.avatarKey).catch(() => undefined);
       }
       setProfile({ ...profile, avatarUrl: uploaded.url, avatarKey: uploaded.key });
+      markProfileDirty();
       setNotice('profile.avatar.uploaded');
     } catch (err) {
       if (err instanceof AvatarPickError) {
@@ -256,6 +425,7 @@ export default function EditProfileScreen() {
       await updateAvatar(user.id, null, null);
       deleteAvatarObject(profile.avatarKey).catch(() => undefined);
       setProfile({ ...profile, avatarUrl: null, avatarKey: null });
+      markProfileDirty();
       setNotice('profile.avatar.removed');
     } catch (err) {
       setError(err instanceof DataError ? err.messageKey : 'errors.uploadFailed');
@@ -264,71 +434,26 @@ export default function EditProfileScreen() {
     }
   }
 
-  async function handlePickLocation(result: LocationPickerResult) {
-    setError(null);
-    setNotice(null);
-    setLocationBusy(true);
-    try {
-      await setMyLocation(result.point, result.label, result.share);
-      setLocation({
-        point: result.point,
-        label: result.label,
-        share: result.share,
-        updatedAt: new Date().toISOString(),
-      });
-      setNotice('profile.location.saved');
-    } finally {
-      setLocationBusy(false);
-    }
-  }
-
-  async function handleLocationShare(next: boolean) {
-    if (!location.point || locationBusy) return;
-    const previous = location;
-    setError(null);
-    setNotice(null);
-    setLocation({ ...location, share: next });
-    setLocationBusy(true);
-    try {
-      await setMyLocation(location.point, location.label, next);
-      setNotice('profile.location.saved');
-    } catch (err) {
-      setLocation(previous);
-      setError(err instanceof DataError ? err.messageKey : 'errors.saveFailed');
-    } finally {
-      setLocationBusy(false);
-    }
-  }
-
-  async function removeLocation() {
-    setError(null);
-    setNotice(null);
-    setLocationBusy(true);
-    try {
-      await clearMyLocation();
-      setLocation({ point: null, label: null, share: false, updatedAt: null });
-      setNotice('profile.location.removed');
-    } catch (err) {
-      setError(err instanceof DataError ? err.messageKey : 'errors.saveFailed');
-    } finally {
-      setLocationBusy(false);
-    }
-  }
-
-  function confirmRemoveLocation() {
-    Alert.alert(t('maps.removeTitle'), t('maps.removeHint'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('maps.remove'), style: 'destructive', onPress: () => void removeLocation() },
-    ]);
-  }
-
   if (authLoading || loading) {
     return (
-      <Screen centered>
-        <ActivityIndicator color={colors.accent} />
-        <AppText variant="caption" color={colors.muted}>
-          {t('common.loading')}
-        </AppText>
+      <Screen scroll>
+        <BackHeader title={t('profile.edit.title')} />
+        <Card style={{ alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl }}>
+          <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: colors.surfaceStrong }} />
+          <View style={{ width: 130, height: 12, borderRadius: 6, backgroundColor: colors.surfaceStrong }} />
+          <View style={{ width: 90, height: 8, borderRadius: 4, backgroundColor: colors.surfaceStrong }} />
+        </Card>
+        {[0, 1].map((slot) => (
+          <Card key={slot} style={{ marginTop: spacing.lg, gap: spacing.md }}>
+            <View style={{ width: 110, height: 12, borderRadius: 6, backgroundColor: colors.surfaceStrong }} />
+            {[0, 1, 2].map((row) => (
+              <View key={row} style={{ gap: spacing.xs }}>
+                <View style={{ width: 70, height: 9, borderRadius: 5, backgroundColor: colors.surfaceStrong }} />
+                <View style={{ height: 46, borderRadius: radius.md, backgroundColor: colors.surfaceStrong }} />
+              </View>
+            ))}
+          </Card>
+        ))}
       </Screen>
     );
   }
@@ -338,7 +463,14 @@ export default function EditProfileScreen() {
       <Screen>
         <BackHeader title={t('profile.edit.title')} />
         <Notice tone="error" message={t(loadError ?? 'errors.loadFailed')} />
-        <Button label={t('common.retry')} onPress={load} variant="secondary" style={{ marginTop: spacing.lg }} />
+        <Button
+          label={t('common.retry')}
+          variant="secondary"
+          onPress={() => {
+            if (user) void load(user.id);
+          }}
+          style={{ marginTop: spacing.lg }}
+        />
       </Screen>
     );
   }
@@ -352,50 +484,85 @@ export default function EditProfileScreen() {
     avatarUrl: profile.avatarUrl,
     countryCode,
   });
+  const displayNameValue =
+    [firstName, lastName].map((part) => part.trim()).filter(Boolean).join(' ') || profile.username;
+  // Google ile giriş yapan hesaplarda şifre bulunmaz; değişim formu gizlenir.
+  const canChangePassword = Boolean(
+    user?.identities?.some((identity) => identity.provider === 'email') ||
+    user?.app_metadata?.provider === 'email'
+  );
 
   return (
     <Screen scroll>
-      <BackHeader title={t('profile.edit.title')} />
+      <BackHeader
+        title={t('profile.edit.title')}
+        right={
+          <TextButton
+            label={saving ? t('common.saving') : t('common.save')}
+            onPress={() => void handleSave()}
+            disabled={saving || avatarBusy}
+          />
+        }
+      />
 
       {notice ? <Notice tone="success" message={t(notice)} /> : null}
       {error ? <Notice tone="error" message={t(error)} /> : null}
 
-      <View style={{ alignItems: 'center', gap: spacing.md, marginTop: spacing.sm }}>
-        <Avatar uri={profile.avatarUrl} name={profile.firstName ?? profile.username} size={96} />
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <Button
-            label={t('profile.avatar.change')}
-            onPress={handleChangeAvatar}
-            loading={avatarBusy}
-            variant="secondary"
-            style={{ height: 40, paddingHorizontal: spacing.lg }}
+      <Card style={{ alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('profile.avatar.change')}
+          disabled={avatarBusy}
+          onPress={handleChangeAvatar}
+        >
+          <Avatar
+            uri={profile.avatarUrl}
+            name={profile.firstName ?? profile.username}
+            size={104}
+            userId={profile.id}
           />
-          {profile.avatarUrl ? (
-            <Button
-              label={t('profile.avatar.remove')}
-              onPress={handleRemoveAvatar}
-              disabled={avatarBusy}
-              variant="danger"
-              style={{ height: 40, paddingHorizontal: spacing.lg }}
-            />
-          ) : null}
-        </View>
-        <AppText variant="caption" color={colors.muted} style={{ textAlign: 'center' }}>
-          {t('profile.avatar.hint')}
-        </AppText>
-      </View>
-
-      <Card style={{ marginTop: spacing.xl, gap: spacing.md }}>
-        <View style={{ gap: spacing.xs }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <AppText variant="caption" color={colors.textSecondary}>
-              {t('profile.edit.completion')}
-            </AppText>
-            <AppText variant="caption" color={colors.textSecondary}>
-              {completion}%
-            </AppText>
+          <View
+            style={{
+              position: 'absolute',
+              right: 0,
+              bottom: 0,
+              width: 32,
+              height: 32,
+              borderRadius: 16,
+              borderWidth: 3,
+              borderColor: colors.surface,
+              backgroundColor: colors.accent,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {avatarBusy ? (
+              <ActivityIndicator size="small" color={colors.onPrimary} />
+            ) : (
+              <Ionicons name="camera" size={15} color={colors.onPrimary} />
+            )}
           </View>
-          <View style={{ height: 6, borderRadius: radius.full, backgroundColor: colors.surfaceStrong }}>
+        </Pressable>
+
+        <View style={{ alignItems: 'center', gap: 2 }}>
+          <AppText variant="heading" numberOfLines={1}>
+            {displayNameValue}
+          </AppText>
+          <AppText variant="caption" color={colors.textSecondary}>
+            @{username}
+          </AppText>
+        </View>
+
+        <View style={{ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <View
+            style={{
+              flex: 1,
+              height: 6,
+              borderRadius: radius.full,
+              backgroundColor: colors.surfaceStrong,
+              overflow: 'hidden',
+            }}
+          >
             <View
               style={{
                 width: `${completion}%`,
@@ -405,8 +572,35 @@ export default function EditProfileScreen() {
               }}
             />
           </View>
+          <AppText variant="small" color={colors.textSecondary}>
+            {t('profile.edit.completion')} · {completion}%
+          </AppText>
         </View>
 
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <Button
+            label={t('profile.avatar.change')}
+            onPress={handleChangeAvatar}
+            loading={avatarBusy}
+            variant="secondary"
+            style={{ height: 38, paddingHorizontal: spacing.lg }}
+          />
+          {profile.avatarUrl ? (
+            <Button
+              label={t('profile.avatar.remove')}
+              onPress={handleRemoveAvatar}
+              disabled={avatarBusy}
+              variant="danger"
+              style={{ height: 38, paddingHorizontal: spacing.lg }}
+            />
+          ) : null}
+        </View>
+        <AppText variant="small" color={colors.muted} style={{ textAlign: 'center' }}>
+          {t('profile.avatar.hint')}
+        </AppText>
+      </Card>
+
+      <SectionCard icon="person-outline" title={t('profile.edit.sectionBasics')}>
         <Input
           label={t('profile.edit.username')}
           value={username}
@@ -435,20 +629,27 @@ export default function EditProfileScreen() {
           </AppText>
         ) : null}
 
-        <Input
-          label={t('profile.edit.firstName')}
-          value={firstName}
-          onChangeText={setFirstName}
-          autoCapitalize="words"
-          maxLength={50}
-        />
-        <Input
-          label={t('profile.edit.lastName')}
-          value={lastName}
-          onChangeText={setLastName}
-          autoCapitalize="words"
-          maxLength={50}
-        />
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <View style={{ flex: 1 }}>
+            <Input
+              label={t('profile.edit.firstName')}
+              value={firstName}
+              onChangeText={setFirstName}
+              autoCapitalize="words"
+              maxLength={50}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Input
+              label={t('profile.edit.lastName')}
+              value={lastName}
+              onChangeText={setLastName}
+              autoCapitalize="words"
+              maxLength={50}
+            />
+          </View>
+        </View>
+
         <Input
           label={t('profile.edit.bio')}
           value={bio}
@@ -471,6 +672,7 @@ export default function EditProfileScreen() {
               borderRadius: radius.md,
               borderWidth: 1,
               borderColor: colors.border,
+              backgroundColor: colors.background,
               paddingHorizontal: spacing.lg,
               flexDirection: 'row',
               alignItems: 'center',
@@ -493,165 +695,208 @@ export default function EditProfileScreen() {
           </Pressable>
         </View>
 
-        <View style={{ gap: spacing.xs }}>
-          <AppText variant="caption" color={colors.textSecondary}>
-            {t('profile.edit.birthDate')}
-          </AppText>
-          <AppText variant="body">{profile.birthDate.split('-').reverse().join('.')}</AppText>
-          <AppText variant="caption" color={colors.muted}>
-            {t('profile.edit.birthDateNote')}
-          </AppText>
-        </View>
+        <GenderSelector value={gender} onChange={setGender} />
 
+        <InfoRow
+          label={t('profile.edit.birthDate')}
+          right={<AppText variant="body">{profile.birthDate.split('-').reverse().join('.')}</AppText>}
+        />
+        <AppText variant="small" color={colors.muted}>
+          {t('profile.edit.birthDateNote')}
+        </AppText>
+      </SectionCard>
+
+      <SectionCard icon="cash-outline" title={t('profile.edit.sectionPricing')}>
+        <PriceStepper
+          label={t('profile.edit.price')}
+          value={price}
+          min={MIN_PRICE_PER_MINUTE}
+          max={MAX_PRICE_PER_MINUTE}
+          onChange={setPrice}
+        />
+        <AppText variant="small" color={colors.muted}>
+          {t('profile.edit.priceHint')}
+        </AppText>
+      </SectionCard>
+
+      <SectionCard icon="eye-outline" title={t('profile.edit.sectionVisibility')}>
+        <ToggleRow
+          title={t('profile.edit.discoverable')}
+          hint={t('profile.edit.discoverableHint')}
+          value={discoverable}
+          onChange={setDiscoverable}
+        />
         <View style={{ height: 1, backgroundColor: colors.border }} />
+        <ToggleRow
+          title={t('profile.edit.showLastSeen')}
+          hint={t('profile.edit.showLastSeenHint')}
+          value={showLastSeen}
+          onChange={setShowLastSeen}
+        />
+      </SectionCard>
 
-        <AppText variant="heading">{t('profile.edit.privacy')}</AppText>
-
-        <View style={{ gap: spacing.sm }}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setLocationPickerOpen(true)}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: spacing.md,
-              padding: spacing.md,
-              borderRadius: radius.md,
-              borderWidth: 1,
-              borderColor: colors.border,
-            }}
-          >
-            <View
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 18,
-                backgroundColor: colors.surfaceStrong,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              {locationBusy ? (
-                <ActivityIndicator size="small" color={colors.accent} />
-              ) : (
-                <Ionicons name="location-outline" size={18} color={colors.accent} />
-              )}
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <AppText variant="caption" color={colors.textSecondary}>
-                {t('maps.myLocation')}
-              </AppText>
-              <AppText variant="body" numberOfLines={1}>
-                {location.point
-                  ? location.label ||
-                    `${location.point.latitude.toFixed(4)}, ${location.point.longitude.toFixed(4)}`
-                  : t('maps.locationUnset')}
-              </AppText>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-          </Pressable>
-
-          {location.point ? (
-            <>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+      <SectionCard icon="lock-closed-outline" title={t('profile.edit.sectionPassword')}>
+        {!canChangePassword ? (
+          <AppText variant="small" color={colors.muted}>
+            {t('profile.edit.passwordUnavailable')}
+          </AppText>
+        ) : (
+          <>
+            {passwordNotice ? <Notice tone="success" message={t(passwordNotice)} /> : null}
+            {passwordError ? <Notice tone="error" message={t(passwordError)} /> : null}
+            {passwordOpen ? (
+              <>
+                <Input
+                  label={t('profile.edit.currentPassword')}
+                  value={currentPassword}
+                  onChangeText={setCurrentPassword}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoComplete="current-password"
+                  textContentType="password"
+                  placeholder="••••••••"
+                  error={passwordErrors.current ? t(passwordErrors.current) : undefined}
+                />
+                <Input
+                  label={t('profile.edit.newPassword')}
+                  value={newPassword}
+                  onChangeText={setNewPassword}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoComplete="new-password"
+                  textContentType="newPassword"
+                  placeholder="••••••••"
+                  error={passwordErrors.next ? t(passwordErrors.next) : undefined}
+                />
+                <Input
+                  label={t('profile.edit.confirmPassword')}
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoComplete="new-password"
+                  textContentType="newPassword"
+                  placeholder="••••••••"
+                  error={passwordErrors.confirm ? t(passwordErrors.confirm) : undefined}
+                />
+                <AppText variant="small" color={colors.muted}>
+                  {t('profile.edit.passwordHint')}
+                </AppText>
+                <Button
+                  label={t('profile.edit.changePassword')}
+                  onPress={handleChangePassword}
+                  loading={passwordSaving}
+                />
+                <Button
+                  label={t('common.cancel')}
+                  onPress={resetPasswordForm}
+                  variant="ghost"
+                  disabled={passwordSaving}
+                  style={{ height: 40 }}
+                />
+              </>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setPasswordNotice(null);
+                  setPasswordOpen(true);
+                }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: spacing.md,
+                  padding: spacing.md,
+                  borderRadius: radius.md,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.background,
+                }}
+              >
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
+                    backgroundColor: colors.surfaceStrong,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons name="key-outline" size={18} color={colors.accent} />
+                </View>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <AppText variant="body">{t('maps.shareNearby')}</AppText>
-                  <AppText variant="caption" color={colors.muted}>
-                    {t('maps.shareNearbyHint')}
+                  <AppText variant="body">{t('profile.edit.changePassword')}</AppText>
+                  <AppText variant="small" color={colors.muted}>
+                    {t('profile.edit.passwordHint')}
                   </AppText>
                 </View>
-                <Switch
-                  value={location.share}
-                  onValueChange={(next) => void handleLocationShare(next)}
-                  disabled={locationBusy}
-                  trackColor={{ false: colors.surfaceStrong, true: colors.accent }}
-                  thumbColor={colors.background}
-                  ios_backgroundColor={colors.surfaceStrong}
-                />
-              </View>
-              <Button
-                label={t('maps.remove')}
-                onPress={confirmRemoveLocation}
-                variant="ghost"
-                disabled={locationBusy}
-                style={{ height: 40, alignSelf: 'flex-start', paddingHorizontal: 0 }}
-              />
-            </>
-          ) : null}
-          <AppText variant="caption" color={colors.muted}>
-            {t('maps.profileHint')}
-          </AppText>
-        </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+              </Pressable>
+            )}
+          </>
+        )}
+      </SectionCard>
 
-        <View>
-          <PriceStepper
-            label={t('profile.edit.price')}
-            value={price}
-            min={MIN_PRICE_PER_MINUTE}
-            max={MAX_PRICE_PER_MINUTE}
-            onChange={setPrice}
-          />
-          <AppText variant="caption" color={colors.muted} style={{ marginTop: spacing.xs }}>
-            {t('profile.edit.priceHint')}
-          </AppText>
-        </View>
-
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <AppText variant="body">{t('profile.edit.discoverable')}</AppText>
-            <AppText variant="caption" color={colors.muted}>
-              {t('profile.edit.discoverableHint')}
-            </AppText>
-          </View>
-          <Switch
-            value={discoverable}
-            onValueChange={setDiscoverable}
-            trackColor={{ false: colors.surfaceStrong, true: colors.accent }}
-            thumbColor={colors.background}
-            ios_backgroundColor={colors.surfaceStrong}
-          />
-        </View>
-
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <View style={{ flex: 1, gap: 2 }}>
-            <AppText variant="body">{t('profile.edit.showLastSeen')}</AppText>
-            <AppText variant="caption" color={colors.muted}>
-              {t('profile.edit.showLastSeenHint')}
-            </AppText>
-          </View>
-          <Switch
-            value={showLastSeen}
-            onValueChange={setShowLastSeen}
-            trackColor={{ false: colors.surfaceStrong, true: colors.accent }}
-            thumbColor={colors.background}
-            ios_backgroundColor={colors.surfaceStrong}
-          />
-        </View>
-
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <AppText variant="caption" color={colors.textSecondary}>
-            {t('profile.edit.statusLabel')}
-          </AppText>
-          <Badge label={t(`account.${profile.status}`)} tone={STATUS_TONE[profile.status]} />
-        </View>
-
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <AppText variant="caption" color={colors.textSecondary}>
-            {t('profile.edit.verificationLabel')}
-          </AppText>
-          <Badge
-            label={t(`verification.${profile.verificationStatus}`)}
-            tone={VERIFICATION_TONE[profile.verificationStatus]}
-          />
-        </View>
-        <AppText variant="caption" color={colors.muted}>
+      <SectionCard icon="information-circle-outline" title={t('profile.edit.sectionAccount')}>
+        <InfoRow
+          label={t('profile.edit.statusLabel')}
+          right={<Badge label={t(`account.${profile.status}`)} tone={STATUS_TONE[profile.status]} />}
+        />
+        <InfoRow
+          label={t('profile.edit.verificationLabel')}
+          right={
+            <Badge
+              label={t(`verification.${profile.verificationStatus}`)}
+              tone={VERIFICATION_TONE[profile.verificationStatus]}
+            />
+          }
+        />
+        <AppText variant="small" color={colors.muted}>
           {t('verification.note')}
         </AppText>
 
-        <AppText variant="caption" color={colors.muted}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('profile.edit.identityVerification')}
+          onPress={() => router.push('/profile/verification')}
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: spacing.md,
+            paddingVertical: spacing.xs,
+            opacity: pressed ? 0.7 : 1,
+          })}
+        >
+          <View
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 18,
+              backgroundColor: colors.accentSoft,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons name="shield-checkmark-outline" size={18} color={colors.accent} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <AppText variant="body">{t('profile.edit.identityVerification')}</AppText>
+            <AppText variant="small" color={colors.muted}>
+              {t('profile.edit.identityHint')}
+            </AppText>
+          </View>
+          <Badge
+            label={t(KYC_LABEL[kycStatus ?? 'required'])}
+            tone={KYC_TONE[kycStatus ?? 'required']}
+          />
+          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+        </Pressable>
+
+        <AppText variant="small" color={colors.muted}>
           {t('profile.memberSince', { date: formatDate(profile.createdAt, locale) })}
         </AppText>
-      </Card>
+      </SectionCard>
 
       <Button
         label={t('profile.edit.save')}
@@ -669,17 +914,6 @@ export default function EditProfileScreen() {
           setPickerOpen(false);
         }}
         onClose={() => setPickerOpen(false)}
-      />
-
-      <LocationPickerModal
-        visible={locationPickerOpen}
-        initialPoint={location.point}
-        initialLabel={location.label}
-        initialShare={location.share}
-        showShareToggle
-        mode="profile"
-        onClose={() => setLocationPickerOpen(false)}
-        onConfirm={handlePickLocation}
       />
     </Screen>
   );

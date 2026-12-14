@@ -1,17 +1,19 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Notice } from '@/components/ui/Notice';
-import { TextButton } from '@/components/ui/TextButton';
-import { spacing } from '@/constants/theme';
 import { sendPasswordReset } from '@/features/auth/api';
-import { AuthScaffold } from '@/features/auth/components/AuthScaffold';
+import {
+  AuthGlassLink,
+  AuthGlassNotice,
+  AuthSubmitButton,
+  GlassField,
+} from '@/features/auth/components/AuthGlass';
+import { AuthHeroLobby } from '@/features/auth/components/AuthHeroLobby';
 import { AuthError } from '@/features/auth/errors';
 import { isValidEmail } from '@/features/auth/validation';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
+
+const FORGOT_HERO = require('../../../assets/images/auth-forgot-hero.jpg');
 
 export default function ForgotPasswordScreen() {
   const { t } = useI18n();
@@ -45,41 +47,66 @@ export default function ForgotPasswordScreen() {
     }
   }
 
-  if (sent) {
-    return (
-      <AuthScaffold title={t('auth.forgot.sentTitle')}>
-        <Notice tone="success" message={t('auth.forgot.sentBody', { email: email.trim().toLowerCase() })} />
-        <Button
-          label={t('auth.forgot.haveCode')}
-          onPress={() =>
-            router.push({ pathname: '/reset-password', params: { email: email.trim().toLowerCase() } })
-          }
-        />
-        <View style={{ alignItems: 'center' }}>
-          <TextButton label={t('auth.forgot.backToLogin')} onPress={() => router.replace('/login')} />
-        </View>
-      </AuthScaffold>
-    );
-  }
-
   return (
-    <AuthScaffold title={t('auth.forgot.title')} subtitle={t('auth.forgot.body')}>
-      {error ? <Notice tone="error" message={t(error)} /> : null}
-      <Input
-        label={t('auth.forgot.email')}
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-        textContentType="emailAddress"
-        placeholder={t('auth.emailPlaceholder')}
-        error={fieldError ? t(fieldError) : undefined}
-      />
-      <Button label={t('auth.forgot.submit')} onPress={handleSubmit} loading={submitting} />
-      <View style={{ alignItems: 'center', marginTop: spacing.sm }}>
-        <TextButton label={t('auth.forgot.backToLogin')} onPress={() => router.replace('/login')} />
-      </View>
-    </AuthScaffold>
+    <AuthHeroLobby
+      showBack
+      onBack={() => router.replace('/login')}
+      showLegalNote={false}
+      image={FORGOT_HERO}
+      showMembers={false}
+      showFaces={false}
+      badgeLabel={t('auth.forgot.heroBadge')}
+      badgeIcon="shield-checkmark"
+      headline={t('auth.forgot.heroHeadline')}
+      features={[
+        { icon: 'mail-unread', label: t('auth.forgot.heroFeatureEmail') },
+        { icon: 'key', label: t('auth.forgot.heroFeatureCode') },
+        { icon: 'time', label: t('auth.forgot.heroFeatureBack') },
+      ]}
+    >
+      {error ? <AuthGlassNotice tone="error" message={t(error)} /> : null}
+
+      {sent ? (
+        <>
+          <AuthGlassNotice
+            tone="success"
+            message={t('auth.forgot.sentBody', { email: email.trim().toLowerCase() })}
+          />
+          <AuthSubmitButton
+            label={t('auth.forgot.haveCode')}
+            icon="key"
+            onPress={() =>
+              router.push({
+                pathname: '/reset-password',
+                params: { email: email.trim().toLowerCase() },
+              })
+            }
+          />
+          <AuthGlassLink label={t('auth.forgot.backToLogin')} onPress={() => router.replace('/login')} />
+        </>
+      ) : (
+        <>
+          <GlassField
+            icon="mail-outline"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            textContentType="emailAddress"
+            placeholder={t('auth.emailPlaceholder')}
+            error={fieldError ? t(fieldError) : undefined}
+            returnKeyType="go"
+            onSubmitEditing={() => void handleSubmit()}
+          />
+          <AuthSubmitButton
+            label={t('auth.forgot.submit')}
+            loading={submitting}
+            onPress={() => void handleSubmit()}
+          />
+          <AuthGlassLink label={t('auth.forgot.backToLogin')} onPress={() => router.replace('/login')} />
+        </>
+      )}
+    </AuthHeroLobby>
   );
 }

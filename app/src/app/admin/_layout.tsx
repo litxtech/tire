@@ -1,29 +1,35 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Stack } from 'expo-router';
-import { ActivityIndicator } from 'react-native';
+import { Stack, useRouter } from 'expo-router';
+import { ActivityIndicator, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
+import { Button } from '@/components/ui/Button';
 import { Screen } from '@/components/ui/Screen';
-import { colors } from '@/constants/theme';
+import { colors, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import { AdminProvider, useAdmin } from '@/features/admin/AdminContext';
 import { useI18n } from '@/i18n';
 
 /**
- * Admin alanı koruması. İstemci tarafı kontrolü yalnızca UX içindir;
- * sunucu tarafı yetki (RLS) FAZ 2'de uygulanacak. Bu korumayı kaldırma.
+ * Admin alanı koruması iki katmanlıdır: bu ekran yalnızca UX kilididir,
+ * gerçek yetki her RPC'de admin_require + RLS ile sunucuda doğrulanır.
  */
-export default function AdminLayout() {
-  const { loading, isAdmin } = useAuth();
+function AdminGate() {
+  const { me, loading, error, reload } = useAdmin();
   const { t } = useI18n();
+  const router = useRouter();
 
-  if (loading) {
+  if (loading && !me && !error) {
     return (
       <Screen centered>
-        <ActivityIndicator color={colors.text} />
+        <ActivityIndicator color={colors.accent} />
+        <AppText variant="caption" color={colors.textSecondary}>
+          Yönetici oturumu doğrulanıyor…
+        </AppText>
       </Screen>
     );
   }
 
-  if (!isAdmin) {
+  if (!me) {
     return (
       <Screen centered>
         <Ionicons name="lock-closed-outline" size={32} color={colors.muted} />
@@ -31,11 +37,55 @@ export default function AdminLayout() {
           {t('admin.unauthorized')}
         </AppText>
         <AppText variant="caption" color={colors.textSecondary} style={{ textAlign: 'center' }}>
-          {t('admin.unauthorizedBody')}
+          {error ?? t('admin.unauthorizedBody')}
+        </AppText>
+        <View style={{ gap: spacing.sm, alignSelf: 'stretch', paddingTop: spacing.md }}>
+          <Button label="Tekrar dene" variant="secondary" onPress={reload} />
+          <Button
+            label="Profile dön"
+            variant="ghost"
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/profile'))}
+          />
+        </View>
+      </Screen>
+    );
+  }
+
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    />
+  );
+}
+
+export default function AdminLayout() {
+  const { loading, user } = useAuth();
+
+  if (loading) {
+    return (
+      <Screen centered>
+        <ActivityIndicator color={colors.accent} />
+      </Screen>
+    );
+  }
+
+  if (!user) {
+    return (
+      <Screen centered>
+        <Ionicons name="lock-closed-outline" size={32} color={colors.muted} />
+        <AppText variant="caption" color={colors.textSecondary} style={{ textAlign: 'center' }}>
+          Yönetici alanı için giriş yapmalısınız.
         </AppText>
       </Screen>
     );
   }
 
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <AdminProvider>
+      <AdminGate />
+    </AdminProvider>
+  );
 }

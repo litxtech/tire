@@ -95,7 +95,7 @@ export default function WithdrawalsScreen() {
   if (!user) {
     return (
       <Screen>
-        <BackHeader title={t('earnings.withdrawals.title')} fallbackHref="/(tabs)/wallet" />
+        <BackHeader title={t('earnings.withdrawals.title')} fallbackHref="/wallet" />
         <Notice tone="info" message={t('errors.sessionRequired')} />
       </Screen>
     );
@@ -103,7 +103,7 @@ export default function WithdrawalsScreen() {
 
   return (
     <Screen scroll>
-      <BackHeader title={t('earnings.withdrawals.title')} fallbackHref="/(tabs)/wallet" />
+      <BackHeader title={t('earnings.withdrawals.title')} fallbackHref="/wallet" />
 
       {loadError ? (
         <>

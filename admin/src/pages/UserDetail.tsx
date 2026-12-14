@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { Icon } from '../components/icons';
 import {
@@ -21,6 +21,9 @@ import {
   ageStatus,
   kycStatus,
   accountStatus,
+  countryLabel,
+  languageLabel,
+  roleLabel,
 } from '../lib/labels';
 
 interface UserDetailData {
@@ -73,10 +76,14 @@ interface UserDetailData {
     account_holder: string | null;
     bank_name: string | null;
     bank_country: string | null;
+    iban: string | null;
+    account_number: string | null;
+    bank_address: string | null;
     iban_last4: string | null;
     account_last4: string | null;
     is_default: boolean;
     active: boolean;
+    created_at: string | null;
   }[];
   counts: {
     calls_total: number;
@@ -98,6 +105,7 @@ const STATUS_ACTIONS: { value: string; label: string; danger?: boolean }[] = [
 
 export function UserDetail() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const { hasPermission, me } = useAuth();
   const { data, loading, error, reload } = useAsync<UserDetailData>(
     () => rpc('admin_get_user', { p_user_id: id }),
@@ -114,8 +122,12 @@ export function UserDetail() {
   const [purchasedDelta, setPurchasedDelta] = useState('');
   const [bonusDelta, setBonusDelta] = useState('');
   const [walletReason, setWalletReason] = useState('');
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const canManage = hasPermission('users.manage');
+  const isSuperAdmin = me?.role === 'super_admin';
   const canAdjust = hasPermission('finance.adjust');
 
   async function changeStatus(reason: string) {
@@ -135,6 +147,24 @@ export function UserDetail() {
       setActionError(friendlyError(caught));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function deleteUser(reason: string) {
+    if (!id) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await rpc('admin_hard_delete_user', {
+        p_user_id: id,
+        p_reason: reason,
+      });
+      setDeleteOpen(false);
+      navigate('/deleted-users');
+    } catch (caught) {
+      setDeleteError(friendlyError(caught));
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -192,6 +222,11 @@ export function UserDetail() {
         }
         actions={
           <>
+            {hasPermission('finance.view') && (
+              <Link className="btn primary" to={`/users/${data.user_id}/coins`}>
+                Kullanıcı raporu
+              </Link>
+            )}
             <Link className="btn subtle" to={`/calls?user=${data.user_id}`}>
               Görüşmeler
             </Link>
@@ -235,14 +270,14 @@ export function UserDetail() {
                   'E-posta doğrulama',
                   data.email_confirmed_at ? formatDateTime(data.email_confirmed_at) : 'Doğrulanmadı',
                 ],
-                ['Ülke', data.country_code ?? '—'],
-                ['Dil', data.language],
+                ['Ülke', countryLabel(data.country_code)],
+                ['Dil', languageLabel(data.language)],
                 ['Doğum tarihi', formatDate(data.birth_date)],
                 ['Kayıt', formatDateTime(data.created_at)],
                 ['Görünürlük', data.discoverable ? 'Keşfedilebilir' : 'Gizli'],
                 ['Dakika ücreti', formatCoins(data.price_per_minute)],
                 ['Son görülme görünürlüğü', data.show_last_seen ? 'Açık' : 'Kapalı'],
-                ['Eski rol', data.legacy_role],
+                ['Eski rol', roleLabel(data.legacy_role)],
               ]}
             />
           </Card>
@@ -280,6 +315,13 @@ export function UserDetail() {
                 hint="Tamamlanan toplam"
               />
             </div>
+            {hasPermission('finance.view') && (
+              <div className="sub-block">
+                <Link className="btn" to={`/users/${data.user_id}/coins`}>
+                  Kullanıcı raporunu ve PDF çıktısını aç
+                </Link>
+              </div>
+            )}
           </Card>
 
           <Card
@@ -307,6 +349,24 @@ export function UserDetail() {
                     {data.counts.pending_withdrawals} bekleyen çekim nedeniyle kapatma engellenir.
                   </span>
                 )}
+              </div>
+            )}
+            {canManage && isSuperAdmin && data.user_id !== me?.user_id && (
+              <div className="sub-block">
+                <h3>Kalıcı silme</h3>
+                <p className="muted small">
+                  Kullanıcı Supabase dahil canlı sistemden kaldırılır: e-posta, profil, içerik,
+                  cihazlar, KYC ve medya. Yalnızca süper admin kurtarma arşivinden geri yükleyebilir.
+                </p>
+                <button
+                  className="btn danger"
+                  onClick={() => {
+                    setDeleteError(null);
+                    setDeleteOpen(true);
+                  }}
+                >
+                  Kullanıcıyı sil
+                </button>
               </div>
             )}
             {canAdjust && (
@@ -375,27 +435,34 @@ export function UserDetail() {
             </div>
           </Card>
 
-          <Card title="Ödeme yöntemleri" subtitle="Hesap numaraları yalnızca son 4 hane ile gösterilir.">
+          <Card title="Banka bilgileri" subtitle="Yalnızca finans görüntüleme yetkisiyle gösterilir.">
             {data.payout_methods.length === 0 ? (
-              <p className="muted">Kayıtlı ödeme yöntemi yok.</p>
+              <p className="muted">Kayıtlı banka hesabı yok veya görüntüleme yetkiniz yok.</p>
             ) : (
               <ul className="plain-list">
                 {data.payout_methods.map((method) => (
                   <li key={method.id}>
                     <div>
-                      <strong>{method.method}</strong>
+                      <strong>{method.bank_name ?? '—'}</strong>
                       {method.is_default && <Badge tone="blue">varsayılan</Badge>}
                       {!method.active && <Badge tone="gray">pasif</Badge>}
                       <div className="muted small">
-                        {method.bank_name ?? '—'} · {method.bank_country ?? '—'}
+                        {method.method === 'iban' ? 'IBAN' : 'Yerel hesap'} · {method.bank_country ?? '—'}
+                        {method.created_at ? ` · ${formatDateTime(method.created_at)}` : ''}
                       </div>
+                      <div className="small">Hesap sahibi: {method.account_holder ?? '—'}</div>
+                      {method.bank_address && <div className="small">Banka adresi: {method.bank_address}</div>}
                     </div>
                     <span className="mono">
-                      {method.iban_last4
-                        ? `IBAN ••••${method.iban_last4}`
-                        : method.account_last4
-                          ? `Hesap ••••${method.account_last4}`
-                          : '—'}
+                      {method.iban
+                        ? method.iban
+                        : method.account_number
+                          ? method.account_number
+                          : method.iban_last4
+                            ? `IBAN ••••${method.iban_last4}`
+                            : method.account_last4
+                              ? `Hesap ••••${method.account_last4}`
+                              : '—'}
                     </span>
                   </li>
                 ))}
@@ -407,7 +474,7 @@ export function UserDetail() {
             <Card title="Yönetici kaydı">
               <KeyValue
                 rows={[
-                  ['Rol', data.admin_member.role],
+                  ['Rol', roleLabel(data.admin_member.role)],
                   ['Aktif', data.admin_member.active ? 'Evet' : 'Hayır'],
                   ['MFA zorunlu', data.admin_member.mfa_required ? 'Evet' : 'Hayır'],
                   ['Görünen ad', data.admin_member.display_name ?? '—'],
@@ -431,6 +498,25 @@ export function UserDetail() {
         onCancel={() => setStatusTarget(null)}
         onConfirm={changeStatus}
       />
+
+      <ReasonModal
+        open={deleteOpen}
+        title="Kullanıcıyı kalıcı olarak sil"
+        description={`@${data.username} (${data.email ?? 'e-posta yok'}) canlı sistemden silinecek. E-posta, profil, içerik, cihazlar, KYC belgeleri ve medya kaldırılır; yalnızca süper admin arşivi kalır. Bu ekran üzerinden geri yüklenebilir.`}
+        confirmLabel="Kalıcı olarak sil"
+        danger
+        busy={deleting}
+        error={deleteError}
+        onCancel={() => {
+          if (!deleting) setDeleteOpen(false);
+        }}
+        onConfirm={(reason) => void deleteUser(reason)}
+      >
+        <div className="alert warn">
+          Karşı tarafın sohbet ve çağrı geçmişi anonim kabukla korunur. Kullanıcı anında uygulamadan
+          düşer ve aynı e-posta ile yeni hesap açılabilir.
+        </div>
+      </ReasonModal>
 
       <Modal
         open={walletOpen}

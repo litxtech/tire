@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useLocales } from 'expo-localization';
 import {
   createContext,
   useCallback,
@@ -10,10 +11,10 @@ import {
   type PropsWithChildren,
 } from 'react';
 import {
-  detectDeviceLanguage,
   detectDeviceRegion,
   isAppLanguage,
   isRtlLanguage,
+  languageFromLocales,
   languageLocale,
   type AppLanguage,
 } from './languages';
@@ -39,6 +40,9 @@ export type TranslationKey = keyof typeof tr;
 export type TranslationParams = Record<string, string | number>;
 
 export const LANGUAGE_STORAGE_KEY = 'six7.language';
+/** 'manual' = kullanıcı uygulama içinden dil seçti; yoksa cihaz dili izlenir. */
+export const LANGUAGE_MODE_STORAGE_KEY = 'six7.languageMode';
+export type LanguageMode = 'auto' | 'manual';
 const PREFERENCES_STORAGE_KEY = 'six7.localization';
 
 interface LocalizationPreferences {
@@ -59,6 +63,10 @@ const DEFAULT_PREFERENCES: LocalizationPreferences = {
 
 interface I18nValue {
   language: AppLanguage;
+  /** auto = cihaz/telefon dili izleniyor, manual = uygulama içinden seçildi. */
+  languageMode: LanguageMode;
+  /** Şu anki cihaz dili (desteklenen dillerle eşlendikten sonra). */
+  deviceLanguage: AppLanguage;
   locale: string;
   isRTL: boolean;
   ready: boolean;
@@ -69,6 +77,8 @@ interface I18nValue {
   timeFormat: TimeFormatPreference;
   currencyDisplay: CurrencyDisplayPreference;
   setLanguage: (language: AppLanguage) => Promise<void>;
+  /** Elle seçimi bırakır; uygulama yeniden telefon dilini takip eder. */
+  followDeviceLanguage: () => Promise<void>;
   setRegion: (region: string | null) => void;
   setTimeZone: (timeZone: string | null) => void;
   setDateFormat: (value: DateFormatPreference) => void;
@@ -166,24 +176,40 @@ function parsePreferences(raw: string | null): LocalizationPreferences {
   }
 }
 
+/** Elle seçilmiş dil tercihi (yoksa null). Otomatik modda bu anahtar temizlenir. */
 export async function readStoredLanguage(): Promise<AppLanguage | null> {
   const stored = await AsyncStorage.getItem(LANGUAGE_STORAGE_KEY);
   return isAppLanguage(stored) ? stored : null;
 }
 
 export function I18nProvider({ children }: PropsWithChildren) {
-  const [language, setLanguageState] = useState<AppLanguage>(detectDeviceLanguage);
+  // useLocales, işletim sistemi dili değiştiğinde yeniden render eder; böylece
+  // otomatik modda telefon dili değişimi uygulama açıkken de yansır.
+  const deviceLocales = useLocales();
+  const deviceLanguage = useMemo(() => languageFromLocales(deviceLocales), [deviceLocales]);
+
+  // null = otomatik (cihaz dili). Dolu = kullanıcının elle seçtiği dil.
+  const [manualLanguage, setManualLanguage] = useState<AppLanguage | null>(null);
   const [preferences, setPreferences] = useState<LocalizationPreferences>(DEFAULT_PREFERENCES);
   const [ready, setReady] = useState(false);
   const preferencesRef = useRef(preferences);
 
+  const language = manualLanguage ?? deviceLanguage;
+  const languageMode: LanguageMode = manualLanguage ? 'manual' : 'auto';
+
   useEffect(() => {
     Promise.all([
       AsyncStorage.getItem(LANGUAGE_STORAGE_KEY),
+      AsyncStorage.getItem(LANGUAGE_MODE_STORAGE_KEY),
       AsyncStorage.getItem(PREFERENCES_STORAGE_KEY),
     ])
-      .then(([storedLanguage, storedPreferences]) => {
-        if (isAppLanguage(storedLanguage)) setLanguageState(storedLanguage);
+      .then(([storedLanguage, storedMode, storedPreferences]) => {
+        // Eski sürümlerde yalnızca dil anahtarı yazılıyordu (kaynak bilgisi yok).
+        // Bu durumda cihaz dili otomatik kabul edilir; telefon dili değişince
+        // arayüz de değişsin. Elle seçim yeni sürümde 'manual' ile damgalanır.
+        if (storedMode === 'manual' && isAppLanguage(storedLanguage)) {
+          setManualLanguage(storedLanguage);
+        }
         setPreferences(parsePreferences(storedPreferences));
       })
       .catch(() => {
@@ -193,8 +219,19 @@ export function I18nProvider({ children }: PropsWithChildren) {
   }, []);
 
   const setLanguage = useCallback(async (next: AppLanguage) => {
-    setLanguageState(next);
-    await AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, next);
+    setManualLanguage(next);
+    await Promise.all([
+      AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, next),
+      AsyncStorage.setItem(LANGUAGE_MODE_STORAGE_KEY, 'manual'),
+    ]);
+  }, []);
+
+  const followDeviceLanguage = useCallback(async () => {
+    setManualLanguage(null);
+    await Promise.all([
+      AsyncStorage.removeItem(LANGUAGE_STORAGE_KEY),
+      AsyncStorage.setItem(LANGUAGE_MODE_STORAGE_KEY, 'auto'),
+    ]);
   }, []);
 
   const updatePreferences = useCallback((patch: Partial<LocalizationPreferences>) => {
@@ -241,6 +278,8 @@ export function I18nProvider({ children }: PropsWithChildren) {
   const value = useMemo<I18nValue>(
     () => ({
       language,
+      languageMode,
+      deviceLanguage,
       locale,
       isRTL,
       ready,
@@ -251,6 +290,7 @@ export function I18nProvider({ children }: PropsWithChildren) {
       timeFormat: preferences.timeFormat,
       currencyDisplay: preferences.currencyDisplay,
       setLanguage,
+      followDeviceLanguage,
       setRegion,
       setTimeZone,
       setDateFormat,
@@ -267,12 +307,15 @@ export function I18nProvider({ children }: PropsWithChildren) {
     }),
     [
       language,
+      languageMode,
+      deviceLanguage,
       locale,
       isRTL,
       ready,
       preferences,
       deviceRegion,
       setLanguage,
+      followDeviceLanguage,
       setRegion,
       setTimeZone,
       setDateFormat,

@@ -1,0 +1,487 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { AppState, Platform } from 'react-native';
+import { useAuth } from '@/contexts/AuthContext';
+import { fetchCoinWallet } from '@/features/coins/api';
+import type { CoinPackage } from '@/features/coins/packages';
+import { creditCoinWallet, publishCoinWallet } from '@/features/coins/walletStore';
+import { ApiError } from '@/services/errors';
+import { verifyAppleCoinPurchase, type CoinPurchaseVerification } from './api';
+import { verifyPlayPurchase, type PlayPurchaseVerification } from './playApi';
+import {
+  COIN_PRODUCT_ID_LIST,
+  coinProductIdFor,
+  packageCodeForCoinProductId,
+} from './coinProducts';
+
+// expo-iap native modülü gerektirir; development build'de bulunmayabilir.
+let useIAP: any;
+let finishTransaction: any;
+let ErrorCode: any;
+type Purchase = any;
+try {
+  const iap = require('expo-iap');
+  useIAP = iap.useIAP;
+  finishTransaction = iap.finishTransaction;
+  ErrorCode = iap.ErrorCode;
+} catch {
+  // Native modül yoksa mağaza bağlantısı kurulmaz; satın alma hata bildirir.
+  useIAP = () => ({
+    connected: false,
+    products: [],
+    availablePurchases: [],
+    currentPurchase: null,
+    currentPurchaseError: null,
+    initConnection: async () => {},
+    reconnect: async () => false,
+    getProducts: async () => [],
+    getAvailablePurchases: async () => {},
+    requestPurchase: async () => {},
+    fetchProducts: async () => {},
+  });
+  finishTransaction = async () => {};
+  ErrorCode = {
+    UserCancelled: 'user-cancelled',
+    PurchaseInProgress: 'purchase-in-progress',
+    AlreadyOwned: 'already-owned',
+  };
+}
+
+export interface CoinPriceInfo {
+  displayPrice: string;
+  currency: string;
+}
+
+export type CoinPurchaseError = 'cancelled' | 'failed' | 'verify' | 'pending';
+
+/** Sunucu doğrulaması tamamlanan satın alma; bakiyeye anında yansıtılır. */
+export interface CoinCredit {
+  coins: number;
+  baseCoins: number;
+  bonusCoins: number;
+  packageCode: string;
+  paymentId: string;
+}
+
+interface CoinBillingEvents {
+  creditEvent: { version: number; credit: CoinCredit } | null;
+  errorEvent: { version: number; code: CoinPurchaseError } | null;
+}
+
+interface CoinBillingContextValue extends CoinBillingEvents {
+  /** Mağaza satın alımı bu platformda kullanılabilir mi. */
+  available: boolean;
+  connected: boolean;
+  verifying: boolean;
+  buyingCode: string | null;
+  priceByCode: Record<string, CoinPriceInfo>;
+  buy: (pkg: CoinPackage) => void;
+}
+
+const CoinBillingContext = createContext<CoinBillingContextValue | null>(null);
+
+/** Bağlantı kurulumu takılırsa kullanıcıyı süresiz bekletmemek için üst sınır. */
+const CONNECT_TIMEOUT_MS = 8_000;
+const PRODUCTS_TIMEOUT_MS = 4_000;
+
+function after(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+/**
+ * Uygulama kökünde tek kez bağlanır: mağaza bağlantısı ve ürün fiyatları
+ * açılışta hazırlanır, satın alma sayfası açıldığında bekleme olmaz. Tek bir
+ * dinleyici satın almaları işlediği için aynı işlem iki kez doğrulanmaz.
+ */
+export function CoinBillingProvider({ children }: { children: ReactNode }) {
+  const isIOS = Platform.OS === 'ios';
+  const isAndroid = Platform.OS === 'android';
+  const supported = isIOS || isAndroid;
+
+  const { user } = useAuth();
+  const accountId = user?.id ?? null;
+  const accountIdRef = useRef<string | null>(accountId);
+  useEffect(() => {
+    accountIdRef.current = accountId;
+  }, [accountId]);
+
+  const [buyingCode, setBuyingCode] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [creditEvent, setCreditEvent] = useState<CoinBillingEvents['creditEvent']>(null);
+  const [errorEvent, setErrorEvent] = useState<CoinBillingEvents['errorEvent']>(null);
+
+  const creditVersionRef = useRef(0);
+  const errorVersionRef = useRef(0);
+  const pendingPackageRef = useRef<CoinPackage | null>(null);
+  const connectingRef = useRef<Promise<boolean> | null>(null);
+
+  const publishError = useCallback((code: CoinPurchaseError) => {
+    errorVersionRef.current += 1;
+    setErrorEvent({ version: errorVersionRef.current, code });
+  }, []);
+
+  const publishCredit = useCallback((credit: CoinCredit) => {
+    creditVersionRef.current += 1;
+    setCreditEvent({ version: creditVersionRef.current, credit });
+  }, []);
+
+  /** Aynı jetonun (oturum içinde) ikinci kez doğrulanmasını engeller. */
+  const pendingTokensRef = useRef(new Set<string>());
+  const [recoveryTick, setRecoveryTick] = useState(0);
+
+  const handlePurchase = useCallback(
+    async (purchase: Purchase, options: { silent?: boolean } = {}) => {
+      const productId = typeof purchase?.productId === 'string' ? purchase.productId : '';
+      const token = typeof purchase?.purchaseToken === 'string' ? purchase.purchaseToken : '';
+      const code = packageCodeForCoinProductId(productId);
+      if (!token || !code) {
+        if (!options.silent) {
+          publishError('failed');
+          setBuyingCode(null);
+        }
+        return;
+      }
+
+      // Aynı satın alma birkaç kanaldan (anlık olay + kurtarma) gelebilir.
+      const tokenKey = `${productId}:${token}`;
+      if (pendingTokensRef.current.has(tokenKey)) return;
+      pendingTokensRef.current.add(tokenKey);
+
+      // Google Play ödemeyi henüz onaylamamışsa doğrulama beklemeye alınır;
+      // ödeme tamamlandığında mağaza satın almayı yeniden iletir/ön plana
+      // gelişte kurtarma doğrular.
+      if (!isIOS && purchase?.purchaseState === 'pending') {
+        pendingTokensRef.current.delete(tokenKey);
+        publishError('pending');
+        setBuyingCode(null);
+        pendingPackageRef.current = null;
+        return;
+      }
+
+      if (!options.silent) setVerifying(true);
+      try {
+        let result: CoinPurchaseVerification | PlayPurchaseVerification;
+        if (isIOS) {
+          result = await verifyAppleCoinPurchase({
+            productId,
+            purchaseToken: token,
+            transactionId: purchase.transactionId ?? null,
+            environment: purchase.environmentIOS ?? null,
+          });
+        } else {
+          result = await verifyPlayPurchase(productId, token);
+        }
+        // Sunucu coinleri ekledi: bakiye anında yansıtılır, mağaza tüketimi
+        // başarısız olsa bile kullanıcıya kredisi görünür.
+        const coins = typeof result.coins === 'number' && result.coins > 0 ? result.coins : 0;
+        if (coins > 0) {
+          const pkg = pendingPackageRef.current;
+          const credit: CoinCredit = {
+            coins,
+            baseCoins: pkg?.baseCoins ?? coins,
+            bonusCoins: pkg?.bonusCoins ?? 0,
+            packageCode: code,
+            paymentId: result.paymentId,
+          };
+          // Bakiye ikinci ağ turu beklemeden güncellenir. Kurtarma akışında
+          // iyimser ekleme yapılmaz: mağaza aynı işlemi tekrar döndürebilir,
+          // sunucudaki kesin bakiye olduğu gibi yayınlanır.
+          if (!options.silent) {
+            creditCoinWallet({
+              userId: accountIdRef.current,
+              coins,
+              baseCoins: credit.baseCoins,
+              bonusCoins: credit.bonusCoins,
+            });
+          }
+          publishCredit(credit);
+          // Kesin değerler (satın alınan/bonus kırılımı) arkada uzlaştırılır.
+          fetchCoinWallet()
+            .then(publishCoinWallet)
+            .catch(() => undefined);
+        }
+
+        // Tüketim başarısız olursa işlem açık kalır; tekrar denenebilir.
+        try {
+          await finishTransaction({ purchase, isConsumable: true });
+        } catch {
+          // Coinler zaten hesaba yazıldı; mağaza tarafı sonraki açılışta kapanır.
+        }
+      } catch (error) {
+        // Doğrulanamayan satın alma açık kalır; mağaza otomatik iade eder.
+        const reason =
+          error instanceof ApiError ? error.message : error instanceof Error ? error.message : '';
+        console.warn('[coin-billing] purchase verification failed', {
+          status: error instanceof ApiError ? error.status : undefined,
+          reason,
+        });
+        if (reason === 'purchase_pending') {
+          // Ödeme tamamlanınca kurtarma yeniden doğrular; jeton serbest bırakılır.
+          pendingTokensRef.current.delete(tokenKey);
+          publishError('pending');
+        } else {
+          publishError('verify');
+        }
+      } finally {
+        pendingPackageRef.current = null;
+        if (!options.silent) {
+          setVerifying(false);
+          setBuyingCode(null);
+        }
+      }
+    },
+    [isIOS, publishCredit, publishError]
+  );
+
+  const { connected, products, availablePurchases, fetchProducts, getAvailablePurchases, requestPurchase, reconnect } = useIAP({
+    onPurchaseSuccess: (purchase: any) => {
+      void handlePurchase(purchase);
+    },
+    onPurchaseError: (purchaseError: any) => {
+      setBuyingCode(null);
+      pendingPackageRef.current = null;
+      if (purchaseError?.code === ErrorCode.UserCancelled) {
+        publishError('cancelled');
+        return;
+      }
+      if (purchaseError?.code === ErrorCode.PurchaseInProgress) return;
+      // Ürün zaten satın alınmış ama tüketilmemiş: yarım kalan işlem
+      // doğrulanıp bakiyeye yansıtılır; yeni bir satın alma açılmaz.
+      if (purchaseError?.code === ErrorCode.AlreadyOwned) {
+        setRecoveryTick((value) => value + 1);
+        return;
+      }
+      publishError('failed');
+    },
+  });
+
+  const connectedRef = useRef(connected);
+  useEffect(() => {
+    connectedRef.current = connected;
+  }, [connected]);
+
+  const reconnectRef = useRef(reconnect);
+  const fetchProductsRef = useRef(fetchProducts);
+  const requestPurchaseRef = useRef(requestPurchase);
+  const getAvailablePurchasesRef = useRef(getAvailablePurchases);
+  useEffect(() => {
+    reconnectRef.current = reconnect;
+    fetchProductsRef.current = fetchProducts;
+    requestPurchaseRef.current = requestPurchase;
+    getAvailablePurchasesRef.current = getAvailablePurchases;
+  }, [fetchProducts, getAvailablePurchases, reconnect, requestPurchase]);
+
+  /**
+   * Mağazada tüketilmeden bekleyen satın almaları listeler. Uygulama kapalıyken
+   * ya da doğrulama anında ağ hata verdiğinde ödenmiş satın alma kaybolmaz;
+   * uygulama açılışında/ön plana gelişte yeniden doğrulanır.
+   */
+  const refreshAvailablePurchases = useCallback(() => {
+    if (!supported) return;
+    try {
+      void Promise.resolve(getAvailablePurchasesRef.current?.())
+        .then(() => undefined)
+        .catch(() => undefined);
+    } catch {
+      // Mağaza sorgusu kurulamadıysa yarım kalan işlem sonraki açılışta denenir.
+    }
+  }, [supported]);
+
+  useEffect(() => {
+    if (!connected) return;
+    refreshAvailablePurchases();
+  }, [connected, refreshAvailablePurchases]);
+
+  useEffect(() => {
+    if (!supported) return;
+    const subscription = AppState.addEventListener('change', (status) => {
+      if (status === 'active' && connectedRef.current) refreshAvailablePurchases();
+    });
+    return () => subscription.remove();
+  }, [refreshAvailablePurchases, supported]);
+
+  useEffect(() => {
+    if (!connected || !availablePurchases?.length) return;
+    // Mağaza durumu React dışı bir kaynak; doğrulama bir sonraki turda başlatılır.
+    const timer = setTimeout(() => {
+      for (const purchase of availablePurchases) {
+        void handlePurchase(purchase, { silent: true });
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [availablePurchases, connected, handlePurchase]);
+
+  useEffect(() => {
+    if (recoveryTick === 0 || !connected) return;
+    refreshAvailablePurchases();
+  }, [recoveryTick, connected, refreshAvailablePurchases]);
+
+  // Ürünler mağazada hazır olduğunda fiyatlar arka planda çekilir.
+  useEffect(() => {
+    if (!supported || !connected) return;
+    void Promise.resolve(
+      fetchProductsRef.current({ skus: COIN_PRODUCT_ID_LIST, type: 'in-app' })
+    ).catch(() => {
+      // Ürünler mağazada yayında değilse fiyatlar sunucudan gösterilir.
+    });
+  }, [connected, supported]);
+
+  // Mağaza ürünleri geldiği anda fiyatlar hazır olur; ayrı bir durum/effect yok.
+  const priceByCode = useMemo<Record<string, CoinPriceInfo>>(() => {
+    if (!supported) return {};
+    const next: Record<string, CoinPriceInfo> = {};
+    for (const product of products) {
+      const code = packageCodeForCoinProductId(product.id);
+      if (!code) continue;
+      next[code] = { displayPrice: product.displayPrice, currency: product.currency };
+    }
+    return next;
+  }, [products, supported]);
+
+  const buy = useCallback(
+    (pkg: CoinPackage) => {
+      if (!supported) {
+        publishError('failed');
+        return;
+      }
+      // Aynı anda ikinci bir mağaza isteği açılmasın (çift dokunma).
+      if (buyingCode) return;
+      const productId = coinProductIdFor(pkg.code);
+      if (!productId) {
+        publishError('failed');
+        return;
+      }
+      if (isIOS && !accountIdRef.current) {
+        publishError('failed');
+        return;
+      }
+
+      pendingPackageRef.current = pkg;
+      setBuyingCode(pkg.code);
+
+      void (async () => {
+        try {
+          // Mağaza bağlantısı henüz kurulmadıysa satın almayı düşürmek yerine bekle.
+          let ready = connectedRef.current;
+          if (!ready) {
+            if (!connectingRef.current) {
+              connectingRef.current = Promise.race([
+                Promise.resolve(reconnectRef.current?.() ?? false),
+                after(CONNECT_TIMEOUT_MS).then(() => false),
+              ]).finally(() => {
+                connectingRef.current = null;
+              });
+            }
+            ready = await connectingRef.current;
+          }
+          if (!ready) {
+            publishError('failed');
+            setBuyingCode(null);
+            pendingPackageRef.current = null;
+            return;
+          }
+
+          // Fiyatlar gelmediyse satın almayı engelleme; SKU ile doğrudan iste.
+          if (Object.keys(priceByCode).length === 0) {
+            await Promise.race([
+              Promise.resolve(
+                fetchProductsRef.current({ skus: COIN_PRODUCT_ID_LIST, type: 'in-app' })
+              ).catch(() => undefined),
+              after(PRODUCTS_TIMEOUT_MS),
+            ]);
+          }
+
+          const request = isIOS
+            ? {
+                request: {
+                  apple: {
+                    sku: productId,
+                    ...(accountIdRef.current ? { appAccountToken: accountIdRef.current } : {}),
+                  },
+                },
+                type: 'in-app',
+              }
+            : { request: { google: { skus: [productId] } }, type: 'in-app' };
+          await requestPurchaseRef.current(request);
+        } catch {
+          publishError('failed');
+          setBuyingCode(null);
+          pendingPackageRef.current = null;
+        }
+      })();
+    },
+    [buyingCode, isIOS, priceByCode, publishError, supported]
+  );
+
+  return (
+    <CoinBillingContext.Provider
+      value={{
+        available: supported,
+        connected,
+        verifying,
+        buyingCode,
+        priceByCode,
+        creditEvent,
+        errorEvent,
+        buy,
+      }}
+    >
+      {children}
+    </CoinBillingContext.Provider>
+  );
+}
+
+interface UseCoinBillingOptions {
+  /** Sunucu coinleri ekledikten sonra çağrılır; bakiye zaten güncellenmiştir. */
+  onCredited?: (credit: CoinCredit) => void;
+  /** Yeni bir satın alma hatasında çağrılır; iptal edilen işlemler sessizdir. */
+  onError?: (error: CoinPurchaseError) => void;
+}
+
+/**
+ * Ekranlardan satın alma durumuna erişim. Mağaza bağlantısı ve dinleyiciler
+ * `CoinBillingProvider` içinde tektir; bu kanca yalnızca durumu okur ve
+ * ekrana özel olay geri çağrılarını iletir.
+ */
+export function useCoinBilling({ onCredited, onError }: UseCoinBillingOptions = {}) {
+  const billing = useContext(CoinBillingContext);
+  if (!billing) {
+    throw new Error('useCoinBilling must be used within CoinBillingProvider');
+  }
+
+  const onCreditedRef = useRef(onCredited);
+  const onErrorRef = useRef(onError);
+  useEffect(() => {
+    onCreditedRef.current = onCredited;
+    onErrorRef.current = onError;
+  }, [onCredited, onError]);
+
+  // Ekran sonradan açıldığında eski olay yeniden gösterilmez.
+  const lastCreditVersion = useRef(billing.creditEvent?.version ?? 0);
+  useEffect(() => {
+    const event = billing.creditEvent;
+    if (!event || event.version === lastCreditVersion.current) return;
+    lastCreditVersion.current = event.version;
+    onCreditedRef.current?.(event.credit);
+  }, [billing.creditEvent]);
+
+  const lastErrorVersion = useRef(billing.errorEvent?.version ?? 0);
+  useEffect(() => {
+    const event = billing.errorEvent;
+    if (!event || event.version === lastErrorVersion.current) return;
+    lastErrorVersion.current = event.version;
+    onErrorRef.current?.(event.code);
+  }, [billing.errorEvent]);
+
+  return billing;
+}

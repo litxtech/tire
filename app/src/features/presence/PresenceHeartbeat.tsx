@@ -1,16 +1,20 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
-import { touchPresence } from './api';
+import { recordDailyActivity, registerDevice } from '@/features/tasks/api';
+import { markPresenceOffline, touchPresence } from './api';
 
 const HEARTBEAT_MS = 60_000;
 
-/** Oturum açıkken ve uygulama ön plandayken 60 saniyede bir presence günceller. */
+/** Ön planda 60 sn'de bir presence tazeler; uygulamadan çıkışta anında çevrimdışı yapar. */
 export function PresenceHeartbeat() {
   const { user } = useAuth();
 
   useEffect(() => {
     if (!user) return;
+
+    recordDailyActivity().catch(() => undefined);
+    registerDevice().catch(() => undefined);
 
     let timer: ReturnType<typeof setInterval> | null = null;
 
@@ -32,13 +36,18 @@ export function PresenceHeartbeat() {
 
     start();
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') start();
-      else stop();
+      if (state === 'active') {
+        start();
+      } else {
+        stop();
+        markPresenceOffline().catch(() => undefined);
+      }
     });
 
     return () => {
       stop();
       subscription.remove();
+      markPresenceOffline().catch(() => undefined);
     };
   }, [user]);
 

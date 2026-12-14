@@ -7,6 +7,7 @@ import { DataError } from '@/services/dataErrors';
 import { supabase } from '@/services/supabase';
 import {
   deleteMessage as deleteMessageApi,
+  deleteMessages as deleteMessagesApi,
   editMessage as editMessageApi,
   fetchConversation,
   fetchMessage,
@@ -14,9 +15,11 @@ import {
   markMessagesDelivered,
   markMessagesRead,
   resolveStatus,
+  restoreMessage as restoreMessageApi,
   sendMessage,
   setConversationFlags,
   toggleReaction as toggleReactionApi,
+  undoMessageEdit as undoMessageEditApi,
 } from './api';
 import { enqueueMessage, flushQueue, queuedForConversation, removeQueuedMessage } from './queue';
 import type {
@@ -31,7 +34,14 @@ import { isLocalId, localMessageId, newClientId } from './utils';
 interface SendOptions {
   replyToId?: string | null;
   attachment?: OutgoingAttachment | null;
+  /** Aynı mesajda gönderilecek fotoğraf/video grubu. */
+  attachments?: OutgoingAttachment[] | null;
   kind?: MessageKind;
+}
+
+function outgoingAttachments(options: SendOptions): OutgoingAttachment[] {
+  if (options.attachments && options.attachments.length > 0) return options.attachments;
+  return options.attachment ? [options.attachment] : [];
 }
 
 function withStatus(message: ChatMessage, viewerId: string | null): ChatMessage {
@@ -55,6 +65,12 @@ function mergeUnique(existing: ChatMessage[], incoming: ChatMessage[]): ChatMess
 }
 
 function buildLocalMessage(item: QueuedMessage, viewerId: string): ChatMessage {
+  const outgoing =
+    item.attachments && item.attachments.length > 0
+      ? item.attachments
+      : item.attachment
+        ? [item.attachment]
+        : [];
   return {
     id: localMessageId(item.clientId),
     conversationId: item.conversationId,
@@ -74,23 +90,23 @@ function buildLocalMessage(item: QueuedMessage, viewerId: string): ChatMessage {
       lastName: null,
       avatarUrl: null,
       countryCode: null,
+      identityVerified: false,
+      identityGender: null,
+      language: null,
     },
-    attachments: item.attachment
-      ? [
-          {
-            id: `${item.clientId}:attachment`,
-            kind: item.attachment.kind,
-            url: item.attachment.url,
-            fileName: item.attachment.fileName ?? null,
-            contentType: item.attachment.contentType ?? null,
-            sizeBytes: item.attachment.sizeBytes ?? null,
-            durationMs: item.attachment.durationMs ?? null,
-            width: item.attachment.width ?? null,
-            height: item.attachment.height ?? null,
-            metadata: item.attachment.metadata ?? null,
-          },
-        ]
-      : [],
+    gift: null,
+    attachments: outgoing.map((attachment, index) => ({
+      id: `${item.clientId}:${index}`,
+      kind: attachment.kind,
+      url: attachment.url,
+      fileName: attachment.fileName ?? null,
+      contentType: attachment.contentType ?? null,
+      sizeBytes: attachment.sizeBytes ?? null,
+      durationMs: attachment.durationMs ?? null,
+      width: attachment.width ?? null,
+      height: attachment.height ?? null,
+      metadata: attachment.metadata ?? null,
+    })),
     reactions: [],
     receipts: [],
     translations: {},
@@ -108,18 +124,202 @@ interface ChatState {
   typing: boolean;
 }
 
+interface ChatSnapshot {
+  messages: ChatMessage[];
+  conversation: ConversationSummary | null;
+  hasMore: boolean;
+}
+
+// Sohbet tekrar açıldığında ağ beklemeden anında göstermek için oturum içi önbellek.
+const chatCache = new Map<string, ChatSnapshot>();
+const conversationSeed = new Map<string, ConversationSummary>();
+const CHAT_CACHE_LIMIT = 24;
+
+function chatCacheKey(viewerId: string | null, conversationId: string): string {
+  return `${viewerId ?? 'anon'}:${conversationId}`;
+}
+
+export function primeChatConversation(viewerId: string | null, conversation: ConversationSummary) {
+  if (!conversation.id) return;
+  const key = chatCacheKey(viewerId, conversation.id);
+  conversationSeed.delete(key);
+  conversationSeed.set(key, conversation);
+  while (conversationSeed.size > CHAT_CACHE_LIMIT) {
+    const oldest = conversationSeed.keys().next().value;
+    if (!oldest) break;
+    conversationSeed.delete(oldest);
+  }
+}
+
+function writeChatCache(key: string, snapshot: ChatSnapshot) {
+  if (!key) return;
+  chatCache.delete(key);
+  chatCache.set(key, snapshot);
+  while (chatCache.size > CHAT_CACHE_LIMIT) {
+    const oldest = chatCache.keys().next().value;
+    if (!oldest) break;
+    chatCache.delete(oldest);
+  }
+}
+
+// realtime-js aynı topic'teki kanalı yeniden kullanır ve abone edilmiş (joined)
+// bir kanala `postgres_changes` callback eklemek istisna fırlatır. Aynı konuşma aynı
+// anda iki yerde açılabildiği için (çağrı içi sohbet katmanı + sohbet ekranı), kanal
+// konuşma başına TEK tutulur ve gelen olaylar JS seviyesinde tüm dinleyicilere dağıtılır.
+type ChatChannelEvent =
+  | {
+      kind: 'pg';
+      event: 'INSERT' | 'UPDATE' | 'DELETE' | '*';
+      table: 'messages' | 'message_receipts' | 'message_reactions' | 'message_translations';
+      payload: RealtimePostgresChangesPayload<Record<string, unknown>>;
+    }
+  | { kind: 'typing'; userId: string };
+
+interface ChatChannelHub {
+  topic: string;
+  channel: ReturnType<typeof supabase.channel>;
+  listeners: Set<(event: ChatChannelEvent) => void>;
+  refs: number;
+}
+
+const chatChannelHubs = new Map<string, ChatChannelHub>();
+
+function findJoinedChannel(topic: string): boolean {
+  const realtimeTopic = `realtime:${topic}`;
+  return supabase.getChannels().some(
+    (channel) =>
+      channel.topic === realtimeTopic &&
+      (channel.state === 'joined' || channel.state === 'joining')
+  );
+}
+
+function createChatChannelHub(conversationId: string): ChatChannelHub {
+  let topic = `chat:${conversationId}`;
+  // Fast Refresh veya önceki oturumdan 'joined' kalmış bir kanal varsa callback
+  // eklenemez; bu nadir durumda ayrı bir topic kullanılır (çökmekten iyidir).
+  if (findJoinedChannel(topic)) {
+    topic = `chat:${conversationId}:r${Date.now().toString(36)}`;
+  }
+
+  const hub: ChatChannelHub = {
+    topic,
+    channel: null as unknown as ReturnType<typeof supabase.channel>,
+    listeners: new Set(),
+    refs: 0,
+  };
+  const dispatch = (event: ChatChannelEvent) => {
+    for (const listener of hub.listeners) listener(event);
+  };
+
+  const channel = supabase
+    .channel(topic, { config: { broadcast: { self: false } } })
+    .on(
+      'postgres_changes',
+      {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'messages',
+        filter: `conversation_id=eq.${conversationId}`,
+      },
+      (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) =>
+        dispatch({ kind: 'pg', event: 'INSERT', table: 'messages', payload })
+    )
+    .on(
+      'postgres_changes',
+      {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'messages',
+        filter: `conversation_id=eq.${conversationId}`,
+      },
+      (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) =>
+        dispatch({ kind: 'pg', event: 'UPDATE', table: 'messages', payload })
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'message_receipts' },
+      (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) =>
+        dispatch({ kind: 'pg', event: '*', table: 'message_receipts', payload })
+    )
+    .on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'message_reactions' },
+      (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) =>
+        dispatch({ kind: 'pg', event: 'INSERT', table: 'message_reactions', payload })
+    )
+    .on(
+      'postgres_changes',
+      { event: 'DELETE', schema: 'public', table: 'message_reactions' },
+      (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) =>
+        dispatch({ kind: 'pg', event: 'DELETE', table: 'message_reactions', payload })
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'message_translations' },
+      (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) =>
+        dispatch({ kind: 'pg', event: '*', table: 'message_translations', payload })
+    )
+    .on(
+      'broadcast',
+      { event: 'typing' },
+      (event: { payload?: { userId?: string } }) =>
+        dispatch({ kind: 'typing', userId: event.payload?.userId ?? '' })
+    )
+    .subscribe();
+
+  hub.channel = channel;
+  chatChannelHubs.set(conversationId, hub);
+  return hub;
+}
+
+function subscribeChatChannel(
+  conversationId: string,
+  listener: (event: ChatChannelEvent) => void
+): { channel: ReturnType<typeof supabase.channel>; unsubscribe: () => void } {
+  const hub = chatChannelHubs.get(conversationId) ?? createChatChannelHub(conversationId);
+  hub.listeners.add(listener);
+  hub.refs += 1;
+  return {
+    channel: hub.channel,
+    unsubscribe: () => {
+      hub.listeners.delete(listener);
+      hub.refs -= 1;
+      if (hub.refs <= 0) {
+        chatChannelHubs.delete(conversationId);
+        void supabase.removeChannel(hub.channel);
+      }
+    },
+  };
+}
+
 export function useChat(conversationId: string) {
   const { user } = useAuth();
   const viewerId = user?.id ?? null;
 
-  const [state, setState] = useState<ChatState>({
-    messages: [],
-    conversation: null,
-    loading: true,
-    error: null,
-    hasMore: false,
-    loadingMore: false,
-    typing: false,
+  const [state, setState] = useState<ChatState>(() => {
+    const key = chatCacheKey(viewerId, conversationId);
+    const cached = conversationId ? chatCache.get(key) : undefined;
+    const seed = conversationId ? conversationSeed.get(key) ?? null : null;
+    if (!cached) {
+      return {
+        messages: [],
+        conversation: seed,
+        loading: true,
+        error: null,
+        hasMore: false,
+        loadingMore: false,
+        typing: false,
+      };
+    }
+    return {
+      messages: cached.messages,
+      conversation: cached.conversation ?? seed,
+      loading: false,
+      error: null,
+      hasMore: cached.hasMore,
+      loadingMore: false,
+      typing: false,
+    };
   });
 
   const messagesRef = useRef<ChatMessage[]>([]);
@@ -139,6 +339,15 @@ export function useChat(conversationId: string) {
   useEffect(() => {
     messagesRef.current = state.messages;
   }, [state.messages]);
+
+  useEffect(() => {
+    if (!conversationId || state.loading) return;
+    writeChatCache(chatCacheKey(viewerId, conversationId), {
+      messages: state.messages,
+      conversation: state.conversation,
+      hasMore: state.hasMore,
+    });
+  }, [conversationId, state.loading, state.messages, state.conversation, state.hasMore, viewerId]);
 
   const applyServerMessage = useCallback(
     (incoming: ChatMessage) => {
@@ -194,7 +403,10 @@ export function useChat(conversationId: string) {
         setState((prev) => ({
           ...prev,
           messages: prev.messages.map((message) =>
-            message.clientId === item.clientId
+            // Realtime mesajı bu arada doğruladıysa (sunucu kaydı geldiyse) geç
+            // gelen bir istek hatası onu "başarısız"a çevirmesin: kullanıcı
+            // gönderilmiş mesajda gereksiz "tekrar dene" görüyordu.
+            message.clientId === item.clientId && isLocalId(message.id)
               ? { ...message, status: 'failed', errorKey: key }
               : message
           ),
@@ -222,7 +434,7 @@ export function useChat(conversationId: string) {
         ...prev,
         messages: prev.messages.map((message) => {
           const key = failures.get(message.clientId);
-          if (!key || message.status === 'failed') return message;
+          if (!key || message.status === 'failed' || !isLocalId(message.id)) return message;
           return { ...message, status: 'failed', errorKey: key };
         }),
       }));
@@ -299,153 +511,111 @@ export function useChat(conversationId: string) {
     };
   }, [runFlush]);
 
-  // Realtime aboneliği.
+  // Realtime aboneliği. Kanal konuşma başına tek tutulur (bkz. subscribeChatChannel):
+  // aynı konuşma çağrı içi sohbet + sohbet ekranında aynı anda açıkken realtime-js'in
+  // "callback after subscribe" hatasını önler ve typing yayını iki tarafta da çalışır.
   useEffect(() => {
-    const channel = supabase.channel(`chat:${conversationId}`, {
-      config: { broadcast: { self: false } },
-    });
+    if (!conversationId) return undefined;
 
-    channel
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'messages',
-          filter: `conversation_id=eq.${conversationId}`,
-        },
-        (payload: RealtimePostgresChangesPayload<{ id: string }>) => {
-          const id = (payload.new as { id?: string }).id;
-          if (!id) return;
-          void fetchMessage(id)
-            .then((message) => {
-              applyServerMessage(message);
-              if (message.senderId !== viewerId) markReadSoon();
-            })
-            .catch(() => undefined);
-        }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'messages',
-          filter: `conversation_id=eq.${conversationId}`,
-        },
-        (payload: RealtimePostgresChangesPayload<{ id: string }>) => {
-          const id = (payload.new as { id?: string }).id;
-          if (!id) return;
-          void fetchMessage(id)
-            .then((message) => applyServerMessage(message))
-            .catch(() => undefined);
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'message_receipts' },
-        (payload: RealtimePostgresChangesPayload<{
-          message_id: string;
-          user_id: string;
-          delivered_at: string | null;
-          read_at: string | null;
-        }>) => {
-          const row = (payload.new ?? payload.old) as {
-            message_id?: string;
-            user_id?: string;
-          };
-          if (!row.message_id || !row.user_id) return;
-          setState((prev) => {
-            if (!prev.messages.some((message) => message.id === row.message_id)) return prev;
-            return {
-              ...prev,
-              messages: prev.messages.map((message) => {
-                if (message.id !== row.message_id) return message;
-                const receipts = message.receipts.filter(
-                  (receipt) => receipt.userId !== row.user_id
-                );
-                if (payload.eventType !== 'DELETE') {
-                  receipts.push({
-                    userId: row.user_id as string,
-                    deliveredAt: (payload.new as { delivered_at?: string | null }).delivered_at ?? null,
-                    readAt: (payload.new as { read_at?: string | null }).read_at ?? null,
-                  });
-                }
-                const next = { ...message, receipts };
-                return { ...next, status: resolveStatus(next, viewerId) };
-              }),
-            };
-          });
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'message_reactions' },
-        (payload: RealtimePostgresChangesPayload<{
-          message_id: string;
-          user_id: string;
-          emoji: string;
-        }>) => {
-          const row = payload.new as { message_id: string; user_id: string; emoji: string };
-          void fetchMessage(row.message_id)
-            .then((message) => applyServerMessage(message))
-            .catch(() => undefined);
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: 'DELETE', schema: 'public', table: 'message_reactions' },
-        (payload: RealtimePostgresChangesPayload<{ message_id: string }>) => {
-          const row = payload.old as { message_id?: string };
-          if (!row.message_id) return;
-          void fetchMessage(row.message_id)
-            .then((message) => applyServerMessage(message))
-            .catch(() => undefined);
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'message_translations' },
-        (payload: RealtimePostgresChangesPayload<{ message_id: string; language: string; body: string }>) => {
-          const row = payload.new as { message_id?: string; language?: string; body?: string };
-          if (!row.message_id || !row.language || payload.eventType === 'DELETE') return;
-          setState((prev) => ({
-            ...prev,
-            messages: prev.messages.map((message) =>
-              message.id === row.message_id
-                ? {
-                    ...message,
-                    translations: { ...message.translations, [row.language as string]: row.body as string },
-                  }
-                : message
-            ),
-          }));
-        }
-      )
-      .on('broadcast', { event: 'typing' }, (event: { payload?: { userId?: string } }) => {
-        const sender = event.payload?.userId;
+    const handleEvent = (event: ChatChannelEvent) => {
+      if (event.kind === 'typing') {
+        const sender = event.userId;
         if (!sender || sender === viewerId) return;
         setState((prev) => ({ ...prev, typing: true }));
         if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
         typingTimerRef.current = setTimeout(() => {
           if (mountedRef.current) setState((prev) => ({ ...prev, typing: false }));
         }, 4000);
-      })
-      .subscribe();
+        return;
+      }
 
-    channelRef.current = channel;
+      const payload = event.payload;
+      if (event.table === 'messages') {
+        const id = (payload.new as { id?: string } | null)?.id;
+        if (!id) return;
+        void fetchMessage(id)
+          .then((message) => {
+            applyServerMessage(message);
+            if (event.event === 'INSERT' && message.senderId !== viewerId) markReadSoon();
+          })
+          .catch(() => undefined);
+        return;
+      }
+
+      if (event.table === 'message_receipts') {
+        const row = (payload.new ?? payload.old) as {
+          message_id?: string;
+          user_id?: string;
+        };
+        if (!row.message_id || !row.user_id) return;
+        setState((prev) => {
+          if (!prev.messages.some((message) => message.id === row.message_id)) return prev;
+          return {
+            ...prev,
+            messages: prev.messages.map((message) => {
+              if (message.id !== row.message_id) return message;
+              const receipts = message.receipts.filter(
+                (receipt) => receipt.userId !== row.user_id
+              );
+              if (payload.eventType !== 'DELETE') {
+                receipts.push({
+                  userId: row.user_id as string,
+                  deliveredAt:
+                    (payload.new as { delivered_at?: string | null } | null)?.delivered_at ?? null,
+                  readAt:
+                    (payload.new as { read_at?: string | null } | null)?.read_at ?? null,
+                });
+              }
+              const next = { ...message, receipts };
+              return { ...next, status: resolveStatus(next, viewerId) };
+            }),
+          };
+        });
+        return;
+      }
+
+      if (event.table === 'message_reactions') {
+        const row = (payload.new ?? payload.old) as { message_id?: string } | null;
+        if (!row?.message_id) return;
+        void fetchMessage(row.message_id)
+          .then((message) => applyServerMessage(message))
+          .catch(() => undefined);
+        return;
+      }
+
+      const row = payload.new as { message_id?: string; language?: string; body?: string } | null;
+      if (!row?.message_id || !row?.language || payload.eventType === 'DELETE') return;
+      setState((prev) => ({
+        ...prev,
+        messages: prev.messages.map((message) =>
+          message.id === row.message_id
+            ? {
+                ...message,
+                translations: {
+                  ...message.translations,
+                  [row.language as string]: row.body as string,
+                },
+              }
+            : message
+        ),
+      }));
+    };
+
+    const subscription = subscribeChatChannel(conversationId, handleEvent);
+    channelRef.current = subscription.channel;
 
     return () => {
       channelRef.current = null;
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-      void supabase.removeChannel(channel);
+      subscription.unsubscribe();
     };
   }, [applyServerMessage, conversationId, markReadSoon, viewerId]);
 
   const send = useCallback(
     async (body: string, options: SendOptions = {}) => {
       if (!viewerId) return;
-      const kind = options.kind ?? 'text';
+      const attachments = outgoingAttachments(options);
+      const kind = options.kind ?? attachments[0]?.kind ?? 'text';
       const trimmed = body.trim();
       if (kind === 'text' && !trimmed) return;
 
@@ -456,19 +626,21 @@ export function useChat(conversationId: string) {
         body: kind === 'text' ? trimmed : null,
         kind,
         replyToId: options.replyToId ?? null,
-        attachment: options.attachment
-          ? {
-              kind: options.attachment.kind,
-              url: options.attachment.url,
-              fileName: options.attachment.fileName ?? undefined,
-              contentType: options.attachment.contentType ?? undefined,
-              sizeBytes: options.attachment.sizeBytes ?? undefined,
-              durationMs: options.attachment.durationMs ?? undefined,
-              width: options.attachment.width ?? undefined,
-              height: options.attachment.height ?? undefined,
-              metadata: options.attachment.metadata ?? undefined,
-            }
-          : undefined,
+        attachments:
+          attachments.length > 0
+            ? attachments.map((attachment) => ({
+                kind: attachment.kind,
+                url: attachment.url,
+                storageKey: attachment.storageKey,
+                fileName: attachment.fileName ?? undefined,
+                contentType: attachment.contentType ?? undefined,
+                sizeBytes: attachment.sizeBytes ?? undefined,
+                durationMs: attachment.durationMs ?? undefined,
+                width: attachment.width ?? undefined,
+                height: attachment.height ?? undefined,
+                metadata: attachment.metadata ?? undefined,
+              }))
+            : undefined,
         createdAt: new Date().toISOString(),
         attempts: 0,
       };
@@ -497,19 +669,20 @@ export function useChat(conversationId: string) {
           body: message.body,
           kind: message.kind,
           replyToId: message.replyToId,
-          attachment: message.attachments[0]
-            ? {
-                kind: message.attachments[0].kind,
-                url: message.attachments[0].url,
-                fileName: message.attachments[0].fileName ?? undefined,
-                contentType: message.attachments[0].contentType ?? undefined,
-                sizeBytes: message.attachments[0].sizeBytes ?? undefined,
-                durationMs: message.attachments[0].durationMs ?? undefined,
-                width: message.attachments[0].width ?? undefined,
-                height: message.attachments[0].height ?? undefined,
-                metadata: message.attachments[0].metadata ?? undefined,
-              }
-            : undefined,
+          attachments:
+            message.attachments.length > 0
+              ? message.attachments.map((attachment) => ({
+                  kind: attachment.kind,
+                  url: attachment.url,
+                  fileName: attachment.fileName ?? undefined,
+                  contentType: attachment.contentType ?? undefined,
+                  sizeBytes: attachment.sizeBytes ?? undefined,
+                  durationMs: attachment.durationMs ?? undefined,
+                  width: attachment.width ?? undefined,
+                  height: attachment.height ?? undefined,
+                  metadata: attachment.metadata ?? undefined,
+                }))
+              : undefined,
           createdAt: new Date().toISOString(),
           attempts: message.id.startsWith('local:') ? 1 : 0,
         };
@@ -575,6 +748,70 @@ export function useChat(conversationId: string) {
       };
     });
   }, []);
+
+  const removeMany = useCallback(
+    async (messageIds: string[]) => {
+      if (!messageIds.length) return { forAll: 0, forMe: 0 };
+      const now = new Date().toISOString();
+      const result = await deleteMessagesApi(messageIds, true);
+      const ids = new Set(messageIds);
+      setState((prev) => ({
+        ...prev,
+        messages: prev.messages.flatMap((entry) => {
+          if (!ids.has(entry.id)) return [entry];
+          if (entry.senderId === viewerId) {
+            return [
+              {
+                ...entry,
+                body: null,
+                deletedAt: now,
+                deletedForAll: true,
+                attachments: [],
+                reactions: [],
+                translations: {},
+              },
+            ];
+          }
+          return [];
+        }),
+      }));
+      return result;
+    },
+    [viewerId]
+  );
+
+  const restoreByIds = useCallback(
+    async (messageIds: string[]) => {
+      const restored: ChatMessage[] = [];
+      for (const id of messageIds) {
+        try {
+          restored.push(await restoreMessageApi(id));
+        } catch {
+          // Süresi dolan veya artık erişilemeyen mesajlar atlanır.
+        }
+      }
+      if (restored.length) {
+        setState((prev) => ({
+          ...prev,
+          messages: mergeUnique(
+            prev.messages,
+            restored.map((message) => withStatus(message, viewerId))
+          ),
+        }));
+      }
+      return restored.length;
+    },
+    [viewerId]
+  );
+
+  const undoEdit = useCallback(
+    async (messageId: string) => {
+      const updated = await undoMessageEditApi(messageId);
+      applyServerMessage(updated);
+      return updated;
+    },
+    [applyServerMessage]
+  );
 
   const react = useCallback(
     async (message: ChatMessage, emoji: string) => {
@@ -651,6 +888,9 @@ export function useChat(conversationId: string) {
     loadOlder,
     edit,
     remove,
+    removeMany,
+    restoreByIds,
+    undoEdit,
     react,
     notifyTyping,
     markReadSoon,

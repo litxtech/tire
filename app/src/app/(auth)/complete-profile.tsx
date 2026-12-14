@@ -11,7 +11,8 @@ import { TextButton } from '@/components/ui/TextButton';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { isUsernameAvailable } from '@/features/auth/api';
-import { AuthScaffold } from '@/features/auth/components/AuthScaffold';
+import { AuthLobby } from '@/features/auth/components/AuthLobby';
+import { LegalConsent } from '@/features/auth/components/LegalConsent';
 import {
   birthDateToISO,
   isAtLeast18,
@@ -20,6 +21,8 @@ import {
 } from '@/features/auth/validation';
 import { CountryPicker } from '@/features/countries/CountryPicker';
 import { countryName, detectDeviceCountry, flagEmoji, getCountry } from '@/features/countries/helpers';
+import { GenderSelector } from '@/features/profile/components/GenderSelector';
+import type { Gender } from '@/features/profile/types';
 import {
   readPreferredCountryCode,
   savePreferredCountryCode,
@@ -28,7 +31,7 @@ import { supabase } from '@/services/supabase';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 
-type Field = 'username' | 'birthDate' | 'country' | 'age' | 'terms';
+type Field = 'username' | 'birthDate' | 'country' | 'age' | 'legal';
 type Availability = 'idle' | 'checking' | 'available' | 'taken';
 
 function onboardingErrorKey(error: unknown): TranslationKey {
@@ -47,7 +50,7 @@ function onboardingErrorKey(error: unknown): TranslationKey {
 export default function CompleteProfileScreen() {
   const { t, language } = useI18n();
   const router = useRouter();
-  const { signOut, refreshOnboarding } = useAuth();
+  const { signOut, refreshOnboarding, user } = useAuth();
 
   const [username, setUsername] = useState('');
   const [day, setDay] = useState('');
@@ -56,15 +59,28 @@ export default function CompleteProfileScreen() {
   const [countryCode, setCountryCode] = useState<string | null>(
     () => detectDeviceCountry()?.code ?? null
   );
+  const [gender, setGender] = useState<Gender | null>(null);
   const countryTouchedRef = useRef(false);
   const [acceptAge, setAcceptAge] = useState(false);
-  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [acceptLegal, setAcceptLegal] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
 
-  const [availability, setAvailability] = useState<Availability>('idle');
+  const [availabilityResult, setAvailabilityResult] = useState<{
+    username: string;
+    state: Exclude<Availability, 'idle' | 'checking'> | 'error';
+  } | null>(null);
   const [errors, setErrors] = useState<Partial<Record<Field, TranslationKey>>>({});
   const [formError, setFormError] = useState<TranslationKey | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const normalizedUsername = normalizeUsername(username);
+  const availability: Availability = !isValidUsername(normalizedUsername)
+    ? 'idle'
+    : availabilityResult?.username !== normalizedUsername
+      ? 'checking'
+      : availabilityResult.state === 'error'
+        ? 'idle'
+        : availabilityResult.state;
 
   const birthISO = useMemo(() => birthDateToISO(day, month, year), [day, month, year]);
   const country = getCountry(countryCode);
@@ -84,27 +100,29 @@ export default function CompleteProfileScreen() {
   }, []);
 
   useEffect(() => {
-    const normalized = normalizeUsername(username);
-    if (!isValidUsername(normalized)) {
-      setAvailability('idle');
-      return;
-    }
-    setAvailability('checking');
+    if (!isValidUsername(normalizedUsername)) return;
     let active = true;
     const timer = setTimeout(() => {
-      isUsernameAvailable(normalized)
+      isUsernameAvailable(normalizedUsername)
         .then((available) => {
-          if (active) setAvailability(available ? 'available' : 'taken');
+          if (active) {
+            setAvailabilityResult({
+              username: normalizedUsername,
+              state: available ? 'available' : 'taken',
+            });
+          }
         })
         .catch(() => {
-          if (active) setAvailability('idle');
+          if (active) {
+            setAvailabilityResult({ username: normalizedUsername, state: 'error' });
+          }
         });
     }, 450);
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [username]);
+  }, [normalizedUsername]);
 
   function validate(): boolean {
     const next: Partial<Record<Field, TranslationKey>> = {};
@@ -120,7 +138,7 @@ export default function CompleteProfileScreen() {
 
     if (!countryCode) next.country = 'validation.country';
     if (!acceptAge) next.age = 'validation.ageConfirm';
-    if (!acceptTerms) next.terms = 'validation.termsConfirm';
+    if (!acceptLegal) next.legal = 'validation.legalConfirm';
 
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -139,6 +157,14 @@ export default function CompleteProfileScreen() {
         return;
       }
 
+      if (gender && user) {
+        const { error: genderError } = await supabase
+          .from('profiles')
+          .update({ gender })
+          .eq('id', user.id);
+        if (genderError) throw genderError;
+      }
+
       const { error } = await supabase.rpc('complete_onboarding', {
         p_username: normalized,
         p_birth_date: birthISO,
@@ -148,7 +174,7 @@ export default function CompleteProfileScreen() {
       if (error) throw error;
 
       await refreshOnboarding();
-      router.replace('/(tabs)/profile');
+      router.replace('/');
     } catch (caught) {
       setFormError(onboardingErrorKey(caught));
     } finally {
@@ -166,10 +192,10 @@ export default function CompleteProfileScreen() {
           : null;
 
   return (
-    <AuthScaffold
+    <AuthLobby
       title={t('auth.completeProfile.title')}
       subtitle={t('auth.completeProfile.subtitle')}
-      showBack={false}
+      showLegalNote={false}
     >
       {formError ? <Notice tone="error" message={t(formError)} /> : null}
 
@@ -283,6 +309,8 @@ export default function CompleteProfileScreen() {
         ) : null}
       </View>
 
+      <GenderSelector value={gender} onChange={setGender} />
+
       <Notice tone="info" message={t('auth.register.ageNotice')} />
 
       <View style={{ gap: spacing.sm }}>
@@ -297,39 +325,17 @@ export default function CompleteProfileScreen() {
           </AppText>
         ) : null}
 
-        <Checkbox
-          checked={acceptTerms}
-          onToggle={() => setAcceptTerms((value) => !value)}
-          label={
-            <View style={{ gap: spacing.xs }}>
-              <AppText variant="caption" color={colors.textSecondary}>
-                {t('auth.register.termsText')}
-              </AppText>
-              <View style={{ flexDirection: 'row', gap: spacing.md }}>
-                <TextButton
-                  label={t('auth.register.termsLink')}
-                  onPress={() => router.push('/legal/terms')}
-                />
-                <TextButton
-                  label={t('auth.register.privacyLink')}
-                  onPress={() => router.push('/legal/privacy')}
-                />
-              </View>
-            </View>
-          }
+        <LegalConsent
+          checked={acceptLegal}
+          onToggle={() => setAcceptLegal((value) => !value)}
+          error={errors.legal ? t(errors.legal) : undefined}
         />
-        {errors.terms ? (
-          <AppText variant="caption" color={colors.danger}>
-            {t(errors.terms)}
-          </AppText>
-        ) : null}
       </View>
 
       <Button
         label={t('auth.completeProfile.submit')}
         onPress={handleSubmit}
         loading={submitting}
-        disabled={!acceptAge || !acceptTerms}
       />
 
       <View style={{ alignItems: 'center' }}>
@@ -352,6 +358,6 @@ export default function CompleteProfileScreen() {
         }}
         onClose={() => setPickerOpen(false)}
       />
-    </AuthScaffold>
+    </AuthLobby>
   );
 }

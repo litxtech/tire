@@ -1,0 +1,790 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../auth/AuthProvider';
+import {
+  Badge,
+  Card,
+  Empty,
+  ErrorBox,
+  Field,
+  InfoBanner,
+  KeyValue,
+  Loading,
+  Modal,
+  PageHeader,
+  ReasonModal,
+  Stat,
+} from '../components/ui';
+import { useAsync, useDebouncedValue } from '../lib/hooks';
+import { friendlyError, rpc } from '../lib/rpc';
+import { formatDateTime, shortId } from '../lib/format';
+
+interface FeedSettings {
+  enabled: boolean;
+  max_photos: number;
+  max_image_bytes: number;
+  max_video_bytes: number;
+  max_video_seconds: number;
+  max_caption_length: number;
+  max_comment_length: number;
+  preview_seconds: number;
+  updated_at: string | null;
+  updated_by: string | null;
+}
+
+interface Overview {
+  settings: FeedSettings;
+  counts: {
+    visible: number;
+    under_review: number;
+    removed: number;
+    posts_7d: number;
+    reports_open: number;
+    reports_total: number;
+    pending_friend_requests: number;
+  };
+}
+
+interface MediaItem {
+  kind: string;
+  url: string;
+  thumb_url: string | null;
+  width?: number | null;
+  height?: number | null;
+  duration_ms?: number | null;
+}
+
+interface PostRow {
+  id: string;
+  user_id: string;
+  username: string;
+  avatar_url: string | null;
+  caption: string | null;
+  status: string;
+  report_count: number;
+  created_at: string;
+  removed_at: string | null;
+  removal_reason: string | null;
+  like_count: number;
+  comment_count: number;
+  media_count: number;
+  media: MediaItem[];
+}
+
+interface PostReport {
+  id: string;
+  reporter_id: string;
+  reporter_username: string | null;
+  reason: string;
+  details: string | null;
+  status: string;
+  content_type: string;
+  created_at: string;
+}
+
+interface PostDetail extends PostRow {
+  account_status: string | null;
+  reports: PostReport[];
+}
+
+interface PostPage {
+  items: PostRow[];
+  next_cursor: { created_at: string; id: string } | null;
+}
+
+interface SettingsDraft {
+  enabled: boolean;
+  maxPhotos: string;
+  maxImageMb: string;
+  maxVideoMb: string;
+  maxVideoSeconds: string;
+  maxCaptionLength: string;
+  maxCommentLength: string;
+  previewSeconds: string;
+}
+
+const STATUS_OPTIONS = [
+  { value: '', label: 'Tüm durumlar' },
+  { value: 'visible', label: 'Yayında' },
+  { value: 'under_review', label: 'İncelemede' },
+  { value: 'removed', label: 'Kaldırıldı' },
+  { value: 'deleted', label: 'Silindi' },
+];
+
+const STATUS_META: Record<string, { label: string; tone: 'green' | 'amber' | 'red' | 'gray' }> = {
+  visible: { label: 'Yayında', tone: 'green' },
+  under_review: { label: 'İncelemede', tone: 'amber' },
+  removed: { label: 'Kaldırıldı', tone: 'red' },
+  deleted: { label: 'Silindi', tone: 'gray' },
+};
+
+function draftFrom(settings: FeedSettings): SettingsDraft {
+  return {
+    enabled: settings.enabled,
+    maxPhotos: String(settings.max_photos),
+    maxImageMb: String(Math.round(settings.max_image_bytes / (1024 * 1024))),
+    maxVideoMb: String(Math.round(settings.max_video_bytes / (1024 * 1024))),
+    maxVideoSeconds: String(settings.max_video_seconds),
+    maxCaptionLength: String(settings.max_caption_length),
+    maxCommentLength: String(settings.max_comment_length),
+    previewSeconds: String(settings.preview_seconds),
+  };
+}
+
+export function Feed() {
+  const { hasPermission } = useAuth();
+  const canModerate = hasPermission('feed.moderate');
+  const canManage = hasPermission('feed.manage');
+  const canManageUsers = hasPermission('users.manage');
+
+  const [status, setStatus] = useState('');
+  const [search, setSearch] = useState('');
+  const debounced = useDebouncedValue(search);
+
+  const [rows, setRows] = useState<PostRow[]>([]);
+  const [cursor, setCursor] = useState<{ created_at: string; id: string } | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [listLoading, setListLoading] = useState(true);
+  const [listMore, setListMore] = useState(false);
+  const [listError, setListError] = useState<unknown>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
+
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<PostDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<unknown>(null);
+
+  const [action, setAction] = useState<{ kind: 'remove' | 'restore' | 'review'; post: PostRow } | null>(null);
+  const [userAction, setUserAction] = useState<{
+    kind: 'restrict' | 'suspend';
+    userId: string;
+    username: string;
+  } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [draft, setDraft] = useState<SettingsDraft | null>(null);
+
+  const overview = useAsync<Overview>(() => rpc('admin_feed_overview'), [reloadNonce]);
+  const settings = overview.data?.settings ?? null;
+
+  useEffect(() => {
+    if (settings && !draft) setDraft(draftFrom(settings));
+  }, [settings, draft]);
+
+  const loadPage = useCallback(
+    async (append: boolean, nextCursor: { created_at: string; id: string } | null) => {
+      if (append) setListMore(true);
+      else setListLoading(true);
+      setListError(null);
+      try {
+        const page = (await rpc('admin_list_feed_posts', {
+          p_status: status || null,
+          p_search: debounced || null,
+          p_cursor: append ? (nextCursor?.created_at ?? null) : null,
+          p_cursor_id: append ? (nextCursor?.id ?? null) : null,
+          p_limit: 30,
+        })) as PostPage;
+        setRows((prev) => (append ? [...prev, ...page.items] : page.items));
+        setCursor(page.next_cursor);
+        setHasMore(Boolean(page.next_cursor));
+      } catch (caught) {
+        setListError(caught);
+      } finally {
+        setListLoading(false);
+        setListMore(false);
+      }
+    },
+    [status, debounced]
+  );
+
+  useEffect(() => {
+    void loadPage(false, null);
+  }, [loadPage, reloadNonce]);
+
+  async function openDetail(id: string) {
+    setDetailId(id);
+    setDetail(null);
+    setDetailLoading(true);
+    setDetailError(null);
+    try {
+      const data = (await rpc('admin_feed_post_detail', { p_post_id: id })) as PostDetail;
+      setDetail(data);
+    } catch (caught) {
+      setDetailError(caught);
+    } finally {
+      setDetailLoading(false);
+    }
+  }
+
+  function refreshAll() {
+    setReloadNonce((value) => value + 1);
+    if (detailId) void openDetail(detailId);
+  }
+
+  async function applyStatus(reason: string) {
+    if (!action) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await rpc('admin_set_feed_post_status', {
+        p_post_id: action.post.id,
+        p_action: action.kind,
+        p_reason: reason || null,
+      });
+      setNotice(
+        action.kind === 'remove'
+          ? 'Gönderi kaldırıldı ve denetim kaydına yazıldı.'
+          : action.kind === 'restore'
+            ? 'Gönderi yeniden yayına alındı.'
+            : 'Gönderi incelemeye alındı.'
+      );
+      setAction(null);
+      refreshAll();
+    } catch (caught) {
+      setActionError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function applyUserStatus(reason: string) {
+    if (!userAction) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await rpc('admin_set_user_status', {
+        p_user_id: userAction.userId,
+        p_status: userAction.kind === 'suspend' ? 'suspended' : 'restricted',
+        p_reason: reason,
+      });
+      setNotice(
+        `@${userAction.username} hesabı ${userAction.kind === 'suspend' ? 'askıya alındı' : 'geçici olarak kısıtlandı'}.`
+      );
+      setUserAction(null);
+      refreshAll();
+    } catch (caught) {
+      setActionError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function saveSettings(reason: string) {
+    if (!draft) return;
+    const payload = {
+      p_enabled: draft.enabled,
+      p_max_photos: Number(draft.maxPhotos),
+      p_max_image_bytes: Math.round(Number(draft.maxImageMb) * 1024 * 1024),
+      p_max_video_bytes: Math.round(Number(draft.maxVideoMb) * 1024 * 1024),
+      p_max_video_seconds: Number(draft.maxVideoSeconds),
+      p_max_caption_length: Number(draft.maxCaptionLength),
+      p_max_comment_length: Number(draft.maxCommentLength),
+      p_preview_seconds: Number(draft.previewSeconds),
+      p_reason: reason,
+    };
+    setBusy(true);
+    setActionError(null);
+    rpc('admin_update_feed_settings', payload)
+      .then(() => {
+        setSettingsOpen(false);
+        setNotice('Keşfet ayarları güncellendi ve denetim kaydına yazıldı.');
+        setDraft(null);
+        overview.reload();
+      })
+      .catch((caught) => setActionError(friendlyError(caught)))
+      .finally(() => setBusy(false));
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Keşfet ve Gönderiler"
+        subtitle="18+ paylaşım akışı, medya limitleri, içerik şikâyetleri ve moderasyon işlemleri."
+        actions={
+          <div className="row gap">
+            <Link className="btn subtle" to="/reports">
+              İçerik şikâyetleri
+            </Link>
+            <Link className="btn subtle" to="/audit">
+              Moderasyon geçmişi
+            </Link>
+          </div>
+        }
+      />
+
+      {notice && <div className="alert success">{notice}</div>}
+      {overview.error && <ErrorBox error={overview.error} onRetry={overview.reload} />}
+      {overview.loading && !overview.data && <Loading />}
+
+      {overview.data && (
+        <div className="stats-grid">
+          <Stat label="Yayında" value={overview.data.counts.visible} tone="positive" />
+          <Stat label="İncelemede" value={overview.data.counts.under_review} tone="warning" />
+          <Stat label="Kaldırılan" value={overview.data.counts.removed} tone="danger" />
+          <Stat label="Son 7 gün" value={overview.data.counts.posts_7d} />
+          <Stat
+            label="Açık içerik şikâyeti"
+            value={overview.data.counts.reports_open}
+            tone="warning"
+            hint={`Toplam ${overview.data.counts.reports_total}`}
+          />
+          <Stat label="Bekleyen arkadaşlık" value={overview.data.counts.pending_friend_requests} />
+        </div>
+      )}
+
+      <InfoBanner title="Moderasyon akışı" tone="info">
+        Şikâyetler gönderiyi otomatik olarak gizlemez. İçerik yalnızca yönetici kararıyla kaldırılır;
+        kaldırma, geri yükleme ve hesap kısıtlama işlemleri gerekçesiyle birlikte{' '}
+        <Link to="/audit">denetim kaydına</Link> yazılır. Şikâyet kararları{' '}
+        <Link to="/reports">Şikâyetler</Link> sayfasındaki içerik kartından verilir. Açık cinsel içerik
+        dağıtımı mağaza politikaları gereği ürün kapsamı dışındadır; bu tür içerik incelendikten
+        sonra kaldırılır.
+      </InfoBanner>
+
+      {settings && draft && (
+        <Card
+          title="Akış ayarları"
+          actions={
+            canManage ? (
+              <div className="row gap">
+                <button
+                  className="btn subtle"
+                  onClick={() => setDraft(draftFrom(settings))}
+                  disabled={busy}
+                >
+                  Sıfırla
+                </button>
+                <button
+                  className="btn primary"
+                  onClick={() => {
+                    setActionError(null);
+                    setSettingsOpen(true);
+                  }}
+                  disabled={busy}
+                >
+                  Kaydet
+                </button>
+              </div>
+            ) : undefined
+          }
+        >
+          <div className="form-grid">
+            <Field label="Paylaşım açık">
+              <label className="row gap">
+                <input
+                  type="checkbox"
+                  checked={draft.enabled}
+                  disabled={!canManage}
+                  onChange={(event) => setDraft({ ...draft, enabled: event.target.checked })}
+                />
+                <span>{draft.enabled ? 'Açık' : 'Kapalı'}</span>
+              </label>
+            </Field>
+            <Field label="Maks. fotoğraf">
+              <input
+                className="input"
+                type="number"
+                min={1}
+                max={20}
+                value={draft.maxPhotos}
+                disabled={!canManage}
+                onChange={(event) => setDraft({ ...draft, maxPhotos: event.target.value })}
+              />
+            </Field>
+            <Field label="Maks. fotoğraf boyutu (MB)">
+              <input
+                className="input"
+                type="number"
+                min={1}
+                max={20}
+                value={draft.maxImageMb}
+                disabled={!canManage}
+                onChange={(event) => setDraft({ ...draft, maxImageMb: event.target.value })}
+              />
+            </Field>
+            <Field label="Maks. video boyutu (MB)">
+              <input
+                className="input"
+                type="number"
+                min={1}
+                max={200}
+                value={draft.maxVideoMb}
+                disabled={!canManage}
+                onChange={(event) => setDraft({ ...draft, maxVideoMb: event.target.value })}
+              />
+            </Field>
+            <Field label="Maks. video süresi (sn)">
+              <input
+                className="input"
+                type="number"
+                min={5}
+                max={600}
+                value={draft.maxVideoSeconds}
+                disabled={!canManage}
+                onChange={(event) => setDraft({ ...draft, maxVideoSeconds: event.target.value })}
+              />
+            </Field>
+            <Field label="Maks. açıklama (karakter)">
+              <input
+                className="input"
+                type="number"
+                min={10}
+                max={4000}
+                value={draft.maxCaptionLength}
+                disabled={!canManage}
+                onChange={(event) => setDraft({ ...draft, maxCaptionLength: event.target.value })}
+              />
+            </Field>
+            <Field label="Maks. yorum (karakter)">
+              <input
+                className="input"
+                type="number"
+                min={1}
+                max={2000}
+                value={draft.maxCommentLength}
+                disabled={!canManage}
+                onChange={(event) => setDraft({ ...draft, maxCommentLength: event.target.value })}
+              />
+            </Field>
+            <Field label="Profil önizleme (sn)">
+              <input
+                className="input"
+                type="number"
+                min={1}
+                max={10}
+                value={draft.previewSeconds}
+                disabled={!canManage}
+                onChange={(event) => setDraft({ ...draft, previewSeconds: event.target.value })}
+              />
+            </Field>
+          </div>
+          <p className="muted small">
+            Son güncelleme: {settings.updated_at ? formatDateTime(settings.updated_at) : '—'}
+          </p>
+        </Card>
+      )}
+
+      <Card title="Gönderiler">
+        <div className="filters">
+          <select
+            className="input"
+            value={status}
+            onChange={(event) => setStatus(event.target.value)}
+          >
+            {STATUS_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <input
+            className="input"
+            placeholder="Kullanıcı adı veya açıklama ara…"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
+        {listError ? (
+          <div className="pad">
+            <ErrorBox error={listError} onRetry={() => void loadPage(false, null)} />
+          </div>
+        ) : null}
+        {listLoading && rows.length === 0 && <Loading />}
+        {!listLoading && rows.length === 0 && !listError && (
+          <Empty title="Gönderi bulunamadı" />
+        )}
+        {rows.length > 0 && (
+          <>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Medya</th>
+                    <th>Gönderi</th>
+                    <th>Kullanıcı</th>
+                    <th>Durum</th>
+                    <th>Beğeni / Yorum</th>
+                    <th>Şikâyet</th>
+                    <th>Tarih</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => {
+                    const meta = STATUS_META[row.status] ?? { label: row.status, tone: 'gray' as const };
+                    return (
+                      <tr key={row.id}>
+                        <td>
+                          <div className="row gap">
+                            {row.media.slice(0, 3).map((media, index) => (
+                              <button
+                                key={index}
+                                className="thumb-button"
+                                onClick={() => void openDetail(row.id)}
+                                title={media.kind === 'video' ? 'Video' : 'Fotoğraf'}
+                              >
+                                {media.thumb_url ? (
+                                  <img src={media.thumb_url} alt="" className="admin-thumb" />
+                                ) : media.kind === 'video' ? (
+                                  <span className="admin-thumb video">▶</span>
+                                ) : (
+                                  <img src={media.url} alt="" className="admin-thumb" />
+                                )}
+                              </button>
+                            ))}
+                            {row.media_count > 3 && (
+                              <span className="muted small">+{row.media_count - 3}</span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="mono">{shortId(row.id)}</td>
+                        <td>
+                          <Link to={`/users/${row.user_id}`}>@{row.username}</Link>
+                          <div className="muted small clamp">
+                            {row.caption ?? '—'}
+                          </div>
+                        </td>
+                        <td>
+                          <Badge tone={meta.tone}>{meta.label}</Badge>
+                        </td>
+                        <td>
+                          {row.like_count} / {row.comment_count}
+                        </td>
+                        <td>
+                          {row.report_count > 0 ? (
+                            <Badge tone="amber">{row.report_count}</Badge>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td>{formatDateTime(row.created_at)}</td>
+                        <td className="right">
+                          <div className="row gap end">
+                            <button className="btn tiny" onClick={() => void openDetail(row.id)}>
+                              İncele
+                            </button>
+                            {canModerate && row.status !== 'removed' && row.status !== 'deleted' && (
+                              <button
+                                className="btn tiny danger"
+                                onClick={() => {
+                                  setActionError(null);
+                                  setAction({ kind: 'remove', post: row });
+                                }}
+                              >
+                                Kaldır
+                              </button>
+                            )}
+                            {canModerate && row.status === 'removed' && (
+                              <button
+                                className="btn tiny"
+                                onClick={() => {
+                                  setActionError(null);
+                                  setAction({ kind: 'restore', post: row });
+                                }}
+                              >
+                                Geri yükle
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="pager">
+              <span className="muted">{rows.length} kayıt gösteriliyor</span>
+              {hasMore && (
+                <button
+                  className="btn"
+                  disabled={listMore}
+                  onClick={() => void loadPage(true, cursor)}
+                >
+                  {listMore ? 'Yükleniyor…' : 'Daha fazla'}
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </Card>
+
+      <Modal
+        open={Boolean(detailId)}
+        title={detail ? `Gönderi ${shortId(detail.id)}` : 'Gönderi'}
+        subtitle={detail ? `@${detail.username} · ${formatDateTime(detail.created_at)}` : undefined}
+        onClose={() => setDetailId(null)}
+        wide
+        footer={
+          detail ? (
+            <div className="row gap end">
+              {canModerate && detail.status !== 'removed' && detail.status !== 'deleted' && (
+                <button
+                  className="btn danger"
+                  onClick={() => {
+                    setActionError(null);
+                    setAction({ kind: 'remove', post: detail });
+                  }}
+                >
+                  İçeriği kaldır
+                </button>
+              )}
+              {canModerate && detail.status === 'removed' && (
+                <button
+                  className="btn"
+                  onClick={() => {
+                    setActionError(null);
+                    setAction({ kind: 'restore', post: detail });
+                  }}
+                >
+                  Geri yükle
+                </button>
+              )}
+              {canModerate && detail.status === 'visible' && (
+                <button
+                  className="btn subtle"
+                  onClick={() => {
+                    setActionError(null);
+                    setAction({ kind: 'review', post: detail });
+                  }}
+                >
+                  İncelemeye al
+                </button>
+              )}
+              {canManageUsers && (
+                <>
+                  <button
+                    className="btn subtle"
+                    onClick={() => {
+                      setActionError(null);
+                      setUserAction({ kind: 'restrict', userId: detail.user_id, username: detail.username });
+                    }}
+                  >
+                    Geçici kısıtla
+                  </button>
+                  <button
+                    className="btn danger"
+                    onClick={() => {
+                      setActionError(null);
+                      setUserAction({ kind: 'suspend', userId: detail.user_id, username: detail.username });
+                    }}
+                  >
+                    Hesabı askıya al
+                  </button>
+                </>
+              )}
+            </div>
+          ) : undefined
+        }
+      >
+        {detailLoading && <Loading />}
+        {detailError ? <ErrorBox error={detailError} onRetry={() => detailId && void openDetail(detailId)} /> : null}
+        {detail && (
+          <>
+            <KeyValue
+              rows={[
+                ['Durum', <Badge tone={(STATUS_META[detail.status] ?? { tone: 'gray' as const }).tone}>{STATUS_META[detail.status]?.label ?? detail.status}</Badge>],
+                ['Hesap durumu', detail.account_status ?? '—'],
+                ['Beğeni / Yorum', `${detail.like_count} / ${detail.comment_count}`],
+                ['Şikâyet', String(detail.report_count)],
+                ['Kaldırılma', detail.removed_at ? `${formatDateTime(detail.removed_at)} · ${detail.removal_reason ?? '—'}` : '—'],
+              ]}
+            />
+            {detail.caption ? <p className="pre-wrap">{detail.caption}</p> : null}
+            <div className="media-grid">
+              {detail.media.map((media, index) =>
+                media.kind === 'video' ? (
+                  <video key={index} controls src={media.url} poster={media.thumb_url ?? undefined} />
+                ) : (
+                  <a key={index} href={media.url} target="_blank" rel="noreferrer">
+                    <img src={media.url} alt="" />
+                  </a>
+                )
+              )}
+            </div>
+            <h4>Şikâyetler</h4>
+            {detail.reports.length === 0 ? (
+              <p className="muted">Bu gönderi için şikâyet yok.</p>
+            ) : (
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Neden</th>
+                      <th>Bildiren</th>
+                      <th>Detay</th>
+                      <th>Durum</th>
+                      <th>Tarih</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {detail.reports.map((report) => (
+                      <tr key={report.id}>
+                        <td>{report.reason}</td>
+                        <td>@{report.reporter_username ?? '—'}</td>
+                        <td className="clamp">{report.details ?? '—'}</td>
+                        <td>{report.status}</td>
+                        <td>{formatDateTime(report.created_at)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )}
+      </Modal>
+
+      <ReasonModal
+        open={Boolean(action)}
+        title={
+          action?.kind === 'remove'
+            ? 'Gönderiyi kaldır'
+            : action?.kind === 'restore'
+              ? 'Gönderiyi geri yükle'
+              : 'İncelemeye al'
+        }
+        description={
+          action?.post ? `@${action.post.username} · ${shortId(action.post.id)}` : undefined
+        }
+        confirmLabel="Uygula"
+        danger={action?.kind === 'remove'}
+        reasonRequired={action?.kind === 'remove'}
+        busy={busy}
+        error={actionError}
+        onCancel={() => setAction(null)}
+        onConfirm={(reason) => void applyStatus(reason)}
+      />
+
+      <ReasonModal
+        open={Boolean(userAction)}
+        title={userAction?.kind === 'suspend' ? 'Hesabı askıya al' : 'Hesabı geçici kısıtla'}
+        description={
+          userAction
+            ? `@${userAction.username}. Askıya alınan hesap giriş yapamaz; kısıtlı hesap içerik paylaşamaz.`
+            : undefined
+        }
+        confirmLabel="Uygula"
+        danger={userAction?.kind === 'suspend'}
+        busy={busy}
+        error={actionError}
+        onCancel={() => setUserAction(null)}
+        onConfirm={(reason) => void applyUserStatus(reason)}
+      />
+
+      <ReasonModal
+        open={settingsOpen}
+        title="Keşfet ayarlarını kaydet"
+        description="Yeni limitler bir sonraki paylaşım ve yüklemede geçerli olur."
+        confirmLabel="Kaydet"
+        busy={busy}
+        error={actionError}
+        onCancel={() => setSettingsOpen(false)}
+        onConfirm={saveSettings}
+      />
+    </>
+  );
+}

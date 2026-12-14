@@ -92,7 +92,7 @@ export default function BlockedUsersScreen() {
                 borderBottomColor: colors.border,
               }}
             >
-              <Avatar uri={item.profile?.avatarUrl} name={name} size={44} />
+              <Avatar uri={item.profile?.avatarUrl} name={name} size={44} userId={item.profile?.id} />
               <View style={{ flex: 1 }}>
                 <AppText variant="body" style={{ fontWeight: '500' }}>
                   {name}

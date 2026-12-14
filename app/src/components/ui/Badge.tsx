@@ -9,16 +9,23 @@ interface BadgeProps {
   tone?: BadgeTone;
 }
 
-const toneStyles: Record<BadgeTone, { background: string; text: string }> = {
-  neutral: { background: colors.surfaceStrong, text: colors.textSecondary },
-  accent: { background: colors.accentSoft, text: colors.accent },
-  success: { background: colors.successSoft, text: colors.success },
-  warning: { background: colors.warningSoft, text: colors.warning },
-  danger: { background: colors.dangerSoft, text: colors.danger },
-};
+function toneStyleFor(tone: BadgeTone): { background: string; text: string } {
+  switch (tone) {
+    case 'neutral':
+      return { background: colors.surfaceStrong, text: colors.textSecondary };
+    case 'accent':
+      return { background: colors.accentSoft, text: colors.accent };
+    case 'success':
+      return { background: colors.successSoft, text: colors.success };
+    case 'warning':
+      return { background: colors.warningSoft, text: colors.warning };
+    case 'danger':
+      return { background: colors.dangerSoft, text: colors.danger };
+  }
+}
 
 export function Badge({ label, tone = 'neutral' }: BadgeProps) {
-  const toneStyle = toneStyles[tone];
+  const toneStyle = toneStyleFor(tone);
   return (
     <View
       style={{

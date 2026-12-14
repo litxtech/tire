@@ -1,37 +1,193 @@
+import {
+  GoogleSignin,
+  isErrorWithCode,
+  statusCodes,
+} from '@react-native-google-signin/google-signin';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
-import * as WebBrowser from 'expo-web-browser';
+import { requireOptionalNativeModule } from 'expo-modules-core';
+import { Platform } from 'react-native';
+import { env } from '@/config/env';
 import { supabase } from '@/services/supabase';
 import { createSessionFromTokens } from './api';
 import { authRedirectUrl, parseAuthRedirect } from './redirect';
 
-/** Tarayıcı üzerinden OAuth akışı kullanan sağlayıcılar. */
-export type BrowserProvider = 'google' | 'twitter' | 'twitch';
+type WebBrowserModule = typeof import('expo-web-browser');
+let webBrowserModule: WebBrowserModule | null | undefined;
 
-export async function signInWithProvider(provider: BrowserProvider): Promise<boolean> {
-  const redirectTo = authRedirectUrl('/auth/callback');
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider,
-    options: { redirectTo, skipBrowserRedirect: true },
+/** Native modül eski/dev derlemede yoksa paketi hiç `require` etmeyiz. */
+function webBrowser(): WebBrowserModule | null {
+  if (Platform.OS === 'web') return null;
+  if (webBrowserModule !== undefined) return webBrowserModule;
+  try {
+    if (requireOptionalNativeModule('ExpoWebBrowser') == null) {
+      webBrowserModule = null;
+      return null;
+    }
+    webBrowserModule = require('expo-web-browser') as WebBrowserModule;
+  } catch {
+    webBrowserModule = null;
+  }
+  return webBrowserModule;
+}
+
+let googleConfigured = false;
+
+/**
+ * iOS giriş onay penceresi ("… şununla giriş yapmak istiyor") açılan URL'nin
+ * domainini gösterir. Flow'u kendi domainimizden başlatınca "supabase.co"
+ * yerine "sigochat.com" görünür; worker yalnızca kendi Supabase authorize
+ * adresine yönlendirir (bkz. sigo-web/src/worker.js).
+ */
+const SSO_START_URL = 'https://sigochat.com/auth/start';
+const SSO_AUTHORIZE_PATH = '/auth/v1/authorize';
+
+function ssoStartUrl(target: string): string {
+  try {
+    const url = new URL(target);
+    const supabaseHost = new URL(env.supabaseUrl).hostname;
+    if (url.protocol !== 'https:' || url.hostname !== supabaseHost) return target;
+    if (url.pathname !== SSO_AUTHORIZE_PATH) return target;
+    return `${SSO_START_URL}?to=${encodeURIComponent(target)}`;
+  } catch {
+    return target;
+  }
+}
+
+function configureGoogle() {
+  if (googleConfigured) return;
+  GoogleSignin.configure({
+    webClientId: env.googleWebClientId ?? undefined,
+    iosClientId: env.googleIosClientId ?? undefined,
+    offlineAccess: false,
+  });
+  googleConfigured = true;
+}
+
+/**
+ * Google girişi: varsayılan olarak uygulama içi tarayıcıda tek hesap seçimi.
+ * Native seçici yalnızca `EXPO_PUBLIC_GOOGLE_NATIVE=1` ile açılır (bkz. aşağıdaki not).
+ */
+export async function signInWithGoogle(): Promise<boolean> {
+  if (Platform.OS === 'web') {
+    const origin = (globalThis as { location?: { origin?: string } }).location?.origin;
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: origin ? { redirectTo: `${origin}/` } : undefined,
+    });
+    if (error) throw error;
+    return true;
+  }
+
+  if (nativeGoogleAvailable()) {
+    try {
+      return await signInWithGoogleNative();
+    } catch (error) {
+      if (isErrorWithCode(error) && error.code === statusCodes.SIGN_IN_CANCELLED) return false;
+      // SHA-1 imzası GCP'de kayıtlı değilse (DEVELOPER_ERROR) veya istemci kimliği
+      // eksikse uygulama içi tarayıcıdaki Supabase OAuth akışına düşeriz.
+      if (webBrowser() === null) throw error;
+    }
+  }
+  return signInWithBrowserOAuth('google');
+}
+
+/**
+ * Native seçici yalnızca açıkça etkinleştirildiyse denenir. Android imza
+ * parmak izi Google Cloud'da kayıtlı değilken native çağrı hesap seçiminden
+ * sonra hata veriyor ve ardından web seçicisi açıldığı için kullanıcı
+ * e-postasını iki kez seçmek zorunda kalıyordu.
+ */
+function nativeGoogleAvailable(): boolean {
+  if (!env.googleNative || !env.googleWebClientId) return false;
+  if (Platform.OS === 'ios') return Boolean(env.googleIosClientId);
+  return Platform.OS === 'android';
+}
+
+async function signInWithGoogleNative(): Promise<boolean> {
+  if (!env.googleWebClientId) throw new Error('google_not_configured');
+  if (Platform.OS === 'ios' && !env.googleIosClientId) {
+    throw new Error('google_not_configured');
+  }
+
+  configureGoogle();
+  if (Platform.OS === 'android') {
+    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+  }
+
+  let result: Awaited<ReturnType<typeof GoogleSignin.signIn>>;
+  try {
+    result = await GoogleSignin.signIn();
+  } catch (error) {
+    if (isErrorWithCode(error) && error.code === statusCodes.SIGN_IN_CANCELLED) {
+      return false;
+    }
+    throw error;
+  }
+
+  if (result.type === 'cancelled') return false;
+  const idToken = result.data.idToken;
+  if (!idToken) throw new Error('google_token_missing');
+
+  const { error } = await supabase.auth.signInWithIdToken({
+    provider: 'google',
+    token: idToken,
   });
   if (error) throw error;
-  if (!data?.url) throw new Error('oauth_url_missing');
+  return true;
+}
 
-  const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-  if (result.type !== 'success') return false;
+/** Uygulama içi tarayıcı (Custom Tabs / ASWebAuthenticationSession) ile OAuth. */
+async function signInWithBrowserOAuth(provider: 'google' | 'x' | 'twitch'): Promise<boolean> {
+  const browser = webBrowser();
+  if (!browser) throw new Error(`${provider}_web_browser_missing`);
+  // Android'de Custom Tab'ı önceden ısıt; ilk açılış gecikmesini azaltır.
+  void browser.warmUpAsync().catch(() => undefined);
+
+  const redirectUrl = authRedirectUrl('/auth/callback');
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider,
+    options: { redirectTo: redirectUrl, skipBrowserRedirect: true },
+  });
+  if (error) throw error;
+  if (!data.url) throw new Error(`${provider}_oauth_failed`);
+
+  const result = await browser.openAuthSessionAsync(ssoStartUrl(data.url), redirectUrl, {
+    // Android Custom Tab'ı son kullanılanlar listesinde bırakma.
+    showInRecents: false,
+  });
+  if (result.type !== 'success' || !result.url) return false;
 
   const parsed = parseAuthRedirect(result.url);
-  if (parsed.error) throw new Error(parsed.errorDescription ?? parsed.error);
-  if (parsed.accessToken && parsed.refreshToken) {
-    await createSessionFromTokens(parsed.accessToken, parsed.refreshToken);
+  // Kullanıcı sağlayıcı ekranında vazgeçtiyse hata gösterilmez.
+  if (parsed.error === 'access_denied') return false;
+  if (parsed.error || !parsed.accessToken || !parsed.refreshToken) {
+    throw new Error(parsed.errorDescription ?? parsed.error ?? `${provider}_oauth_failed`);
+  }
+  await createSessionFromTokens(parsed.accessToken, parsed.refreshToken);
+  return true;
+}
+
+/** X (Twitter) ve Twitch: Supabase'deki OAuth 2.0 sağlayıcıları. */
+async function signInWithExternalProvider(provider: 'x' | 'twitch'): Promise<boolean> {
+  if (Platform.OS === 'web') {
+    const origin = (globalThis as { location?: { origin?: string } }).location?.origin;
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: origin ? { redirectTo: `${origin}/` } : undefined,
+    });
+    if (error) throw error;
     return true;
   }
-  if (parsed.code) {
-    const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(parsed.code);
-    if (exchangeError) throw exchangeError;
-    return true;
-  }
-  throw new Error('oauth_tokens_missing');
+  return signInWithBrowserOAuth(provider);
+}
+
+export function signInWithX(): Promise<boolean> {
+  return signInWithExternalProvider('x');
+}
+
+export function signInWithTwitch(): Promise<boolean> {
+  return signInWithExternalProvider('twitch');
 }
 
 export async function signInWithApple(): Promise<boolean> {

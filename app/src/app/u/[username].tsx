@@ -1,12 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
-import { Avatar } from '@/components/ui/Avatar';
 import { BackHeader } from '@/components/ui/BackHeader';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { colors, radius, spacing } from '@/constants/theme';
@@ -17,61 +15,164 @@ import { CountryField } from '@/features/countries/CountryField';
 import { fetchProfilePresence } from '@/features/discover/api';
 import type { ProfilePresence } from '@/features/discover/types';
 import { formatLastSeen } from '@/features/discover/utils';
-import { fetchPublicProfile } from '@/features/profile/api';
-import type { PublicProfile } from '@/features/profile/types';
-import { displayName, formatDate } from '@/features/profile/utils';
+import { fetchProfileStats, fetchPublicProfile, fetchPublicProfileById } from '@/features/profile/api';
+import { ProfileHero } from '@/features/profile/components/ProfileHero';
+import { fetchFeedPage, fetchFeedSettings, fetchFeedUserSummary } from '@/features/feed/api';
+import { ProfilePostGrid } from '@/features/feed/components/FeedGrid';
+import type { FeedPost, FeedSettings } from '@/features/feed/types';
+import { fetchProfileLevel } from '@/features/frames/api';
+import { ProfileLevelBar } from '@/features/frames/components/LevelBadge';
+import type { ProfileLevelInfo } from '@/features/frames/types';
+import { FriendButton } from '@/features/friends/FriendButton';
+import { BottomSheet } from '@/features/messages/components/BottomSheet';
+import { SheetAction } from '@/features/messages/components/SheetAction';
+import { recordProfileView } from '@/features/tasks/api';
+import type { ProfileStats, PublicProfile } from '@/features/profile/types';
+import { formatDate } from '@/features/profile/utils';
 import { startDirectConversation } from '@/features/messages/api';
 import { blockUser, isBlocked, unblockUser } from '@/features/safety/api';
+import { StarProfileSection } from '@/features/star/StarProfileSection';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
+
+interface PublicProfileSnapshot {
+  profile: PublicProfile;
+  stats: ProfileStats | null;
+  presence: ProfilePresence | null;
+  posts: FeedPost[];
+  postCount: number | null;
+  feedSettings: FeedSettings | null;
+  levelInfo: ProfileLevelInfo | null;
+  blocked: boolean;
+}
+
+// Profil tekrar açıldığında ağ beklemeden anında göstermek için oturum içi önbellek.
+const profileCache = new Map<string, PublicProfileSnapshot>();
+const PROFILE_CACHE_LIMIT = 40;
+
+function readProfileCache(key: string): PublicProfileSnapshot | null {
+  return key ? profileCache.get(key) ?? null : null;
+}
+
+function writeProfileCache(key: string, snapshot: PublicProfileSnapshot) {
+  if (!key) return;
+  profileCache.delete(key);
+  profileCache.set(key, snapshot);
+  while (profileCache.size > PROFILE_CACHE_LIMIT) {
+    const oldest = profileCache.keys().next().value;
+    if (!oldest) break;
+    profileCache.delete(oldest);
+  }
+}
 
 export default function PublicProfileScreen() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const { user } = useAuth();
   const { startCall } = useCall();
-  const { username } = useLocalSearchParams<{ username: string }>();
+  const { username, id } = useLocalSearchParams<{ username: string; id?: string }>();
 
-  const [profile, setProfile] = useState<PublicProfile | null>(null);
-  const [presence, setPresence] = useState<ProfilePresence | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [blocked, setBlocked] = useState(false);
+  const cacheKey = id?.trim() ? id.trim() : username ?? '';
+  const cached = readProfileCache(cacheKey);
+
+  const [profile, setProfile] = useState<PublicProfile | null>(cached?.profile ?? null);
+  const [stats, setStats] = useState<ProfileStats | null>(cached?.stats ?? null);
+  const [presence, setPresence] = useState<ProfilePresence | null>(cached?.presence ?? null);
+  const [loading, setLoading] = useState(!cached);
+  const [blocked, setBlocked] = useState(cached?.blocked ?? false);
   const [busy, setBusy] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
   const [messaging, setMessaging] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [notice, setNotice] = useState<TranslationKey | null>(null);
+  const [posts, setPosts] = useState<FeedPost[]>(cached?.posts ?? []);
+  const [postCount, setPostCount] = useState<number | null>(cached?.postCount ?? null);
+  const [feedSettings, setFeedSettings] = useState<FeedSettings | null>(cached?.feedSettings ?? null);
+  const [levelInfo, setLevelInfo] = useState<ProfileLevelInfo | null>(cached?.levelInfo ?? null);
+
+  useEffect(() => {
+    if (!profile) return;
+    const snapshot: PublicProfileSnapshot = {
+      profile,
+      stats,
+      presence,
+      posts,
+      postCount,
+      feedSettings,
+      levelInfo,
+      blocked,
+    };
+    writeProfileCache(cacheKey, snapshot);
+    if (profile.id !== cacheKey) writeProfileCache(profile.id, snapshot);
+  }, [cacheKey, profile, stats, presence, posts, postCount, feedSettings, levelInfo, blocked]);
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      setLoading(true);
-      setError(null);
-      setPresence(null);
-      setBlocked(false);
-      fetchPublicProfile(username ?? '')
+      const cachedNow = readProfileCache(cacheKey);
+      if (!cachedNow) {
+        setLoading(true);
+        setError(null);
+      }
+      const target = id?.trim() ? fetchPublicProfileById(id) : fetchPublicProfile(username ?? '');
+      target
         .then(async (data) => {
           if (!active) return;
+          if (!data) {
+            setProfile(null);
+            return;
+          }
+          if (!cachedNow) {
+            setPosts([]);
+            setPostCount(null);
+          } else if (cachedNow.profile.id !== data.id) {
+            setStats(null);
+            setPresence(null);
+            setPosts([]);
+            setPostCount(null);
+            setLevelInfo(null);
+          }
           setProfile(data);
-          if (data) {
-            fetchProfilePresence(data.id)
-              .then((next) => active && setPresence(next))
-              .catch(() => active && setPresence(null));
-            if (user) {
-              try {
-                const isBlockedNow = await isBlocked(data.id);
-                if (active) setBlocked(isBlockedNow);
-              } catch {
-                // engel durumu okunamazsa eylemler yine de sunucuda doğrulanır
-              }
+          if (user) {
+            fetchFeedPage(null, data.id, 30)
+              .then((page) => active && setPosts(page.items))
+              .catch(() => {
+                if (active && !cachedNow) setPosts([]);
+              });
+            fetchFeedUserSummary(data.id)
+              .then((summary) => active && setPostCount(summary.postCount))
+              .catch(() => active && !cachedNow && setPostCount(null));
+            fetchFeedSettings()
+              .then((config) => active && setFeedSettings(config))
+              .catch(() => active && !cachedNow && setFeedSettings(null));
+          }
+          fetchProfileStats(data.id)
+            .then((next) => active && setStats(next))
+            .catch(() => active && !cachedNow && setStats(null));
+          fetchProfilePresence(data.id)
+            .then((next) => active && setPresence(next))
+            .catch(() => active && !cachedNow && setPresence(null));
+          if (user) {
+            fetchProfileLevel(data.id)
+              .then((next) => active && setLevelInfo(next))
+              .catch(() => active && !cachedNow && setLevelInfo(null));
+            try {
+              const isBlockedNow = await isBlocked(data.id);
+              if (active) setBlocked(isBlockedNow);
+            } catch {
+              // engel durumu okunamazsa eylemler yine de sunucuda doğrulanır
             }
+            if (user.id !== data.id) recordProfileView(data.id).catch(() => undefined);
           }
         })
-        .catch(() => active && setError('errors.loadFailed'))
+        .catch(() => {
+          if (active && !cachedNow) setError('errors.loadFailed');
+        })
         .finally(() => active && setLoading(false));
       return () => {
         active = false;
       };
-    }, [username, user])
+    }, [username, id, user, cacheKey])
   );
 
   const isSelf = Boolean(user && profile && user.id === profile.id);
@@ -106,6 +207,7 @@ export default function PublicProfileScreen() {
 
   async function handleBlockToggle() {
     if (!profile) return;
+    if (busy) return;
     if (!user) {
       router.push('/login');
       return;
@@ -147,135 +249,237 @@ export default function PublicProfileScreen() {
     ]);
   }
 
+  function openPost(post: FeedPost) {
+    const media = post.media[0];
+    const poster = media ? (media.kind === 'photo' ? media.url : media.thumbUrl) : null;
+    const index = posts.findIndex((item) => item.id === post.id);
+    router.push({
+      pathname: '/post/[id]',
+      params: {
+        id: post.id,
+        poster: poster ?? '',
+        url: media?.url ?? '',
+        kind: media?.kind ?? '',
+        ids: JSON.stringify(posts.map((item) => item.id)),
+        index: String(index >= 0 ? index : 0),
+      },
+    });
+  }
+
   return (
-    <Screen scroll>
-      <BackHeader title={profile ? `@${profile.username}` : t('profile.title')} />
+    <Screen scroll padded={false}>
+      <View style={{ paddingHorizontal: spacing.xl }}>
+        <BackHeader
+          title={profile ? `@${profile.username}` : t('profile.title')}
+          right={
+            profile && !isSelf && !loading ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('public.profileActions')}
+                hitSlop={10}
+                onPress={() => setActionsOpen(true)}
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  backgroundColor: colors.surface,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="ellipsis-horizontal" size={19} color={colors.text} />
+              </Pressable>
+            ) : undefined
+          }
+        />
 
-      {loading ? (
-        <View style={{ paddingVertical: spacing.xxl, alignItems: 'center', gap: spacing.sm }}>
-          <ActivityIndicator color={colors.accent} />
-          <AppText variant="caption" color={colors.muted}>
-            {t('public.loading')}
-          </AppText>
-        </View>
-      ) : !profile ? (
-        <Notice tone="error" message={t('public.notFound')} />
-      ) : (
-        <>
-          {notice ? <Notice tone="success" message={t(notice)} /> : null}
-          {error ? <Notice tone="error" message={t(error)} /> : null}
-          {blocked ? (
+        {loading ? (
+          <View style={{ paddingTop: spacing.lg, gap: spacing.md }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }}>
+              <View style={{ width: 88, height: 88, borderRadius: 44, backgroundColor: colors.surfaceStrong }} />
+              <View style={{ flex: 1, gap: spacing.sm }}>
+                <View style={{ height: 14, borderRadius: 7, backgroundColor: colors.surfaceStrong }} />
+                <View style={{ width: '70%', height: 10, borderRadius: 5, backgroundColor: colors.surface }} />
+              </View>
+            </View>
+            <View style={{ width: 160, height: 14, borderRadius: 7, backgroundColor: colors.surfaceStrong }} />
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              <View style={{ flex: 1, height: 44, borderRadius: radius.md, backgroundColor: colors.surface }} />
+              <View style={{ flex: 1, height: 44, borderRadius: radius.md, backgroundColor: colors.surface }} />
+            </View>
+          </View>
+        ) : !profile ? (
+          <Notice tone="error" message={t('public.notFound')} />
+        ) : (
+          <>
+            {notice ? <Notice tone="success" message={t(notice)} /> : null}
+            {error ? <Notice tone="error" message={t(error)} /> : null}
+            {blocked ? (
+              <View style={{ marginTop: spacing.sm }}>
+                <Notice tone="info" message={t('public.blockedNotice')} />
+              </View>
+            ) : null}
+
             <View style={{ marginTop: spacing.sm }}>
-              <Notice tone="info" message={t('public.blockedNotice')} />
+              <ProfileHero
+                profile={profile}
+                stats={stats}
+                postCount={postCount}
+                rounded
+                online={presence ? presence.isOnline : false}
+                verified={profile.identityVerified}
+                badges={
+                  levelInfo?.level ? (
+                    <ProfileLevelBar
+                      level={levelInfo.level}
+                      nextLevel={levelInfo.nextLevel}
+                      isMaxLevel={levelInfo.isMaxLevel}
+                    />
+                  ) : null
+                }
+                meta={
+                  <View style={{ alignItems: 'center', gap: 3 }}>
+                    {presence ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                        <View
+                          style={{
+                            width: 7,
+                            height: 7,
+                            borderRadius: 4,
+                            backgroundColor: presence.isOnline ? colors.success : colors.muted,
+                          }}
+                        />
+                        <AppText variant="caption" color={presence.isOnline ? colors.success : colors.muted}>
+                          {presence.isOnline ? t('discover.online') : t('discover.offline')}
+                        </AppText>
+                      </View>
+                    ) : null}
+                    {lastSeenLabel ? (
+                      <AppText variant="small" color={colors.muted}>
+                        {t('discover.lastSeen', { time: lastSeenLabel })}
+                      </AppText>
+                    ) : null}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <CountryField code={profile.countryCode} />
+                      <View style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: colors.muted }} />
+                      <AppText variant="small" color={colors.muted}>
+                        {t('public.joined', { date: formatDate(profile.createdAt, locale) })}
+                      </AppText>
+                    </View>
+                  </View>
+                }
+              >
+                {isSelf ? (
+                  <Button label={t('public.editProfile')} onPress={() => router.push('/profile/edit')} />
+                ) : blocked ? null : (
+                  <>
+                    <FriendButton targetUserId={profile.id} />
+                    <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                      <Button label={t('discover.call')} onPress={handleCall} style={{ flex: 1 }} />
+                      <Button
+                        label={t('messages.startChat')}
+                        variant="secondary"
+                        loading={messaging}
+                        onPress={() => void handleMessage()}
+                        style={{ flex: 1 }}
+                      />
+                    </View>
+                  </>
+                )}
+              </ProfileHero>
             </View>
-          ) : null}
+          </>
+        )}
 
-          <Card style={{ alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm }}>
-            <Avatar
-              uri={profile.avatarUrl}
-              name={displayName(profile)}
-              size={96}
-            />
-            <AppText variant="title">{displayName(profile)}</AppText>
-            <AppText variant="caption" color={colors.textSecondary}>
-              @{profile.username}
+        {!loading && profile && user && !blocked ? (
+          <StarProfileSection userId={profile.id} />
+        ) : null}
+      </View>
+
+      {!loading && profile && user && !blocked ? (
+        <>
+          <View
+            style={{
+              paddingHorizontal: spacing.xl,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              marginTop: spacing.lg,
+              marginBottom: spacing.sm,
+            }}
+          >
+            <Ionicons name="grid-outline" size={15} color={colors.muted} />
+            <AppText variant="heading" style={{ flex: 1 }}>
+              {t('feed.posts')}
             </AppText>
-            <CountryField code={profile.countryCode} />
-
-            {presence ? (
-              <View style={{ alignItems: 'center', gap: 2 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                  <View
-                    style={{
-                      width: 7,
-                      height: 7,
-                      borderRadius: 4,
-                      backgroundColor: presence.isOnline ? colors.success : colors.muted,
-                    }}
-                  />
-                  <AppText variant="caption" color={presence.isOnline ? colors.success : colors.muted}>
-                    {presence.isOnline ? t('discover.online') : t('discover.offline')}
-                  </AppText>
-                </View>
-                {lastSeenLabel ? (
-                  <AppText variant="small" color={colors.muted}>
-                    {t('discover.lastSeen', { time: lastSeenLabel })}
-                  </AppText>
-                ) : null}
-              </View>
-            ) : null}
-
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 4,
-                backgroundColor: colors.coinSoft,
-                borderRadius: radius.full,
-                paddingHorizontal: spacing.md,
-                paddingVertical: 4,
-              }}
-            >
-              <Ionicons name="logo-bitcoin" size={14} color={colors.coin} />
-              <AppText variant="caption" color={colors.coin}>
-                {t('discover.pricePerMinute', { price: profile.pricePerMinute })}
-              </AppText>
-            </View>
-
             <AppText variant="caption" color={colors.muted}>
-              {t('public.joined', { date: formatDate(profile.createdAt, locale) })}
+              {postCount === null ? '—' : t('feed.postCount', { count: postCount })}
             </AppText>
-            {profile.bio ? (
-              <View style={{ alignSelf: 'stretch', marginTop: spacing.md, gap: spacing.xs }}>
-                <AppText variant="caption" color={colors.textSecondary}>
-                  {t('public.about')}
-                </AppText>
-                <AppText variant="body">{profile.bio}</AppText>
-              </View>
-            ) : null}
-          </Card>
-
-          {isSelf ? (
-            <Button
-              label={t('public.editProfile')}
-              variant="secondary"
-              onPress={() => router.push('/profile/edit')}
-              style={{ marginTop: spacing.lg }}
+          </View>
+          {posts.length > 0 ? (
+            <ProfilePostGrid
+              items={posts}
+              previewSeconds={feedSettings?.previewSeconds ?? 3}
+              onPressPost={openPost}
             />
           ) : (
-            <View style={{ gap: spacing.sm, marginTop: spacing.lg }}>
-              {!blocked ? (
-                <>
-                  <Button
-                    label={t('messages.startChat')}
-                    variant="secondary"
-                    loading={messaging}
-                    onPress={() => void handleMessage()}
-                  />
-                  <Button label={t('discover.call')} onPress={handleCall} />
-                </>
-              ) : null}
-              <Button
-                label={blocked ? t('safety.unblock') : t('safety.block')}
-                variant="secondary"
-                loading={busy}
-                onPress={handleBlockToggle}
-              />
-              <Button
-                label={t('safety.report')}
-                variant="danger"
-                onPress={() => {
-                  if (!user) {
-                    router.push('/login');
-                    return;
-                  }
-                  router.push({ pathname: '/report/[userId]', params: { userId: profile.id } });
+            <View style={{ paddingHorizontal: spacing.xl }}>
+              <View
+                style={{
+                  paddingVertical: spacing.xl,
+                  alignItems: 'center',
+                  gap: spacing.sm,
+                  borderRadius: radius.lg,
+                  backgroundColor: colors.surface,
                 }}
-              />
+              >
+                <Ionicons name="images-outline" size={24} color={colors.muted} />
+                <AppText variant="caption" color={colors.muted}>
+                  {t('feed.emptyProfile')}
+                </AppText>
+              </View>
             </View>
           )}
+          <View style={{ height: spacing.xl }} />
         </>
-      )}
+      ) : null}
+
+      {/* Bildir ve engelle işlemleri başlıktaki üç noktalı menüye taşındı. */}
+      <BottomSheet
+        visible={actionsOpen}
+        title={t('public.profileActions')}
+        onClose={() => setActionsOpen(false)}
+      >
+        <SheetAction
+          icon="flag-outline"
+          label={t('safety.report')}
+          onPress={() => {
+            setActionsOpen(false);
+            if (!user) {
+              router.push('/login');
+              return;
+            }
+            if (profile) {
+              router.push({ pathname: '/report/[userId]', params: { userId: profile.id } });
+            }
+          }}
+        />
+        <SheetAction
+          icon={blocked ? 'ban-outline' : 'ban'}
+          label={blocked ? t('safety.unblock') : t('safety.block')}
+          tone={blocked ? 'default' : 'danger'}
+          onPress={() => {
+            setActionsOpen(false);
+            if (blocked) {
+              void handleBlockToggle();
+              return;
+            }
+            // Kapanan modal ile aynı karede Alert açmak iOS'ta sessizce
+            // yutulabiliyor; sheet'in solma süresi kadar beklenir.
+            setTimeout(() => void handleBlockToggle(), 260);
+          }}
+        />
+      </BottomSheet>
     </Screen>
   );
 }

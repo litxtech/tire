@@ -1,30 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import {
-  AudioSession,
-  LiveKitRoom,
-  useConnectionState,
-  useLocalParticipant,
-  useRemoteParticipants,
-  useRoomContext,
-  useTracks,
-  VideoTrack,
-} from '@livekit/react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import {
-  ConnectionQuality,
-  ConnectionState,
-  Room,
-  RoomEvent,
-  Track,
-  VideoPresets,
-  type RoomOptions,
-} from 'livekit-client';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   BackHandler,
+  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -34,48 +15,30 @@ import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
-import { colors, radius, spacing } from '@/constants/theme';
+import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCall } from '@/features/calls/CallContext';
-import type { CallBilling } from '@/features/calls/api';
+import { useCallStage } from '@/features/calls/CallStage';
 import type { CallRecord } from '@/features/calls/types';
 import { callResultKey, formatDuration, resolvedDuration } from '@/features/calls/utils';
-import { useCallBilling } from '@/features/calls/useCallBilling';
 import { countryName, flagEmoji, getCountry } from '@/features/countries/helpers';
-import { fetchLivekitToken, type LiveKitToken } from '@/features/livekit/api';
 import { displayName } from '@/features/profile/utils';
 import type { PublicProfile } from '@/features/profile/types';
-import { blockUser } from '@/features/safety/api';
+import { useScreenProtection } from '@/features/security/useScreenProtection';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 
 const DARK_BACKGROUND = '#0B0D10';
 
-function formatLiveDuration(startedAt: string | null, locale: string): string {
-  if (!startedAt) return '00:00';
-  const elapsed = Math.floor((Date.now() - new Date(startedAt).getTime()) / 1000);
-  return formatDuration(Number.isFinite(elapsed) ? elapsed : 0, locale);
-}
-
-function useLiveDuration(startedAt: string | null, active: boolean, locale: string): string {
-  const [label, setLabel] = useState(() => formatLiveDuration(startedAt, locale));
-
-  useEffect(() => {
-    if (!active) return;
-    const tick = () => setLabel(formatLiveDuration(startedAt, locale));
-    tick();
-    const timer = setInterval(tick, 1000);
-    return () => clearInterval(timer);
-  }, [active, startedAt, locale]);
-
-  return label;
-}
 
 export default function CallScreen() {
   const { t, isRTL } = useI18n();
   const router = useRouter();
-  const { user } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
+  // iOS'ta ekran-karartma koruması SecureWindowCanvas ile çalışır ve canlı görüşme
+  // sırasında native video yüzeylerini karartır; bu yüzden arama rotasında kilit
+  // iOS'ta kapalı tutulur (Android FLAG_SECURE etkilenmez, açık kalır).
+  useScreenProtection(`call:${id ?? 'unknown'}`, Platform.OS !== 'ios');
   const {
     call,
     peer,
@@ -86,34 +49,13 @@ export default function CallScreen() {
     reject,
     cancel,
     hangUp,
-    markConnected,
-    markReconnecting,
-    markDisconnected,
     ensureCall,
     dismiss,
   } = useCall();
+  const { liveReady, tokenError, retryToken, fatalError } = useCallStage();
 
-  const [session, setSession] = useState<
-    | { callId: string; attempt: number; token: LiveKitToken; error?: undefined }
-    | { callId: string; attempt: number; token?: undefined; error: TranslationKey }
-    | null
-  >(null);
-  const [audioToken, setAudioToken] = useState<LiveKitToken | null>(null);
-  const [tokenAttempt, setTokenAttempt] = useState(0);
-  const [localFailure, setLocalFailure] = useState<{
-    callId: string | null;
-    error: TranslationKey | null;
-  }>({ callId: null, error: null });
   const [missing, setMissing] = useState<{ callId: string | null }>({ callId: null });
   const missingCall = missing.callId === id;
-
-  const currentSession =
-    session && session.callId === id && session.attempt === tokenAttempt ? session : null;
-  const token = currentSession?.token ?? null;
-  const tokenError = currentSession?.error ?? null;
-  const localError = localFailure.callId === id ? localFailure.error : null;
-  const liveToken = call?.id === id && call.status === 'accepted' ? token : null;
-  const audioReady = liveToken != null && audioToken === liveToken;
 
   useEffect(() => {
     if (!id) return;
@@ -126,38 +68,8 @@ export default function CallScreen() {
     };
   }, [ensureCall, id]);
 
-  useEffect(() => {
-    if (!id || call?.id !== id || call.status !== 'accepted') return;
-    let active = true;
-    fetchLivekitToken(id)
-      .then((next) => {
-        if (active) setSession({ callId: id, attempt: tokenAttempt, token: next });
-      })
-      .catch(() => {
-        if (active) setSession({ callId: id, attempt: tokenAttempt, error: 'calls.error.token' });
-      });
-    return () => {
-      active = false;
-    };
-  }, [call?.id, call?.status, id, tokenAttempt]);
+  const blockingBack = phase !== 'idle' && phase !== 'ended' && !liveReady;
 
-  useEffect(() => {
-    if (!liveToken) return;
-    let active = true;
-    AudioSession.startAudioSession()
-      .catch(() => {
-        // Ses oturumu başlatılamazsa LiveKit varsayılanlarıyla devam edilir.
-      })
-      .finally(() => {
-        if (active) setAudioToken(liveToken);
-      });
-    return () => {
-      active = false;
-      void AudioSession.stopAudioSession().catch(() => undefined);
-    };
-  }, [liveToken]);
-
-  const blockingBack = phase !== 'idle' && phase !== 'ended';
   useEffect(() => {
     if (!blockingBack) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -175,32 +87,6 @@ export default function CallScreen() {
       router.replace('/(tabs)/calls');
     }
   }, [dismiss, router]);
-
-  const handleFatal = useCallback(
-    (key: TranslationKey) => {
-      if (localError) return;
-      setLocalFailure({ callId: id, error: key });
-      void hangUp('connection_lost');
-    },
-    [hangUp, id, localError]
-  );
-
-  const handleBalanceExhausted = useCallback(() => {
-    if (localError) return;
-    setLocalFailure({ callId: id, error: 'calls.result.insufficientBalance' });
-    void hangUp('completed');
-  }, [hangUp, id, localError]);
-
-  const billing = useCallBilling({
-    callId: id ?? null,
-    enabled:
-      call?.id === id &&
-      call.status === 'accepted' &&
-      (phase === 'connected' || phase === 'reconnecting'),
-    isCaller: call?.callerId === user?.id,
-    onFatal: handleFatal,
-    onExhausted: handleBalanceExhausted,
-  });
 
   if (!call || call.id !== id) {
     return (
@@ -232,7 +118,7 @@ export default function CallScreen() {
 
   return (
     <View style={{ flex: 1, direction: isRTL ? 'rtl' : 'ltr' }}>
-      <StatusBar style={isLive ? 'light' : 'dark'} />
+      <StatusBar style={isLive || liveReady ? 'light' : 'dark'} />
 
       {phase === 'incoming' ? (
         <IncomingStage
@@ -249,39 +135,11 @@ export default function CallScreen() {
         <EndedStage
           call={call}
           peer={peer}
-          failure={localError ?? failure}
+          failure={fatalError ?? failure}
           onClose={handleClose}
         />
-      ) : token && audioReady ? (
-        <LiveCallStage
-          call={call}
-          peer={peer}
-          token={token}
-          billing={billing}
-          onConnected={markConnected}
-          onReconnecting={markReconnecting}
-          onDisconnected={() => void markDisconnected()}
-          onEnd={() => void hangUp()}
-          onFatal={handleFatal}
-          routerReport={() => {
-            if (!peer) return;
-            void hangUp().then(() => {
-              router.replace({ pathname: '/report/[userId]', params: { userId: peer.id } });
-            });
-          }}
-          onBlock={() => {
-            if (!peer) return;
-            void (async () => {
-              await hangUp();
-              try {
-                await blockUser(peer.id);
-                Alert.alert(t('safety.blockSuccess'));
-              } catch {
-                Alert.alert(t('common.error'), t('errors.unknown'));
-              }
-            })();
-          }}
-        />
+      ) : liveReady ? (
+        <View style={{ flex: 1, backgroundColor: DARK_BACKGROUND }} />
       ) : (
         <ConnectingStage
           call={call}
@@ -289,7 +147,7 @@ export default function CallScreen() {
           error={tokenError}
           busy={busy}
           onCancel={() => void hangUp()}
-          onRetry={() => setTokenAttempt((value) => value + 1)}
+          onRetry={retryToken}
         />
       )}
     </View>
@@ -417,7 +275,7 @@ function IncomingStage({
 
         <View style={styles.hero}>
           <View style={styles.avatarRing}>
-            <Avatar uri={peer?.avatarUrl ?? null} name={peer ? displayName(peer) : null} size={132} />
+            <Avatar uri={peer?.avatarUrl ?? null} name={peer ? displayName(peer) : null} userId={peer?.id} size={132} />
           </View>
           <PeerIdentity peer={peer} />
           <AppText variant="caption" color={colors.muted} style={{ marginTop: spacing.sm }}>
@@ -467,7 +325,7 @@ function OutgoingStage({
 
         <View style={styles.hero}>
           <View style={styles.avatarRing}>
-            <Avatar uri={peer?.avatarUrl ?? null} name={peer ? displayName(peer) : null} size={132} />
+            <Avatar uri={peer?.avatarUrl ?? null} name={peer ? displayName(peer) : null} userId={peer?.id} size={132} />
           </View>
           <PeerIdentity peer={peer} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md }}>
@@ -524,7 +382,7 @@ function ConnectingStage({
 
         <View style={styles.hero}>
           <View style={styles.avatarRing}>
-            <Avatar uri={peer?.avatarUrl ?? null} name={peer ? displayName(peer) : null} size={132} />
+            <Avatar uri={peer?.avatarUrl ?? null} name={peer ? displayName(peer) : null} userId={peer?.id} size={132} />
           </View>
           <PeerIdentity peer={peer} />
           {error ? (
@@ -571,6 +429,19 @@ function EndedStage({
   const resultKey = callResultKey(call, user?.id ?? '', failure);
   const isCaller = call.callerId === user?.id;
 
+  // Bağlantı koptuğunda (karşı taraf uygulamasını kapattığında) kart
+  // kendiliğinden kapanır; kullanıcı kısa bir açıklama görür.
+  const autoDismiss = call.endReason === 'connection_lost' || call.endReason === 'blocked';
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
+  useEffect(() => {
+    if (!autoDismiss) return undefined;
+    const timer = setTimeout(() => closeRef.current(), 4500);
+    return () => clearTimeout(timer);
+  }, [autoDismiss]);
+
   return (
     <SafeAreaView style={styles.preScreen} edges={['top', 'bottom']}>
       <View style={styles.preContent}>
@@ -583,7 +454,7 @@ function EndedStage({
 
         <View style={styles.hero}>
           <View style={styles.avatarRing}>
-            <Avatar uri={peer?.avatarUrl ?? null} name={peer ? displayName(peer) : null} size={112} />
+            <Avatar uri={peer?.avatarUrl ?? null} name={peer ? displayName(peer) : null} userId={peer?.id} size={112} />
           </View>
           <PeerIdentity peer={peer} />
           <AppText variant="body" color={colors.textSecondary} style={{ marginTop: spacing.md, textAlign: 'center' }}>
@@ -623,6 +494,11 @@ function EndedStage({
 
         <View style={{ gap: spacing.sm }}>
           <Button label={t('calls.close')} onPress={onClose} />
+          {autoDismiss ? (
+            <AppText variant="small" color={colors.muted} style={{ textAlign: 'center' }}>
+              {t('calls.autoClosing')}
+            </AppText>
+          ) : null}
           {call.billingStatus !== 'unbilled' ? (
             <AppText variant="small" color={colors.muted} style={{ textAlign: 'center' }}>
               {t('calls.billingNote', { price: call.pricePerMinute })}
@@ -634,392 +510,9 @@ function EndedStage({
   );
 }
 
-const roomOptions: RoomOptions = {
-  adaptiveStream: true,
-  videoCaptureDefaults: { resolution: VideoPresets.h720.resolution },
-};
 
-function LiveCallStage({
-  call,
-  peer,
-  token,
-  billing,
-  onConnected,
-  onReconnecting,
-  onDisconnected,
-  onEnd,
-  onFatal,
-  routerReport,
-  onBlock,
-}: StageProps & {
-  token: LiveKitToken;
-  billing: CallBilling | null;
-  onConnected: () => void;
-  onReconnecting: () => void;
-  onDisconnected: () => void;
-  onEnd: () => void;
-  onFatal: (key: TranslationKey) => void;
-  routerReport: () => void;
-  onBlock: () => void;
-}) {
-  const fatalRef = useRef(false);
-
-  return (
-    <View style={{ flex: 1, backgroundColor: DARK_BACKGROUND }}>
-      <LiveKitRoom
-        serverUrl={token.url}
-        token={token.token}
-        connect
-        audio
-        video
-        options={roomOptions}
-        onConnected={onConnected}
-        onDisconnected={() => {
-          onDisconnected();
-        }}
-        onError={() => {
-          if (fatalRef.current) return;
-          fatalRef.current = true;
-          onFatal('calls.error.connection');
-        }}
-        onMediaDeviceFailure={() => {
-          if (fatalRef.current) return;
-          fatalRef.current = true;
-          onFatal('calls.error.permission');
-        }}
-      >
-        <ConnectedCallView
-          call={call}
-          peer={peer}
-          billing={billing}
-          onReconnecting={onReconnecting}
-          onConnected={onConnected}
-          onDisconnected={onDisconnected}
-          onEnd={onEnd}
-          routerReport={routerReport}
-          onBlock={onBlock}
-        />
-      </LiveKitRoom>
-    </View>
-  );
-}
-
-function usePeerQuality(peerIdentity: string | undefined): ConnectionQuality {
-  const room = useRoomContext();
-  const subscribe = useCallback(
-    (onChange: () => void) => {
-      room.on(RoomEvent.ConnectionQualityChanged, onChange);
-      return () => {
-        room.off(RoomEvent.ConnectionQualityChanged, onChange);
-      };
-    },
-    [room]
-  );
-  const getSnapshot = useCallback(() => {
-    if (!peerIdentity) return ConnectionQuality.Unknown;
-    return room.remoteParticipants.get(peerIdentity)?.connectionQuality ?? ConnectionQuality.Unknown;
-  }, [peerIdentity, room]);
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
-
-function ConnectedCallView({
-  call,
-  peer,
-  billing,
-  onReconnecting,
-  onConnected,
-  onDisconnected,
-  onEnd,
-  routerReport,
-  onBlock,
-}: StageProps & {
-  billing: CallBilling | null;
-  onReconnecting: () => void;
-  onConnected: () => void;
-  onDisconnected: () => void;
-  onEnd: () => void;
-  routerReport: () => void;
-  onBlock: () => void;
-}) {
-  const { t, locale, formatNumber } = useI18n();
-  const room = useRoomContext();
-  const connectionState = useConnectionState();
-  const { localParticipant, isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant();
-  const remotes = useRemoteParticipants();
-  const tracks = useTracks([Track.Source.Camera]);
-
-  const remote = remotes[0];
-  const remoteTrack = tracks.find((ref) => ref.participant.identity !== localParticipant.identity);
-  const localTrack = tracks.find((ref) => ref.participant.identity === localParticipant.identity);
-  const quality = usePeerQuality(remote?.identity);
-  const duration = useLiveDuration(call.answeredAt, true, locale);
-  const wasConnected = useRef(false);
-  const [flipping, setFlipping] = useState(false);
-
-  useEffect(() => {
-    if (connectionState === ConnectionState.Connected) {
-      wasConnected.current = true;
-      onConnected();
-    } else if (
-      connectionState === ConnectionState.Reconnecting ||
-      connectionState === ConnectionState.SignalReconnecting
-    ) {
-      onReconnecting();
-    } else if (connectionState === ConnectionState.Disconnected && wasConnected.current) {
-      onDisconnected();
-    }
-  }, [connectionState, onConnected, onDisconnected, onReconnecting]);
-
-  const reconnecting =
-    connectionState === ConnectionState.Reconnecting ||
-    connectionState === ConnectionState.SignalReconnecting;
-  const statusLabel = reconnecting
-    ? t('calls.status.reconnecting')
-    : connectionState !== ConnectionState.Connected
-      ? t('calls.status.connecting')
-      : quality === ConnectionQuality.Poor || quality === ConnectionQuality.Lost
-        ? t('calls.status.weak')
-        : t('calls.status.connected');
-  const statusColor =
-    reconnecting ||
-    connectionState !== ConnectionState.Connected ||
-    quality === ConnectionQuality.Poor ||
-    quality === ConnectionQuality.Lost
-      ? colors.warning
-      : colors.success;
-
-  async function toggleMicrophone() {
-    try {
-      await localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled);
-    } catch {
-      // Donanım/izin hatası LiveKit durumuna yansır; ek kontrol gerekmez.
-    }
-  }
-
-  async function toggleCamera() {
-    try {
-      await localParticipant.setCameraEnabled(!isCameraEnabled);
-    } catch {
-      // Kamera izni yoksa kullanıcıya kontrollerden geri bildirim verilir.
-    }
-  }
-
-  async function flipCamera() {
-    if (flipping) return;
-    setFlipping(true);
-    try {
-      const devices = await Room.getLocalDevices('videoinput');
-      if (devices.length > 1) {
-        const currentId = room.getActiveDevice('videoinput');
-        const currentIndex = devices.findIndex((device) => device.deviceId === currentId);
-        const next = devices[(currentIndex + 1) % devices.length];
-        await room.switchActiveDevice('videoinput', next.deviceId);
-      }
-    } catch {
-      // Tek kamera veya desteklenmeyen cihazlarda sessizce yoksay.
-    } finally {
-      setFlipping(false);
-    }
-  }
-
-  function openSafetyMenu() {
-    if (!peer) return;
-    Alert.alert(t('calls.safetyTitle'), undefined, [
-      {
-        text: t('safety.block'),
-        style: 'destructive',
-        onPress: onBlock,
-      },
-      {
-        text: t('safety.report'),
-        onPress: routerReport,
-      },
-      { text: t('common.cancel'), style: 'cancel' },
-    ]);
-  }
-
-  const remoteCameraOn = remoteTrack && remote?.isCameraEnabled !== false;
-
-  return (
-    <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
-      {remoteCameraOn ? (
-        <VideoTrack
-          trackRef={remoteTrack}
-          style={styles.remoteVideo}
-          objectFit="cover"
-          mirror={false}
-          zOrder={0}
-        />
-      ) : (
-        <View style={styles.remoteFallback}>
-          <Avatar
-            uri={peer?.avatarUrl ?? null}
-            name={peer ? displayName(peer) : null}
-            size={112}
-          />
-        </View>
-      )}
-
-      <View style={styles.callHeader}>
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <Avatar uri={peer?.avatarUrl ?? null} name={peer ? displayName(peer) : null} size={38} />
-          <View style={{ flex: 1 }}>
-            <AppText variant="heading" color="#FFFFFF" numberOfLines={1}>
-              {peer ? displayName(peer) : t('common.user')}
-            </AppText>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-              <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
-              <AppText variant="small" color="rgba(255,255,255,0.76)">
-                {statusLabel}
-              </AppText>
-              {remote && !remote.isMicrophoneEnabled ? (
-                <>
-                  <Ionicons name="mic-off" size={12} color="rgba(255,255,255,0.76)" />
-                  <AppText variant="small" color="rgba(255,255,255,0.76)">
-                    {t('calls.muted')}
-                  </AppText>
-                </>
-              ) : null}
-            </View>
-          </View>
-        </View>
-        <View style={{ alignItems: 'flex-end', gap: 5 }}>
-          <View style={styles.darkChip}>
-            <Ionicons name="time-outline" size={13} color="#FFFFFF" />
-            <AppText variant="small" color="#FFFFFF">
-              {duration}
-            </AppText>
-          </View>
-          <PricePill price={call.pricePerMinute} dark />
-        </View>
-      </View>
-
-      {billing?.isCaller ? (
-        <View style={styles.billingBar}>
-          <View style={{ flex: 1 }}>
-            <AppText variant="small" color="rgba(255,255,255,0.62)">
-              {t('calls.remaining')}
-            </AppText>
-            <AppText variant="heading" color={billing.lowBalance ? '#F4D58A' : '#FFFFFF'}>
-              {billing.remainingSeconds !== null ? formatDuration(billing.remainingSeconds, locale) : '—'}
-            </AppText>
-          </View>
-          <View style={{ flex: 1 }}>
-            <AppText variant="small" color="rgba(255,255,255,0.62)">
-              {t('calls.balance')}
-            </AppText>
-            <AppText variant="heading" color="#FFFFFF">
-              {billing.balanceTotal !== null ? formatNumber(billing.balanceTotal) : '—'}
-            </AppText>
-          </View>
-          <View style={{ flex: 1, alignItems: 'flex-end' }}>
-            <AppText variant="small" color="rgba(255,255,255,0.62)">
-              {t('calls.charged')}
-            </AppText>
-            <AppText variant="heading" color="#FFFFFF">
-              {formatNumber(billing.estimatedCharge)}
-            </AppText>
-          </View>
-        </View>
-      ) : null}
-
-      {billing?.isCaller && billing.lowBalance && billing.remainingSeconds !== null ? (
-        <View style={styles.lowBalanceBanner}>
-          <Ionicons name="alert-circle" size={16} color={colors.warning} />
-          <AppText variant="small" color={colors.warning} style={{ flex: 1 }}>
-            {t('calls.lowBalanceBody', { duration: formatDuration(billing.remainingSeconds, locale) })}
-          </AppText>
-        </View>
-      ) : null}
-
-      <View style={{ flex: 1 }} />
-
-      <View style={styles.localPreview}>
-        {localTrack && isCameraEnabled ? (
-          <VideoTrack
-            trackRef={localTrack}
-            style={{ flex: 1 }}
-            objectFit="cover"
-            mirror={false}
-            zOrder={1}
-          />
-        ) : (
-          <View style={styles.localOff}>
-            <Ionicons name="videocam-off" size={18} color="rgba(255,255,255,0.72)" />
-          </View>
-        )}
-      </View>
-
-      <View style={styles.controls}>
-        <ControlButton
-          icon={isMicrophoneEnabled ? 'mic' : 'mic-off'}
-          label={isMicrophoneEnabled ? t('calls.mic') : t('calls.micOff')}
-          onPress={() => void toggleMicrophone()}
-        />
-        <ControlButton
-          icon={isCameraEnabled ? 'videocam' : 'videocam-off'}
-          label={isCameraEnabled ? t('calls.camera') : t('calls.cameraOff')}
-          onPress={() => void toggleCamera()}
-        />
-        <ControlButton
-          icon="camera-reverse-outline"
-          label={t('calls.flip')}
-          loading={flipping}
-          onPress={() => void flipCamera()}
-        />
-        <ControlButton icon="shield-outline" label={t('calls.safety')} onPress={openSafetyMenu} />
-        <View style={{ alignItems: 'center', gap: 6, flex: 1 }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('calls.end')}
-            onPress={onEnd}
-            style={({ pressed }) => [styles.endButton, pressed ? { opacity: 0.82 } : null]}
-          >
-            <Ionicons name="call" size={26} color="#FFFFFF" style={{ transform: [{ rotate: '135deg' }] }} />
-          </Pressable>
-          <AppText variant="small" color="rgba(255,255,255,0.78)">
-            {t('calls.end')}
-          </AppText>
-        </View>
-      </View>
-    </SafeAreaView>
-  );
-}
-
-function ControlButton({
-  icon,
-  label,
-  loading = false,
-  onPress,
-}: {
-  icon: keyof typeof Ionicons.glyphMap;
-  label: string;
-  loading?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <View style={{ alignItems: 'center', gap: 6, flex: 1 }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        onPress={onPress}
-        disabled={loading}
-        style={({ pressed }) => [styles.controlButton, pressed ? { opacity: 0.78 } : null]}
-      >
-        {loading ? (
-          <ActivityIndicator color="#FFFFFF" />
-        ) : (
-          <Ionicons name={icon} size={24} color="#FFFFFF" />
-        )}
-      </Pressable>
-      <AppText variant="small" color="rgba(255,255,255,0.78)" numberOfLines={1}>
-        {label}
-      </AppText>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
+const styles = themedStyles(() =>
+  StyleSheet.create({
   preScreen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -1203,4 +696,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+  })
+);

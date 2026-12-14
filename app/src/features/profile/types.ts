@@ -3,20 +3,40 @@ import type { AppLanguage } from '@/i18n/languages';
 export type AccountRole = 'user' | 'admin' | 'superadmin';
 export type AccountStatus = 'active' | 'restricted' | 'suspended';
 export type AgeVerificationStatus = 'declared' | 'pending' | 'verified' | 'failed' | 'restricted';
+export type Gender = 'female' | 'male' | 'other';
 
 export type { AppLanguage };
 
 /** Herkese açık profil alanları (RLS: public read). */
 export interface PublicProfile {
   id: string;
+  /** Benzersiz, kalıcı 10 haneli kullanıcı kimliği. */
+  publicId: string;
   username: string;
   firstName: string | null;
   lastName: string | null;
   bio: string | null;
   avatarUrl: string | null;
   countryCode: string | null;
+  gender: Gender | null;
+  /** Kimlik doğrulaması yönetici tarafından onaylandı mı (mavi/pembe tik). */
+  identityVerified: boolean;
+  /** Onaylanan kimlikteki cinsiyet; tik rengini belirler. */
+  identityGender?: 'male' | 'female' | null;
   pricePerMinute: number;
   createdAt: string;
+}
+
+export interface ProfileStats {
+  views: number;
+  calls: number;
+}
+
+export interface ProfileViewer {
+  userId: string;
+  username: string;
+  avatarUrl: string | null;
+  viewedAt: string | null;
 }
 
 /** Yalnızca sahibinin ve yöneticilerin gördüğü özel alanlar. */
@@ -38,6 +58,7 @@ export interface ProfileUpdateInput {
   lastName: string | null;
   bio: string | null;
   countryCode: string;
+  gender: Gender | null;
   pricePerMinute: number;
   discoverable: boolean;
 }
@@ -54,6 +75,8 @@ export type ReportReason =
   | 'minor_suspicion'
   | 'inappropriate_behavior'
   | 'fraud'
+  | 'spam'
+  | 'child_safety'
   | 'other';
 
 export type ReportStatus = 'open' | 'reviewing' | 'resolved' | 'dismissed';
@@ -65,4 +88,5 @@ export interface UserReport {
   details: string | null;
   status: ReportStatus;
   createdAt: string;
+  profile: PublicProfile | null;
 }

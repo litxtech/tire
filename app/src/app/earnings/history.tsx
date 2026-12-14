@@ -90,7 +90,7 @@ export default function EarningsHistoryScreen() {
   if (!user) {
     return (
       <Screen>
-        <BackHeader title={t('earnings.history.title')} fallbackHref="/(tabs)/wallet" />
+        <BackHeader title={t('earnings.history.title')} fallbackHref="/wallet" />
         <Notice tone="info" message={t('errors.sessionRequired')} />
       </Screen>
     );
@@ -98,7 +98,7 @@ export default function EarningsHistoryScreen() {
 
   return (
     <Screen scroll>
-      <BackHeader title={t('earnings.history.title')} fallbackHref="/(tabs)/wallet" />
+      <BackHeader title={t('earnings.history.title')} fallbackHref="/wallet" />
 
       {loadError ? (
         <>

@@ -3,14 +3,20 @@ import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
-import { Button } from '@/components/ui/Button';
-import { Checkbox } from '@/components/ui/Checkbox';
-import { Input } from '@/components/ui/Input';
-import { Notice } from '@/components/ui/Notice';
-import { TextButton } from '@/components/ui/TextButton';
-import { colors, radius, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
 import { isUsernameAvailable, signUpWithEmail } from '@/features/auth/api';
-import { AuthScaffold } from '@/features/auth/components/AuthScaffold';
+import {
+  AuthChoiceChips,
+  AuthGlassCheckbox,
+  AuthGlassDivider,
+  AuthGlassNotice,
+  AuthSectionLabel,
+  AuthSubmitButton,
+  GlassField,
+  GlassSurface,
+} from '@/features/auth/components/AuthGlass';
+import { AuthHeroLobby } from '@/features/auth/components/AuthHeroLobby';
+import { LegalLinks } from '@/features/auth/components/LegalLinks';
 import { SocialAuthButtons } from '@/features/auth/components/SocialAuthButtons';
 import { AuthError, toAuthError } from '@/features/auth/errors';
 import {
@@ -27,11 +33,25 @@ import {
   readPreferredCountryCode,
   savePreferredCountryCode,
 } from '@/features/localization/countryPreference';
+import { fetchReferralPublicConfig } from '@/features/referrals/api';
+import { applyPendingInvite, savePendingInvite } from '@/features/referrals/pendingInvite';
+import type { Gender } from '@/features/profile/types';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 
-type Field = 'email' | 'password' | 'confirm' | 'username' | 'birthDate' | 'country' | 'terms' | 'age';
+type Field =
+  | 'email'
+  | 'password'
+  | 'confirm'
+  | 'username'
+  | 'birthDate'
+  | 'country'
+  | 'inviteCode'
+  | 'legal'
+  | 'age';
 type Availability = 'idle' | 'checking' | 'available' | 'taken';
+
+const REGISTER_HERO = require('../../../assets/images/auth-register-hero.jpg');
 
 export default function RegisterScreen() {
   const { t, language } = useI18n();
@@ -45,16 +65,30 @@ export default function RegisterScreen() {
   const [month, setMonth] = useState('');
   const [year, setYear] = useState('');
   const [countryCode, setCountryCode] = useState<string | null>(() => detectDeviceCountry()?.code ?? null);
+  const [gender, setGender] = useState<Gender | null>(null);
+  const [inviteCode, setInviteCode] = useState('');
   const countryTouchedRef = useRef(false);
-  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [acceptLegal, setAcceptLegal] = useState(false);
   const [acceptAge, setAcceptAge] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
 
-  const [availability, setAvailability] = useState<Availability>('idle');
+  const [availabilityResult, setAvailabilityResult] = useState<{
+    username: string;
+    state: Exclude<Availability, 'idle' | 'checking'> | 'error';
+  } | null>(null);
   const [errors, setErrors] = useState<Partial<Record<Field, TranslationKey>>>({});
   const [formError, setFormError] = useState<TranslationKey | null>(null);
   const [socialError, setSocialError] = useState<TranslationKey | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const normalizedUsername = normalizeUsername(username);
+  const availability: Availability = !isValidUsername(normalizedUsername)
+    ? 'idle'
+    : availabilityResult?.username !== normalizedUsername
+      ? 'checking'
+      : availabilityResult.state === 'error'
+        ? 'idle'
+        : availabilityResult.state;
 
   const birthISO = useMemo(() => birthDateToISO(day, month, year), [day, month, year]);
   const country = getCountry(countryCode);
@@ -76,27 +110,29 @@ export default function RegisterScreen() {
   }, []);
 
   useEffect(() => {
-    const normalized = normalizeUsername(username);
-    if (!isValidUsername(normalized)) {
-      setAvailability('idle');
-      return;
-    }
-    setAvailability('checking');
+    if (!isValidUsername(normalizedUsername)) return;
     let active = true;
     const timer = setTimeout(() => {
-      isUsernameAvailable(normalized)
+      isUsernameAvailable(normalizedUsername)
         .then((available) => {
-          if (active) setAvailability(available ? 'available' : 'taken');
+          if (active) {
+            setAvailabilityResult({
+              username: normalizedUsername,
+              state: available ? 'available' : 'taken',
+            });
+          }
         })
         .catch(() => {
-          if (active) setAvailability('idle');
+          if (active) {
+            setAvailabilityResult({ username: normalizedUsername, state: 'error' });
+          }
         });
     }, 450);
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [username]);
+  }, [normalizedUsername]);
 
   function validate(): boolean {
     const next: Partial<Record<Field, TranslationKey>> = {};
@@ -119,8 +155,12 @@ export default function RegisterScreen() {
     else if (!isAtLeast18(birthISO)) next.birthDate = 'validation.underage';
 
     if (!countryCode) next.country = 'validation.country';
+
+    const invite = inviteCode.trim().toUpperCase();
+    if (invite && !/^[A-Z0-9]{6,12}$/.test(invite)) next.inviteCode = 'referral.error.invalidCode';
+
     if (!acceptAge) next.age = 'validation.ageConfirm';
-    if (!acceptTerms) next.terms = 'validation.termsConfirm';
+    if (!acceptLegal) next.legal = 'validation.legalConfirm';
 
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -139,14 +179,39 @@ export default function RegisterScreen() {
         return;
       }
 
+      const invite = inviteCode.trim().toUpperCase();
+      if (invite) {
+        try {
+          const config = await fetchReferralPublicConfig(invite);
+          // Kampanya etkin olduğu hâlde kod bulunamadıysa kayıt öncesinde uyar.
+          if (config.campaign && !config.valid) {
+            setErrors((prev) => ({ ...prev, inviteCode: 'referral.error.invalidCode' }));
+            return;
+          }
+        } catch {
+          // Doğrulama isteği başarısızsa kayıt engellenmez; kod kayıt sonrası tekrar denenir.
+        }
+      }
+
       const result = await signUpWithEmail({
         email,
         password,
         username: normalized,
         birthDate: birthISO as string,
         countryCode: countryCode as string,
+        gender,
         language,
       });
+
+      // Kod, hesap oluştuktan sonra saklanır; AttributionGate oturum açılınca
+      // sunucuya uygular. E-posta doğrulaması beklemede olsa da kayıt korunur.
+      if (invite) {
+        await savePendingInvite({ code: invite, token: null }, 'manual');
+        // Oturum hemen açıldıysa AttributionGate'in yarışına girmeden uygula.
+        if (!result.needsEmailVerification) {
+          await applyPendingInvite({ force: true });
+        }
+      }
 
       if (result.needsEmailVerification) {
         router.replace({
@@ -154,7 +219,7 @@ export default function RegisterScreen() {
           params: { email: email.trim().toLowerCase() },
         });
       } else {
-        router.replace('/(tabs)/profile');
+        router.replace('/');
       }
     } catch (error) {
       const authError = error instanceof AuthError ? error : toAuthError(error);
@@ -179,47 +244,76 @@ export default function RegisterScreen() {
           ? t('validation.usernameTaken')
           : null;
 
+  const usernameHintColor =
+    availability === 'taken'
+      ? '#FCA5A5'
+      : availability === 'available'
+        ? '#4ADE80'
+        : 'rgba(255,255,255,0.55)';
+
   return (
-    <AuthScaffold title={t('auth.register.title')} subtitle={t('auth.register.subtitle')}>
-      {formError ? <Notice tone="error" message={t(formError)} /> : null}
+    <AuthHeroLobby
+      showBack
+      onBack={() => router.replace('/login')}
+      showLegalNote={false}
+      image={REGISTER_HERO}
+      showMembers={false}
+      showFaces={false}
+      badgeLabel={t('auth.register.heroBadge')}
+      badgeIcon="lock-closed"
+      headline={t('auth.register.heroHeadline')}
+      features={[
+        { icon: 'flash', label: t('auth.register.heroFeatureFast') },
+        { icon: 'person-circle', label: t('auth.register.heroFeatureProfile') },
+        { icon: 'mail-unread', label: t('auth.register.heroFeatureVerify') },
+      ]}
+    >
+      {formError ? <AuthGlassNotice tone="error" message={t(formError)} /> : null}
 
-      <SocialAuthButtons disabled={submitting} onError={setSocialError} />
-      {socialError ? <Notice tone="error" message={t(socialError)} /> : null}
+      <SocialAuthButtons variant="hero" disabled={submitting} onError={setSocialError} />
+      {socialError ? <AuthGlassNotice tone="error" message={t(socialError)} /> : null}
 
-      <Input
-        label={t('auth.register.email')}
+      <AuthGlassDivider label={t('auth.social.emailDivider')} />
+
+      <AuthSectionLabel label={t('auth.register.sectionAccount')} />
+
+      <GlassField
+        icon="mail-outline"
         value={email}
         onChangeText={setEmail}
         autoCapitalize="none"
         autoComplete="email"
         keyboardType="email-address"
         textContentType="emailAddress"
-        placeholder={t('auth.emailPlaceholder')}
+        placeholder={t('auth.register.email')}
         error={errors.email ? t(errors.email) : undefined}
       />
-      <Input
-        label={t('auth.register.password')}
+      <GlassField
+        icon="lock-closed-outline"
         value={password}
         onChangeText={setPassword}
-        secureTextEntry
+        secureToggle
         autoComplete="new-password"
         textContentType="newPassword"
-        placeholder="••••••••"
+        placeholder={t('auth.register.password')}
         error={errors.password ? t(errors.password) : undefined}
       />
-      <Input
-        label={t('auth.register.passwordConfirm')}
+      <GlassField
+        icon="shield-checkmark-outline"
         value={confirm}
         onChangeText={setConfirm}
-        secureTextEntry
+        secureToggle
         autoComplete="new-password"
         textContentType="newPassword"
-        placeholder="••••••••"
+        placeholder={t('auth.register.passwordConfirm')}
         error={errors.confirm ? t(errors.confirm) : undefined}
       />
-      <View>
-        <Input
-          label={t('auth.register.username')}
+
+      <AuthSectionLabel label={t('auth.register.sectionProfile')} />
+
+      <View style={{ gap: 4 }}>
+        <GlassField
+          icon="at-outline"
           value={username}
           onChangeText={(value) => setUsername(normalizeUsername(value))}
           autoCapitalize="none"
@@ -231,135 +325,169 @@ export default function RegisterScreen() {
           error={errors.username ? t(errors.username) : undefined}
         />
         {!errors.username && usernameHint ? (
-          <AppText
-            variant="caption"
-            color={availability === 'taken' ? colors.danger : availability === 'available' ? colors.success : colors.muted}
-            style={{ marginTop: spacing.xs }}
-          >
+          <AppText variant="caption" color={usernameHintColor} style={{ marginLeft: 4 }}>
             {usernameHint}
           </AppText>
         ) : !errors.username ? (
-          <AppText variant="caption" color={colors.muted} style={{ marginTop: spacing.xs }}>
+          <AppText variant="caption" color="rgba(255,255,255,0.55)" style={{ marginLeft: 4 }}>
             {t('auth.register.usernameHint')}
           </AppText>
         ) : null}
       </View>
 
-      <View style={{ gap: spacing.xs }}>
-        <AppText variant="caption" color={colors.textSecondary}>
+      <View style={{ gap: 6 }}>
+        <AppText variant="caption" color="rgba(255,255,255,0.62)">
           {t('auth.register.birthDate')}
         </AppText>
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <Input
+          <GlassField
+            containerStyle={{ flex: 1 }}
             value={day}
             onChangeText={setDay}
             placeholder={t('auth.register.day')}
             keyboardType="number-pad"
             maxLength={2}
-            style={{ flex: 1 }}
+            fieldStyle={{ paddingHorizontal: 0 }}
+            style={{ textAlign: 'center' }}
           />
-          <Input
+          <GlassField
+            containerStyle={{ flex: 1 }}
             value={month}
             onChangeText={setMonth}
             placeholder={t('auth.register.month')}
             keyboardType="number-pad"
             maxLength={2}
-            style={{ flex: 1 }}
+            fieldStyle={{ paddingHorizontal: 0 }}
+            style={{ textAlign: 'center' }}
           />
-          <Input
+          <GlassField
+            containerStyle={{ flex: 1.4 }}
             value={year}
             onChangeText={setYear}
             placeholder={t('auth.register.year')}
             keyboardType="number-pad"
             maxLength={4}
-            style={{ flex: 1.4 }}
+            fieldStyle={{ paddingHorizontal: 0 }}
+            style={{ textAlign: 'center' }}
           />
         </View>
         {errors.birthDate ? (
-          <AppText variant="caption" color={colors.danger}>
+          <AppText variant="caption" color="#FCA5A5" style={{ marginLeft: 4 }}>
             {t(errors.birthDate)}
           </AppText>
         ) : null}
       </View>
 
-      <View style={{ gap: spacing.xs }}>
-        <AppText variant="caption" color={colors.textSecondary}>
+      <View style={{ gap: 6 }}>
+        <AppText variant="caption" color="rgba(255,255,255,0.62)">
           {t('auth.register.country')}
         </AppText>
-        <Pressable
-          accessibilityRole="button"
+        <GlassSurface
           onPress={() => setPickerOpen(true)}
-          style={{
-            height: 48,
-            borderRadius: radius.md,
-            borderWidth: 1,
-            borderColor: errors.country ? colors.danger : colors.border,
-            paddingHorizontal: spacing.lg,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: spacing.sm,
-          }}
+          accessibilityLabel={t('auth.register.country')}
+          error={Boolean(errors.country)}
         >
           {country ? (
             <>
               <AppText style={{ fontSize: 20 }}>{flagEmoji(country.code)}</AppText>
-              <AppText variant="body" style={{ flex: 1 }}>
+              <AppText variant="body" color="#FFFFFF" style={{ flex: 1 }}>
                 {countryName(country, language)}
               </AppText>
             </>
           ) : (
-            <AppText variant="body" color={colors.muted} style={{ flex: 1 }}>
+            <AppText variant="body" color="rgba(255,255,255,0.4)" style={{ flex: 1 }}>
               {t('country.notSelected')}
             </AppText>
           )}
-          <Ionicons name="chevron-down" size={18} color={colors.muted} />
-        </Pressable>
+          <Ionicons name="chevron-down" size={18} color="rgba(255,255,255,0.55)" />
+        </GlassSurface>
         {errors.country ? (
-          <AppText variant="caption" color={colors.danger}>
+          <AppText variant="caption" color="#FCA5A5" style={{ marginLeft: 4 }}>
             {t(errors.country)}
           </AppText>
         ) : null}
       </View>
 
-      <Notice tone="info" message={t('auth.register.ageNotice')} />
-
-      <View style={{ gap: spacing.sm }}>
-        <Checkbox checked={acceptAge} onToggle={() => setAcceptAge((value) => !value)} label={t('auth.register.ageConfirm')} />
-        {errors.age ? (
-          <AppText variant="caption" color={colors.danger}>
-            {t(errors.age)}
-          </AppText>
-        ) : null}
-
-        <Checkbox
-          checked={acceptTerms}
-          onToggle={() => setAcceptTerms((value) => !value)}
-          label={
-            <View style={{ gap: spacing.xs }}>
-              <AppText variant="caption" color={colors.textSecondary}>
-                {t('auth.register.termsText')}
-              </AppText>
-              <View style={{ flexDirection: 'row', gap: spacing.md }}>
-                <TextButton label={t('auth.register.termsLink')} onPress={() => router.push('/legal/terms')} />
-                <TextButton label={t('auth.register.privacyLink')} onPress={() => router.push('/legal/privacy')} />
-              </View>
-            </View>
-          }
+      <View style={{ gap: 6 }}>
+        <AppText variant="caption" color="rgba(255,255,255,0.62)">
+          {t('gender.label')} · {t('gender.optional')}
+        </AppText>
+        <AuthChoiceChips
+          value={gender}
+          onChange={setGender}
+          options={[
+            { value: 'female', label: t('gender.female') },
+            { value: 'male', label: t('gender.male') },
+            { value: 'other', label: t('gender.other') },
+          ]}
         />
-        {errors.terms ? (
-          <AppText variant="caption" color={colors.danger}>
-            {t(errors.terms)}
+      </View>
+
+      <View style={{ gap: 4 }}>
+        <AppText variant="caption" color="rgba(255,255,255,0.62)">
+          {t('auth.register.inviteCode')}
+        </AppText>
+        <GlassField
+          icon="gift-outline"
+          value={inviteCode}
+          onChangeText={(value) =>
+            setInviteCode(
+              value
+                .toUpperCase()
+                .replace(/[^A-Z0-9]/g, '')
+                .slice(0, 12)
+            )
+          }
+          autoCapitalize="characters"
+          autoCorrect={false}
+          placeholder={t('auth.register.inviteCodePlaceholder')}
+          maxLength={12}
+          error={errors.inviteCode ? t(errors.inviteCode) : undefined}
+        />
+        {!errors.inviteCode ? (
+          <AppText variant="caption" color="rgba(255,255,255,0.55)" style={{ marginLeft: 4 }}>
+            {t('auth.register.inviteCodeHint')}
           </AppText>
         ) : null}
       </View>
 
-      <Button label={t('auth.register.submit')} onPress={handleSubmit} loading={submitting} />
+      <AuthSectionLabel label={t('auth.register.sectionSafety')} />
 
-      <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing.xs }}>
-        <AppText variant="caption" color={colors.textSecondary}>
+      <AuthGlassNotice tone="info" message={t('auth.register.ageNotice')} />
+
+      <View style={{ gap: spacing.sm }}>
+        <AuthGlassCheckbox
+          checked={acceptAge}
+          onToggle={() => setAcceptAge((value) => !value)}
+          label={t('auth.register.ageConfirm')}
+          error={errors.age ? t(errors.age) : undefined}
+        />
+        <AuthGlassCheckbox
+          checked={acceptLegal}
+          onToggle={() => setAcceptLegal((value) => !value)}
+          label={t('auth.register.legalText')}
+          error={errors.legal ? t(errors.legal) : undefined}
+        />
+        <View style={{ paddingStart: 30 }}>
+          <LegalLinks tone="dark" />
+        </View>
+      </View>
+
+      <AuthSubmitButton
+        label={t('auth.register.submit')}
+        loading={submitting}
+        onPress={() => void handleSubmit()}
+      />
+
+      <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5 }}>
+        <AppText variant="caption" color="rgba(255,255,255,0.62)">
           {t('auth.register.haveAccount')}
         </AppText>
-        <TextButton label={t('auth.register.login')} onPress={() => router.replace('/login')} />
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.replace('/login')}>
+          <AppText variant="caption" color="#67E8F9" style={{ fontWeight: '700' }}>
+            {t('auth.register.login')}
+          </AppText>
+        </Pressable>
       </View>
 
       <CountryPicker
@@ -373,6 +501,6 @@ export default function RegisterScreen() {
         }}
         onClose={() => setPickerOpen(false)}
       />
-    </AuthScaffold>
+    </AuthHeroLobby>
   );
 }
