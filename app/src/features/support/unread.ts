@@ -40,7 +40,7 @@ export async function markSupportRepliesRead(ticketId?: string): Promise<void> {
  * Profil üstündeki destek simgesi için okunmamış yanıt sayısı. Yanıt
  * geldiğinde Realtime ile, ekrana dönüldüğünde de odak yenilemesiyle tazelenir.
  */
-export function useSupportUnread(): number {
+export function useSupportUnread(enabled = true): number {
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const [count, setCount] = useState(0);
@@ -57,7 +57,7 @@ export function useSupportUnread(): number {
 
   useFocusEffect(
     useCallback(() => {
-      if (!userId) return;
+      if (!enabled || !userId) return;
       void refresh();
       const schedule = () => {
         if (timer.current) clearTimeout(timer.current);
@@ -79,8 +79,8 @@ export function useSupportUnread(): number {
         if (timer.current) clearTimeout(timer.current);
         void supabase.removeChannel(channel);
       };
-    }, [refresh, userId])
+    }, [enabled, refresh, userId])
   );
 
-  return userId ? count : 0;
+  return enabled && userId ? count : 0;
 }

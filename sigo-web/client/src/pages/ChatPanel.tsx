@@ -42,19 +42,56 @@ import type { ChatMessage, ConversationSummary, MessageAttachment } from '@/lib/
 
 interface Props {
   conversationId: string;
+  initialConversation?: ConversationSummary | null;
   onBack: () => void;
   onChanged: () => void;
 }
 
-export function ChatPanel({ conversationId, onBack, onChanged }: Props) {
+type CachedThread = {
+  conversation: ConversationSummary;
+  messages: ChatMessage[];
+  hasMore: boolean;
+};
+
+let cacheOwner: string | null = null;
+const threadCache = new Map<string, CachedThread>();
+
+/** Conversations are cached per signed-in user so reopening a chat is instant. */
+function threadsFor(userId: string | null | undefined): Map<string, CachedThread> {
+  const owner = userId ?? 'anonymous';
+  if (cacheOwner !== owner) {
+    threadCache.clear();
+    cacheOwner = owner;
+  }
+  return threadCache;
+}
+
+function rememberThread(
+  cache: Map<string, CachedThread>,
+  conversationId: string,
+  thread: CachedThread,
+) {
+  cache.delete(conversationId);
+  cache.set(conversationId, thread);
+  if (cache.size > 10) {
+    const oldest = cache.keys().next().value;
+    if (oldest) cache.delete(oldest);
+  }
+}
+
+export function ChatPanel({ conversationId, initialConversation, onBack, onChanged }: Props) {
   const { profile, user } = useAuth();
   const { startCall } = useCall();
   const toast = useToast();
-  const [conversation, setConversation] = useState<ConversationSummary | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cache = threadsFor(user?.id);
+  const cachedThread = cache.get(conversationId);
+  const [conversation, setConversation] = useState<ConversationSummary | null>(
+    cachedThread?.conversation ?? null,
+  );
+  const [messages, setMessages] = useState<ChatMessage[]>(cachedThread?.messages ?? []);
+  const [loading, setLoading] = useState(!cachedThread);
   const [error, setError] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(false);
+  const [hasMore, setHasMore] = useState(cachedThread?.hasMore ?? false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -68,19 +105,41 @@ export function ChatPanel({ conversationId, onBack, onChanged }: Props) {
   const typingTimerRef = useRef<number | null>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const skipAutoScrollRef = useRef(false);
+  const initialScrollRef = useRef(true);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    const activeCache = threadsFor(user?.id);
+    const cached = activeCache.get(conversationId);
+    initialScrollRef.current = true;
     setError(null);
-    setMessages([]);
     setTranslations({});
+    if (cached) {
+      // Show the cached thread immediately, then refresh it quietly.
+      setConversation(cached.conversation);
+      setMessages(cached.messages);
+      setHasMore(cached.hasMore);
+      setLoading(false);
+    } else {
+      setConversation(null);
+      setMessages([]);
+      setHasMore(false);
+      setLoading(true);
+    }
     Promise.all([fetchConversation(conversationId), fetchMessages(conversationId, null, 40)])
       .then(([nextConversation, page]) => {
         if (!active) return;
+        const nextMessages = [...page.messages].sort(byCreatedAsc);
         setConversation(nextConversation);
-        setMessages([...page.messages].sort(byCreatedAsc));
+        setMessages(nextMessages);
         setHasMore(page.hasMore);
+        if (nextConversation) {
+          rememberThread(activeCache, conversationId, {
+            conversation: nextConversation,
+            messages: nextMessages,
+            hasMore: page.hasMore,
+          });
+        }
         void markMessagesRead(conversationId).catch(() => undefined);
         onChanged();
       })
@@ -93,7 +152,12 @@ export function ChatPanel({ conversationId, onBack, onChanged }: Props) {
     return () => {
       active = false;
     };
-  }, [conversationId]); // onChanged intentionally stable enough for this screen
+  }, [conversationId, user?.id]); // onChanged intentionally stable enough for this screen
+
+  useEffect(() => {
+    if (!conversation) return;
+    rememberThread(cache, conversationId, { conversation, messages, hasMore });
+  }, [cache, conversation, conversationId, hasMore, messages]);
 
   useEffect(() => {
     if (!user) return undefined;
@@ -161,14 +225,18 @@ export function ChatPanel({ conversationId, onBack, onChanged }: Props) {
       skipAutoScrollRef.current = false;
       return;
     }
-    bottomRef.current?.scrollIntoView({ behavior: loading ? 'auto' : 'smooth', block: 'end' });
-  }, [messages.length, loading]);
+    const container = scrollRef.current;
+    if (!container) return;
+    const behavior: ScrollBehavior = loading || initialScrollRef.current ? 'auto' : 'smooth';
+    initialScrollRef.current = false;
+    container.scrollTo({ top: container.scrollHeight, behavior });
+  }, [messages.length, loading, conversationId]);
 
   function handleImageLoad() {
     const container = scrollRef.current;
     if (!container) return;
     const distance = container.scrollHeight - container.scrollTop - container.clientHeight;
-    if (distance < 900) bottomRef.current?.scrollIntoView({ block: 'end' });
+    if (distance < 900) container.scrollTo({ top: container.scrollHeight });
   }
 
   async function refreshReceipts() {
@@ -342,7 +410,8 @@ export function ChatPanel({ conversationId, onBack, onChanged }: Props) {
     }
   }
 
-  const peer = conversation?.peer;
+  const activeConversation = conversation ?? initialConversation ?? null;
+  const peer = activeConversation?.peer;
 
   async function callPeer() {
     if (!peer) return;
@@ -376,7 +445,7 @@ export function ChatPanel({ conversationId, onBack, onChanged }: Props) {
               name={peer.firstName}
               username={peer.username}
               size={42}
-              online={conversation?.online}
+              online={activeConversation?.online}
             />
             <div className="chat__peer">
               <strong>
@@ -385,7 +454,7 @@ export function ChatPanel({ conversationId, onBack, onChanged }: Props) {
               </strong>
               <span>
                 @{peer.username}
-                {conversation?.online ? (
+                {activeConversation?.online ? (
                   <>
                     {' '}
                     · <span className="chat__online">online</span>
@@ -562,6 +631,7 @@ export function ChatPanel({ conversationId, onBack, onChanged }: Props) {
           maxLength={2000}
           disabled={loading || Boolean(error)}
           aria-label="Message"
+          enterKeyHint="send"
         />
         <button
           type="button"

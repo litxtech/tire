@@ -3,6 +3,21 @@ import { View } from 'react-native';
 import { colors } from '@/constants/theme';
 import { useI18n } from '@/i18n';
 
+export type BadgeGender = 'male' | 'female' | null;
+
+/**
+ * Tik rengini belirleyen cinsiyet. Kullanıcı profilindeki cinsiyet değişince tik
+ * de onu izler; cinsiyet seçilmemişse doğrulanan kimlikteki cinsiyete düşer.
+ */
+export function resolveBadgeGender(
+  gender?: string | null,
+  identityGender?: string | null
+): BadgeGender {
+  if (gender === 'female' || gender === 'male') return gender;
+  if (gender === 'other') return null;
+  return identityGender === 'female' || identityGender === 'male' ? identityGender : null;
+}
+
 /** Kimlik doğrulaması onaylı kullanıcıların adının yanında gösterilen tik. */
 export function VerifiedBadge({
   gender,

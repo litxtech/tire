@@ -88,9 +88,19 @@ export default function AgencyPayoutsScreen() {
   const verifiedProfiles = profiles.filter(
     (profile) => profile.active && profile.verification_status === 'verified'
   );
-  const selectedProfile = verifiedProfiles.find((profile) => profile.id === requestProfileId) ?? null;
+  const wallets = data?.wallet.wallets ?? [];
+  const allowedCurrencies =
+    wallets.length > 0
+      ? Array.from(new Set(wallets.map((wallet) => wallet.currency_code.toUpperCase())))
+      : ['USD'];
+  const profileCurrencySupported = (code: string) =>
+    allowedCurrencies.includes(code.toUpperCase());
+  const selectedProfile =
+    verifiedProfiles.find(
+      (profile) => profile.id === requestProfileId && profileCurrencySupported(profile.currency_code)
+    ) ?? null;
   const selectedWallet = selectedProfile
-    ? data?.wallet.wallets.find((wallet) => wallet.currency_code === selectedProfile.currency_code) ?? null
+    ? wallets.find((wallet) => wallet.currency_code === selectedProfile.currency_code) ?? null
     : null;
 
   const openRequest = (profileId: string) => {
@@ -114,8 +124,8 @@ export default function AgencyPayoutsScreen() {
       setProfileError(t('agency.errors.invalidCountry'));
       return;
     }
-    if (!/^[A-Za-z]{3}$/.test(currency.trim())) {
-      setProfileError(t('agency.errors.invalidCurrency'));
+    if (!allowedCurrencies.includes(currency.trim().toUpperCase())) {
+      setProfileError(t('agency.errors.currencyMismatch'));
       return;
     }
     setProfileBusy(true);
@@ -146,6 +156,10 @@ export default function AgencyPayoutsScreen() {
 
   const submitPayout = async () => {
     if (!agencyId || !selectedProfile) return;
+    if (!profileCurrencySupported(selectedProfile.currency_code)) {
+      setRequestError(t('agency.errors.currencyMismatch'));
+      return;
+    }
     const minor = parseAmountToMinor(amount, selectedProfile.currency_code);
     if (!minor) {
       setRequestError(t('agency.errors.invalidAmount'));
@@ -240,39 +254,45 @@ export default function AgencyPayoutsScreen() {
             {profiles.length === 0 ? (
               <EmptyState icon="business-outline" title={t('agency.payouts.empty')} />
             ) : null}
-            {profiles.map((profile) => (
-              <Card key={profile.id} style={{ gap: spacing.xs }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                  <AppText variant="body" style={{ flex: 1, fontWeight: '700' }} numberOfLines={1}>
-                    {t(PAYOUT_METHOD_KEYS[profile.payout_method] ?? 'agency.payouts.method')} ·{' '}
-                    {profile.currency_code}
+            {profiles.map((profile) => {
+              const supported = profileCurrencySupported(profile.currency_code);
+              return (
+                <Card key={profile.id} style={{ gap: spacing.xs }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                    <AppText variant="body" style={{ flex: 1, fontWeight: '700' }} numberOfLines={1}>
+                      {t(PAYOUT_METHOD_KEYS[profile.payout_method] ?? 'agency.payouts.method')} ·{' '}
+                      {profile.currency_code}
+                    </AppText>
+                    <AppText variant="caption" color={colors.textSecondary}>
+                      {profile.verification_status === 'verified'
+                        ? t('agency.payouts.verified')
+                        : profile.verification_status === 'rejected'
+                          ? t('agency.payouts.rejected')
+                          : t('agency.payouts.pendingReview')}
+                    </AppText>
+                  </View>
+                  <AppText variant="caption" color={colors.textSecondary} numberOfLines={2}>
+                    {profile.account_holder_name}
+                    {profile.bank_name ? ` · ${profile.bank_name}` : ''} · {profile.country_code}
                   </AppText>
-                  <AppText variant="caption" color={colors.textSecondary}>
-                    {profile.verification_status === 'verified'
-                      ? t('agency.payouts.verified')
-                      : profile.verification_status === 'rejected'
-                        ? t('agency.payouts.rejected')
-                        : t('agency.payouts.pendingReview')}
-                  </AppText>
-                </View>
-                <AppText variant="caption" color={colors.textSecondary} numberOfLines={2}>
-                  {profile.account_holder_name}
-                  {profile.bank_name ? ` · ${profile.bank_name}` : ''} · {profile.country_code}
-                </AppText>
-                {profile.provider_reference_masked ? (
-                  <AppText variant="caption" color={colors.muted}>
-                    {profile.provider_reference_masked}
-                  </AppText>
-                ) : null}
-                {capabilities.managePayouts && profile.verification_status === 'verified' && profile.active ? (
-                  <Button
-                    label={t('agency.payouts.request')}
-                    variant="secondary"
-                    onPress={() => openRequest(profile.id)}
-                  />
-                ) : null}
-              </Card>
-            ))}
+                  {profile.provider_reference_masked ? (
+                    <AppText variant="caption" color={colors.muted}>
+                      {profile.provider_reference_masked}
+                    </AppText>
+                  ) : null}
+                  {!supported ? (
+                    <Notice tone="error" message={t('agency.payouts.currencyMismatchNote')} />
+                  ) : null}
+                  {capabilities.managePayouts && profile.verification_status === 'verified' && profile.active && supported ? (
+                    <Button
+                      label={t('agency.payouts.request')}
+                      variant="secondary"
+                      onPress={() => openRequest(profile.id)}
+                    />
+                  ) : null}
+                </Card>
+              );
+            })}
 
             {capabilities.managePayouts ? (
               showProfileForm ? (
@@ -334,13 +354,27 @@ export default function AgencyPayoutsScreen() {
                     autoCapitalize="none"
                     placeholder={t('agency.payouts.referenceHint')}
                   />
-                  <Input
-                    label={t('agency.payouts.currency')}
-                    value={currency}
-                    onChangeText={(value) => setCurrency(value.toUpperCase())}
-                    autoCapitalize="characters"
-                    maxLength={3}
-                  />
+                  <View style={{ gap: spacing.xs }}>
+                    <AppText variant="caption" color={colors.textSecondary}>
+                      {t('agency.payouts.currency')}
+                    </AppText>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                      {allowedCurrencies.map((code) => (
+                        <ChoiceChip
+                          key={code}
+                          label={code}
+                          active={currency === code}
+                          onPress={() => {
+                            setCurrency(code);
+                            setProfileError(null);
+                          }}
+                        />
+                      ))}
+                    </View>
+                    <AppText variant="caption" color={colors.muted}>
+                      {t('agency.payouts.currencyHint')}
+                    </AppText>
+                  </View>
                   <View style={{ flexDirection: 'row', gap: spacing.sm }}>
                     <Button
                       label={t('agency.payouts.saveProfile')}
@@ -357,7 +391,14 @@ export default function AgencyPayoutsScreen() {
                   </View>
                 </Card>
               ) : (
-                <Button label={t('agency.payouts.addProfile')} onPress={() => setShowProfileForm(true)} />
+                <Button
+                  label={t('agency.payouts.addProfile')}
+                  onPress={() => {
+                    setCurrency(allowedCurrencies[0] ?? 'USD');
+                    setProfileError(null);
+                    setShowProfileForm(true);
+                  }}
+                />
               )
             ) : (
               <Notice tone="info" message={t('agency.payouts.onlyFinance')} />

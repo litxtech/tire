@@ -1,8 +1,11 @@
 ## 1. Agreement and parties
 
-These Terms of Service ("Terms") form a binding agreement between LitxTech LLC, a limited liability company registered in Wyoming,
-United States ("LitxTech", "we", "us", or "our"), and you, the individual using the Sigo mobile application and related services
-(collectively, the "Service"). By creating an account, accessing, or using the Service, you agree to these Terms.
+These Terms of Service ("Terms") form a binding agreement between LITXTECH LTD, a private limited company incorporated in England and
+Wales on 26 September 2025 under company number 16745093, whose registered office is at 71-75 Shelton Street, Covent Garden, London
+WC2H 9JQ, United Kingdom ("LitxTech", "we", "us", or "our"), and you, the individual using the Sigo mobile application and related
+services (collectively, the "Service"). By creating an account, accessing, or using the Service, you agree to these Terms.
+
+**Responsible companies.** LITXTECH LTD is the main responsible company for the Service and your primary counterparty under these Terms. Toprak Travel Tourism Agency and LitxTech LLC also act as responsible companies for the Service within their respective roles. LitxTech LLC is a limited liability company registered in Wyoming, United States, with an address at 15442 Ventura Blvd., Ste 201-1834, Sherman Oaks, CA 91403, United States. References to "LitxTech", "we", "us", or "our" include the responsible companies where the context requires.
 
 If you do not agree to these Terms, you must not access or use the Service. If you use the Service on behalf of an organization, you
 represent that you have authority to bind that organization to these Terms.
@@ -161,12 +164,12 @@ your violation of these Terms, or your violation of the rights of another person
 
 ## 16. Governing law and disputes
 
-These Terms are governed by the laws of the State of Wyoming, United States, without regard to conflict-of-law rules. This choice of
-law does not deprive you of mandatory protections under the law of your country of residence.
+These Terms are governed by the laws of England and Wales, without regard to conflict-of-law rules. This choice of law does not
+deprive you of mandatory protections under the law of your country of residence.
 
-Subject to any mandatory local law, disputes arising out of or relating to these Terms or the Service will be resolved in the state or
-federal courts located in Wyoming, United States, and you consent to their jurisdiction. Before filing a formal claim, you agree to
-contact us at support@litxtech.com so that we can try to resolve the issue informally.
+Subject to any mandatory local law, disputes arising out of or relating to these Terms or the Service will be resolved in the courts
+of England and Wales, and you consent to their jurisdiction. Before filing a formal claim, you agree to contact us at
+support@litxtech.com so that we can try to resolve the issue informally.
 
 ## 17. Changes to these Terms
 
@@ -181,11 +184,15 @@ using the Service and delete your account.
 
 Questions about these Terms should be sent to:
 
-**LitxTech LLC**
+**LITXTECH LTD**
 
+71-75 Shelton Street
 
-Wyoming, United States
+Covent Garden, London WC2H 9JQ
 
+United Kingdom
+
+Company No. 16745093
 
 Email: support@litxtech.com
 

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Modal,
+  BackHandler,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -52,6 +52,20 @@ export function MediaComposerModal({
 
   const tile = Math.floor((width - GRID_PADDING * 2 - GRID_GAP * 2) / 3);
 
+  // Native Modal yerine ekranın üstüne anında binen katman: picker kapandıktan
+  // hemen sonra kart gecikmesiz görünür, UIKit sunum sırası beklemez.
+  useEffect(() => {
+    if (!visible) return undefined;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSelected(null);
+      onClose();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [visible, onClose]);
+
+  if (!visible) return null;
+
   function move(from: number, direction: -1 | 1) {
     const to = from + direction;
     if (to < 0 || to >= assets.length) return;
@@ -70,11 +84,17 @@ export function MediaComposerModal({
   }
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="fullScreen"
-      onRequestClose={close}
+    <View
+      style={{
+        position: 'absolute',
+        top: 0,
+        bottom: 0,
+        left: 0,
+        right: 0,
+        zIndex: 100,
+        elevation: 100,
+        backgroundColor: colors.background,
+      }}
     >
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top', 'bottom']}>
         <View style={styles.header}>
@@ -352,7 +372,7 @@ export function MediaComposerModal({
           </Pressable>
         </View>
       </SafeAreaView>
-    </Modal>
+    </View>
   );
 }
 

@@ -36,6 +36,7 @@ Apply in filename order with `supabase db push` (or the SQL editor):
 | `20270121100000_agency_governance.sql` | Applications open/close, commission hold days, suspension write guards, notification title/body, matured-commission release, admin broadcast, creator plan list, creator activity metrics |
 | `20270122100000_agency_earnings_summary.sql` | `agency_earnings_summary` RPC: all-time / 30-day / today member gross, platform commission and net totals, per-creator breakdown and per-representative commission earned |
 | `20270123100000_agency_invite_candidates.sql` | `agency_invite_candidates` RPC: letter-by-letter username search for team and creator invites (2+ characters, active 18+ accounts, block-aware, discoverable users only unless the exact username is typed; returns avatar, first/last name and invite-context flags) |
+| `20270218160000_agency_integrity_fixes.sql` | Internal function ACL hardening, seeded default commission plans with `is_default` + automatic assignment/fallback, refund/chargeback commission auto-reversal triggers, team-member self-referral block, payout-profile currency compatibility rule |
 
 All migrations are additive. No existing table or function is dropped or
 rewritten; new columns/objects are namespaced with `agency_`/`creator_`.
@@ -237,3 +238,85 @@ the hosted database (welcome bonus, chat media groups, call-history hiding, and
 a duplicate `20270118120000` file). They are unrelated to the agency module and
 were intentionally left untouched; applying them needs a separate, reviewed
 push because their history is not recorded on the server.
+
+## 9. Integrity rules and process policy (20270218160000)
+
+### Internal function access
+
+`agency_refresh_creator_performance` and every other internal/trigger/helper
+`agency_*` function (wallet refresh, FX, plan compute/resolve, guards, audits,
+notifications, auto-reversal helpers) are execute-revoked from `public`, `anon`
+and `authenticated` and granted only to `service_role`. The only functions open
+to `authenticated` are the RPCs wrapped by the mobile/web clients, and even
+those are not executable by `anon`. Default privileges are tightened so new
+functions do not silently open to `anon`/`authenticated`.
+
+### Default commission plan rule
+
+- `commission_plans.is_default` marks at most one default plan per `plan_type`
+  (`acquisition`, `creator_revenue`), enforced by a partial unique index.
+- The migration seeds an approved/active 20% `net_after_platform` default plan
+  for each of those types if no approved/active global plan already exists
+  (otherwise it promotes the existing plan to default).
+- Existing agencies with no `commission_plan_id` are backfilled with the default
+  acquisition plan, and an `agencies` insert trigger assigns it automatically
+  (including agencies created by application approval).
+- `agency_resolve_plan` skips invalid/mismatched candidates and falls back to
+  the active default plan of the requested type. If no plan resolves even then,
+  `agency_create_creator_commission` records an `agency_audit_log` entry
+  (`commission_plan_missing`) so a silent zero-commission state is visible.
+- Admins manage the fallback from the admin panels: the plans tab marks the
+  default plan and exposes **Varsayılan yap**
+  (`admin_set_default_commission_plan`). Changing the default affects future
+  commissions only; past ledger rows keep their original plan.
+
+### Refund / chargeback reversal process rule
+
+- **Creator revenue commission:** when an `earnings_clawbacks` row is inserted,
+  the agency commission created from that earnings release is reversed
+  proportionally and cumulatively (total reversed = original commission ×
+  net clawed back / net earning, capped at the original commission). If the
+  refund exists before the earnings release, the commission is created and
+  immediately reversed during `agency_create_creator_commission`.
+- **First purchase / acquisition commission:** when a `payment_refunds` row is
+  inserted, or a `payments` row transitions to `refunded` without refund rows,
+  the referral-event commission funded by that payment is reversed
+  proportionally (refunded amount / payment amount). Full coverage also marks
+  `agency_referral_events.status = 'reversed'`.
+- Reversals are append-only negative `adjustment` ledger rows linked with
+  `reversal_of_id`; the original row is marked `reversed` only when fully
+  covered. Wallet refresh buckets are reversal-aware, so partial reversals
+  reduce pending/available balances without double counting.
+- Every automatic reversal is idempotent (`agency-auto-reversal:creator:…` /
+  `agency-auto-reversal:acq:…` keys), notifies the agency owner
+  (`commission_reversed`) and writes an `agency_audit_log` entry
+  (`commission_auto_reversed`). Trigger failures are isolated and logged as
+  `commission_auto_reversal_error` so the refund itself is never blocked.
+- Manual admin reversals (`admin_set_ledger_status` → `reverse`) reverse only
+  the remaining un-reversed amount, so an admin can safely complete or correct a
+  partial manual reversal after an automatic one.
+- Refunds that need support review beyond the automatic proportional reversal
+  follow the existing finance flow: verify the refund in `payments` /
+  `payment_refunds`, then inspect the agency ledger (`admin_agency_ledger`) for
+  any reversal rows before taking manual action.
+
+### Self-referral rule
+
+`agency_apply_code` blocks any user who is the agency owner, an agency
+representative, a creator member, or any `agency_members` team member
+(owner/admin/manager/finance/viewer/representative) whose membership status is
+not `removed`. A removed team member is no longer blocked.
+
+### Payout currency compatibility rule
+
+Commission wallets, ledger rows and payout profiles must share a currency.
+`agency_payout_currency_supported` accepts a currency only if the agency has
+ledger rows in that currency, or — for agencies with no ledger history yet —
+the platform default currency from `agency_settings`. Both
+`agency_save_payout_profile` and `agency_request_payout` reject mismatched
+profiles with `payout_currency_mismatch` (SQLSTATE 22023) before any balance
+lookup. The mobile payouts screen only offers wallet currencies when adding a
+profile and flags existing profiles whose currency no longer matches, hiding
+their payout request action. No implicit FX conversion between wallet and
+payout currency is performed; if a new payout currency is ever required, a
+separate funded FX conversion step must be designed and approved first.

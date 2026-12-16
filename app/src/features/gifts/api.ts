@@ -1,4 +1,5 @@
 import * as Crypto from 'expo-crypto';
+import { trackAction } from '@/features/activity/tracker';
 import type { TranslationKey } from '@/i18n';
 import { DataError } from '@/services/dataErrors';
 import { supabase } from '@/services/supabase';
@@ -177,6 +178,7 @@ export async function sendCallGift(
   if (error) throw toGiftError(error);
   const event = mapGiftEvent(data);
   if (!event) throw new DataError('gifts.error.failed');
+  trackAction('gift_sent', { surface: 'call', quantity });
   return event;
 }
 
@@ -236,6 +238,7 @@ export async function sendPostGift(
   if (error) throw toGiftError(error);
   const event = mapPostGiftEvent(data);
   if (!event) throw new DataError('gifts.error.failed');
+  trackAction('gift_sent', { surface: 'post', quantity });
   return event;
 }
 

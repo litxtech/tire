@@ -1,13 +1,22 @@
 // Static SEO verification suite. Run with: node src/seo/test.mjs
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { APP_IMAGES, SHOWCASE_IMAGES } from './media.mjs';
 import { LANGUAGES, getLanguage } from './languages/index.mjs';
 import { LANDINGS, LANDING_TOPICS } from './landings.mjs';
 import { COUNTRIES } from './countries.mjs';
+import { CITIES } from './cities.mjs';
+import { DISTRICTS } from './districts.mjs';
+import { NEIGHBORHOODS } from './neighborhoods.mjs';
 import { BLOG_INDEXES, BLOG_POSTS } from './blog.mjs';
 import { allPages, resolvePath, homePath } from './routes.mjs';
+import { WORLD_TIME_I18N } from './world-time-i18n.mjs';
+import { WORLD_TIME_COUNTRIES } from './world-time-data.mjs';
+import { WORLD_TIME_NAMES } from './world-time-names.mjs';
 import { renderPage, renderNotFound } from './render.mjs';
 import { SITEMAP_FILES, buildSitemapIndex, sitemapXml, robotsTxt } from './sitemaps.mjs';
 import { SITE } from './config.mjs';
+import { COIN_COPY, COIN_PACKAGES } from './coin-copy.mjs';
 
 let checks = 0;
 function ok(condition, message) {
@@ -65,6 +74,14 @@ for (const lang of LANGUAGES) {
   for (const key of REQUIRED_LABELS) {
     ok(lang.labels[key], `${label}: label ${key}`);
   }
+  const coinCopy = COIN_COPY[lang.code];
+  ok(coinCopy, `${label}: homepage coin copy`);
+  for (const field of ['title', 'intro', 'buy', 'popular', 'unit', 'bonus', 'note']) {
+    ok(typeof coinCopy[field] === 'string' && coinCopy[field].trim(), `${label}: coin copy ${field}`);
+  }
+  for (const pkg of COIN_PACKAGES) {
+    ok(coinCopy.names[pkg.code], `${label}: coin package name ${pkg.code}`);
+  }
   ok(['ltr', 'rtl'].includes(lang.dir), `${label}: valid dir`);
   for (const text of [lang.meta.home.title, lang.meta.home.description, lang.featuresPage.intro]) {
     ok(!/TODO|Undefined|\[object Object\]/.test(text), `${label}: placeholder text`);
@@ -84,9 +101,121 @@ const th = getLanguage('th');
 ok(!/protect\s/.test(JSON.stringify(th)), 'Thai copy must not contain English "protect"');
 
 // ---------------------------------------------------------------- landings
-eq(LANDINGS.length, 55, '55 landing pages');
+eq(LANDINGS.length, 1449, 'one thousand four hundred forty-nine landing pages');
+const EXPECTED_LANDING_COUNTS = {
+  onlineChat: 17,
+  meet: 17,
+  privateMsg: 17,
+  newApp: 17,
+  flirtChat: 17,
+  intimateChat: 17,
+  oneOnOneCall: 17,
+  voiceCall: 17,
+  liveCall: 17,
+  chatNow: 17,
+  languageExchange: 17,
+  translatedCall: 17,
+  worldPeople: 17,
+  loveMaybe: 17,
+  sigoBrand: 17,
+  sigoChat: 17,
+  sugoChat: 17,
+  videoCallSigo: 17,
+  findGirlfriend: 17,
+  nightVideoCall: 17,
+  cameraOffChat: 17,
+  nearbyChat: 17,
+  quickVideoChat: 17,
+  newFriends: 17,
+  video: 17,
+  agency: 17,
+  earn: 17,
+  invite: 17,
+  brand: 17,
+  vsSugo: 17,
+  sugoAlt: 17,
+  nightChat: 17,
+  omegleAlt: 17,
+  azarAlt: 17,
+  ometvAlt: 17,
+  chatrouletteAlt: 17,
+  bigoAlt: 17,
+  litmatchAlt: 17,
+  tigoAlt: 17,
+  monkeyAlt: 17,
+  chatspinAlt: 17,
+  camsurfAlt: 17,
+  shagleAlt: 17,
+  flingsterAlt: 17,
+  coomeetAlt: 17,
+  emeraldAlt: 17,
+  hollaAlt: 17,
+  vsAzar: 17,
+  vsOmetv: 17,
+  bestVideoApps: 17,
+  globalVideo: 17,
+  strangers: 17,
+  freeVideo: 17,
+  adultVideo: 17,
+  webcamChat: 17,
+  webChat: 17,
+  safeVideoChat: 17,
+  longDistanceCall: 17,
+  chatFirstDating: 17,
+  talkSomeone: 17,
+  flirtVideoChat: 17,
+  chatrandomAlt: 17,
+  chatkiAlt: 17,
+  randochatAlt: 17,
+  coins: 17,
+  gifts: 17,
+  wallet: 17,
+  // Women-first clusters: one page per language in the cluster.
+  'women-ve': 1,
+  'women-co': 1,
+  'women-guide-friendship': 1,
+  'women-guide-safety': 1,
+  'women-ve-caracas': 1,
+  'women-ve-maracaibo': 1,
+  'women-ve-valencia': 1,
+  'women-co-bogota': 1,
+  'women-co-medellin': 1,
+  'women-co-cali': 1,
+  'women-co-barranquilla': 1,
+  'women-ph': 2,
+  'women-guide-chat': 2,
+  'women-guide-feed': 1,
+  'women-ph-manila': 2,
+  'women-ph-quezon-city': 2,
+  'women-ph-cebu': 2,
+  'women-ph-davao': 2,
+  'women-ph-iloilo': 2,
+  'women-ma': 2,
+  'women-ma-guide': 2,
+  'women-ma-casablanca': 2,
+  'women-ma-rabat': 2,
+  'women-ma-marrakech': 2,
+  'women-ma-tanger': 2,
+  vsBigo: 17,
+  whySigo: 17,
+  sigoTrust: 17,
+  sigoFree: 17,
+  autoTranslate: 17,
+  speakTranslate: 17,
+  newAppWaiting: 17,
+  firstMessageIdeas: 17,
+  worldToSigo: 17,
+  friendsNow: 17,
+  // Help / how-to / safety / wiki guides: one page per language.
+  howToUseSigo: 17,
+  howToCallSigo: 17,
+  howToTranslateSigo: 17,
+  howToBuyCoins: 17,
+  safetyCenter: 17,
+  sigoWiki: 17,
+};
 for (const topic of LANDING_TOPICS) {
-  const expected = topic === 'video' ? 17 : 6;
+  const expected = EXPECTED_LANDING_COUNTS[topic] ?? 6;
   eq(
     LANDINGS.filter((page) => page.topic === topic).length,
     expected,
@@ -98,13 +227,18 @@ for (const page of LANDINGS) {
   ok(page.meta.title.length <= 80, `landing title length: ${page.key}`);
   ok(page.meta.description.length >= 80 && page.meta.description.length <= 185, `landing description: ${page.key}`);
   ok(page.sections.length >= 3, `landing sections: ${page.key}`);
-  eq(page.faqs.length, 3, `landing FAQs: ${page.key}`);
+  ok(page.faqs.length >= 3 && page.faqs.length <= 5, `landing FAQs: ${page.key}`);
 }
 
 // ---------------------------------------------------------------- countries
-eq(COUNTRIES.length, 9, 'nine country pages');
-eq(new Set(COUNTRIES.map((c) => `${c.language}/${c.slug}`)).size, 9, 'unique country paths');
-const expectedHreflang = ['tr-TR', 'es-ES', 'es-VE', 'es-CO', 'en-PH', 'fil-PH', 'ar-SA', 'ar-KW', 'ar-SY'];
+eq(COUNTRIES.length, 125, 'one hundred twenty-five country pages');
+eq(new Set(COUNTRIES.map((c) => `${c.language}/${c.slug}`)).size, 125, 'unique country paths');
+const expectedHreflang = [
+  'tr-TR', 'es-ES', 'es-VE', 'es-CO', 'en-PH', 'fil-PH',
+  'ar-SA', 'ar-KW', 'ar-SY', 'ar-QA', 'ar-AE', 'ar-BH', 'ar-OM',
+  'ar-EG', 'ar-MA', 'pt-BR', 'hi-IN',
+  'de-DE', 'fr-FR', 'ru-RU', 'id-ID', 'th-TH', 'ja-JP', 'ko-KR', 'zh-CN', 'ms-MY', 'fa-IR',
+];
 for (const value of expectedHreflang) {
   ok(COUNTRIES.some((c) => c.hreflang === value), `country hreflang present: ${value}`);
 }
@@ -116,9 +250,83 @@ for (const country of COUNTRIES) {
   ok(getLanguage(country.language), `country language exists: ${country.key}`);
 }
 
+// ---------------------------------------------------------------- cities
+eq(CITIES.length, 831, 'eight hundred thirty-one city pages');
+eq(new Set(CITIES.map((c) => c.key)).size, 831, 'city keys are unique');
+eq(new Set(CITIES.map((c) => `${c.language}/${c.countrySlug}/${c.slug}`)).size, 831, 'city paths are unique');
+eq(new Set(CITIES.map((c) => c.countryKey)).size, 125, 'every country has city pages');
+for (const country of COUNTRIES) {
+  ok(
+    CITIES.filter((city) => city.countryKey === country.key).length >= 5,
+    `at least five city pages for ${country.key}`,
+  );
+}
+for (const city of CITIES) {
+  ok(city.meta.title.length <= 80, `city title length: ${city.key}`);
+  ok(
+    city.meta.description.length >= 80 && city.meta.description.length <= 185,
+    `city description length ${city.meta.description.length}: ${city.key}`,
+  );
+  ok(city.sections.length === 3, `city sections: ${city.key}`);
+  eq(city.faqs.length, 3, `city FAQs: ${city.key}`);
+  ok(getLanguage(city.language), `city language exists: ${city.key}`);
+}
+
+// ---------------------------------------------------------------- districts
+eq(DISTRICTS.length, 2481, 'two thousand four hundred eighty-one district pages');
+eq(new Set(DISTRICTS.map((d) => d.key)).size, 2481, 'district keys are unique');
+eq(
+  new Set(DISTRICTS.map((d) => `${d.language}/${d.countrySlug}/${d.citySlug}/${d.slug}`)).size,
+  2481,
+  'district paths are unique',
+);
+for (const city of CITIES) {
+  const cityDistricts = DISTRICTS.filter(
+    (district) => district.cityKey === city.cityKey && district.language === city.language,
+  );
+  ok(cityDistricts.length >= 2 && cityDistricts.length <= 4, `district count for ${city.key}: ${cityDistricts.length}`);
+}
+for (const district of DISTRICTS) {
+  ok(district.meta.title.length <= 80, `district title length: ${district.key}`);
+  ok(
+    district.meta.description.length >= 80 && district.meta.description.length <= 185,
+    `district description length ${district.meta.description.length}: ${district.key}`,
+  );
+  ok(district.sections.length === 3, `district sections: ${district.key}`);
+  eq(district.faqs.length, 3, `district FAQs: ${district.key}`);
+  ok(getLanguage(district.language), `district language exists: ${district.key}`);
+}
+
+// ---------------------------------------------------------------- neighborhoods
+eq(NEIGHBORHOODS.length, 973, 'nine hundred seventy-three neighborhood pages');
+eq(new Set(NEIGHBORHOODS.map((n) => n.key)).size, 973, 'neighborhood keys are unique');
+eq(
+  new Set(NEIGHBORHOODS.map((n) => `${n.language}/${n.countrySlug}/${n.citySlug}/${n.districtSlug}/${n.slug}`)).size,
+  973,
+  'neighborhood paths are unique',
+);
+for (const hood of NEIGHBORHOODS) {
+  ok(hood.meta.title.length <= 80, `neighborhood title length: ${hood.key}`);
+  ok(
+    hood.meta.description.length >= 80 && hood.meta.description.length <= 185,
+    `neighborhood description length ${hood.meta.description.length}: ${hood.key}`,
+  );
+  ok(hood.sections.length === 3, `neighborhood sections: ${hood.key}`);
+  eq(hood.faqs.length, 3, `neighborhood FAQs: ${hood.key}`);
+  ok(getLanguage(hood.language), `neighborhood language exists: ${hood.key}`);
+  ok(DISTRICTS.some((d) => d.districtKey === hood.districtKey), `neighborhood district exists: ${hood.key}`);
+}
+
 // ---------------------------------------------------------------- blog
-eq(Object.keys(BLOG_INDEXES).length, 3, 'three blog indexes');
-eq(BLOG_POSTS.length, 9, 'nine blog posts');
+eq(Object.keys(BLOG_INDEXES).length, 17, 'seventeen blog indexes');
+eq(BLOG_POSTS.length, 511, 'five hundred eleven blog posts');
+for (const lang of LANGUAGES) {
+  ok(BLOG_INDEXES[lang.code], `blog index for ${lang.code}`);
+  for (const topic of ['brand-guide', 'sigo-chat-guide', 'chat-guide', 'world-guide', 'video-call-guide', 'agency-earn-guide', 'coin-wallet-guide', 'brand-vs-sugo', 'brand-sugo-alt', 'chat-app-compare']) {
+    const matches = BLOG_POSTS.filter((post) => post.language === lang.code && post.topic === topic);
+    eq(matches.length, 1, `${lang.code} has one ${topic} post`);
+  }
+}
 for (const post of BLOG_POSTS) {
   ok(getLanguage(post.language), `post language: ${post.key}`);
   ok(post.sections.length >= 3, `post sections: ${post.key}`);
@@ -126,11 +334,56 @@ for (const post of BLOG_POSTS) {
   ok(/^\d{4}-\d{2}-\d{2}$/.test(post.date), `post date: ${post.key}`);
 }
 
+// ---------------------------------------------------------------- world clock
+eq(WORLD_TIME_COUNTRIES.length, 72, 'seventy-two world clock countries');
+eq(new Set(WORLD_TIME_COUNTRIES.map((c) => c.slug)).size, 72, 'unique world clock country slugs');
+for (const lang of LANGUAGES) {
+  const copy = WORLD_TIME_I18N[lang.code];
+  ok(copy?.hubSlug && /^[a-z0-9-]+$/.test(copy.hubSlug), `${lang.code}: world hub slug`);
+  ok(copy?.card?.title && copy.card.body && copy.card.close, `${lang.code}: app card copy`);
+  eq(copy?.hub?.sections?.length, 3, `${lang.code}: world hub sections`);
+  eq(copy?.hub?.faqs?.length, 3, `${lang.code}: world hub FAQs`);
+  eq(copy?.country?.sections?.length, 3, `${lang.code}: world country sections`);
+  eq(copy?.country?.faqs?.length, 3, `${lang.code}: world country FAQs`);
+  for (const country of WORLD_TIME_COUNTRIES) {
+    ok(WORLD_TIME_NAMES[lang.code]?.[country.iso], `${lang.code}: name for ${country.iso}`);
+    ok(country.zones.length >= 1 && country.zones.every((z) => z.tz && z.city), `${country.slug}: zones`);
+    for (const zone of country.zones) {
+      let valid = true;
+      try {
+        new Intl.DateTimeFormat(lang.code, { timeZone: zone.tz }).format(new Date());
+      } catch {
+        valid = false;
+      }
+      ok(valid, `${lang.code}: IANA zone ${zone.tz}`);
+    }
+  }
+}
+eq(new Set(Object.values(WORLD_TIME_I18N).map((copy) => copy.hubSlug)).size, 17, 'world hub slugs unique across languages');
+
 // ---------------------------------------------------------------- routes
 const pages = allPages();
-eq(pages.length, 144, 'expected 144 indexable pages');
+eq(pages.length, 16766, 'expected 16766 indexable pages');
+eq(pages.filter((p) => p.type === 'localIntent').length, 8570, 'local intent page count');
+eq(pages.filter((p) => p.type === 'countryTopic').length, 500, 'country topic page count');
+eq(pages.filter((p) => p.type === 'district').length, 2481, 'district page count');
+eq(pages.filter((p) => p.type === 'neighborhood').length, 973, 'neighborhood page count');
+const worldHubs = pages.filter((page) => page.type === 'worldHub');
+const worldCountries = pages.filter((page) => page.type === 'worldCountry');
+const worldHubByLang = new Map(worldHubs.map((page) => [page.lang.code, page.path]));
+eq(worldHubs.length, 17, 'seventeen world clock hubs');
+eq(worldCountries.length, 1224, 'one thousand two hundred twenty-four world country clock pages');
 eq(new Set(pages.map((p) => p.canonical)).size, pages.length, 'canonical URLs are unique');
 eq(new Set(pages.map((p) => p.title)).size, pages.length, 'page titles are unique');
+for (const page of [...worldHubs, ...worldCountries]) {
+  ok(
+    page.description.includes('{country}') === false && page.title.includes('{country}') === false,
+    `world copy filled: ${page.path}`,
+  );
+  ok(page.alternates.length === 17, `world page has 17 alternates: ${page.path}`);
+  ok(page.alternates.some((alt) => alt.path === page.path), `world page self alternate: ${page.path}`);
+  ok(page.xDefault && page.xDefault.startsWith('/en/'), `world page x-default: ${page.path}`);
+}
 
 const byPath = new Map(pages.map((p) => [p.path, p]));
 for (const page of pages) {
@@ -173,6 +426,47 @@ for (const page of pages) {
 
 ok(!resolvePath('/en/nope/'), 'unknown route returns null');
 ok(!resolvePath('/xx/'), 'unknown language returns null');
+ok(resolvePath('/tr/turkiye/istanbul/'), 'city route resolves');
+ok(resolvePath('/en/philippines/manila/ermita/')?.type === 'district', 'district route resolves');
+ok(resolvePath('/tr/turkiye/trabzon/ortahisar/degirmendere/')?.type === 'neighborhood', 'neighborhood route resolves');
+ok(resolvePath('/tr/turkiye/istanbul/gece-sohbeti/')?.type === 'localIntent', 'city local intent resolves');
+ok(resolvePath('/tr/turkiye/istanbul/kadikoy/gece-sohbeti/')?.type === 'localIntent', 'district local intent resolves');
+ok(resolvePath('/tr/turkiye/istanbul/kadikoy/caferaga/gece-sohbeti/')?.type === 'localIntent', 'neighborhood local intent resolves');
+ok(resolvePath('/tr/turkiye/sigo-insanlari/')?.type === 'countryTopic', 'Turkish country people chat topic resolves');
+ok(resolvePath('/tr/turkiye/sigo-arkadaslik/')?.type === 'countryTopic', 'Turkish country friendship topic resolves');
+ok(resolvePath('/tr/turkiye/sigo-ceviri-sohbet/')?.type === 'countryTopic', 'Turkish country translation topic resolves');
+ok(resolvePath('/tr/turkiye/sigo-coin-bilgileri/')?.type === 'countryTopic', 'Turkish country coin topic resolves');
+ok(resolvePath('/en/united-states/sigo-people-chat/')?.type === 'countryTopic', 'English US people chat topic resolves');
+ok(resolvePath('/ja/japan/sigo-coin-annai/')?.type === 'countryTopic', 'Japanese coin topic resolves');
+ok(resolvePath('/tr/tum-dunya-sigoya-geliyor/')?.type === 'landing', 'Turkish world-to-Sigo landing resolves');
+ok(resolvePath('/en/sigo-friends-and-chat/')?.type === 'landing', 'English friends-and-chat landing resolves');
+ok(resolvePath('/en/how-to-use-sigo/')?.type === 'landing', 'English how-to-use-Sigo guide resolves');
+ok(resolvePath('/tr/sigo-nasil-kullanilir/')?.type === 'landing', 'Turkish how-to-use-Sigo guide resolves');
+ok(resolvePath('/en/safety-center/')?.type === 'landing', 'English safety center guide resolves');
+ok(resolvePath('/tr/guvenlik-merkezi/')?.type === 'landing', 'Turkish safety center guide resolves');
+ok(resolvePath('/ja/sigo-wiki/')?.type === 'landing', 'Japanese Sigo wiki guide resolves');
+ok(resolvePath('/fa/rahnamaye-estefade-az-sigo/')?.type === 'landing', 'Persian how-to-use-Sigo guide resolves');
+ok(!resolvePath('/tr/turkiye/sigo-unknown-topic/'), 'unknown country topic returns null');
+ok(!resolvePath('/tr/turkiye/trabzon/ortahisar/nowhere/'), 'unknown neighborhood route returns null');
+ok(!resolvePath('/en/philippines/manila/nowhere/'), 'unknown district route returns null');
+ok(!resolvePath('/tr/turkiye/nowhere/'), 'unknown city route returns null');
+ok(resolvePath('/en/world-clock/')?.type === 'worldHub', 'world hub route resolves');
+ok(resolvePath('/tr/dunya-saati/')?.type === 'worldHub', 'Turkish world hub route resolves');
+ok(resolvePath('/en/world-clock/united-states/')?.type === 'worldCountry', 'world country route resolves');
+ok(resolvePath('/tr/dunya-saati/amerika-birlesik-devletleri-nope/') === null, 'unknown world country returns null');
+ok(!resolvePath('/en/world-clock/not-a-country/'), 'unknown world country slug returns null');
+for (const lang of LANGUAGES) {
+  const hub = worldHubs.find((page) => page.lang.code === lang.code);
+  ok(resolvePath(hub.path)?.canonical === hub.canonical, `world hub resolves: ${hub.path}`);
+}
+for (const slug of ['united-states', 'united-kingdom', 'turkey', 'dr-congo', 'japan']) {
+  for (const lang of LANGUAGES) {
+    const path = `/${lang.code}/${WORLD_TIME_I18N[lang.code].hubSlug}/${slug}/`;
+    const page = resolvePath(path);
+    ok(page?.type === 'worldCountry', `world country route resolves: ${path}`);
+    ok(page?.data?.country?.slug === slug, `world country data: ${path}`);
+  }
+}
 
 // ---------------------------------------------------------------- rendering
 const REQUIRED_SCHEMA = ['Organization', 'WebSite', 'WebPage'];
@@ -187,6 +481,7 @@ for (const page of pages) {
   const htmlTag = html.match(/<html[^>]*>/)?.[0] || '';
   ok(htmlTag.includes(`dir="${page.dir}"`), `dir attribute: ${page.path}`);
   ok(html.includes('application/ld+json'), `JSON-LD present: ${page.path}`);
+  ok(html.includes('rel="manifest" href="/site.webmanifest"'), `manifest link: ${page.path}`);
   ok(!/undefined|\[object Object\]|NaN/.test(html), `no undefined output: ${page.path}`);
 
   let schema;
@@ -199,30 +494,83 @@ for (const page of pages) {
   for (const type of REQUIRED_SCHEMA) ok(types.includes(type), `${type} schema: ${page.path}`);
   ok(!jsonLd.includes('aggregateRating'), `no fake ratings: ${page.path}`);
   if (page.type === 'post') ok(types.includes('BlogPosting'), `BlogPosting: ${page.path}`);
-  if (['home', 'faq', 'landing', 'country'].includes(page.type)) {
+  if (['home', 'faq', 'landing', 'country', 'city', 'district', 'neighborhood', 'localIntent', 'countryTopic', 'worldHub', 'worldCountry'].includes(page.type)) {
     ok(types.includes('FAQPage'), `FAQPage: ${page.path}`);
   }
+  const howtoNode = schema['@graph'].find((node) => node['@type'] === 'HowTo');
+  if (page.type === 'landing' && Array.isArray(page.data?.steps) && page.data.steps.length) {
+    ok(howtoNode, `HowTo schema: ${page.path}`);
+    eq(howtoNode.step.length, page.data.steps.length, `HowTo step count: ${page.path}`);
+  } else {
+    ok(!howtoNode, `no stray HowTo schema: ${page.path}`);
+  }
+  if (page.type === 'worldHub' || page.type === 'worldCountry') {
+    ok(/<script src="\/world-clock\.js\?v=[^"]+" defer><\/script>/.test(html), `world clock script: ${page.path}`);
+    ok(html.includes('data-clock-zone='), `world clock data attributes: ${page.path}`);
+    ok(html.includes('data-clock-date-zone='), `world clock date attributes: ${page.path}`);
+    ok(html.includes('data-clock-offset='), `world clock offset attributes: ${page.path}`);
+    if (page.type === 'worldHub') {
+      ok(html.includes('data-local-clock'), `world hub local clock: ${page.path}`);
+      ok(html.includes('data-local-zone'), `world hub local zone: ${page.path}`);
+    }
+    ok(html.includes('data-app-card'), `app card markup: ${page.path}`);
+    ok(html.includes('data-app-card-close'), `app card close button: ${page.path}`);
+    eq((html.match(/data-clock-zone=/g) || []).length > 1, true, `multiple live clocks: ${page.path}`);
+    const faqNode = schema['@graph'].find((node) => node['@type'] === 'FAQPage');
+    eq(faqNode?.mainEntity?.length, 3, `world FAQ schema: ${page.path}`);
+    ok(!/\{(country|city|zone)\}/.test(html), `world placeholders filled: ${page.path}`);
+  }
+  ok(html.includes('data-app-card'), `app download card present: ${page.path}`);
   if (page.type !== 'home') ok(types.includes('BreadcrumbList'), `BreadcrumbList: ${page.path}`);
   if (['home', 'download'].includes(page.type)) {
     ok(types.includes('MobileApplication'), `MobileApplication: ${page.path}`);
+    const app = schema['@graph'].find((node) => node['@type'] === 'MobileApplication');
+    eq(app.screenshot.length, APP_IMAGES.length, `app screenshots: ${page.path}`);
+  }
+  ok(html.includes('class="section section--tight app-showcase"'), `showcase section: ${page.path}`);
+  for (const image of SHOWCASE_IMAGES) {
+    ok(html.includes(`src="${image.src}"`), `showcase image ${image.key}: ${page.path}`);
+  }
+  ok(html.includes('property="og:image:alt"'), `og:image:alt: ${page.path}`);
+  ok(html.includes('name="twitter:image:alt"'), `twitter:image:alt: ${page.path}`);
+  const webPageNode = schema['@graph'].find((node) => node['@type'] === 'WebPage');
+  eq(webPageNode.image.length, SHOWCASE_IMAGES.length, `webpage images: ${page.path}`);
+  ok(webPageNode.primaryImageOfPage.url.startsWith('https://sigochat.com/assets/'), `primaryImageOfPage: ${page.path}`);
+  if (page.type === 'post') {
+    const article = schema['@graph'].find((node) => node['@type'] === 'BlogPosting');
+    eq(article.image.length, SHOWCASE_IMAGES.length, `article images: ${page.path}`);
   }
   ok(html.includes('https://apps.apple.com/app/sigo-video-call/id6845802520'), `App Store link: ${page.path}`);
+  ok(html.includes('class="store-status"'), `store status note: ${page.path}`);
   ok(html.includes('https://play.google.com/store/apps/details?id=com.sigo.litxtech'), `Play link: ${page.path}`);
+  ok(html.includes(`href="${worldHubByLang.get(page.lang.code)}"`), `footer world clock link: ${page.path}`);
+  if (page.type === 'home') {
+    ok(html.includes('id="coins"'), `homepage coins section: ${page.path}`);
+    eq((html.match(/class="coin-card/g) || []).length, 6, `homepage coin cards: ${page.path}`);
+    ok(html.includes('$1.99 <small>USD</small>'), `homepage mini price: ${page.path}`);
+    ok(html.includes('14,000'), `homepage VIP coins: ${page.path}`);
+    ok(html.includes('class="coin-note"'), `homepage coin note: ${page.path}`);
+    ok(html.includes('href="/refunds"'), `homepage refund link: ${page.path}`);
+    ok(html.includes(`href="/${page.lang.code}/${page.lang.slugs.download}/"`), `homepage download CTA: ${page.path}`);
+  }
 }
 
 // Every internal link in every rendered page must resolve to a known route or
 // a known static asset/page. This guards against orphan links and typos.
 const STATIC_PATHS = new Set([
   '/legal', '/legal/privacy', '/legal/terms', '/legal/child-safety', '/legal/delete-account',
-  '/legal/cashback', '/legal/agency', '/refunds', '/contact', '/app/', '/favicon.svg', '/styles.css', '/seo.css', '/seo.js',
+  '/legal/cashback', '/legal/agency', '/refunds', '/contact', '/app/', '/favicon.svg', '/styles.css', '/styles.min.css', '/seo.min.css', '/seo.css', '/seo.js',
+  '/world-clock.js', '/site.webmanifest', '/llms.txt', '/feed.xml',
 ]);
+const linkCache = new Map();
 function linkIsValid(href) {
   if (!href.startsWith('/')) return true;
   const path = href.split('#')[0].split('?')[0];
   if (!path || path === '/') return true;
   if (STATIC_PATHS.has(path)) return true;
   if (path.startsWith('/assets/') || path.startsWith('/app/')) return true;
-  return Boolean(resolvePath(path));
+  if (!linkCache.has(path)) linkCache.set(path, Boolean(resolvePath(path)));
+  return linkCache.get(path);
 }
 for (const [path, html] of rendered) {
   const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
@@ -232,8 +580,36 @@ for (const [path, html] of rendered) {
   }
 }
 
+// Help / how-to / safety / wiki guide pages render structured guide blocks.
+const HELP_TOPICS_TEST = ['howToUseSigo', 'howToCallSigo', 'howToTranslateSigo', 'howToBuyCoins', 'safetyCenter', 'sigoWiki'];
+const helpLandings = LANDINGS.filter((page) => HELP_TOPICS_TEST.includes(page.topic));
+eq(helpLandings.length, 102, 'one hundred two help/how-to guide pages');
+for (const item of helpLandings) {
+  const html = rendered.get(`/${item.language}/${item.slug}/`);
+  ok(html, `help guide rendered: ${item.language}/${item.slug}`);
+  ok(html.includes('class="hero-note guide-facts"'), `help quick facts: ${item.key}`);
+  if (item.steps) {
+    ok(html.includes('class="steps guide-steps"'), `help steps markup: ${item.key}`);
+    eq((html.match(/class="step"/g) || []).length, item.steps.length, `help step count: ${item.key}`);
+  }
+  if (item.facts) {
+    ok(html.includes('guide-facts-grid'), `wiki facts grid: ${item.key}`);
+    eq((html.match(/guide-facts-grid/g) || []).length >= 1, true, `wiki facts present: ${item.key}`);
+  }
+  if (item.checklist) {
+    ok(html.includes('class="guide-panel"'), `safety checklist panel: ${item.key}`);
+    ok(html.includes('class="check-list guide-checklist"'), `safety checklist list: ${item.key}`);
+    eq((html.match(/<li>/g) || []).length >= item.checklist.length, true, `safety checklist items: ${item.key}`);
+  }
+}
+
 // ---------------------------------------------------------------- sitemaps
-eq(SITEMAP_FILES.length, 5, 'five child sitemaps');
+eq(SITEMAP_FILES.length, 11, 'eleven child sitemaps');
+ok(SITEMAP_FILES.some((file) => file.name === 'local-intents.xml'), 'local intents sitemap exists');
+ok(SITEMAP_FILES.some((file) => file.name === 'country-topics.xml'), 'country topics sitemap exists');
+ok(SITEMAP_FILES.some((file) => file.name === 'world-time.xml'), 'world time sitemap exists');
+ok(SITEMAP_FILES.some((file) => file.name === 'districts.xml'), 'districts sitemap exists');
+ok(SITEMAP_FILES.some((file) => file.name === 'neighborhoods.xml'), 'neighborhoods sitemap exists');
 const indexXml = buildSitemapIndex();
 ok(indexXml.includes('<sitemapindex'), 'sitemap index root');
 for (const file of SITEMAP_FILES) {
@@ -245,13 +621,33 @@ for (const file of SITEMAP_FILES) {
   ok(xml && xml.startsWith('<?xml'), `XML declaration: ${file.name}`);
   ok(xml.includes('xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'), `urlset namespace: ${file.name}`);
   ok(xml.includes('xmlns:xhtml="http://www.w3.org/1999/xhtml"'), `xhtml namespace: ${file.name}`);
+  ok(xml.includes('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"'), `image namespace: ${file.name}`);
   ok(!/&(?!amp;|lt;|gt;|quot;|apos;)/.test(xml), `XML escaping: ${file.name}`);
   const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
   ok(locs.length > 0, `sitemap has URLs: ${file.name}`);
   eq(new Set(locs).size, locs.length, `sitemap URLs unique: ${file.name}`);
   for (const loc of locs) ok(loc.startsWith('https://sigochat.com/'), `sitemap origin: ${loc}`);
+  const imageLocs = [...xml.matchAll(/<image:loc>([^<]+)<\/image:loc>/g)].map((match) => match[1]);
+  ok(imageLocs.length <= locs.length * SHOWCASE_IMAGES.length, `image entries capped: ${file.name}`);
+  if (file.name === 'countries.xml' || file.name === 'cities.xml' || file.name === 'districts.xml' || file.name === 'neighborhoods.xml' || file.name === 'local-intents.xml' || file.name === 'country-topics.xml') {
+    eq(imageLocs.length, 0, `no repeated images: ${file.name}`);
+  } else {
+    ok(imageLocs.length > 0, `has key images: ${file.name}`);
+  }
+  for (const imageLoc of imageLocs) ok(imageLoc.startsWith('https://sigochat.com/assets/'), `image loc origin: ${file.name}`);
   sitemapUrlCount += locs.length;
 }
+for (const image of SHOWCASE_IMAGES) {
+  ok(existsSync(new URL(`../../public${image.src}`, import.meta.url)), `showcase asset exists: ${image.src}`);
+}
+ok(existsSync(new URL('../../public/llms.txt', import.meta.url)), 'llms.txt exists');
+ok(existsSync(new URL('../../public/site.webmanifest', import.meta.url)), 'site.webmanifest exists');
+ok(existsSync(new URL('../../public/world-clock.js', import.meta.url)), 'world-clock.js exists');
+const worldSitemap = sitemapXml('world-time.xml');
+ok(worldSitemap && worldSitemap.includes('https://sigochat.com/en/world-clock/'), 'world sitemap has English hub');
+ok(worldSitemap && worldSitemap.includes('https://sigochat.com/tr/dunya-saati/united-states/'), 'world sitemap has Turkish US page');
+ok(worldSitemap && worldSitemap.includes('https://sigochat.com/ar/waqt-al-alam/saudi-arabia/'), 'world sitemap has Arabic Saudi page');
+eq([...worldSitemap.matchAll(/<loc>/g)].length, 1241, 'world sitemap has 1241 URLs');
 eq(sitemapUrlCount, pages.length, 'sitemaps cover every indexable page exactly once');
 ok(sitemapXml('missing.xml') === null, 'unknown sitemap returns null');
 
@@ -267,8 +663,9 @@ const notFound = renderNotFound('/en/does-not-exist/');
 ok(notFound.includes('name="robots" content="noindex, follow"'), '404 is noindex');
 ok(notFound.includes('404'), '404 marker');
 ok(notFound.includes('/en/'), '404 links home');
+ok(notFound.includes('data-app-card'), '404 has app download card');
 
 // ---------------------------------------------------------------- summary
 console.log(`SEO checks passed: ${checks}`);
-console.log(`Languages: ${LANGUAGES.length}, landings: ${LANDINGS.length}, countries: ${COUNTRIES.length}, posts: ${BLOG_POSTS.length}`);
+console.log(`Languages: ${LANGUAGES.length}, landings: ${LANDINGS.length}, countries: ${COUNTRIES.length}, cities: ${CITIES.length}, districts: ${DISTRICTS.length}, neighborhoods: ${NEIGHBORHOODS.length}, posts: ${BLOG_POSTS.length}`);
 console.log(`Indexable pages: ${pages.length}, sitemap URLs: ${sitemapUrlCount}`);

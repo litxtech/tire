@@ -1,5 +1,6 @@
-import { useCallback, useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { AppText } from '@/components/ui/AppText';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
@@ -67,13 +68,37 @@ const styles = themedStyles(() => ({
   },
 }));
 
-type Editor = 'platform' | 'commission' | 'usd' | 'payout';
+const DEFAULT_COUNTRY_ORDER = ['VE', 'CO', 'MA', 'EG', 'PH', 'TR'];
+
+interface DiscoverCountryOption {
+  code: string;
+  name_en: string;
+  name_tr: string;
+}
+
+interface DiscoverCountryOrderResponse {
+  order: string[];
+  countries: DiscoverCountryOption[];
+  updated_at: string | null;
+}
+
+function flagEmoji(code: string): string {
+  return code
+    .toUpperCase()
+    .replace(/[^A-Z]/g, '')
+    .replace(/./g, (char) => String.fromCodePoint(127397 + char.charCodeAt(0)));
+}
+
+type Editor = 'platform' | 'commission' | 'usd' | 'payout' | 'countryOrder';
 
 export default function AdminSettingsScreen() {
   const { has } = useAdmin();
   const [tab, setTab] = useState('general');
   const query = useAdminQuery(useCallback(() => adminRpc<PlatformSettings>('admin_get_platform_settings'), []));
   const data = query.data;
+  const orderQuery = useAdminQuery(
+    useCallback(() => adminRpc<DiscoverCountryOrderResponse>('admin_get_discover_country_order'), [])
+  );
 
   const [editor, setEditor] = useState<Editor | null>(null);
   const [reason, setReason] = useState('');
@@ -83,12 +108,60 @@ export default function AdminSettingsScreen() {
   const [platformForm, setPlatformForm] = useState({ language: 'tr', supportEmail: '', minPrice: '', maxPrice: '', maintenance: false });
   const [commissionForm, setCommissionForm] = useState({ ratePercent: '', horizonDays: '1' });
   const [usdForm, setUsdForm] = useState('');
-  const [payoutForm, setPayoutForm] = useState({ provider: '', holdHours: '', minMinor: '', maxMinor: '' });
+  const [payoutForm, setPayoutForm] = useState({ provider: '', holdHours: '', minMinor: '', maxMinor: '', batchDay: '5' });
+  const [countryOrderForm, setCountryOrderForm] = useState<string[]>([...DEFAULT_COUNTRY_ORDER]);
+  const [countrySearch, setCountrySearch] = useState('');
+
+  const countryNames = useMemo(
+    () => new Map((orderQuery.data?.countries ?? []).map((country) => [country.code, country.name_tr])),
+    [orderQuery.data]
+  );
+
+  const availableCountries = useMemo(() => {
+    const needle = countrySearch.trim().toLocaleLowerCase('tr-TR');
+    return (orderQuery.data?.countries ?? []).filter((country) => {
+      if (countryOrderForm.includes(country.code)) return false;
+      if (!needle) return true;
+      return (
+        country.code.toLocaleLowerCase('tr-TR').includes(needle) ||
+        country.name_tr.toLocaleLowerCase('tr-TR').includes(needle) ||
+        country.name_en.toLocaleLowerCase('tr-TR').includes(needle)
+      );
+    });
+  }, [countryOrderForm, countrySearch, orderQuery.data]);
+
+  function moveCountry(index: number, direction: -1 | 1) {
+    if (busy) return;
+    const target = index + direction;
+    if (target < 0 || target >= countryOrderForm.length) return;
+    setCountryOrderForm((previous) => {
+      const next = [...previous];
+      const [item] = next.splice(index, 1);
+      if (item) next.splice(target, 0, item);
+      return next;
+    });
+  }
+
+  function addCountry(code: string) {
+    if (busy || countryOrderForm.includes(code) || countryOrderForm.length >= 60) return;
+    setCountryOrderForm((previous) => [...previous, code]);
+  }
+
+  function removeCountry(code: string) {
+    if (busy) return;
+    setCountryOrderForm((previous) => previous.filter((item) => item !== code));
+  }
 
   const open = (next: Editor) => {
     if (!data) return;
     setError(null);
     setReason('');
+    if (next === 'countryOrder') {
+      setCountryOrderForm(orderQuery.data?.order ?? [...DEFAULT_COUNTRY_ORDER]);
+      setCountrySearch('');
+      setEditor(next);
+      return;
+    }
     if (next === 'platform') {
       setPlatformForm({
         language: data.platform.default_language,
@@ -113,6 +186,7 @@ export default function AdminSettingsScreen() {
         holdHours: data.finance.earnings_hold_hours === null ? '' : String(data.finance.earnings_hold_hours),
         minMinor: String(data.finance.min_withdrawal_minor),
         maxMinor: data.finance.max_withdrawal_minor === null ? '' : String(data.finance.max_withdrawal_minor),
+        batchDay: String(data.finance.payout_batch_day),
       });
     }
     setEditor(next);
@@ -122,6 +196,7 @@ export default function AdminSettingsScreen() {
     if (busy) return;
     setEditor(null);
     setReason('');
+    setCountrySearch('');
     setError(null);
   };
 
@@ -130,7 +205,12 @@ export default function AdminSettingsScreen() {
     setBusy(true);
     setError(null);
     try {
-      if (editor === 'platform') {
+      if (editor === 'countryOrder') {
+        await adminRpc('admin_set_discover_country_order', {
+          p_country_codes: countryOrderForm,
+          p_reason: reason.trim(),
+        });
+      } else if (editor === 'platform') {
         const minPrice = Number.parseInt(platformForm.minPrice, 10);
         const maxPrice = Number.parseInt(platformForm.maxPrice, 10);
         if (Number.isNaN(minPrice) || Number.isNaN(maxPrice)) throw new Error('Fiyat alanları sayı olmalı.');
@@ -168,6 +248,10 @@ export default function AdminSettingsScreen() {
         if (Number.isNaN(minMinor) || (hold !== null && Number.isNaN(hold)) || (maxMinor !== null && Number.isNaN(maxMinor))) {
           throw new Error('Tüm sayı alanları geçerli olmalı.');
         }
+        const batchDay = Number.parseInt(payoutForm.batchDay, 10);
+        if (Number.isNaN(batchDay) || batchDay < 1 || batchDay > 28) {
+          throw new Error('Ödeme günü 1 ile 28 arasında olmalı.');
+        }
         await adminRpc('admin_update_payout_settings', {
           p_payout_provider: payoutForm.provider.trim() || null,
           p_earnings_hold_hours: hold,
@@ -175,11 +259,19 @@ export default function AdminSettingsScreen() {
           p_max_withdrawal_minor: maxMinor,
           p_reason: reason.trim(),
         });
+        if (batchDay !== data?.finance.payout_batch_day) {
+          await adminRpc('admin_set_payout_batch_day', {
+            p_day: batchDay,
+            p_reason: reason.trim(),
+          });
+        }
       }
       setBusy(false);
       setEditor(null);
       setReason('');
+      setCountrySearch('');
       query.reload();
+      orderQuery.reload();
     } catch (caught) {
       setBusy(false);
       setError(caught instanceof Error ? caught.message : 'İşlem tamamlanamadı.');
@@ -215,6 +307,46 @@ export default function AdminSettingsScreen() {
                 ]}
               />
             </SectionCard>
+            <SectionTitle right={has('settings.manage') ? <ActionPill label="Düzenle" icon="create" onPress={() => open('countryOrder')} /> : null}>
+              Keşfet ülke sırası
+            </SectionTitle>
+            <SectionCard
+              title="Ülke filtre çipleri"
+              subtitle="Önce bu sırayla görünür; listede olmayan ülkeler kullanıcı sayısına göre arkadan eklenir."
+            >
+              {orderQuery.loading && !orderQuery.data ? <LoadingBlock /> : null}
+              {orderQuery.error && !orderQuery.data ? (
+                <ErrorBlock message={orderQuery.error} onRetry={orderQuery.reload} />
+              ) : null}
+              {orderQuery.data ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                  {orderQuery.data.order.map((code) => (
+                    <View
+                      key={code}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 6,
+                        paddingHorizontal: spacing.md,
+                        paddingVertical: spacing.xs,
+                        borderRadius: radius.full,
+                        backgroundColor: colors.surfaceStrong,
+                      }}
+                    >
+                      <AppText variant="small">
+                        {flagEmoji(code)} {countryNames.get(code) ?? code}
+                      </AppText>
+                    </View>
+                  ))}
+                  {orderQuery.data.order.length === 0 ? (
+                    <AppText variant="small" color={colors.textSecondary}>
+                      Sıra listesi boş; tüm ülkeler kullanıcı sayısına göre sıralanır.
+                    </AppText>
+                  ) : null}
+                </View>
+              ) : null}
+            </SectionCard>
+
             <InfoBanner tone={data.platform.maintenance_mode ? 'warning' : 'info'}>
               {data.platform.maintenance_mode
                 ? 'Bakım modu açık: istemciler yeni işlem başlatamaz.'
@@ -267,6 +399,7 @@ export default function AdminSettingsScreen() {
               <KeyValueList
                 rows={[
                   { label: 'Ödeme sağlayıcı', value: data.finance.payout_provider ?? 'Tanımsız' },
+                  { label: 'Aylık ödeme günü', value: `Her ayın ${data.finance.payout_batch_day}. günü` },
                   { label: 'Bekleme süresi', value: data.finance.earnings_hold_hours === null ? 'Tanımsız' : `${fmtNumber(data.finance.earnings_hold_hours)} saat` },
                   { label: 'Min. çekim', value: fmtMoney(data.finance.min_withdrawal_minor) },
                   { label: 'Maks. çekim', value: data.finance.max_withdrawal_minor === null ? 'Sınırsız' : fmtMoney(data.finance.max_withdrawal_minor) },
@@ -278,6 +411,124 @@ export default function AdminSettingsScreen() {
           </>
         ) : null}
       </ScrollView>
+
+      <ReasonSheet
+        visible={editor === 'countryOrder'}
+        title="Keşfet ülke sırasını düzenle"
+        description="Önce gösterilecek ülkeleri sıralayın; listede olmayanlar kullanıcı sayısına göre arkadan eklenir."
+        reason={reason}
+        onChangeReason={setReason}
+        confirmLabel="Kaydet"
+        busy={busy}
+        error={error}
+        confirmDisabled={reason.trim().length < 3}
+        onCancel={close}
+        onConfirm={save}
+      >
+        <AppText variant="caption" color={colors.textSecondary}>
+          Sıralı ülkeler ({countryOrderForm.length}/60)
+        </AppText>
+        <View style={{ gap: spacing.xs }}>
+          {countryOrderForm.map((code, index) => (
+            <View
+              key={code}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: spacing.sm,
+                paddingVertical: 4,
+                borderBottomWidth: 1,
+                borderBottomColor: colors.border,
+              }}
+            >
+              <AppText variant="caption" color={colors.textSecondary} style={{ width: 22 }}>
+                {index + 1}.
+              </AppText>
+              <AppText variant="small" style={{ flex: 1 }}>
+                {flagEmoji(code)} {countryNames.get(code) ?? code}
+              </AppText>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${countryNames.get(code) ?? code} yukarı`}
+                disabled={busy || index === 0}
+                onPress={() => moveCountry(index, -1)}
+                style={{ padding: 6, opacity: busy || index === 0 ? 0.3 : 1 }}
+              >
+                <Ionicons name="chevron-up" size={18} color={colors.text} />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${countryNames.get(code) ?? code} aşağı`}
+                disabled={busy || index === countryOrderForm.length - 1}
+                onPress={() => moveCountry(index, 1)}
+                style={{ padding: 6, opacity: busy || index === countryOrderForm.length - 1 ? 0.3 : 1 }}
+              >
+                <Ionicons name="chevron-down" size={18} color={colors.text} />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${countryNames.get(code) ?? code} kaldır`}
+                disabled={busy}
+                onPress={() => removeCountry(code)}
+                style={{ padding: 6, opacity: busy ? 0.3 : 1 }}
+              >
+                <Ionicons name="close" size={18} color={colors.danger} />
+              </Pressable>
+            </View>
+          ))}
+          {countryOrderForm.length === 0 ? (
+            <AppText variant="small" color={colors.textSecondary}>
+              Sıra listesi boş; tüm ülkeler kullanıcı sayısına göre sıralanır.
+            </AppText>
+          ) : null}
+        </View>
+        <ActionPill
+          label="Varsayılana dön"
+          tone="neutral"
+          disabled={busy}
+          onPress={() => setCountryOrderForm([...DEFAULT_COUNTRY_ORDER])}
+        />
+        <AppText variant="caption" color={colors.textSecondary}>Ülke ekle</AppText>
+        <TextInput
+          value={countrySearch}
+          onChangeText={setCountrySearch}
+          placeholder="Ülke adı veya kodu ara… (örn. Nijerya, NG)"
+          placeholderTextColor={colors.muted}
+          editable={!busy && countryOrderForm.length < 60}
+          style={styles.field}
+        />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+          {availableCountries.slice(0, 40).map((country) => (
+            <Pressable
+              key={country.code}
+              accessibilityRole="button"
+              disabled={busy || countryOrderForm.length >= 60}
+              onPress={() => addCountry(country.code)}
+              style={{
+                paddingHorizontal: spacing.md,
+                paddingVertical: 6,
+                borderRadius: radius.full,
+                backgroundColor: colors.surfaceStrong,
+                opacity: busy || countryOrderForm.length >= 60 ? 0.4 : 1,
+              }}
+            >
+              <AppText variant="caption">
+                {flagEmoji(country.code)} {country.name_tr}
+              </AppText>
+            </Pressable>
+          ))}
+          {availableCountries.length === 0 ? (
+            <AppText variant="small" color={colors.textSecondary}>
+              {countryOrderForm.length >= 60 ? 'En fazla 60 ülke eklenebilir.' : 'Eşleşen ülke yok.'}
+            </AppText>
+          ) : null}
+          {availableCountries.length > 40 ? (
+            <AppText variant="small" color={colors.textSecondary}>
+              {availableCountries.length - 40} ülke daha; aramayla daraltın.
+            </AppText>
+          ) : null}
+        </View>
+      </ReasonSheet>
 
       <ReasonSheet
         visible={editor === 'platform'}
@@ -423,6 +674,15 @@ export default function AdminSettingsScreen() {
           onChangeText={(value) => setPayoutForm({ ...payoutForm, provider: value })}
           autoCapitalize="none"
           placeholder="örn. stripe"
+          placeholderTextColor={colors.muted}
+          style={styles.field}
+        />
+        <AppText variant="caption" color={colors.textSecondary}>Aylık ödeme günü (1–28)</AppText>
+        <TextInput
+          value={payoutForm.batchDay}
+          onChangeText={(value) => setPayoutForm({ ...payoutForm, batchDay: value })}
+          keyboardType="number-pad"
+          placeholder="5"
           placeholderTextColor={colors.muted}
           style={styles.field}
         />

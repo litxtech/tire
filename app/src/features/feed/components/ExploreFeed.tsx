@@ -22,8 +22,11 @@ import {
 } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
+import { VipBadge } from '@/components/ui/VipBadge';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useI18n } from '@/i18n';
+import { useVipFlags } from '@/features/vip/flagsCache';
+import { VIP_COLORS } from '@/features/vip/vipTheme';
 import type { FeedPost } from '../types';
 import { videoDurationLabel } from './FeedGrid';
 
@@ -96,6 +99,8 @@ function ExploreWindow({
   onPress: (post: FeedPost) => void;
 }) {
   const { t } = useI18n();
+  const vipFlags = useVipFlags(post.userId);
+  const isVip = vipFlags.showBadge;
   const media = post.media[0];
   if (!media) return null;
   const isVideo = media.kind === 'video';
@@ -153,10 +158,18 @@ function ExploreWindow({
 
       <View style={styles.bottomInfo} pointerEvents="none">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-          <Avatar uri={post.avatarUrl} name={post.username} size={24} userId={post.userId} />
+          <View style={[styles.avatarRing, isVip ? styles.avatarRingVip : null]}>
+            <Avatar
+              uri={post.avatarUrl}
+              name={post.username}
+              size={isVip ? 30 : 28}
+              userId={post.userId}
+            />
+          </View>
           <AppText variant="caption" style={styles.userText} numberOfLines={1}>
             @{post.username}
           </AppText>
+          {isVip ? <VipBadge size="xs" /> : null}
         </View>
         {post.caption ? (
           <AppText variant="small" style={styles.caption} numberOfLines={2}>
@@ -335,6 +348,20 @@ const styles = themedStyles(() => StyleSheet.create({
     end: spacing.md,
     bottom: spacing.md,
     gap: 5,
+  },
+  avatarRing: {
+    width: 34,
+    height: 34,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.75)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarRingVip: {
+    borderWidth: 2.5,
+    borderColor: VIP_COLORS.gold,
+    backgroundColor: 'rgba(245,196,81,0.18)',
   },
   userText: {
     color: '#FFFFFF',

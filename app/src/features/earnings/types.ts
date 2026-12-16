@@ -76,6 +76,8 @@ export interface EarningsOverview {
     maxMinor: number | null;
     holdHours: number | null;
     payoutProviderConfigured: boolean;
+    payoutBatchDay: number;
+    nextPayoutDate: string;
   };
   kycStatus: KycStatus;
   countryCode: string | null;
@@ -228,6 +230,8 @@ export interface EarningsOverviewRow {
     max_minor: number | null;
     hold_hours: number | null;
     payout_provider_configured: boolean;
+    payout_batch_day: number;
+    next_payout_date: string;
   };
   kyc_status: KycStatus;
   country_code: string | null;
@@ -361,6 +365,8 @@ export function mapEarningsOverview(row: EarningsOverviewRow): EarningsOverview 
       maxMinor: row.withdrawal.max_minor,
       holdHours: row.withdrawal.hold_hours,
       payoutProviderConfigured: row.withdrawal.payout_provider_configured,
+      payoutBatchDay: row.withdrawal.payout_batch_day,
+      nextPayoutDate: row.withdrawal.next_payout_date,
     },
     kycStatus: row.kyc_status,
     countryCode: row.country_code,

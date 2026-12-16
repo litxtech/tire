@@ -125,6 +125,7 @@ export function UserDetail() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [discoverTarget, setDiscoverTarget] = useState<'hide' | 'show' | null>(null);
 
   const canManage = hasPermission('users.manage');
   const isSuperAdmin = me?.role === 'super_admin';
@@ -142,6 +143,31 @@ export function UserDetail() {
       });
       setStatusTarget(null);
       setNotice('Hesap durumu güncellendi ve denetim kaydına yazıldı.');
+      reload();
+    } catch (caught) {
+      setActionError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changeDiscoverVisibility(reason: string) {
+    if (!discoverTarget || !id) return;
+    const makeVisible = discoverTarget === 'show';
+    setBusy(true);
+    setActionError(null);
+    try {
+      await rpc('admin_set_user_discoverable', {
+        p_user_id: id,
+        p_discoverable: makeVisible,
+        p_reason: reason.trim() || null,
+      });
+      setDiscoverTarget(null);
+      setNotice(
+        makeVisible
+          ? 'Profil keşfette herkese yeniden görünür yapıldı.'
+          : 'Profil keşfette herkesten gizlendi; denetim kaydına yazıldı.',
+      );
       reload();
     } catch (caught) {
       setActionError(friendlyError(caught));
@@ -349,6 +375,17 @@ export function UserDetail() {
                     {data.counts.pending_withdrawals} bekleyen çekim nedeniyle kapatma engellenir.
                   </span>
                 )}
+                {data.user_id !== me?.user_id && (!data.admin_member || isSuperAdmin) && (
+                  <button
+                    className={`btn ${data.discoverable ? 'danger' : ''}`}
+                    onClick={() => {
+                      setActionError(null);
+                      setDiscoverTarget(data.discoverable ? 'hide' : 'show');
+                    }}
+                  >
+                    {data.discoverable ? 'Keşfetten herkesten gizle' : 'Keşfette herkese göster'}
+                  </button>
+                )}
               </div>
             )}
             {canManage && isSuperAdmin && data.user_id !== me?.user_id && (
@@ -500,11 +537,33 @@ export function UserDetail() {
       />
 
       <ReasonModal
+        open={Boolean(discoverTarget)}
+        title={
+          discoverTarget === 'show' ? 'Keşfette herkese göster' : 'Keşfetten herkesten gizle'
+        }
+        description={
+          discoverTarget === 'show'
+            ? `@${data.username} yeniden tüm keşfet listelerinde görünür olur.`
+            : `@${data.username} tüm kullanıcıların keşfet listelerinden kaldırılır. Hesap durumu değişmez; yalnızca keşfette görünmez.`
+        }
+        danger={discoverTarget === 'hide'}
+        reasonRequired={discoverTarget === 'hide'}
+        confirmLabel={discoverTarget === 'show' ? 'Herkese göster' : 'Herkesten gizle'}
+        busy={busy}
+        error={actionError}
+        onCancel={() => {
+          if (!busy) setDiscoverTarget(null);
+        }}
+        onConfirm={(reason) => void changeDiscoverVisibility(reason)}
+      />
+
+      <ReasonModal
         open={deleteOpen}
         title="Kullanıcıyı kalıcı olarak sil"
         description={`@${data.username} (${data.email ?? 'e-posta yok'}) canlı sistemden silinecek. E-posta, profil, içerik, cihazlar, KYC belgeleri ve medya kaldırılır; yalnızca süper admin arşivi kalır. Bu ekran üzerinden geri yüklenebilir.`}
         confirmLabel="Kalıcı olarak sil"
         danger
+        minReasonLength={10}
         busy={deleting}
         error={deleteError}
         onCancel={() => {

@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
@@ -42,6 +43,16 @@ import { DataError } from '@/services/dataErrors';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 import { formatNumberValue } from '@/i18n/formatting';
+
+interface TasksSnapshot {
+  board: TaskBoard;
+  notifications: TaskNotification[];
+  unread: number;
+  earnBoard: EarnBoard | null;
+}
+
+/** Görev ekranı için kullanıcı bazlı oturum içi önbellek. */
+const tasksCache = new Map<string, TasksSnapshot>();
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -255,22 +266,39 @@ function TaskCard({
 }
 
 export default function TasksScreen() {
+  return (
+    <FeatureGuard feature="tasks.screen">
+      <TasksScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function TasksScreenInner() {
   const { t, language, locale } = useI18n();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
+  const earnOn = useFeature('tasks.earn');
+  const legacyOn = useFeature('tasks.legacy');
+  const inviteOn = useFeature('tasks.invite');
 
-  const [board, setBoard] = useState<TaskBoard | null>(null);
-  const [notifications, setNotifications] = useState<TaskNotification[]>([]);
-  const [unread, setUnread] = useState(0);
-  const [loading, setLoading] = useState(true);
+  // Sayfa her açılışta sıfırdan yüklenmesin: son pano oturum içinde tutulur,
+  // ağ yalnızca arka planda sessizce tazelenir.
+  const cached = user ? tasksCache.get(user.id) ?? null : null;
+
+  const [board, setBoard] = useState<TaskBoard | null>(cached?.board ?? null);
+  const [notifications, setNotifications] = useState<TaskNotification[]>(
+    cached?.notifications ?? []
+  );
+  const [unread, setUnread] = useState(cached?.unread ?? 0);
+  const [loading, setLoading] = useState(!cached);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [claimingId, setClaimingId] = useState<string | null>(null);
   const [markingRead, setMarkingRead] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'success' | 'error' | 'info'; message: TranslationKey; params?: Record<string, string | number> } | null>(null);
 
-  const [earnBoard, setEarnBoard] = useState<EarnBoard | null>(null);
-  const [earnLoading, setEarnLoading] = useState(true);
+  const [earnBoard, setEarnBoard] = useState<EarnBoard | null>(cached?.earnBoard ?? null);
+  const [earnLoading, setEarnLoading] = useState(!cached?.earnBoard);
   const [earnError, setEarnError] = useState<TranslationKey | null>(null);
   const [earnFilter, setEarnFilter] = useState<EarnFilter>('all');
   const [claimingEarnId, setClaimingEarnId] = useState<string | null>(null);
@@ -279,9 +307,9 @@ export default function TasksScreen() {
   const requestRef = useRef(0);
   const earnRequestRef = useRef(0);
   const attemptedRef = useRef<Set<string>>(new Set());
-  const loadedOnceRef = useRef(false);
+  const loadedOnceRef = useRef(Boolean(cached));
   const boardRef = useRef<TaskBoard | null>(null);
-  const earnLoadedOnceRef = useRef(false);
+  const earnLoadedOnceRef = useRef(Boolean(cached?.earnBoard));
   const earnBoardRef = useRef<EarnBoard | null>(null);
 
   useEffect(() => {
@@ -291,6 +319,16 @@ export default function TasksScreen() {
   useEffect(() => {
     earnBoardRef.current = earnBoard;
   }, [earnBoard]);
+
+  useEffect(() => {
+    if (!user?.id || !board) return;
+    tasksCache.set(user.id, { board, notifications, unread, earnBoard });
+    while (tasksCache.size > 4) {
+      const oldest = tasksCache.keys().next().value;
+      if (!oldest) break;
+      tasksCache.delete(oldest);
+    }
+  }, [earnBoard, notifications, board, unread, user?.id]);
 
   const loadEarn = useCallback(async (mode: 'initial' | 'refresh' | 'quiet') => {
     const requestId = ++earnRequestRef.current;
@@ -421,6 +459,8 @@ export default function TasksScreen() {
           message: 'tasks.earn.claimSuccess',
           params: { coins: result.coins },
         });
+      } else if (result.held) {
+        setNotice({ tone: 'info', message: 'tasks.earn.rewardHeld' });
       } else if (result.alreadyClaimed) {
         setNotice({ tone: 'info', message: 'tasks.earn.alreadyClaimed' });
       }
@@ -616,14 +656,14 @@ export default function TasksScreen() {
         </View>
       ) : null}
 
-      {earnError ? (
+      {earnOn && earnError ? (
         <View style={{ gap: spacing.sm, marginBottom: spacing.lg }}>
           <Notice tone="error" message={t(earnError)} />
           <Button label={t('common.retry')} variant="secondary" onPress={() => void loadEarn('initial')} />
         </View>
       ) : null}
 
-      {earnBoard ? (
+      {earnOn && earnBoard ? (
         <View style={{ gap: spacing.lg, marginBottom: spacing.xl }}>
           <EarnHero board={earnBoard} />
 
@@ -699,7 +739,7 @@ export default function TasksScreen() {
             <EarnHistoryList entries={earnBoard.history} limit={8} />
           </View>
         </View>
-      ) : earnLoading ? (
+      ) : earnOn && earnLoading ? (
         <View style={{ gap: spacing.md, marginBottom: spacing.xl }}>
           <View style={{ height: 168, borderRadius: radius.xl, backgroundColor: colors.surface }} />
           {[0, 1].map((slot) => (
@@ -710,6 +750,7 @@ export default function TasksScreen() {
 
       {board ? (
         <>
+          {legacyOn ? (
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ expanded: showLegacy }}
@@ -746,8 +787,9 @@ export default function TasksScreen() {
               </View>
             </Card>
           </Pressable>
+          ) : null}
 
-          {showLegacy ? (
+          {legacyOn && showLegacy ? (
             <>
           <LinearGradient
             colors={[colors.primary, '#3B2F1E']}
@@ -1049,6 +1091,7 @@ export default function TasksScreen() {
             ) : null}
           </View>
 
+          {inviteOn ? (
           <LinearGradient
             colors={[colors.accentSoft, colors.surface]}
             start={{ x: 0, y: 0 }}
@@ -1084,6 +1127,7 @@ export default function TasksScreen() {
             </View>
             <Button label={t('tasks.inviteOpen')} onPress={() => router.push('/invite')} />
           </LinearGradient>
+          ) : null}
 
           <View style={{ marginTop: spacing.xl, gap: spacing.sm }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>

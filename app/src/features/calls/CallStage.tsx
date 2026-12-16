@@ -1,4 +1,5 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useFeature } from '@/features/featureControls';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   AudioSession,
@@ -58,8 +59,9 @@ import { Avatar } from '@/components/ui/Avatar';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { setLiveCallOnIOS } from '@/features/security/captureGate';
+import { setActiveCallCaptureContext } from '@/features/security/captureContext';
 import { useCall } from '@/features/calls/CallContext';
-import type { CallBilling } from '@/features/calls/api';
+import { CALL_VOICE_UNLOCK_COINS, callErrorMessage, unlockCallVoice, type CallBilling } from '@/features/calls/api';
 import { formatDuration } from '@/features/calls/utils';
 import { useCallPreferences } from '@/features/calls/preferences';
 import type { CallRecord } from '@/features/calls/types';
@@ -80,7 +82,9 @@ import { useI18n } from '@/i18n';
 import { CallCoinShop } from './CallCoinShop';
 import { CallChatOverlay } from './CallChatOverlay';
 import { useCallChat } from './useCallChat';
+import { useCallSpeechToText } from './useCallSpeechToText';
 import { SelfPreview } from './SelfPreview';
+import { isAuditObserver } from './auditObserver';
 
 const DARK_BACKGROUND = '#0B0D10';
 const MINI_MIN_WIDTH = 132;
@@ -94,8 +98,12 @@ const BOTTOM_SCRIM_COLORS = ['rgba(11,13,16,0)', 'rgba(11,13,16,0.8)'] as const;
 // Karşı taraf odadan düştüğünde tanınan toleranslar (ms).
 // PEER_ABSENT_MS: LiveKit katılımcısı hiç görünmüyorsa bekleme süresi.
 // PEER_LOST_CLOSE_MS: kopma kesinleştikten sonra kartın kapanmasına kalan süre.
+// Mobil ağ geçişleri ve kısa tünellerde yeniden bağlanma birkaç saniye
+// sürebilir; çağrıyı erken kapatmamak için kopma toleransı geniş tutulur.
+// Kullanıcı karşı taraftan açıkça ayrılırsa sunucu durumu zaten anında kapatır.
 const PEER_ABSENT_MS = 12_000;
-const PEER_LOST_CLOSE_MS = 6_000;
+const PEER_LOST_CLOSE_MS = 25_000;
+const TOKEN_MAX_RETRIES = 2;
 
 const roomOptions: RoomOptions = {
   // React Native'de tek-PeerConnection modu uzak kamerayı bağlamıyor
@@ -225,15 +233,27 @@ export function CallStageProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     if (!callId || call?.status !== 'accepted') return;
     let active = true;
-    fetchLivekitToken(callId)
-      .then((next) => {
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    const loadToken = async (retry: number): Promise<void> => {
+      try {
+        const next = await fetchLivekitToken(callId);
         if (active) setTokenState({ callId, attempt, token: next });
-      })
-      .catch(() => {
-        if (active) setTokenState({ callId, attempt, error: 'calls.error.token' });
-      });
+      } catch {
+        if (!active) return;
+        if (retry < TOKEN_MAX_RETRIES) {
+          retryTimer = setTimeout(() => {
+            retryTimer = null;
+            if (active) void loadToken(retry + 1);
+          }, retry === 0 ? 1_000 : 2_000);
+          return;
+        }
+        setTokenState({ callId, attempt, error: 'calls.error.token' });
+      }
+    };
+    void loadToken(0);
     return () => {
       active = false;
+      if (retryTimer) clearTimeout(retryTimer);
     };
   }, [attempt, call?.status, callId]);
 
@@ -387,6 +407,29 @@ export function CallStageProvider({ children }: PropsWithChildren) {
     setLiveCallOnIOS(liveReady);
     return () => setLiveCallOnIOS(false);
   }, [liveReady]);
+
+  // Ekran görüntüsü denemesi kaydı için aktif canlı görüşmenin hedefini yayınlar.
+  useEffect(() => {
+    if (!liveReady || !callId) {
+      setActiveCallCaptureContext(null);
+      return;
+    }
+    const fallbackTarget = call?.callerId === user?.id ? call?.calleeId : call?.callerId;
+    setActiveCallCaptureContext({
+      callId,
+      targetUserId: peer?.id ?? fallbackTarget ?? null,
+      targetUsername: peer?.username ?? null,
+    });
+    return () => setActiveCallCaptureContext(null);
+  }, [
+    call?.calleeId,
+    call?.callerId,
+    callId,
+    liveReady,
+    peer?.id,
+    peer?.username,
+    user?.id,
+  ]);
 
   // Mini window can expose video outside the call route; keep capture blocked while the call is live.
   useEffect(() => {
@@ -597,11 +640,28 @@ function StageRenderer({
   const room = useRoomContext();
   const connectionState = useConnectionState();
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant();
-  const remotes = useRemoteParticipants();
+  const rawRemotes = useRemoteParticipants();
+  // Yönetici denetim gözlemcisi gerçek görüşme tarafı sayılmaz: eş bilgisi,
+  // kalite ve bağlantı bekleme mantığı yalnızca karşı tarafı görür.
+  const remotes = useMemo(
+    () => rawRemotes.filter((participant) => !isAuditObserver(participant)),
+    [rawRemotes]
+  );
+  const auditObserverPresent = useMemo(
+    () => rawRemotes.some((participant) => isAuditObserver(participant)),
+    [rawRemotes]
+  );
   const tracks = useTracks([Track.Source.Camera]);
   const { hangUp, markConnected, markReconnecting, markDisconnected } = useCall();
   const { prefs } = useCallPreferences();
   const insets = useSafeAreaInsets();
+  const chatOn = useFeature('call.chat');
+  const giftOn = useFeature('call.gift');
+  const coinShopOn = useFeature('call.coin_shop');
+  const minimizeOn = useFeature('call.minimize');
+  const flipOn = useFeature('call.flip');
+  const cameraOn = useFeature('call.camera');
+  const micOn = useFeature('call.mic');
 
   const remote = remotes[0];
   const remoteTrack = tracks.find((ref) => ref.participant.identity !== localParticipant.identity);
@@ -618,23 +678,43 @@ function StageRenderer({
   const [chatOpen, setChatOpen] = useState(false);
   const [coinOpen, setCoinOpen] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
+  const [voiceUnlocked, setVoiceUnlocked] = useState(false);
+  const [voicePaying, setVoicePaying] = useState(false);
+  const voiceUnlockedRef = useRef(false);
+  const voicePayingRef = useRef(false);
+  const voiceMountedRef = useRef(true);
+  useEffect(() => {
+    voiceMountedRef.current = true;
+    return () => {
+      voiceMountedRef.current = false;
+    };
+  }, []);
   // Panel kendi açma/kapatma işleyicilerini hook'tan önce tanımlar; gelen mesaj
   // paneli kendiliğinden açarken okundu işaretini ref üzerinden çağır.
   const markChatReadRef = useRef<() => void>(() => {});
   const openChat = useCallback(() => {
+    if (!chatOn) return;
     // Görüşme sohbeti kalıcı sohbetten bağımsızdır; açmak için sohbet
     // oluşturmaya gerek yoktur.
     markChatReadRef.current();
     setChatOpen(true);
-  }, []);
+  }, [chatOn]);
   const closeChat = useCallback(() => {
     markChatReadRef.current();
     setChatOpen(false);
   }, []);
+  // Coin mağazası ve hediye sepeti aynı bakiyeyi paylaşır: her açılışta taze
+  // cüzdan çekilir, böylece satın alma sonrası hediyeler beklemeden açılır.
+  const openCoinShop = useCallback(() => {
+    if (!coinShopOn) return;
+    setCoinOpen(true);
+    onRefreshWallet();
+  }, [coinShopOn, onRefreshWallet]);
   // Görüşme içi sohbet çağrıya özeldir: DB'ye yazılmaz, her yeni çağrıda boş başlar.
   const {
     messages: chatMessages,
     unread: chatUnread,
+    peekId: chatPeekId,
     peerLanguage: chatPeerLanguage,
     translatingIds: chatTranslatingIds,
     send: sendChatText,
@@ -651,6 +731,78 @@ function StageRenderer({
   useEffect(() => {
     markChatReadRef.current = markChatRead;
   }, [markChatRead]);
+  // Sesle yazma: konuşulan metin mevcut sohbet gönderim/çeviri akışına girer.
+  const sendSpokenChat = useCallback(
+    (text: string) => {
+      openChat();
+      sendChatText(text);
+    },
+    [openChat, sendChatText]
+  );
+  const {
+    listening: speechListening,
+    busy: speechBusy,
+    transcript: speechTranscript,
+    start: startSpeech,
+    stop: stopSpeech,
+    cancel: cancelSpeech,
+  } = useCallSpeechToText({
+    callId: call.id,
+    enabled: connectionState === ConnectionState.Connected && mode === 'full',
+    onSend: sendSpokenChat,
+  });
+  // Sohbet kapanınca veya çağrı küçük pencereye inince tanıma oturumu biter.
+  useEffect(() => {
+    if (mode !== 'full' || !chatOpen) cancelSpeech();
+  }, [cancelSpeech, chatOpen, mode]);
+  // Mikrofon her görüşmede ilk açılışta 10 coin; aynı görüşmede tekrar açmak
+  // ücretsizdir. Ücret sunucuda düşülür, başarısız olursa konuşma başlamaz.
+  const ensureVoiceUnlockedAndStart = useCallback(async () => {
+    if (voicePayingRef.current) return;
+    if (voiceUnlockedRef.current) {
+      startSpeech();
+      return;
+    }
+    voicePayingRef.current = true;
+    setVoicePaying(true);
+    try {
+      await unlockCallVoice(call.id);
+      voiceUnlockedRef.current = true;
+      if (!voiceMountedRef.current) return;
+      setVoiceUnlocked(true);
+      onRefreshWallet();
+      startSpeech();
+    } catch (error) {
+      if (!voiceMountedRef.current) return;
+      const key = callErrorMessage(error);
+      if (key === 'calls.error.insufficientBalance') {
+        Alert.alert(
+          t('calls.voiceTitle'),
+          t('calls.voiceInsufficient', { coins: CALL_VOICE_UNLOCK_COINS }),
+          [
+            { text: t('common.cancel'), style: 'cancel' },
+            { text: t('calls.coinAdd'), onPress: openCoinShop },
+          ]
+        );
+      } else if (key === 'calls.voiceCallInactive') {
+        Alert.alert(t('calls.voiceTitle'), t('calls.voiceCallInactive'));
+      } else {
+        Alert.alert(t('calls.voiceTitle'), t('calls.voiceUnlockFailed'));
+      }
+    } finally {
+      voicePayingRef.current = false;
+      if (voiceMountedRef.current) setVoicePaying(false);
+    }
+  }, [call.id, onRefreshWallet, openCoinShop, startSpeech, t]);
+  const handleVoicePress = useCallback(() => {
+    if (!micOn || coinOpen || giftOpen || voicePayingRef.current) return;
+    if (speechListening) {
+      stopSpeech();
+      return;
+    }
+    if (!chatOpen) openChat();
+    void ensureVoiceUnlockedAndStart();
+  }, [micOn, chatOpen, coinOpen, giftOpen, openChat, speechListening, stopSpeech, ensureVoiceUnlockedAndStart]);
   // Hediye olayları oda üzerinden gelir; sunucu kaydıyla doğrulanmadan oynatılmaz.
   const {
     current: currentGift,
@@ -723,7 +875,7 @@ function StageRenderer({
       timers.add(timer);
     };
     const isRemote = (participant: Participant) =>
-      participant.identity !== room.localParticipant.identity;
+      participant.identity !== room.localParticipant.identity && !isAuditObserver(participant);
     const onSubscribed = (
       track: RemoteTrack,
       _publication: RemoteTrackPublication,
@@ -798,10 +950,12 @@ function StageRenderer({
 
   // Karşı tarafın uygulaması kapandığında LiveKit katılımcısı anında düşer.
   useEffect(() => {
-    const onPeerLeft = () => {
+    const onPeerLeft = (participant: RemoteParticipant) => {
+      if (isAuditObserver(participant)) return;
       setPeerWaiting(true);
     };
-    const onPeerJoined = () => {
+    const onPeerJoined = (participant: RemoteParticipant) => {
+      if (isAuditObserver(participant)) return;
       setPeerWaiting(false);
     };
     room.on(RoomEvent.ParticipantDisconnected, onPeerLeft);
@@ -925,25 +1079,19 @@ function StageRenderer({
   }
 
   const toggleChat = useCallback(() => {
-    if (coinOpen || giftOpen) return;
+    if (!chatOn || coinOpen || giftOpen) return;
     if (chatOpen) {
       closeChat();
     } else {
       openChat();
     }
-  }, [chatOpen, coinOpen, giftOpen, closeChat, openChat]);
-
-  // Coin mağazası ve hediye sepeti aynı bakiyeyi paylaşır: her açılışta taze
-  // cüzdan çekilir, böylece satın alma sonrası hediyeler beklemeden açılır.
-  const openCoinShop = useCallback(() => {
-    setCoinOpen(true);
-    onRefreshWallet();
-  }, [onRefreshWallet]);
+  }, [chatOn, chatOpen, coinOpen, giftOpen, closeChat, openChat]);
 
   const openGiftSheet = useCallback(() => {
+    if (!giftOn) return;
     setGiftOpen(true);
     onRefreshWallet();
-  }, [onRefreshWallet]);
+  }, [giftOn, onRefreshWallet]);
 
   const handleGiftSend = useCallback(
     async (giftId: string, quantity: number) => {
@@ -1094,12 +1242,14 @@ function StageRenderer({
 
       {/* Katman 3: boş alana dokununca sohbeti aç/kapa. Kontroller üstte kaldığı için
           butonların dokunmasını engellemez (tapLayer'ın own zIndex'i kontrollerden küçük). */}
+      {chatOn ? (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('calls.chatToggle')}
         onPress={toggleChat}
         style={styles.tapLayer}
       />
+      ) : null}
 
       {/* ÜST KISIM: Peer bilgisi + Coin + Kontroller */}
       <View
@@ -1129,6 +1279,7 @@ function StageRenderer({
           </View>
 
           {/* Coin Pill — bütünü tıklanabilir */}
+          {coinShopOn ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('calls.coinAdd')}
@@ -1147,10 +1298,24 @@ function StageRenderer({
               <Ionicons name="add" size={14} color={colors.background} />
             </View>
           </Pressable>
+          ) : null}
         </View>
 
-        {/* Sağ: bildir + kamera kontrolleri */}
+        {/* Sağ: küçült + bildir + kamera kontrolleri; denetim rozeti kontrol
+            şeridinin hemen altında dar bir alanda kalır, başlık genişliğini ezmez. */}
+        <View style={styles.topControlsColumn}>
         <View style={styles.topControls}>
+          {minimizeOn ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('calls.minimize')}
+            onPress={onMinimize}
+            hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+            style={({ pressed }) => [styles.minimizeControl, pressed ? { opacity: 0.78 } : null]}
+          >
+            <Ionicons name="chevron-down" size={21} color="#FFFFFF" />
+          </Pressable>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('safety.report')}
@@ -1160,6 +1325,7 @@ function StageRenderer({
           >
             <Ionicons name="flag-outline" size={15} color="rgba(255,255,255,0.92)" />
           </Pressable>
+          {flipOn ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('calls.flip')}
@@ -1174,6 +1340,8 @@ function StageRenderer({
               <Ionicons name="camera-reverse-outline" size={20} color="#FFFFFF" />
             )}
           </Pressable>
+          ) : null}
+          {cameraOn ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={isCameraEnabled ? t('calls.camera') : t('calls.cameraOff')}
@@ -1191,6 +1359,7 @@ function StageRenderer({
               color="#FFFFFF"
             />
           </Pressable>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('calls.end')}
@@ -1200,6 +1369,15 @@ function StageRenderer({
           >
             <Ionicons name="call" size={22} color="#FFFFFF" style={{ transform: [{ rotate: '135deg' }] }} />
           </Pressable>
+        </View>
+        {auditObserverPresent ? (
+          <View style={styles.auditBadge} pointerEvents="none">
+            <MaterialCommunityIcons name="robot-outline" size={13} color="#FFFFFF" />
+            <AppText variant="small" color="#FFFFFF" style={styles.auditBadgeText}>
+              {t('calls.auditBadge')}
+            </AppText>
+          </View>
+        ) : null}
         </View>
       </View>
 
@@ -1273,9 +1451,10 @@ function StageRenderer({
       />
 
       {/* ALT KISIM: Sadece Mesaj Inputu (sohbet açıkken gizlenir, overlay kendi composer'ını gösterir) */}
-      {chatOpen ? null : (
+      {chatOpen || (!chatOn && !micOn && !giftOn) ? null : (
         <View style={[styles.bottomInputContainer, { paddingBottom: insets.bottom + spacing.md }]}>
           <View style={styles.bottomRow}>
+            {chatOn ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={
@@ -1314,7 +1493,48 @@ function StageRenderer({
                 </View>
               ) : null}
             </Pressable>
+            ) : null}
 
+            {micOn ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                speechListening
+                  ? t('calls.voiceStop')
+                  : voiceUnlocked
+                    ? t('calls.voiceInput')
+                    : t('calls.voiceCostLabel', { coins: CALL_VOICE_UNLOCK_COINS })
+              }
+              accessibilityState={{
+                selected: speechListening,
+                busy: speechBusy || voicePaying,
+                disabled: connectionState !== ConnectionState.Connected || speechBusy || voicePaying,
+              }}
+              onPress={handleVoicePress}
+              disabled={connectionState !== ConnectionState.Connected || speechBusy || voicePaying}
+              style={({ pressed }) => [
+                styles.voiceButton,
+                speechListening ? styles.voiceButtonActive : null,
+                connectionState !== ConnectionState.Connected ? { opacity: 0.4 } : null,
+                pressed ? { opacity: 0.78 } : null,
+              ]}
+            >
+              {speechBusy || voicePaying ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Ionicons name="mic-outline" size={21} color="#FFFFFF" />
+              )}
+              {!voiceUnlocked && !speechListening && !speechBusy && !voicePaying ? (
+                <View style={styles.voiceBadge} pointerEvents="none">
+                  <AppText variant="small" color="#1A1200" style={styles.voiceBadgeText}>
+                    {CALL_VOICE_UNLOCK_COINS}
+                  </AppText>
+                </View>
+              ) : null}
+            </Pressable>
+            ) : null}
+
+            {giftOn ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('gifts.open')}
@@ -1332,6 +1552,7 @@ function StageRenderer({
               />
               <Ionicons name="gift" size={21} color="#FFFFFF" />
             </Pressable>
+            ) : null}
           </View>
         </View>
       )}
@@ -1339,21 +1560,26 @@ function StageRenderer({
       {/* Mesaj Overlay - Input'un üstünde. Görüşme sohbeti çağrıya özeldir. */}
       <CallChatOverlay
         peer={peer}
-        visible={chatOpen}
-        onClose={closeChat}
-        onOpen={openChat}
+        visible={chatOpen && chatOn}
         viewerId={localParticipant.identity}
         messages={chatMessages}
+        peekId={chatPeekId}
         peerLanguage={chatPeerLanguage}
         translatingIds={chatTranslatingIds}
         onSend={sendChatText}
         onRetry={retryChatText}
         onOpenGift={openGiftSheet}
         canSend={connectionState === ConnectionState.Connected}
+        speechListening={speechListening}
+        speechBusy={speechBusy}
+        speechLocked={!voiceUnlocked}
+        speechPaying={voicePaying}
+        speechTranscript={speechTranscript}
+        onToggleSpeech={handleVoicePress}
       />
 
       <CallCoinShop
-        visible={coinOpen}
+        visible={coinOpen && coinShopOn}
         onClose={() => {
           setCoinOpen(false);
           onRefreshWallet();
@@ -1366,7 +1592,7 @@ function StageRenderer({
 
       <GiftSheet
         key={giftOpen ? 'gift-open' : 'gift-closed'}
-        visible={giftOpen}
+        visible={giftOpen && giftOn}
         wallet={wallet}
         onClose={() => setGiftOpen(false)}
         onSend={handleGiftSend}
@@ -1415,6 +1641,7 @@ function MiniWindow({
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+  const giftOn = useFeature('call.gift');
   const [size, setSize] = useState({ w: 152, h: 203 });
   const [pan] = useState(
     () =>
@@ -1596,6 +1823,7 @@ function MiniWindow({
         <Ionicons name="expand-outline" size={15} color="#FFFFFF" />
       </Pressable>
 
+      {giftOn ? (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('gifts.open')}
@@ -1611,6 +1839,7 @@ function MiniWindow({
         />
         <Ionicons name="gift" size={13} color="#FFFFFF" />
       </Pressable>
+      ) : null}
     </Animated.View>
   );
 }
@@ -1723,15 +1952,45 @@ const styles = themedStyles(() =>
     justifyContent: 'center',
     marginLeft: 4,
   },
+  topControlsColumn: {
+    alignItems: 'flex-end',
+    gap: 6,
+  },
   topControls: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
   },
+  auditBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+    backgroundColor: 'rgba(139,92,246,0.42)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
+  },
+  auditBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
   topControl: {
     width: 44,
     height: 44,
     borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.15)',
+  },
+  minimizeControl: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -2040,6 +2299,39 @@ const styles = themedStyles(() =>
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.22)',
+  },
+  voiceButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.32)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
+  },
+  voiceButtonActive: {
+    backgroundColor: '#EF4444',
+    borderColor: '#F87171',
+  },
+  voiceBadge: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    minWidth: 18,
+    height: 16,
+    paddingHorizontal: 4,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FACC15',
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.22)',
+  },
+  voiceBadgeText: {
+    fontSize: 9,
+    lineHeight: 11,
+    fontWeight: '800',
   },
   translateButton: {
     flexDirection: 'row',

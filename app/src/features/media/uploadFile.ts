@@ -325,9 +325,9 @@ export function uploadDirect(
         } catch {
           // yanıt JSON değil
         }
-        if (xhr.status >= 200 && xhr.status < 300 && body.url) {
+        if (xhr.status >= 200 && xhr.status < 300 && (body.url || body.key)) {
           onProgress?.(1);
-          resolve(body as UploadedMedia);
+          resolve({ ...(body as UploadedMedia), url: body.url ?? '' });
           return;
         }
         const message = (body.error ?? '').toLowerCase();

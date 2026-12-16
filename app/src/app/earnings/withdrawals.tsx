@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
@@ -37,6 +38,14 @@ const RANGE_FILTERS: RangeKey[] = ['7', '30', '90', 'all'];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export default function WithdrawalsScreen() {
+  return (
+    <FeatureGuard feature="wallet.withdrawals_all">
+      <WithdrawalsScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function WithdrawalsScreenInner() {
   const { t, locale, isRTL } = useI18n();
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();

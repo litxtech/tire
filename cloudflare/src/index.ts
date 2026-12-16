@@ -1,6 +1,21 @@
 import { runAgencyMaintenance } from "./agency";
+import {
+  handleAppActivityEnd,
+  handleAppActivityStart,
+  handleAppActivitySync,
+  handleWebActivity,
+  pruneVisitorActivity,
+} from "./activity";
 import { drainDeletedUserMedia } from "./deleted-users";
-import { dispatchPushQueue, runScheduledPushJobs } from "./push";
+import { dispatchPushQueue, getCallPushNotified, runScheduledPushJobs } from "./push";
+import { allowRate, clientIp } from "./ratelimit";
+import { handleTelegramNotify, handleTelegramStatus } from "./telegram";
+import {
+  handlePaymentCheckout,
+  handlePaymentPortal,
+  handlePaymentStatus,
+  handleStripeWebhook,
+} from "./payments";
 import {
   drainMediaPurgeQueue,
   finalizeAccountErasures,
@@ -53,6 +68,18 @@ interface Env {
   GOOGLE_PUBSUB_AUDIENCE?: string;
   GOOGLE_PUBSUB_SERVICE_ACCOUNT_EMAIL?: string;
   PUSH_DIAG_TOKEN?: string;
+  /** push_queue trigger'ının Worker'ı anında uyandırması için ortak sır. */
+  PUSH_WAKE_TOKEN?: string;
+  /** Sigo Bildirim botu: giriş/çıkış/yeni üye mesajları. */
+  TELEGRAM_BOT_TOKEN?: string;
+  TELEGRAM_CHAT_ID?: string;
+  /** sigochat.com web ödemeleri: Stripe Checkout + imzalı webhook. */
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
+  /** Opsiyonel: virgülle ayrılmış payment_method_types; boşsa Stripe dinamik seçer. */
+  STRIPE_PAYMENT_METHOD_TYPES?: string;
+  PUBLIC_SITE_URL?: string;
+  STRIPE_API_BASE?: string;
   AI?: { run: (model: string, input: unknown) => Promise<unknown> };
 }
 
@@ -72,6 +99,9 @@ interface CallRow {
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TERMINAL_CALL_STATUSES = ["ended", "rejected", "cancelled", "timeout", "failed"];
+// Yönetici canlı denetim gözlemcisi kimlikleri; uygulama bu önekle
+// "Denetim" rozetini gösterir, faturalama doğrulaması bu kimlikleri saymaz.
+const ADMIN_OBSERVER_PREFIX = "six7_admin_observer_";
 
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -89,6 +119,15 @@ function json(data: unknown, status = 200): Response {
     status,
     headers: { "content-type": "application/json; charset=utf-8", ...CORS_HEADERS },
   });
+}
+
+function tokenMatches(provided: string | null, expected: string | undefined): boolean {
+  if (!provided || !expected || provided.length !== expected.length) return false;
+  let mismatch = 0;
+  for (let index = 0; index < expected.length; index += 1) {
+    mismatch |= provided.charCodeAt(index) ^ expected.charCodeAt(index);
+  }
+  return mismatch === 0;
 }
 
 async function authenticate(req: Request, env: Env): Promise<AuthUser | null> {
@@ -141,9 +180,28 @@ function avatarPrefix(user: AuthUser): string {
   return `avatars/${user.id}`;
 }
 
+const PRIVATE_MEDIA_PREFIX = "private/";
+
+function isPrivateMediaKey(key: string): boolean {
+  return key.startsWith(PRIVATE_MEDIA_PREFIX);
+}
+
+/**
+ * Özel koleksiyon orijinalleri herkese açık BUCKET yerine özel ARCHIVE
+ * kovasında tutulur; r2.dev üzerinden asla doğrudan erişilemez.
+ */
+function bucketForKey(env: Env, key: string): R2Bucket | null {
+  return isPrivateMediaKey(key) ? (env.ARCHIVE ?? null) : env.BUCKET;
+}
+
 function isOwnKey(key: string, user: AuthUser): boolean {
-  // Sohbet medyası `chat/<uid>/...` altına yüklenir (bkz. resolveUploadFolder).
-  return key.startsWith(`${avatarPrefix(user)}/`) || key.startsWith(`chat/${user.id}/`);
+  // Sohbet medyası `chat/<uid>/...`, özel fotoğraf orijinalleri
+  // `private/<uid>/...` altına yüklenir (bkz. resolveUploadFolder).
+  return (
+    key.startsWith(`${avatarPrefix(user)}/`) ||
+    key.startsWith(`chat/${user.id}/`) ||
+    key.startsWith(`${PRIVATE_MEDIA_PREFIX}${user.id}/`)
+  );
 }
 
 function safeName(name: string): string {
@@ -178,6 +236,11 @@ async function handleMedia(req: Request, env: Env, rawKey: string): Promise<Resp
     return json({ error: "invalid_key" }, 400);
   }
   if (!key || key.includes("..")) return json({ error: "not_found" }, 404);
+  // Özel fotoğraf orijinalleri ve iç sistem dosyaları herkese açık /media
+  // yolundan servis edilmez.
+  if (isPrivateMediaKey(key) || key.startsWith("_system/")) {
+    return json({ error: "not_found" }, 404);
+  }
 
   const meta = await env.BUCKET.head(key);
   if (!meta) return json({ error: "not_found" }, 404);
@@ -221,6 +284,70 @@ async function handleMedia(req: Request, env: Env, rawKey: string): Promise<Resp
     return new Response(null, { status: 200, headers });
   }
   const object = await env.BUCKET.get(key);
+  if (!object) return json({ error: "not_found" }, 404);
+  return new Response(object.body, { status: 200, headers });
+}
+
+/**
+ * Özel fotoğraf orijinalini yalnızca yetkili kullanıcıya (satıcı veya onu
+ * satın alan alıcı) akıtır. Yetki kararı Supabase'deki
+ * `private_photo_access` RPC'si tarafından verilir; anahtar hiçbir zaman
+ * istemciye ham olarak dönmez.
+ */
+async function handlePrivatePhoto(
+  req: Request,
+  env: Env,
+  user: AuthUser,
+  rawId: string,
+  url: URL
+): Promise<Response> {
+  const photoId = rawId.replace(/\/+$/, "");
+  if (!UUID_PATTERN.test(photoId)) return json({ error: "not_found" }, 404);
+
+  const access = await supabaseRpcAsUser(env, user.accessToken, "private_photo_access", {
+    p_photo_id: photoId,
+  });
+  if (!access || typeof access !== "object") return json({ error: "forbidden" }, 403);
+  const info = access as {
+    allowed?: unknown;
+    original_key?: unknown;
+    content_type?: unknown;
+    error?: unknown;
+  };
+  if (info.allowed !== true) {
+    const notFound = info.error === "not_found";
+    return json({ error: notFound ? "not_found" : "forbidden" }, notFound ? 404 : 403);
+  }
+
+  const key = typeof info.original_key === "string" ? info.original_key : "";
+  if (!isPrivateMediaKey(key) || key.includes("..")) return json({ error: "not_found" }, 404);
+  const bucket = env.ARCHIVE;
+  if (!bucket) return json({ error: "storage_unavailable" }, 503);
+
+  const meta = await bucket.head(key);
+  if (!meta) return json({ error: "not_found" }, 404);
+
+  const extRaw = key.split(".").pop()?.toLowerCase() ?? "";
+  const ext = /^[a-z0-9]{2,5}$/.test(extRaw) ? extRaw : "jpg";
+  const download = url.searchParams.get("download") === "1";
+  const headers = new Headers();
+  headers.set(
+    "content-type",
+    meta.httpMetadata?.contentType ??
+      (typeof info.content_type === "string" ? info.content_type : "image/jpeg")
+  );
+  headers.set("content-length", String(meta.size));
+  headers.set("accept-ranges", "bytes");
+  headers.set("cache-control", "private, no-store");
+  headers.set("x-content-type-options", "nosniff");
+  if (meta.httpEtag) headers.set("etag", meta.httpEtag);
+  headers.set(
+    "content-disposition",
+    `${download ? "attachment" : "inline"}; filename="sigo-private-${photoId}.${ext}"`
+  );
+
+  if (req.method === "HEAD") return new Response(null, { status: 200, headers });
+  const object = await bucket.get(key);
   if (!object) return json({ error: "not_found" }, 404);
   return new Response(object.body, { status: 200, headers });
 }
@@ -329,26 +456,46 @@ export default {
     // Teşhis uç noktası; yalnızca PUSH_DIAG_TOKEN tanımlıysa ve header eşleşirse.
     if (path === "/push/diag" && req.method === "GET") {
       const expected = env.PUSH_DIAG_TOKEN;
-      if (!expected || req.headers.get("x-diag-token") !== expected) {
+      if (!expected || !tokenMatches(req.headers.get("x-diag-token"), expected)) {
         return json({ error: "unauthorized" }, 401);
       }
       const { runPushDiagnostics } = await import("./push");
       return json(await runPushDiagnostics(env));
     }
 
+    // push_queue INSERT trigger'ı bu uç noktayı çağırır. Oturum yerine yalnızca
+    // Vault'taki PUSH_WAKE_TOKEN ile doğrulanır; cron yedek olarak kalır.
+    if (path === "/push/wake" && req.method === "POST") {
+      if (!tokenMatches(req.headers.get("x-push-token"), env.PUSH_WAKE_TOKEN)) {
+        return json({ error: "unauthorized" }, 401);
+      }
+      return json({ ok: true, dispatch: await dispatchPushQueue(env) });
+    }
+
     if (path.startsWith("/media/") && (req.method === "GET" || req.method === "HEAD")) {
       return await handleMedia(req, env, path.slice("/media/".length));
+    }
+
+    // sigochat.com ziyaretçi beacon'ı (anonim; Telegram bildirimi yok, panelde görünür).
+    if (path === "/activity/web" && req.method === "POST") {
+      if (!allowRate(`activity-web:${clientIp(req)}`, 120, 60_000)) {
+        return json({ error: "rate_limited" }, 429);
+      }
+      return await handleWebActivity(req, env);
     }
 
     // Davet bağlantısı açıldığında web sitesi bu uç noktayı çağırır. Oturum
     // gerekmez; tıklama kaydı ve hız sınırı sunucudaki RPC'de tutulur.
     if (path === "/referral/click" && req.method === "POST") {
+      if (!allowRate(`referral-click:${clientIp(req)}`, 30, 60_000)) {
+        return json({ error: "rate_limited" }, 429);
+      }
       return await handleReferralClick(req, env);
     }
 
-    // Ödeme sağlayıcısı seçilmeden hiçbir webhook başarılı sayılmaz.
+    // Stripe imza doğrulamalı webhook; oturum gerekmez.
     if (path === "/payments/webhook" && req.method === "POST") {
-      return json({ error: "payment_not_configured" }, 503);
+      return await handleStripeWebhook(req, env);
     }
     // Mağaza sunucu bildirimleri imza doğrulamasıyla işlenir; oturum gerekmez.
     if (path === "/payments/apple/webhook" && req.method === "POST") {
@@ -382,6 +529,9 @@ export default {
       if (path === "/upload/abort" && req.method === "POST") {
         return await handleUploadAbort(req, env, user);
       }
+      if (path.startsWith("/private-photo/") && (req.method === "GET" || req.method === "HEAD")) {
+        return await handlePrivatePhoto(req, env, user, path.slice("/private-photo/".length), url);
+      }
       if (path === "/files" && req.method === "GET") {
         const prefix = url.searchParams.get("prefix") ?? `${avatarPrefix(user)}/`;
         if (!prefix.startsWith(`${avatarPrefix(user)}/`)) {
@@ -410,6 +560,9 @@ export default {
       if (path === "/livekit/token" && req.method === "POST") {
         return await handleLivekitToken(req, env, user);
       }
+      if (path === "/livekit/admin-token" && req.method === "POST") {
+        return await handleLivekitAdminToken(req, env, user);
+      }
       // Aramayı başlatan istemci, gelen-arama push'unu cron'u beklemeden
       // hemen gönderir. Yalnızca çağrının arayanı tetikleyebilir.
       if (path === "/push/call" && req.method === "POST") {
@@ -427,7 +580,8 @@ export default {
         // çağrı "rejected" açılır ve cevapsız-arama push'u kuyruğa girer.
         const ring = await dispatchPushQueue(env, { dedupeKey: `call:${callId}` });
         const missed = await dispatchPushQueue(env, { dedupeKey: `call:${callId}:missed` });
-        return json({ ok: true, dispatch: { ring, missed } });
+        const notified = await getCallPushNotified(env, callId);
+        return json({ ok: true, notified, dispatch: { ring, missed } });
       }
       if (path === "/livekit/close" && req.method === "POST") {
         return await handleLivekitClose(req, env, user);
@@ -436,11 +590,7 @@ export default {
         return await handleBillingHeartbeat(req, env, user);
       }
       if (path === "/payments/status" && req.method === "GET") {
-        return json({
-          configured: false,
-          provider: null,
-          reason: "payment_provider_not_configured",
-        });
+        return await handlePaymentStatus(env);
       }
       if (path === "/payouts/status" && req.method === "GET") {
         return json({
@@ -474,7 +624,7 @@ export default {
         return await handleMessageTranslate(req, env, user);
       }
       if (path === "/maps/reverse" && req.method === "GET") {
-        return await handleMapReverse(url, env);
+        return await handleMapReverse(url, env, user);
       }
       if (path === "/ai/translations" && req.method === "GET") {
         return await handleGetTranslations(url, env, user);
@@ -483,7 +633,10 @@ export default {
         return await handlePutTranslations(req, env, user);
       }
       if (path === "/payments/checkout" && req.method === "POST") {
-        return await handlePaymentCheckout(req);
+        return await handlePaymentCheckout(req, env, user);
+      }
+      if (path === "/payments/portal" && req.method === "POST") {
+        return await handlePaymentPortal(req, env, user);
       }
       if (path === "/payments/play/verify" && req.method === "POST") {
         return await handlePlayPurchaseVerify(req, env, user);
@@ -502,6 +655,23 @@ export default {
       if (path === "/admin/user-actions" && req.method === "POST") {
         return await handleAdminUserAction(req, env, user);
       }
+      // Oturum açma / kapatma / yeni üye olayları Telegram'a iletilir.
+      if (path === "/telegram/notify" && req.method === "POST") {
+        return await handleTelegramNotify(req, env, user);
+      }
+      if (path === "/telegram/status" && req.method === "GET") {
+        return await handleTelegramStatus(env);
+      }
+      // Uygulama ziyaretçi oturumu: başlat, olay senkronla, kapat.
+      if (path === "/activity/app/start" && req.method === "POST") {
+        return await handleAppActivityStart(req, env, user);
+      }
+      if (path === "/activity/app/sync" && req.method === "POST") {
+        return await handleAppActivitySync(req, env, user);
+      }
+      if (path === "/activity/app/end" && req.method === "POST") {
+        return await handleAppActivityEnd(req, env, user);
+      }
       if (path === "/file" && req.method === "DELETE") {
         const key = url.searchParams.get("key");
         if (!key) return json({ error: "key is required" }, 400);
@@ -512,18 +682,24 @@ export default {
       return json({ error: "not found" }, 404);
     } catch (err) {
       const message = err instanceof Error ? err.message : "unknown error";
-      return json({ error: message }, 500);
+      console.error("unhandled_worker_error", path, message);
+      return json({ error: "internal_error" }, 500);
     }
   },
   async scheduled(
-    _controller: ScheduledController,
+    controller: ScheduledController,
     env: Env,
     ctx: ExecutionContext
   ): Promise<void> {
+    // Haftalık servet işleri her dakika çalışmak zorunda değil; push dağıtımı
+    // her cron turunda önce çalışır, ağır işler 10 dakikada bir yapılır.
+    const runWeekly = new Date(controller.scheduledTime).getUTCMinutes() % 10 === 0;
+    const runHourly = new Date(controller.scheduledTime).getUTCMinutes() === 0;
     // Push kuyruğu ve VIP süre sonu işleri birbirini beklemez.
     ctx.waitUntil(
       Promise.allSettled([
-        runScheduledPushJobs(env),
+        ...(runHourly ? [pruneVisitorActivity(env)] : []),
+        runScheduledPushJobs(env, { runWeekly }),
         processVipExpirations(env),
         // Hesap silme takvimi: süresi dolanların mali kayıtları silinir ve
         // R2/Storage kuyruğu bu tikte boşaltılır.
@@ -584,15 +760,122 @@ async function handleLivekitToken(req: Request, env: Env, user: AuthUser): Promi
         canPublish: true,
         canSubscribe: true,
       },
-      // Oda ilk katılımda bu yapılandırmayla oluşturulur; üçüncü katılımcı reddedilir.
+      // Oda ilk katılımda bu yapılandırmayla oluşturulur. İki gerçek taraf + en
+      // fazla bir yönetici denetim gözlemcisi; normal token yalnızca çağrı
+      // taraflarına imzalandığı için üçüncü kullanıcı giremez.
       roomConfig: {
-        maxParticipants: 2,
+        maxParticipants: 3,
       },
     },
     env.LIVEKIT_API_SECRET
   );
 
   return json({ token, url: env.LIVEKIT_URL, identity: user.id, room: call.room_name });
+}
+
+async function fetchCallForAdmin(env: Env, callId: string): Promise<CallRow | null> {
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey || !UUID_PATTERN.test(callId)) return null;
+  try {
+    const res = await fetch(
+      `${env.SUPABASE_URL}/rest/v1/calls?id=eq.${encodeURIComponent(callId)}` +
+        "&select=id,room_name,caller_id,callee_id,status",
+      {
+        headers: {
+          apikey: serviceKey,
+          authorization: `Bearer ${serviceKey}`,
+        },
+      }
+    );
+    if (!res.ok) return null;
+    const rows = (await res.json().catch(() => null)) as CallRow[] | null;
+    return rows?.[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Yönetici canlı görüşme denetimi: yalnızca abone olabilen, yayın yapamayan
+ * gözlemci için kısa ömürlü token. İzleme başlangıcı denetim kaydına yazılır;
+ * gözlemci kimliği uygulama arayüzünde "Denetim" rozetini tetikler.
+ */
+async function handleLivekitAdminToken(req: Request, env: Env, user: AuthUser): Promise<Response> {
+  const admin = await requireAiAdmin(env, user, "calls.view");
+  if (admin instanceof Response) return admin;
+  if (admin.role !== "super_admin" && admin.role !== "admin" && admin.role !== "moderator") {
+    return json({ error: "forbidden" }, 403);
+  }
+
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) return json({ error: "admin_service_not_configured" }, 503);
+
+  const body = (await req.json().catch(() => null)) as { callId?: string } | null;
+  const callId = typeof body?.callId === "string" ? body.callId : "";
+  if (!UUID_PATTERN.test(callId)) return json({ error: "valid callId is required" }, 400);
+
+  const call = await fetchCallForAdmin(env, callId);
+  if (!call) return json({ error: "call_not_found" }, 404);
+  if (call.status !== "accepted") return json({ error: "call_not_active" }, 409);
+  if (!call.room_name.startsWith("six7_")) return json({ error: "invalid_room" }, 409);
+
+  // Oda gerçekten açık mı ve taraflardan en az biri bağlı mı? (Gözlemciler hariç.)
+  const identities = await listRoomIdentities(env, call.room_name);
+  if (!identities || (!identities.has(call.caller_id) && !identities.has(call.callee_id))) {
+    return json({ error: "call_not_live" }, 409);
+  }
+
+  // İzleme başlangıcı denetim kaydı olmadan odaya bağlanılamaz.
+  try {
+    const auditRes = await fetch(`${env.SUPABASE_URL}/rest/v1/admin_audit_log`, {
+      method: "POST",
+      headers: {
+        apikey: serviceKey,
+        authorization: `Bearer ${serviceKey}`,
+        "content-type": "application/json",
+        prefer: "return=minimal",
+      },
+      body: JSON.stringify({
+        actor_id: admin.user_id,
+        actor_role: admin.role,
+        action: "call.monitor.start",
+        entity: "calls",
+        entity_id: call.id,
+        after_data: {
+          room_name: call.room_name,
+          caller_id: call.caller_id,
+          callee_id: call.callee_id,
+        },
+        user_agent: req.headers.get("user-agent")?.slice(0, 300) ?? null,
+      }),
+    });
+    if (!auditRes.ok) return json({ error: "audit_log_failed" }, 502);
+  } catch {
+    return json({ error: "audit_log_failed" }, 502);
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  const identity = `${ADMIN_OBSERVER_PREFIX}${admin.user_id}_${crypto.randomUUID()}`;
+  const token = await signJwt(
+    {
+      iss: env.LIVEKIT_API_KEY,
+      sub: identity,
+      name: "Sigo Denetim",
+      nbf: now - 10,
+      exp: now + 300,
+      metadata: JSON.stringify({ role: "admin_observer", admin_id: admin.user_id }),
+      video: {
+        roomJoin: true,
+        room: call.room_name,
+        canPublish: false,
+        canSubscribe: true,
+        canPublishData: false,
+      },
+    },
+    env.LIVEKIT_API_SECRET
+  );
+
+  return json({ token, url: env.LIVEKIT_URL, identity, room: call.room_name });
 }
 
 async function handleLivekitClose(req: Request, env: Env, user: AuthUser): Promise<Response> {
@@ -717,7 +1000,10 @@ async function listRoomIdentities(env: Env, room: string): Promise<Set<string> |
       | null;
     const identities = new Set<string>();
     for (const participant of data?.participants ?? []) {
-      if (participant.identity) identities.add(participant.identity);
+      const identity = participant.identity;
+      // Denetim gözlemcileri gerçek çağrı tarafları sayılmaz.
+      if (!identity || identity.startsWith(ADMIN_OBSERVER_PREFIX)) continue;
+      identities.add(identity);
     }
     return identities;
   } catch {
@@ -824,20 +1110,43 @@ async function handleAdminUserAction(
     }
     if (!result.ok) return authErrorResponse(result, "recovery_send_failed");
   } else {
+    // Hesap silme doğrudan Auth satırını silmek yerine kurtarma arşivli,
+    // süper yönetici korumalı ve tüm ilişkili verileri temizleyen RPC üzerinden yürür.
+    let rpcRes: Response;
     try {
-      result = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/users/${userId}`, {
-        method: "DELETE",
-        headers: adminHeaders,
+      rpcRes = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/admin_hard_delete_user`, {
+        method: "POST",
+        headers: {
+          apikey: env.SUPABASE_ANON_KEY || serviceKey,
+          authorization: `Bearer ${user.accessToken}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ p_user_id: userId, p_reason: reason }),
       });
     } catch {
-      return json({ error: "auth_service_unavailable" }, 502);
+      return json({ error: "admin_service_unavailable" }, 502);
     }
-    if (result.status === 404) return json({ error: "user_not_found" }, 404);
-    if (!result.ok) return authErrorResponse(result, "account_delete_failed");
+    if (!rpcRes.ok) {
+      const detail = (await rpcRes.json().catch(() => null)) as
+        | { message?: string; error?: string; code?: string }
+        | null;
+      const raw = (detail?.message ?? detail?.error ?? "account_delete_failed").trim();
+      const status =
+        /super_admin_required/.test(raw)
+          ? 403
+          : /forbidden/.test(raw)
+            ? 403
+            : /user_not_found/.test(raw)
+              ? 404
+              : /not_authenticated/.test(raw)
+                ? 401
+                : 400;
+      return json({ error: raw || "account_delete_failed" }, status);
+    }
+    return json({ ok: true, action, audit_logged: true });
   }
 
-  const actionName =
-    action === "email" ? "user_email_changed" : action === "recovery" ? "user_recovery_sent" : "user_account_deleted";
+  const actionName = action === "email" ? "user_email_changed" : "user_recovery_sent";
   let auditLogged = true;
   try {
     const auditRes = await fetch(`${env.SUPABASE_URL}/rest/v1/admin_audit_log`, {
@@ -920,21 +1229,6 @@ async function handleFxRates(env: Env, url: URL): Promise<Response> {
         fetched_at: row.fetched_at,
       })),
   });
-}
-
-async function handlePaymentCheckout(req: Request): Promise<Response> {
-  const body = (await req.json().catch(() => null)) as
-    | { packageId?: string; platform?: string }
-    | null;
-  const packageId = typeof body?.packageId === "string" ? body.packageId : "";
-  const platform = typeof body?.platform === "string" ? body.platform : "";
-  if (!UUID_PATTERN.test(packageId)) return json({ error: "valid packageId is required" }, 400);
-  if (!["ios", "android", "web"].includes(platform)) {
-    return json({ error: "valid platform is required" }, 400);
-  }
-
-  // Sağlayıcı seçilmeden ödeme kaydı veya başarı yanıtı üretilmez.
-  return json({ error: "payment_not_configured" }, 503);
 }
 
 // Google Play Billing: jeton Google Play Developer API ile doğrulanır,
@@ -1413,17 +1707,32 @@ async function deleteLivekitRoom(env: Env, room: string): Promise<boolean> {  co
 
 /** Parçalı yükleme: Worker 100 MB istek sınırına takılmadan büyük videolar. */
 const MULTIPART_PART_BYTES = 8 * 1024 * 1024;
-const MAX_MULTIPART_PARTS = 10000;
+const MAX_IMAGE_UPLOAD_BYTES = 25 * 1024 * 1024;
+const MAX_VIDEO_UPLOAD_BYTES = 120 * 1024 * 1024;
+// 120 MB / 8 MiB ~= 15 parça; yuvarlama payıyla 24 parça üst sınırı.
+const MAX_MULTIPART_PARTS = 24;
+
+function maxUploadBytesForType(contentType: string): number {
+  return ALLOWED_IMAGE_TYPES.includes(contentType)
+    ? MAX_IMAGE_UPLOAD_BYTES
+    : MAX_VIDEO_UPLOAD_BYTES;
+}
 
 function resolveUploadFolder(user: AuthUser, folder: string | null): string | null {
   const ownPrefix = avatarPrefix(user);
   if (!folder) return ownPrefix;
   if (folder === "chat") return `chat/${user.id}`;
+  const ownPrivatePrefix = `${PRIVATE_MEDIA_PREFIX}${user.id}`;
+  if (folder === "private") return ownPrivatePrefix;
   if (folder === ownPrefix || folder.startsWith(`${ownPrefix}/`)) return folder;
+  if (folder === ownPrivatePrefix || folder.startsWith(`${ownPrivatePrefix}/`)) return folder;
   return null;
 }
 
 async function handleUploadInit(req: Request, env: Env, user: AuthUser): Promise<Response> {
+  if (!allowRate(`upload-init:${user.id}`, 100, 15 * 60_000)) {
+    return json({ error: "rate_limited" }, 429);
+  }
   const body = (await req.json().catch(() => null)) as
     | { name?: string; contentType?: string; size?: number; folder?: string }
     | null;
@@ -1436,17 +1745,30 @@ async function handleUploadInit(req: Request, env: Env, user: AuthUser): Promise
   if (!ALLOWED_TYPES.includes(fileType)) {
     return json({ error: `bu dosya tipi yüklenemez: ${fileType}` }, 415);
   }
+  if ((size as number) > maxUploadBytesForType(fileType)) {
+    return json({ error: "file_too_large" }, 413);
+  }
   const folder = resolveUploadFolder(user, body?.folder ?? null);
   if (!folder) return json({ error: "forbidden" }, 403);
 
   const key = buildKey(name, folder);
-  const upload = await env.BUCKET.createMultipartUpload(key, {
-    httpMetadata: { contentType: fileType, cacheControl: "public, max-age=31536000, immutable" },
+  const bucket = bucketForKey(env, key);
+  if (!bucket) return json({ error: "storage_unavailable" }, 503);
+  const upload = await bucket.createMultipartUpload(key, {
+    httpMetadata: {
+      contentType: fileType,
+      cacheControl: isPrivateMediaKey(key)
+        ? "private, no-store"
+        : "public, max-age=31536000, immutable",
+    },
   });
   return json({ key, uploadId: upload.uploadId, partSize: MULTIPART_PART_BYTES });
 }
 
 async function handleUploadPart(req: Request, env: Env, user: AuthUser, url: URL): Promise<Response> {
+  if (!allowRate(`upload-part:${user.id}`, 600, 10 * 60_000)) {
+    return json({ error: "rate_limited" }, 429);
+  }
   const key = url.searchParams.get("key") ?? "";
   const uploadId = url.searchParams.get("uploadId") ?? "";
   const partNumber = Number(url.searchParams.get("part"));
@@ -1462,6 +1784,8 @@ async function handleUploadPart(req: Request, env: Env, user: AuthUser, url: URL
   if (!req.body) return json({ error: "empty_part" }, 400);
   const declared = Number(req.headers.get("content-length") ?? "0");
   if (declared > MULTIPART_PART_BYTES) return json({ error: "part_too_large" }, 413);
+  const bucket = bucketForKey(env, key);
+  if (!bucket) return json({ error: "storage_unavailable" }, 503);
 
   try {
     const bytes = await req.arrayBuffer();
@@ -1469,7 +1793,7 @@ async function handleUploadPart(req: Request, env: Env, user: AuthUser, url: URL
       return json({ error: "invalid_part_size" }, 400);
     }
 
-    const upload = env.BUCKET.resumeMultipartUpload(key, uploadId);
+    const upload = bucket.resumeMultipartUpload(key, uploadId);
     const part = await upload.uploadPart(partNumber, bytes);
     return json({ partNumber: part.partNumber, etag: part.etag });
   } catch {
@@ -1494,15 +1818,22 @@ async function handleUploadComplete(req: Request, env: Env, user: AuthUser, url:
         Number.isInteger(part.partNumber) && part.partNumber >= 1 && part.partNumber <= MAX_MULTIPART_PARTS && part.etag
     );
   if (uploadedParts.length !== parts.length) return json({ error: "invalid_complete" }, 400);
+  const bucket = bucketForKey(env, key);
+  if (!bucket) return json({ error: "storage_unavailable" }, 503);
 
   try {
-    const upload = env.BUCKET.resumeMultipartUpload(key, uploadId);
+    const upload = bucket.resumeMultipartUpload(key, uploadId);
     const object = await upload.complete(uploadedParts);
+    const completedType = object.httpMetadata?.contentType ?? "";
+    if (object.size > maxUploadBytesForType(completedType)) {
+      await bucket.delete(key).catch(() => {});
+      return json({ error: "file_too_large" }, 413);
+    }
     return json({
       key,
       size: object.size,
       contentType: object.httpMetadata?.contentType ?? null,
-      url: publicUrl(key, url.origin),
+      url: isPrivateMediaKey(key) ? "" : publicUrl(key, url.origin),
     });
   } catch {
     return json({ error: "complete_failed" }, 400);
@@ -1514,9 +1845,11 @@ async function handleUploadAbort(req: Request, env: Env, user: AuthUser): Promis
   const key = body?.key ?? "";
   const uploadId = body?.uploadId ?? "";
   if (!isOwnKey(key, user) || !uploadId) return json({ error: "invalid_abort" }, 400);
+  const bucket = bucketForKey(env, key);
+  if (!bucket) return json({ error: "storage_unavailable" }, 503);
 
   try {
-    const upload = env.BUCKET.resumeMultipartUpload(key, uploadId);
+    const upload = bucket.resumeMultipartUpload(key, uploadId);
     await upload.abort();
     return json({ ok: true });
   } catch {
@@ -1556,6 +1889,22 @@ async function handleUpload(req: Request, env: Env, user: AuthUser): Promise<Res
   if (!ALLOWED_TYPES.includes(fileType)) {
     return json({ error: `bu dosya tipi yüklenemez: ${fileType}` }, 415);
   }
+  if (!allowRate(`upload-file:${user.id}`, 60, 15 * 60_000)) {
+    return json({ error: "rate_limited" }, 429);
+  }
+  const maxBytes = maxUploadBytesForType(fileType);
+  if (file instanceof File && file.size > maxBytes) {
+    return json({ error: "file_too_large" }, 413);
+  }
+  if (!(file instanceof File)) {
+    const declared = Number(req.headers.get("content-length") ?? "0");
+    if (!Number.isFinite(declared) || declared <= 0) {
+      return json({ error: "content_length_required" }, 411);
+    }
+    if (declared > maxBytes) {
+      return json({ error: "file_too_large" }, 413);
+    }
+  }
 
   const resolvedFolder = resolveUploadFolder(user, folder);
   if (!resolvedFolder) {
@@ -1564,14 +1913,25 @@ async function handleUpload(req: Request, env: Env, user: AuthUser): Promise<Res
   folder = resolvedFolder;
 
   const key = buildKey(fileName, folder);
-  const object = await env.BUCKET.put(key, file, {
-    httpMetadata: { contentType: fileType, cacheControl: "public, max-age=31536000, immutable" },
+  const bucket = bucketForKey(env, key);
+  if (!bucket) return json({ error: "storage_unavailable" }, 503);
+  const object = await bucket.put(key, file, {
+    httpMetadata: {
+      contentType: fileType,
+      cacheControl: isPrivateMediaKey(key)
+        ? "private, no-store"
+        : "public, max-age=31536000, immutable",
+    },
   });
+  if (object.size > maxBytes) {
+    await bucket.delete(key).catch(() => {});
+    return json({ error: "file_too_large" }, 413);
+  }
   return json({
     key,
     size: object.size,
     contentType: fileType,
-    url: publicUrl(key, new URL(req.url).origin),
+    url: isPrivateMediaKey(key) ? "" : publicUrl(key, new URL(req.url).origin),
   });
 }
 
@@ -1627,8 +1987,10 @@ interface AiAction {
   danger: boolean;
 }
 
-const AI_CONFIG_OBJECT = "_system/ai-config.json";
-const AI_TRANSLATIONS_PREFIX = "_system/translations/";
+const AI_CONFIG_OBJECT = "private/_system/ai-config.json";
+const AI_CONFIG_LEGACY_OBJECT = "_system/ai-config.json";
+const AI_TRANSLATIONS_PREFIX = "private/_system/translations/";
+const AI_TRANSLATIONS_LEGACY_PREFIX = "_system/translations/";
 const AI_DEFAULT_BASE_URL = "https://api.deepseek.com/v1";
 const AI_DEFAULT_MODEL = "deepseek-chat";
 const AI_MAX_CONTEXT_CHARS = 24000;
@@ -1705,6 +2067,12 @@ const AI_ACTIONS: Record<string, AiActionSpec> = {
       "p_max_withdrawal_minor",
       "p_reason",
     ],
+  },
+  admin_set_payout_batch_day: {
+    label: "Aylık ödeme gününü değiştir",
+    permission: "finance.settings",
+    danger: true,
+    args: ["p_day", "p_reason"],
   },
   admin_upsert_coin_package: {
     label: "Coin paketini kaydet",
@@ -1908,14 +2276,40 @@ async function decryptSecret(secret: string, cipher: string, iv: string): Promis
   return new TextDecoder().decode(decrypted);
 }
 
+function isPrivateHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host) return true;
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal")
+  ) {
+    return true;
+  }
+  if (host === "::1" || host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80")) {
+    return true;
+  }
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!ipv4) return false;
+  const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    a >= 224
+  );
+}
+
 function normalizeAiBaseUrl(raw: string): string | null {
   try {
     const url = new URL(raw.trim());
-    const localDev =
-      url.protocol === "http:" &&
-      (url.hostname === "localhost" || url.hostname === "127.0.0.1");
-    if (url.protocol !== "https:" && !localDev) return null;
-    if (["169.254.169.254", "0.0.0.0"].includes(url.hostname)) return null;
+    if (url.protocol !== "https:") return null;
+    if (url.username || url.password) return null;
+    if (isPrivateHostname(url.hostname)) return null;
     url.search = "";
     url.hash = "";
     return url.toString().replace(/\/+$/, "");
@@ -1928,8 +2322,16 @@ function isValidAiModel(value: string): boolean {
   return /^[A-Za-z0-9._:/-]{1,80}$/.test(value);
 }
 
+function aiArchiveBucket(env: Env): R2Bucket {
+  return env.ARCHIVE ?? env.BUCKET;
+}
+
 async function loadStoredAiConfig(env: Env): Promise<StoredAiConfig | null> {
-  const object = await env.BUCKET.get(AI_CONFIG_OBJECT);
+  const archive = aiArchiveBucket(env);
+  let object = await archive.get(AI_CONFIG_OBJECT);
+  if (!object && archive !== env.BUCKET) {
+    object = await env.BUCKET.get(AI_CONFIG_LEGACY_OBJECT);
+  }
   if (!object) return null;
   const data = (await object.json().catch(() => null)) as unknown;
   if (!data || typeof data !== "object" || Array.isArray(data)) return null;
@@ -1961,7 +2363,13 @@ async function resolveAiConfig(env: Env): Promise<AiRuntimeConfig | null> {
   const envKey = env.AI_API_KEY?.trim() || null;
   const apiKey = panelKey || envKey;
   if (!apiKey) return null;
-  const baseUrl = normalizeAiBaseUrl(stored?.base_url || env.AI_BASE_URL || AI_DEFAULT_BASE_URL);
+  // Ortam değişkenindeki sunucu anahtarı, panelden girilen rastgele bir adrese
+  // asla gönderilmez; özel baseUrl yalnızca panel anahtarıyla kullanılabilir.
+  const baseRaw =
+    !panelKey && stored?.base_url
+      ? env.AI_BASE_URL || AI_DEFAULT_BASE_URL
+      : stored?.base_url || env.AI_BASE_URL || AI_DEFAULT_BASE_URL;
+  const baseUrl = normalizeAiBaseUrl(baseRaw);
   if (!baseUrl) return null;
   return {
     baseUrl,
@@ -2077,9 +2485,13 @@ async function handleAiConfig(req: Request, env: Env, user: AuthUser): Promise<R
 
   next.updated_at = new Date().toISOString();
   next.updated_by = admin.user_id;
-  await env.BUCKET.put(AI_CONFIG_OBJECT, JSON.stringify(next), {
+  const archive = aiArchiveBucket(env);
+  await archive.put(AI_CONFIG_OBJECT, JSON.stringify(next), {
     httpMetadata: { contentType: "application/json" },
   });
+  if (archive !== env.BUCKET) {
+    await env.BUCKET.delete(AI_CONFIG_LEGACY_OBJECT).catch(() => {});
+  }
   invalidateAiConfigCache();
   const config = await resolveAiConfig(env);
   return json(aiStatusPayload(admin, next, config, env));
@@ -2108,7 +2520,7 @@ async function handleAiConfigTest(env: Env, user: AuthUser): Promise<Response> {
   if (stored) {
     stored.last_test_at = new Date().toISOString();
     stored.last_test_ok = ok;
-    await env.BUCKET.put(AI_CONFIG_OBJECT, JSON.stringify(stored), {
+    await aiArchiveBucket(env).put(AI_CONFIG_OBJECT, JSON.stringify(stored), {
       httpMetadata: { contentType: "application/json" },
     });
   }
@@ -2893,9 +3305,15 @@ async function handleMessageTranslate(
   });
 }
 
-async function handleMapReverse(url: URL, env: Env): Promise<Response> {
+const mapReverseCache = new Map<string, { label: string | null; expiresAt: number }>();
+const MAP_REVERSE_CACHE_MS = 24 * 60 * 60 * 1000;
+
+async function handleMapReverse(url: URL, env: Env, user: AuthUser): Promise<Response> {
   const token = env.MAPBOX_SECRET_TOKEN;
   if (!token) return json({ error: "maps_not_configured" }, 503);
+  if (!allowRate(`map-reverse:${user.id}`, 60, 60_000)) {
+    return json({ error: "rate_limited" }, 429);
+  }
 
   const latitude = Number(url.searchParams.get("lat"));
   const longitude = Number(url.searchParams.get("lng"));
@@ -2912,6 +3330,11 @@ async function handleMapReverse(url: URL, env: Env): Promise<Response> {
 
   const requested = (url.searchParams.get("lang") ?? "en").trim().toLowerCase();
   const language = MESSAGE_TRANSLATION_LANGUAGES[requested] ? requested : "en";
+  const cacheKey = `${latitude.toFixed(4)},${longitude.toFixed(4)},${language}`;
+  const cached = mapReverseCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return json({ label: cached.label });
+  }
   const target = new URL(
     `https://api.mapbox.com/geocoding/v5/mapbox.places/${longitude},${latitude}.json`
   );
@@ -2933,6 +3356,11 @@ async function handleMapReverse(url: URL, env: Env): Promise<Response> {
   } | null;
   const placeName = data?.features?.[0]?.place_name;
   const label = typeof placeName === "string" ? placeName.trim().slice(0, 120) : null;
+  if (mapReverseCache.size >= 1000) {
+    const oldest = mapReverseCache.keys().next().value;
+    if (oldest !== undefined) mapReverseCache.delete(oldest);
+  }
+  mapReverseCache.set(cacheKey, { label, expiresAt: Date.now() + MAP_REVERSE_CACHE_MS });
   return json({ label });
 }
 
@@ -2945,7 +3373,11 @@ async function handleGetTranslations(  url: URL,
   const lang = (url.searchParams.get("lang") ?? "").trim().toLowerCase();
   if (!/^[a-z]{2,3}$/.test(lang)) return json({ error: "invalid_language" }, 400);
 
-  const object = await env.BUCKET.get(`${AI_TRANSLATIONS_PREFIX}${lang}.json`);
+  const archive = aiArchiveBucket(env);
+  let object = await archive.get(`${AI_TRANSLATIONS_PREFIX}${lang}.json`);
+  if (!object && archive !== env.BUCKET) {
+    object = await env.BUCKET.get(`${AI_TRANSLATIONS_LEGACY_PREFIX}${lang}.json`);
+  }
   if (!object) return json({ lang, entries: {}, updated_at: null });
   const data = (await object.json().catch(() => null)) as
     | { entries?: unknown; updated_at?: unknown }
@@ -2990,10 +3422,14 @@ async function handlePutTranslations(req: Request, env: Env, user: AuthUser): Pr
   }
 
   const updated_at = new Date().toISOString();
-  await env.BUCKET.put(
+  const archive = aiArchiveBucket(env);
+  await archive.put(
     `${AI_TRANSLATIONS_PREFIX}${lang}.json`,
     JSON.stringify({ v: 1, lang, entries, updated_at, updated_by: admin.user_id }),
     { httpMetadata: { contentType: "application/json" } }
   );
+  if (archive !== env.BUCKET) {
+    await env.BUCKET.delete(`${AI_TRANSLATIONS_LEGACY_PREFIX}${lang}.json`).catch(() => {});
+  }
   return json({ ok: true, lang, count, updated_at });
 }

@@ -2,7 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { memo, useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,11 +16,17 @@ import { AppText } from '@/components/ui/AppText';
 import { Notice } from '@/components/ui/Notice';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { fetchCoinPackages, fetchCoinWallet } from '@/features/coins/api';
-import { formatUsdMinor, type CoinPackage } from '@/features/coins/packages';
+import type { CoinPackage } from '@/features/coins/packages';
 import type { CoinWallet } from '@/features/coins/types';
+import { useCoinPackagePricing } from '@/features/coins/useCoinPackagePricing';
 import { publishCoinWallet } from '@/features/coins/walletStore';
 import { fetchPaymentConfig, startCoinPurchase, type PaymentConfig } from '@/features/payments/api';
-import { useCoinBilling, type CoinPriceInfo } from '@/features/payments/useCoinBilling';
+import { useCoinBilling } from '@/features/payments/useCoinBilling';
+import {
+  canOfferWebCoinStore,
+  getIosStorefrontCode,
+  WEB_COIN_STORE_URL,
+} from '@/features/payments/webStore';
 import { PACKAGE_NAME_KEYS } from '@/features/wallet/ui';
 import { DataError } from '@/services/dataErrors';
 import type { TranslationKey } from '@/i18n';
@@ -64,6 +72,7 @@ function SheetContent({
   onWalletChange,
 }: CoinPurchaseSheetProps) {
   const { t, locale } = useI18n();
+  const pricing = useCoinPackagePricing();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
 
@@ -74,6 +83,7 @@ function SheetContent({
   );
   const [buyingId, setBuyingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<PurchaseNotice | null>(null);
+  const [storefront, setStorefront] = useState<string | null>(null);
 
   const refreshWallet = useCallback(async () => {
     try {
@@ -151,6 +161,40 @@ function SheetContent({
   }, [visible, refreshWallet, loading]);
 
   const configured = paymentConfig?.configured === true || play.available;
+  const storeCurrency =
+    Object.values(play.priceByCode)
+      .map((entry) => entry.currency?.trim().toUpperCase())
+      .find((currency) => Boolean(currency)) ?? null;
+  const showPriceNote =
+    (pricing.displayCurrency !== 'USD' && Boolean(pricing.fxRate)) ||
+    (Boolean(storeCurrency) && storeCurrency !== pricing.displayCurrency);
+
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'ios') return;
+    let active = true;
+    void getIosStorefrontCode().then((code) => {
+      if (active) setStorefront(code);
+    });
+    return () => {
+      active = false;
+    };
+  }, [visible]);
+
+  const webStoreAvailable = canOfferWebCoinStore({
+    platform: Platform.OS,
+    storefrontCountryCode: storefront,
+    webCheckoutConfigured: paymentConfig?.configured === true,
+  });
+
+  const handleOpenWebStore = useCallback(async () => {
+    setNotice(null);
+    try {
+      await Linking.openURL(WEB_COIN_STORE_URL);
+      setNotice({ tone: 'info', message: 'wallet.paymentStartedBody' });
+    } catch {
+      setNotice({ tone: 'error', message: 'wallet.paymentFailed' });
+    }
+  }, []);
 
   const handleBuy = useCallback(
     async (pkg: CoinPackage) => {
@@ -276,11 +320,44 @@ function SheetContent({
                     pkg={pkg}
                     configured={configured}
                     buying={buyingId === pkg.id || play.buyingCode === pkg.code}
-                    playPrice={play.priceByCode[pkg.code] ?? null}
+                    displayPrice={
+                      pricing.formatPrice(pkg, play.priceByCode[pkg.code] ?? null).primary
+                    }
                     onBuy={() => void handleBuy(pkg)}
                   />
                 ))}
               </View>
+              {showPriceNote ? (
+                <AppText variant="small" color={colors.muted} style={{ marginTop: spacing.sm }}>
+                  {t('wallet.displayedPriceNote', { currency: storeCurrency ?? 'USD' })}
+                </AppText>
+              ) : null}
+              {webStoreAvailable ? (
+                <View style={styles.webStoreBox}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <AppText variant="small" style={{ fontWeight: '700' }}>
+                      {t('wallet.webStoreTitle')}
+                    </AppText>
+                    <AppText variant="small" color={colors.textSecondary}>
+                      {t('wallet.webStoreBody')}
+                    </AppText>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('wallet.webStoreCta')}
+                    onPress={() => void handleOpenWebStore()}
+                    style={({ pressed }) => [
+                      styles.webStoreButton,
+                      pressed ? { opacity: 0.82 } : null,
+                    ]}
+                  >
+                    <Ionicons name="open-outline" size={14} color={colors.accent} />
+                    <AppText variant="small" color={colors.accent} style={{ fontWeight: '700' }}>
+                      {t('wallet.webStoreCta')}
+                    </AppText>
+                  </Pressable>
+                </View>
+              ) : null}
             </ScrollView>
           )}
         </View>
@@ -293,13 +370,13 @@ function PackageCard({
   pkg,
   configured,
   buying,
-  playPrice,
+  displayPrice,
   onBuy,
 }: {
   pkg: CoinPackage;
   configured: boolean;
   buying: boolean;
-  playPrice: CoinPriceInfo | null;
+  displayPrice: string;
   onBuy: () => void;
 }) {
   const { t, locale } = useI18n();
@@ -361,7 +438,7 @@ function PackageCard({
       <View style={{ flex: 1 }} />
 
       <AppText variant="heading" color={titleColor} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-        {playPrice ? playPrice.displayPrice : formatUsdMinor(pkg.priceMinor, locale)}
+        {displayPrice}
       </AppText>
 
       <Pressable
@@ -501,6 +578,26 @@ const styles = themedStyles(() => StyleSheet.create({
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  webStoreBox: {
+    marginTop: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    gap: spacing.sm,
+  },
+  webStoreButton: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
   },
   buyButtonDefault: {
     backgroundColor: colors.accent,

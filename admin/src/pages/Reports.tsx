@@ -47,13 +47,14 @@ interface ReportRow {
 }
 
 interface ReportContent {
-  type: 'feed_post' | 'feed_comment';
+  type: 'feed_post' | 'feed_comment' | 'private_photo';
   id: string;
   status: string;
   text: string | null;
   username: string;
   created_at: string;
   post_id?: string;
+  price_coins?: number;
   media: { kind: string; url: string; thumb_url: string | null }[];
 }
 
@@ -66,11 +67,15 @@ interface ReportDetail extends ReportRow {
 const CONTENT_TYPE_META: Record<string, { label: string; tone: 'blue' | 'violet' }> = {
   feed_post: { label: 'Gönderi', tone: 'blue' },
   feed_comment: { label: 'Yorum', tone: 'violet' },
+  private_photo: { label: 'Özel Fotoğraf', tone: 'violet' },
 };
 
 const CONTENT_STATUS_META: Record<string, { label: string; tone: 'green' | 'amber' | 'red' | 'gray' }> = {
   visible: { label: 'Yayında', tone: 'green' },
+  active: { label: 'Yayında', tone: 'green' },
+  sold: { label: 'Satıldı', tone: 'green' },
   under_review: { label: 'İncelemede', tone: 'amber' },
+  withdrawn: { label: 'Çekildi', tone: 'gray' },
   removed: { label: 'Kaldırıldı', tone: 'red' },
   deleted: { label: 'Silindi', tone: 'gray' },
 };

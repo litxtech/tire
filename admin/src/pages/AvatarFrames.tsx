@@ -73,6 +73,10 @@ const DESIGNS = [
   'sakura',
   'ocean',
   'midnight',
+  'vip_inferno',
+  'vip_eclipse',
+  'vip_emerald',
+  'vip_empire',
 ];
 
 const DESIGN_GRADIENTS: Record<string, string> = {
@@ -90,6 +94,10 @@ const DESIGN_GRADIENTS: Record<string, string> = {
   sakura: 'linear-gradient(135deg,#FF9DC6,#FFE7F1,#F06CA4)',
   ocean: 'linear-gradient(135deg,#067A9C,#7DEBFF,#0B4E66)',
   midnight: 'linear-gradient(135deg,#0B1B3A,#D9B44A,#050A18)',
+  vip_inferno: 'linear-gradient(135deg,#FF5A1F,#FFD36E,#B3160A)',
+  vip_eclipse: 'linear-gradient(135deg,#1B1622,#FFE6A8,#E3B341)',
+  vip_emerald: 'linear-gradient(135deg,#0E8F68,#D7FFF0,#FFD76A)',
+  vip_empire: 'linear-gradient(135deg,#D9142B,#FFE6A8,#8E0B17)',
 };
 
 interface FrameForm {

@@ -16,8 +16,17 @@ interface VideoPlayerModalProps {
   onClose: () => void;
 }
 
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/'/g, '&#39;');
+}
+
 function buildHtml(url: string): string {
-  const src = JSON.stringify(url).replace(/</g, '\\u003c');
+  const src = escapeHtmlAttr(url);
   return `<!DOCTYPE html>
 <html>
 <head>
@@ -56,7 +65,7 @@ function buildHtml(url: string): string {
 </head>
 <body>
 <div id="stage">
-  <video src=${src} autoplay playsinline preload="metadata"></video>
+  <video src="${src}" autoplay playsinline preload="metadata"></video>
 </div>
 <div id="controls">
   <button id="toggle" type="button" aria-label="play/pause">

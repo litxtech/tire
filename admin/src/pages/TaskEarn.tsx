@@ -1747,7 +1747,7 @@ function TasksTab() {
 
             <Field
               label="Ek diller (JSON)"
-              hint='Örn. [{"language":"es","title":"Comparte una historia","description":"…","instructions":"…","cta_label":"Empezar","share_text":"…"}]'
+              hint='Diller: en, tr, es, ar, fil, fr, de, pt, ru, hi, id, th, ja, ko, zh. Örn. [{"language":"es","title":"…","description":"…","instructions":"…","cta_label":"…"}] — kaydedince görev metinleri bu dile otomatik işlenir.'
             >
               <textarea
                 rows={4}

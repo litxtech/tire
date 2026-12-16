@@ -175,6 +175,15 @@ function Withdrawals() {
     [status, offset]
   );
   const query = useAdminQuery(load);
+  const schedule = useAdminQuery(
+    useCallback(
+      () =>
+        adminRpc<{ batch_day: number; next_payout_date: string; is_batch_day: boolean }>(
+          'admin_get_payout_schedule'
+        ),
+      []
+    )
+  );
   const canManage = has('withdrawals.manage');
 
   const run = async () => {
@@ -281,6 +290,13 @@ function Withdrawals() {
       >
         {target?.next === 'completed' ? (
           <>
+            {schedule.data && !schedule.data.is_batch_day ? (
+              <AppText variant="caption" color={colors.warning}>
+                Toplu ödeme günü ayın {schedule.data.batch_day}. Bugün o gün değil; erken gönderimde
+                kullanıcıya yine “Ödemen gönderildi” bildirimi gider ve havale süreleri bankasına
+                ait olarak iletilir.
+              </AppText>
+            ) : null}
             <AppText variant="caption" color={colors.textSecondary}>
               Sağlayıcı işlem referansı (zorunlu)
             </AppText>

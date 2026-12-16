@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useFeature } from '@/features/featureControls';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -56,7 +57,23 @@ export default function MessagesScreen() {
     deleteMany,
     restoreMany,
   } = useConversations();
-  useScreenProtection('messages:inbox', Boolean(user) && !authLoading);
+  useScreenProtection('messages:inbox', Boolean(user) && !authLoading, {
+    surface: 'messages_inbox',
+  });
+
+  const segmentChatsOn = useFeature('messages.segment_chats');
+  const segmentCallsOn = useFeature('messages.segment_calls');
+  const composeOn = useFeature('messages.compose');
+  const menuOn = useFeature('messages.menu');
+  const recentOn = useFeature('messages.recent');
+  const searchOn = useFeature('messages.search');
+  const archivedTabOn = useFeature('messages.tab_archived');
+  const selectOn = useFeature('messages.select_mode');
+  const pinOn = useFeature('messages.action_pin');
+  const muteOn = useFeature('messages.action_mute');
+  const archiveOn = useFeature('messages.action_archive');
+  const unreadOn = useFeature('messages.action_unread');
+  const deleteOn = useFeature('messages.action_delete');
 
   const [segment, setSegment] = useState<Segment>('chats');
   const [query, setQuery] = useState('');
@@ -75,6 +92,22 @@ export default function MessagesScreen() {
     },
     []
   );
+
+  useEffect(() => {
+    if (segment === 'chats' && !segmentChatsOn && segmentCallsOn) setSegment('calls');
+    else if (segment === 'calls' && !segmentCallsOn && segmentChatsOn) setSegment('chats');
+  }, [segment, segmentChatsOn, segmentCallsOn]);
+
+  useEffect(() => {
+    if (tab === 'archived' && !archivedTabOn) setTab('all');
+  }, [tab, archivedTabOn]);
+
+  useEffect(() => {
+    if (selectionMode && !selectOn) {
+      setSelectionMode(false);
+      setSelectedIds([]);
+    }
+  }, [selectionMode, selectOn]);
 
   const visibleItems = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -285,6 +318,7 @@ export default function MessagesScreen() {
               {t('messages.selectAll')}
             </AppText>
           </Pressable>
+          {deleteOn ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('messages.delete')}
@@ -309,6 +343,7 @@ export default function MessagesScreen() {
               />
             )}
           </Pressable>
+          ) : null}
         </View>
       ) : (
       <View style={{ paddingHorizontal: spacing.xl }}>
@@ -316,8 +351,9 @@ export default function MessagesScreen() {
           title={segment === 'calls' ? t('calls.title') : t('messages.title')}
           subtitle={segment === 'calls' ? t('calls.subtitle') : t('messages.subtitle')}
           right={
-            segment === 'chats' ? (
+            segment === 'chats' && (composeOn || menuOn) ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                {composeOn ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={t('messages.newMessage')}
@@ -334,7 +370,8 @@ export default function MessagesScreen() {
                 >
                   <Ionicons name="create-outline" size={20} color={colors.text} />
                 </Pressable>
-                {visibleItems.length > 0 ? (
+                ) : null}
+                {menuOn && visibleItems.length > 0 ? (
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t('messages.actions')}
@@ -367,7 +404,9 @@ export default function MessagesScreen() {
             backgroundColor: colors.surface,
           }}
         >
-          {SEGMENTS.map((item) => {
+          {SEGMENTS.filter((item) =>
+            item.key === 'chats' ? segmentChatsOn || !segmentCallsOn : segmentCallsOn
+          ).map((item) => {
             const selected = segment === item.key;
             return (
               <Pressable
@@ -405,7 +444,7 @@ export default function MessagesScreen() {
 
         {segment === 'chats' ? (
           <>
-            {recentItems.length > 0 ? (
+            {recentOn && recentItems.length > 0 ? (
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -455,14 +494,16 @@ export default function MessagesScreen() {
               </ScrollView>
             ) : null}
 
-            <Input
-              value={query}
-              onChangeText={setQuery}
-              placeholder={t('messages.searchPlaceholder')}
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={{ height: 44, marginTop: spacing.md }}
-            />
+            {searchOn ? (
+              <Input
+                value={query}
+                onChangeText={setQuery}
+                placeholder={t('messages.searchPlaceholder')}
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={{ height: 44, marginTop: spacing.md }}
+              />
+            ) : null}
 
             <View
               style={{
@@ -472,7 +513,7 @@ export default function MessagesScreen() {
                 marginTop: spacing.md,
               }}
             >
-              {(['all', 'archived'] as Tab[]).map((value) => {
+              {(['all', 'archived'] as Tab[]).filter((value) => value === 'all' || archivedTabOn).map((value) => {
                 const active = tab === value;
                 return (
                   <Pressable
@@ -611,6 +652,7 @@ export default function MessagesScreen() {
       >
         {actionItem ? (
           <>
+            {pinOn ? (
             <SheetAction
               icon={actionItem.pinned ? 'pin-outline' : 'pin'}
               label={actionItem.pinned ? t('messages.unpin') : t('messages.pin')}
@@ -619,6 +661,8 @@ export default function MessagesScreen() {
                 setActionItem(null);
               }}
             />
+            ) : null}
+            {muteOn ? (
             <SheetAction
               icon={actionItem.muted ? 'notifications-outline' : 'notifications-off-outline'}
               label={actionItem.muted ? t('messages.unmute') : t('messages.mute')}
@@ -627,6 +671,8 @@ export default function MessagesScreen() {
                 setActionItem(null);
               }}
             />
+            ) : null}
+            {archiveOn ? (
             <SheetAction
               icon={actionItem.archived ? 'arrow-up-circle-outline' : 'archive-outline'}
               label={actionItem.archived ? t('messages.unarchive') : t('messages.archive')}
@@ -635,6 +681,8 @@ export default function MessagesScreen() {
                 setActionItem(null);
               }}
             />
+            ) : null}
+            {unreadOn ? (
             <SheetAction
               icon="mail-unread-outline"
               label={t('messages.markUnread')}
@@ -643,11 +691,14 @@ export default function MessagesScreen() {
                 setActionItem(null);
               }}
             />
+            ) : null}
+            {selectOn ? (
             <SheetAction
               icon="checkmark-circle-outline"
               label={t('messages.select')}
               onPress={() => enterSelection(actionItem)}
             />
+            ) : null}
             <SheetAction
               icon="flag-outline"
               label={t('safety.reportAction')}
@@ -660,18 +711,20 @@ export default function MessagesScreen() {
                 }
               }}
             />
+            {deleteOn ? (
             <SheetAction
               icon="trash-outline"
               label={t('messages.deleteChat')}
               tone="danger"
               onPress={() => confirmDeleteChat(actionItem)}
             />
+            ) : null}
           </>
         ) : null}
       </BottomSheet>
 
       <BottomSheet
-        visible={menuOpen}
+        visible={menuOpen && menuOn && selectOn}
         title={t('messages.actions')}
         onClose={() => setMenuOpen(false)}
       >

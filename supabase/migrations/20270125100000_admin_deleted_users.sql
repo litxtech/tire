@@ -242,30 +242,46 @@ declare
 begin
   perform set_config('app.erasure', 'on', true);
 
-  delete from public.task_reward_ledger trl
-   where trl.user_id = p_uid
-      or trl.submission_id in (
-        select s.id from public.task_submissions s where s.user_id = p_uid
-      );
+  -- Canlı şema her ortamda aynı değil: refund/clawback veya görev tabloları
+  -- uygulanmamış olabilir. Var olmayan tabloya dokunmak tüm silmeyi 42P01 ile
+  -- iptal ettiği için her blok to_regclass ile korunur.
+  if to_regclass('public.task_submissions') is not null then
+    if to_regclass('public.task_reward_ledger') is not null then
+      delete from public.task_reward_ledger trl
+       where trl.user_id = p_uid
+          or trl.submission_id in (
+            select s.id from public.task_submissions s where s.user_id = p_uid
+          );
+    end if;
 
-  delete from public.task_reviews tr
-   where tr.submission_id in (
-     select s.id from public.task_submissions s where s.user_id = p_uid
-   )
-   or tr.reviewer_id = p_uid;
+    if to_regclass('public.task_reviews') is not null then
+      delete from public.task_reviews tr
+       where tr.submission_id in (
+         select s.id from public.task_submissions s where s.user_id = p_uid
+       )
+       or tr.reviewer_id = p_uid;
+    end if;
 
-  delete from public.task_submission_evidence ev
-   where ev.user_id = p_uid
-      or ev.submission_id in (
-        select s.id from public.task_submissions s where s.user_id = p_uid
-      );
+    if to_regclass('public.task_submission_evidence') is not null then
+      delete from public.task_submission_evidence ev
+       where ev.user_id = p_uid
+          or ev.submission_id in (
+            select s.id from public.task_submissions s where s.user_id = p_uid
+          );
+    end if;
 
-  delete from public.task_submissions s where s.user_id = p_uid;
-  get diagnostics v_tasks = row_count;
+    delete from public.task_submissions s where s.user_id = p_uid;
+    get diagnostics v_tasks = row_count;
+  end if;
 
-  delete from public.coin_lot_allocations a where a.caller_id = p_uid;
-  delete from public.earnings_clawbacks c
-   where c.caller_id = p_uid or c.earner_id = p_uid;
+  if to_regclass('public.coin_lot_allocations') is not null then
+    delete from public.coin_lot_allocations a where a.caller_id = p_uid;
+  end if;
+
+  if to_regclass('public.earnings_clawbacks') is not null then
+    delete from public.earnings_clawbacks c
+     where c.caller_id = p_uid or c.earner_id = p_uid;
+  end if;
 
   perform set_config('app.erasure', 'off', true);
 
@@ -679,6 +695,7 @@ declare
   v_financial jsonb;
   v_remaining integer;
   v_email text;
+  v_constraint text;
 begin
   perform public.admin_deleted_require_super();
 
@@ -686,7 +703,7 @@ begin
     raise exception 'invalid_user';
   end if;
   if char_length(v_reason) < 10 then
-    raise exception 'reason_required';
+    raise exception 'delete_reason_too_short';
   end if;
   if p_user_id = v_uid then
     raise exception 'cannot_delete_self';
@@ -788,6 +805,11 @@ begin
     'financial', v_financial,
     'remaining_rows_deleted', v_remaining
   );
+exception
+  when foreign_key_violation then
+    get stacked diagnostics v_constraint = constraint_name;
+    raise exception 'delete_conflict:%', coalesce(v_constraint, 'unknown')
+      using errcode = 'P0001';
 end;
 $$;
 

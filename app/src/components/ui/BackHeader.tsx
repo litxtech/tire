@@ -8,11 +8,12 @@ import { AppText } from './AppText';
 
 interface BackHeaderProps {
   title: string;
+  subtitle?: string;
   right?: ReactNode;
   fallbackHref?: Href;
 }
 
-export function BackHeader({ title, right, fallbackHref = '/(tabs)/profile' }: BackHeaderProps) {
+export function BackHeader({ title, subtitle, right, fallbackHref = '/(tabs)/profile' }: BackHeaderProps) {
   const router = useRouter();
   const { t, isRTL } = useI18n();
 
@@ -42,9 +43,16 @@ export function BackHeader({ title, right, fallbackHref = '/(tabs)/profile' }: B
       >
         <Ionicons name={isRTL ? 'chevron-forward' : 'chevron-back'} size={20} color={colors.text} />
       </Pressable>
-      <AppText variant="title" style={{ flex: 1 }} numberOfLines={1}>
-        {title}
-      </AppText>
+      <View style={{ flex: 1 }}>
+        <AppText variant="title" numberOfLines={1}>
+          {title}
+        </AppText>
+        {subtitle ? (
+          <AppText variant="caption" color={colors.textSecondary} numberOfLines={2}>
+            {subtitle}
+          </AppText>
+        ) : null}
+      </View>
       {right}
     </View>
   );

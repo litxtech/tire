@@ -109,24 +109,28 @@ const STATUS_ACTIONS: Record<string, StatusAction> = {
   },
 };
 
-type AuthSheetKind = 'email' | 'recovery' | 'delete';
+type AuthSheetKind = 'email' | 'recovery';
 
 export default function AdminUserDetailScreen() {
   const params = useLocalSearchParams<{ id?: string }>();
   const userId = typeof params.id === 'string' ? params.id : '';
   const router = useRouter();
-  const { has } = useAdmin();
+  const { me, has, isSuper } = useAdmin();
   const [tab, setTab] = useState('overview');
   const [notice, setNotice] = useState<string | null>(null);
 
   const [statusAction, setStatusAction] = useState<StatusAction | null>(null);
   const [authSheet, setAuthSheet] = useState<AuthSheetKind | null>(null);
+  const [deleteSheet, setDeleteSheet] = useState(false);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [sessionsSheet, setSessionsSheet] = useState(false);
   const [reason, setReason] = useState('');
   const [emailDraft, setEmailDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [coinSheet, setCoinSheet] = useState(false);
+  const [discoverSheet, setDiscoverSheet] = useState<'hide' | 'show' | null>(null);
   const [purchasedDelta, setPurchasedDelta] = useState('');
   const [bonusDelta, setBonusDelta] = useState('');
 
@@ -138,8 +142,12 @@ export default function AdminUserDetailScreen() {
     if (busy) return;
     setStatusAction(null);
     setAuthSheet(null);
+    setDeleteSheet(false);
+    setDeleteReason('');
+    setDeleteError(null);
     setSessionsSheet(false);
     setCoinSheet(false);
+    setDiscoverSheet(null);
     setReason('');
     setActionError(null);
     setEmailDraft('');
@@ -187,10 +195,6 @@ export default function AdminUserDetailScreen() {
     try {
       await adminAuthAction(authSheet, user.user_id, reason.trim(), authSheet === 'email' ? emailDraft.trim() : undefined);
       setBusy(false);
-      if (authSheet === 'delete') {
-        router.replace('/admin/users');
-        return;
-      }
       setAuthSheet(null);
       setNotice(
         authSheet === 'email'
@@ -201,6 +205,36 @@ export default function AdminUserDetailScreen() {
     } catch (caught) {
       setBusy(false);
       setActionError(caught instanceof Error ? caught.message : 'İşlem tamamlanamadı.');
+    }
+  };
+
+  const openDelete = () => {
+    setDeleteError(null);
+    setDeleteReason('');
+    setDeleteSheet(true);
+  };
+
+  const runDelete = async () => {
+    if (!deleteSheet || !user || busy) return;
+    const message = deleteReason.trim();
+    if (message.length < 10) {
+      setDeleteError('En az 10 karakter girin.');
+      return;
+    }
+    setBusy(true);
+    setDeleteError(null);
+    try {
+      await adminRpc('admin_hard_delete_user', {
+        p_user_id: user.user_id,
+        p_reason: message,
+      });
+      setBusy(false);
+      setDeleteSheet(false);
+      setDeleteReason('');
+      router.replace('/admin/users');
+    } catch (caught) {
+      setBusy(false);
+      setDeleteError(caught instanceof Error ? caught.message : 'İşlem tamamlanamadı.');
     }
   };
 
@@ -255,6 +289,37 @@ export default function AdminUserDetailScreen() {
     }
   };
 
+  const runDiscoverVisibility = async () => {
+    if (!discoverSheet || !user) return;
+    const makeVisible = discoverSheet === 'show';
+    const trimmed = reason.trim();
+    if (!makeVisible && trimmed.length < 3) {
+      setActionError('Gerekçe en az 3 karakter olmalı.');
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    try {
+      await adminRpc('admin_set_user_discoverable', {
+        p_user_id: user.user_id,
+        p_discoverable: makeVisible,
+        p_reason: trimmed || null,
+      });
+      setBusy(false);
+      setDiscoverSheet(null);
+      setReason('');
+      setNotice(
+        makeVisible
+          ? 'Profil keşfette herkese yeniden görünür yapıldı.'
+          : 'Profil keşfette herkesten gizlendi.'
+      );
+      query.reload();
+    } catch (caught) {
+      setBusy(false);
+      setActionError(caught instanceof Error ? caught.message : 'İşlem tamamlanamadı.');
+    }
+  };
+
   if (!userId) {
     return (
       <AdminPage>
@@ -286,6 +351,14 @@ export default function AdminUserDetailScreen() {
 
   const canManage = has('users.manage');
   const canAdjust = has('finance.adjust');
+  const isSelf = user.user_id === me?.user_id;
+  const canToggleDiscover =
+    canManage && !isSelf && (!user.admin_member || isSuper);
+  const openDiscoverSheet = (kind: 'hide' | 'show') => {
+    setActionError(null);
+    setReason('');
+    setDiscoverSheet(kind);
+  };
   const status = user.status;
   const statusMeta = accountStatus(status);
   const sheetTitle = authSheet ? authTitle(authSheet) : statusAction?.title ?? '';
@@ -320,7 +393,16 @@ export default function AdminUserDetailScreen() {
             user={user}
             canManage={canManage}
             onAction={openStatus}
+            onOpenProfile={() =>
+              router.push({
+                pathname: '/u/[username]',
+                params: { username: user.username, id: user.user_id },
+              })
+            }
             onCoinAdjust={canAdjust ? () => setCoinSheet(true) : undefined}
+            onDiscoverToggle={
+              canToggleDiscover ? () => openDiscoverSheet(user.discoverable ? 'hide' : 'show') : undefined
+            }
           />
         ) : null}
         {tab === 'levels' ? <LevelTab userId={user.user_id} /> : null}
@@ -333,7 +415,9 @@ export default function AdminUserDetailScreen() {
           <SecurityTab
             user={user}
             canManage={canManage}
+            canDelete={canManage && isSuper && !isSelf}
             onAuth={openAuth}
+            onDelete={openDelete}
             onTerminate={() => {
               setActionError(null);
               setReason('');
@@ -402,19 +486,26 @@ export default function AdminUserDetailScreen() {
       />
 
       <ReasonSheet
-        visible={authSheet === 'delete'}
-        title="Hesabı sil"
-        description="Hesap ve ilişkili tüm veriler kalıcı olarak silinir. Bu işlem geri alınamaz."
-        reason={reason}
-        onChangeReason={setReason}
-        confirmLabel="Hesabı kalıcı olarak sil"
+        visible={deleteSheet}
+        title="Hesabı kalıcı olarak sil"
+        description="Kullanıcı canlı sistemden kalıcı olarak silinir. Yalnızca süper yönetici yapabilir; kurtarma arşivi Silinen Kullanıcılar ekranında tutulur."
+        reason={deleteReason}
+        onChangeReason={setDeleteReason}
+        confirmLabel="Kalıcı olarak sil"
+        reasonLabel="Silme gerekçesi (en az 10 karakter)"
+        reasonPlaceholder="En az 10 karakterlik silme gerekçesini yazın…"
         danger
         busy={busy}
-        error={actionError}
-        confirmDisabled={reason.trim().length < 3}
+        error={deleteError}
+        confirmDisabled={deleteReason.trim().length < 10}
         onCancel={closeActionSheet}
-        onConfirm={runAuth}
-      />
+        onConfirm={runDelete}
+      >
+        <AppText variant="caption" color={colors.textSecondary}>
+          Kullanıcının profili, içeriği, cihazları ve ekran görüntüsü deneme kayıtları silinir.
+          Karşı tarafın sohbet ve çağrı geçmişi anonim kabukla korunur. Bu işlem geri alınamaz.
+        </AppText>
+      </ReasonSheet>
 
       <ReasonSheet
         visible={sessionsSheet}
@@ -428,6 +519,25 @@ export default function AdminUserDetailScreen() {
         confirmDisabled={reason.trim().length < 3}
         onCancel={closeActionSheet}
         onConfirm={runTerminateSessions}
+      />
+
+      <ReasonSheet
+        visible={discoverSheet !== null}
+        title={discoverSheet === 'show' ? 'Keşfette herkese göster' : 'Keşfetten herkesten gizle'}
+        description={
+          discoverSheet === 'show'
+            ? 'Profil yeniden keşfet listelerinde herkese görünür olur.'
+            : 'Profil tüm kullanıcıların keşfet listelerinden kaldırılır. Hesap durumu değişmez; yalnızca keşfette görünmez.'
+        }
+        reason={reason}
+        onChangeReason={setReason}
+        confirmLabel={discoverSheet === 'show' ? 'Herkese göster' : 'Herkesten gizle'}
+        danger={discoverSheet === 'hide'}
+        busy={busy}
+        error={actionError}
+        confirmDisabled={discoverSheet === 'hide' && reason.trim().length < 3}
+        onCancel={closeActionSheet}
+        onConfirm={runDiscoverVisibility}
       />
 
       <ReasonSheet
@@ -492,20 +602,23 @@ const styles = themedStyles(() => ({
 
 function authTitle(kind: AuthSheetKind): string {
   if (kind === 'email') return 'E-posta değiştir';
-  if (kind === 'recovery') return 'Şifre sıfırlama başlat';
-  return 'Hesabı sil';
+  return 'Şifre sıfırlama başlat';
 }
 
 function OverviewTab({
   user,
   canManage,
   onAction,
+  onOpenProfile,
   onCoinAdjust,
+  onDiscoverToggle,
 }: {
   user: UserDetailData;
   canManage: boolean;
   onAction: (key: keyof typeof STATUS_ACTIONS) => void;
+  onOpenProfile: () => void;
   onCoinAdjust?: () => void;
+  onDiscoverToggle?: () => void;
 }) {
   const status = user.status;
   const email = user.email;
@@ -536,6 +649,9 @@ function OverviewTab({
             {user.bio}
           </AppText>
         ) : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          <ActionPill label="Profile git" icon="person-circle-outline" tone="neutral" onPress={onOpenProfile} />
+        </View>
       </SectionCard>
 
       <StatGrid>
@@ -571,6 +687,14 @@ function OverviewTab({
             <ActionPill label="Banı kaldır" icon="checkmark-circle" disabled={status !== 'suspended'} onPress={() => onAction('unban')} />
             <ActionPill label="Devre dışı bırak" icon="pause-circle" tone="danger" disabled={status === 'restricted'} onPress={() => onAction('disable')} />
             <ActionPill label="Etkinleştir" icon="play-circle" disabled={status === 'active'} onPress={() => onAction('activate')} />
+            {onDiscoverToggle ? (
+              <ActionPill
+                label={user.discoverable ? 'Keşfetten herkesten gizle' : 'Keşfette herkese göster'}
+                icon={user.discoverable ? 'eye-off' : 'eye'}
+                tone={user.discoverable ? 'danger' : 'neutral'}
+                onPress={onDiscoverToggle}
+              />
+            ) : null}
             {onCoinAdjust ? <ActionPill label="Coin bakiyesi düzenle" icon="wallet" tone="neutral" onPress={onCoinAdjust} /> : null}
           </View>
         </>
@@ -1118,12 +1242,16 @@ function FriendsTab({ userId, canManage }: { userId: string; canManage: boolean 
 function SecurityTab({
   user,
   canManage,
+  canDelete,
   onAuth,
+  onDelete,
   onTerminate,
 }: {
   user: UserDetailData;
   canManage: boolean;
+  canDelete: boolean;
   onAuth: (kind: AuthSheetKind) => void;
+  onDelete: () => void;
   onTerminate: () => void;
 }) {
   return (
@@ -1163,10 +1291,14 @@ function SecurityTab({
             <ActionPill label="E-posta değiştir" icon="mail" onPress={() => onAuth('email')} />
             <ActionPill label="Şifre sıfırlama başlat" icon="key" onPress={() => onAuth('recovery')} />
             <ActionPill label="Oturumları sonlandır" icon="log-out" tone="neutral" onPress={onTerminate} />
-            <ActionPill label="Hesabı sil" icon="trash" tone="danger" onPress={() => onAuth('delete')} />
+            {canDelete ? (
+              <ActionPill label="Hesabı sil" icon="trash" tone="danger" onPress={onDelete} />
+            ) : null}
           </View>
           <InfoBanner tone="warning">
-            Bu işlemler Supabase Auth üzerinde çalışır; hesap silme geri alınamaz ve tüm uygulama verileri kaldırılır.
+            E-posta ve şifre sıfırlama Supabase Auth üzerinde çalışır. Hesap silme yalnızca süper
+            yönetici tarafından yapılabilir; geri alınamaz, kurtarma arşivi tutulur ve bekleyen çekim
+            talebi olan hesaplar silinemez.
           </InfoBanner>
         </>
       ) : null}

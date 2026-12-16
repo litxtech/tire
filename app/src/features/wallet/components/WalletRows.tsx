@@ -37,6 +37,34 @@ function Divider({ last }: { last: boolean }) {
   );
 }
 
+/** Özel fotoğraf işlemlerinde erişim bedeli ile %60 içerik sahibi / %40 platform payını gösterir. */
+export function PrivatePhotoBreakdownLine({ entry }: { entry: CoinTransaction }) {
+  const { t, locale } = useI18n();
+  const breakdown = entry.privatePhoto;
+  if (!breakdown) return null;
+  const shareLabel =
+    breakdown.role === 'seller'
+      ? t('wallet.privatePhoto.yourShare')
+      : t('wallet.privatePhoto.creatorShare');
+  return (
+    <View style={{ gap: 1, marginTop: 2 }}>
+      <AppText variant="small" color={colors.muted} numberOfLines={1}>
+        {t('privatePhotos.sell.buyerPays')}: {formatNumberValue(breakdown.priceCoins, locale)}
+      </AppText>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 6, rowGap: 1 }}>
+        <AppText variant="small" color={SIGO_BRAND.primary} style={{ fontWeight: '700' }}>
+          {shareLabel}: {formatNumberValue(breakdown.sellerCoins, locale)}
+        </AppText>
+        <AppText variant="small" color={colors.muted}>·</AppText>
+        <AppText variant="small" color={colors.textSecondary} style={{ fontWeight: '600' }}>
+          {t('wallet.privatePhoto.platformShare')}:{' '}
+          {formatNumberValue(breakdown.commissionCoins, locale)}
+        </AppText>
+      </View>
+    </View>
+  );
+}
+
 export function CoinEntryRow({
   entry,
   last = false,
@@ -99,6 +127,7 @@ export function CoinEntryRow({
             {formatDateTimeValue(entry.createdAt, locale)}
             {relation ? ` · ${relation}` : ''}
           </AppText>
+          <PrivatePhotoBreakdownLine entry={entry} />
           {showBalance ? (
             <AppText variant="small" color={colors.muted}>
               {t('wallet.balanceAfter', {

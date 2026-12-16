@@ -1,4 +1,5 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo } from 'react';
@@ -90,6 +91,14 @@ function Row({ label, value, color }: { label: string; value: string; color?: st
 }
 
 export default function VipManageScreen() {
+  return (
+    <FeatureGuard feature="vip.manage">
+      <VipManageScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function VipManageScreenInner() {
   const router = useRouter();
   const { t, locale, isRTL, formatLongDate, formatDateTime } = useI18n();
   const { snapshot, loading, error } = useVipStatusState();
@@ -103,6 +112,7 @@ export default function VipManageScreen() {
   const subscription = snapshot?.subscription ?? null;
   const status = snapshot?.status ?? 'none';
   const active = Boolean(snapshot?.isVip);
+  const graceUntil = snapshot?.graceUntil ?? subscription?.graceUntil ?? null;
   const entitlements = snapshot?.entitlements ?? [];
   const history = snapshot?.history ?? [];
 
@@ -287,6 +297,13 @@ export default function VipManageScreen() {
                   value={formatLongDate(subscription.expiresAt)}
                   color={active ? VIP_COLORS.text : VIP_COLORS.warning}
                 />
+                {status === 'grace_period' && graceUntil ? (
+                  <Row
+                    label={t('vip.manage.graceUntil')}
+                    value={formatDateTime(graceUntil)}
+                    color={VIP_COLORS.warning}
+                  />
+                ) : null}
                 <Row
                   label={t('vip.manage.autoRenew')}
                   value={subscription.autoRenew ? t('vip.manage.autoRenewOn') : t('vip.manage.autoRenewOff')}
@@ -300,6 +317,26 @@ export default function VipManageScreen() {
                   />
                 ) : null}
               </View>
+
+              {status === 'grace_period' ? (
+                <View
+                  style={{
+                    borderRadius: radius.lg,
+                    borderWidth: 1,
+                    borderColor: 'rgba(251,191,36,0.40)',
+                    backgroundColor: 'rgba(251,191,36,0.10)',
+                    padding: spacing.md,
+                    flexDirection: 'row',
+                    alignItems: 'flex-start',
+                    gap: spacing.sm,
+                  }}
+                >
+                  <Ionicons name="alert-circle-outline" size={18} color={VIP_COLORS.warning} />
+                  <AppText variant="caption" color={VIP_COLORS.warning} style={{ flex: 1 }}>
+                    {t('vip.manage.graceNote')}
+                  </AppText>
+                </View>
+              ) : null}
 
               {active && entitlements.length > 0 ? (
                 <View style={{ gap: spacing.sm }}>

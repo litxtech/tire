@@ -6,8 +6,31 @@ import {
 } from './api';
 import type { TranslationKey } from '@/i18n';
 
-const TICK_MS = 10_000;
-const MAX_HEARTBEAT_FAILURES = 6;
+const CALLER_TICK_MS = 10_000;
+// Aranan taraf faturalamayı doğrulamaya yedek olarak daha seyrek katılır;
+// arayan tarafın kalp atışı kesilirse çağrı 10 dakikalık stale süresinden önce
+// kapanmasın. Bu aynı zamanda eşzamanlı çağrılarda yükü belirgin azaltır.
+const CALLEE_TICK_MS = 30_000;
+const REQUEST_TIMEOUT_MS = 8_000;
+// Arayan tarafta üst üste 18 başarısız tur (~3 dakika) çağrıyı kapatır.
+// Kısa ağ/Worker/Supabase kesintileri görüşmeyi kesmez.
+const MAX_HEARTBEAT_FAILURES = 18;
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
 
 /**
  * Sunucu faturalama kalp atışı + bakiye anlık görüntüsü.
@@ -47,40 +70,53 @@ export function useCallBilling({
 
     let active = true;
     let failures = 0;
+    let inFlight = false;
 
     const tick = async () => {
+      if (!active || inFlight) return;
+      inFlight = true;
       try {
-        await requestBillingHeartbeat(callId);
-        const next = await fetchCallBilling(callId);
+        try {
+          await withTimeout(requestBillingHeartbeat(callId), REQUEST_TIMEOUT_MS);
+        } catch {
+          if (!active) return;
+          failures += 1;
+          if (isCaller && failures >= MAX_HEARTBEAT_FAILURES && !fatalRef.current) {
+            fatalRef.current = true;
+            fatalCallbackRef.current('calls.billingUnavailable');
+          }
+          return;
+        }
         if (!active) return;
         failures = 0;
-        setBilling(next);
+        if (!isCaller) return;
+        try {
+          const next = await withTimeout(fetchCallBilling(callId), REQUEST_TIMEOUT_MS);
+          if (!active) return;
+          setBilling(next);
 
-        if (next.remainingSeconds !== null && next.remainingSeconds > 15) {
-          exhaustedRef.current = false;
-        }
+          if (next.remainingSeconds !== null && next.remainingSeconds > 15) {
+            exhaustedRef.current = false;
+          }
 
-        if (
-          isCaller &&
-          next.remainingSeconds !== null &&
-          next.remainingSeconds <= 3 &&
-          !exhaustedRef.current
-        ) {
-          exhaustedRef.current = true;
-          exhaustedCallbackRef.current();
+          if (
+            next.remainingSeconds !== null &&
+            next.remainingSeconds <= 3 &&
+            !exhaustedRef.current
+          ) {
+            exhaustedRef.current = true;
+            exhaustedCallbackRef.current();
+          }
+        } catch {
+          // Bakiye anlık görüntüsü okunamadı; önceki değer korunur ve çağrı kesilmez.
         }
-      } catch {
-        if (!active) return;
-        failures += 1;
-        if (isCaller && failures >= MAX_HEARTBEAT_FAILURES && !fatalRef.current) {
-          fatalRef.current = true;
-          fatalCallbackRef.current('calls.billingUnavailable');
-        }
+      } finally {
+        inFlight = false;
       }
     };
 
     void tick();
-    const timer = setInterval(() => void tick(), TICK_MS);
+    const timer = setInterval(() => void tick(), isCaller ? CALLER_TICK_MS : CALLEE_TICK_MS);
     return () => {
       active = false;
       clearInterval(timer);

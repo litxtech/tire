@@ -4,9 +4,121 @@
 
 import { getLanguage } from './languages/index.mjs';
 import { VIDEO_CHAT_LANDINGS } from './landings-video.mjs';
+import { NIGHT_CHAT_LANDINGS } from './landings-night.mjs';
+import { NIGHT_CHAT_EXTRA_LANDINGS } from './landings-night-extra.mjs';
 import { ALTERNATIVE_LANDINGS } from './landings-alternatives.mjs';
+import { FLIRT_CHAT_LANDINGS, INTIMATE_CHAT_LANDINGS } from './landings-flirt.mjs';
+import { BRAND_LANDINGS } from './landings-brand.mjs';
+import { WORLD_LANDINGS } from './landings-world.mjs';
+import { EARN_LANDINGS } from './landings-earn.mjs';
+import { INVITE_LANDINGS } from './landings-invite.mjs';
+import { AGENCY_EXTRA_LANDINGS } from './landings-agency-extra.mjs';
+import { COMPETITOR_ALT_LANDINGS } from './landings-competitors.mjs';
+import { BRAND_EXTRA_LANDINGS } from './landings-brand-extra.mjs';
+import { BEST_VIDEO_APP_LANDINGS } from './landings-best-apps.mjs';
+import { GLOBAL_VIDEO_LANDINGS } from './landings-global.mjs';
+import { STRANGERS_LANDINGS } from './landings-strangers.mjs';
+import { FREE_VIDEO_LANDINGS } from './landings-free.mjs';
+import { VS_COMPETITOR_LANDINGS } from './landings-vs-competitors.mjs';
+import { CALL_EXTRA_LANDINGS } from './landings-call-extra.mjs';
+import { LANG_GAP_LANDINGS } from './landings-lang-gaps.mjs';
+import { GROWTH_CALL_LANDINGS, GROWTH_CALL_TOPICS } from './landings-growth-call.mjs';
+import { COIN_LANDINGS, COIN_LANDING_TOPICS } from './landings-coins.mjs';
+import { WOMEN_ES_LANDINGS } from './landings-women-es.mjs';
+import { WOMEN_EN_LANDINGS } from './landings-women-en.mjs';
+import { WOMEN_FIL_LANDINGS } from './landings-women-fil.mjs';
+import { WOMEN_MA_LANDINGS } from './landings-women-ma.mjs';
+import { WOMEN_EARN_LANDINGS } from './landings-women-earn.mjs';
+import { WORLD_HEART_LANDINGS, WORLD_HEART_TOPICS } from './landings-world-heart.mjs';
+import { SEARCH_VARIANTS_LANDINGS, SEARCH_VARIANT_TOPICS } from './landings-search-variants.mjs';
+import { NIGHT_VIDEO_LANDINGS, NIGHT_VIDEO_TOPICS } from './landings-night-video.mjs';
+import { THEMATIC_LANDINGS, THEMATIC_TOPICS } from './landings-thematic.mjs';
+import { HELP_LANDINGS, HELP_TOPICS } from './landings-help.mjs';
+import { GLOBAL_COUNTRY_TOPICS, globalCountryLanding } from './country-topics.mjs';
 
-export const LANDING_TOPICS = ['onlineChat', 'meet', 'video', 'privateMsg', 'newApp', 'agency'];
+// Earn pages stay out of routes and the sitemap until payouts are actually
+// configured (finance_settings.payout_provider and earnings_hold_hours set).
+// Flip this to true in the same release that enables payouts.
+export const WOMEN_EARN_LIVE = false;
+
+export const LANDING_TOPICS = [
+  'onlineChat',
+  'meet',
+  'video',
+  'privateMsg',
+  'nightChat',
+  'newApp',
+  'agency',
+  'earn',
+  'invite',
+  'flirtChat',
+  'intimateChat',
+  'brand',
+  'vsSugo',
+  'sugoAlt',
+  'omegleAlt',
+  'azarAlt',
+  'ometvAlt',
+  'chatrouletteAlt',
+  'bigoAlt',
+  'litmatchAlt',
+  'tigoAlt',
+  'monkeyAlt',
+  'chatspinAlt',
+  'camsurfAlt',
+  'shagleAlt',
+  'flingsterAlt',
+  'coomeetAlt',
+  'emeraldAlt',
+  'hollaAlt',
+  'vsAzar',
+  'vsOmetv',
+  'bestVideoApps',
+  'globalVideo',
+  'strangers',
+  'freeVideo',
+  'oneOnOneCall',
+  'voiceCall',
+  'liveCall',
+  'chatNow',
+  'languageExchange',
+  ...WORLD_HEART_TOPICS,
+  ...SEARCH_VARIANT_TOPICS,
+  ...NIGHT_VIDEO_TOPICS,
+  ...THEMATIC_TOPICS,
+  ...HELP_TOPICS,
+  ...GLOBAL_COUNTRY_TOPICS,
+  'newFriends',
+  ...GROWTH_CALL_TOPICS,
+  ...COIN_LANDING_TOPICS,
+  // Women-first safety clusters. Topics are shared across languages so the
+  // hreflang cluster pairs EN with FIL, and FR with AR.
+  'women-ve',
+  'women-co',
+  'women-guide-friendship',
+  'women-guide-safety',
+  'women-ve-caracas',
+  'women-ve-maracaibo',
+  'women-ve-valencia',
+  'women-co-bogota',
+  'women-co-medellin',
+  'women-co-cali',
+  'women-co-barranquilla',
+  'women-ph',
+  'women-guide-chat',
+  'women-guide-feed',
+  'women-ph-manila',
+  'women-ph-quezon-city',
+  'women-ph-cebu',
+  'women-ph-davao',
+  'women-ph-iloilo',
+  'women-ma',
+  'women-ma-guide',
+  'women-ma-casablanca',
+  'women-ma-rabat',
+  'women-ma-marrakech',
+  'women-ma-tanger',
+];
 
 export const LANDINGS = [
   // ---------------------------------------------------------------- English
@@ -347,9 +459,9 @@ export const LANDINGS = [
     language: 'tr',
     topic: 'onlineChat',
     meta: {
-      title: 'Sigo online sohbet — Özel konuşmalar, herkese açık akış yok',
+      title: 'Canlı Sohbet — Yakınındaki Kişilerle 1v1 Özel Sohbet | Sigo',
       description:
-        "Sigo'da yakınındaki insanlarla online sohbet et. Özel yazışma, fotoğraf ve video paylaşımı, dahili çeviri ve herkese açık duvar yok. Ücretsiz, 18+.",
+        "Hemen canlı sohbete başla: yakınındaki gerçek profillerle özel yazış, fotoğraf ve video paylaş, sohbeti çevir. Ücretsiz, 18+, herkese açık akış yok.",
     },
     h1: 'İkinizin arasında kalan online sohbet.',
     intro:
@@ -388,9 +500,9 @@ export const LANDINGS = [
     language: 'tr',
     topic: 'meet',
     meta: {
-      title: 'Yakınındaki yeni insanlarla tanış — Sigo',
+      title: 'Yeni İnsanlarla Tanış — Yakınındaki Gerçek Profiller | Sigo',
       description:
-        "Sigo ile yakınındaki yeni insanlarla tanış: yaklaşık mesafeye göre gerçek profiller, özel mesajla başlayan sohbet ve kendi hızında ilerleme. 18+.",
+        "Yakınındaki yeni insanlarla tanış: gerçek profiller, yaklaşık mesafe, özel mesaj ve kendi hızında ilerleme. Ücretsiz, 18+, tam konum gizli.",
     },
     h1: 'Gürültü olmadan yakınındaki yeni insanlarla tanış.',
     intro:
@@ -429,9 +541,9 @@ export const LANDINGS = [
     language: 'tr',
     topic: 'video',
     meta: {
-      title: 'Görüntülü chat — Yetişkinlerle canlı görüntülü sohbet | Sigo',
+      title: 'Görüntülü Sohbet — Canlı 1v1 Görüntülü ve Sesli Arama | Sigo',
       description:
-        "Sigo sohbetinden, iki taraf da hazır olduğunda görüntülü veya sesli arama başlat. 18+ yetişkin topluluğu, arama içi sohbet, webde çeviri ve herkese açık profilden arama yok.",
+        "Önce yazış, hazır olduğunda sohbetten 1v1 görüntülü veya sesli aramaya geç. Arama içi sohbet, webde çeviri, herkese açık profilden arama yok. 18+.",
     },
     h1: 'Görüntülü chat, bir merhabayla başlar.',
     intro:
@@ -470,9 +582,9 @@ export const LANDINGS = [
     language: 'tr',
     topic: 'privateMsg',
     meta: {
-      title: 'Sigo özel mesajlaşma — Fotoğraf, video ve grup sohbetleri özel',
+      title: 'Özel Mesajlaşma — Fotoğraf, Video ve Grup Sohbeti | Sigo',
       description:
-        "Sigo'da özel mesaj, fotoğraf, video ve grup sohbeti gönder. Herkese açık duvar yok; engelleme, bildirme ve isteğe bağlı kimlik doğrulama var.",
+        "Mesajların, fotoğrafların ve videoların sohbette kalsın. Herkese açık duvar yok; engelle, bildir ve kiminle konuştuğunu bil. Ücretsiz, 18+.",
     },
     h1: 'Gerçek konuşmalar için özel mesajlaşma.',
     intro:
@@ -503,6 +615,52 @@ export const LANDINGS = [
       {
         q: 'Birini engellediğimde ne olur?',
         a: 'Engelleme, kişinin sana ulaşmasını durdurur ve konuşmayı gizler. Engellenen hesapları ayarlardan yönetebilirsin.',
+      },
+    ],
+  },
+
+  {
+    key: 'tr-nightChat',
+    language: 'tr',
+    topic: 'nightChat',
+    meta: {
+      title: 'Gece Sohbeti — Gece Görüntülü Aramalar ve Canlı 1v1 Sohbet',
+      description:
+        "Gece yalnız kalma: Sigo'da gece de çevrimiçi yetişkinlerle canlı sohbet et, özel yazış ve hazır olduğunda 1v1 görüntülü veya sesli aramaya geç. Ücretsiz, 18+.",
+    },
+    h1: 'Gece sohbeti, gün bitmeden başlar.',
+    intro:
+      'Gecenin sessizliğinde konuşacak birini arayan yetişkinler için Sigo, herkese açık bir sahne değil; seçtiğin kişiyle kalan özel bir sohbet. Profili oku, ilk mesajı yaz ve ancak iki taraf da isterse gece görüntülü veya sesli aramaya geç.',
+    sections: [
+      {
+        h: 'Gece için sakin bir ritim',
+        p: 'Sigo’da herkese açık akış, takipçi sayısı veya popülerlik yarışı yok. Gece girdiğinde yakınındaki yetişkin profillerine göz atar, ilgini çekene özel bir mesaj yazarsın. Cevap gelmezse bu bir başarısızlık değil; sohbetin zamanlaması ikinize ait.',
+      },
+      {
+        h: 'Gece görüntülü arama, karşılıklı istekle',
+        p: 'Aramalar herkese açık profilden değil, konuşmanın içinden başlar. Görüntülü yerine sesli aramayı seçebilir, gelen aramayı reddedebilir veya yazışmaya devam edebilirsin. Arama sırasında sohbet açık kalır; bir şey söylemek için kapatman gerekmez.',
+      },
+      {
+        h: 'Gece de sınırlar görünür',
+        p: 'Engelle ve bildir profillerde, sohbetlerde ve aramalarda çalışır. Tam konumun hiçbir zaman gösterilmez; yaklaşık mesafe yeterlidir. Sigo 18 yaş ve üzeri yetişkinler içindir ve bu kuralı kayıtta uygular.',
+      },
+      {
+        h: 'Rulet değil, canlı bire bir',
+        p: 'Sigo rastgele görüntülü sohbet ruleti değildir ve herkese açık parti odaları yoktur. Yakınındaki bir profili sen seçer, özel sohbeti başlatır ve canlı konuşup konuşmayacağınıza birlikte karar verirsiniz. Farklı diller konuşuyorsanız aramadan önce mesajları sohbet içinden çevir; böylece gece sohbeti aynı yerden başlar.',
+      },
+    ],
+    faqs: [
+      {
+        q: 'Gece sohbeti ücretsiz mi?',
+        a: 'Evet. Mesaj göndermek, profilleri keşfetmek ve arama başlatmak ücretsizdir. Coinler yalnızca sanal hediyeler ve isteğe bağlı ekstralar için kullanılır.',
+      },
+      {
+        q: 'Gece görüntülü arama yapabilir miyim?',
+        a: 'Evet, iki taraf da hazırsa sohbetin içinden 1v1 görüntülü veya sesli arama başlatabilirsin. Görüntüyü açmak zorunlu değildir.',
+      },
+      {
+        q: 'Gece yalnız hissettiğimde ne yapabilirim?',
+        a: 'Yeni insanlarla tanışabilir, ilgi alanlarına göre profil keşfedebilir veya bir sohbet başlatabilirsin. Acil bir güvenlik veya sağlık durumunda yerel acil hizmetlere başvur.',
       },
     ],
   },
@@ -1021,7 +1179,7 @@ export const LANDINGS = [
     },
     h1: 'A new app. A quieter way to meet people.',
     intro:
-      'Sigo is a new social discovery app from LitxTech LLC. It launched in 2026 with a simple idea: let adults meet nearby through private conversation, not a public performance. This page explains what is different, what early members actually get, and how to decide whether Sigo is for you.',
+      'Sigo is a new social discovery app from LITXTECH LTD. It launched in 2026 with a simple idea: let adults meet nearby through private conversation, not a public performance. This page explains what is different, what early members actually get, and how to decide whether Sigo is for you.',
     sections: [
       {
         h: 'What Sigo is — and what it is not',
@@ -1067,7 +1225,7 @@ export const LANDINGS = [
     },
     h1: 'Una app nueva. Una forma más tranquila de conocer gente.',
     intro:
-      'Sigo es una nueva app de descubrimiento social de LitxTech LLC. Nació en 2026 con una idea sencilla: que los adultos se conozcan cerca de casa mediante conversaciones privadas, no mediante una actuación pública. Aquí explicamos qué es diferente, qué reciben realmente los primeros miembros y cómo decidir si Sigo es para ti.',
+      'Sigo es una nueva app de descubrimiento social de LITXTECH LTD. Nació en 2026 con una idea sencilla: que los adultos se conozcan cerca de casa mediante conversaciones privadas, no mediante una actuación pública. Aquí explicamos qué es diferente, qué reciben realmente los primeros miembros y cómo decidir si Sigo es para ti.',
     sections: [
       {
         h: 'Qué es Sigo y qué no es',
@@ -1107,13 +1265,13 @@ export const LANDINGS = [
     topic: 'newApp',
     slug: 'yeni-uygulama',
     meta: {
-      title: 'Sigo yeni — ilk üyeler ne kazanıyor?',
+      title: 'Yeni Sohbet Uygulaması Sigo — İlk Üyeler Ne Kazanıyor?',
       description:
-        'Sigo 2026’da 18+ bir sosyal uygulama olarak yayında. Herkese açık akış yok; özel sohbet, çeviri ve iki taraf da isterse görüntülü arama var. İlk üyelerin avantajlarını gör.',
+        'Sigo 2026’da 18+ bir sosyal uygulama olarak yayında. Herkese açık akış yok; özel sohbet, çeviri ve iki taraf da isterse 1v1 görüntülü arama var.',
     },
     h1: 'Yeni bir uygulama. Daha sakin bir tanışma yolu.',
     intro:
-      'Sigo, LitxTech LLC’nin yeni sosyal keşif uygulaması. 2026’da basit bir fikirle yayına girdi: yetişkinler yakınlarındaki insanlarla sahne almadan, özel sohbet ederek tanışsın. Bu sayfada neyin farklı olduğunu, ilk üyelerin gerçekte ne kazandığını ve Sigo’nun size uygun olup olmadığını anlatıyoruz.',
+      'Sigo, LITXTECH LTD’nin yeni sosyal keşif uygulaması. 2026’da basit bir fikirle yayına girdi: yetişkinler yakınlarındaki insanlarla sahne almadan, özel sohbet ederek tanışsın. Bu sayfada neyin farklı olduğunu, ilk üyelerin gerçekte ne kazandığını ve Sigo’nun size uygun olup olmadığını anlatıyoruz.',
     sections: [
       {
         h: 'Sigo ne, ne değil?',
@@ -1159,7 +1317,7 @@ export const LANDINGS = [
     },
     h1: 'تطبيق جديد. طريقة أهدأ للتعرف على الناس.',
     intro:
-      'سيغو تطبيق اكتشاف اجتماعي جديد من LitxTech LLC. انطلق في 2026 بفكرة بسيطة: أن يتعرّف البالغون على من حولهم عبر محادثة خاصة، لا عبر الأداء أمام جمهور. تشرح هذه الصفحة ما المختلف، وما يحصل عليه الأعضاء الأوائل فعلاً، وكيف تقرر إن كان سيغو مناسباً لك.',
+      'سيغو تطبيق اكتشاف اجتماعي جديد من LITXTECH LTD. انطلق في 2026 بفكرة بسيطة: أن يتعرّف البالغون على من حولهم عبر محادثة خاصة، لا عبر الأداء أمام جمهور. تشرح هذه الصفحة ما المختلف، وما يحصل عليه الأعضاء الأوائل فعلاً، وكيف تقرر إن كان سيغو مناسباً لك.',
     sections: [
       {
         h: 'ما هو سيغو وما ليس هو',
@@ -1205,7 +1363,7 @@ export const LANDINGS = [
     },
     h1: 'Bagong app. Mas tahimik na paraan para makilala ang tao.',
     intro:
-      'Ang Sigo ay bagong social discovery app mula sa LitxTech LLC. Inilunsad ito noong 2026 na may simpleng ideya: makilala ng mga adult ang mga tao sa malapit sa pamamagitan ng pribadong usapan, hindi ng pagpapasikat sa publiko. Ipinapaliwanag ng pahinang ito kung ano ang iba, ano ang tunay na nakukuha ng unang miyembro, at paano magpasya kung para sa iyo ang Sigo.',
+      'Ang Sigo ay bagong social discovery app mula sa LITXTECH LTD. Inilunsad ito noong 2026 na may simpleng ideya: makilala ng mga adult ang mga tao sa malapit sa pamamagitan ng pribadong usapan, hindi ng pagpapasikat sa publiko. Ipinapaliwanag ng pahinang ito kung ano ang iba, ano ang tunay na nakukuha ng unang miyembro, at paano magpasya kung para sa iyo ang Sigo.',
     sections: [
       {
         h: 'Ano ang Sigo — at ano ito hindi',
@@ -1251,7 +1409,7 @@ export const LANDINGS = [
     },
     h1: 'Um app novo. Um jeito mais tranquilo de conhecer gente.',
     intro:
-      'O Sigo é um novo app de descoberta social da LitxTech LLC. Chegou em 2026 com uma ideia simples: adultos conhecem pessoas por perto por meio de conversas privadas, não de uma performance pública. Esta página explica o que é diferente, o que os primeiros membros realmente ganham e como decidir se o Sigo é para você.',
+      'O Sigo é um novo app de descoberta social da LITXTECH LTD. Chegou em 2026 com uma ideia simples: adultos conhecem pessoas por perto por meio de conversas privadas, não de uma performance pública. Esta página explica o que é diferente, o que os primeiros membros realmente ganham e como decidir se o Sigo é para você.',
     sections: [
       {
         h: 'O que o Sigo é — e o que não é',
@@ -1315,6 +1473,10 @@ export const LANDINGS = [
         h: 'Verification, payouts and rules',
         p: 'Agencies verify their business and payout details before earning or withdrawing. A payout request reserves the amount and is reviewed by finance; it is marked paid only when the payment is actually made. Fake accounts, bots, undisclosed paid sign-ups, spam and targeting minors are prohibited, and serious violations can end participation.',
       },
+      {
+        h: 'Platform support when an agency moves in bulk',
+        p: 'An agency moving a team or creator roster to Sigo can request operational onboarding under the written agency agreement: launch calls, verification help, referral-code and campaign setup, creator-management orientation and payout walkthroughs. It is setup support, not a guaranteed cash bonus or income promise.',
+      },
     ],
     faqs: [
       {
@@ -1336,9 +1498,9 @@ export const LANDINGS = [
     language: 'tr',
     topic: 'agency',
     meta: {
-      title: 'Sigo Ajans Programı — Sigo’yu büyüt, şeffaf komisyon kazan',
+      title: 'Sigo Ajans Programı — Komisyon, Ödeme ve Kurallar',
       description:
-        'Sigo Global Ajans Programı’na başvur: referans kodları, içerik üretici yönetimi, sunucuda hesaplanan komisyonlar, doğrulanmış ödemeler ve net uyum kuralları.',
+        'Sigo Global Ajans Programı’na başvur: referans kodları, içerik üretici yönetimi, sunucuda hesaplanan komisyonlar, doğrulanmış ödemeler ve net kurallar.',
     },
     h1: 'Sigo’yu insanlarla büyüt, kısayollarla değil.',
     intro:
@@ -1355,6 +1517,10 @@ export const LANDINGS = [
       {
         h: 'Doğrulama, ödemeler ve kurallar',
         p: 'Ajanslar kazanmadan veya para çekmeden önce işletme ve ödeme bilgilerini doğrular. Ödeme talebi tutarı rezerve eder ve finans ekibi tarafından incelenir; ödeme ancak gerçekten yapıldığında ödendi olarak işaretlenir. Sahte hesaplar, botlar, açıklanmayan ücretli kayıtlar, spam ve reşit olmayanları hedeflemek yasaktır; ciddi ihlaller katılımı sona erdirebilir.',
+      },
+      {
+        h: 'Ajansını toplu taşıyana platform desteği',
+        p: 'Ekibini ve üretici listesini toplu olarak Sigo\'ya taşıyan ajans; yazılı ajans sözleşmesinde tanımlanan kapsamda açılış görüşmeleri, doğrulama yardımı, referans kodu ve kampanya kurulumu, üretici yönetimi oryantasyonu ve ödeme süreci rehberliği talep edebilir. Bu operasyonel kurulum desteğidir; nakit bonus veya kazanç garantisi değildir.',
       },
     ],
     faqs: [
@@ -1397,6 +1563,10 @@ export const LANDINGS = [
         h: 'Verificación, pagos y reglas',
         p: 'Las agencias verifican su negocio y sus datos de pago antes de ganar o retirar. Una solicitud de pago reserva el importe y la revisa el equipo financiero; solo se marca como pagada cuando el pago se realiza de verdad. Se prohíben las cuentas falsas, los bots, los registros pagados sin revelarlo, el spam y dirigirse a menores, y las infracciones graves pueden terminar la participación.',
       },
+      {
+        h: 'Apoyo de la plataforma al trasladar una agencia',
+        p: 'Una agencia que traslada un equipo o cartera de creadores a Sigo puede solicitar acompañamiento operativo según el contrato escrito: reunión de inicio, ayuda con la verificación, configuración de códigos y campañas, orientación de gestión de creadores y explicación del proceso de pago. Es apoyo de puesta en marcha, no un bono garantizado ni promesa de ingresos.',
+      },
     ],
     faqs: [
       {
@@ -1437,6 +1607,10 @@ export const LANDINGS = [
       {
         h: 'التحقق والمدفوعات والقواعد',
         p: 'تتحقق الوكالات من نشاطها التجاري وبيانات الدفع قبل الكسب أو السحب. طلب الدفع يحجز المبلغ ويراجعه فريق المالية، ولا يُعلَّم الطلب مدفوعًا إلا عندما يُنفَّذ الدفع فعليًا. يُحظر إنشاء حسابات وهمية أو استخدام الروبوتات أو مكافآت تسجيل غير معلنة أو البريد المزعج أو استهداف القُصّر، وقد تؤدي المخالفات الجسيمة إلى إنهاء المشاركة.',
+      },
+      {
+        h: 'دعم المنصة عند نقل الوكالة جماعياً',
+        p: 'يمكن للوكالة التي تنقل فريقاً أو قائمة منشئين إلى Sigo طلب دعم تشغيلي وفق عقد الوكالة المكتوب: اجتماع انطلاق، مساعدة في التحقق، إعداد رموز الإحالة والحملات، إرشاد لإدارة المنشئين وشرح مسار payout. هذا دعم إعداد وتوجيه وليس مكافأة نقدية مضمونة أو وعداً بالدخل.',
       },
     ],
     faqs: [
@@ -1479,6 +1653,10 @@ export const LANDINGS = [
         h: 'Verification, payouts at patakaran',
         p: 'Nagpapa-verify ang mga agency ng negosyo at payout details bago kumita o mag-withdraw. Nire-reserve ng payout request ang halaga at sinusuri ng finance; minamarkahan lang itong bayad kapag totoong naipadala ang payment. Ipinagbabawal ang pekeng account, bot, hindi isinasaad na bayad para sa sign-up, spam at pag-target sa mga menor de edad, at maaaring tapusin ng malubhang paglabag ang partisipasyon.',
       },
+      {
+        h: 'Suporta ng platform sa agency na lumilipat nang buo',
+        p: 'Ang agency na inililipat ang team o roster ng creator sa Sigo ay maaaring humiling ng operational onboarding ayon sa written agency agreement: launch call, tulong sa verification, setup ng referral code at campaign, orientation sa creator management at payout walkthrough. Ito ay setup support, hindi guaranteed cash bonus o pangako ng kita.',
+      },
     ],
     faqs: [
       {
@@ -1520,6 +1698,10 @@ export const LANDINGS = [
         h: 'Verificação, pagamentos e regras',
         p: 'As agências verificam o negócio e os dados de pagamento antes de ganhar ou sacar. Um pedido de pagamento reserva o valor e é revisado pelo financeiro; ele só é marcado como pago quando o pagamento é realmente feito. Contas falsas, bots, cadastros pagos sem divulgação, spam e atingir menores são proibidos, e violações graves podem encerrar a participação.',
       },
+      {
+        h: 'Suporte da plataforma na migração em bloco de uma agência',
+        p: 'Uma agência que migra equipe ou carteira de criadores para o Sigo pode solicitar suporte operacional conforme o contrato escrito: reunião inicial, ajuda na verificação, configuração de códigos e campanhas, orientação de gestão de criadores e explicação do processo de pagamento. É apoio de implantação, não bônus garantido nem promessa de renda.',
+      },
     ],
     faqs: [
       {
@@ -1537,7 +1719,38 @@ export const LANDINGS = [
     ],
   },
   ...VIDEO_CHAT_LANDINGS,
+  ...NIGHT_CHAT_LANDINGS,
+  ...NIGHT_CHAT_EXTRA_LANDINGS,
   ...ALTERNATIVE_LANDINGS,
+  ...FLIRT_CHAT_LANDINGS,
+  ...INTIMATE_CHAT_LANDINGS,
+  ...BRAND_LANDINGS,
+  ...WORLD_LANDINGS,
+  ...EARN_LANDINGS,
+  ...INVITE_LANDINGS,
+  ...AGENCY_EXTRA_LANDINGS,
+  ...COMPETITOR_ALT_LANDINGS,
+  ...BRAND_EXTRA_LANDINGS,
+  ...BEST_VIDEO_APP_LANDINGS,
+  ...GLOBAL_VIDEO_LANDINGS,
+  ...STRANGERS_LANDINGS,
+  ...FREE_VIDEO_LANDINGS,
+  ...VS_COMPETITOR_LANDINGS,
+  ...CALL_EXTRA_LANDINGS,
+  ...LANG_GAP_LANDINGS,
+  ...GROWTH_CALL_LANDINGS,
+  ...WORLD_HEART_LANDINGS,
+  ...SEARCH_VARIANTS_LANDINGS,
+  ...NIGHT_VIDEO_LANDINGS,
+  ...THEMATIC_LANDINGS,
+  ...HELP_LANDINGS,
+  ...GLOBAL_COUNTRY_TOPICS.flatMap((topic) => globalCountryLanding(topic)),
+  ...COIN_LANDINGS,
+  ...WOMEN_ES_LANDINGS,
+  ...WOMEN_EN_LANDINGS,
+  ...WOMEN_FIL_LANDINGS,
+  ...WOMEN_MA_LANDINGS,
+  ...(WOMEN_EARN_LIVE ? WOMEN_EARN_LANDINGS : []),
 ];
 
 for (const page of LANDINGS) {

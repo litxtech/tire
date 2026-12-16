@@ -229,6 +229,12 @@ async function archiveUserMedia(env: DeletedMediaEnv, job: DeletedMediaJob): Pro
     await deleteR2Prefix(env.BUCKET, prefix);
   }
 
+  // Özel fotoğraf orijinalleri zaten özel ARCHIVE kovasında `private/<uid>/`
+  // altında durur; arşiv köküne taşınır.
+  const privatePrefix = `private/${job.user_id}/`;
+  moved += await copyR2Prefix(env.ARCHIVE, env.ARCHIVE, privatePrefix, root);
+  await deleteR2Prefix(env.ARCHIVE, privatePrefix);
+
   const kycPrefix = `${job.user_id}/`;
   const names = await listStorageNames(env, kycPrefix);
   for (const name of names) {
@@ -256,6 +262,11 @@ async function restoreUserMedia(env: DeletedMediaEnv, job: DeletedMediaJob): Pro
     moved += await copyR2Prefix(env.ARCHIVE, env.BUCKET, archivePrefix, "", root);
     await deleteR2Prefix(env.ARCHIVE, archivePrefix);
   }
+
+  // Arşivdeki özel fotoğraf orijinalleri canlı özel öneke geri taşınır.
+  const archivedPrivatePrefix = `${root}private/${job.user_id}/`;
+  moved += await copyR2Prefix(env.ARCHIVE, env.ARCHIVE, archivedPrivatePrefix, "", root);
+  await deleteR2Prefix(env.ARCHIVE, archivedPrivatePrefix);
 
   const kycPrefix = archiveKycPrefix(job.archive_id);
   for (const key of await listR2Keys(env.ARCHIVE, kycPrefix)) {

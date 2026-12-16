@@ -277,6 +277,7 @@ function Posts() {
               >
                 <AppText variant="small" color={colors.textSecondary}>
                   {post.media_count} medya · {post.like_count} beğeni · {post.comment_count} yorum · {post.report_count} şikâyet
+                  {post.review_safe ? ' · İnceleme güvenli' : ''}
                 </AppText>
               </SectionCard>
             </Pressable>
@@ -307,7 +308,7 @@ function PostDetailSheet({ postId, onClose, onChanged }: { postId: string; onClo
   const { has } = useAdmin();
   const load = useCallback(() => adminRpc<FeedPostDetail>('admin_feed_post_detail', { p_post_id: postId }), [postId]);
   const query = useAdminQuery(load);
-  const [action, setAction] = useState<'remove' | 'restore' | 'review' | 'delete' | null>(null);
+  const [action, setAction] = useState<'remove' | 'restore' | 'review' | 'delete' | 'safe' | 'unsafe' | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -318,11 +319,19 @@ function PostDetailSheet({ postId, onClose, onChanged }: { postId: string; onClo
     setBusy(true);
     setError(null);
     try {
-      await adminRpc('admin_set_feed_post_status', {
-        p_post_id: postId,
-        p_action: action,
-        p_reason: reason.trim() || null,
-      });
+      if (action === 'safe' || action === 'unsafe') {
+        await adminRpc('admin_set_feed_post_review_safe', {
+          p_post_id: postId,
+          p_review_safe: action === 'safe',
+          p_reason: reason.trim() || null,
+        });
+      } else {
+        await adminRpc('admin_set_feed_post_status', {
+          p_post_id: postId,
+          p_action: action,
+          p_reason: reason.trim() || null,
+        });
+      }
       setBusy(false);
       setAction(null);
       setReason('');
@@ -352,6 +361,7 @@ function PostDetailSheet({ postId, onClose, onChanged }: { postId: string; onClo
             <KeyValueList
               rows={[
                 { label: 'Durum', value: <StatusBadge label={feedPostStatus(detail.status).label} tone={feedPostStatus(detail.status).tone} /> },
+                { label: 'İnceleme güvenli', value: detail.review_safe ? 'Evet' : 'Hayır' },
                 { label: 'Hesap durumu', value: detail.account_status },
                 { label: 'Beğeni / yorum', value: `${detail.like_count} / ${detail.comment_count}` },
                 { label: 'Şikâyet', value: fmtNumber(detail.report_count) },
@@ -382,6 +392,12 @@ function PostDetailSheet({ postId, onClose, onChanged }: { postId: string; onClo
               {detail.status !== 'under_review' ? (
                 <ActionPill label="İncelemeye al" icon="eye" tone="neutral" onPress={() => { setError(null); setReason(''); setAction('review'); }} />
               ) : null}
+              <ActionPill
+                label={detail.review_safe ? 'Güvenli işaretini kaldır' : 'Güvenli işaretle'}
+                icon="shield-checkmark"
+                tone="neutral"
+                onPress={() => { setError(null); setReason(''); setAction(detail.review_safe ? 'unsafe' : 'safe'); }}
+              />
               <ActionPill label="Sil" icon="close-circle" tone="danger" onPress={() => { setError(null); setReason(''); setAction('delete'); }} />
             </View>
           ) : null}
@@ -397,14 +413,22 @@ function PostDetailSheet({ postId, onClose, onChanged }: { postId: string; onClo
               ? 'Gönderiyi geri yükle'
               : action === 'delete'
                 ? 'Gönderiyi sil'
-                : 'İncelemeye al'
+                : action === 'safe'
+                  ? 'İnceleme güvenli işaretle'
+                  : action === 'unsafe'
+                    ? 'Güvenli işaretini kaldır'
+                    : 'İncelemeye al'
         }
         description={
           action === 'remove'
             ? 'Gönderi akıştan kaldırılır; sahibine bildirim gidebilir.'
             : action === 'delete'
               ? 'Gönderi kalıcı olarak silinir ve geri alınamaz. İşlem denetim kaydına yazılır.'
-              : undefined
+              : action === 'safe'
+                ? 'İçerik çıplaklık açısından incelendiyse işaretleyin; güvenli hesapta yalnızca bu pencereler gösterilir.'
+                : action === 'unsafe'
+                  ? 'Bu pencere güvenli hesaptan gizlenir.'
+                  : undefined
         }
         reason={reason}
         onChangeReason={setReason}
@@ -412,7 +436,10 @@ function PostDetailSheet({ postId, onClose, onChanged }: { postId: string; onClo
         danger={action === 'remove' || action === 'delete'}
         busy={busy}
         error={error}
-        confirmDisabled={(action === 'remove' || action === 'delete') && reason.trim().length < 3}
+        confirmDisabled={
+          (action === 'remove' || action === 'delete' || action === 'safe' || action === 'unsafe') &&
+          reason.trim().length < 3
+        }
         onCancel={() => {
           if (!busy) {
             setAction(null);

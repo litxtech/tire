@@ -28,6 +28,7 @@ export interface FeedPost {
   username: string;
   avatarUrl: string | null;
   caption: string | null;
+  countryCode: string | null;
   status: 'visible' | 'under_review' | 'removed' | 'deleted';
   reportCount: number;
   createdAt: string;
@@ -68,7 +69,12 @@ export interface FeedComment {
 
 export interface FeedUserSummary {
   postCount: number;
+  hiddenCount: number;
+  archivedCount: number;
 }
+
+export type FeedProfileTab = 'hidden' | 'archived';
+export type FeedPostState = 'visible' | 'hidden' | 'archived';
 
 export interface FeedSettings {
   enabled: boolean;
@@ -79,6 +85,8 @@ export interface FeedSettings {
   maxCaptionLength: number;
   maxCommentLength: number;
   previewSeconds: number;
+  /** İnceleme güvenli hesapta yalnızca onaylı pencereler ve özel koleksiyon kapalıdır. */
+  restrictedContent: boolean;
 }
 
 /** Sunucuya gönderilecek yükleme medyası. */

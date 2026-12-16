@@ -15,7 +15,14 @@ import { CountryField } from '@/features/countries/CountryField';
 import { fetchProfilePresence } from '@/features/discover/api';
 import type { ProfilePresence } from '@/features/discover/types';
 import { formatLastSeen } from '@/features/discover/utils';
-import { fetchProfileStats, fetchPublicProfile, fetchPublicProfileById } from '@/features/profile/api';
+import { fetchProfileStats } from '@/features/profile/api';
+import {
+  fetchPublicProfileDeduped,
+  isPublicProfileFresh,
+  readPublicProfileCache,
+  writePublicProfileCache,
+  type PublicProfileSnapshot,
+} from '@/features/profile/publicProfileCache';
 import { ProfileHero } from '@/features/profile/components/ProfileHero';
 import { fetchFeedPage, fetchFeedSettings, fetchFeedUserSummary } from '@/features/feed/api';
 import { ProfilePostGrid } from '@/features/feed/components/FeedGrid';
@@ -35,36 +42,6 @@ import { StarProfileSection } from '@/features/star/StarProfileSection';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 
-interface PublicProfileSnapshot {
-  profile: PublicProfile;
-  stats: ProfileStats | null;
-  presence: ProfilePresence | null;
-  posts: FeedPost[];
-  postCount: number | null;
-  feedSettings: FeedSettings | null;
-  levelInfo: ProfileLevelInfo | null;
-  blocked: boolean;
-}
-
-// Profil tekrar açıldığında ağ beklemeden anında göstermek için oturum içi önbellek.
-const profileCache = new Map<string, PublicProfileSnapshot>();
-const PROFILE_CACHE_LIMIT = 40;
-
-function readProfileCache(key: string): PublicProfileSnapshot | null {
-  return key ? profileCache.get(key) ?? null : null;
-}
-
-function writeProfileCache(key: string, snapshot: PublicProfileSnapshot) {
-  if (!key) return;
-  profileCache.delete(key);
-  profileCache.set(key, snapshot);
-  while (profileCache.size > PROFILE_CACHE_LIMIT) {
-    const oldest = profileCache.keys().next().value;
-    if (!oldest) break;
-    profileCache.delete(oldest);
-  }
-}
-
 export default function PublicProfileScreen() {
   const { t, locale } = useI18n();
   const router = useRouter();
@@ -73,7 +50,7 @@ export default function PublicProfileScreen() {
   const { username, id } = useLocalSearchParams<{ username: string; id?: string }>();
 
   const cacheKey = id?.trim() ? id.trim() : username ?? '';
-  const cached = readProfileCache(cacheKey);
+  const cached = readPublicProfileCache(cacheKey);
 
   const [profile, setProfile] = useState<PublicProfile | null>(cached?.profile ?? null);
   const [stats, setStats] = useState<ProfileStats | null>(cached?.stats ?? null);
@@ -86,9 +63,14 @@ export default function PublicProfileScreen() {
   const [error, setError] = useState<TranslationKey | null>(null);
   const [notice, setNotice] = useState<TranslationKey | null>(null);
   const [posts, setPosts] = useState<FeedPost[]>(cached?.posts ?? []);
+  const [postsReady, setPostsReady] = useState(
+    Boolean(cached && (cached.ready || cached.posts.length > 0 || cached.postCount !== null))
+  );
   const [postCount, setPostCount] = useState<number | null>(cached?.postCount ?? null);
   const [feedSettings, setFeedSettings] = useState<FeedSettings | null>(cached?.feedSettings ?? null);
   const [levelInfo, setLevelInfo] = useState<ProfileLevelInfo | null>(cached?.levelInfo ?? null);
+  const [metricsReady, setMetricsReady] = useState(Boolean(cached?.ready));
+  const [loadedAt, setLoadedAt] = useState(cached?.loadedAt ?? 0);
 
   useEffect(() => {
     if (!profile) return;
@@ -101,76 +83,167 @@ export default function PublicProfileScreen() {
       feedSettings,
       levelInfo,
       blocked,
+      ready: metricsReady,
+      loadedAt,
     };
-    writeProfileCache(cacheKey, snapshot);
-    if (profile.id !== cacheKey) writeProfileCache(profile.id, snapshot);
-  }, [cacheKey, profile, stats, presence, posts, postCount, feedSettings, levelInfo, blocked]);
+    writePublicProfileCache(cacheKey, snapshot);
+    if (profile.id !== cacheKey) writePublicProfileCache(profile.id, snapshot);
+  }, [cacheKey, profile, stats, presence, posts, postCount, feedSettings, levelInfo, blocked, metricsReady, loadedAt]);
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      const cachedNow = readProfileCache(cacheKey);
+      const cachedNow = readPublicProfileCache(cacheKey);
+
+      // Taze önbellekte ağ çalışmaz; sayfa anında açılır. Yalnızca çevrimiçi
+      // durumu sessizce ve görüntülenme kaydı düşülür.
+      if (isPublicProfileFresh(cachedNow) && cachedNow) {
+        setLoading(false);
+        fetchProfilePresence(cachedNow.profile.id)
+          .then((next) => active && setPresence(next))
+          .catch(() => undefined);
+        if (user && user.id !== cachedNow.profile.id) {
+          recordProfileView(cachedNow.profile.id).catch(() => undefined);
+        }
+        return () => {
+          active = false;
+        };
+      }
+
       if (!cachedNow) {
         setLoading(true);
         setError(null);
       }
-      const target = id?.trim() ? fetchPublicProfileById(id) : fetchPublicProfile(username ?? '');
+
+      const targetId = id?.trim() || null;
+      // Dokunuşta başlayan ön yükleme varsa aynı isteğe katılınır (tek ağ turu).
+      const target = fetchPublicProfileDeduped({ id: targetId, username });
+      let metricsProfileId: string | null = null;
+      let metricsGeneration = 0;
+
+      /** Profil satırını beklemeden (önbellekten veya kimlikten) metrikler paralel çekilir. */
+      const loadMetrics = (profileId: string) => {
+        if (metricsProfileId === profileId) return;
+        metricsProfileId = profileId;
+        const generation = ++metricsGeneration;
+        const live = () => active && generation === metricsGeneration;
+        const tasks: Promise<unknown>[] = [
+          fetchProfileStats(profileId)
+            .then((next) => {
+              if (live()) setStats(next);
+            })
+            .catch(() => {
+              if (live() && !cachedNow) setStats(null);
+            }),
+          fetchProfilePresence(profileId)
+            .then((next) => {
+              if (live()) setPresence(next);
+            })
+            .catch(() => {
+              if (live() && !cachedNow) setPresence(null);
+            }),
+        ];
+        if (user) {
+          tasks.push(
+            fetchFeedPage(null, profileId, 30)
+              .then((page) => {
+                if (live()) setPosts(page.items);
+              })
+              .catch(() => {
+                if (live() && !cachedNow) setPosts([]);
+              })
+              .finally(() => {
+                if (live()) setPostsReady(true);
+              }),
+            fetchFeedUserSummary(profileId)
+              .then((summary) => {
+                if (live()) setPostCount(summary.postCount);
+              })
+              .catch(() => {
+                if (live() && !cachedNow) setPostCount(null);
+              }),
+            fetchFeedSettings()
+              .then((config) => {
+                if (live()) setFeedSettings(config);
+              })
+              .catch(() => {
+                if (live() && !cachedNow) setFeedSettings(null);
+              }),
+            fetchProfileLevel(profileId)
+              .then((next) => {
+                if (live()) setLevelInfo(next);
+              })
+              .catch(() => {
+                if (live() && !cachedNow) setLevelInfo(null);
+              }),
+            isBlocked(profileId)
+              .then((isBlockedNow) => {
+                if (live()) setBlocked(isBlockedNow);
+              })
+              .catch(() => undefined)
+          );
+        }
+        void Promise.allSettled(tasks).then(() => {
+          if (!live()) return;
+          // Önbellek ancak tüm metrikler denendikten sonra taze sayılır.
+          setMetricsReady(true);
+          setLoadedAt(Date.now());
+        });
+      };
+
+      // Kimlik veya önbellekteki profil varsa profil satırını beklemeden başlat.
+      const earlyMetricId = targetId ?? cachedNow?.profile.id ?? null;
+      if (earlyMetricId) loadMetrics(earlyMetricId);
+
       target
-        .then(async (data) => {
+        .then((data) => {
           if (!active) return;
           if (!data) {
             setProfile(null);
             return;
           }
           if (!cachedNow) {
-            setPosts([]);
-            setPostCount(null);
+            // Kimlikle erken başlatılan metrikler varsa onları sıfırlama.
+            if (!earlyMetricId) {
+              setPosts([]);
+              setPostCount(null);
+              setPostsReady(false);
+            }
           } else if (cachedNow.profile.id !== data.id) {
             setStats(null);
             setPresence(null);
             setPosts([]);
             setPostCount(null);
             setLevelInfo(null);
+            setPostsReady(false);
+            setMetricsReady(false);
+            setLoadedAt(0);
+          }
+          if (earlyMetricId && data.id !== earlyMetricId) {
+            setStats(null);
+            setPresence(null);
+            setPosts([]);
+            setPostCount(null);
+            setLevelInfo(null);
+            setPostsReady(false);
+            setMetricsReady(false);
+            setLoadedAt(0);
           }
           setProfile(data);
-          if (user) {
-            fetchFeedPage(null, data.id, 30)
-              .then((page) => active && setPosts(page.items))
-              .catch(() => {
-                if (active && !cachedNow) setPosts([]);
-              });
-            fetchFeedUserSummary(data.id)
-              .then((summary) => active && setPostCount(summary.postCount))
-              .catch(() => active && !cachedNow && setPostCount(null));
-            fetchFeedSettings()
-              .then((config) => active && setFeedSettings(config))
-              .catch(() => active && !cachedNow && setFeedSettings(null));
-          }
-          fetchProfileStats(data.id)
-            .then((next) => active && setStats(next))
-            .catch(() => active && !cachedNow && setStats(null));
-          fetchProfilePresence(data.id)
-            .then((next) => active && setPresence(next))
-            .catch(() => active && !cachedNow && setPresence(null));
-          if (user) {
-            fetchProfileLevel(data.id)
-              .then((next) => active && setLevelInfo(next))
-              .catch(() => active && !cachedNow && setLevelInfo(null));
-            try {
-              const isBlockedNow = await isBlocked(data.id);
-              if (active) setBlocked(isBlockedNow);
-            } catch {
-              // engel durumu okunamazsa eylemler yine de sunucuda doğrulanır
-            }
-            if (user.id !== data.id) recordProfileView(data.id).catch(() => undefined);
-          }
+          // Profil satırı hazır olur olmaz iskelet kalkar; alt veriler sessizce dolar.
+          setLoading(false);
+          if (metricsProfileId !== data.id) loadMetrics(data.id);
+          if (user && user.id !== data.id) recordProfileView(data.id).catch(() => undefined);
         })
         .catch(() => {
           if (active && !cachedNow) setError('errors.loadFailed');
         })
-        .finally(() => active && setLoading(false));
+        .finally(() => {
+          if (active) setLoading(false);
+        });
       return () => {
         active = false;
+        metricsGeneration += 1;
       };
     }, [username, id, user, cacheKey])
   );
@@ -334,6 +407,7 @@ export default function PublicProfileScreen() {
                       level={levelInfo.level}
                       nextLevel={levelInfo.nextLevel}
                       isMaxLevel={levelInfo.isMaxLevel}
+                      onPress={() => router.push('/frames')}
                     />
                   ) : null
                 }
@@ -422,6 +496,21 @@ export default function PublicProfileScreen() {
               previewSeconds={feedSettings?.previewSeconds ?? 3}
               onPressPost={openPost}
             />
+          ) : !postsReady ? (
+            // Ön yüklenmiş profilde gönderiler gelene kadar "boş" mesajı gösterme.
+            <View style={{ paddingHorizontal: spacing.xl, flexDirection: 'row', gap: 3 }}>
+              {[0, 1, 2].map((key) => (
+                <View
+                  key={key}
+                  style={{
+                    flex: 1,
+                    aspectRatio: 1,
+                    borderRadius: radius.sm,
+                    backgroundColor: colors.surface,
+                  }}
+                />
+              ))}
+            </View>
           ) : (
             <View style={{ paddingHorizontal: spacing.xl }}>
               <View

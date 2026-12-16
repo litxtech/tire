@@ -2,12 +2,16 @@ export type CoinEntryType =
   | 'purchase'
   | 'bonus'
   | 'call_spend'
+  | 'call_voice_spend'
   | 'refund'
   | 'admin_adjustment'
   | 'task_reward'
   | 'frame_purchase'
   | 'gift_spend'
-  | 'welcome_bonus';
+  | 'welcome_bonus'
+  | 'avatar_bonus'
+  | 'private_photo_purchase'
+  | 'private_photo_sale';
 export type CoinKind = 'purchased' | 'bonus';
 export type CoinLedgerStatus = 'completed' | 'reversed';
 
@@ -18,6 +22,15 @@ export interface CoinWallet {
   spentCoins: number;
   totalCoins: number;
   updatedAt: string;
+}
+
+export interface PrivatePhotoBreakdown {
+  priceCoins: number;
+  /** İçerik sahibinin payı (%60). */
+  sellerCoins: number;
+  /** Platformun payı (%40). */
+  commissionCoins: number;
+  role: 'buyer' | 'seller';
 }
 
 export interface CoinTransaction {
@@ -31,6 +44,8 @@ export interface CoinTransaction {
   paymentId: string | null;
   callChargeId: string | null;
   taskEarnRewardId: string | null;
+  /** Özel fotoğraf işlemiyse ilgili fotoğraf ve %60/%40 pay dökümü. */
+  privatePhoto: PrivatePhotoBreakdown | null;
   /** Kazanç görevi ödülüyse görevin görünen başlığı. */
   taskTitle: string | null;
   createdAt: string;
@@ -56,6 +71,7 @@ export interface CoinLedgerRow {
   payment_id: string | null;
   call_charge_id: string | null;
   task_earn_reward_id: string | null;
+  private_photo_id: string | null;
   created_at: string;
 }
 
@@ -82,6 +98,7 @@ export function mapCoinTransaction(row: CoinLedgerRow): CoinTransaction {
     paymentId: row.payment_id,
     callChargeId: row.call_charge_id,
     taskEarnRewardId: row.task_earn_reward_id,
+    privatePhoto: null,
     taskTitle: null,
     createdAt: row.created_at,
   };

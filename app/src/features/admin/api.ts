@@ -12,6 +12,7 @@ export class AdminApiError extends Error {
 
 const ERROR_MESSAGES: Record<string, string> = {
   forbidden: 'Bu işlem için yetkiniz yok.',
+  mfa_required: 'İki adımlı doğrulama oturumu gerekli. Yeniden giriş yapın.',
   not_authenticated: 'Oturum bulunamadı. Yeniden giriş yapın.',
   reason_required: 'İşlem nedeni en az 3 karakter olmalı.',
   user_not_found: 'Kullanıcı bulunamadı.',
@@ -22,8 +23,14 @@ const ERROR_MESSAGES: Record<string, string> = {
   friendship_not_active: 'Bu kayıt zaten sonlanmış.',
   device_not_found: 'Cihaz kaydı bulunamadı.',
   task_not_found: 'Görev bulunamadı.',
+  submission_not_found: 'Görev gönderimi bulunamadı.',
+  task_earn_already_rewarded: 'Bu görev zaten ödenmiş; tekrar işlem yapılamaz.',
+  task_earn_reason_required: 'Bu işlem için bir neden yazın.',
+  task_earn_review_hold: 'Bu gönderim henüz incelemeye uygun değil.',
   invalid_status: 'Geçersiz durum değeri.',
   invalid_action: 'Geçersiz işlem.',
+  invalid_feature_key: 'Özellik anahtarı geçersiz.',
+  invalid_feature_state: 'Geçersiz özellik durumu.',
   invalid_platform: 'Geçersiz platform.',
   invalid_limits: 'Ayarlar izin verilen aralığın dışında.',
   invalid_cursor: 'Sayfalama bilgisi geçersiz. Listeyi yenileyin.',
@@ -38,12 +45,32 @@ const ERROR_MESSAGES: Record<string, string> = {
   usd_per_coin_not_configured: 'USD/coin değeri tanımlı değil.',
   platform_closed: 'Hesap kapatıldı; işlem yapılamaz.',
   cannot_modify_self: 'Bu işlemi kendi hesabınızda yapamazsınız.',
+  cannot_delete_self: 'Kendi hesabınızı silemezsiniz.',
+  super_admin_required: 'Bu işlem yalnızca süper yönetici tarafından yapılabilir.',
+  delete_reason_too_short: 'Silme gerekçesi en az 10 karakter olmalı.',
+  user_is_admin: 'Yönetici hesapları silinemez; önce yönetici yetkisini kaldırın.',
+  user_is_official: 'Resmî Sigo hesabı silinemez.',
+  agency_owner: 'Ajans sahibi hesabı silinemez; önce ajansı devredin veya kapatın.',
+  pending_withdrawals: 'Bekleyen para çekme talepleri varken hesap silinemez.',
+  deletion_in_progress: 'Bu hesap için silme işlemi zaten devam ediyor.',
+  delete_conflict: 'Hesap başka kayıtlarla ilişkili olduğu için silinemedi.',
+  invalid_user: 'Geçersiz kullanıcı seçimi.',
+  withdrawal_pending: 'Çözüm bekleyen para çekme talebi nedeniyle hesap silinemedi.',
+  invalid_user_status: 'Bu kullanıcının durumu bu işleme uygun değil.',
+  invalid_ban_duration: 'Ban süresi 1 saat ile 10 yıl arasında olmalı.',
   invalid_user_id: 'Geçersiz kullanıcı kimliği.',
   invalid_email: 'Geçerli bir e-posta adresi girin.',
   email_exists: 'Bu e-posta adresi başka bir hesapta kullanılıyor.',
   user_has_no_email: 'Kullanıcının kayıtlı e-posta adresi yok.',
   rate_limited: 'Çok fazla istek gönderildi; birkaç dakika sonra tekrar deneyin.',
   admin_service_not_configured: 'Sunucuda yönetim işlevi yapılandırılmamış.',
+  call_not_found: 'Görüşme kaydı bulunamadı.',
+  call_not_active: 'Görüşme artık aktif değil.',
+  call_not_live: 'Görüşme odası şu anda canlı değil.',
+  invalid_room: 'Görüşme odası geçersiz.',
+  audit_log_failed: 'Denetim kaydı yazılamadığı için izleme başlatılmadı.',
+  invalid_response: 'Sunucudan geçersiz yanıt geldi.',
+  live_error: 'İzleme başlatılamadı. Tekrar deneyin.',
   auth_service_unavailable: 'Kimlik servisine ulaşılamadı. Tekrar deneyin.',
   email_address_invalid: 'Geçerli bir e-posta adresi girin.',
   user_already_exists: 'Bu e-posta adresi başka bir hesapta kullanılıyor.',
@@ -81,6 +108,34 @@ const ERROR_MESSAGES: Record<string, string> = {
   invalid_patch: 'Gönderilen değişiklik geçersiz.',
   invalid_min_coins: 'Coin eşiği 1 ile 1.000.000 arasında tam sayı olmalı.',
   settings_not_found: 'Ayar kaydı bulunamadı.',
+  invalid_report_kind: 'Geçersiz rapor türü.',
+  invalid_report_format: 'Geçersiz rapor biçimi.',
+  empty_report_content: 'Rapor içeriği boş olamaz.',
+  report_too_large: 'Rapor dosyası izin verilen boyutu aşıyor.',
+  fee_already_recorded: 'Bu ödeme için ücret zaten kaydedilmiş.',
+  invalid_report: 'Rapor seçimi geçersiz.',
+  invalid_call: 'Görüşme seçimi geçersiz.',
+  invalid_agency: 'Ajans seçimi geçersiz.',
+  alert_settings_missing: 'Anomali uyarı ayarları tanımlı değil.',
+  closure_date_in_future: 'Kapanış tarihi gelecekte olamaz.',
+  closure_date_required: 'Kapanış tarihi zorunludur.',
+  closure_date_too_old: 'Kapanış tarihi çok eski.',
+  fee_schedule_not_found: 'Ücret planı bulunamadı.',
+  invalid_fee_bps: 'Komisyon oranı geçersiz.',
+  invalid_fee_minor: 'Ücret tutarı geçersiz.',
+  invalid_fixed_fee_minor: 'Sabit ücret tutarı geçersiz.',
+  invalid_granularity: 'Geçersiz zaman aralığı.',
+  invalid_payment: 'Ödeme seçimi geçersiz.',
+  invalid_schedule: 'Ücret planı geçersiz.',
+  invalid_settings: 'Ayarlar geçersiz.',
+  payment_not_found: 'Ödeme bulunamadı.',
+  payment_not_paid: 'Ödeme ödenmiş durumda değil.',
+  provider_required: 'Sağlayıcı zorunludur.',
+  range_too_large_for_daily: 'Bu aralık günlük toplama için çok geniş.',
+  range_too_large_for_hourly: 'Bu aralık saatlik toplama için çok geniş.',
+  range_too_large_for_weekly: 'Bu aralık haftalık toplama için çok geniş.',
+  too_many_buckets: 'Çok fazla zaman dilimi istendi; aralığı daraltın.',
+  immutable_financial_record: 'Finansal kayıtlar değiştirilemez veya silinemez.',
 };
 
 function rawMessage(error: unknown): string {
@@ -120,12 +175,14 @@ export function newIdempotencyKey(): string {
 
 const ADMIN_API_URL = (process.env.EXPO_PUBLIC_MEDIA_API_URL ?? '').replace(/\/+$/, '');
 
-export type AdminAuthAction = 'email' | 'recovery' | 'delete';
+export type AdminAuthAction = 'email' | 'recovery';
 
 /**
- * E-posta değiştirme, şifre sıfırlama e-postası ve hesap silme işlemleri
- * Supabase Auth admin API'si gerektirir; bu yüzden medya Worker'ı üzerinden
- * çalışır. Yetki Worker'da admin_me + users.manage ile yeniden doğrulanır.
+ * E-posta değiştirme ve şifre sıfırlama e-postası işlemleri Supabase Auth
+ * admin API'si gerektirir; bu yüzden medya Worker'ı üzerinden çalışır.
+ * Yetki Worker'da admin_me + users.manage ile yeniden doğrulanır.
+ * Hesap silme ise admin_hard_delete_user RPC'si üzerinden (süper yönetici
+ * korumalı, kurtarma arşivli) yürütülür.
  */
 export async function adminAuthAction(
   action: AdminAuthAction,
@@ -470,6 +527,7 @@ export interface FeedPost {
   avatar_url: string | null;
   caption: string | null;
   status: string;
+  review_safe: boolean;
   report_count: number;
   created_at: string;
   removed_at: string | null;
@@ -693,6 +751,7 @@ export interface PlatformSettings {
     max_withdrawal_minor: number | null;
     earnings_hold_hours: number | null;
     payout_provider: string | null;
+    payout_batch_day: number;
     distribution_ready: boolean;
   };
 }
@@ -848,6 +907,7 @@ export interface FeedPostDetail {
   avatar_url: string | null;
   caption: string | null;
   status: string;
+  review_safe: boolean;
   report_count: number;
   created_at: string;
   removed_at: string | null;

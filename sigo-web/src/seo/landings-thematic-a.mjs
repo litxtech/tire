@@ -1,0 +1,281 @@
+// Thematic trust, translation, comparison and starter landings (part A).
+
+export const THEMATIC_A = {
+  en: {
+    vsBigo: {
+      slug: 'sigo-vs-bigo-live',
+      title: 'Sigo vs BIGO Live — Private 1v1 Chat vs Live Rooms',
+      desc: 'Sigo vs BIGO Live: a neutral look at private 18+ messaging, consent-only 1v1 calls and no public live rooms. BIGO Live is a separate app, not affiliated with Sigo.',
+      h1: 'Sigo vs BIGO Live: private 1v1 chat and consent-first calls',
+      intro: 'BIGO Live and Sigo are different formats. BIGO Live is built around public live streams and group broadcasts, while Sigo is built around private adult conversations and one-to-one calls.',
+      sections: [
+        { h: 'How the formats differ', p: 'BIGO Live is known for public live-streaming rooms and group broadcasts. Sigo has no public feed or live rooms: you browse nearby adult profiles, send private messages and start a call only from an existing chat when both people agree.' },
+        { h: 'Non-affiliation and trademarks', p: 'BIGO Live is a separate app from another developer and is not affiliated with Sigo, nor does it endorse or sponsor Sigo. All brand names and logos belong to their respective owners; we never copy competitor logos or app interfaces.' },
+        { h: 'Translation, coins and privacy', p: 'Sigo offers in-chat translation for written messages while keeping the original visible, and spoken audio is not auto-translated. Nearby discovery shows approximate distance only. Coins for virtual gifts are optional and any per-minute call rate is shown before connecting.' },
+      ],
+      faqs: [
+        { q: 'Is Sigo the same as BIGO Live?', a: 'No. Sigo is an independent 18+ chat and calling app published by LITXTECH LTD. BIGO Live is a different app, not affiliated with, sponsored or endorsed by Sigo.' },
+        { q: 'Does Sigo have public live streams?', a: 'No. Sigo focuses on private messages and consent-only one-to-one calls, with no public feed and no live-streaming rooms.' },
+        { q: 'Can I keep my camera off on Sigo?', a: 'Yes. Text chat and voice calls work without the camera, and either side can decline a call or end a conversation at any time.' },
+      ],
+    },
+    whySigo: {
+      slug: 'why-sigo',
+      title: 'Why Choose Sigo — Private 18+ Chat, No Public Feed',
+      desc: 'Why people choose Sigo: private 18+ messaging, approximate-distance discovery, in-chat translation, consent-only calls and no public feed or follower race. Free.',
+      h1: 'Why choose Sigo: calm, private conversations for adults 18+.',
+      intro: 'Sigo is designed for adults who want a private chat-first app instead of a public stage: profile-first discovery, translation for written messages and calls only when both people agree.',
+      sections: [
+        { h: 'Chat first, no public feed', p: 'There is no public feed, no follower count and no live room. You read a nearby profile, send a message and reply at your own pace; you can ignore, block or report whenever you want.' },
+        { h: 'Nearby without exact location', p: 'Discover orders profiles by approximate distance only, never your exact address. You can change location permission on your phone and in the app at any time.' },
+        { h: 'Honest limits and optional extras', p: 'Sigo is free to download and messaging is free. Coins for virtual gifts and extras are optional, any per-minute call rate is shown before connecting, and spoken audio is not auto-translated.' },
+      ],
+      faqs: [
+        { q: 'What makes Sigo different from video roulette apps?', a: 'Sigo has no random camera roulette and no public feed. You browse profiles first, message privately and start a voice or video call only when both adults agree.' },
+        { q: 'Is Sigo free to use?', a: 'Downloading Sigo, browsing profiles and sending private messages are free. Coins for virtual gifts and extras are optional.' },
+        { q: 'Who publishes Sigo?', a: 'Sigo is published by LITXTECH LTD, a private limited company registered in England and Wales, company number 16745093.' },
+      ],
+    },
+    sigoTrust: {
+      slug: 'is-sigo-safe',
+      title: 'Is Sigo Safe? — Safety, Privacy and Reporting Explained',
+      desc: 'Is Sigo safe for adults 18+? Learn how blocking, reporting, approximate distance, private chats and consent-only calls work, and who publishes Sigo. Free download.',
+      h1: 'Is Sigo safe? How privacy, blocking and reporting work.',
+      intro: 'Sigo is an 18+ app published by LITXTECH LTD, registered in England and Wales (company 16745093). Safety comes from private-by-default chats, approximate distance and tools you control.',
+      sections: [
+        { h: 'Private by default', p: 'There is no public feed or live room. Chats stay inside the conversation, discover shows approximate distance only and your exact address is never shared with other users.' },
+        { h: 'Tools in your hands', p: 'Block and report are available from profiles, chats and call screens. Either side can decline a call, keep the camera off, switch to voice or end a conversation without explaining.' },
+        { h: 'Honest features', p: 'In-chat translation works on written messages and keeps the original visible; spoken audio is not auto-translated. Calls need agreement from both adults, and coins or VIP features are optional.' },
+      ],
+      faqs: [
+        { q: 'Is Sigo really for adults only?', a: 'Yes. Sigo is an 18+ app. You must be at least 18 years old to use it, and profiles are intended for adults only.' },
+        { q: 'Does Sigo show my exact location?', a: 'No. Nearby discovery uses approximate distance only and never shares your address or exact position with other users.' },
+        { q: 'How do I report someone on Sigo?', a: 'Open the profile, chat or call screen and use the report option. You can also block the account so it can no longer contact you.' },
+      ],
+    },
+    sigoFree: {
+      slug: 'is-sigo-free',
+      title: 'Is Sigo Free? — Free Download, Messages and Optional Coins',
+      desc: 'Is Sigo free? Yes: download, browsing and private messages are free. Coins for virtual gifts and extras are optional and any per-minute call rate is shown before connecting.',
+      h1: 'Is Sigo free? What is free and what is optional.',
+      intro: 'Sigo is free to download and you can browse profiles and send private messages without paying. Optional coins, virtual gifts and select extras exist, and call rates are shown clearly.',
+      sections: [
+        { h: 'What is free', p: 'Downloading Sigo, creating a profile, browsing nearby adult profiles, sending private messages and using in-chat translation for written messages are free on iOS, Android and the web app.' },
+        { h: 'What coins are for', p: 'Coins are optional and used for virtual gifts and select extras. Coins are not a bank balance and agency payouts are separate; never buy coins from other users.' },
+        { h: 'Calls and VIP clearly shown', p: 'If a call has a per-minute rate, it is shown before you connect. An optional VIP subscription unlocks extra features where available, and store purchase and refund rules apply.' },
+      ],
+      faqs: [
+        { q: 'Can I use Sigo without paying?', a: 'Yes. You can download Sigo, browse profiles and send private messages for free without buying coins or a VIP subscription.' },
+        { q: 'Are coins required to start a video call?', a: 'Coins are optional for virtual gifts and extras. Any per-minute call rate is displayed before connecting, so you decide before the call starts.' },
+        { q: 'Is Sigo a bank or wallet for payouts?', a: 'No. Coins are virtual credits for in-app items, not a bank balance. Agency commission and payouts follow separate server-calculated rules.' },
+      ],
+    },
+    autoTranslate: {
+      slug: 'automatic-translation-chat',
+      title: 'Automatic Translation Chat — Sigo In-Chat Translation',
+      desc: 'Automatic translation chat on Sigo: written messages can be translated inside the conversation while the original stays visible. Spoken audio is not auto-translated. 18+.',
+      h1: 'Automatic translation chat: type in your language and keep the original.',
+      intro: 'Sigo helps adults chat across languages with in-chat translation for written messages. The original message stays visible, and spoken audio during calls is not auto-translated.',
+      sections: [
+        { h: 'How in-chat translation works', p: 'When you message someone in another language, written text can be translated inside the chat. The original text stays visible so you can check meaning and clarify anything.' },
+        { h: 'What is not translated', p: 'Spoken audio on voice or video calls is not auto-translated, and photos in chat are not translated for you. Translate important details with written messages before a call.' },
+        { h: 'Language practice, honestly', p: 'Translation is a helper, not a promise of fluency. Use short sentences, ask when something sounds unclear and respect that both people can pause or end the chat anytime.' },
+      ],
+      faqs: [
+        { q: 'Does Sigo translate video call audio automatically?', a: 'No. In-chat translation works on written messages; spoken audio on voice and video calls is not auto-translated.' },
+        { q: 'Can I still see the original message?', a: 'Yes. Translated text appears inside the chat while the original message stays visible for comparison.' },
+        { q: 'Is automatic translation free on Sigo?', a: 'Sending messages and using in-chat translation are free; coins for virtual gifts and extras are optional.' },
+      ],
+    },
+    speakTranslate: {
+      slug: 'speak-and-translate-chat',
+      title: 'Speak and Translate Chat — Voice, Text and Written Translation',
+      desc: 'Speak and translate on Sigo: talk by voice note or call and type in your language for in-chat translation of written messages. Spoken audio is not auto-translated. 18+.',
+      h1: 'Speak and translate chat: voice for tone, text for translation.',
+      intro: 'Sigo combines voice notes and voice or video calls with in-chat translation for written messages. You can speak naturally, then type key details to translate them.',
+      sections: [
+        { h: 'Speak by voice, type to translate', p: 'Send a voice note or agree to a voice call when you want tone and speed. For translation, type the message in your own language so it can be translated inside the chat.' },
+        { h: 'Spoken audio is not auto-translated', p: 'Voice notes and call audio are not converted into translated speech automatically. Sum up important points in written messages so both people can read the translation.' },
+        { h: 'Consent before any call', p: 'Voice and video calls start only from an existing chat and only when both adults agree. If a call feels rushed, keep texting or ignore it without explaining.' },
+      ],
+      faqs: [
+        { q: 'Does Sigo do live voice-to-voice translation?', a: 'No. In-chat translation applies to written messages; spoken audio on calls and voice notes is not auto-translated.' },
+        { q: 'How do I translate while chatting by voice?', a: 'Speak or send a voice note for tone, then type the key point as a written message in your language so the chat can translate it.' },
+        { q: 'Are calls optional?', a: 'Yes. Voice and video calls are optional and start only with agreement from both adults.' },
+      ],
+    },
+    newAppWaiting: {
+      slug: 'new-app-first-users',
+      title: 'New App Waiting for Its First Users — Join Sigo Early',
+      desc: 'Sigo is a newer 18+ chat app waiting for its first users in each city. Join early, complete your profile, invite friends and help shape a private, consent-first community.',
+      h1: 'A new app waiting for its first users: join Sigo early.',
+      intro: 'Sigo is a newer 18+ social discovery app growing city by city. We do not publish invented user counts; we simply invite you to join early, complete your profile and start private conversations.',
+      sections: [
+        { h: 'Early means closer conversations', p: 'In a newer app, discovery is less crowded and your profile is easier to find nearby. Browse adult profiles, send a friendly message and see who replies at your own pace.' },
+        { h: 'What early members can do', p: 'Complete your profile with a clear photo and interests, keep location permission on if you want nearby discovery, and try written translation before moving to an optional call.' },
+        { h: 'Invite friends honestly', p: 'If you invite adult friends, share your referral code and explain that referrals, eligibility and rewards follow review rules. Never promise guaranteed earnings.' },
+      ],
+      faqs: [
+        { q: 'Does Sigo have millions of users?', a: 'We do not publish invented user numbers. Sigo is a newer app growing city by city, so nearby results depend on who is active around you.' },
+        { q: 'Why join Sigo early?', a: 'Joining early lets you set up your profile, test private messaging and translation, and help shape a consent-first 18+ community in your area.' },
+        { q: 'Can I invite friends?', a: 'Yes. Adult friends can use your referral code, and referral eligibility, rewards and payout review follow the published rules.' },
+      ],
+    },
+    firstMessageIdeas: {
+      slug: 'first-message-ideas',
+      title: 'First Message Ideas — Friendly Openers for Sigo Chats',
+      desc: 'First message ideas for Sigo: short, respectful openers based on a nearby profile, how to ask an open question and what to avoid. Private 18+ chat, translation included.',
+      h1: 'First message ideas that start a calm 18+ conversation.',
+      intro: 'A good first message shows you read the profile and keeps pressure low. On Sigo there is no public feed and no follower race, so a simple hello based on something specific works well.',
+      sections: [
+        { h: 'Good openers to try', p: 'Try: “Hi, your photo from the coast caught my eye — what’s your favorite place nearby?” or “Hello! I saw you like language exchange; which languages are you practicing?” Keep it short and friendly.' },
+        { h: 'Ask, do not demand', p: 'Ask one easy open question and accept any reply, including none. Never open with explicit requests, money questions or pressure for a call; consent and comfort come first.' },
+        { h: 'From hello to a call', p: 'If the conversation flows, suggest a voice or video call only when both people agree, and only from the chat. If English is not comfortable, type in your language and use in-chat translation for written messages.' },
+      ],
+      faqs: [
+        { q: 'What should I write in a first message?', a: 'Mention something specific from the profile, keep it short, be polite and ask one easy question. Avoid explicit content, pressure or asking for money.' },
+        { q: 'What if someone does not reply?', a: 'That is normal. Do not send repeated messages; you can simply move on to another profile at your own pace.' },
+        { q: 'Can I write in my own language?', a: 'Yes. Type in your language and written messages can be translated inside the chat while the original stays visible.' },
+      ],
+    },
+  },
+
+  tr: {
+    vsBigo: {
+      slug: 'sigo-vs-bigo-live',
+      title: 'Sigo vs BIGO Live — Özel 1v1 Sohbet mi Canlı Oda mı?',
+      desc: 'Sigo ve BIGO Live tarafsız karşılaştırma: Sigo’da özel 18+ mesaj, karşılıklı rızayla 1v1 arama ve canlı oda yok. BIGO Live ayrı bir uygulamadır, Sigo ile bağlantılı değildir.',
+      h1: 'Sigo vs BIGO Live: özel 1v1 sohbet ve rızayla başlayan arama',
+      intro: 'BIGO Live ile Sigo farklı formatlarda çalışır. BIGO Live herkese açık canlı yayın ve grup odaklıdır; Sigo ise özel yetişkin sohbeti ve bire bir arama üzerine kuruludur.',
+      sections: [
+        { h: 'Formatlar arasındaki fark', p: 'BIGO Live herkese açık canlı yayın odaları ve grup yayınlarıyla bilinir. Sigo’da herkese açık akış veya canlı oda yoktur: yakındaki yetişkin profillerine bakarsın, özel mesaj atarsın ve aramayı yalnızca mevcut sohbetten iki kişi de onaylayınca başlatırsın.' },
+        { h: 'Bağlantısızlık ve markalar', p: 'BIGO Live başka bir geliştiricinin ayrı uygulamasıdır; Sigo ile bağlantılı değildir, Sigo’yu desteklemez veya sponsor olmaz. Marka adları ve logolar sahiplerine aittir; rakip logo veya arayüz kopyalamayız.' },
+        { h: 'Çeviri, sikkeler ve gizlilik', p: 'Sigo yazılı mesajlarda sohbet içi çeviri sunar ve orijinal metin görünür kalır; konuşma sesi otomatik çevrilmez. Keşfet yalnızca yaklaşık mesafe gösterir. Sanal hediye sikkeleri isteğe bağlıdır ve dakika başına arama ücreti varsa bağlanmadan önce gösterilir.' },
+      ],
+      faqs: [
+        { q: 'Sigo, BIGO Live ile aynı uygulama mı?', a: 'Hayır. Sigo, LITXTECH LTD tarafından yayınlanan bağımsız bir 18+ sohbet ve arama uygulamasıdır. BIGO Live farklı bir uygulamadır; Sigo ile bağlantılı değildir ve Sigo tarafından desteklenmez.' },
+        { q: 'Sigo’da herkese açık canlı yayın var mı?', a: 'Hayır. Sigo özel mesajlara ve karşılıklı rızayla başlayan bire bir aramalara odaklanır; herkese açık akış veya canlı yayın odası yoktur.' },
+        { q: 'Sigo’da kameramı kapalı tutabilir miyim?', a: 'Evet. Yazışma ve sesli arama kamerayı açmadan çalışır; iki taraf da aramayı reddedebilir veya konuşmayı istediği an bitirebilir.' },
+      ],
+    },
+    whySigo: {
+      slug: 'sigo-neden-tercih-edilir',
+      title: 'Sigo Neden Tercih Edilir? — Özel 18+ Sohbet, Akış Yok',
+      desc: 'Sigo neden tercih edilir? Özel 18+ mesaj, yaklaşık mesafeyle keşfet, sohbet içi çeviri, karşılıklı rızayla arama ve herkese açık akış yok. Ücretsiz indir, sade ve gizli tanış.',
+      h1: 'Sigo neden tercih edilir: 18+ yetişkinler için sakin ve özel sohbet.',
+      intro: 'Sigo herkese açık bir sahne yerine özel ve sohbet öncelikli bir uygulama isteyen yetişkinler için tasarlandı: profille tanışma, yazılı mesaj çevirisi ve yalnızca iki kişi onaylayınca başlayan arama.',
+      sections: [
+        { h: 'Önce sohbet, herkese açık akış yok', p: 'Herkese açık akış, takipçi sayısı veya canlı oda yoktur. Yakındaki bir profili okur, mesaj gönderir ve kendi hızında yanıtlarsın; istediğin an görmezden gelebilir, engelleyebilir veya bildirebilirsin.' },
+        { h: 'Tam konum olmadan yakınındakiler', p: 'Keşfet profilleri yalnızca yaklaşık mesafeye göre sıralar, asla tam adresini göstermez. Konum iznini telefonundan ve uygulamadan istediğin zaman değiştirebilirsin.' },
+        { h: 'Dürüst sınırlar ve isteğe bağlı ekstralar', p: 'Sigo indirmek ücretsizdir ve mesajlaşmak ücretsizdir. Sanal hediye ve ekstralar için sikkeler isteğe bağlıdır, dakika başına arama ücreti varsa bağlanmadan önce gösterilir ve konuşma sesi otomatik çevrilmez.' },
+      ],
+      faqs: [
+        { q: 'Sigo’yu kamera ruleti uygulamalarından ayıran ne?', a: 'Sigo’da rastgele kamera odası veya herkese açık akış yoktur. Önce profillere bakarsın, özel mesajlaşırsın ve sesli ya da görüntülü aramayı yalnızca iki yetişkin de onaylayınca başlatırsın.' },
+        { q: 'Sigo ücretsiz mi?', a: 'Sigo’yu indirmek, profilleri gezmek ve özel mesaj göndermek ücretsizdir. Sanal hediye ve ekstralar için sikkeler isteğe bağlıdır.' },
+        { q: 'Sigo’yu kim yayınlıyor?', a: 'Sigo, İngiltere ve Galler’de tescil edilmiş LITXTECH LTD (şirket no: 16745093) tarafından yayınlanır.' },
+      ],
+    },
+    sigoTrust: {
+      slug: 'sigo-guvenilir-mi',
+      title: 'Sigo Güvenilir Mi? — Güvenlik, Gizlilik ve Bildirme',
+      desc: 'Sigo 18+ yetişkinler için güvenli mi? Engelleme, bildirme, yaklaşık mesafe, özel sohbet ve rızayla arama nasıl çalışır? Sigo’yu kim yayınlıyor? Ücretsiz incele.',
+      h1: 'Sigo güvenilir mi? Gizlilik, engelleme ve bildirme nasıl çalışır?',
+      intro: 'Sigo, İngiltere ve Galler’de tescil edilmiş LITXTECH LTD (şirket 16745093) tarafından yayınlanan 18+ bir uygulamadır. Güvenlik; varsayılan olarak özel sohbetler, yaklaşık mesafe ve senin kontrolündeki araçlarla gelir.',
+      sections: [
+        { h: 'Varsayılan olarak özel', p: 'Herkese açık akış veya canlı oda yoktur. Sohbetler konuşmanın içinde kalır, keşfet yalnızca yaklaşık mesafe gösterir ve tam adresin diğer kullanıcılarla paylaşılmaz.' },
+        { h: 'Kontrol sende', p: 'Engelle ve bildir seçenekleri profil, sohbet ve arama ekranlarında bulunur. İki taraf da aramayı reddedebilir, kamerayı kapalı tutabilir, sese geçebilir veya açıklama yapmadan konuşmayı bitirebilir.' },
+        { h: 'Dürüst özellikler', p: 'Sohbet içi çeviri yazılı mesajlarda çalışır ve orijinal metni görünür tutar; konuşma sesi otomatik çevrilmez. Aramalar iki yetişkinin onayıyla başlar; sikkeler veya VIP özellikleri isteğe bağlıdır.' },
+      ],
+      faqs: [
+        { q: 'Sigo gerçekten sadece yetişkinler için mi?', a: 'Evet. Sigo 18+ bir uygulamadır. Kullanmak için en az 18 yaşında olmalısın ve profiller yalnızca yetişkinlere yöneliktir.' },
+        { q: 'Sigo tam konumumu gösteriyor mu?', a: 'Hayır. Yakındaki keşif yalnızca yaklaşık mesafe kullanır ve adresin veya kesin konumun diğer kullanıcılarla paylaşılmaz.' },
+        { q: 'Sigo’da birini nasıl bildiririm?', a: 'Profil, sohbet veya arama ekranındaki bildir seçeneğini kullan. Ayrıca hesabı engelleyerek sana tekrar ulaşmasını durdurabilirsin.' },
+      ],
+    },
+    sigoFree: {
+      slug: 'sigo-ucretsiz-mi',
+      title: 'Sigo Ücretsiz Mi? — Ücretsiz İndir, Mesaj ve İsteğe Bağlı Sikke',
+      desc: 'Sigo ücretsiz mi? Evet: indirme, keşfet ve özel mesaj ücretsiz. Sanal hediyeler ve ekstralar için sikkeler isteğe bağlıdır; dakika başına arama ücreti varsa bağlanmadan önce gösterilir.',
+      h1: 'Sigo ücretsiz mi? Neler ücretsiz, neler isteğe bağlı?',
+      intro: 'Sigo’yu indirmek ücretsizdir; ödeme yapmadan profilleri gezebilir ve özel mesaj gönderebilirsin. İsteğe bağlı sikkeler, sanal hediyeler ve bazı ekstralar vardır; arama ücretleri açıkça gösterilir.',
+      sections: [
+        { h: 'Neler ücretsiz', p: 'Sigo’yu indirmek, profil oluşturmak, yakındaki yetişkin profillerine bakmak, özel mesaj göndermek ve yazılı mesajlarda sohbet içi çeviri kullanmak iOS, Android ve web uygulamasında ücretsizdir.' },
+        { h: 'Sikkeler ne için', p: 'Sikkeler isteğe bağlıdır ve sanal hediyeler ile seçili ekstralar için kullanılır. Sikkeler banka bakiyesi değildir, ajans ödemeleri ayrıdır; sikkeleri başka kullanıcılardan asla satın alma.' },
+        { h: 'Arama ve VIP açıkça gösterilir', p: 'Bir aramanın dakika başına ücreti varsa bağlanmadan önce gösterilir. İsteğe bağlı VIP aboneliği mevcut olan ek özellikleri açar; mağaza satın alma ve iade kuralları geçerlidir.' },
+      ],
+      faqs: [
+        { q: 'Sigo’yu ödeme yapmadan kullanabilir miyim?', a: 'Evet. Sikke veya VIP aboneliği satın almadan Sigo’yu indirebilir, profilleri gezebilir ve ücretsiz özel mesaj gönderebilirsin.' },
+        { q: 'Görüntülü arama başlatmak için sikke şart mı?', a: 'Sikkeler sanal hediye ve ekstralar için isteğe bağlıdır. Dakika başına arama ücreti varsa bağlanmadan önce gösterilir; arama başlamadan karar verirsin.' },
+        { q: 'Sigo ödeme için banka veya cüzdan mı?', a: 'Hayır. Sikkeler uygulama içi ürünler için sanal kredidir, banka bakiyesi değildir. Ajans komisyonu ve ödemeleri ayrı sunucu hesaplı kurallarla işler.' },
+      ],
+    },
+    autoTranslate: {
+      slug: 'otomatik-ceviri-sohbet',
+      title: 'Otomatik Çeviri Sohbet — Sigo Sohbet İçi Çeviri',
+      desc: 'Sigo’da otomatik çeviri sohbet: yazılı mesajlar konuşma içinde çevrilebilir ve orijinal metin görünür kalır. Konuşma sesi otomatik çevrilmez. 18+ özel sohbet.',
+      h1: 'Otomatik çeviri sohbet: kendi dilinde yaz, orijinal görünür kalsın.',
+      intro: 'Sigo, yetişkinlerin farklı dillerde yazılı mesajlarla anlaşmasına sohbet içi çeviriyle yardım eder. Orijinal mesaj görünür kalır; aramalardaki konuşma sesi otomatik çevrilmez.',
+      sections: [
+        { h: 'Sohbet içi çeviri nasıl çalışır', p: 'Başka bir dilde yazan birine mesaj attığında yazılı metin sohbetin içinde çevrilebilir. Orijinal metin görünür kalır; böylece anlamı kontrol edebilir ve gerekirse açıklama isteyebilirsin.' },
+        { h: 'Neler çevrilmez', p: 'Sesli veya görüntülü aramadaki konuşma sesi otomatik çevrilmez ve sohbetteki fotoğraflar senin için çevrilmez. Önemli detayları aramadan önce yazılı mesajlarla netleştir.' },
+        { h: 'Dürüst dil pratiği', p: 'Çeviri bir yardımcıdır, akıcılık garantisi değildir. Kısa cümleler kur, anlaşılmayan yerde sor ve iki tarafın da sohbeti duraklatabileceğine veya bitirebileceğine saygı göster.' },
+      ],
+      faqs: [
+        { q: 'Sigo görüntülü arama sesini otomatik çeviriyor mu?', a: 'Hayır. Sohbet içi çeviri yazılı mesajlarda çalışır; sesli ve görüntülü aramalardaki konuşma sesi otomatik çevrilmez.' },
+        { q: 'Orijinal mesajı yine görebilir miyim?', a: 'Evet. Çevrilmiş metin sohbet içinde görünürken orijinal mesaj karşılaştırma için görünür kalır.' },
+        { q: 'Sigo’da otomatik çeviri ücretsiz mi?', a: 'Mesaj göndermek ve sohbet içi çeviri kullanmak ücretsizdir; sanal hediye ve ekstralar için sikkeler isteğe bağlıdır.' },
+      ],
+    },
+    speakTranslate: {
+      slug: 'konus-ceviri-sohbet',
+      title: 'Konuş Çevir Sohbet — Sesli Mesaj, Yazı ve Çeviri',
+      desc: 'Sigo’da konuş ve çevir: sesli mesaj veya aramayla konuş, yazılı mesajı kendi dilinde yazıp sohbet içinde çevir. Konuşma sesi otomatik çevrilmez. 18+ güvenli sohbet.',
+      h1: 'Konuş çevir sohbet: ton için ses, çeviri için yazı.',
+      intro: 'Sigo sesli mesajları ve sesli ya da görüntülü aramaları yazılı mesaj çevirisiyle birleştirir. Doğal konuşabilir, sonra önemli detayları yazarak çevirtebilirsin.',
+      sections: [
+        { h: 'Sesle konuş, yazarak çevir', p: 'Ton ve hız için sesli mesaj gönder ya da sesli aramaya geç. Çeviri için mesajı kendi dilinde yaz; böylece sohbet içinde çevrilebilir.' },
+        { h: 'Konuşma sesi otomatik çevrilmez', p: 'Sesli mesajlar ve arama sesi otomatik olarak çevrilmiş konuşmaya dönüşmez. Önemli noktaları yazılı mesajla özetle ki iki kişi de çeviriyi okuyabilsin.' },
+        { h: 'Aramadan önce rıza', p: 'Sesli ve görüntülü aramalar yalnızca mevcut sohbetten ve iki yetişkin de onaylayınca başlar. Arama aceleci geliyorsa yazışmaya devam et veya açıklama yapmadan görmezden gel.' },
+      ],
+      faqs: [
+        { q: 'Sigo canlı sesli çeviri yapıyor mu?', a: 'Hayır. Sohbet içi çeviri yazılı mesajlara uygulanır; arama ve sesli mesajlardaki konuşma sesi otomatik çevrilmez.' },
+        { q: 'Sesli sohbette çeviriyi nasıl kullanırım?', a: 'Ton için konuş veya sesli mesaj gönder; ardından önemli noktayı kendi dilinde yazılı mesaj olarak yaz ki sohbet çevirebilsin.' },
+        { q: 'Aramalar isteğe bağlı mı?', a: 'Evet. Sesli ve görüntülü aramalar isteğe bağlıdır ve yalnızca iki yetişkin de onaylayınca başlar.' },
+      ],
+    },
+    newAppWaiting: {
+      slug: 'yeni-uygulama-ilk-kullanicilar',
+      title: 'Yeni Uygulama İlk Kullanıcılarını Bekliyor — Sigo’ya Erken Katıl',
+      desc: 'Sigo her şehirde ilk kullanıcılarını bekleyen yeni bir 18+ sohbet uygulaması. Erken katıl, profilini tamamla, arkadaşını davet et ve özel, rızaya saygılı topluluğu birlikte büyüt.',
+      h1: 'Yeni uygulama ilk kullanıcılarını bekliyor: Sigo’ya erken katıl.',
+      intro: 'Sigo şehir şehir büyüyen yeni bir 18+ tanışma uygulamasıdır. Uydurma kullanıcı sayıları yayınlamıyoruz; seni erken katılmaya, profilini tamamlamaya ve özel sohbete başlamaya davet ediyoruz.',
+      sections: [
+        { h: 'Erken olmak daha yakın sohbet demek', p: 'Yeni bir uygulamada keşfet daha az kalabalıktır ve profilin yakında daha kolay bulunur. Yetişkin profillerine bak, dostça bir mesaj gönder ve kimin yanıt verdiğini kendi hızında gör.' },
+        { h: 'İlk üyeler neler yapabilir', p: 'Profilini net bir fotoğraf ve ilgi alanlarıyla tamamla, yakındaki keşfi istiyorsan konum iznini açık tut ve isteğe bağlı aramaya geçmeden önce yazılı çeviriyi dene.' },
+        { h: 'Arkadaşını dürüstçe davet et', p: 'Yetişkin arkadaşını davet edersen referans kodunu paylaş ve referans, uygunluk ve ödüllerin inceleme kurallarına bağlı olduğunu açıkla. Asla garantili kazanç vaat etme.' },
+      ],
+      faqs: [
+        { q: 'Sigo’nun milyonlarca kullanıcısı var mı?', a: 'Uydurma kullanıcı sayıları yayınlamıyoruz. Sigo şehir şehir büyüyen yeni bir uygulamadır; yakındaki sonuçlar çevrende aktif olan kişilere bağlıdır.' },
+        { q: 'Sigo’ya neden erken katılmalıyım?', a: 'Erken katılmak profilini kurmana, özel mesaj ve çeviriyi denemene ve çevrendeki rızaya saygılı 18+ topluluğu birlikte şekillendirmene yardım eder.' },
+        { q: 'Arkadaşımı davet edebilir miyim?', a: 'Evet. Yetişkin arkadaşların referans kodunu kullanabilir; uygunluk, ödüller ve ödeme incelemesi yayınlanan kurallara göre işler.' },
+      ],
+    },
+    firstMessageIdeas: {
+      slug: 'ilk-mesaj-ornekleri',
+      title: 'İlk Mesaj Örnekleri — Sigo Sohbeti İçin Sıcak Açılışlar',
+      desc: 'Sigo için ilk mesaj örnekleri: yakındaki profile dayalı kısa ve saygılı açılışlar, açık uçlu soru nasıl sorulur ve nelerden kaçınılır? 18+ özel sohbet, çeviri dahil.',
+      h1: 'Sakin bir 18+ sohbet başlatan ilk mesaj örnekleri.',
+      intro: 'İyi bir ilk mesaj profili okuduğunu gösterir ve baskıyı düşük tutar. Sigo’da herkese açık akış ve takipçi yarışı yoktur; profile özel basit bir merhaba iyi çalışır.',
+      sections: [
+        { h: 'Deneyebileceğin açılışlar', p: '“Merhaba, sahil fotoğrafın dikkatimi çekti — yakınlarda en sevdiğin yer neresi?” ya da “Selam! Dil pratiği sevdiğini gördüm; hangi dilleri çalışıyorsun?” gibi kısa ve sıcak yaz.' },
+        { h: 'Sor, talep etme', p: 'Kolay tek bir soru sor ve yanıt gelmese de bunu kabul et. Açık saçık isteklerle, para sorusuyla veya arama baskısıyla başlama; rıza ve rahatlık önce gelir.' },
+        { h: 'Merhabadan aramaya', p: 'Sohbet akıyorsa sesli ya da görüntülü aramayı yalnızca iki kişi de onaylayınca ve sohbetin içinden öner. Dil konusunda rahat değilsen kendi dilinde yaz ve yazılı mesajlarda sohbet içi çeviriyi kullan.' },
+      ],
+      faqs: [
+        { q: 'İlk mesajda ne yazmalıyım?', a: 'Profilden belirli bir detaya değin, kısa tut, nazik ol ve kolay tek bir soru sor. Açık saçık içerik, baskı veya para istemekten kaçın.' },
+        { q: 'Karşı taraf yanıt vermezse ne yapmalıyım?', a: 'Bu normaldir. Tekrar tekrar mesaj gönderme; kendi hızında başka bir profile geçebilirsin.' },
+        { q: 'Kendi dilimde yazabilir miyim?', a: 'Evet. Kendi dilinde yaz; yazılı mesajlar sohbet içinde çevrilebilir ve orijinal metin görünür kalır.' },
+      ],
+    },
+  },
+};

@@ -1,6 +1,8 @@
 import type { PublicProfile } from '@/features/profile/types';
 
 export interface DiscoverUser extends PublicProfile {
+  /** Kullanıcının keşfet kartı için seçtiği gönderi fotoğrafı; yoksa null. */
+  coverUrl: string | null;
   isOnline: boolean;
   lastSeenAt: string | null;
   /** KullanÄ±cÄ± ÅŸu anda baÅŸkasÄ±yla kabul edilmiÅŸ bir gÃ¶rÃ¼ÅŸmede. */
@@ -28,3 +30,15 @@ export interface ProfilePresence {
   isOnline: boolean;
   lastSeenAt: string | null;
 }
+
+/** KeÅŸfet sÄ±ralamasÄ±nda son satÄ±rÄ±n konumu; sonraki sayfa buradan devam eder. */
+export interface DiscoverCursor {
+  snapshotAt: string;
+  hasAvatar: boolean;
+  isOnline: boolean;
+  sortScore: number;
+  createdAt: string;
+  id: string;
+}
+
+export type DiscoverPaginationMode = 'cursor' | 'offset';

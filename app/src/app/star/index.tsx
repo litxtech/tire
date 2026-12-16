@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -233,6 +234,14 @@ function StandingRow({
 }
 
 export default function StarScreen() {
+  return (
+    <FeatureGuard feature="star.screen">
+      <StarScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function StarScreenInner() {
   const { t, locale, formatNumber } = useI18n();
   const router = useRouter();
   const { user } = useAuth();

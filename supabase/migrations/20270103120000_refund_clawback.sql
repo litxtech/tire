@@ -64,7 +64,7 @@ begin
       'withdrawal_processing', 'withdrawal_completed', 'withdrawal_failed',
       'withdrawal_rejected', 'withdrawal_cancelled',
       'kyc_pending', 'kyc_verified', 'kyc_rejected', 'kyc_resubmission',
-      'refund_clawback', 'coin_payment_refunded'
+      'refund_clawback', 'coin_payment_refunded', 'coin_purchase'
     ));
 exception
   when duplicate_object then null;

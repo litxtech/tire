@@ -885,13 +885,20 @@ function appleStatus(status: number | null, transaction: AppleTransactionPayload
   return expires > Date.now() ? "active" : "expired";
 }
 
-/** İstemciden gelen JWS/işlem kimliğini Apple Sunucu API'siyle doğrular. */
+/**
+ * İstemciden gelen JWS/işlem kimliğini doğrular. App Store Server API
+ * anahtarları tanımlıysa işlem Apple API'sinden tazelenir; tanımlı değilse
+ * StoreKit 2 işlem JWS'i coin doğrulamasındaki gibi yerel olarak Apple kök
+ * sertifikasına kadar doğrulanır (webhook ile aynı güven zinciri).
+ */
 export async function handleAppleVipVerify(
   req: Request,
   env: VipEnv,
   userId: string
 ): Promise<Response> {
-  if (!appleConfigured(env)) return json({ error: "payment_not_configured" }, 503);
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) {
+    return json({ error: "payment_not_configured" }, 503);
+  }
 
   const body = (await req.json().catch(() => null)) as
     | {
@@ -921,12 +928,28 @@ export async function handleAppleVipVerify(
   }
 
   const preferSandbox = body?.environment === "Sandbox";
-  const verified = await appleTransaction(env, transactionId, preferSandbox);
-  if (verified.status === 503) return json({ error: "payment_not_configured" }, 503);
-  if (verified.status === 404) return json({ error: "purchase_not_found" }, 404);
-  if (!verified.payload) return json({ error: "apple_api_error" }, 502);
+  const useAppleApi = appleConfigured(env);
+  let transaction: AppleTransactionPayload | null = null;
+  let sandbox = preferSandbox;
+  let state: { status: number | null; renewal: AppleRenewalPayload | null } = {
+    status: null,
+    renewal: null,
+  };
 
-  const transaction = verified.payload;
+  if (useAppleApi) {
+    const verified = await appleTransaction(env, transactionId, preferSandbox);
+    if (verified.status === 503) return json({ error: "payment_not_configured" }, 503);
+    if (verified.status === 404) return json({ error: "purchase_not_found" }, 404);
+    if (!verified.payload) return json({ error: "apple_api_error" }, 502);
+    transaction = verified.payload;
+    sandbox = verified.sandbox;
+  } else {
+    const verified = await verifyAppleJws<AppleTransactionPayload>(purchaseToken);
+    if (!verified) return json({ error: "invalid_signature" }, 401);
+    transaction = verified;
+    sandbox = (verified.environment ?? (preferSandbox ? "Sandbox" : "Production")) === "Sandbox";
+  }
+
   const bundleId = (env.APPLE_BUNDLE_ID ?? "com.sigo.litxtech").trim();
   if (transaction.bundleId && transaction.bundleId !== bundleId) {
     return json({ error: "bundle_mismatch" }, 409);
@@ -951,7 +974,9 @@ export async function handleAppleVipVerify(
     typeof transaction.originalTransactionId === "string"
       ? transaction.originalTransactionId
       : transactionId;
-  const state = await appleSubscriptionState(env, originalTransactionId, verified.sandbox);
+  if (useAppleApi) {
+    state = await appleSubscriptionState(env, originalTransactionId, sandbox);
+  }
   const status = appleStatus(state.status, transaction);
   const autoRenew =
     typeof state.renewal?.autoRenewStatus === "number"
@@ -961,10 +986,7 @@ export async function handleAppleVipVerify(
   const productCode = await findVipProductCode(env, "apple", productId);
   if (!productCode) return json({ error: "product_unmapped" }, 409);
 
-  const environment: "production" | "sandbox" =
-    (transaction.environment ?? (verified.sandbox ? "Sandbox" : "Production")) === "Sandbox"
-      ? "sandbox"
-      : "production";
+  const environment: "production" | "sandbox" = sandbox ? "sandbox" : "production";
 
   try {
     const result = await applySubscription(env, {
@@ -981,7 +1003,7 @@ export async function handleAppleVipVerify(
       autoRenew,
       environment,
       raw: {
-        source: "verify",
+        source: useAppleApi ? "verify" : "verify_jws",
         product_id: productId,
         transaction_id: transaction.transactionId ?? transactionId,
         original_transaction_id: originalTransactionId,
@@ -1212,8 +1234,10 @@ function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
 export async function verifyAppleJws<T>(token: string): Promise<T | null> {
   const decoded = decodeJws<T>(token);
   if (!decoded) return null;
+  if (decoded.header.alg !== "ES256") return null;
   const chain = decoded.header.x5c;
-  if (!Array.isArray(chain) || chain.length < 2) return null;
+  // Apple JWS zinciri tam olarak [leaf, intermediate, root] olmalıdır.
+  if (!Array.isArray(chain) || chain.length !== 3) return null;
 
   const certs: Uint8Array[] = [];
   for (const entry of chain) {
@@ -1227,13 +1251,11 @@ export async function verifyAppleJws<T>(token: string): Promise<T | null> {
 
   const root = await appleRootCert();
   if (!root) return null;
-  if (certs.length >= 3 && !bytesEqual(certs[2], root)) return null;
-  const rootForChain = certs.length >= 3 ? certs[2] : root;
+  if (!bytesEqual(certs[2], root)) return null;
 
-  // Kök -> ara sertifika imzası P-384 olabilir; Workers bu eğriyi
-  // desteklemiyorsa kökün birebir Apple kökü olması yeterli kabul edilir.
-  const rootVerified = await verifyCertSignature(certs[1], rootForChain);
-  if (!rootVerified && !bytesEqual(rootForChain, root)) return null;
+  // Kök -> ara sertifika ve ara sertifika -> yaprak sertifika zinciri
+  // doğrulanmadan JWS imzasına güvenilmez (fail-closed).
+  if (!(await verifyCertSignature(certs[1], certs[2]))) return null;
   if (!(await verifyCertSignature(certs[0], certs[1]))) return null;
 
   const leaf = certificateParts(certs[0]);
@@ -1361,7 +1383,7 @@ export async function handleAppleVipWebhook(
       originalTransactionId,
       status,
       expiresAt:
-        status === "expired" || status === "refunded" || status === "revoked"
+        status === "refunded" || status === "revoked"
           ? new Date().toISOString()
           : isoFromMs(renewal?.gracePeriodExpiresDate) ?? isoFromMs(transaction.expiresDate),
       startedAt: isoFromMs(transaction.originalPurchaseDate ?? transaction.purchaseDate),

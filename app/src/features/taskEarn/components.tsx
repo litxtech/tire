@@ -54,6 +54,7 @@ const REWARD_STATUS_KEY: Record<string, TranslationKey> = {
 export const EARN_FILTERS: { value: EarnFilter; key: TranslationKey }[] = [
   { value: 'all', key: 'tasks.earn.filter.all' },
   { value: 'today', key: 'tasks.earn.filter.today' },
+  { value: 'onboarding', key: 'tasks.earn.category.onboarding' },
   { value: 'instagram', key: 'tasks.earn.filter.instagram' },
   { value: 'referral', key: 'tasks.earn.filter.referral' },
   { value: 'feedback', key: 'tasks.earn.filter.feedback' },

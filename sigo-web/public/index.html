@@ -21,7 +21,7 @@
   <meta name="twitter:title" content="Sigo — Meet people nearby, on your terms">
   <meta name="twitter:description" content="18+ social discovery, private messaging and video calls. Privacy-first nearby discovery and real conversations.">
   <meta name="twitter:image" content="https://sigochat.com/assets/og-sigo.jpg">
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/styles.min.css?v=20261216a">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -29,7 +29,7 @@
   <header class="site-header" id="top">
     <div class="wrap">
       <nav class="nav" aria-label="Main navigation">
-        <a class="brand" href="/en/" aria-label="Sigo home">
+        <a class="brand" href="/en/" aria-label="Sigo 18+ home">
           <img class="brand-logo" src="/assets/logo-mark.svg" alt="" width="38" height="38">
           Sigo
           <span class="badge-18">18+</span>
@@ -69,6 +69,7 @@
                 <span><small>Download on the</small><strong>App Store</strong></span>
               </a>
             </div>
+            <p class="static-store-status">App Store: available to download now. Google Play: launching in a few days — the link will go live here.</p>
           </div>
           <p class="hero-note">
             <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Free to download</span>
@@ -80,10 +81,10 @@
 
         <div class="phones" aria-hidden="true">
           <div class="phone phone--back">
-            <img src="/assets/phone-chat.webp" alt="" width="716" height="1200" loading="eager">
+            <img src="/assets/phone-chat.webp" srcset="/assets/phone-chat-300.webp 300w, /assets/phone-chat-400.webp 400w, /assets/phone-chat-640.webp 640w, /assets/phone-chat.webp 716w" sizes="(max-width: 780px) 175px, (max-width: 1020px) 200px, 238px" alt="" width="716" height="1200" loading="eager">
           </div>
           <div class="phone phone--main">
-            <img src="/assets/phone-discover.webp" alt="" width="716" height="1200" loading="eager">
+            <img src="/assets/phone-discover.webp" srcset="/assets/phone-discover-300.webp 300w, /assets/phone-discover-400.webp 400w, /assets/phone-discover-640.webp 640w, /assets/phone-discover.webp 716w" sizes="(max-width: 780px) 210px, (max-width: 1020px) 240px, 300px" alt="" width="716" height="1200" loading="eager">
           </div>
           <div class="phone--float">
             <span class="ico">
@@ -135,7 +136,7 @@
           <article class="card reveal">
             <div class="ico"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v9h14v-9M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></div>
             <h3>Virtual gifts &amp; coins</h3>
-            <p>Send a small gift to make someone's day. Coins are optional and bought inside the app — no subscription required.</p>
+            <p>Send a small gift to make someone's day. Coins are optional and bought inside the app, and a VIP subscription is optional too.</p>
           </article>
           <article class="card reveal">
             <div class="ico"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg></div>
@@ -177,7 +178,7 @@
         <div class="section-head reveal">
           <p class="kicker">Coins</p>
           <h2>Optional coins, clear prices.</h2>
-          <p>Coins are used for virtual gifts and in-app extras. There is no subscription — buy a pack only when you want one.</p>
+          <p>Coins are used for virtual gifts and in-app extras. A VIP subscription is optional — buy a pack only when you want one.</p>
         </div>
         <div class="coin-grid">
           <article class="coin-card reveal">
@@ -185,21 +186,21 @@
             <p class="coin-price">$2.00 <small>USD</small></p>
             <p class="coin-amount"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.2c0-1.2 1.1-2.2 2.5-2.2s2.5 1 2.5 2.2c0 2.8-5 1.8-5 4.6 0 1.2 1.1 2.2 2.5 2.2s2.5-1 2.5-2.2"/></svg>200 coins</p>
             <p class="coin-bonus"></p>
-            <a class="btn btn--ghost" href="#download">Get in the app</a>
+            <button class="btn btn--ghost" type="button" data-open-app-download>Buy coins</button>
           </article>
           <article class="coin-card reveal">
             <p class="coin-name">Starter</p>
             <p class="coin-price">$4.99 <small>USD</small></p>
             <p class="coin-amount"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.2c0-1.2 1.1-2.2 2.5-2.2s2.5 1 2.5 2.2c0 2.8-5 1.8-5 4.6 0 1.2 1.1 2.2 2.5 2.2s2.5-1 2.5-2.2"/></svg>500 coins</p>
             <p class="coin-bonus"></p>
-            <a class="btn btn--ghost" href="#download">Get in the app</a>
+            <button class="btn btn--ghost" type="button" data-open-app-download>Buy coins</button>
           </article>
           <article class="coin-card reveal">
             <p class="coin-name">Standard</p>
             <p class="coin-price">$9.99 <small>USD</small></p>
             <p class="coin-amount"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.2c0-1.2 1.1-2.2 2.5-2.2s2.5 1 2.5 2.2c0 2.8-5 1.8-5 4.6 0 1.2 1.1 2.2 2.5 2.2s2.5-1 2.5-2.2"/></svg>1,300 coins</p>
             <p class="coin-bonus">Includes 100 bonus coins</p>
-            <a class="btn btn--ghost" href="#download">Get in the app</a>
+            <button class="btn btn--ghost" type="button" data-open-app-download>Buy coins</button>
           </article>
           <article class="coin-card is-popular reveal">
             <span class="popular-tag">Most popular</span>
@@ -207,26 +208,26 @@
             <p class="coin-price">$19.99 <small>USD</small></p>
             <p class="coin-amount"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.2c0-1.2 1.1-2.2 2.5-2.2s2.5 1 2.5 2.2c0 2.8-5 1.8-5 4.6 0 1.2 1.1 2.2 2.5 2.2s2.5-1 2.5-2.2"/></svg>2,800 coins</p>
             <p class="coin-bonus">Includes 300 bonus coins</p>
-            <a class="btn btn--primary" href="#download">Get in the app</a>
+            <button class="btn btn--primary" type="button" data-open-app-download>Buy coins</button>
           </article>
           <article class="coin-card reveal">
             <p class="coin-name">Premium</p>
             <p class="coin-price">$39.99 <small>USD</small></p>
             <p class="coin-amount"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.2c0-1.2 1.1-2.2 2.5-2.2s2.5 1 2.5 2.2c0 2.8-5 1.8-5 4.6 0 1.2 1.1 2.2 2.5 2.2s2.5-1 2.5-2.2"/></svg>6,300 coins</p>
             <p class="coin-bonus">Includes 800 bonus coins</p>
-            <a class="btn btn--ghost" href="#download">Get in the app</a>
+            <button class="btn btn--ghost" type="button" data-open-app-download>Buy coins</button>
           </article>
           <article class="coin-card reveal">
             <p class="coin-name">VIP</p>
             <p class="coin-price">$79.99 <small>USD</small></p>
             <p class="coin-amount"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.2c0-1.2 1.1-2.2 2.5-2.2s2.5 1 2.5 2.2c0 2.8-5 1.8-5 4.6 0 1.2 1.1 2.2 2.5 2.2s2.5-1 2.5-2.2"/></svg>14,000 coins</p>
             <p class="coin-bonus">Includes 2,000 bonus coins</p>
-            <a class="btn btn--ghost" href="#download">Get in the app</a>
+            <button class="btn btn--ghost" type="button" data-open-app-download>Buy coins</button>
           </article>
         </div>
         <p class="coin-note">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-          <span>Coin packages are sold inside the Sigo app through Google Play or the App Store. When card checkout is available on the web, the checkout page will show the final price and taxes before you confirm. Prices are in USD; local prices and taxes may vary by store and country. Coins have no cash value, never expire and are for in-app use only. There is no subscription. See our <a href="/refunds">refund policy</a>.</span>
+          <span>Coin sales are only available through the Sigo mobile app. Download Sigo on your iPhone or Android device, buy coin packs inside the app through the App Store or Google Play, and your balance syncs with your account. Prices are in USD; local prices and taxes may vary by store and country. Coins have no cash value, never expire and are for in-app use only. A VIP subscription is optional and managed by your app store account. See our <a href="/refunds">refund policy</a>.</span>
         </p>
       </div>
     </section>
@@ -280,7 +281,7 @@
         <div class="faq reveal">
           <details>
             <summary>Is Sigo free?<span class="plus" aria-hidden="true">+</span></summary>
-            <div class="answer">Yes. Downloading and using Sigo is free. Optional coin packages are available inside the app for virtual gifts and extras, and there is no subscription.</div>
+            <div class="answer">Yes. Downloading and using Sigo is free. Optional coin packages are available inside the app for virtual gifts and extras, and an optional VIP subscription unlocks extra features.</div>
           </details>
           <details>
             <summary>Who can use Sigo?<span class="plus" aria-hidden="true">+</span></summary>
@@ -300,7 +301,7 @@
           </details>
           <details>
             <summary>Which languages are supported?<span class="plus" aria-hidden="true">+</span></summary>
-            <div class="answer">The Sigo interface is available in English, Turkish and Spanish. Inside a chat, messages can be translated so you can talk with people who speak another language.</div>
+            <div class="answer">The Sigo interface is available in 17 languages, including English, Turkish, Spanish, Arabic, Filipino, Portuguese, French, German, Russian, Hindi, Indonesian, Thai, Japanese, Korean, Chinese, Malay and Persian. Inside a chat, messages can be translated so you can talk with people who speak another language.</div>
           </details>
           <details>
             <summary>Are my conversations encrypted?<span class="plus" aria-hidden="true">+</span></summary>
@@ -312,7 +313,7 @@
           </details>
           <details>
             <summary>Is Sigo available on iOS and Android?<span class="plus" aria-hidden="true">+</span></summary>
-            <div class="answer">Sigo is built for both iOS and Android. Use the store buttons on this page to open the listing for your device. Availability can vary by country and store.</div>
+            <div class="answer">Sigo is available now on the App Store for iOS. The Google Play listing for Android launches in a few days; use the store buttons on this page and the link will go live when it is ready.</div>
           </details>
         </div>
       </div>
@@ -335,6 +336,7 @@
               <span><small>Download on the</small><strong>App Store</strong></span>
             </a>
           </div>
+          <p class="static-store-status">App Store: available to download now. Google Play: launching in a few days — the link will go live here.</p>
         </div>
       </div>
     </section>
@@ -344,15 +346,15 @@
     <div class="wrap">
       <div class="footer-grid">
         <div class="footer-brand">
-          <a class="brand" href="/en/" aria-label="Sigo home">
+          <a class="brand" href="/en/" aria-label="Sigo 18+ home">
             <img class="brand-logo" src="/assets/logo-mark.svg" alt="" width="38" height="38">
             Sigo
             <span class="badge-18">18+</span>
           </a>
-          <p>An 18+ social discovery app for real conversations. Built by LitxTech LLC.</p>
+          <p>An 18+ social discovery app for real conversations. Built by LITXTECH LTD.</p>
         </div>
         <div class="footer-col">
-          <h4>Product</h4>
+          <h3>Product</h3>
           <ul>
             <li><a href="#features">Features</a></li>
             <li><a href="#how">How it works</a></li>
@@ -361,7 +363,7 @@
           </ul>
         </div>
         <div class="footer-col">
-          <h4>Legal</h4>
+          <h3>Legal</h3>
           <ul>
             <li><a href="/legal">Legal &amp; policies</a></li>
             <li><a href="/legal/privacy">Privacy Policy</a></li>
@@ -374,21 +376,78 @@
           </ul>
         </div>
         <div class="footer-col">
-          <h4>Company</h4>
+          <h3>Company</h3>
           <ul>
             <li><a href="/contact">Contact &amp; support</a></li>
             <li><a href="mailto:support@litxtech.com">support@litxtech.com</a></li>
-            <li><a href="https://www.litxtech.com" target="_blank" rel="noopener">LitxTech LLC</a></li>
+            <li><a href="https://www.litxtech.com" target="_blank" rel="noopener">LITXTECH LTD</a></li>
           </ul>
+          <div class="footer-social footer-social--company">
+            <a href="https://www.linkedin.com/in/soner-toprak-ba4597449" target="_blank" rel="noopener" aria-label="LinkedIn">
+              <span class="footer-social-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.34V9h3.42v1.56h.05c.48-.91 1.64-1.86 3.38-1.86 3.61 0 4.28 2.38 4.28 5.47v6.28zM5.34 7.43a2.07 2.07 0 1 1 0-4.13 2.07 2.07 0 0 1 0 4.13zM7.12 20.45H3.55V9h3.57v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.72v20.56C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72V1.72C24 .77 23.2 0 22.22 0z"/></svg></span>
+              LinkedIn
+            </a>
+          </div>
         </div>
       </div>
+      <div class="footer-addresses">
+        <address class="footer-address">
+          <strong>LITXTECH LTD <span>United Kingdom</span></strong>
+          71-75 Shelton Street<br>
+          Covent Garden<br>
+          London WC2H 9JQ<br>
+          United Kingdom<br>
+          Company No. 16745093
+        </address>
+        <address class="footer-address">
+          <strong>LITXTECH <span>Türkiye</span></strong>
+          Pelitli Mahallesi, Pelitli Çiğdem 1 Nolu Sokak, No: 2B<br>
+          Ortahisar / Trabzon<br>
+          Türkiye
+        </address>
+        <address class="footer-address">
+          <strong>LITXTECH LLC <span>United States</span></strong>
+          15442 Ventura Blvd., Ste 201-1834<br>
+          Sherman Oaks, CA 91403<br>
+          United States<br>
+          Registered in Wyoming
+        </address>
+      </div>
       <div class="footer-bottom">
-        <p>© <span id="year">2026</span> LitxTech LLC. All rights reserved. Sigo is for adults 18 and over. Screenshots are illustrative; profiles shown are fictional. Apple, App Store, Google Play and their logos are trademarks of their respective owners.</p>
+        <p>© <span id="year">2026</span> LITXTECH LTD. All rights reserved. Sigo is for adults 18 and over. Screenshots are illustrative; profiles shown are fictional. Apple, App Store, Google Play and their logos are trademarks of their respective owners.</p>
         <div class="footer-18"><span class="badge-18">18+</span> Adults only</div>
       </div>
     </div>
   </footer>
 
-  <script src="/main.js" defer></script>
+
+  <div class="download-modal" id="app-download-modal" hidden>
+    <button class="download-modal__backdrop" type="button" aria-label="Close" data-close-app-download></button>
+    <div class="download-modal__panel" role="dialog" aria-modal="true" aria-labelledby="app-download-title">
+      <button class="download-modal__close" type="button" aria-label="Close" data-close-app-download>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+      <div class="download-modal__icon" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg>
+      </div>
+      <h2 id="app-download-title">Buy coins in the Sigo app</h2>
+      <p class="download-modal__lead"><strong>Coin sales are only available through the Sigo mobile app.</strong> To keep purchases protected by App Store and Google Play billing, coin packs cannot be bought on this website. Download Sigo on your phone, buy coins in the app, and your balance will sync automatically with your account.</p>
+      <div class="store-row download-modal__stores">
+        <a class="store-btn store-btn--solid" href="https://apps.apple.com/app/sigo-video-call/id6845802520" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16.6 12.9c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9-.7 0-1.8-.9-3-.8-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.3 3 2.3 1.2 0 1.6-.8 3.1-.8 1.4 0 1.8.8 3.1.8 1.3 0 2.1-1.1 2.9-2.2.9-1.3 1.3-2.6 1.3-2.7-.1 0-2.9-1.1-2.9-3.8ZM14.3 5.9c.6-.8 1.1-1.9 1-3-.9 0-2 .6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3Z"/></svg>
+          <span><small>Download on the</small><strong>App Store</strong></span>
+        </a>
+        <a class="store-btn" href="https://play.google.com/store/apps/details?id=com.sigo.litxtech" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M4.2 2.6 14 12l-9.8 9.4c-.5-.3-.8-.9-.8-1.6V4.2c0-.7.3-1.3.8-1.6Z" fill="#41cdf4"/><path d="M14 12 4.2 2.6c.3-.2.7-.3 1.1-.2l11 6.3L14 12Z" fill="#46e6a5"/><path d="M14 12l2.3 3.3-11 6.3c-.4.2-.8.1-1.1-.2L14 12Z" fill="#ff3d9a"/><path d="m16.3 8.7 3.5 2c1 .6 1 1.9 0 2.5l-3.5 2.1L14 12l2.3-3.3Z" fill="#ffd400"/></svg>
+          <span><small>Launching in a few days</small><strong>Google Play</strong></span>
+        </a>
+      </div>
+      <p class="download-modal__status">App Store: available to download now. Google Play: launching in a few days — the link will go live here.</p>
+      <p class="download-modal__fine">Coin packs are one-time purchases and do not renew. A separate VIP subscription is optional and managed by your app store. Refunds follow the <a href="/refunds">Refund Policy</a>.</p>
+      <button class="btn btn--ghost download-modal__dismiss" type="button" data-close-app-download>Close</button>
+    </div>
+  </div>
+
+  <script src="/main.js?v=20261216a" defer></script>
 </body>
 </html>

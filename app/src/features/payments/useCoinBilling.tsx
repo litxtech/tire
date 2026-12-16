@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { AppState, Platform } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
+import { trackAction } from '@/features/activity/tracker';
 import { fetchCoinWallet } from '@/features/coins/api';
 import type { CoinPackage } from '@/features/coins/packages';
 import { creditCoinWallet, publishCoinWallet } from '@/features/coins/walletStore';
@@ -205,6 +206,9 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
             });
           }
           publishCredit(credit);
+          if (!options.silent) {
+            trackAction('purchase_completed', { coins, packageCode: code ?? null });
+          }
           // Kesin değerler (satın alınan/bonus kırılımı) arkada uzlaştırılır.
           fetchCoinWallet()
             .then(publishCoinWallet)

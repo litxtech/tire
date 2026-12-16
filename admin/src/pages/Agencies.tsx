@@ -130,6 +130,7 @@ interface Plan {
   created_at?: string;
   approved_at?: string | null;
   agencies_using?: number;
+  is_default?: boolean;
 }
 
 interface AgencyDetail {
@@ -891,7 +892,7 @@ function AgencyModal({ id, onClose, onChanged }: { id: string; onClose: () => vo
               ['Ticari unvan', agency.legal_name || '—'],
               ['İletişim', [agency.contact_email, agency.contact_phone].filter(Boolean).join(' · ') || '—'],
               ['Web sitesi', agency.website_url || '—'],
-              ['Komisyon planı', agency.commission_plan?.name ?? '—'],
+              ['Komisyon planı', agency.commission_plan?.name ?? 'Atanmamış — varsayılan plan uygulanır'],
               ['Kuruluş', formatDateTime(agency.created_at)],
               ['Onay', formatDateTime(agency.approved_at)],
             ]}
@@ -1411,6 +1412,19 @@ function PlansTab() {
     }
   }
 
+  async function setDefaultPlan(plan: Plan) {
+    setBusyId(plan.id);
+    setActionError(null);
+    try {
+      await rpc('admin_set_default_commission_plan', { p_id: plan.id });
+      reload();
+    } catch (caught) {
+      setActionError(friendlyError(caught));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <Card
       title="Komisyon planları"
@@ -1462,7 +1476,7 @@ function PlansTab() {
               <tbody>
                 {data.rows.map((plan) => (
                   <tr key={plan.id}>
-                    <td><strong>{plan.name}</strong><div className="muted small">v{plan.version} · {plan.agencies_using ?? 0} ajans</div></td>
+                    <td><strong>{plan.name}</strong> {plan.is_default && <Badge tone="violet">Varsayılan</Badge>}<div className="muted small">v{plan.version} · {plan.agencies_using ?? 0} ajans</div></td>
                     <td>{PLAN_TYPE[plan.plan_type] ?? plan.plan_type}</td>
                     <td>{CALC_METHOD[plan.calculation_method] ?? plan.calculation_method}</td>
                     <td>
@@ -1505,6 +1519,13 @@ function PlansTab() {
                               Arşivle
                             </button>
                           )}
+                          {!plan.is_default &&
+                            ['approved', 'active'].includes(plan.status) &&
+                            (plan.plan_type === 'acquisition' || plan.plan_type === 'creator_revenue') && (
+                              <button className="btn small" disabled={busyId !== null} onClick={() => setDefaultPlan(plan)}>
+                                Varsayılan yap
+                              </button>
+                            )}
                         </div>
                       )}
                     </td>

@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import * as WebBrowser from 'expo-web-browser';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -49,6 +50,14 @@ function applicationBodyKey(status: string): TranslationKey {
 }
 
 export default function AgencyHubScreen() {
+  return (
+    <FeatureGuard feature="agency.screen">
+      <AgencyHubScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyHubScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const { me, loading, error, reload } = useAgencyMe();
@@ -57,6 +66,7 @@ export default function AgencyHubScreen() {
   const [noticeTone, setNoticeTone] = useState<'success' | 'error'>('success');
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState<string | null>(null);
+  const applyOn = useFeature('agency.apply');
 
   const showNotice = (message: string, tone: 'success' | 'error' = 'success') => {
     setNotice(message);
@@ -388,7 +398,7 @@ export default function AgencyHubScreen() {
           </Card>
         )}
 
-        {canApply ? (
+        {canApply && applyOn ? (
           <Button
             label={t('agency.hub.becomeAgency')}
             onPress={() => router.push('/agency/apply')}

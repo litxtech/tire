@@ -7,11 +7,17 @@ import {
 import { useCallback, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import { isLiveCallOnIOS, subscribeCaptureGate } from './captureGate';
+import {
+  registerCaptureContext,
+  unregisterCaptureContext,
+  type CaptureContextInput,
+  type CaptureProtectionState,
+} from './captureContext';
 
 const RETRY_DELAY_MS = 300;
 const MAX_ATTEMPTS = 4;
 
-export function useScreenProtection(key: string, enabled = true) {
+export function useScreenProtection(key: string, enabled = true, context?: CaptureContextInput) {
   const callLiveOnIOS = useSyncExternalStore(
     subscribeCaptureGate,
     isLiveCallOnIOS,
@@ -22,6 +28,11 @@ export function useScreenProtection(key: string, enabled = true) {
   // video yüzeylerini karartır; canlı görüşme boyunca kilit askıya alınır.
   // Kapı değişince efekt yeniden çalışır: kilit açılır/kapanır.
   const effective = enabled && !(callLiveOnIOS && Platform.OS === 'ios');
+  const protection: CaptureProtectionState = !enabled
+    ? 'unprotected'
+    : callLiveOnIOS && Platform.OS === 'ios'
+      ? 'suspended_ios_call'
+      : 'protected';
 
   useFocusEffect(
     useCallback(() => {
@@ -57,5 +68,26 @@ export function useScreenProtection(key: string, enabled = true) {
         void allowScreenCaptureAsync(key).catch(() => undefined);
       };
     }, [effective, key])
+  );
+
+  // Ekran görüntüsü denemesi kaydı için odaktaki ekranın bağlamını yayınlar.
+  // Koruma kilidi iOS'ta askıda olsa bile bağlam kaydedilir; böylece canlı
+  // görüşmede alınan ekran görüntüleri kime ait olduğuyla raporlanabilir.
+  const surface = context?.surface;
+  const entityType = context?.entityType ?? null;
+  const entityId = context?.entityId ?? null;
+  const targetUserId = context?.targetUserId ?? null;
+  const targetUsername = context?.targetUsername ?? null;
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!surface) return;
+      registerCaptureContext(
+        key,
+        { surface, entityType, entityId, targetUserId, targetUsername },
+        protection
+      );
+      return () => unregisterCaptureContext(key);
+    }, [entityId, entityType, key, protection, surface, targetUserId, targetUsername])
   );
 }

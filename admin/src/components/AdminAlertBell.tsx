@@ -1,0 +1,264 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { rpc } from '../lib/rpc';
+import { Icon } from './icons';
+
+interface RawNotification {
+  id: string;
+  kind: string;
+  created_at: string;
+  read_at: string | null;
+  actor_id: string | null;
+  actor_username: string | null;
+  actor_avatar_url: string | null;
+  data: Record<string, unknown> | null;
+}
+
+interface AdminAlertItem {
+  id: string;
+  event: string;
+  title: string;
+  body: string;
+  deepLink: string | null;
+  readAt: string | null;
+  createdAt: string;
+  avatarUrl: string | null;
+  username: string | null;
+}
+
+const EVENT_LABELS: Record<string, string> = {
+  coin_purchase_paid: 'Satın alma',
+};
+
+function dataString(data: Record<string, unknown> | null | undefined, key: string): string | null {
+  const value = data?.[key];
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+/** Admin deep link -> web admin SPA route. */
+function webPath(link: string | null): string | null {
+  if (!link) return null;
+  if (link.startsWith('/admin/finance-center')) {
+    const qs = link.split('?')[1] ?? '';
+    const params = new URLSearchParams(qs);
+    const paymentId = params.get('payment_id');
+    const section = params.get('section');
+    if (section === 'purchases' || paymentId) {
+      const next = new URLSearchParams();
+      if (paymentId) next.set('payment_id', paymentId);
+      const query = next.toString();
+      return `/purchases${query ? `?${query}` : ''}`;
+    }
+    return `/finance-center${qs ? `?${qs}` : ''}`;
+  }
+  if (link.startsWith('/admin/')) return `/${link.slice('/admin/'.length)}`;
+  if (link.startsWith('/')) return link;
+  return null;
+}
+
+function relativeTime(iso: string): string {
+  const date = new Date(iso);
+  const diff = Date.now() - date.getTime();
+  if (!Number.isFinite(diff)) return '';
+  const minutes = Math.floor(diff / 60000);
+  if (minutes < 1) return 'az önce';
+  if (minutes < 60) return `${minutes} dk önce`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} sa önce`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days} gün önce`;
+  return new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short', timeStyle: 'short' }).format(date);
+}
+
+export function AdminAlertBell() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [open, setOpen] = useState(false);
+  const [alerts, setAlerts] = useState<AdminAlertItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
+  const load = useCallback(() => {
+    setLoading(true);
+    rpc<{ items?: RawNotification[] }>('notifications_list', { p_limit: 40, p_before: null })
+      .then((res) => {
+        const items = (res.items ?? [])
+          .filter((item) => item.kind === 'system' && dataString(item.data, 'source') === 'admin_alert')
+          .slice(0, 20)
+          .map((item) => ({
+            id: item.id,
+            event: dataString(item.data, 'event') ?? 'update',
+            title: dataString(item.data, 'title') ?? 'Yönetim bildirimi',
+            body: dataString(item.data, 'body') ?? '',
+            deepLink: dataString(item.data, 'deep_link'),
+            readAt: item.read_at,
+            createdAt: item.created_at,
+            avatarUrl: item.actor_avatar_url ?? null,
+            username: item.actor_username ?? null,
+          }));
+        setAlerts(items);
+      })
+      .catch(() => undefined)
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    load();
+    const timer = window.setInterval(load, 60000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [load]);
+
+  useEffect(() => {
+    load();
+  }, [location.pathname, load]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onClick = (event: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onClick);
+    return () => document.removeEventListener('mousedown', onClick);
+  }, [open]);
+
+  const unread = alerts.filter((item) => !item.readAt).length;
+
+  const markRead = async (ids: string[]) => {
+    if (ids.length === 0) return;
+    const stamp = new Date().toISOString();
+    setAlerts((prev) => prev.map((item) => (ids.includes(item.id) ? { ...item, readAt: item.readAt ?? stamp } : item)));
+    try {
+      await rpc('notifications_mark_read', { p_ids: ids });
+    } catch {
+      load();
+    }
+  };
+
+  const openAlert = async (alert: AdminAlertItem) => {
+    setOpen(false);
+    if (!alert.readAt) {
+      setBusyId(alert.id);
+      await markRead([alert.id]);
+      setBusyId(null);
+    }
+    const path = webPath(alert.deepLink);
+    if (path) navigate(path);
+  };
+
+  return (
+    <div ref={rootRef} style={{ position: 'relative' }}>
+      <button
+        className="icon-btn"
+        aria-label={unread > 0 ? `${unread} okunmamış yönetim bildirimi` : 'Yönetim bildirimleri'}
+        title="Yönetim bildirimleri"
+        onClick={() => {
+          setOpen((v) => !v);
+          if (!open) load();
+        }}
+        style={{ position: 'relative' }}
+      >
+        <Icon name="bell" size={19} />
+        {unread > 0 && (
+          <span
+            style={{
+              position: 'absolute',
+              top: 2,
+              right: 2,
+              minWidth: 16,
+              height: 16,
+              padding: '0 4px',
+              borderRadius: 999,
+              background: '#e11d48',
+              color: '#fff',
+              fontSize: 10,
+              fontWeight: 700,
+              lineHeight: '16px',
+              textAlign: 'center',
+            }}
+          >
+            {unread > 99 ? '99+' : unread}
+          </span>
+        )}
+      </button>
+      {open && (
+        <div
+          style={{
+            position: 'absolute',
+            right: 0,
+            top: 'calc(100% + 8px)',
+            width: 360,
+            maxWidth: '86vw',
+            maxHeight: 460,
+            overflowY: 'auto',
+            background: 'var(--surface, #fff)',
+            border: '1px solid var(--border, #e5e7eb)',
+            borderRadius: 14,
+            boxShadow: '0 18px 40px rgba(15, 23, 42, 0.18)',
+            zIndex: 60,
+            padding: 10,
+          }}
+        >
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', padding: '4px 6px 8px' }}>
+            <strong style={{ fontSize: 13 }}>Yönetim bildirimleri</strong>
+            <button
+              className="btn tiny"
+              disabled={unread === 0}
+              onClick={() => void markRead(alerts.filter((item) => !item.readAt).map((item) => item.id))}
+            >
+              Tümünü okundu say
+            </button>
+          </div>
+          {loading && alerts.length === 0 && <div className="muted" style={{ padding: 12, fontSize: 12 }}>Yükleniyor…</div>}
+          {!loading && alerts.length === 0 && (
+            <div className="muted" style={{ padding: 12, fontSize: 12 }}>Henüz yönetim bildirimi yok.</div>
+          )}
+          {alerts.map((alert) => (
+            <button
+              key={alert.id}
+              onClick={() => void openAlert(alert)}
+              disabled={busyId === alert.id}
+              style={{
+                display: 'flex',
+                gap: 10,
+                width: '100%',
+                textAlign: 'left',
+                padding: '10px 8px',
+                borderRadius: 10,
+                border: 'none',
+                cursor: 'pointer',
+                background: alert.readAt ? 'transparent' : 'rgba(225, 29, 72, 0.07)',
+                alignItems: 'flex-start',
+              }}
+            >
+              {alert.avatarUrl ? (
+                <img src={alert.avatarUrl} alt="" className="avatar small" />
+              ) : (
+                <span className="avatar small placeholder">{(alert.username ?? '?').slice(0, 1).toUpperCase()}</span>
+              )}
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                  <strong style={{ fontSize: 12.5 }}>
+                    {EVENT_LABELS[alert.event] ? `${alert.title} · ${EVENT_LABELS[alert.event]}` : alert.title}
+                  </strong>
+                  <span className="muted" style={{ fontSize: 10.5, whiteSpace: 'nowrap' }}>{relativeTime(alert.createdAt)}</span>
+                </span>
+                <span className="muted" style={{ display: 'block', fontSize: 11.5, marginTop: 2, wordBreak: 'break-word' }}>
+                  {alert.body}
+                </span>
+              </span>
+              {!alert.readAt && <span style={{ width: 8, height: 8, borderRadius: 999, background: '#e11d48', marginTop: 5 }} />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

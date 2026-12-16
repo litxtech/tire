@@ -89,12 +89,12 @@ function readAppState(): string {
  * bildirim sesini işletim sistemi yönetir.
  */
 export function CallTones() {
-  const { call, phase } = useCall();
+  const { call, phase, waitingOffline } = useCall();
   const { prefs } = useCallPreferences();
   const appActive = useSyncExternalStore(subscribeAppState, readAppState) === 'active';
 
   const tone: ToneKind | null =
-    call?.status === 'ringing' && !prefs.dnd
+    call?.status === 'ringing' && !prefs.dnd && !waitingOffline
       ? phase === 'incoming' && prefs.ringtone
         ? 'ringtone'
         : phase === 'outgoing' && prefs.ringback

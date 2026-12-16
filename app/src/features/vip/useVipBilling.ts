@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { ApiError } from '@/services/errors';
 import { verifyAppleVipPurchase, verifyGoogleVipPurchase } from './api';
+import { getVipSnapshot, loadVipStatus, refreshVipStatus } from './statusStore';
 import type { VipProduct } from './types';
 
 /**
@@ -60,6 +61,83 @@ function isNotConfigured(error: unknown): boolean {
   return false;
 }
 
+let storeSyncInFlight: Promise<boolean> | null = null;
+const storeVerifyInFlight = new Set<string>();
+
+/**
+ * Uygulama açılışı ve ön plana dönüşte mağazadaki etkin VIP aboneliklerini
+ * sunucuya sessizce doğrular. Yenilenen dönem (renewal) ve cihaz değişimi
+ * mağaza webhook'u olmadan da süre bitimini uzatır; hatalar kullanıcıya
+ * gösterilmez ve bir sonraki ön plana gelişte yeniden denenir.
+ */
+export function syncVipPurchasesFromStore(): Promise<boolean> {
+  const isIOS = Platform.OS === 'ios';
+  const isAndroid = Platform.OS === 'android';
+  if (!iap || (!isIOS && !isAndroid)) return Promise.resolve(false);
+  if (storeSyncInFlight) return storeSyncInFlight;
+  const run = async (): Promise<boolean> => {
+    const snapshot = getVipSnapshot() ?? (await loadVipStatus());
+    const products = snapshot?.products ?? [];
+    const knownProductIds = new Set<string>();
+    for (const product of products) {
+      const storeId = isIOS ? product.appleProductId : product.googleProductId;
+      if (storeId) knownProductIds.add(storeId);
+    }
+    if (knownProductIds.size === 0) return false;
+    try {
+      if (typeof iap.initConnection === 'function') {
+        try {
+          await iap.initConnection();
+        } catch {
+          // Bağlantı zaten kurulu olabilir; sorgu yine denenir.
+        }
+      }
+      const purchases = ((await iap.getAvailablePurchases()) ?? []) as any[];
+      let applied = false;
+      for (const purchase of purchases) {
+        const token = typeof purchase?.purchaseToken === 'string' ? purchase.purchaseToken : '';
+        const productId = typeof purchase?.productId === 'string' ? purchase.productId : '';
+        if (!token || !knownProductIds.has(productId)) continue;
+        const key = `${purchase.transactionId ?? purchase.id ?? token}`;
+        if (storeVerifyInFlight.has(key)) continue;
+        storeVerifyInFlight.add(key);
+        try {
+          if (isIOS) {
+            await verifyAppleVipPurchase({
+              productId,
+              purchaseToken: token,
+              transactionId: purchase.transactionId ?? purchase.id ?? null,
+              originalTransactionId: purchase.originalTransactionIdentifierIOS ?? null,
+              environment: purchase.environmentIOS ?? null,
+              appAccountToken: purchase.appAccountToken ?? null,
+            });
+          } else {
+            await verifyGoogleVipPurchase({ productId, purchaseToken: token });
+          }
+          applied = true;
+          try {
+            await iap.finishTransaction({ purchase, isConsumable: false });
+          } catch {
+            // Doğrulama tamamlandı; kapanış hatası sonraki açılışta telafi edilir.
+          }
+        } catch {
+          // Tek kalemin hatası diğerlerini durdurmaz.
+        } finally {
+          storeVerifyInFlight.delete(key);
+        }
+      }
+      if (applied) await refreshVipStatus().catch(() => null);
+      return applied;
+    } catch {
+      return false;
+    }
+  };
+  storeSyncInFlight = run().finally(() => {
+    storeSyncInFlight = null;
+  });
+  return storeSyncInFlight;
+}
+
 export function useVipBilling({ products, onVerified }: UseVipBillingOptions) {
   const isIOS = Platform.OS === 'ios';
   const isAndroid = Platform.OS === 'android';
@@ -109,6 +187,7 @@ export function useVipBilling({ products, onVerified }: UseVipBillingOptions) {
 
       setVerifyingCode(code);
       setBuyingCode(null);
+      let verified = false;
       try {
         if (isIOS) {
           await verifyAppleVipPurchase({
@@ -122,16 +201,24 @@ export function useVipBilling({ products, onVerified }: UseVipBillingOptions) {
         } else {
           await verifyGoogleVipPurchase({ productId, purchaseToken: token });
         }
-        // Yalnızca sunucu 2xx döndükten sonra işlem tamamlanır.
-        await iap.finishTransaction({ purchase, isConsumable: false });
-        setError(null);
-        onVerifiedRef.current?.();
+        verified = true;
       } catch (err) {
         // Doğrulanamayan işlem kapatılmaz; mağaza otomatik iade eder.
         setError(isNotConfigured(err) ? 'notConfigured' : 'verify');
       } finally {
         verifyingRef.current.delete(key);
         setVerifyingCode(null);
+      }
+      if (!verified) return;
+      // Sunucu VIP'i açtı; ekran durumu mağaza kapanışını beklemeden tazelenir.
+      setError(null);
+      onVerifiedRef.current?.();
+      try {
+        // Yalnızca sunucu 2xx döndükten sonra işlem tamamlanır. Kapanış
+        // başarısız olsa da mağaza işlemi sonraki açılışta yeniden iletir.
+        await iap.finishTransaction({ purchase, isConsumable: false });
+      } catch {
+        // Doğrulama tamamlandı; kapanış hatası kullanıcıya hata olarak gösterilmez.
       }
     },
     [isIOS, productIdToCode]
@@ -248,7 +335,11 @@ export function useVipBilling({ products, onVerified }: UseVipBillingOptions) {
           } else {
             await verifyGoogleVipPurchase({ productId, purchaseToken: token });
           }
-          await iap.finishTransaction({ purchase, isConsumable: false });
+          try {
+            await iap.finishTransaction({ purchase, isConsumable: false });
+          } catch {
+            // Doğrulama tamamlandı; kapanış hatası geri yüklemeyi düşürmez.
+          }
           restored += 1;
         } catch {
           // Tek bir kalemin başarısızlığı diğerlerini durdurmaz.

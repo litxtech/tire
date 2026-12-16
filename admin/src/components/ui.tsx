@@ -376,8 +376,11 @@ export function ReasonModal({
   confirmLabel = 'Onayla',
   danger = false,
   reasonRequired = true,
+  minReasonLength = 3,
   busy = false,
   error = null,
+  reasonLabel = 'Gerekçe',
+  reasonPlaceholder = 'İşlemin nedenini yazın…',
   onCancel,
   onConfirm,
   children,
@@ -388,8 +391,11 @@ export function ReasonModal({
   confirmLabel?: string;
   danger?: boolean;
   reasonRequired?: boolean;
+  minReasonLength?: number;
   busy?: boolean;
   error?: string | null;
+  reasonLabel?: string;
+  reasonPlaceholder?: string;
   onCancel: () => void;
   onConfirm: (reason: string) => void;
   children?: ReactNode;
@@ -400,7 +406,8 @@ export function ReasonModal({
     if (open) setReason('');
   }, [open]);
 
-  const disabled = busy || (reasonRequired && reason.trim().length < 3);
+  const disabled =
+    busy || (reasonRequired && reason.trim().length < minReasonLength);
 
   return (
     <Modal
@@ -427,15 +434,19 @@ export function ReasonModal({
     >
       {children}
       <Field
-        label="Gerekçe"
+        label={reasonLabel}
         required={reasonRequired}
-        hint={reasonRequired ? 'Denetim kaydına yazılır; en az 3 karakter.' : 'İsteğe bağlı.'}
+        hint={
+          reasonRequired
+            ? `Denetim kaydına yazılır; en az ${minReasonLength} karakter.`
+            : 'İsteğe bağlı.'
+        }
       >
         <textarea
           rows={3}
           value={reason}
           onChange={(event) => setReason(event.target.value)}
-          placeholder="İşlemin nedenini yazın…"
+          placeholder={reasonPlaceholder}
         />
       </Field>
       {error && <div className="alert error">{error}</div>}

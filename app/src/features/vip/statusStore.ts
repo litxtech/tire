@@ -1,5 +1,9 @@
 import { useSyncExternalStore } from 'react';
+import { supabase } from '@/services/supabase';
+import { refreshEquippedFrame } from '@/features/frames/equippedCache';
+import { refreshFramesFromServer } from '@/features/frames/live';
 import { fetchVipStatus } from './api';
+import { setVipFlags } from './flagsCache';
 import type { VipStatusSnapshot } from './types';
 
 /**
@@ -43,6 +47,39 @@ export function useVipStatusState(): VipStatusState {
   );
 }
 
+/**
+ * Kullanıcının VIP/çerçeve yetki imzası. Üyelik başlayınca veya bitince
+ * çerçeve vitrini, canlı seviye katmanı ve takılı çerçeve önbelleği anında
+ * tazelenir; aksi halde yeni VIP çerçeveler kilitli görünmeye devam eder.
+ */
+const lastFrameEntitlement = new Map<string, string>();
+
+/** Satın alma / tema değişimi sonrası kendi rozet ve tema önbelleğini tazeler. */
+function syncOwnVipFlags(snapshot: VipStatusSnapshot): void {
+  void supabase.auth
+    .getSession()
+    .then(({ data }) => {
+      const userId = data.session?.user?.id;
+      if (!userId) return;
+      const hasEntitlement = (code: string) => snapshot.isVip && snapshot.entitlements.includes(code);
+      const frameEntitled = hasEntitlement('vip_frames');
+      setVipFlags(userId, {
+        isVip: snapshot.isVip,
+        showBadge: hasEntitlement('vip_badge'),
+        profileTheme: hasEntitlement('vip_themes') ? snapshot.profileTheme : null,
+        coverUrl: hasEntitlement('vip_themes') ? snapshot.coverUrl : null,
+      });
+      const signature = `${snapshot.isVip ? 1 : 0}:${frameEntitled ? 1 : 0}`;
+      const previous = lastFrameEntitlement.get(userId);
+      lastFrameEntitlement.set(userId, signature);
+      if (previous !== undefined && previous !== signature) {
+        void refreshFramesFromServer();
+        void refreshEquippedFrame(userId);
+      }
+    })
+    .catch(() => undefined);
+}
+
 /** Ekranların her odaklanmasında çağırabileceği, tekilleştirilmiş yükleme. */
 export function loadVipStatus(options: { force?: boolean } = {}): Promise<VipStatusSnapshot | null> {
   if (inflight) return inflight;
@@ -53,6 +90,7 @@ export function loadVipStatus(options: { force?: boolean } = {}): Promise<VipSta
   inflight = fetchVipStatus()
     .then((snapshot) => {
       setState({ snapshot, loading: false, loadedAt: Date.now(), error: false });
+      syncOwnVipFlags(snapshot);
       return snapshot;
     })
     .catch(() => {
@@ -72,4 +110,5 @@ export function refreshVipStatus(): Promise<VipStatusSnapshot | null> {
 
 export function applyVipSnapshot(snapshot: VipStatusSnapshot): void {
   setState({ snapshot, loading: false, loadedAt: Date.now(), error: false });
+  syncOwnVipFlags(snapshot);
 }

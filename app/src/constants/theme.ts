@@ -150,8 +150,8 @@ export const THEME_PALETTES: Record<ThemeMode, ThemeColors> = {
   },
 };
 
-/** Aktif palet; tema değişince yerinde güncellenir. */
-export const colors: ThemeColors = { ...THEME_PALETTES.light };
+/** Aktif palet; tema değişince yerinde güncellenir. Varsayılan: pembe. */
+export const colors: ThemeColors = { ...THEME_PALETTES.pink };
 
 let styleEpoch = 0;
 

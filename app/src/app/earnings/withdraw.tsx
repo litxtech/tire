@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
@@ -16,7 +17,7 @@ import {
   fetchEarningsOverview,
   fetchPayoutMethods,
 } from '@/features/earnings/api';
-import { formatUsd, maskIban, parseUsdToMinor } from '@/features/earnings/format';
+import { formatDate, formatUsd, maskIban, parseUsdToMinor } from '@/features/earnings/format';
 import type { EarningsOverview, PayoutMethod } from '@/features/earnings/types';
 import { KycStatusBadge } from '@/features/earnings/ui';
 import { DataError } from '@/services/dataErrors';
@@ -28,6 +29,14 @@ function newClientReference(): string {
 }
 
 export default function WithdrawScreen() {
+  return (
+    <FeatureGuard feature="wallet.new_withdrawal">
+      <WithdrawScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function WithdrawScreenInner() {
   const { t, locale } = useI18n();
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
@@ -218,6 +227,27 @@ export default function WithdrawScreen() {
                     hours: String(overview.withdrawal.holdHours),
                   })
                 : t('earnings.withdrawScreen.holdUnset')}
+            </AppText>
+            <AppText variant="small" color={colors.textSecondary}>
+              {t('earnings.withdrawScreen.payoutCycle', {
+                day: String(overview.withdrawal.payoutBatchDay),
+                date: formatDate(`${overview.withdrawal.nextPayoutDate}T12:00:00Z`, locale),
+              })}
+            </AppText>
+            <AppText variant="small" color={colors.muted}>
+              {t('earnings.withdrawScreen.bankTiming')}
+            </AppText>
+          </View>
+          <View style={{ height: 1, backgroundColor: colors.border }} />
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs }}>
+            <Ionicons
+              name="information-circle-outline"
+              size={14}
+              color={colors.muted}
+              style={{ marginTop: 1 }}
+            />
+            <AppText variant="small" color={colors.muted} style={{ flex: 1 }}>
+              {t('earnings.withdrawScreen.commissionNote')}
             </AppText>
           </View>
         </Card>

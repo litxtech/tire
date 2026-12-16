@@ -1,0 +1,132 @@
+# Sigo — 18+ social discovery, private chat and video calls
+
+> Sigo is an adults-only (18+) social discovery app by LITXTECH LTD (private limited company, company number 16745093, registered in England and Wales, registered office 71-75 Shelton Street, Covent Garden, London WC2H 9JQ, United Kingdom). People use it to browse adult profiles nearby, send private messages, translate conversations, share photos and voice notes, and start a video or voice call only when both people agree. There is no public feed and no follower race. Sigo is free to download, with optional coins for virtual gifts and select extras, and an optional VIP subscription unlocks extra features where available.
+
+Sigo is available as a native iOS app (available to download now on the App Store), an Android app launching on Google Play in a few days, and a web app that shares the same account. Store links: https://apps.apple.com/app/sigo-video-call/id6845802520 and https://play.google.com/store/apps/details?id=com.sigo.litxtech. Google Play availability depends on the store rollout.
+
+## Main English pages
+
+- [Home](https://sigochat.com/en/): What Sigo is, how discovery, private chat, translation and consent-first calls work.
+- [Features](https://sigochat.com/en/features/): Detailed feature overview.
+- [Online chat](https://sigochat.com/en/online-chat/): Private text-first conversations with translation.
+- [Meet people nearby](https://sigochat.com/en/meet-new-people/): Approximate-distance discovery without exposing your address.
+- [Video chat](https://sigochat.com/en/video-chat/): One-to-one video calls started from inside a chat.
+- [Private messages](https://sigochat.com/en/private-messaging/): Photos, videos, voice notes and translation inside private conversations.
+- [Download](https://sigochat.com/en/download/): App Store download now; Google Play launching in a few days.
+- [FAQ](https://sigochat.com/en/faq/): Answers about safety, privacy, calls, coins and account controls.
+- [Blog](https://sigochat.com/en/blog/): Guides on private messaging, online chat, safety and meeting people online.
+- [Sigo vs Sugo](https://sigochat.com/en/sigo-vs-sugo/): Factual comparison; Sugo is a separate app from another developer and is not affiliated with Sigo.
+- [Night chat 1v1](https://sigochat.com/en/night-chat/): Late-night private one-to-one chat for adults, not a random roulette or public room.
+- [Sugo alternative](https://sigochat.com/en/sugo-alternative/): How Sigo differs from Sugo's voice and party-room format without claiming affiliation.
+- [Chat app comparison](https://sigochat.com/en/blog/sigo-vs-sugo-bigo-azar-ometv-comparison/): Neutral comparison of Sigo with SUGO, BIGO Live, Azar, OmeTV, Chatroulette, Litmatch and Tigo, with a clear non-affiliation notice.
+- [Coins, wallet and payouts explained](https://sigochat.com/en/blog/sigo-coins-wallet-payout-system-explained/): What coins are and are not, what they buy, and how agency payouts differ from a bank balance.
+- [Sigo coins](https://sigochat.com/en/sigo-coins/): Coin packages, what coins buy, bonus rules and what coins are not.
+- [Sigo coin gifts](https://sigochat.com/en/sigo-coin-gifts/): Virtual gifts, prices, consent rules and refunds.
+- [Sigo coin wallet](https://sigochat.com/en/sigo-coin-wallet/): Balance, purchases, web/mobile sync, refunds and limits.
+- [Webcam chat](https://sigochat.com/en/webcam-chat/): Private 18+ webcam chat and cameras optional.
+- [Adult video chat](https://sigochat.com/en/adult-video-chat/): 18+ video chat with consent and privacy controls.
+- [Sigo web chat](https://sigochat.com/en/sigo-web-chat/): Same account on mobile and web.
+- [Safe video chat](https://sigochat.com/en/safe-video-chat/): Safety, blocking, reporting and privacy tools.
+- [Long distance video call](https://sigochat.com/en/long-distance-video-call/): Private calls with in-chat translation.
+- [Chat-first dating](https://sigochat.com/en/chat-first-dating/): Text-first meetings without a public feed.
+- [Talk to someone online](https://sigochat.com/en/talk-to-someone-online/): Start a private conversation with nearby adults.
+- [Flirt video chat](https://sigochat.com/en/flirt-video-chat/): Flirty 18+ conversation that moves to video only with consent.
+- [Chatrandom alternative](https://sigochat.com/en/chatrandom-alternative/): Profile-first alternative comparison with non-affiliation notice.
+- [Chatki alternative](https://sigochat.com/en/chatki-alternative/): Private, consent-first alternative comparison.
+- [RandoChat alternative](https://sigochat.com/en/randochat-alternative/): Text-first, no-random-roulette alternative comparison.
+- [BIGO Live alternative](https://sigochat.com/en/bigo-live-alternative/): Private 1v1 chat and consent-first calls as a calmer alternative to public live-streaming apps.
+- [Agency program](https://sigochat.com/en/agency-program/): Referral codes, creator management, server-calculated commission, verified payouts and rules.
+- [Earn money](https://sigochat.com/en/earn-money/): Invite adult friends with a referral code or apply as an agency.
+- [Invite friends](https://sigochat.com/en/invite-friends-earn/): How referral attribution, eligibility, rewards and payout review work.
+- [Best video chat apps](https://sigochat.com/en/best-video-chat-apps/): Format-based guide to choosing a video chat app with a clear non-affiliation note.
+- [International video chat](https://sigochat.com/en/international-video-chat/): Nearby, profile-first discovery and in-chat translation across languages.
+- [Talk to strangers online](https://sigochat.com/en/talk-to-strangers-online/): Profile-first, message-second and consent-only camera approach to meeting new people.
+- [Free video chat](https://sigochat.com/en/free-video-chat/): What is free in Sigo, how optional coins work and how per-minute call rates are shown before connecting.
+- [1v1 video call](https://sigochat.com/en/1v1-video-call/): Private one-to-one video calls started from an existing chat, with consent from both adults.
+- [Voice chat](https://sigochat.com/en/voice-chat/): Private voice calls and voice notes for adults, started only when both people agree.
+- [Live video call](https://sigochat.com/en/live-video-call/): Real-time one-to-one video calling inside a private conversation.
+- [Chat now](https://sigochat.com/en/chat-now/): Start a private text conversation with nearby adults.
+- [Language exchange chat](https://sigochat.com/en/language-exchange-chat/): Practice languages with people from other countries using in-chat translation.
+- [Translated video chat](https://sigochat.com/en/translated-video-chat/): Type in your own language during a video call; in-chat translation works on written messages while the original stays visible and spoken audio is not auto-translated.
+- [Chat with people from every country](https://sigochat.com/en/chat-with-people-from-every-country/): Adults from many countries and languages, with profile-first nearby discovery and honest boundaries instead of random worldwide roulette.
+- [Love of your life online](https://sigochat.com/en/love-of-your-life-online/): Friendship, dating or maybe something more serious; no promise of love or marriage, adults 18+ and consent at every step.
+- [Make friends online](https://sigochat.com/en/make-friends-online/): Meet new adults through nearby profiles and private messaging.
+- [Sigo vs Azar](https://sigochat.com/en/sigo-vs-azar/): Factual comparison; Azar is a separate app and is not affiliated with Sigo.
+- [Sigo vs OmeTV](https://sigochat.com/en/sigo-vs-ometv/): Factual comparison; OmeTV is a separate app and is not affiliated with Sigo.
+- [Alternatives to random video chat brands](https://sigochat.com/en/monkey-alternative/): Sigo as a profile-first alternative to Monkey and other random-match apps.
+- [Sigo, Siggo, Sigo Chat & Sigo Cat](https://sigochat.com/en/sigo-app/): Name and spelling variants of the Sigo app, with private 18+ chat, translation and consent-only video calls.
+- [Sigo Chat](https://sigochat.com/en/sigo-chat-siggo-cat/): What Sigo Chat and Sigo Cat searches mean inside Sigo, and how private messaging works.
+- [SUGO Chat](https://sigochat.com/en/sugo-chat/): Independent Sigo app explained for SUGO Chat searches, with a clear non-affiliation notice in the body and FAQ.
+- [Video call — Sigo](https://sigochat.com/en/video-call-sigo/): Localized video-call query page explaining consent-based calls started from a private chat.
+- [Find a girlfriend](https://sigochat.com/en/find-girlfriend/): Localized find-a-girlfriend query page with honest expectations, profile-first discovery and 18+ consent.
+- [Late-night video call](https://sigochat.com/en/late-night-video-call/): Night video calls started from a private chat you chose, never a random camera room; consent at every step.
+- [Chat without camera](https://sigochat.com/en/chat-without-camera/): Camera-optional chat on Sigo; keep the camera off, stay on text or switch to a voice call.
+- [Chat with people nearby](https://sigochat.com/en/chat-with-people-nearby/): Nearby adult profiles with approximate distance only, profile-first local conversations.
+- [Quick video chat](https://sigochat.com/en/quick-video-chat/): Simple path from profile and hello to a call when there is a reply and both people agree.
+- [Sigo vs BIGO Live](https://sigochat.com/en/sigo-vs-bigo-live/): Factual comparison of private 1v1 chat vs public live rooms; BIGO Live is a separate app, not affiliated with Sigo.
+- [Why Sigo](https://sigochat.com/en/why-sigo/): Private 18+ chat without a public feed, approximate distance and consent-only calls.
+- [Is Sigo safe?](https://sigochat.com/en/is-sigo-safe/): Blocking, reporting, privacy, approximate distance and who publishes the app.
+- [Is Sigo free?](https://sigochat.com/en/is-sigo-free/): Free download and messaging, optional coins for virtual gifts, clear call pricing.
+- [Automatic translation chat](https://sigochat.com/en/automatic-translation-chat/): Written messages translated in-chat with the original kept visible; spoken audio is not auto-translated.
+- [Speak and translate chat](https://sigochat.com/en/speak-and-translate-chat/): Voice notes and calls for tone, written messages for in-chat translation.
+- [New app waiting for first users](https://sigochat.com/en/new-app-first-users/): An honest early-member invitation with no invented user counts or guaranteed earnings.
+- [First message ideas](https://sigochat.com/en/first-message-ideas/): Friendly, respectful opener ideas and open-ended questions for private 18+ chat.
+- [The whole world is coming to Sigo](https://sigochat.com/en/world-comes-to-sigo/): People from many countries and languages meet on Sigo for private 18+ chat, friendship, written-message translation and consent-only calls; no public feed.
+- [Sigo friends and chat](https://sigochat.com/en/sigo-friends-and-chat/): Making friends on Sigo through profiles, private messages, chat tips and consent-only calls, without a public feed or follower race.
+- [World clock](https://sigochat.com/en/world-clock/): Live local time around the world with UTC and visitor local clocks, plus 72 country clock pages.
+- [How to use Sigo](https://sigochat.com/en/how-to-use-sigo/): Step-by-step guide from download and profile to nearby discovery, private messages and consent-first calls.
+- [How to start a call on Sigo](https://sigochat.com/en/how-to-start-a-call-on-sigo/): How video and voice calls begin from an existing chat, with consent from both adults and the rate shown before connecting.
+- [How to translate chats on Sigo](https://sigochat.com/en/how-to-translate-chat-on-sigo/): Written messages are translated while the original stays visible; spoken audio in calls is not auto-translated.
+- [How to buy Sigo coins](https://sigochat.com/en/how-to-buy-sigo-coins/): In-app purchases only through the App Store or Google Play, local price and taxes at checkout, no cash value.
+- [Sigo Safety Center](https://sigochat.com/en/safety-center/): Blocking, reporting, approximate distance, camera controls, account deletion and a safety checklist.
+- [Sigo Wiki](https://sigochat.com/en/sigo-wiki/): Plain-language guide to Sigo terms: coins, VIP, in-chat translation, consent-based calls and approximate distance.
+
+## Global communication and connection
+
+Three long-form topics are published in all 17 languages: translated video chat (written in-chat translation during calls, spoken audio not auto-translated), meeting people from different countries and languages (profile-first nearby discovery, no random worldwide roulette) and the possibility of love or marriage framed honestly with no guarantee and 18+ consent. English examples: https://sigochat.com/en/translated-video-chat/ , https://sigochat.com/en/chat-with-people-from-every-country/ , https://sigochat.com/en/love-of-your-life-online/ . Turkish: https://sigochat.com/tr/cevirili-goruntulu-sohbet/ , https://sigochat.com/tr/her-ulkeden-insanlarla-sohbet/ , https://sigochat.com/tr/hayatinin-aski-online/ . Spanish: https://sigochat.com/es/videollamada-con-traduccion/ , https://sigochat.com/es/chatear-con-gente-de-todos-los-paises/ , https://sigochat.com/es/amor-de-tu-vida-online/ . Arabic: https://sigochat.com/ar/mukalama-fidyu-mutarjama/ , https://sigochat.com/ar/dardasha-ma-nas-min-kulli-al-duwal/ , https://sigochat.com/ar/hub-al-hayat-awdhaan/ . Japanese: https://sigochat.com/ja/honyaku-tsuki-bideo-chatto/ , https://sigochat.com/ja/sekai-no-hito-to-chatto/ , https://sigochat.com/ja/unmei-no-koibito-online/ .
+
+## Country topic pages: chat, friends, translation and Sigo Coin
+
+Every one of the 125 localized country pages now has four dedicated topic pages in its own language: chatting with people in that country, making friends there, cross-language chat with in-chat written translation, and Sigo Coin information (optional virtual credit bought only inside the Sigo app through the App Store or Google Play, local price and taxes shown at checkout, no cash value). That is 500 country topic pages. Examples: https://sigochat.com/tr/turkiye/sigo-insanlari/ , https://sigochat.com/tr/turkiye/sigo-arkadaslik/ , https://sigochat.com/tr/turkiye/sigo-ceviri-sohbet/ , https://sigochat.com/tr/turkiye/sigo-coin-bilgileri/ , https://sigochat.com/en/united-states/sigo-people-chat/ , https://sigochat.com/en/philippines/sigo-coin-info/ , https://sigochat.com/ar/saudi-arabia/sigo-coin-info/ , https://sigochat.com/ja/japan/sigo-coin-annai/ , https://sigochat.com/de/deutschland/sigo-chat-uebersetzung/ , https://sigochat.com/es/mexico/sigo-coin-informacion/ . The global topics "The whole world is coming to Sigo" and "Sigo friends and chat" are also published in all 17 languages, for example https://sigochat.com/en/world-comes-to-sigo/ , https://sigochat.com/tr/tum-dunya-sigoya-geliyor/ , https://sigochat.com/tr/sigo-arkadas-ve-sohbet/ , https://sigochat.com/es/el-mundo-llega-a-sigo/ , https://sigochat.com/ar/al-alam-ya-ti-ila-sigo/ .
+
+## World clock
+
+The world clock section is live in all 17 languages, with one hub and 72 country clock pages per language (1,241 pages total). Each country page shows the current local time and date for its main time zone, extra zones for multi-zone countries, sharing tips, FAQs and App Store / Google Play download buttons with current store status. Pages refresh every second in the browser. Examples: https://sigochat.com/tr/dunya-saati/ (Türkçe), https://sigochat.com/tr/dunya-saati/united-states/ (ABD saati), https://sigochat.com/ar/waqt-al-alam/saudi-arabia/ (السعودية), https://sigochat.com/ja/sekai-tokei/japan/ (日本), https://sigochat.com/fr/horloge-mondiale/canada/ (Canada), https://sigochat.com/ms/waktu-dunia/malaysia/ (Malaysia).
+
+## Countries, cities, districts and neighbourhoods
+
+Country pages are available in 17 languages (125 localized country pages), with 831 city pages, 2,481 district pages and 973 neighbourhood pages below them. Examples: https://sigochat.com/en/philippines/ , https://sigochat.com/en/philippines/manila/ , https://sigochat.com/en/philippines/manila/ermita/ , https://sigochat.com/en/philippines/manila/ermita/padre-faura/ , https://sigochat.com/tr/turkiye/istanbul/ , https://sigochat.com/tr/turkiye/istanbul/kadikoy/ , https://sigochat.com/tr/turkiye/trabzon/ortahisar/degirmendere/ , https://sigochat.com/ar/saudi-arabia/riyadh/ , https://sigochat.com/de/deutschland/berlin/ , https://sigochat.com/ja/amerika/new-york/ , https://sigochat.com/fr/etats-unis/ .
+
+Every city, district and neighbourhood in all 17 languages also has two localized intent pages: a night chat page and a video chat page with real place names, local notes, nearby-area links and FAQs (8,570 pages total). Examples: https://sigochat.com/tr/turkiye/istanbul/gece-sohbeti/ , https://sigochat.com/tr/turkiye/istanbul/kadikoy/goruntulu-sohbet/ , https://sigochat.com/tr/turkiye/istanbul/kadikoy/caferaga/gece-sohbeti/ , https://sigochat.com/en/philippines/manila/night-chat/ , https://sigochat.com/en/philippines/manila/ermita/video-chat/ , https://sigochat.com/ja/amerika/new-york/yoru-chatto/ .
+
+## Help, how-to, safety center and Sigo Wiki
+
+Six guide pages are published in all 17 languages (102 pages): how to use Sigo, how to start a video or voice call with consent, how to translate chats, how to buy Sigo coins, the Sigo Safety Center (blocking, reporting, privacy and a safety checklist) and the Sigo Wiki (plain-language explanations of coins, VIP, in-chat translation, consent-based calls and approximate distance). How-to pages include numbered HowTo steps and HowTo structured data; every guide includes FAQs. Examples: https://sigochat.com/en/how-to-use-sigo/ , https://sigochat.com/en/safety-center/ , https://sigochat.com/en/sigo-wiki/ , https://sigochat.com/tr/sigo-nasil-kullanilir/ , https://sigochat.com/tr/guvenlik-merkezi/ , https://sigochat.com/es/como-usar-sigo/ , https://sigochat.com/ar/markaz-al-aman/ , https://sigochat.com/ja/sigo-wiki/ , https://sigochat.com/ms/cara-menggunakan-sigo/ , https://sigochat.com/fa/markaz-amaniat/ .
+
+## Languages
+
+Sigo's website is published in 17 languages: English, Türkçe, Español, العربية, Filipino, Português, Français, Deutsch, Русский, हिन्दी, Bahasa Indonesia, ไทย, 日本語, 한국어, 中文, Bahasa Melayu and فارسی. Each language has its own home, features, FAQ, download and blog pages linked from the language switcher. All landing-page topics — including 1v1 video call, voice chat, live video call, webcam chat, safe video chat, chat-first dating, translated video chat, people from every country, love and marriage possibilities, coin and wallet guides, the whole world coming to Sigo, making friends and chat, the help, how-to, safety center and Sigo Wiki guides, and alternative comparisons — are available in all 17 languages (1,449 localized landing pages, including Sigo vs BIGO Live, why Sigo, safety, pricing, automatic translation, speak-and-translate, new-app early users and first-message ideas). The ten core conversation and safety guides (first message, online safety, video-call timing, language exchange, consent, scams, profile photos, reviving dry chats, call privacy and meeting nearby) are also published in all 17 languages. The site has 16,766 indexable pages in total, including 1,241 world clock pages, 8,570 localized city, district and neighbourhood night/video intent pages, 500 country topic pages, 102 help/how-to/safety/wiki guide pages and 511 blog guides. A combined RSS feed is available at https://sigochat.com/feed.xml.
+
+## Safety and policies
+
+- [Privacy Policy](https://sigochat.com/legal/privacy)
+- [Terms of Service](https://sigochat.com/legal/terms)
+- [Child Safety](https://sigochat.com/legal/child-safety)
+- [Account deletion](https://sigochat.com/legal/delete-account)
+- [Contact](https://sigochat.com/contact)
+
+## Sitemaps
+
+- [Sitemap index](https://sigochat.com/sitemap.xml)
+- [Language home pages](https://sigochat.com/sitemaps/languages.xml)
+- [Product pages](https://sigochat.com/sitemaps/pages.xml)
+- [Country pages](https://sigochat.com/sitemaps/countries.xml)
+- [City pages](https://sigochat.com/sitemaps/cities.xml)
+- [District pages](https://sigochat.com/sitemaps/districts.xml)
+- [Neighbourhood pages](https://sigochat.com/sitemaps/neighborhoods.xml)
+- [Local night chat and video chat intent pages](https://sigochat.com/sitemaps/local-intents.xml)
+- [Country topic pages: chat, friends, translation and Sigo Coin](https://sigochat.com/sitemaps/country-topics.xml)
+- [Landing pages](https://sigochat.com/sitemaps/landing-pages.xml)
+- [World clock pages](https://sigochat.com/sitemaps/world-time.xml)
+- [Blog sitemap](https://sigochat.com/sitemaps/blog.xml)
+- [RSS feed for all guides](https://sigochat.com/feed.xml)

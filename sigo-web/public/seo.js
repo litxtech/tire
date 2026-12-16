@@ -2,11 +2,23 @@
   document.documentElement.classList.add('js');
 
   const header = document.querySelector('.site-header');
-  const onScroll = () => {
-    if (header) header.classList.toggle('is-scrolled', window.scrollY > 8);
+  let headerScrolled = null;
+  const applyHeaderScroll = () => {
+    const scrolled = window.scrollY > 8;
+    if (header && scrolled !== headerScrolled) {
+      headerScrolled = scrolled;
+      header.classList.toggle('is-scrolled', scrolled);
+    }
   };
-  onScroll();
-  window.addEventListener('scroll', onScroll, { passive: true });
+  let scrollFrame = 0;
+  window.addEventListener('scroll', () => {
+    if (scrollFrame) return;
+    scrollFrame = window.requestAnimationFrame(() => {
+      scrollFrame = 0;
+      applyHeaderScroll();
+    });
+  }, { passive: true });
+  window.requestAnimationFrame(applyHeaderScroll);
 
   const toggle = document.querySelector('.nav-toggle');
   const links = document.getElementById('nav-links');
@@ -77,6 +89,41 @@
   const CONSENT_KEY = 'sigo-consent';
   let analyticsLoaded = false;
   let metricaId = '';
+
+  let lastConsentHeight = -1;
+  const applyConsentHeight = (value) => {
+    const height = Math.max(0, Math.round(value || 0));
+    if (height === lastConsentHeight) return;
+    lastConsentHeight = height;
+    const card = document.querySelector('[data-app-card]');
+    if (card) card.style.setProperty('--consent-offset', `${height}px`);
+  };
+  const syncConsentOffset = (entries) => {
+    try {
+      if (!banner) return;
+      if (banner.hidden) {
+        applyConsentHeight(0);
+        return;
+      }
+      const entry = entries && entries[0];
+      if (entry) {
+        const box = entry.borderBoxSize && entry.borderBoxSize[0];
+        applyConsentHeight(box ? box.blockSize : entry.contentRect.height);
+        return;
+      }
+      applyConsentHeight(banner.getBoundingClientRect().height);
+    } catch {
+      /* layout unavailable */
+    }
+  };
+  const consentResizeObserver =
+    banner && typeof ResizeObserver === 'function' ? new ResizeObserver((entries) => syncConsentOffset(entries)) : null;
+  if (consentResizeObserver) consentResizeObserver.observe(banner);
+  else window.addEventListener('resize', () => syncConsentOffset());
+  const scheduleConsentSync = () => {
+    if (consentResizeObserver) return;
+    window.requestAnimationFrame(() => syncConsentOffset());
+  };
 
   const readChoice = () => {
     try {
@@ -155,6 +202,7 @@
 
   const hideBanner = () => {
     if (banner) banner.hidden = true;
+    syncConsentOffset();
   };
 
   if (banner) {
@@ -164,6 +212,7 @@
     } else if (stored.value === 'accept') {
       loadAnalytics();
     }
+    scheduleConsentSync();
 
     banner.addEventListener('click', (event) => {
       const button = event.target.closest('[data-consent]');
@@ -186,8 +235,45 @@
       settings.textContent = settingsLabel;
       settings.addEventListener('click', () => {
         banner.hidden = false;
+        scheduleConsentSync();
       });
       footerBottom.appendChild(settings);
+    }
+  }
+
+  // Dismissible "Download the app" card. Shown once per browser unless closed;
+  // closing it stores a persistent flag so it never returns on later pages.
+  const APP_CARD_KEY = 'sigo-app-card-dismissed';
+  const appCard = document.querySelector('[data-app-card]');
+  if (appCard) {
+    let cardDismissed = false;
+    try {
+      const stored = localStorage.getItem(APP_CARD_KEY);
+      cardDismissed = stored === '1' || stored === 'true';
+    } catch {
+      cardDismissed = false;
+    }
+    const closeCard = () => {
+      appCard.hidden = true;
+      appCard.classList.remove('is-visible');
+      try {
+        localStorage.setItem(APP_CARD_KEY, '1');
+      } catch {
+        /* storage unavailable — hide for this page view only */
+      }
+    };
+    if (!cardDismissed) {
+      window.setTimeout(() => {
+        appCard.hidden = false;
+        window.requestAnimationFrame(() => appCard.classList.add('is-visible'));
+      }, 1400);
+      const closeButton = appCard.querySelector('[data-app-card-close]');
+      if (closeButton) closeButton.addEventListener('click', closeCard);
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !appCard.hidden && appCard.contains(document.activeElement)) {
+          closeCard();
+        }
+      });
     }
   }
 

@@ -26,6 +26,10 @@ APPLE_BUNDLE_ID = "com.sigo.litxtech"
 # anahtarı yoksa push, GOOGLE_PLAY_SA_* kimliğiyle bu projeye gönderilir.
 FCM_PROJECT_ID = "sigo-5594b"
 GOOGLE_PUBSUB_AUDIENCE = "https://tire.litxtech.com/payments/google/webhook"
+# sigochat.com web checkout dönüş adresleri (Stripe success/cancel URL kökü).
+PUBLIC_SITE_URL = "https://sigochat.com"
+# Tek dağıtımda işlenecek push satırı; 12 Worker alt istek sınırına göre üst sınır.
+PUSH_BATCH_LIMIT = "12"
 
 [[r2_buckets]]
 binding = "BUCKET"
@@ -41,6 +45,11 @@ binding = "AI"
 
 # Haftalık işler + bildirim kuyruğu. Push gönderimi için gerekli secret'lar:
 # wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+# push_queue INSERT trigger'ının Worker'ı uyandırması için Vault'taki
+# push_wake_token ile aynı değer:
+# wrangler secret put PUSH_WAKE_TOKEN
+# /push/diag teşhis uç noktası (opsiyonel):
+# wrangler secret put PUSH_DIAG_TOKEN
 # wrangler secret put APNS_KEY_ID / APNS_TEAM_ID / APNS_KEY_P8 / APNS_TOPIC
 # wrangler secret put FCM_SERVICE_ACCOUNT_JSON
 # Ayrı FCM anahtarı yoksa GOOGLE_PLAY_SA_* kimliği kullanılır; o hesabın
@@ -55,5 +64,24 @@ binding = "AI"
 # wrangler secret put APPLE_PRIVATE_KEY_P8
 # Google Play gerçek zamanlı abonelik bildirimleri (Pub/Sub push OIDC):
 # wrangler secret put GOOGLE_PUBSUB_SERVICE_ACCOUNT_EMAIL
+# Telegram "Sigo Bildirim" botu: giriş / çıkış / yeni üye mesajları.
+# wrangler secret put TELEGRAM_BOT_TOKEN
+# wrangler secret put TELEGRAM_CHAT_ID
+# sigochat.com web ödemeleri (Stripe Checkout + imzalı webhook):
+# Stripe Dashboard > Developers > API keys (mevcut/aktif hesabın secret key'i)
+# wrangler secret put STRIPE_SECRET_KEY
+# Stripe Dashboard > Developers > Webhooks:
+#   endpoint: https://tire.litxtech.com/payments/webhook
+#   events: checkout.session.completed, checkout.session.async_payment_succeeded,
+#           checkout.session.async_payment_failed, checkout.session.expired,
+#           customer.subscription.created, customer.subscription.updated,
+#           customer.subscription.deleted, customer.subscription.paused,
+#           customer.subscription.resumed, invoice.paid, invoice.payment_failed,
+#           invoice.payment_action_required, charge.refunded
+# wrangler secret put STRIPE_WEBHOOK_SECRET
+# Opsiyonel: Stripe hesabının uygun gördüğü yöntemler dinamik kullanılsın diye
+# boş bırakılabilir. Sabit liste için örn. "card,link,alipay" (hesabınızda
+# etkin olmayan yöntem Checkout'ta gösterilmez / hata verebilir).
+# STRIPE_PAYMENT_METHOD_TYPES = ""
 [triggers]
-crons = ["*/2 * * * *"]
+crons = ["* * * * *"]

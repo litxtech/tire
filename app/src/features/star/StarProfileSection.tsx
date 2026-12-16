@@ -9,6 +9,7 @@ import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import type { FeedPost } from '@/features/feed/types';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
+import { useFeature } from '@/features/featureControls';
 import { fetchStarProfileSummary, STAR_GOLD } from './api';
 import type { StarBadgeType, StarProfileSummary } from './types';
 
@@ -27,6 +28,14 @@ const BADGE_KEYS: Record<StarBadgeType, TranslationKey> = {
 const MINI_WIDTH = 96;
 const MINI_HEIGHT = 122;
 
+/**
+ * STAR vitrini her profil açılışında yeniden çekilirse bölüm sayfaya geç
+ * yerleşir. Özet oturum içinde kullanıcı bazında tutulur ve kısa süre
+ * bayatlamadan ekranda kalır.
+ */
+const SUMMARY_TTL_MS = 60_000;
+const summaryCache = new Map<string, { summary: StarProfileSummary; loadedAt: number }>();
+
 function formatAverage(average: number | null): string {
   return average === null || !Number.isFinite(average) ? '—' : average.toFixed(1);
 }
@@ -34,14 +43,32 @@ function formatAverage(average: number | null): string {
 export function StarProfileSection({ userId }: { userId: string }) {
   const { t, formatNumber } = useI18n();
   const router = useRouter();
-  const [summary, setSummary] = useState<StarProfileSummary | null>(null);
+  const starSectionOn = useFeature('profile.star_section');
+  const [summary, setSummary] = useState<StarProfileSummary | null>(
+    () => summaryCache.get(userId)?.summary ?? null
+  );
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
+      if (!starSectionOn) {
+        setSummary(null);
+        return () => {
+          active = false;
+        };
+      }
+      const cachedNow = summaryCache.get(userId) ?? null;
+      if (cachedNow && Date.now() - cachedNow.loadedAt < SUMMARY_TTL_MS) {
+        setSummary(cachedNow.summary);
+        return () => {
+          active = false;
+        };
+      }
       fetchStarProfileSummary(userId)
         .then((next) => {
-          if (active) setSummary(next);
+          if (!active) return;
+          summaryCache.set(userId, { summary: next, loadedAt: Date.now() });
+          setSummary(next);
         })
         .catch(() => {
           // STAR vitrinini yüklemek profili engellemez.
@@ -49,7 +76,7 @@ export function StarProfileSection({ userId }: { userId: string }) {
       return () => {
         active = false;
       };
-    }, [userId])
+    }, [starSectionOn, userId])
   );
 
   const bestPosts = summary?.bestPosts ?? [];
@@ -74,7 +101,7 @@ export function StarProfileSection({ userId }: { userId: string }) {
     [queue, router]
   );
 
-  if (!summary || summary.hidden) return null;
+  if (!starSectionOn || !summary || summary.hidden) return null;
   if (!summary.badge && summary.finalistCount === 0 && bestPosts.length === 0) return null;
 
   const badgeType = summary.badge?.badgeType ?? null;

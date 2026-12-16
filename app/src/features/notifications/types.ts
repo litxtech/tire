@@ -8,6 +8,7 @@ export type NotificationKind =
   | 'missed_call'
   | 'task'
   | 'gift'
+  | 'private_photo_sale'
   | 'finance'
   | 'system';
 

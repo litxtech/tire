@@ -11,6 +11,8 @@ import {
 import { applyTheme, type ThemeMode } from '@/constants/theme';
 
 export const THEME_STORAGE_KEY = 'six7.theme';
+// Kayıtlı tercih yoksa uygulama pembe temayla açılır; kullanıcı Ayarlar > Görünüm'den değiştirebilir.
+export const DEFAULT_THEME_MODE: ThemeMode = 'pink';
 
 interface ThemeValue {
   mode: ThemeMode;
@@ -32,17 +34,17 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     let active = true;
     AsyncStorage.getItem(THEME_STORAGE_KEY)
       .then((stored) => {
-        if (active) setModeState(isThemeMode(stored) ? stored : 'light');
+        if (active) setModeState(isThemeMode(stored) ? stored : DEFAULT_THEME_MODE);
       })
       .catch(() => {
-        if (active) setModeState('light');
+        if (active) setModeState(DEFAULT_THEME_MODE);
       });
     return () => {
       active = false;
     };
   }, []);
 
-  applyTheme(mode ?? 'light');
+  applyTheme(mode ?? DEFAULT_THEME_MODE);
 
   const setMode = useCallback((next: ThemeMode) => {
     applyTheme(next);
@@ -50,7 +52,10 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     void AsyncStorage.setItem(THEME_STORAGE_KEY, next).catch(() => undefined);
   }, []);
 
-  const value = useMemo<ThemeValue>(() => ({ mode: mode ?? 'light', setMode }), [mode, setMode]);
+  const value = useMemo<ThemeValue>(
+    () => ({ mode: mode ?? DEFAULT_THEME_MODE, setMode }),
+    [mode, setMode]
+  );
 
   if (mode === null) return null;
 

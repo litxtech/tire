@@ -102,6 +102,7 @@ export function MessagesPage() {
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search conversations"
               aria-label="Search conversations"
+              enterKeyHint="search"
             />
             {query ? (
               <button type="button" aria-label="Clear search" onClick={() => setQuery('')}>
@@ -184,7 +185,12 @@ export function MessagesPage() {
 
         <div className="messages__pane">
           {conversationId ? (
-            <ChatPanel conversationId={conversationId} onBack={() => navigate('/messages')} onChanged={onChanged} />
+            <ChatPanel
+              conversationId={conversationId}
+              initialConversation={conversations.find((item) => item.id === conversationId) ?? null}
+              onBack={() => navigate('/messages')}
+              onChanged={onChanged}
+            />
           ) : (
             <div className="messages__placeholder">
               <EmptyState

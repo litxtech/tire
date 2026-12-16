@@ -118,6 +118,7 @@ export async function fetchNearbyUsers(radiusKm = 50, limit = 50): Promise<Nearb
         lastName: row.last_name,
         bio: row.bio,
         avatarUrl: row.avatar_url,
+        coverUrl: null,
         countryCode: row.country_code,
         gender: null,
         identityVerified: false,

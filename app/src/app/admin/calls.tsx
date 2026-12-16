@@ -44,7 +44,7 @@ export default function AdminCallsScreen() {
 
   return (
     <AdminPage>
-      <AdminHeader title="Canlı Görüşmeler" subtitle="Arama, durum ve faturalama kayıtları" />
+      <AdminHeader title="Görüşme Kayıtları" subtitle="Arama, durum ve faturalama kayıtları" />
       <View style={{ gap: spacing.sm }}>
         <SearchField value={search} onChangeText={(value) => { setSearch(value); setOffset(0); }} placeholder="Kullanıcı, oda veya görüşme no" />
         <ChipBar

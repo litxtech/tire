@@ -31,42 +31,43 @@ export function LaunchSplash({ onFinish }: LaunchSplashProps) {
 
   useEffect(() => {
     // Oturaklı giriş: kelime markası hafif taşarak yerine oturur, halka arkadan tamamlar.
+    // Süre kısa tutulur; uygulama hazırken açılış gereksiz beklemesin.
     const intro = Animated.sequence([
       Animated.parallel([
         Animated.timing(wordOpacity, {
           toValue: 1,
-          duration: 260,
+          duration: 180,
           easing: Easing.out(Easing.quad),
           useNativeDriver: true,
         }),
         Animated.timing(wordScale, {
           toValue: 1,
-          duration: 560,
+          duration: 380,
           easing: Easing.out(Easing.back(1.35)),
           useNativeDriver: true,
         }),
         Animated.sequence([
-          Animated.delay(90),
+          Animated.delay(50),
           Animated.parallel([
             Animated.timing(ringOpacity, {
               toValue: 1,
-              duration: 300,
+              duration: 220,
               easing: Easing.out(Easing.quad),
               useNativeDriver: true,
             }),
             Animated.timing(ringScale, {
               toValue: 1,
-              duration: 640,
+              duration: 420,
               easing: Easing.out(Easing.cubic),
               useNativeDriver: true,
             }),
           ]),
         ]),
       ]),
-      Animated.delay(420),
+      Animated.delay(160),
       Animated.timing(overlayOpacity, {
         toValue: 0,
-        duration: 220,
+        duration: 170,
         easing: Easing.in(Easing.cubic),
         useNativeDriver: true,
       }),

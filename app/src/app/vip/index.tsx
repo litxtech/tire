@@ -1,4 +1,5 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -7,6 +8,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
 import { VipBadge } from '@/components/ui/VipBadge';
 import { radius, spacing } from '@/constants/theme';
+import { localCurrencyForCountry } from '@/features/earnings/format';
+import { usePreferredCountryCode } from '@/features/localization/countryPreference';
 import { useVipBilling } from '@/features/vip/useVipBilling';
 import { refreshVipStatus, useVipStatusState } from '@/features/vip/statusStore';
 import {
@@ -50,20 +53,42 @@ const ERROR_KEYS: Record<string, TranslationKey> = {
 function localPrice(
   product: VipProduct,
   country: string | null | undefined,
-  locale: string
-): { display: string; minor: number | null } {
+  locale: string,
+  preferredCurrency?: string | null
+): { display: string; minor: number | null; currency: string | null } {
   const code = (country ?? '').toUpperCase();
+  const wanted = preferredCurrency?.trim().toUpperCase();
   const price =
+    (wanted
+      ? product.prices.find((entry) => entry.currency.toUpperCase() === wanted)
+      : undefined) ??
     product.prices.find((entry) => entry.countryCode === code) ??
     product.prices.find((entry) => entry.countryCode === '*') ??
     product.prices[0];
-  if (!price) return { display: '—', minor: null };
-  return { display: formatCurrencyMinor(price.priceMinor, price.currency, locale), minor: price.priceMinor };
+  if (!price) return { display: '—', minor: null, currency: null };
+  return {
+    display: formatCurrencyMinor(price.priceMinor, price.currency, locale),
+    minor: price.priceMinor,
+    currency: price.currency.toUpperCase(),
+  };
 }
 
 export default function VipScreen() {
+  return (
+    <FeatureGuard feature="vip.screen">
+      <VipScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function VipScreenInner() {
   const router = useRouter();
-  const { t, locale, region, deviceRegion, isRTL, formatLongDate } = useI18n();
+  const { t, locale, region, deviceRegion, currencyDisplay, isRTL, formatLongDate } = useI18n();
+  const preferredCountry = usePreferredCountryCode();
+  const priceCountry = preferredCountry ?? region ?? deviceRegion;
+  const vipManageOn = useFeature('vip.manage');
+  const vipThemeOn = useFeature('vip.theme');
+  const framesOn = useFeature('frames.screen');
   const { snapshot, loading, error: loadError } = useVipStatusState();
   const [selectedCode, setSelectedCode] = useState<string>('sigo_vip_yearly');
   const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
@@ -96,13 +121,14 @@ export default function VipScreen() {
 
   const savings = useMemo(() => {
     if (!monthly || !yearly) return null;
-    const monthlyPrice = localPrice(monthly, region ?? deviceRegion, locale).minor;
-    const yearlyPrice = localPrice(yearly, region ?? deviceRegion, locale).minor;
+    const usdOnly = currencyDisplay === 'usd' ? 'USD' : null;
+    const monthlyPrice = localPrice(monthly, priceCountry, locale, usdOnly).minor;
+    const yearlyPrice = localPrice(yearly, priceCountry, locale, usdOnly).minor;
     if (!monthlyPrice || !yearlyPrice) return null;
     const percent = Math.round((1 - yearlyPrice / (monthlyPrice * 12)) * 100);
     const freeMonths = Math.max(0, Math.round(12 - yearlyPrice / monthlyPrice));
     return percent > 0 ? { percent, freeMonths } : null;
-  }, [monthly, yearly, region, deviceRegion, locale]);
+  }, [monthly, yearly, priceCountry, locale, currencyDisplay]);
 
   const busy = Boolean(
     selected && (billing.buyingCode === selected.code || billing.verifyingCode === selected.code)
@@ -170,6 +196,7 @@ export default function VipScreen() {
             <Ionicons name={isRTL ? 'chevron-forward' : 'chevron-back'} size={20} color={VIP_COLORS.text} />
           </Pressable>
           <View style={{ flex: 1 }} />
+          {vipManageOn ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('vip.manage')}
@@ -180,6 +207,7 @@ export default function VipScreen() {
               {t('vip.manage')}
             </AppText>
           </Pressable>
+          ) : null}
         </View>
 
         <ScrollView
@@ -248,6 +276,7 @@ export default function VipScreen() {
                   {t('vip.manage.expiresOn')}: {formatLongDate(snapshot.subscription.expiresAt)}
                 </AppText>
               ) : null}
+              {vipManageOn ? (
               <Pressable
                 accessibilityRole="button"
                 onPress={() => router.push('/vip/manage')}
@@ -265,6 +294,8 @@ export default function VipScreen() {
                   {t('vip.manage')}
                 </AppText>
               </Pressable>
+              ) : null}
+              {vipThemeOn ? (
               <Pressable
                 accessibilityRole="button"
                 onPress={() => router.push('/vip/theme')}
@@ -288,6 +319,29 @@ export default function VipScreen() {
                 </AppText>
                 <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={15} color={VIP_COLORS.textMuted} />
               </Pressable>
+              ) : null}
+              {framesOn ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push('/frames')}
+                style={{
+                  height: 44,
+                  borderRadius: radius.md,
+                  borderWidth: 1,
+                  borderColor: VIP_COLORS.borderSoft,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  paddingHorizontal: spacing.md,
+                  gap: spacing.sm,
+                }}
+              >
+                <Ionicons name="diamond-outline" size={17} color={VIP_COLORS.gold} />
+                <AppText variant="caption" color={VIP_COLORS.text} style={{ flex: 1 }}>
+                  {t('vip.benefit.frames')}
+                </AppText>
+                <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={15} color={VIP_COLORS.textMuted} />
+              </Pressable>
+              ) : null}
             </View>
           ) : null}
 
@@ -353,8 +407,16 @@ export default function VipScreen() {
               {products.map((product) => {
                 const active = product.code === selected?.code;
                 const storePrice = billing.priceByCode[product.code];
-                const fallback = localPrice(product, region ?? deviceRegion, locale);
-                const display = storePrice?.displayPrice ?? fallback.display;
+                const usdOnly = currencyDisplay === 'usd' ? 'USD' : null;
+                const fallback = localPrice(product, priceCountry, locale, usdOnly);
+                const targetCurrency = usdOnly
+                  ? 'USD'
+                  : localCurrencyForCountry(priceCountry)?.toUpperCase() ?? fallback.currency;
+                const storeCurrency = storePrice?.currency?.trim().toUpperCase() || null;
+                const useStorePrice =
+                  Boolean(storePrice) &&
+                  (!targetCurrency || !storeCurrency || storeCurrency === targetCurrency);
+                const display = useStorePrice && storePrice ? storePrice.displayPrice : fallback.display;
                 const isYearly = product.billingPeriod === 'year';
                 return (
                   <Pressable

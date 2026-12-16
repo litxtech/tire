@@ -10,6 +10,9 @@ export const CALL_CHAT_TOPIC = 'sigo.callchat';
 
 const MAX_MESSAGES = 80;
 const MAX_BODY_LENGTH = 600;
+// Sohbet kartı kapalıyken gelen mesajın videoda baloncuk olarak kalma süresi
+// (CallChatOverlay'deki soluklaşma süresiyle aynı olmalı).
+const PEEK_DURATION_MS = 3600;
 
 export interface CallChatMessage {
   id: string;
@@ -46,6 +49,8 @@ interface UseCallChatOptions {
 interface UseCallChatResult {
   messages: CallChatMessage[];
   unread: number;
+  /** Sohbet kapalıyken gelen son mesajın kimliği; kısa süre sonra temizlenir. */
+  peekId: string | null;
   peerLanguage: string | null;
   translatingIds: Set<string>;
   send: (text: string) => void;
@@ -96,6 +101,7 @@ export function useCallChat({
 }: UseCallChatOptions): UseCallChatResult {
   const [messages, setMessages] = useState<CallChatMessage[]>([]);
   const [unread, setUnread] = useState(0);
+  const [peekId, setPeekId] = useState<string | null>(null);
   const [peerLanguage, setPeerLanguage] = useState<string | null>(null);
   const [translatingIds, setTranslatingIds] = useState<Set<string>>(() => new Set());
 
@@ -103,6 +109,7 @@ export function useCallChat({
   const attemptedRef = useRef<Set<string>>(new Set());
   const callIdRef = useRef(callId);
   const openRef = useRef(open);
+  const peekTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const messagesRef = useRef<CallChatMessage[]>([]);
 
   useEffect(() => {
@@ -113,7 +120,22 @@ export function useCallChat({
     openRef.current = open;
   }, [open]);
 
-  const markRead = useCallback(() => setUnread(0), []);
+  const markRead = useCallback(() => {
+    setUnread(0);
+    // Kart açılınca mesaj listede görünür; bekleyen baloncuk/timer temizlenir.
+    setPeekId(null);
+    if (peekTimerRef.current) {
+      clearTimeout(peekTimerRef.current);
+      peekTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (peekTimerRef.current) clearTimeout(peekTimerRef.current);
+    },
+    []
+  );
 
   const append = useCallback((message: CallChatMessage) => {
     if (seenRef.current.has(message.id)) return;
@@ -178,7 +200,7 @@ export function useCallChat({
 
       if (parsed.lang) {
         setPeerLanguage(parsed.lang);
-        // Karşı tarafın dili öğrenilince daha önce gönderdiğimiz mesajlar da
+        // Karşı tarafın dili öğrenilince daha önce gönderdiklerimiz de
         // onun dilinde çevrilebilir hale gelir.
         if (parsed.lang !== language) {
           for (const item of messagesRef.current) {
@@ -203,6 +225,14 @@ export function useCallChat({
       translateMessage(message, language);
       if (!openRef.current) {
         setUnread((value) => value + 1);
+        // Sohbet kartı kapalıyken gelen mesaj videoda kısa süreli bir baloncuk
+        // olarak belirir; süre dolunca kaybolur, kart açıksa listede zaten var.
+        setPeekId(message.id);
+        if (peekTimerRef.current) clearTimeout(peekTimerRef.current);
+        peekTimerRef.current = setTimeout(() => {
+          peekTimerRef.current = null;
+          setPeekId((current) => (current === message.id ? null : current));
+        }, PEEK_DURATION_MS);
       }
     };
 
@@ -299,6 +329,7 @@ export function useCallChat({
   return {
     messages,
     unread,
+    peekId,
     peerLanguage,
     translatingIds,
     send,

@@ -110,6 +110,7 @@ const COIN_ENTRY: Record<string, Meta> = {
   purchase: { label: 'Satın alma', tone: 'green' },
   bonus: { label: 'Bonus', tone: 'blue' },
   call_spend: { label: 'Görüşme harcaması', tone: 'violet' },
+  call_voice_spend: { label: 'Mikrofon açma', tone: 'violet' },
   refund: { label: 'İade', tone: 'amber' },
   admin_adjustment: { label: 'Yönetici düzeltmesi', tone: 'red' },
   task_reward: { label: 'Görev ödülü', tone: 'green' },

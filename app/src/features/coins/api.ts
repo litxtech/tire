@@ -1,5 +1,9 @@
 import { DataError, toDataError } from '@/services/dataErrors';
 import { supabase } from '@/services/supabase';
+import {
+  fetchMyCollection,
+  fetchMySales,
+} from '@/features/privatePhotos/api';
 import { mapCoinPackage, type CoinPackage, type CoinPackageRow } from './packages';
 import {
   mapCoinTransaction,
@@ -8,6 +12,7 @@ import {
   type CoinTransaction,
   type CoinWallet,
   type CoinWalletRow,
+  type PrivatePhotoBreakdown,
 } from './types';
 
 export async function fetchCoinPackages(): Promise<CoinPackage[]> {
@@ -24,16 +29,19 @@ export async function fetchCoinPackages(): Promise<CoinPackage[]> {
 }
 
 export async function fetchCoinWallet(): Promise<CoinWallet> {
+  // Yerel oturum okuması: getUser her çağrıda ağ doğrulaması yapar ve cüzdan
+  // açılışında paralel istekler auth kilidinde bekleyebilir. Yetki yine sunucuda
+  // RLS ile denetlenir.
   const {
-    data: { user },
+    data: { session },
     error: authError,
-  } = await supabase.auth.getUser();
-  if (authError || !user) throw new DataError('errors.sessionRequired');
+  } = await supabase.auth.getSession();
+  if (authError || !session?.user) throw new DataError('errors.sessionRequired');
 
   const { data, error } = await supabase
     .from('coin_wallets')
     .select('user_id, purchased_coins, bonus_coins, spent_coins, total_coins, updated_at')
-    .eq('user_id', user.id)
+    .eq('user_id', session.user.id)
     .maybeSingle();
 
   if (error) throw toDataError(error, 'errors.loadFailed');
@@ -43,27 +51,86 @@ export async function fetchCoinWallet(): Promise<CoinWallet> {
 
 export async function fetchCoinTransactions(limit = 30): Promise<CoinTransaction[]> {
   const {
-    data: { user },
+    data: { session },
     error: authError,
-  } = await supabase.auth.getUser();
-  if (authError || !user) throw new DataError('errors.sessionRequired');
+  } = await supabase.auth.getSession();
+  if (authError || !session?.user) throw new DataError('errors.sessionRequired');
 
   const { data, error } = await supabase
     .from('coin_ledger')
     .select(
-      'id, entry_type, coin_kind, delta, balance_before, balance_after, status, payment_id, call_charge_id, task_earn_reward_id, created_at'
+      'id, entry_type, coin_kind, delta, balance_before, balance_after, status, payment_id, call_charge_id, task_earn_reward_id, private_photo_id, created_at'
     )
-    .eq('user_id', user.id)
+    .eq('user_id', session.user.id)
     .order('created_at', { ascending: false })
     .limit(limit);
 
   if (error) throw toDataError(error, 'errors.loadFailed');
   const rows = (data ?? []) as CoinLedgerRow[];
-  const taskTitles = await fetchTaskRewardTitles(rows.map((row) => row.task_earn_reward_id));
+  const [taskTitles, privateBreakdowns] = await Promise.all([
+    fetchTaskRewardTitles(rows.map((row) => row.task_earn_reward_id)),
+    fetchPrivatePhotoBreakdowns(rows),
+  ]);
   return rows.map((row) => ({
     ...mapCoinTransaction(row),
+    privatePhoto: row.private_photo_id
+      ? privateBreakdowns[row.private_photo_id] ?? null
+      : null,
     taskTitle: row.task_earn_reward_id ? taskTitles[row.task_earn_reward_id] ?? null : null,
   }));
+}
+
+/**
+ * Özel fotoğraf defter satırları için %60/%40 pay dökümünü okur.
+ * Satıcı tarafı private_photo_my_sales, alıcı tarafı private_photo_my_collection
+ * RPC'lerinden gelir; ek bilgi alınamazsa cüzdan satırı yine de gösterilir.
+ */
+async function fetchPrivatePhotoBreakdowns(
+  rows: CoinLedgerRow[]
+): Promise<Record<string, PrivatePhotoBreakdown>> {
+  const photoIds = rows
+    .filter((row) => Boolean(row.private_photo_id))
+    .map((row) => row.private_photo_id as string);
+  if (photoIds.length === 0) return {};
+
+  const needsSales = rows.some(
+    (row) => row.entry_type === 'private_photo_sale' && Boolean(row.private_photo_id)
+  );
+  const needsCollection = rows.some(
+    (row) => row.entry_type === 'private_photo_purchase' && Boolean(row.private_photo_id)
+  );
+
+  const [salesItems, collectionItems] = await Promise.all([
+    needsSales ? fetchMySales().then((sales) => sales.items).catch(() => []) : Promise.resolve([]),
+    needsCollection ? fetchMyCollection().catch(() => []) : Promise.resolve([]),
+  ]);
+
+  const result: Record<string, PrivatePhotoBreakdown> = {};
+  for (const sale of salesItems) {
+    if (!sale.id || !photoIds.includes(sale.id)) continue;
+    if (typeof sale.sellerCoins !== 'number' || typeof sale.commissionCoins !== 'number') continue;
+    const sellerCoins = sale.sellerCoins;
+    const commissionCoins = sale.commissionCoins;
+    result[sale.id] = {
+      priceCoins: sale.priceCoins > 0 ? sale.priceCoins : sellerCoins + commissionCoins,
+      sellerCoins,
+      commissionCoins,
+      role: 'seller',
+    };
+  }
+  for (const item of collectionItems) {
+    if (!item.photoId || result[item.photoId] || !photoIds.includes(item.photoId)) continue;
+    const priceCoins = item.pricePaid;
+    if (!Number.isFinite(priceCoins) || priceCoins <= 0) continue;
+    const sellerCoins = Math.floor((priceCoins * 60) / 100);
+    result[item.photoId] = {
+      priceCoins,
+      sellerCoins,
+      commissionCoins: priceCoins - sellerCoins,
+      role: 'buyer',
+    };
+  }
+  return result;
 }
 
 /** Cüzdan geçmişinde task_reward satırının hangi görevden geldiğini gösterir. */

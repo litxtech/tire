@@ -72,6 +72,8 @@ const RPC_ERROR_KEYS: Record<string, TranslationKey> = {
   invalid_reason: 'agency.errors.invalidReason',
   reason_required: 'agency.errors.invalidReason',
   plan_requires_approval: 'agency.errors.planApproval',
+  self_referral_not_allowed: 'agency.errors.selfReferral',
+  payout_currency_mismatch: 'agency.errors.currencyMismatch',
 };
 
 function agencyError(error: { message?: string; code?: string } | null, fallback: TranslationKey): DataError {

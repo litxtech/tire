@@ -3,7 +3,7 @@
     "name": "Sigo",
     "slug": "six7",
     "owner": "tiresix7",
-    "version": "1.0.1",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -42,7 +42,7 @@
           "fa"
         ]
       },
-      "buildNumber": "4"
+      "buildNumber": "7"
     },
     "android": {
       "package": "com.sigo.litxtech",
@@ -113,6 +113,17 @@
           "locationWhenInUsePermission": "Allow Sigo to use your location to find nearby people and share your location in chat."
         }
       ],
+      [
+        "expo-speech-recognition",
+        {
+          "speechRecognitionPermission": "Speech recognition is used to turn your speech into text messages during calls.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.tts",
+            "com.google.android.as"
+          ]
+        }
+      ],
       "@react-native-google-signin/google-signin",
       "react-native-compressor",
       "expo-video",
@@ -120,7 +131,8 @@
         "expo-notifications",
         {
           "color": "#5B5BD6",
-          "defaultChannel": "default"
+          "defaultChannel": "default",
+          "icon": "./assets/notification-icon.png"
         }
       ],
       [

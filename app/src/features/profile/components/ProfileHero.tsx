@@ -8,13 +8,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
 import { FullscreenImageModal } from '@/components/ui/FullscreenImageModal';
-import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
+import { resolveBadgeGender, VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { VipBadge } from '@/components/ui/VipBadge';
 import { SIGO_BRAND } from '@/constants/brand';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useVipFlags } from '@/features/vip/flagsCache';
+import { useAvatarFrame } from '@/features/frames/equippedCache';
+import { VIP_PROFILE_PALETTES } from '@/features/vip/vipTheme';
 import { useTheme } from '@/features/theme/ThemeProvider';
-import { useI18n } from '@/i18n';
+import { useI18n, type TranslationKey } from '@/i18n';
 import { profileVisuals } from '../profileVisuals';
 import type { ProfileStats, PublicProfile } from '../types';
 import { displayName } from '../utils';
@@ -89,8 +91,13 @@ export function ProfileHero({
   const { mode } = useTheme();
   const visual = profileVisuals(mode);
   const flags = useVipFlags(profile.id);
+  const equippedFrame = useAvatarFrame(profile.id);
+  const vipPalette =
+    flags.isVip && flags.profileTheme ? VIP_PROFILE_PALETTES[flags.profileTheme] : null;
   const [copied, setCopied] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
+  const [coverOpen, setCoverOpen] = useState(false);
+  const coverUri = flags.isVip && flags.coverUrl ? flags.coverUrl : null;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -122,12 +129,21 @@ export function ProfileHero({
         }}
       >
         <Image
-          source={visual.cover}
+          source={coverUri ? { uri: coverUri } : visual.cover}
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
           contentFit="cover"
+          contentPosition="center"
           cachePolicy="memory-disk"
           transition={180}
         />
+        {coverUri ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('vip.cover.view')}
+            onPress={() => setCoverOpen(true)}
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+          />
+        ) : null}
         <LinearGradient
           colors={[visual.coverScrim, 'rgba(0,0,0,0)']}
           start={{ x: 0.5, y: 0 }}
@@ -135,6 +151,15 @@ export function ProfileHero({
           pointerEvents="none"
           style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 128 }}
         />
+        {vipPalette ? (
+          <LinearGradient
+            colors={vipPalette.coverOverlay}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            pointerEvents="none"
+            style={{ position: 'absolute', top: 0, left: 0, right: 0, height: COVER_HEIGHT }}
+          />
+        ) : null}
         <LinearGradient
           colors={visual.coverFade}
           locations={visual.coverFadeLocations}
@@ -155,52 +180,65 @@ export function ProfileHero({
 
       <View style={{ alignItems: 'center', marginTop: -(RING_SIZE / 2 + 4), paddingHorizontal: spacing.xl }}>
         <View style={{ width: RING_SIZE, height: RING_SIZE }}>
-          <LinearGradient
-            colors={visual.ringGradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={{ flex: 1, borderRadius: RING_SIZE / 2, padding: 3 }}
-          >
-            <View
+          {equippedFrame ? (
+            <Avatar
+              uri={profile.avatarUrl}
+              name={displayName(profile)}
+              size={RING_SIZE}
+              frame={equippedFrame}
+              onPress={profile.avatarUrl ? () => setPhotoOpen(true) : undefined}
+              accessibilityLabel={t('profile.avatar.view')}
+            />
+          ) : (
+            <LinearGradient
+              colors={vipPalette ? vipPalette.ringGradient : visual.ringGradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={{ flex: 1, borderRadius: RING_SIZE / 2, padding: 3 }}
+            >
+              <View
+                style={{
+                  flex: 1,
+                  borderRadius: RING_SIZE / 2,
+                  backgroundColor: colors.background,
+                  padding: 3,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Avatar
+                  uri={profile.avatarUrl}
+                  name={displayName(profile)}
+                  size={RING_SIZE - 14}
+                  frame={null}
+                  onPress={profile.avatarUrl ? () => setPhotoOpen(true) : undefined}
+                  accessibilityLabel={t('profile.avatar.view')}
+                />
+              </View>
+            </LinearGradient>
+          )}
+
+          {flags.showBadge ? (
+            <LinearGradient
+              colors={['#FFE08A', '#D19A2A']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
               style={{
-                flex: 1,
-                borderRadius: RING_SIZE / 2,
-                backgroundColor: colors.background,
-                padding: 3,
+                position: 'absolute',
+                top: -4,
+                right: -2,
+                width: 28,
+                height: 28,
+                borderRadius: 14,
+                borderWidth: 2,
+                borderColor: colors.background,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Avatar
-                uri={profile.avatarUrl}
-                name={displayName(profile)}
-                size={RING_SIZE - 14}
-                frame={null}
-                onPress={profile.avatarUrl ? () => setPhotoOpen(true) : undefined}
-                accessibilityLabel={t('profile.avatar.view')}
-              />
-            </View>
-          </LinearGradient>
-
-          <LinearGradient
-            colors={['#FFE08A', '#D19A2A']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={{
-              position: 'absolute',
-              top: -4,
-              right: -2,
-              width: 28,
-              height: 28,
-              borderRadius: 14,
-              borderWidth: 2,
-              borderColor: colors.background,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <MaterialCommunityIcons name="crown" size={15} color="#5C3A00" />
-          </LinearGradient>
+              <MaterialCommunityIcons name="crown" size={15} color="#5C3A00" />
+            </LinearGradient>
+          ) : null}
 
           {online ? (
             <View
@@ -235,13 +273,10 @@ export function ProfileHero({
           {verified ? (
             <VerifiedBadge
               size={18}
-              gender={
-                profile.identityGender ??
-                (profile.gender === 'male' || profile.gender === 'female' ? profile.gender : null)
-              }
+              gender={resolveBadgeGender(profile.gender, profile.identityGender)}
             />
           ) : null}
-          {flags.showBadge ? <VipBadge size="sm" /> : null}
+          {flags.showBadge ? <VipBadge size="sm" animated /> : null}
         </View>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 1 }}>
@@ -305,6 +340,26 @@ export function ProfileHero({
             marginTop: spacing.md,
           }}
         >
+          {vipPalette && flags.profileTheme ? (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                borderRadius: radius.full,
+                backgroundColor: vipPalette.accentSoft,
+                borderWidth: 1,
+                borderColor: vipPalette.accentBorder,
+              }}
+            >
+              <Ionicons name="color-palette-outline" size={12} color={vipPalette.accentText} />
+              <AppText variant="small" color={vipPalette.accentText} style={{ fontWeight: '700' }}>
+                {t(`vip.theme.${flags.profileTheme}` as TranslationKey)}
+              </AppText>
+            </View>
+          ) : null}
           <View
             style={{
               flexDirection: 'row',
@@ -350,9 +405,9 @@ export function ProfileHero({
             marginTop: spacing.md,
             paddingVertical: spacing.sm,
             borderRadius: radius.lg,
-            backgroundColor: visual.statSurface,
+            backgroundColor: vipPalette ? vipPalette.accentSoft : visual.statSurface,
             borderWidth: 1,
-            borderColor: visual.statBorder,
+            borderColor: vipPalette ? vipPalette.accentBorder : visual.statBorder,
           }}
         >
           <Stat
@@ -373,6 +428,11 @@ export function ProfileHero({
         visible={photoOpen}
         uri={profile.avatarUrl}
         onClose={() => setPhotoOpen(false)}
+      />
+      <FullscreenImageModal
+        visible={coverOpen}
+        uri={coverUri}
+        onClose={() => setCoverOpen(false)}
       />
     </View>
   );

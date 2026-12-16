@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import {
   Badge,
@@ -38,6 +38,27 @@ const LANGUAGE_OPTIONS = [
   ['fa', 'فارسی'],
 ] as const;
 
+const DEFAULT_DISCOVER_COUNTRY_ORDER = ['VE', 'CO', 'MA', 'EG', 'PH', 'TR'];
+
+interface DiscoverCountryOption {
+  code: string;
+  name_en: string;
+  name_tr: string;
+}
+
+interface DiscoverCountryOrderResponse {
+  order: string[];
+  countries: DiscoverCountryOption[];
+  updated_at: string | null;
+}
+
+function flagEmoji(code: string): string {
+  return code
+    .toUpperCase()
+    .replace(/[^A-Z]/g, '')
+    .replace(/./g, (char) => String.fromCodePoint(127397 + char.charCodeAt(0)));
+}
+
 interface PlatformSettings {
   platform: {
     default_language: string;
@@ -55,6 +76,7 @@ interface PlatformSettings {
     max_withdrawal_minor: number | null;
     earnings_hold_hours: number | null;
     payout_provider: string | null;
+    payout_batch_day: number;
     distribution_ready: boolean;
   };
 }
@@ -237,6 +259,10 @@ function PlatformTab({
         )}
       </Card>
 
+      <div style={{ gridColumn: '1 / -1' }}>
+        <DiscoverCountryOrderCard canManage={canManage} />
+      </div>
+
       <Card title="Fiyat ve dağıtım" subtitle="İlgili modüllerden yönetilir">
         <div className="mini-stats">
           <div>
@@ -271,6 +297,231 @@ function PlatformTab({
   );
 }
 
+function DiscoverCountryOrderCard({ canManage }: { canManage: boolean }) {
+  const { data, loading, error, reload } = useAsync<DiscoverCountryOrderResponse>(
+    () => rpc<DiscoverCountryOrderResponse>('admin_get_discover_country_order'),
+    []
+  );
+  const [order, setOrder] = useState<string[]>([]);
+  const [search, setSearch] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (data) setOrder(data.order);
+  }, [data]);
+
+  const countries = useMemo(
+    () => new Map((data?.countries ?? []).map((country) => [country.code, country])),
+    [data]
+  );
+
+  function countryLabel(code: string): string {
+    const country = countries.get(code);
+    return country ? country.name_tr : code;
+  }
+
+  const available = useMemo(() => {
+    const needle = search.trim().toLocaleLowerCase('tr-TR');
+    return (data?.countries ?? []).filter((country) => {
+      if (order.includes(country.code)) return false;
+      if (!needle) return true;
+      return (
+        country.code.toLocaleLowerCase('tr-TR').includes(needle) ||
+        country.name_tr.toLocaleLowerCase('tr-TR').includes(needle) ||
+        country.name_en.toLocaleLowerCase('tr-TR').includes(needle)
+      );
+    });
+  }, [data, order, search]);
+
+  function move(index: number, direction: -1 | 1) {
+    if (busy) return;
+    const target = index + direction;
+    if (target < 0 || target >= order.length) return;
+    setOrder((previous) => {
+      const next = [...previous];
+      const [item] = next.splice(index, 1);
+      next.splice(target, 0, item);
+      return next;
+    });
+  }
+
+  function remove(code: string) {
+    if (busy) return;
+    setOrder((previous) => previous.filter((item) => item !== code));
+  }
+
+  function add(code: string) {
+    if (busy || order.includes(code) || order.length >= 60) return;
+    setOrder((previous) => [...previous, code]);
+  }
+
+  async function save() {
+    if (!canManage || busy) return;
+    if (reason.trim().length < 3) {
+      setActionError('Gerekçe en az 3 karakter olmalıdır.');
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      await rpc('admin_set_discover_country_order', {
+        p_country_codes: order,
+        p_reason: reason.trim(),
+      });
+      setReason('');
+      setNotice('Keşfet ülke sırası güncellendi.');
+      reload();
+    } catch (caught) {
+      setActionError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card
+      title="Keşfet ülke sırası"
+      subtitle="Ülke filtre çiplerinin görünme sırası. Kalan ülkeler kullanıcı sayısına göre arkadan eklenir."
+      actions={
+        canManage ? (
+          <button
+            type="button"
+            className="btn small"
+            disabled={busy}
+            onClick={() => setOrder([...DEFAULT_DISCOVER_COUNTRY_ORDER])}
+          >
+            Varsayılana dön
+          </button>
+        ) : undefined
+      }
+    >
+      {loading && !data && <Loading />}
+      {error && !data && <ErrorBox error={friendlyError(error)} onRetry={reload} />}
+      {data && (
+        <>
+          <p className="muted small">
+            İlk sıradaki ülkeler keşfet çiplerinde en başta görünür. Listede olmayan ülkeler mevcut
+            kullanıcı sayısına göre sıralanır.
+            {data.updated_at ? ` Son güncelleme: ${formatDateTime(data.updated_at)}` : ''}
+          </p>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {order.map((code, index) => (
+              <div
+                key={code}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '8px 10px',
+                  border: '1px solid var(--line)',
+                  borderRadius: 10,
+                  background: 'var(--surface-soft)',
+                }}
+              >
+                <span className="badge gray">{index + 1}</span>
+                <strong>
+                  {flagEmoji(code)} {countryLabel(code)}
+                </strong>
+                <span className="muted small">{code}</span>
+                {canManage && (
+                  <div className="inline-actions" style={{ marginLeft: 'auto' }}>
+                    <button
+                      type="button"
+                      className="btn tiny"
+                      disabled={busy || index === 0}
+                      onClick={() => move(index, -1)}
+                      aria-label={`${countryLabel(code)} yukarı`}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className="btn tiny"
+                      disabled={busy || index === order.length - 1}
+                      onClick={() => move(index, 1)}
+                      aria-label={`${countryLabel(code)} aşağı`}
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      className="btn tiny danger"
+                      disabled={busy}
+                      onClick={() => remove(code)}
+                    >
+                      Kaldır
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+            {order.length === 0 && (
+              <p className="muted small">
+                Sıra listesi boş; tüm ülkeler kullanıcı sayısına göre sıralanır.
+              </p>
+            )}
+          </div>
+
+          {canManage && (
+            <>
+              <Field label="Ülke ekle">
+                <input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Ülke adı veya kodu ara… (örn. Nijerya, NG)"
+                  disabled={busy || order.length >= 60}
+                />
+              </Field>
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 6,
+                  maxHeight: 180,
+                  overflowY: 'auto',
+                  padding: '2px 0',
+                }}
+              >
+                {available.map((country) => (
+                  <button
+                    type="button"
+                    key={country.code}
+                    className="btn tiny"
+                    disabled={busy || order.length >= 60}
+                    onClick={() => add(country.code)}
+                  >
+                    {flagEmoji(country.code)} {country.name_tr} ({country.code})
+                  </button>
+                ))}
+                {available.length === 0 && (
+                  <span className="muted small">
+                    {order.length >= 60 ? 'En fazla 60 ülke eklenebilir.' : 'Eşleşen ülke yok.'}
+                  </span>
+                )}
+              </div>
+
+              {actionError && <div className="alert error">{actionError}</div>}
+              {notice && <div className="alert success">{notice}</div>}
+              <Field label="Gerekçe" required>
+                <textarea rows={2} value={reason} onChange={(event) => setReason(event.target.value)} />
+              </Field>
+              <button type="button" className="btn primary" onClick={save} disabled={busy}>
+                {busy ? 'Kaydediliyor…' : 'Ülke sırasını kaydet'}
+              </button>
+            </>
+          )}
+          {!canManage && <p className="muted small">Değiştirmek için ayarları yönetme yetkisi gerekir.</p>}
+        </>
+      )}
+    </Card>
+  );
+}
+
 function FinanceTab({
   settings,
   canManage,
@@ -281,6 +532,7 @@ function FinanceTab({
   onChanged: () => void;
 }) {
   const [provider, setProvider] = useState(settings.finance.payout_provider ?? '');
+  const [batchDay, setBatchDay] = useState(String(settings.finance.payout_batch_day));
   const [holdHours, setHoldHours] = useState(
     settings.finance.earnings_hold_hours == null ? '' : String(settings.finance.earnings_hold_hours),
   );
@@ -304,6 +556,7 @@ function FinanceTab({
 
   useEffect(() => {
     setProvider(settings.finance.payout_provider ?? '');
+    setBatchDay(String(settings.finance.payout_batch_day));
     setHoldHours(
       settings.finance.earnings_hold_hours == null ? '' : String(settings.finance.earnings_hold_hours),
     );
@@ -335,6 +588,11 @@ function FinanceTab({
       setError('Bekleme süresi 0-720 saat arasında olmalıdır.');
       return;
     }
+    const day = Number(batchDay);
+    if (!Number.isInteger(day) || day < 1 || day > 28) {
+      setError('Aylık ödeme günü 1-28 arasında olmalıdır.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -345,6 +603,12 @@ function FinanceTab({
         p_max_withdrawal_minor: maxMinor,
         p_reason: payoutReason.trim(),
       });
+      if (day !== settings.finance.payout_batch_day) {
+        await rpc('admin_set_payout_batch_day', {
+          p_day: day,
+          p_reason: payoutReason.trim(),
+        });
+      }
       setPayoutReason('');
       setNotice('Ödeme ayarları güncellendi. Sağlayıcı tanımlı değilse çekim tamamlanamaz.');
       onChanged();
@@ -398,6 +662,16 @@ function FinanceTab({
                 disabled={!canManage}
                 onChange={(event) => setProvider(event.target.value)}
                 placeholder="örn. stripe / payoneer (henüz kesin değil)"
+              />
+            </Field>
+            <Field label="Aylık ödeme günü" hint="1-28. Ödemeler bu gün tek seferde gönderilir.">
+              <input
+                type="number"
+                min={1}
+                max={28}
+                value={batchDay}
+                disabled={!canManage}
+                onChange={(event) => setBatchDay(event.target.value)}
               />
             </Field>
             <Field label="Kazanç bekleme süresi (saat)" hint="Boş = otomatik çevirim yok.">

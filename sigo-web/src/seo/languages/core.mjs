@@ -16,14 +16,17 @@ export const ES = {
     meet: 'conocer-gente-nueva',
     video: 'videollamada',
     privateMsg: 'mensajes-privados',
+    nightChat: 'chat-nocturno',
     agency: 'programa-de-agencias',
     blog: 'guias',
+    earn: 'ganar-dinero',
+    invite: 'invitar-amigos-ganar',
   },
   meta: {
     home: {
-      title: 'Sigo — Conoce gente cerca de ti, a tu ritmo',
+      title: 'Sigo Chat — Chat privado 18+ y videollamadas cerca de ti',
       description:
-        'Sigo es una app de descubrimiento social para mayores de 18 años. Descubre perfiles cercanos, habla en privado, traduce chats y pasa a videollamada cuando ambos queráis.',
+        'Sigo Chat es una app para adultos 18+: conoce gente cerca, envía mensajes privados, traduce chats y empieza una videollamada o llamada solo cuando ambos queráis.',
     },
     features: {
       title: 'Funciones de Sigo — Chat privado, llamadas y traducción',
@@ -38,7 +41,7 @@ export const ES = {
     download: {
       title: 'Descargar Sigo — App social gratis para mayores de 18',
       description:
-        'Descarga Sigo para iOS o Android, o abre la versión web. Gratis, solo para mayores de 18 años, con monedas opcionales y sin suscripción.',
+        'Descarga Sigo para iOS o Android, o abre la versión web. Gratis, solo para mayores de 18 años, con monedas opcionales y suscripción VIP opcional.',
     },
   },
   home: {
@@ -71,7 +74,7 @@ export const ES = {
     },
     {
       title: 'Regalos virtuales y monedas',
-      body: 'Envía un pequeño regalo para alegrar el día. Las monedas son opcionales y se compran dentro de la app, sin suscripción.',
+      body: 'Envía un pequeño regalo para alegrar el día. Las monedas son opcionales y se compran dentro de la app; la suscripción VIP es opcional.',
     },
     {
       title: 'Controles de seguridad',
@@ -97,7 +100,7 @@ export const ES = {
       },
       {
         h: 'Monedas opcionales, precios claros',
-        p: 'Sigo es gratis de descargar y usar. Las monedas son una moneda interna opcional para regalos virtuales y extras. No hay suscripción, las monedas no tienen valor en efectivo y las compras se procesan en Google Play o App Store según sus normas de reembolso.',
+        p: 'Sigo es gratis de descargar y usar. Las monedas son una moneda interna opcional para regalos virtuales y extras. La suscripción VIP es opcional, las monedas no tienen valor en efectivo y las compras se procesan en Google Play o App Store según sus normas de reembolso.',
       },
     ],
   },
@@ -153,7 +156,7 @@ export const ES = {
   faqs: [
     {
       q: '¿Sigo es gratis?',
-      a: 'Sí. Descargar y usar Sigo es gratis. Hay paquetes de monedas opcionales dentro de la app para regalos virtuales y extras, y no hay suscripción.',
+      a: 'Sí. Descargar y usar Sigo es gratis. Hay paquetes de monedas opcionales dentro de la app para regalos virtuales y extras, y una suscripción VIP opcional desbloquea funciones extra.',
     },
     {
       q: '¿Quién puede usar Sigo?',
@@ -219,7 +222,7 @@ export const ES = {
       'Gratis de descargar y usar',
       'Solo para mayores de 18 años',
       'Mensajes privados, llamadas y traducción',
-      'Monedas opcionales, sin suscripción',
+      'Monedas opcionales y VIP opcional',
     ],
   },
   cta: {
@@ -312,29 +315,32 @@ export const TR = {
     meet: 'yeni-insanlarla-tanis',
     video: 'goruntulu-sohbet',
     privateMsg: 'ozel-mesajlasma',
+    nightChat: 'gece-sohbeti',
     agency: 'ajans-programi',
     blog: 'rehberler',
+    earn: 'para-kazan',
+    invite: 'arkadasini-davet-et-para-kazan',
   },
   meta: {
     home: {
-      title: 'Sigo — Görüntülü chat ve yakınındaki insanlarla tanış',
+      title: 'Sigo Chat — Canlı Sohbet, 1v1 Görüntülü ve Sesli Sohbet',
       description:
-        'Sigo 18 yaş üstü bir sosyal keşif uygulaması. Yakınındaki profilleri keşfet, özel mesajlaş, sohbeti çevir ve iki taraf da istediğinde görüntülü aramaya geç.',
+        'Sigo Chat ile yakınındaki gerçek kişilerle 1v1 yazış, hazır olduğunda görüntülü veya sesli aramaya geç. Ücretsiz, 18+, herkese açık akış yok, yerleşik çeviri var.',
     },
     features: {
-      title: 'Sigo özellikleri — Özel sohbet, arama ve çeviri',
+      title: 'Sigo Özellikleri — Canlı Sohbet, 1v1 Arama ve Çeviri',
       description:
-        'Sigo’nun özelliklerini keşfet: yaklaşık mesafeyle keşif, özel mesajlaşma, görüntülü ve sesli arama, yerleşik çeviri, isteğe bağlı jetonlar ve güvenlik kontrolleri.',
+        'Yakınındaki profilleri keşfet, özel mesajlaş, sohbeti anında çevir ve iki taraf da istediğinde 1v1 görüntülü veya sesli aramaya geç. Ücretsiz, 18+.',
     },
     faq: {
-      title: 'Sigo SSS — Yaş, gizlilik, jeton ve hesap soruları',
+      title: 'Sigo SSS — Ücretsiz mi, 18+, Jeton ve Gizlilik Yanıtları',
       description:
-        'Sigo hakkında yanıtlar: kimler kullanabilir, yakındaki keşif nasıl çalışır, sohbet çevirisi, jetonlar, iadeler, şifreleme, hesap silme ve web sürümü.',
+        'Sigo nasıl çalışır? Kimler kullanabilir, sohbet ve arama ücretsiz mi, jetonlar ne işe yarar, konum gizli mi, hesap nasıl silinir? Tüm yanıtlar burada.',
     },
     download: {
-      title: 'Sigo indir — 18+ ücretsiz sosyal keşif uygulaması',
+      title: 'Sigo İndir — Canlı Sohbet ve 1v1 Görüntülü Sohbet Uygulaması',
       description:
-        'Sigo’yu iOS veya Android için indir ya da web uygulamasını tarayıcında aç. Ücretsiz, yalnızca 18 yaş üstü, isteğe bağlı jetonlarla ve abonelik olmadan.',
+        'Sigo’yu iOS, Android veya webde ücretsiz kullan. Yakınındaki yetişkinlerle özel sohbet et, 1v1 görüntülü veya sesli aramaya geç. 18+, isteğe bağlı VIP abonelik.',
     },
   },
   home: {
@@ -367,7 +373,7 @@ export const TR = {
     },
     {
       title: 'Sanal hediyeler ve jetonlar',
-      body: 'Birinin gününü güzelleştirmek için küçük bir hediye gönder. Jetonlar isteğe bağlıdır ve uygulama içinde alınır; abonelik yoktur.',
+      body: 'Birinin gününü güzelleştirmek için küçük bir hediye gönder. Jetonlar isteğe bağlıdır ve uygulama içinde alınır; VIP aboneliği de isteğe bağlıdır.',
     },
     {
       title: 'Güvenlik kontrolleri',
@@ -393,7 +399,7 @@ export const TR = {
       },
       {
         h: 'Jetonlar isteğe bağlı, fiyatlar net',
-        p: 'Sigo’yu indirmek ve kullanmak ücretsizdir. Jetonlar sanal hediyeler ve bazı ekstralar için isteğe bağlı bir uygulama içi para birimidir. Abonelik yoktur, jetonların nakit değeri yoktur ve satın almalar Google Play veya App Store tarafından kendi iade kurallarıyla işlenir.',
+        p: 'Sigo’yu indirmek ve kullanmak ücretsizdir. Jetonlar sanal hediyeler ve bazı ekstralar için isteğe bağlı bir uygulama içi para birimidir. VIP aboneliği isteğe bağlıdır, jetonların nakit değeri yoktur ve satın almalar Google Play veya App Store tarafından kendi iade kurallarıyla işlenir.',
       },
     ],
   },
@@ -449,7 +455,7 @@ export const TR = {
   faqs: [
     {
       q: 'Sigo ücretsiz mi?',
-      a: 'Evet. Sigo’yu indirmek ve kullanmak ücretsizdir. Sanal hediyeler ve ekstralar için uygulama içinde isteğe bağlı jeton paketleri vardır; abonelik yoktur.',
+      a: 'Evet. Sigo’yu indirmek ve kullanmak ücretsizdir. Sanal hediyeler ve ekstralar için uygulama içinde isteğe bağlı jeton paketleri vardır; VIP aboneliği isteğe bağlıdır ve ekstra özellikler sunar.',
     },
     {
       q: 'Sigo’yu kimler kullanabilir?',
@@ -515,7 +521,7 @@ export const TR = {
       'İndirmek ve kullanmak ücretsiz',
       'Yalnızca 18 yaş ve üzeri',
       'Özel mesajlar, aramalar ve çeviri',
-      'İsteğe bağlı jetonlar, abonelik yok',
+      'İsteğe bağlı jetonlar ve VIP',
     ],
   },
   cta: {
@@ -608,14 +614,17 @@ export const AR = {
     meet: 'taaruf',
     video: 'mukalama-video',
     privateMsg: 'rasail-khasa',
+    nightChat: 'dardasha-layliya',
     agency: 'barnamaj-alwikalat',
     blog: 'mudawana',
+    earn: 'kasb-almal',
+    invite: 'daawa-alasdiqaa-wakasb',
   },
   meta: {
     home: {
-      title: 'سيغو — تعرّف على أشخاص قريبين منك، بشروطك',
+      title: 'سيغو شات Sigo Chat — تعارف خاص 18+ ومكالمات فيديو',
       description:
-        'سيغو تطبيق اكتشاف اجتماعي للبالغين 18 عامًا وأكثر. اكتشف ملفات قريبة، تحدّث بخصوصية، ترجم المحادثات، وابدأ مكالمة فيديو عندما تريدان ذلك معًا.',
+        'سيغو شات تطبيق للبالغين 18+: تعرّف على أشخاص قريبين، أرسل رسائل خاصة، استخدم الترجمة المدمجة، وابدأ مكالمة فيديو أو صوت عندما يريد الطرفان معًا.',
     },
     features: {
       title: 'ميزات سيغو — محادثة خاصة ومكالمات وترجمة',
@@ -630,7 +639,7 @@ export const AR = {
     download: {
       title: 'تحميل سيغو — تطبيق تواصل مجاني للبالغين 18+',
       description:
-        'حمّل سيغو لنظام iOS أو Android، أو افتح نسخة الويب في متصفحك. مجاني، للبالغين 18 عامًا وأكثر، مع عملات اختيارية وبدون اشتراك.',
+        'حمّل سيغو لنظام iOS أو Android، أو افتح نسخة الويب في متصفحك. مجاني، للبالغين 18 عامًا وأكثر، مع عملات اختيارية واشتراك VIP اختياري.',
     },
   },
   home: {
@@ -663,7 +672,7 @@ export const AR = {
     },
     {
       title: 'هدايا افتراضية وعملات',
-      body: 'أرسل هدية صغيرة لتُسعد يوم شخص ما. العملات اختيارية وتُشترى داخل التطبيق، وبدون اشتراك.',
+      body: 'أرسل هدية صغيرة لتُسعد يوم شخص ما. العملات اختيارية وتُشترى داخل التطبيق، واشتراك VIP اختياري.',
     },
     {
       title: 'أدوات أمان',
@@ -689,7 +698,7 @@ export const AR = {
       },
       {
         h: 'العملات اختيارية والأسعار واضحة',
-        p: 'تحميل سيغو واستخدامه مجاني. العملات عملة داخلية اختيارية للهدايا الافتراضية والإضافات. لا يوجد اشتراك، ولا قيمة نقدية للعملات، وتُعالج عمليات الشراء عبر Google Play أو App Store وفق قواعد الاسترداد الخاصة بهما.',
+        p: 'تحميل سيغو واستخدامه مجاني. العملات عملة داخلية اختيارية للهدايا الافتراضية والإضافات. اشتراك VIP اختياري، ولا قيمة نقدية للعملات، وتُعالج عمليات الشراء عبر Google Play أو App Store وفق قواعد الاسترداد الخاصة بهما.',
       },
     ],
   },
@@ -745,7 +754,7 @@ export const AR = {
   faqs: [
     {
       q: 'هل سيغو مجاني؟',
-      a: 'نعم. تحميل سيغو واستخدامه مجاني. تتوفر حزم عملات اختيارية داخل التطبيق للهدايا الافتراضية والإضافات، ولا يوجد اشتراك.',
+      a: 'نعم. تحميل سيغو واستخدامه مجاني. تتوفر حزم عملات اختيارية داخل التطبيق للهدايا الافتراضية والإضافات، واشتراك VIP اختياري يضيف مزايا إضافية.',
     },
     {
       q: 'من يمكنه استخدام سيغو؟',
@@ -811,7 +820,7 @@ export const AR = {
       'تحميل واستخدام مجاني',
       'للبالغين 18 عامًا وأكثر فقط',
       'رسائل خاصة ومكالمات وترجمة',
-      'عملات اختيارية وبدون اشتراك',
+      'عملات اختيارية واشتراك VIP اختياري',
     ],
   },
   cta: {
@@ -904,14 +913,17 @@ export const FIL = {
     meet: 'makilala-ang-bago',
     video: 'video-call',
     privateMsg: 'pribadong-mensahe',
+    nightChat: 'chat-sa-gabi',
     agency: 'programa-ng-agencias',
     blog: 'mga-gabay',
+    earn: 'kumita-ng-pera',
+    invite: 'mag-imbita-ng-kaibigan-kumita',
   },
   meta: {
     home: {
-      title: 'Sigo — Makilala ang mga taong malapit sa iyo, sa sarili mong paraan',
+      title: 'Sigo Chat — Pribadong chat at video call sa mga malapit',
       description:
-        'Ang Sigo ay social discovery app para sa 18 pataas. Tuklasin ang mga profile sa malapit, mag-usap nang pribado, mag-translate ng chat, at tumawag kapag pareho ninyong gusto.',
+        'Ang Sigo Chat ay app para sa 18 pataas: makilala ang mga malapit, mag-usap nang pribado, mag-translate ng chat at tumawag kapag pareho ninyong gusto. Walang public feed.',
     },
     features: {
       title: 'Mga tampok ng Sigo — Pribadong chat, tawag at translation',
@@ -926,7 +938,7 @@ export const FIL = {
     download: {
       title: 'I-download ang Sigo — Libreng 18+ social discovery app',
       description:
-        'I-download ang Sigo para sa iOS o Android, o buksan ang web app sa browser. Libre, para sa 18 pataas, may opsyonal na coins at walang subscription.',
+        'I-download ang Sigo para sa iOS o Android, o buksan ang web app sa browser. Libre, para sa 18 pataas, may opsyonal na coins at opsyonal na VIP subscription.',
     },
   },
   home: {
@@ -959,7 +971,7 @@ export const FIL = {
     },
     {
       title: 'Virtual gifts at coins',
-      body: 'Magpadala ng maliit na regalo para mapasaya ang isang tao. Opsyonal ang coins at binibili sa app — walang subscription.',
+      body: 'Magpadala ng maliit na regalo para mapasaya ang isang tao. Opsyonal ang coins at binibili sa app, at opsyonal din ang VIP subscription.',
     },
     {
       title: 'Safety controls',
@@ -985,7 +997,7 @@ export const FIL = {
       },
       {
         h: 'Opsyonal ang coins, malinaw ang presyo',
-        p: 'Libreng i-download at gamitin ang Sigo. Ang coins ay opsyonal na in-app currency para sa virtual gifts at ilang extras. Walang subscription, walang cash value ang coins, at pinoproseso ng Google Play o App Store ang mga pagbili ayon sa kanilang refund rules.',
+        p: 'Libreng i-download at gamitin ang Sigo. Ang coins ay opsyonal na in-app currency para sa virtual gifts at ilang extras. Opsyonal ang VIP subscription, walang cash value ang coins, at pinoproseso ng Google Play o App Store ang mga pagbili ayon sa kanilang refund rules.',
       },
     ],
   },
@@ -1041,7 +1053,7 @@ export const FIL = {
   faqs: [
     {
       q: 'Libre ba ang Sigo?',
-      a: 'Oo. Libreng i-download at gamitin ang Sigo. May opsyonal na coin packages sa app para sa virtual gifts at extras, at walang subscription.',
+      a: 'Oo. Libreng i-download at gamitin ang Sigo. May opsyonal na coin packages sa app para sa virtual gifts at extras, at may opsyonal na VIP subscription para sa dagdag na features.',
     },
     {
       q: 'Sino ang puwedeng gumamit ng Sigo?',
@@ -1107,7 +1119,7 @@ export const FIL = {
       'Libreng i-download at gamitin',
       'Para sa 18 pataas lang',
       'Pribadong mensahe, tawag at translation',
-      'Opsyonal na coins, walang subscription',
+      'Opsyonal na coins at VIP',
     ],
   },
   cta: {
@@ -1200,14 +1212,17 @@ export const PT = {
     meet: 'conhecer-pessoas',
     video: 'chamada-de-video',
     privateMsg: 'mensagens-privadas',
+    nightChat: 'chat-noturno',
     agency: 'programa-de-agencias',
     blog: 'guias',
+    earn: 'ganhar-dinheiro',
+    invite: 'convidar-amigos-ganhar',
   },
   meta: {
     home: {
-      title: 'Sigo — Conheça pessoas por perto, do seu jeito',
+      title: 'Sigo Chat — Chat privado 18+ e chamadas de vídeo por perto',
       description:
-        'O Sigo é um app de descoberta social para maiores de 18 anos. Descubra perfis próximos, converse em particular, traduza chats e faça chamadas quando os dois quiserem.',
+        'O Sigo Chat é um app para maiores de 18 anos: conheça pessoas por perto, converse em particular, traduza chats e faça chamadas opcionais quando os dois quiserem.',
     },
     features: {
       title: 'Recursos do Sigo — Chat privado, chamadas e tradução',
@@ -1222,7 +1237,7 @@ export const PT = {
     download: {
       title: 'Baixar o Sigo — App social grátis para maiores de 18',
       description:
-        'Baixe o Sigo para iOS ou Android, ou abra a versão web no navegador. Grátis, só para maiores de 18 anos, com moedas opcionais e sem assinatura.',
+        'Baixe o Sigo para iOS ou Android, ou abra a versão web no navegador. Grátis, só para maiores de 18 anos, com moedas opcionais e assinatura VIP opcional.',
     },
   },
   home: {
@@ -1255,7 +1270,7 @@ export const PT = {
     },
     {
       title: 'Presentes virtuais e moedas',
-      body: 'Envie um presente pequeno para alegrar o dia de alguém. As moedas são opcionais e compradas no app, sem assinatura.',
+      body: 'Envie um presente pequeno para alegrar o dia de alguém. As moedas são opcionais e compradas no app; a assinatura VIP é opcional.',
     },
     {
       title: 'Controles de segurança',
@@ -1281,7 +1296,7 @@ export const PT = {
       },
       {
         h: 'Moedas opcionais, preços claros',
-        p: 'O Sigo é grátis para baixar e usar. As moedas são uma moeda interna opcional para presentes virtuais e extras. Não há assinatura, as moedas não têm valor em dinheiro e as compras são processadas pelo Google Play ou App Store conforme as regras de reembolso deles.',
+        p: 'O Sigo é grátis para baixar e usar. As moedas são uma moeda interna opcional para presentes virtuais e extras. A assinatura VIP é opcional, as moedas não têm valor em dinheiro e as compras são processadas pelo Google Play ou App Store conforme as regras de reembolso deles.',
       },
     ],
   },
@@ -1337,7 +1352,7 @@ export const PT = {
   faqs: [
     {
       q: 'O Sigo é grátis?',
-      a: 'Sim. Baixar e usar o Sigo é grátis. Há pacotes de moedas opcionais dentro do app para presentes virtuais e extras, e não há assinatura.',
+      a: 'Sim. Baixar e usar o Sigo é grátis. Há pacotes de moedas opcionais dentro do app para presentes virtuais e extras, e uma assinatura VIP opcional desbloqueia recursos extras.',
     },
     {
       q: 'Quem pode usar o Sigo?',
@@ -1403,7 +1418,7 @@ export const PT = {
       'Grátis para baixar e usar',
       'Somente para maiores de 18 anos',
       'Mensagens privadas, chamadas e tradução',
-      'Moedas opcionais, sem assinatura',
+      'Moedas opcionais e VIP opcional',
     ],
   },
   cta: {

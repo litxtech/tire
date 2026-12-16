@@ -33,6 +33,8 @@ interface TicketRow {
   updated_at: string;
   closed_at: string | null;
   message_count: number;
+  is_vip: boolean;
+  priority: boolean;
 }
 
 interface TicketDetail {
@@ -51,6 +53,8 @@ interface TicketDetail {
     country_code: string | null;
     assigned_username: string | null;
     email: string | null;
+    is_vip: boolean;
+    priority: boolean;
   };
   messages: {
     id: string;
@@ -170,6 +174,8 @@ export function Support() {
                         </td>
                         <td>
                           <Link to={`/users/${row.user_id}`}>@{row.username}</Link>
+                          {row.is_vip ? <Badge tone="violet">VIP</Badge> : null}
+                          {row.priority ? <Badge tone="amber">Öncelikli</Badge> : null}
                         </td>
                         <td>
                           <Badge tone={st.tone}>{st.label}</Badge>
@@ -288,7 +294,11 @@ function TicketModal({
       open
       wide
       title={data ? data.ticket.subject : 'Destek talebi'}
-      subtitle={data ? `@${data.ticket.username} · ${ticketCategory(data.ticket.category).label}` : undefined}
+      subtitle={
+        data
+          ? `@${data.ticket.username}${data.ticket.is_vip ? ' · VIP' : ''} · ${ticketCategory(data.ticket.category).label}`
+          : undefined
+      }
       onClose={onClose}
       footer={
         <div className="row gap end">
@@ -308,6 +318,17 @@ function TicketModal({
               ['Talep ID', <span className="mono">{data.ticket.id}</span>],
               ['Durum', <Badge tone={ticketStatus(data.ticket.status).tone}>{ticketStatus(data.ticket.status).label}</Badge>],
               ['Kullanıcı', <Link to={`/users/${data.ticket.user_id}`} onClick={onClose}>@{data.ticket.username}</Link>],
+              [
+                'VIP',
+                data.ticket.is_vip ? (
+                  <span className="row gap">
+                    <Badge tone="violet">VIP</Badge>
+                    {data.ticket.priority ? <Badge tone="amber">Öncelikli destek</Badge> : null}
+                  </span>
+                ) : (
+                  '—'
+                ),
+              ],
               ['Ülke', data.ticket.country_code ?? '—'],
               ['E-posta', data.ticket.email ?? <span className="muted">görüntüleme yetkisi yok</span>],
               ['Atanan', data.ticket.assigned_username ? `@${data.ticket.assigned_username}` : '—'],

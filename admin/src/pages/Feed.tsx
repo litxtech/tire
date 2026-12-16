@@ -61,6 +61,7 @@ interface PostRow {
   avatar_url: string | null;
   caption: string | null;
   status: string;
+  review_safe: boolean;
   report_count: number;
   created_at: string;
   removed_at: string | null;
@@ -154,7 +155,10 @@ export function Feed() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<unknown>(null);
 
-  const [action, setAction] = useState<{ kind: 'remove' | 'restore' | 'review'; post: PostRow } | null>(null);
+  const [action, setAction] = useState<{
+    kind: 'remove' | 'restore' | 'review' | 'safe' | 'unsafe';
+    post: PostRow;
+  } | null>(null);
   const [userAction, setUserAction] = useState<{
     kind: 'restrict' | 'suspend';
     userId: string;
@@ -229,18 +233,31 @@ export function Feed() {
     setBusy(true);
     setActionError(null);
     try {
-      await rpc('admin_set_feed_post_status', {
-        p_post_id: action.post.id,
-        p_action: action.kind,
-        p_reason: reason || null,
-      });
-      setNotice(
-        action.kind === 'remove'
-          ? 'Gönderi kaldırıldı ve denetim kaydına yazıldı.'
-          : action.kind === 'restore'
-            ? 'Gönderi yeniden yayına alındı.'
-            : 'Gönderi incelemeye alındı.'
-      );
+      if (action.kind === 'safe' || action.kind === 'unsafe') {
+        await rpc('admin_set_feed_post_review_safe', {
+          p_post_id: action.post.id,
+          p_review_safe: action.kind === 'safe',
+          p_reason: reason || null,
+        });
+        setNotice(
+          action.kind === 'safe'
+            ? 'Gönderi inceleme güvenli işaretlendi; güvenli hesapta görünür.'
+            : 'Gönderinin inceleme güvenli işareti kaldırıldı.'
+        );
+      } else {
+        await rpc('admin_set_feed_post_status', {
+          p_post_id: action.post.id,
+          p_action: action.kind,
+          p_reason: reason || null,
+        });
+        setNotice(
+          action.kind === 'remove'
+            ? 'Gönderi kaldırıldı ve denetim kaydına yazıldı.'
+            : action.kind === 'restore'
+              ? 'Gönderi yeniden yayına alındı.'
+              : 'Gönderi incelemeye alındı.'
+        );
+      }
       setAction(null);
       refreshAll();
     } catch (caught) {
@@ -548,7 +565,10 @@ export function Feed() {
                           </div>
                         </td>
                         <td>
-                          <Badge tone={meta.tone}>{meta.label}</Badge>
+                          <div className="row gap">
+                            <Badge tone={meta.tone}>{meta.label}</Badge>
+                            {row.review_safe ? <Badge tone="green">İnceleme güvenli</Badge> : null}
+                          </div>
                         </td>
                         <td>
                           {row.like_count} / {row.comment_count}
@@ -654,6 +674,17 @@ export function Feed() {
                   İncelemeye al
                 </button>
               )}
+              {canModerate && detail.status !== 'deleted' && (
+                <button
+                  className="btn subtle"
+                  onClick={() => {
+                    setActionError(null);
+                    setAction({ kind: detail.review_safe ? 'unsafe' : 'safe', post: detail });
+                  }}
+                >
+                  {detail.review_safe ? 'Güvenli işaretini kaldır' : 'İnceleme güvenli işaretle'}
+                </button>
+              )}
               {canManageUsers && (
                 <>
                   <button
@@ -687,6 +718,14 @@ export function Feed() {
             <KeyValue
               rows={[
                 ['Durum', <Badge tone={(STATUS_META[detail.status] ?? { tone: 'gray' as const }).tone}>{STATUS_META[detail.status]?.label ?? detail.status}</Badge>],
+                [
+                  'İnceleme güvenli',
+                  detail.review_safe ? (
+                    <Badge tone="green">Güvenli</Badge>
+                  ) : (
+                    <Badge tone="gray">Değil</Badge>
+                  ),
+                ],
                 ['Hesap durumu', detail.account_status ?? '—'],
                 ['Beğeni / Yorum', `${detail.like_count} / ${detail.comment_count}`],
                 ['Şikâyet', String(detail.report_count)],
@@ -745,14 +784,28 @@ export function Feed() {
             ? 'Gönderiyi kaldır'
             : action?.kind === 'restore'
               ? 'Gönderiyi geri yükle'
-              : 'İncelemeye al'
+              : action?.kind === 'safe'
+                ? 'İnceleme güvenli işaretle'
+                : action?.kind === 'unsafe'
+                  ? 'Güvenli işaretini kaldır'
+                  : 'İncelemeye al'
         }
         description={
-          action?.post ? `@${action.post.username} · ${shortId(action.post.id)}` : undefined
+          action?.kind === 'safe' || action?.kind === 'unsafe'
+            ? `${action.post ? `@${action.post.username} · ${shortId(action.post.id)} · ` : ''}${
+                action.kind === 'safe'
+                  ? 'İçerik çıplaklık açısından incelendiyse işaretleyin; güvenli hesapta yalnızca bu pencereler gösterilir.'
+                  : 'Bu pencere güvenli hesaptan gizlenir.'
+              }`
+            : action?.post
+              ? `@${action.post.username} · ${shortId(action.post.id)}`
+              : undefined
         }
         confirmLabel="Uygula"
         danger={action?.kind === 'remove'}
-        reasonRequired={action?.kind === 'remove'}
+        reasonRequired={
+          action?.kind === 'remove' || action?.kind === 'safe' || action?.kind === 'unsafe'
+        }
         busy={busy}
         error={actionError}
         onCancel={() => setAction(null)}

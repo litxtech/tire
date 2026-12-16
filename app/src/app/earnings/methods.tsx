@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, Switch, View } from 'react-native';
@@ -49,6 +50,14 @@ const EMPTY_FORM: FormState = {
 };
 
 export default function PayoutMethodsScreen() {
+  return (
+    <FeatureGuard feature="wallet.manage_methods">
+      <PayoutMethodsScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function PayoutMethodsScreenInner() {
   const { t, language } = useI18n();
   const { user, loading: authLoading } = useAuth();
 

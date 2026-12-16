@@ -16,14 +16,17 @@ export const EN = {
     meet: 'meet-new-people',
     video: 'video-chat',
     privateMsg: 'private-messaging',
+    nightChat: 'night-chat',
     agency: 'agency-program',
+    earn: 'earn-money',
+    invite: 'invite-friends-earn',
     blog: 'blog',
   },
   meta: {
     home: {
-      title: 'Sigo — Meet people nearby, on your terms',
+      title: 'Sigo Chat — Private 18+ chat & video calls near you',
       description:
-        'Sigo is an 18+ social discovery app. Discover people nearby, message privately, translate chats, and start a video call when you both want to. Free to download.',
+        'Sigo Chat is an 18+ app for meeting people nearby: private messages, built-in translation and optional video or voice calls. No public feed. Free to download.',
     },
     features: {
       title: 'Sigo features — Private chat, calls and translation',
@@ -38,7 +41,7 @@ export const EN = {
     download: {
       title: 'Download Sigo — Free 18+ social discovery app',
       description:
-        'Download Sigo for iOS or Android, or open the web app in your browser. Free to download, 18+ only, with optional coins and no subscription.',
+        'Download Sigo for iOS or Android, or open the web app in your browser. Free to download, 18+ only, with optional coins and optional VIP subscription.',
     },
   },
   home: {
@@ -71,7 +74,7 @@ export const EN = {
     },
     {
       title: 'Virtual gifts & coins',
-      body: 'Send a small gift to make someone’s day. Coins are optional and bought inside the app — no subscription required.',
+      body: 'Send a small gift to make someone’s day. Coins are optional and bought inside the app, and a VIP subscription is optional too.',
     },
     {
       title: 'Safety controls',
@@ -97,7 +100,7 @@ export const EN = {
       },
       {
         h: 'Coins are optional, prices are clear',
-        p: 'Sigo is free to download and use. Coins are an optional in-app currency for virtual gifts and extras. There is no subscription, coins have no cash value, and purchases are processed by Google Play or the App Store under their refund rules.',
+        p: 'Sigo is free to download and use. Coins are an optional in-app currency for virtual gifts and extras. A VIP subscription is optional, coins have no cash value, and purchases are processed by Google Play or the App Store under their refund rules.',
       },
     ],
   },
@@ -153,7 +156,7 @@ export const EN = {
   faqs: [
     {
       q: 'Is Sigo free?',
-      a: 'Yes. Downloading and using Sigo is free. Optional coin packages are available inside the app for virtual gifts and extras, and there is no subscription.',
+      a: 'Yes. Downloading and using Sigo is free. Optional coin packages are available inside the app for virtual gifts and extras, and an optional VIP subscription unlocks extra features where available.',
     },
     {
       q: 'Who can use Sigo?',
@@ -219,7 +222,7 @@ export const EN = {
       'Free to download and use',
       'Adults 18 and over only',
       'Private messages, calls and translation',
-      'Optional coins — no subscription',
+      'Optional coins — optional VIP',
     ],
   },
   cta: {

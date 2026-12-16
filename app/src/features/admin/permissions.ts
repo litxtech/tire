@@ -9,6 +9,9 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'tasks.view': 'Görev görünümü',
   'tasks.manage': 'Görev yönetimi',
   'finance.view': 'Finans görünümü',
+  'finance.center.view': 'Finansal Kontrol Merkezi görünümü',
+  'finance.center.export': 'Finansal rapor dışa aktarma / PDF',
+  'finance.center.manage': 'Finansal kontrol yönetimi (ücret, kapanış, ayar)',
   'finance.settings': 'Finans parametreleri',
   'finance.adjust': 'Coin düzeltmesi',
   'earnings.view': 'Kazanç görünümü',
@@ -24,6 +27,7 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'localization.manage': 'Ülke/dil yönetimi',
   'settings.view': 'Ayar görünümü',
   'settings.manage': 'Ayar yönetimi',
+  'features.manage': 'Özellik kontrolü',
   'commission.manage': 'Komisyon yönetimi',
   'admins.manage': 'Yönetici yönetimi',
   'audit.view': 'Denetim kaydı',
@@ -42,11 +46,11 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'frames.manage': 'Çerçeve yönetimi',
 };
 
-export const PERMISSION_GROUPS: Array<{ title: string; permissions: string[] }> = [
+export const PERMISSION_GROUPS: { title: string; permissions: string[] }[] = [
   { title: 'Kullanıcılar', permissions: ['users.view', 'users.email.view', 'users.manage'] },
-  { title: 'Finans', permissions: ['finance.view', 'finance.settings', 'finance.adjust', 'earnings.view', 'withdrawals.view', 'withdrawals.manage', 'commission.manage'] },
+  { title: 'Finans', permissions: ['finance.view', 'finance.settings', 'finance.adjust', 'earnings.view', 'withdrawals.view', 'withdrawals.manage', 'commission.manage', 'finance.center.view', 'finance.center.export', 'finance.center.manage'] },
   { title: 'Coin ve görevler', permissions: ['coin_packages.view', 'coin_packages.manage', 'tasks.view', 'tasks.manage'] },
   { title: 'İçerik', permissions: ['feed.view', 'feed.moderate', 'feed.manage', 'friends.view', 'friends.manage', 'notifications.view', 'notifications.manage', 'frames.view', 'frames.manage'] },
   { title: 'Moderasyon', permissions: ['reports.view', 'reports.manage', 'kyc.view', 'kyc.review', 'support.view', 'support.manage'] },
-  { title: 'Sistem', permissions: ['dashboard.view', 'calls.view', 'settings.view', 'settings.manage', 'localization.view', 'localization.manage', 'wealth.view', 'wealth.manage', 'legal.view', 'legal.manage', 'audit.view', 'admins.manage'] },
+  { title: 'Sistem', permissions: ['dashboard.view', 'calls.view', 'settings.view', 'settings.manage', 'features.manage', 'localization.view', 'localization.manage', 'wealth.view', 'wealth.manage', 'legal.view', 'legal.manage', 'audit.view', 'admins.manage'] },
 ];

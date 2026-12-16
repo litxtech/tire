@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState, type ComponentProps } from 'react';
@@ -28,6 +29,7 @@ import { unregisterCurrentPushDevice } from '@/features/notifications/push';
 import { setFriendRequestPush } from '@/features/friends/api';
 import { fetchPushPreferences, setWeeklyWealthPush } from '@/features/wealth/api';
 import { LANGUAGES, useI18n } from '@/i18n';
+import { openWhatsAppSupport, SUPPORT_WHATSAPP_DISPLAY } from '@/features/support/whatsapp';
 import { mediaApiFetch } from '@/services/apiClient';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -71,7 +73,33 @@ const settingsStyles = themedStyles(() => ({
 }));
 
 export default function SettingsScreen() {
+  return (
+    <FeatureGuard feature="settings.screen">
+      <SettingsScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function SettingsScreenInner() {
   const { t, language } = useI18n();
+  const editOn = useFeature('profile.edit');
+  const langOn = useFeature('settings.language');
+  const locOn = useFeature('settings.localization');
+  const callVibOn = useFeature('settings.call_vibration');
+  const callMiniOn = useFeature('settings.call_mini_window');
+  const callDndOn = useFeature('settings.call_dnd');
+  const callIncomingOn = useFeature('settings.call_incoming');
+  const callRingtoneOn = useFeature('settings.call_ringtone');
+  const callRingbackOn = useFeature('settings.call_ringback');
+  const callSystemOn = useFeature('settings.call_system_settings');
+  const pushWealthOn = useFeature('settings.push_wealth');
+  const pushFriendsOn = useFeature('settings.push_friends');
+  const autoMsgOn = useFeature('settings.auto_message');
+  const appearanceOn = useFeature('settings.appearance');
+  const sessionsOn = useFeature('settings.sessions');
+  const helpOn = useFeature('settings.help');
+  const logoutOn = useFeature('settings.logout');
+  const whatsappOn = useFeature('support.whatsapp');
   const router = useRouter();
   const { user, session, isAdmin: isListedAdmin } = useAuth();
   const { prefs, update: updatePrefs } = useCallPreferences();
@@ -259,6 +287,7 @@ export default function SettingsScreen() {
               </AppText>
             </View>
           </View>
+          {editOn ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('profile.edit')}
@@ -280,6 +309,7 @@ export default function SettingsScreen() {
           >
             <Ionicons name="create-outline" size={18} color={colors.text} />
           </Pressable>
+          ) : null}
         </LinearGradient>
       ) : (
         <Card style={{ alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl }}>
@@ -309,28 +339,35 @@ export default function SettingsScreen() {
 
       <SectionLabel icon="language-outline" title={t('localization.title')} />
       <View style={[settingsStyles.card, { paddingVertical: spacing.md }]}>
-        <ListRow
-          icon="language"
-          iconColor={colors.accent}
-          iconBackground={colors.accentSoft}
-          title={currentLanguage?.nativeName ?? t('settings.language')}
-          subtitle={t('settings.language')}
-          right={<Badge label={t('localization.current')} tone="accent" />}
-          showChevron
-          onPress={() => router.push('/settings/language')}
-        />
-        <View style={{ height: 1, backgroundColor: colors.border, marginVertical: spacing.sm }} />
-        <ListRow
-          icon="map-outline"
-          title={t('localization.title')}
-          subtitle={t('localization.subtitle')}
-          showChevron
-          onPress={() => router.push('/settings/localization')}
-        />
+        {langOn ? (
+          <ListRow
+            icon="language"
+            iconColor={colors.accent}
+            iconBackground={colors.accentSoft}
+            title={currentLanguage?.nativeName ?? t('settings.language')}
+            subtitle={t('settings.language')}
+            right={<Badge label={t('localization.current')} tone="accent" />}
+            showChevron
+            onPress={() => router.push('/settings/language')}
+          />
+        ) : null}
+        {langOn && locOn ? (
+          <View style={{ height: 1, backgroundColor: colors.border, marginVertical: spacing.sm }} />
+        ) : null}
+        {locOn ? (
+          <ListRow
+            icon="map-outline"
+            title={t('localization.title')}
+            subtitle={t('localization.subtitle')}
+            showChevron
+            onPress={() => router.push('/settings/localization')}
+          />
+        ) : null}
       </View>
 
       <SectionLabel icon="call-outline" title={t('settings.calls')} />
       <View style={settingsStyles.card}>
+        {callVibOn ? (
         <ToggleRow
           icon="phone-portrait-outline"
           title={t('settings.vibration')}
@@ -339,6 +376,8 @@ export default function SettingsScreen() {
           onChange={(value) => updatePrefs({ vibration: value })}
           divider
         />
+        ) : null}
+        {callMiniOn ? (
         <ToggleRow
           icon="browsers-outline"
           title={t('settings.miniWindow')}
@@ -347,6 +386,8 @@ export default function SettingsScreen() {
           onChange={(value) => updatePrefs({ miniWindow: value })}
           divider
         />
+        ) : null}
+        {callDndOn ? (
         <ToggleRow
           icon="moon-outline"
           title={t('settings.dnd')}
@@ -355,6 +396,8 @@ export default function SettingsScreen() {
           onChange={(value) => updatePrefs({ dnd: value })}
           divider
         />
+        ) : null}
+        {callIncomingOn ? (
         <ToggleRow
           icon="notifications-outline"
           title={t('settings.incomingCalls')}
@@ -363,6 +406,8 @@ export default function SettingsScreen() {
           onChange={(value) => void toggleCallNotifications(value)}
           divider
         />
+        ) : null}
+        {callRingtoneOn ? (
         <ToggleRow
           icon="musical-notes-outline"
           title={t('settings.ringtone')}
@@ -371,6 +416,8 @@ export default function SettingsScreen() {
           onChange={(value) => updatePrefs({ ringtone: value })}
           divider
         />
+        ) : null}
+        {callRingbackOn ? (
         <ToggleRow
           icon="volume-medium-outline"
           title={t('settings.ringback')}
@@ -379,6 +426,7 @@ export default function SettingsScreen() {
           onChange={(value) => updatePrefs({ ringback: value })}
           divider
         />
+        ) : null}
         <ToggleRow
           icon="albums-outline"
           title={t('settings.systemPip')}
@@ -387,6 +435,7 @@ export default function SettingsScreen() {
           disabled
           divider
         />
+        {callSystemOn ? (
         <ListRow
           icon="phone-portrait-outline"
           iconBackground={colors.accentSoft}
@@ -396,10 +445,12 @@ export default function SettingsScreen() {
           showChevron
           onPress={() => void Linking.openSettings()}
         />
+        ) : null}
       </View>
 
       <SectionLabel icon="notifications-outline" title={t('wealth.push.section')} />
       <View style={settingsStyles.card}>
+        {pushWealthOn ? (
         <ToggleRow
           icon="trophy-outline"
           title={t('wealth.push.toggle')}
@@ -407,6 +458,8 @@ export default function SettingsScreen() {
           value={weeklyWealthPush}
           onChange={(value) => void toggleWeeklyWealth(value)}
         />
+        ) : null}
+        {pushFriendsOn ? (
         <ToggleRow
           icon="people-outline"
           title={t('feed.friendsPushToggle')}
@@ -414,6 +467,7 @@ export default function SettingsScreen() {
           value={friendPush}
           onChange={(value) => void toggleFriendPush(value)}
         />
+        ) : null}
       </View>
       {pushError ? (
         <View style={{ marginTop: spacing.sm }}>
@@ -421,7 +475,7 @@ export default function SettingsScreen() {
         </View>
       ) : null}
 
-      {user ? (
+      {user && autoMsgOn ? (
         <>
           <SectionLabel icon="chatbubbles-outline" title={t('settings.messaging')} />
           <View style={settingsStyles.card}>
@@ -490,33 +544,50 @@ export default function SettingsScreen() {
           title={user?.email ?? t('profile.notSignedIn')}
           subtitle={user?.email_confirmed_at ? t('profile.emailConfirmed') : t('profile.emailUnconfirmed')}
         />
-        <ListRow
-          icon="color-palette-outline"
-          iconBackground={colors.accentSoft}
-          iconColor={colors.accent}
-          title={t('settings.appearance')}
-          subtitle={t('settings.appearanceHint')}
-          showChevron
-          onPress={() => router.push('/settings/appearance')}
-        />
-        <ListRow
-          icon="phone-portrait-outline"
-          iconBackground={colors.accentSoft}
-          iconColor={colors.accent}
-          title={t('settings.sessions')}
-          subtitle={t('settings.sessionsHint')}
-          showChevron
-          onPress={() => router.push('/settings/sessions')}
-        />
-        <ListRow
-          icon="help-circle-outline"
-          iconBackground={colors.accentSoft}
-          iconColor={colors.accent}
-          title={t('settings.help')}
-          subtitle={t('settings.helpHint')}
-          showChevron
-          onPress={() => router.push('/help')}
-        />
+        {appearanceOn ? (
+          <ListRow
+            icon="color-palette-outline"
+            iconBackground={colors.accentSoft}
+            iconColor={colors.accent}
+            title={t('settings.appearance')}
+            subtitle={t('settings.appearanceHint')}
+            showChevron
+            onPress={() => router.push('/settings/appearance')}
+          />
+        ) : null}
+        {sessionsOn ? (
+          <ListRow
+            icon="phone-portrait-outline"
+            iconBackground={colors.accentSoft}
+            iconColor={colors.accent}
+            title={t('settings.sessions')}
+            subtitle={t('settings.sessionsHint')}
+            showChevron
+            onPress={() => router.push('/settings/sessions')}
+          />
+        ) : null}
+        {helpOn ? (
+          <ListRow
+            icon="help-circle-outline"
+            iconBackground={colors.accentSoft}
+            iconColor={colors.accent}
+            title={t('settings.help')}
+            subtitle={t('settings.helpHint')}
+            showChevron
+            onPress={() => router.push('/help')}
+          />
+        ) : null}
+        {whatsappOn ? (
+          <ListRow
+            icon="logo-whatsapp"
+            iconBackground="#E7F9EF"
+            iconColor="#128C7E"
+            title={t('support.whatsappTitle')}
+            subtitle={SUPPORT_WHATSAPP_DISPLAY}
+            showChevron
+            onPress={() => openWhatsAppSupport(t('support.whatsappPrefill'))}
+          />
+        ) : null}
         {user ? (
           <ListRow
             icon="trash-outline"
@@ -529,13 +600,15 @@ export default function SettingsScreen() {
           />
         ) : null}
         {user ? (
-          <ListRow
-            icon="log-out-outline"
-            title={t('settings.logout')}
-            iconColor={colors.danger}
-            iconBackground={colors.dangerSoft}
-            onPress={() => void handleLogout()}
-          />
+          logoutOn ? (
+            <ListRow
+              icon="log-out-outline"
+              title={t('settings.logout')}
+              iconColor={colors.danger}
+              iconBackground={colors.dangerSoft}
+              onPress={() => void handleLogout()}
+            />
+          ) : null
         ) : (
           <ListRow
             icon="log-in-outline"

@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -19,7 +20,7 @@ import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCall } from '@/features/calls/CallContext';
 import { useCallStage } from '@/features/calls/CallStage';
-import type { CallRecord } from '@/features/calls/types';
+import { isActiveCall, type CallRecord } from '@/features/calls/types';
 import { callResultKey, formatDuration, resolvedDuration } from '@/features/calls/utils';
 import { countryName, flagEmoji, getCountry } from '@/features/countries/helpers';
 import { displayName } from '@/features/profile/utils';
@@ -32,13 +33,17 @@ const DARK_BACKGROUND = '#0B0D10';
 
 
 export default function CallScreen() {
+  return (
+    <FeatureGuard feature="call.screen">
+      <CallScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function CallScreenInner() {
   const { t, isRTL } = useI18n();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  // iOS'ta ekran-karartma koruması SecureWindowCanvas ile çalışır ve canlı görüşme
-  // sırasında native video yüzeylerini karartır; bu yüzden arama rotasında kilit
-  // iOS'ta kapalı tutulur (Android FLAG_SECURE etkilenmez, açık kalır).
-  useScreenProtection(`call:${id ?? 'unknown'}`, Platform.OS !== 'ios');
   const {
     call,
     peer,
@@ -52,6 +57,17 @@ export default function CallScreen() {
     ensureCall,
     dismiss,
   } = useCall();
+  // iOS'ta ekran-karartma koruması SecureWindowCanvas ile çalışır ve canlı görüşme
+  // sırasında native video yüzeylerini karartır; bu yüzden arama rotasında kilit
+  // iOS'ta kapalı tutulur (Android FLAG_SECURE etkilenmez, açık kalır). Bağlam
+  // yine de kaydedilir; iOS canlı görüşmede ekran görüntüsü denemeleri raporlanır.
+  useScreenProtection(`call:${id ?? 'unknown'}`, Platform.OS !== 'ios', {
+    surface: 'call',
+    entityType: 'call',
+    entityId: call?.id ?? id ?? null,
+    targetUserId: peer?.id ?? null,
+    targetUsername: peer?.username ?? null,
+  });
   const { liveReady, tokenError, retryToken, fatalError } = useCallStage();
 
   const [missing, setMissing] = useState<{ callId: string | null }>({ callId: null });
@@ -61,12 +77,26 @@ export default function CallScreen() {
     if (!id) return;
     let active = true;
     ensureCall(id).then((found) => {
-      if (active && !found) setMissing({ callId: id });
+      if (!active) return;
+      if (!found) {
+        setMissing({ callId: id });
+        return;
+      }
+      if (!isActiveCall(found)) {
+        // Eski bir bildirim/bağlantı sonlanmış çağrıya gidiyorsa sonuç kartı
+        // göstermeden çağrı ekranından çık.
+        dismiss();
+        if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace('/calls');
+        }
+      }
     });
     return () => {
       active = false;
     };
-  }, [ensureCall, id]);
+  }, [dismiss, ensureCall, id, router]);
 
   const blockingBack = phase !== 'idle' && phase !== 'ended' && !liveReady;
 
@@ -84,7 +114,7 @@ export default function CallScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace('/(tabs)/calls');
+      router.replace('/calls');
     }
   }, [dismiss, router]);
 
@@ -270,7 +300,7 @@ function IncomingStage({
               {t('calls.incomingTitle')}
             </AppText>
           </View>
-          <PricePill price={call.pricePerMinute} />
+          {call.pricePerMinute > 0 ? <PricePill price={call.pricePerMinute} /> : null}
         </View>
 
         <View style={styles.hero}>
@@ -298,9 +328,11 @@ function IncomingStage({
             onPress={onAccept}
           />
         </View>
+        {call.pricePerMinute > 0 ? (
         <AppText variant="small" color={colors.muted} style={{ textAlign: 'center' }}>
           {t('calls.billingNote', { price: call.pricePerMinute })}
         </AppText>
+        ) : null}
       </View>
     </SafeAreaView>
   );
@@ -320,7 +352,7 @@ function OutgoingStage({
           <AppText variant="caption" color={colors.textSecondary}>
             {t('calls.outgoingTitle')}
           </AppText>
-          <PricePill price={call.pricePerMinute} />
+          {call.pricePerMinute > 0 ? <PricePill price={call.pricePerMinute} /> : null}
         </View>
 
         <View style={styles.hero}>
@@ -348,9 +380,11 @@ function OutgoingStage({
             onPress={onCancel}
           />
         </View>
-        <AppText variant="small" color={colors.muted} style={{ textAlign: 'center' }}>
-          {t('calls.billingNote', { price: call.pricePerMinute })}
-        </AppText>
+        {call.pricePerMinute > 0 ? (
+          <AppText variant="small" color={colors.muted} style={{ textAlign: 'center' }}>
+            {t('calls.billingNote', { price: call.pricePerMinute })}
+          </AppText>
+        ) : null}
       </View>
     </SafeAreaView>
   );
@@ -377,7 +411,7 @@ function ConnectingStage({
           <AppText variant="caption" color={colors.textSecondary}>
             {t('calls.connectingTitle')}
           </AppText>
-          <PricePill price={call.pricePerMinute} />
+          {call.pricePerMinute > 0 ? <PricePill price={call.pricePerMinute} /> : null}
         </View>
 
         <View style={styles.hero}>
@@ -409,9 +443,11 @@ function ConnectingStage({
             onPress={onCancel}
           />
         </View>
-        <AppText variant="small" color={colors.muted} style={{ textAlign: 'center' }}>
-          {t('calls.billingNote', { price: call.pricePerMinute })}
-        </AppText>
+        {call.pricePerMinute > 0 ? (
+          <AppText variant="small" color={colors.muted} style={{ textAlign: 'center' }}>
+            {t('calls.billingNote', { price: call.pricePerMinute })}
+          </AppText>
+        ) : null}
       </View>
     </SafeAreaView>
   );
@@ -429,18 +465,25 @@ function EndedStage({
   const resultKey = callResultKey(call, user?.id ?? '', failure);
   const isCaller = call.callerId === user?.id;
 
-  // Bağlantı koptuğunda (karşı taraf uygulamasını kapattığında) kart
-  // kendiliğinden kapanır; kullanıcı kısa bir açıklama görür.
-  const autoDismiss = call.endReason === 'connection_lost' || call.endReason === 'blocked';
+  // Görüşme bittikten sonra ekran kullanıcıyı bekletmez: kopma/engelleme
+  // durumlarında kısa açıklama biraz daha uzun görünür, normal Bitir
+  // kapanışında özet kısa süre gösterilip çağrı ekranından çıkılır.
+  const autoDismissMs =
+    call.status !== 'ended'
+      ? 0
+      : call.endReason === 'connection_lost' || call.endReason === 'blocked'
+        ? 4500
+        : 2200;
+  const autoDismiss = autoDismissMs > 0;
   const closeRef = useRef(onClose);
   useEffect(() => {
     closeRef.current = onClose;
   }, [onClose]);
   useEffect(() => {
-    if (!autoDismiss) return undefined;
-    const timer = setTimeout(() => closeRef.current(), 4500);
+    if (!autoDismissMs) return undefined;
+    const timer = setTimeout(() => closeRef.current(), autoDismissMs);
     return () => clearTimeout(timer);
-  }, [autoDismiss]);
+  }, [autoDismissMs]);
 
   return (
     <SafeAreaView style={styles.preScreen} edges={['top', 'bottom']}>
@@ -449,7 +492,7 @@ function EndedStage({
           <AppText variant="caption" color={colors.textSecondary}>
             {t('calls.endedTitle')}
           </AppText>
-          <PricePill price={call.pricePerMinute} />
+          {call.pricePerMinute > 0 ? <PricePill price={call.pricePerMinute} /> : null}
         </View>
 
         <View style={styles.hero}>

@@ -12,6 +12,7 @@ import {
   fetchConversation,
   fetchMessage,
   fetchMessages,
+  hydrateConversationIdentities,
   markMessagesDelivered,
   markMessagesRead,
   resolveStatus,
@@ -160,6 +161,28 @@ function writeChatCache(key: string, snapshot: ChatSnapshot) {
     if (!oldest) break;
     chatCache.delete(oldest);
   }
+}
+
+/**
+ * Sunucu yanıtı rozet alanı olmadan geldiğinde aynı eşe ait önceki doğrulama
+ * rozetini korur; rozet ayrı istekle gelince güncellenir. Böylece sohbet açılışı
+ * ek rozet sorgusunu beklemez ve tazelemede tik kaybolup yeniden belirmez.
+ */
+function keepKnownIdentity(
+  incoming: ConversationSummary | null,
+  previous: ConversationSummary | null
+): ConversationSummary | null {
+  if (!incoming || !previous || incoming.peer.id !== previous.peer.id) return incoming;
+  if (!previous.peer.identityVerified && !previous.peer.identityGender) return incoming;
+  if (incoming.peer.identityVerified || incoming.peer.identityGender) return incoming;
+  return {
+    ...incoming,
+    peer: {
+      ...incoming.peer,
+      identityVerified: previous.peer.identityVerified,
+      identityGender: previous.peer.identityGender,
+    },
+  };
 }
 
 // realtime-js aynı topic'teki kanalı yeniden kullanır ve abone edilmiş (joined)
@@ -447,26 +470,57 @@ export function useChat(conversationId: string) {
 
     (async () => {
       try {
-        const [page, conversation, queued] = await Promise.all([
+        const [page, fetchedConversation, queued] = await Promise.all([
           fetchMessages(conversationId, null),
-          fetchConversation(conversationId),
+          fetchConversation(conversationId, { includeBadges: false }),
           queuedForConversation(conversationId),
         ]);
         if (cancelled || !mountedRef.current) return;
 
         const locals = queued.map((item) => buildLocalMessage(item, viewerId ?? ''));
-        setState({
+        setState((prev) => ({
           messages: mergeUnique(
             page.messages.map((message) => withStatus(message, viewerId)),
             locals
           ),
-          conversation,
+          conversation: keepKnownIdentity(fetchedConversation, prev.conversation),
           loading: false,
           error: null,
           hasMore: page.hasMore,
           loadingMore: false,
-          typing: false,
-        });
+          typing: prev.typing,
+        }));
+
+        // Kimlik rozetleri sohbeti bekletmeden ayrı istekte birleşir.
+        if (fetchedConversation) {
+          void hydrateConversationIdentities([fetchedConversation])
+            .then(([hydrated]) => {
+              if (
+                cancelled ||
+                !mountedRef.current ||
+                !hydrated ||
+                hydrated.peer === fetchedConversation.peer
+              ) {
+                return;
+              }
+              setState((prev) => {
+                if (!prev.conversation || prev.conversation.id !== hydrated.id) return prev;
+                if (prev.conversation.peer.id !== hydrated.peer.id) return prev;
+                return {
+                  ...prev,
+                  conversation: {
+                    ...prev.conversation,
+                    peer: {
+                      ...prev.conversation.peer,
+                      identityVerified: hydrated.peer.identityVerified,
+                      identityGender: hydrated.peer.identityGender,
+                    },
+                  },
+                };
+              });
+            })
+            .catch(() => undefined);
+        }
 
         markReadSoon();
         void runFlush();
@@ -488,9 +542,14 @@ export function useChat(conversationId: string) {
   // Presence son görülme bilgisini taze tut.
   useEffect(() => {
     const interval = setInterval(() => {
-      void fetchConversation(conversationId)
+      void fetchConversation(conversationId, { includeBadges: false })
         .then((conversation) => {
-          if (mountedRef.current) setState((prev) => ({ ...prev, conversation }));
+          if (mountedRef.current) {
+            setState((prev) => ({
+              ...prev,
+              conversation: keepKnownIdentity(conversation, prev.conversation),
+            }));
+          }
         })
         .catch(() => undefined);
     }, 30_000);

@@ -7,11 +7,13 @@ interface BottomSheetProps extends PropsWithChildren {
   visible: boolean;
   title?: string;
   onClose: () => void;
+  /** iOS: modal kapanış animasyonu tamamen bitince tetiklenir (picker sunumu için). */
+  onDismiss?: () => void;
 }
 
-export function BottomSheet({ visible, title, onClose, children }: BottomSheetProps) {
+export function BottomSheet({ visible, title, onClose, onDismiss, children }: BottomSheetProps) {
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} onDismiss={onDismiss}>
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(17,20,24,0.35)' }}>
         <Pressable
           accessibilityRole="button"

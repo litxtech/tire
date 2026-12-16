@@ -17,6 +17,10 @@ const EVENT_LABELS: Record<string, string> = {
   kyc_pending: 'KYC',
   report_created: 'Şikâyet',
   withdrawal_requested: 'Çekim',
+  task_submission: 'Görev onayı',
+  task_submission_resubmitted: 'Görev kanıtı',
+  task_appeal: 'Görev itirazı',
+  coin_purchase_paid: 'Satın alma',
 };
 
 function dataString(data: Record<string, unknown>, key: string): string | null {

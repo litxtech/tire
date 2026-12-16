@@ -91,7 +91,7 @@ export function Calls() {
     <>
       <PageHeader
         title="Görüşmeler"
-        subtitle="Yalnızca metaveri, süre ve faturalama bilgisi. Görüşme sesi veya görüntüsü tutulmaz."
+        subtitle="Çağrı metaverisi, süre ve faturalama kayıtları. Canlı izleme ayrı Görüntülü Görüşenler ekranındadır; kayıt tutulmaz."
         actions={
           userId && (
             <button
@@ -110,8 +110,9 @@ export function Calls() {
       />
 
       <InfoBanner tone="info">
-        Bu modül yalnızca çağrı kayıtlarını (taraf, süre, ücret, kazanç, komisyon) gösterir. Ses/görüntü
-        kaydı izleme veya indirme yoktur.
+        Bu modül çağrı kayıtlarını (taraf, süre, ücret, kazanç, komisyon) gösterir. Kayıtlı ses/görüntü
+        izleme veya indirme yoktur; canlı görüşmeleri denetlemek için “Görüntülü Görüşenler” ekranını
+        kullanın.
       </InfoBanner>
 
       <Card padded={false}>

@@ -61,6 +61,7 @@ export const AI_ACTION_RPCS = new Set([
   'admin_schedule_commission',
   'admin_set_usd_per_coin',
   'admin_update_payout_settings',
+  'admin_set_payout_batch_day',
   'admin_upsert_coin_package',
   'admin_upsert_country',
   'admin_set_country_active',

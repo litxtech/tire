@@ -11,6 +11,8 @@ import {
 } from 'react';
 import { AppState, Vibration } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
+import { fetchProfilePresence } from '@/features/discover/api';
+import { dismissIncomingCallNotifications } from '@/features/notifications/push';
 import { fetchPublicProfileById } from '@/features/profile/api';
 import type { PublicProfile } from '@/features/profile/types';
 import type { TranslationKey } from '@/i18n';
@@ -22,6 +24,7 @@ import {
   closeLivekitRoom,
   closeStaleCalls,
   createCall,
+  dispatchCallPush,
   endCall,
   fetchCall,
   getActiveCall,
@@ -32,6 +35,14 @@ import {
 } from './api';
 import { isActiveCall, type CallEndReason, type CallPhase, type CallRecord } from './types';
 import { useCallPreferences } from './preferences';
+
+export interface OfflineCallNotice {
+  callId: string;
+  /** null: bildirim gönderimi henüz sürüyor. */
+  notified: boolean | null;
+  /** Çağrı yanıtsız/iptal olarak sona erdi. */
+  expired: boolean;
+}
 
 interface CallContextValue {
   call: CallRecord | null;
@@ -49,9 +60,41 @@ interface CallContextValue {
   markDisconnected: () => Promise<void>;
   ensureCall: (callId: string) => Promise<CallRecord | null>;
   dismiss: () => void;
+  /** Çevrimdışı kullanıcı arandığında gösterilen kompakt kart. */
+  offlineNotice: OfflineCallNotice | null;
+  dismissOfflineNotice: () => void;
+  /** Çevrimdışı kullanıcı için bildirim yoluyla yanıt bekleniyor mu? */
+  waitingOffline: boolean;
 }
 
 const CallContext = createContext<CallContextValue | null>(null);
+
+// Sunucu sonlandırma çağrısı yanıt vermezse kullanıcıyı çağrı ekranında
+// bırakmamak için makul bir süre sonra yerel kapanış tamamlanır; sunucu
+// kaydı arka planda yeniden denenerek kapatılır.
+const END_CALL_TIMEOUT_MS = 8_000;
+const END_RETRY_DELAYS_MS = [2_000, 5_000, 10_000];
+const PENDING_CALL_PREFIX = 'pending-';
+
+function isPendingCallId(id: string): boolean {
+  return id.startsWith(PENDING_CALL_PREFIX);
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
 
 export function CallProvider({ children }: PropsWithChildren) {
   const router = useRouter();
@@ -66,15 +109,30 @@ export function CallProvider({ children }: PropsWithChildren) {
   const [reconnecting, setReconnecting] = useState(false);
   const [failure, setFailure] = useState<TranslationKey | null>(null);
   const [busy, setBusy] = useState(false);
+  const [offlineNotice, setOfflineNotice] = useState<OfflineCallNotice | null>(null);
+  const [offlineWaitCallId, setOfflineWaitCallId] = useState<string | null>(null);
 
   const callRef = useRef<CallRecord | null>(null);
   const pathRef = useRef(pathname);
   const busyRef = useRef(false);
   const endingRef = useRef(false);
+  // Yerel olarak sonlandırılmış çağrıların kimlikleri. Bu çağrılar için
+  // sunucudan geç gelen eski etkin satırlar görüşmeyi geri açmaz; ekran
+  // kapansa da kayıt korunur.
+  const endedCallIdsRef = useRef<Set<string>>(new Set());
+  // Sunucuda hâlâ kapatılmayı bekleyen çağrıların istekleri; yeni arama
+  // başlamadan önce bunların ilk denemesi beklenir.
+  const pendingEndRef = useRef<Map<string, Promise<void>>>(new Map());
   const peerRequestRef = useRef(0);
+  const noticeRequestRef = useRef(0);
   const openedCallRef = useRef<string | null>(null);
   const vibratedCallRef = useRef<string | null>(null);
+  const startSeqRef = useRef(0);
+  const peerRef = useRef<PublicProfile | null>(null);
   const processRecoveredRef = useRef(false);
+  // Açılıştaki ilk kurtarma akışı tamamlanmadan ön plan/rota kontrollerinin
+  // eski etkin çağrıyı yeniden açmaması için beklenen promise.
+  const startupRecoveryRef = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
     pathRef.current = pathname;
@@ -85,30 +143,53 @@ export function CallProvider({ children }: PropsWithChildren) {
     setCall(next);
   }, []);
 
+  const rememberEndedCall = useCallback((callId: string) => {
+    const ids = endedCallIdsRef.current;
+    ids.add(callId);
+    if (ids.size > 50) {
+      const oldest = ids.values().next().value;
+      if (oldest) ids.delete(oldest);
+    }
+  }, []);
+
+  const commitPeer = useCallback((next: PublicProfile | null) => {
+    peerRef.current = next;
+    setPeer(next);
+  }, []);
+
   const loadPeer = useCallback(
     (next: CallRecord) => {
       if (!userId) return;
       const otherId = next.callerId === userId ? next.calleeId : next.callerId;
       const requestId = ++peerRequestRef.current;
-      setPeer(null);
+      if (peerRef.current?.id !== otherId) commitPeer(null);
       fetchPublicProfileById(otherId)
         .then((profile) => {
-          if (requestId === peerRequestRef.current && callRef.current?.id === next.id) {
-            setPeer(profile);
+          const currentCall = callRef.current;
+          const sameCall =
+            currentCall !== null &&
+            (currentCall.id === next.id ||
+              (currentCall.callerId === next.callerId && currentCall.calleeId === next.calleeId));
+          if (requestId === peerRequestRef.current && sameCall) {
+            commitPeer(profile);
           }
         })
         .catch(() => {
           // Profil okunamazsa çağrı akışı sürer; ekran kullanıcı adı yerine avatar yer tutucusu gösterir.
         });
     },
-    [userId]
+    [commitPeer, userId]
   );
 
   const openCallScreen = useCallback(
     (next: CallRecord) => {
-      if (pathRef.current === `/call/${next.id}` || openedCallRef.current === next.id) return;
+      const openedId = openedCallRef.current;
+      if (pathRef.current === `/call/${next.id}` || openedId === next.id) return;
+      const replaceCallRoute =
+        pathRef.current.startsWith('/call/') ||
+        (openedId !== null && isPendingCallId(openedId));
       openedCallRef.current = next.id;
-      if (pathRef.current.startsWith('/call/')) {
+      if (replaceCallRoute) {
         router.replace({ pathname: '/call/[id]', params: { id: next.id } });
       } else {
         router.push({ pathname: '/call/[id]', params: { id: next.id } });
@@ -119,14 +200,36 @@ export function CallProvider({ children }: PropsWithChildren) {
 
   const applyServerCall = useCallback(
     (next: CallRecord, navigate = true) => {
+      if (endedCallIdsRef.current.has(next.id) && isActiveCall(next)) {
+        // Çağrı yerel olarak sonlandırıldı; sunucudan gecikmeli gelen eski
+        // etkin satırlar (ör. faturalama kalp atışı) görüşmeyi geri açmaz.
+        return;
+      }
+      if (!isActiveCall(next)) rememberEndedCall(next.id);
       const current = callRef.current;
       if (current && current.id !== next.id && isActiveCall(current)) {
-        // İstemci tarafında zaten etkin bir çağrı varken ikinci bir çağrıya geçilmez.
-        return;
+        const currentIsPending = isPendingCallId(current.id);
+        const samePair =
+          current.callerId === next.callerId && current.calleeId === next.calleeId;
+        // Optimistik açılan çağrı ekranı, sunucudaki gerçek çağrı satırı
+        // geldiğinde onunla değiştirilir.
+        if (!(currentIsPending && samePair && isActiveCall(next))) {
+          return;
+        }
       }
 
       const isNew = !current || current.id !== next.id;
       commitCall(next);
+
+      if (next.status !== 'ringing') {
+        void dismissIncomingCallNotifications(next.id);
+        setOfflineWaitCallId((prev) => (prev === next.id ? null : prev));
+        setOfflineNotice((prev) => {
+          if (!prev || prev.callId !== next.id) return prev;
+          if (next.status === 'accepted') return null;
+          return prev.expired ? prev : { ...prev, expired: true };
+        });
+      }
 
       if (isNew) {
         setConnected(false);
@@ -136,7 +239,10 @@ export function CallProvider({ children }: PropsWithChildren) {
       }
 
       if (next.status === 'accepted') {
-        if (isNew && navigate) openCallScreen(next);
+        // Çevrimdışı bildirim kartından bekleyen arayan çağrı ekranında değildir;
+        // aranan kabul edince çağrı ekranı açılmalıdır. openCallScreen aynı
+        // çağrı için ikinci kez yönlendirme yapmaz.
+        if (navigate) openCallScreen(next);
         return;
       }
 
@@ -162,7 +268,7 @@ export function CallProvider({ children }: PropsWithChildren) {
       setConnected(false);
       setReconnecting(false);
     },
-    [commitCall, loadPeer, openCallScreen, prefs.dnd, prefs.vibration, userId]
+    [commitCall, loadPeer, openCallScreen, prefs.dnd, prefs.vibration, rememberEndedCall, userId]
   );
 
   const refreshCurrent = useCallback(async () => {
@@ -176,37 +282,246 @@ export function CallProvider({ children }: PropsWithChildren) {
     }
   }, [applyServerCall]);
 
+  const finishCallOnServer = useCallback(
+    (callId: string, reason: Extract<CallEndReason, 'completed' | 'connection_lost'>) => {
+      const existing = pendingEndRef.current.get(callId);
+      if (existing) return existing;
+
+      const attempt = async () => {
+        for (const delay of [0, ...END_RETRY_DELAYS_MS]) {
+          if (delay > 0) await new Promise<void>((resolve) => setTimeout(resolve, delay));
+          try {
+            const updated = await withTimeout(endCall(callId, reason), END_CALL_TIMEOUT_MS);
+            if (callRef.current?.id === callId) applyServerCall(updated, false);
+            void closeLivekitRoom(callId);
+            return;
+          } catch (error) {
+            const causeMessage =
+              error instanceof DataError &&
+              error.cause &&
+              typeof error.cause === 'object' &&
+              'message' in error.cause
+                ? String((error.cause as { message?: unknown }).message ?? '')
+                : error instanceof Error
+                  ? error.message
+                  : '';
+            if (
+              causeMessage.includes('invalid_call_state') ||
+              causeMessage.includes('invalid_call')
+            ) {
+              // Çağrı sunucuda zaten sonlanmış (ör. ilk istek yanıtı gecikti).
+              try {
+                const fresh = await fetchCall(callId);
+                if (fresh && callRef.current?.id === callId) applyServerCall(fresh, false);
+              } catch {
+                // Taze kayıt okunamazsa yerel kapanış yine de korunur.
+              }
+              void closeLivekitRoom(callId);
+              return;
+            }
+            // Ağ hatası sürüyorsa bir sonraki denemeye geçilir.
+          }
+        }
+        void closeLivekitRoom(callId);
+      };
+
+      const promise = attempt();
+      pendingEndRef.current.set(callId, promise);
+      void promise.finally(() => {
+        if (pendingEndRef.current.get(callId) === promise) {
+          pendingEndRef.current.delete(callId);
+        }
+      });
+      return promise;
+    },
+    [applyServerCall]
+  );
+
+  const clearStaleServerCall = useCallback(async (): Promise<boolean> => {
+    try {
+      const active = await getActiveCall();
+      if (!active) return true;
+      const local = callRef.current;
+      if (local && local.id === active.id && isActiveCall(local)) return false;
+
+      rememberEndedCall(active.id);
+      if (active.status === 'accepted') {
+        try {
+          const ended = await withTimeout(endCall(active.id, 'connection_lost'), END_CALL_TIMEOUT_MS);
+          if (callRef.current?.id === active.id) applyServerCall(ended, false);
+        } catch {
+          // Eşzamanlı kapanış isteği zaten bitirmiş olabilir; aşağıda doğrulanır.
+        }
+      } else if (active.callerId === userId) {
+        await withTimeout(cancelCall(active.id), END_CALL_TIMEOUT_MS);
+      } else {
+        await withTimeout(respondCall(active.id, false), END_CALL_TIMEOUT_MS);
+      }
+
+      const remaining = await getActiveCall();
+      return !remaining;
+    } catch {
+      return false;
+    }
+  }, [applyServerCall, rememberEndedCall, userId]);
+
   const startCall = useCallback(
     async (targetUserId: string) => {
       if (!userId) throw new DataError('errors.sessionRequired');
-      if (busyRef.current) throw new DataError('calls.error.youBusy');
-      if (callRef.current && isActiveCall(callRef.current)) {
-        throw new DataError('calls.error.youBusy');
+
+      const requestSeq = ++startSeqRef.current;
+      noticeRequestRef.current += 1;
+      setOfflineNotice(null);
+      setOfflineWaitCallId(null);
+      setFailure(null);
+      setConnected(false);
+      setReconnecting(false);
+
+      const previous = callRef.current;
+      if (previous && isActiveCall(previous) && !isPendingCallId(previous.id)) {
+        rememberEndedCall(previous.id);
+        if (previous.status === 'accepted') {
+          // Kullanıcı yeni birini ararken mevcut görüşme kapatılır.
+          void finishCallOnServer(previous.id, 'completed');
+        } else if (previous.callerId === userId) {
+          void cancelCall(previous.id).catch(() => undefined);
+        } else {
+          void respondCall(previous.id, false).catch(() => undefined);
+        }
       }
 
-      busyRef.current = true;
-      setBusy(true);
-      try {
-        const created = await createCall(targetUserId);
-        // Aranan başka bir görüşmedeyse sunucu çağrıyı rejected açar ve
-        // "X seni aradı" bildirimini gönderir; arayan meşgul mesajı görür.
-        if (created.status !== 'ringing') {
-          throw new DataError(
-            created.endReason === 'unavailable' ? 'calls.error.busy' : 'calls.error.failed'
-          );
+      const placeholderId = `${PENDING_CALL_PREFIX}${Date.now()}-${Math.random()
+        .toString(36)
+        .slice(2, 8)}`;
+      const placeholder: CallRecord = {
+        id: placeholderId,
+        roomName: '',
+        callerId: userId,
+        calleeId: targetUserId,
+        status: 'ringing',
+        pricePerMinute: 0,
+        createdAt: new Date().toISOString(),
+        answeredAt: null,
+        endedAt: null,
+        endReason: null,
+        durationSeconds: null,
+        billingStatus: 'not_started',
+        billingStartedAt: null,
+        billingLastVerifiedAt: null,
+        billedSeconds: 0,
+        chargedCoins: 0,
+        callChargeId: null,
+      };
+
+      // Ekran ağ isteğini beklemeden anında açılır.
+      commitCall(placeholder);
+      loadPeer(placeholder);
+      openCallScreen(placeholder);
+
+      const closeOptimisticRoute = (realId?: string) => {
+        const opened = openedCallRef.current;
+        if (opened !== placeholderId && (!realId || opened !== realId)) return;
+        openedCallRef.current = null;
+        if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace('/calls');
         }
-        setFailure(null);
-        setConnected(false);
-        setReconnecting(false);
+      };
+
+      const discardPlaceholder = () => {
+        if (callRef.current?.id === placeholderId) {
+          commitCall(null);
+          commitPeer(null);
+        }
+        closeOptimisticRoute();
+      };
+
+      const presencePromise = fetchProfilePresence(targetUserId).catch(() => null);
+      let created: CallRecord | null = null;
+      let lastError: unknown = null;
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        if (requestSeq !== startSeqRef.current) return;
+        try {
+          created = await createCall(targetUserId);
+          lastError = null;
+          break;
+        } catch (error) {
+          if (requestSeq !== startSeqRef.current) return;
+          lastError = error;
+          if (callErrorMessage(error) !== 'calls.error.youBusy') break;
+          // Önceki/yarım kalan etkin çağrıları kapat ve yeniden dene.
+          const cleared = await clearStaleServerCall();
+          if (requestSeq !== startSeqRef.current) return;
+          if (!cleared) {
+            await new Promise<void>((resolve) => setTimeout(resolve, 200));
+          }
+        }
+      }
+
+      if (requestSeq !== startSeqRef.current) {
+        if (created) {
+          rememberEndedCall(created.id);
+          if (created.status === 'ringing') {
+            void cancelCall(created.id).catch(() => undefined);
+          } else if (created.status === 'accepted') {
+            void endCall(created.id, 'completed').catch(() => undefined);
+          }
+        }
+        return;
+      }
+      if (!created) {
+        discardPlaceholder();
+        throw lastError ?? new DataError('calls.error.youBusy');
+      }
+      if (created.status !== 'ringing') {
+        discardPlaceholder();
+        throw new DataError(
+          created.endReason === 'unavailable' ? 'calls.error.busy' : 'calls.error.failed'
+        );
+      }
+
+      const currentAfter = callRef.current;
+      // Realtime kabul/red yazdıysa üzerine yazma.
+      if (currentAfter?.id === created.id && currentAfter.status !== 'ringing') {
+        return;
+      }
+      if (!currentAfter || currentAfter.id === placeholderId) {
         commitCall(created);
         loadPeer(created);
         openCallScreen(created);
-      } finally {
-        busyRef.current = false;
-        setBusy(false);
+      }
+      const pushPromise = dispatchCallPush(created.id);
+      const presence = await presencePromise;
+      if (requestSeq !== startSeqRef.current) return;
+      const latest = callRef.current;
+      if (!latest || latest.id !== created.id || latest.status !== 'ringing') return;
+
+      if (presence !== null && !presence.isOnline) {
+        // Çevrimdışı aranan için kompakt kart gösterilir; çağrı ekranı kapanır.
+        closeOptimisticRoute(created.id);
+        const requestId = ++noticeRequestRef.current;
+        setOfflineWaitCallId(created.id);
+        setOfflineNotice({ callId: created.id, notified: null, expired: false });
+        void pushPromise.then((notified) => {
+          if (requestId !== noticeRequestRef.current) return;
+          setOfflineNotice((prev) =>
+            prev && prev.callId === created.id ? { ...prev, notified } : prev
+          );
+        });
       }
     },
-    [commitCall, loadPeer, openCallScreen, userId]
+    [
+      clearStaleServerCall,
+      commitCall,
+      commitPeer,
+      finishCallOnServer,
+      loadPeer,
+      openCallScreen,
+      rememberEndedCall,
+      router,
+      userId,
+    ]
   );
 
   const accept = useCallback(async () => {
@@ -229,37 +544,49 @@ export function CallProvider({ children }: PropsWithChildren) {
 
   const reject = useCallback(async () => {
     const current = callRef.current;
-    if (!current || busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
-    try {
-      const updated = await respondCall(current.id, false);
-      applyServerCall(updated, false);
-    } catch (error) {
-      setFailure(callErrorMessage(error));
-      await refreshCurrent();
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  }, [applyServerCall, refreshCurrent]);
+    if (!current) return;
+    rememberEndedCall(current.id);
+    setFailure(null);
+    setConnected(false);
+    setReconnecting(false);
+    const endedAt = new Date().toISOString();
+    commitCall({
+      ...current,
+      status: 'rejected',
+      endedAt,
+      endReason: 'callee_rejected',
+    });
+    void respondCall(current.id, false).catch(() => undefined);
+  }, [commitCall, rememberEndedCall]);
 
   const cancel = useCallback(async () => {
     const current = callRef.current;
-    if (!current || busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
-    try {
-      const updated = await cancelCall(current.id);
-      applyServerCall(updated, false);
-    } catch (error) {
-      setFailure(callErrorMessage(error));
-      await refreshCurrent();
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
+    if (!current) return;
+    if (isPendingCallId(current.id)) {
+      // Sunucu isteği henüz dönmediyse onu geçersiz kıl.
+      startSeqRef.current += 1;
+      const endedAt = new Date().toISOString();
+      commitCall({
+        ...current,
+        status: 'cancelled',
+        endedAt,
+        endReason: 'caller_cancelled',
+      });
+      return;
     }
-  }, [applyServerCall, refreshCurrent]);
+    rememberEndedCall(current.id);
+    setFailure(null);
+    setConnected(false);
+    setReconnecting(false);
+    const endedAt = new Date().toISOString();
+    commitCall({
+      ...current,
+      status: 'cancelled',
+      endedAt,
+      endReason: 'caller_cancelled',
+    });
+    void cancelCall(current.id).catch(() => undefined);
+  }, [commitCall, rememberEndedCall]);
 
   const hangUp = useCallback(
     async (reason: Extract<CallEndReason, 'completed' | 'connection_lost'> = 'completed') => {
@@ -286,22 +613,27 @@ export function CallProvider({ children }: PropsWithChildren) {
           return;
         }
 
+        // Kullanıcı Bitir'e bastığı anda canlı katman kapanır: sunucu yanıtı
+        // gecikse veya başarısız olsa bile görüşme ekranında kalınmaz.
+        rememberEndedCall(current.id);
         setConnected(false);
         setReconnecting(false);
-        try {
-          const updated = await endCall(current.id, reason);
-          applyServerCall(updated, false);
-        } catch (error) {
-          setFailure(callErrorMessage(error));
-          await refreshCurrent();
-        } finally {
-          void closeLivekitRoom(current.id);
-        }
+        const endedAt = current.endedAt ?? new Date().toISOString();
+        commitCall({
+          ...current,
+          status: 'ended',
+          endedAt,
+          endReason: reason,
+        });
+
+        // Sunucu kaydı arka planda kapatılır; istek hemen başlar, hata olursa
+        // artan aralıklarla yeniden denenir.
+        void finishCallOnServer(current.id, reason);
       } finally {
         endingRef.current = false;
       }
     },
-    [applyServerCall, cancel, refreshCurrent, reject, userId]
+    [cancel, commitCall, finishCallOnServer, reject, rememberEndedCall, userId]
   );
 
   const markConnected = useCallback(() => {
@@ -322,25 +654,50 @@ export function CallProvider({ children }: PropsWithChildren) {
   }, [hangUp]);
 
   const dismiss = useCallback(() => {
+    startSeqRef.current += 1;
     peerRequestRef.current += 1;
+    noticeRequestRef.current += 1;
     openedCallRef.current = null;
     vibratedCallRef.current = null;
-    setPeer(null);
+    commitPeer(null);
     setFailure(null);
     setConnected(false);
     setReconnecting(false);
     setBusy(false);
+    setOfflineNotice(null);
+    setOfflineWaitCallId(null);
     busyRef.current = false;
     commitCall(null);
-  }, [commitCall]);
+  }, [commitCall, commitPeer]);
+
+  const dismissOfflineNotice = useCallback(() => {
+    // Kart kapatılınca bekleme durumu da biter: çağrı hâlâ çalıyorsa geri
+    // arama sesi normal şekilde devam eder, cevap gelirse çağrı ekranı açılır.
+    noticeRequestRef.current += 1;
+    setOfflineNotice(null);
+    setOfflineWaitCallId(null);
+  }, []);
 
   const ensureCall = useCallback(
     async (callId: string) => {
       if (callRef.current?.id === callId) return callRef.current;
+      if (isPendingCallId(callId)) return null;
+      if (!processRecoveredRef.current) {
+        // Çağrı ekranı ilk açılışta üst bileşenin kurtarma efektinden önce
+        // monte olabilir; kurtarma akışının başlamasını bir tur bekle.
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      }
+      const startup = startupRecoveryRef.current;
+      if (startup) await startup;
+      if (callRef.current?.id === callId) return callRef.current;
       if (callRef.current && isActiveCall(callRef.current)) return null;
       try {
         const fresh = await fetchCall(callId);
-        if (fresh) applyServerCall(fresh, false);
+        // Bildirim/deep link ile açılan eski ve sonlanmış bir çağrı, sonuç
+        // kartı olarak geri açılmasın; çağrı ekranı yönlendirmeyi ele alır.
+        if (fresh && (isActiveCall(fresh) || callRef.current?.id === callId)) {
+          applyServerCall(fresh, false);
+        }
         return fresh;
       } catch {
         return null;
@@ -352,28 +709,42 @@ export function CallProvider({ children }: PropsWithChildren) {
   // Oturum kapanınca çağrı durumu sıfırlanır.
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!session) dismiss();
+      if (!session) {
+        endedCallIdsRef.current.clear();
+        pendingEndRef.current.clear();
+        dismiss();
+      }
     });
     return () => data.subscription.unsubscribe();
   }, [dismiss]);
 
-  // Gelen/giden çağrı güncellemeleri Realtime üzerinden; RLS yalnızca katılımcıya satır gönderir.
+  // Gelen/giden çağrı güncellemeleri Realtime üzerinden; abonelik yalnızca
+  // kullanıcının taraf olduğu satırları sunucu tarafında filtreler. RLS ayrıca
+  // katılımcı ve engel kontrolü yapar.
   useEffect(() => {
     if (!userId) return;
 
     let active = true;
+    const handleCallChange = (row: CallRow | undefined) => {
+      if (!active || !row?.id) return;
+      if (row.caller_id !== userId && row.callee_id !== userId) return;
+      const incoming = mapCall(row);
+      // Geçmiş/başka bir çağrının bitiş olayı, o an elde olmayan bir çağrı
+      // için sonuç kartı oluşturmasın.
+      if (!isActiveCall(incoming) && callRef.current?.id !== incoming.id) return;
+      applyServerCall(incoming);
+    };
     const channel = supabase
       .channel(`calls:${userId}`)
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'calls' },
-        (payload) => {
-          if (!active) return;
-          const row = payload.new as CallRow | undefined;
-          if (!row?.id) return;
-          if (row.caller_id !== userId && row.callee_id !== userId) return;
-          applyServerCall(mapCall(row));
-        }
+        { event: '*', schema: 'public', table: 'calls', filter: `caller_id=eq.${userId}` },
+        (payload) => handleCallChange(payload.new as CallRow | undefined)
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'calls', filter: `callee_id=eq.${userId}` },
+        (payload) => handleCallChange(payload.new as CallRow | undefined)
       )
       .subscribe();
 
@@ -387,16 +758,34 @@ export function CallProvider({ children }: PropsWithChildren) {
         const firstRecovery = !processRecoveredRef.current;
         processRecoveredRef.current = true;
         if (activeCall) {
-          if (firstRecovery && activeCall.status === 'accepted') {
-            // Uygulama görüşme sırasında kapatıldı: kart açılmaz, görüşme sonlandırılır.
-            // Karşı taraf Realtime üzerinden aynı anda bilgilendirilir.
-            try {
-              const ended = await endCall(activeCall.id, 'connection_lost');
-              if (active) applyServerCall(ended, false);
-            } catch {
-              // Sunucuya ulaşılamıyorsa yarım kalan kayıt close_stale_calls ile temizlenir.
+          if (firstRecovery) {
+            const local = callRef.current;
+            if (local && isActiveCall(local)) {
+              // Açılış sırasında kullanıcı zaten yeni bir arama başlattıysa ona dokunma.
+              return;
             }
-            return;
+            const isIncomingRing = activeCall.callerId !== userId;
+            if (activeCall.status === 'accepted' || !isIncomingRing) {
+              // Uygulama görüşme sırasında veya giden arama çalarken kapatıldı:
+              // sunucudaki çağrı sonlandırılır; istemciye kart/ekran geri açılmaz.
+              rememberEndedCall(activeCall.id);
+              try {
+                if (activeCall.status === 'accepted') {
+                  await endCall(activeCall.id, 'connection_lost');
+                  void closeLivekitRoom(activeCall.id);
+                } else if (activeCall.callerId === userId) {
+                  await cancelCall(activeCall.id);
+                } else {
+                  await respondCall(activeCall.id, false);
+                }
+              } catch {
+                // Sunucuya ulaşılamıyorsa yarım kalan kayıt close_stale_calls ile temizlenir.
+              }
+              if (!active) return;
+              dismiss();
+              void dismissIncomingCallNotifications(activeCall.id);
+              return;
+            }
           }
           applyServerCall(activeCall);
         } else if (callRef.current && isActiveCall(callRef.current)) {
@@ -406,13 +795,16 @@ export function CallProvider({ children }: PropsWithChildren) {
         // Şema/geçici ağ hatalarında sessiz kal; kullanıcı işlem başlattığında hata gösterilir.
       }
     };
-    void recover();
+    const recovery = recover();
+    startupRecoveryRef.current = recovery;
+    void recovery;
 
     return () => {
       active = false;
+      if (startupRecoveryRef.current === recovery) startupRecoveryRef.current = null;
       void supabase.removeChannel(channel);
     };
-  }, [applyServerCall, refreshCurrent, userId]);
+  }, [applyServerCall, dismiss, refreshCurrent, rememberEndedCall, userId]);
 
   // Çağrı 45 saniye içinde yanıtlanmazsa iki tarafın istemcisi de sunucudaki zaman aşımını tetikleyebilir.
   useEffect(() => {
@@ -432,13 +824,17 @@ export function CallProvider({ children }: PropsWithChildren) {
   }, [applyServerCall, call, userId]);
 
   // Uygulama öne geldiğinde kaçırılan Realtime olaylarını telafi et.
+  // Burada closeStaleCalls çağrılmaz: aktif görüşmenin kendi durumunu
+  // ön plana dönüşte kesmemesi için eski çağrı temizliği yalnızca soğuk
+  // açılışta (recover) yapılır.
   useEffect(() => {
     if (!userId) return;
     const subscription = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
       void (async () => {
         try {
-          await closeStaleCalls();
+          const startup = startupRecoveryRef.current;
+          if (startup) await startup;
           const activeCall = await getActiveCall();
           if (activeCall) {
             applyServerCall(activeCall);
@@ -466,6 +862,11 @@ export function CallProvider({ children }: PropsWithChildren) {
     return 'ended';
   }, [call, connected, failure, reconnecting, userId]);
 
+  const waitingOffline =
+    offlineWaitCallId !== null &&
+    call?.id === offlineWaitCallId &&
+    call.status === 'ringing';
+
   const value = useMemo<CallContextValue>(
     () => ({
       call,
@@ -483,6 +884,9 @@ export function CallProvider({ children }: PropsWithChildren) {
       markDisconnected,
       ensureCall,
       dismiss,
+      offlineNotice,
+      dismissOfflineNotice,
+      waitingOffline,
     }),
     [
       accept,
@@ -490,16 +894,19 @@ export function CallProvider({ children }: PropsWithChildren) {
       call,
       cancel,
       dismiss,
+      dismissOfflineNotice,
       ensureCall,
       failure,
       hangUp,
       markConnected,
       markDisconnected,
       markReconnecting,
+      offlineNotice,
       peer,
       phase,
       reject,
       startCall,
+      waitingOffline,
     ]
   );
 

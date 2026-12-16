@@ -2,6 +2,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 import * as Crypto from 'expo-crypto';
+import { env } from '@/config/env';
 import { DataError } from '@/services/dataErrors';
 import { supabase } from '@/services/supabase';
 import type { EarnEvidenceInput } from './types';
@@ -30,12 +31,54 @@ function readBytes(uri: string): Promise<Uint8Array> {
     const xhr = new XMLHttpRequest();
     xhr.open('GET', uri);
     xhr.responseType = 'arraybuffer';
+    xhr.timeout = 60000;
     xhr.onload = () => {
       if (xhr.response) resolve(new Uint8Array(xhr.response as ArrayBuffer));
       else reject(new Error('empty_file'));
     };
     xhr.onerror = () => reject(new Error('read_failed'));
+    xhr.ontimeout = () => reject(new Error('read_timeout'));
+    xhr.onabort = () => reject(new Error('read_aborted'));
     xhr.send();
+  });
+}
+
+/**
+ * Storage'a doğrudan XHR ile yükler. Expo SDK 58'in global fetch'i ArrayBuffer
+ * gövdesinde bazı cihazlarda takılabildiği için XHR + zaman aşımı kullanılır.
+ */
+function uploadToStorage(path: string, bytes: Uint8Array, contentType: string, token: string): Promise<void> {
+  const body = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  const baseUrl = env.supabaseUrl.replace(/\/+$/, '');
+  const url = `${baseUrl}/storage/v1/object/${BUCKET}/${path}`;
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    xhr.timeout = 90000;
+    xhr.responseType = 'text';
+    xhr.setRequestHeader('authorization', `Bearer ${token}`);
+    xhr.setRequestHeader('apikey', env.supabaseKey);
+    xhr.setRequestHeader('content-type', contentType);
+    xhr.setRequestHeader('cache-control', 'max-age=3600');
+    xhr.setRequestHeader('x-upsert', 'false');
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve();
+        return;
+      }
+      let reason = `storage_${xhr.status}`;
+      try {
+        const payload = JSON.parse(xhr.responseText || '{}') as { message?: string; error?: string };
+        if (payload.message || payload.error) reason = String(payload.message ?? payload.error);
+      } catch {
+        // yanıt JSON değilse durum koduyla devam et
+      }
+      reject(new Error(reason));
+    };
+    xhr.onerror = () => reject(new Error('network_error'));
+    xhr.ontimeout = () => reject(new Error('upload_timeout'));
+    xhr.onabort = () => reject(new Error('upload_aborted'));
+    xhr.send(body);
   });
 }
 
@@ -196,9 +239,10 @@ export async function uploadTaskEvidence(
   picked: PickedEvidence
 ): Promise<EarnEvidenceInput> {
   const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new DataError('errors.sessionRequired');
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session?.user || !session.access_token) throw new DataError('errors.sessionRequired');
+  const user = session.user;
 
   if (picked.bytes.byteLength === 0) throw new DataError('tasks.earn.error.evidenceInvalid');
   if (picked.bytes.byteLength > MAX_BYTES) throw new DataError('tasks.earn.error.fileSize');
@@ -216,10 +260,17 @@ export async function uploadTaskEvidence(
   const random = Crypto.randomUUID().replace(/-/g, '').slice(0, 8);
   const path = `${user.id}/${submissionId}/${picked.kind}-${Date.now()}-${random}.${ext}`;
 
-  const { error } = await supabase.storage
-    .from(BUCKET)
-    .upload(path, picked.bytes, { contentType: picked.mimeType, upsert: false });
-  if (error) throw new DataError('tasks.earn.error.uploadFailed', error.name, error);
+  // storage-js bazı cihazlarda ArrayBuffer gövdesiyle takılabiliyor; kimlik
+  // doğrulamalı XHR + zaman aşımı kullanılır ki hata kullanıcıya hemen dönsün.
+  try {
+    await uploadToStorage(path, picked.bytes, picked.mimeType, session.access_token);
+  } catch (caught) {
+    throw new DataError(
+      'tasks.earn.error.uploadFailed',
+      caught instanceof Error ? caught.message : undefined,
+      caught
+    );
+  }
 
   return {
     kind: picked.kind,

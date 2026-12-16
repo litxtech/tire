@@ -28,7 +28,7 @@ export const VIDEO_CHAT_LANDINGS = [
       },
       {
         h: 'Gratuit sur iOS, Android et le web',
-        p: 'Téléchargez Sigo gratuitement sur iOS ou Android, ou ouvrez l’application web dans votre navigateur. Messages, traduction et pièces restent synchronisés sur le même compte. Les pièces sont facultatives et aucun abonnement n’est requis.',
+        p: 'Téléchargez Sigo gratuitement sur iOS ou Android, ou ouvrez l’application web dans votre navigateur. Messages, traduction et pièces restent synchronisés sur le même compte. Les pièces sont facultatives et un abonnement VIP facultatif est proposé.',
       },
     ],
     faqs: [
@@ -71,7 +71,7 @@ export const VIDEO_CHAT_LANDINGS = [
       },
       {
         h: 'Kostenlos auf iOS, Android und im Web',
-        p: 'Lade Sigo kostenlos für iOS oder Android herunter oder öffne die Web-App im Browser. Nachrichten, Übersetzung und Münzen bleiben im selben Konto synchron. Münzen sind optional, ein Abo gibt es nicht.',
+        p: 'Lade Sigo kostenlos für iOS oder Android herunter oder öffne die Web-App im Browser. Nachrichten, Übersetzung und Münzen bleiben im selben Konto synchron. Münzen sind optional, ein VIP-Abo ist optional.',
       },
     ],
     faqs: [
@@ -114,7 +114,7 @@ export const VIDEO_CHAT_LANDINGS = [
       },
       {
         h: 'Бесплатно на iOS, Android и в вебе',
-        p: 'Скачайте Sigo бесплатно для iOS или Android либо откройте веб-версию в браузере. Сообщения, перевод и монеты синхронизируются в одном аккаунте. Монеты необязательны, подписки нет.',
+        p: 'Скачайте Sigo бесплатно для iOS или Android либо откройте веб-версию в браузере. Сообщения, перевод и монеты синхронизируются в одном аккаунте. Монеты необязательны, VIP-подписка тоже необязательна.',
       },
     ],
     faqs: [
@@ -157,7 +157,7 @@ export const VIDEO_CHAT_LANDINGS = [
       },
       {
         h: 'iOS, Android और वेब पर मुफ़्त',
-        p: 'Sigo को iOS या Android पर मुफ़्त डाउनलोड करें, या ब्राउज़र में वेब ऐप खोलें। संदेश, अनुवाद और सिक्के एक ही खाते में सिंक रहते हैं। सिक्के वैकल्पिक हैं; कोई सदस्यता नहीं।',
+        p: 'Sigo को iOS या Android पर मुफ़्त डाउनलोड करें, या ब्राउज़र में वेब ऐप खोलें। संदेश, अनुवाद और सिक्के एक ही खाते में सिंक रहते हैं। सिक्के वैकल्पिक हैं; VIP सदस्यता भी वैकल्पिक है।',
       },
     ],
     faqs: [
@@ -200,7 +200,7 @@ export const VIDEO_CHAT_LANDINGS = [
       },
       {
         h: 'Gratis di iOS, Android, dan web',
-        p: 'Unduh Sigo gratis di iOS atau Android, atau buka aplikasi web di browser. Pesan, terjemahan, dan koin tetap sinkron di akun yang sama. Koin bersifat opsional dan tidak ada langganan.',
+        p: 'Unduh Sigo gratis di iOS atau Android, atau buka aplikasi web di browser. Pesan, terjemahan, dan koin tetap sinkron di akun yang sama. Koin bersifat opsional dan langganan VIP juga opsional.',
       },
     ],
     faqs: [
@@ -243,7 +243,7 @@ export const VIDEO_CHAT_LANDINGS = [
       },
       {
         h: 'ฟรีบน iOS, Android และเว็บ',
-        p: 'ดาวน์โหลด Sigo ฟรีบน iOS หรือ Android หรือเปิดเว็บแอปในเบราว์เซอร์ ข้อความ การแปล และเหรียญซิงก์ในบัญชีเดียวกัน เหรียญเป็นตัวเลือกเสริมและไม่มีระบบสมาชิก',
+        p: 'ดาวน์โหลด Sigo ฟรีบน iOS หรือ Android หรือเปิดเว็บแอปในเบราว์เซอร์ ข้อความ การแปล และเหรียญซิงก์ในบัญชีเดียวกัน เหรียญเป็นตัวเลือกเสริมและมีสมาชิก VIP แบบเลือกได้',
       },
     ],
     faqs: [
@@ -286,7 +286,7 @@ export const VIDEO_CHAT_LANDINGS = [
       },
       {
         h: 'iOS・Android・Webで無料',
-        p: 'iOSまたはAndroidでSigoを無料でダウンロードするか、ブラウザでWebアプリを開けます。メッセージ、翻訳、コインは同じアカウントで同期されます。コインは任意で、サブスクリプションはありません。',
+        p: 'iOSまたはAndroidでSigoを無料でダウンロードするか、ブラウザでWebアプリを開けます。メッセージ、翻訳、コインは同じアカウントで同期されます。コインは任意で、VIPサブスクリプションも任意です。',
       },
     ],
     faqs: [
@@ -329,7 +329,7 @@ export const VIDEO_CHAT_LANDINGS = [
       },
       {
         h: 'iOS, Android, 웹에서 무료',
-        p: 'iOS 또는 Android에서 Sigo를 무료로 내려받거나 브라우저에서 웹 앱을 열 수 있습니다. 메시지, 번역, 코인은 같은 계정에서 동기화됩니다. 코인은 선택 사항이며 구독은 없습니다.',
+        p: 'iOS 또는 Android에서 Sigo를 무료로 내려받거나 브라우저에서 웹 앱을 열 수 있습니다. 메시지, 번역, 코인은 같은 계정에서 동기화됩니다. 코인은 선택 사항이며 VIP 구독도 선택 사항입니다.',
       },
     ],
     faqs: [
@@ -372,7 +372,7 @@ export const VIDEO_CHAT_LANDINGS = [
       },
       {
         h: 'iOS、Android 和网页免费使用',
-        p: '在 iOS 或 Android 免费下载 Sigo，也可以在浏览器打开网页版。消息、翻译和金币在同一账号中同步。金币是可选项目，没有订阅。',
+        p: '在 iOS 或 Android 免费下载 Sigo，也可以在浏览器打开网页版。消息、翻译和金币在同一账号中同步。金币是可选项目，VIP 订阅也是可选的。',
       },
     ],
     faqs: [
@@ -415,7 +415,7 @@ export const VIDEO_CHAT_LANDINGS = [
       },
       {
         h: 'Percuma di iOS, Android dan web',
-        p: 'Muat turun Sigo secara percuma di iOS atau Android, atau buka aplikasi web dalam pelayar. Mesej, terjemahan dan syiling kekal disegerakkan pada akaun yang sama. Syiling adalah pilihan dan tiada langganan.',
+        p: 'Muat turun Sigo secara percuma di iOS atau Android, atau buka aplikasi web dalam pelayar. Mesej, terjemahan dan syiling kekal disegerakkan pada akaun yang sama. Syiling adalah pilihan dan langganan VIP juga pilihan.',
       },
     ],
     faqs: [
@@ -458,7 +458,7 @@ export const VIDEO_CHAT_LANDINGS = [
       },
       {
         h: 'رایگان در iOS، اندروید و وب',
-        p: 'Sigo را رایگان برای iOS یا اندروید دانلود کنید یا نسخه وب را در مرورگر باز کنید. پیام‌ها، ترجمه و سکه‌ها در همان حساب همگام می‌مانند. سکه‌ها اختیاری هستند و اشتراکی وجود ندارد.',
+        p: 'Sigo را رایگان برای iOS یا اندروید دانلود کنید یا نسخه وب را در مرورگر باز کنید. پیام‌ها، ترجمه و سکه‌ها در همان حساب همگام می‌مانند. سکه‌ها اختیاری هستند و اشتراک VIP هم اختیاری است.',
       },
     ],
     faqs: [

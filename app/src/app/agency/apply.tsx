@@ -1,4 +1,5 @@
 import * as WebBrowser from 'expo-web-browser';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -305,6 +306,14 @@ function AgencyApplyForm({ existing, locked, defaultCountry, reload, onSubmitted
 }
 
 export default function AgencyApplyScreen() {
+  return (
+    <FeatureGuard feature="agency.apply">
+      <AgencyApplyScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyApplyScreenInner() {
   const { t } = useI18n();
   const router = useRouter();
   const { me, loading, error, reload, user } = useAgencyMe();

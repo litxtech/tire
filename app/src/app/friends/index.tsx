@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, View } from 'react-native';
@@ -8,6 +9,7 @@ import { BackHeader } from '@/components/ui/BackHeader';
 import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { colors, radius, spacing } from '@/constants/theme';
+import { useAuth } from '@/contexts/AuthContext';
 import { formatLastSeen } from '@/features/discover/utils';
 import {
   cancelFriendRequest,
@@ -18,6 +20,7 @@ import {
 } from '@/features/friends/api';
 import type { FriendItem, FriendTab } from '@/features/friends/types';
 import { fetchProfileViewers } from '@/features/profile/api';
+import { prefetchPublicProfile } from '@/features/profile/publicProfileCache';
 import type { ProfileViewer } from '@/features/profile/types';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
@@ -30,43 +33,115 @@ const TABS: { key: FriendTab; labelKey: TranslationKey }[] = [
   { key: 'friends', labelKey: 'friends.tabFriends' },
 ];
 
+/**
+ * Sekme başına oturum içi önbellek: sayfa tekrar açıldığında liste anında
+ * görünür, tazeleme simge gösterilmeden arka planda yapılır.
+ */
+interface FriendsTabCache {
+  items: FriendItem[];
+  viewers: ProfileViewer[];
+  loadedAt: number;
+}
+
+const FRIENDS_REVALIDATE_MS = 20_000;
+const friendsCache = new Map<string, FriendsTabCache>();
+
+function friendsCacheKey(userId: string | null, kind: FriendTab): string {
+  return `${userId ?? 'anon'}:${kind}`;
+}
+
 export default function FriendsScreen() {
+  return (
+    <FeatureGuard feature="friends.screen">
+      <FriendsScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function FriendsScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
+  const { user } = useAuth();
+  const viewersTabOn = useFeature('friends.tab_viewers');
+  const incomingTabOn = useFeature('friends.tab_incoming');
+  const outgoingTabOn = useFeature('friends.tab_outgoing');
+  const friendsTabOn = useFeature('friends.tab_friends');
   const params = useLocalSearchParams<{ tab?: string }>();
-  const paramTab = TABS.some((item) => item.key === params.tab)
+  const isFriendTabOn = (kind: FriendTab) =>
+    kind === 'viewers'
+      ? viewersTabOn
+      : kind === 'incoming'
+        ? incomingTabOn
+        : kind === 'outgoing'
+          ? outgoingTabOn
+          : friendsTabOn;
+  const firstFriendTab =
+    TABS.find((item) => isFriendTabOn(item.key))?.key ?? TABS[0].key;
+  const paramTab = TABS.some((item) => item.key === params.tab && isFriendTabOn(item.key))
     ? (params.tab as FriendTab)
     : null;
-  const [tab, setTab] = useState<FriendTab>(paramTab ?? 'viewers');
-  const [items, setItems] = useState<FriendItem[]>([]);
-  const [viewers, setViewers] = useState<ProfileViewer[]>([]);
-  const [loading, setLoading] = useState(true);
+  const initialTab = paramTab ?? firstFriendTab;
+  const initialSnap = user ? friendsCache.get(friendsCacheKey(user.id, initialTab)) ?? null : null;
+  const [tab, setTab] = useState<FriendTab>(initialTab);
+  const [items, setItems] = useState<FriendItem[]>(initialTab === 'viewers' ? [] : initialSnap?.items ?? []);
+  const [viewers, setViewers] = useState<ProfileViewer[]>(
+    initialTab === 'viewers' ? initialSnap?.viewers ?? [] : []
+  );
+  const [loading, setLoading] = useState(!initialSnap);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [notice, setNotice] = useState<TranslationKey | null>(null);
   const requestRef = useRef(0);
 
-  const load = useCallback(async (kind: FriendTab) => {
-    const requestId = ++requestRef.current;
-    setLoading(true);
-    setError(null);
-    try {
-      if (kind === 'viewers') {
-        const list = await fetchProfileViewers();
-        if (requestRef.current !== requestId) return;
-        setViewers(list);
-      } else {
-        const list = await fetchFriendList(kind);
-        if (requestRef.current !== requestId) return;
-        setItems(list);
-      }
-    } catch (caught) {
-      if (requestRef.current !== requestId) return;
-      setError(caught instanceof DataError ? caught.messageKey : 'friends.errors.load');
-    } finally {
-      if (requestRef.current === requestId) setLoading(false);
-    }
+  const applySnapshot = useCallback((kind: FriendTab, snapshot: FriendsTabCache) => {
+    if (kind === 'viewers') setViewers(snapshot.viewers);
+    else setItems(snapshot.items);
   }, []);
+
+  const load = useCallback(
+    async (kind: FriendTab, options?: { silent?: boolean; force?: boolean }) => {
+      const requestId = ++requestRef.current;
+      const key = friendsCacheKey(user?.id ?? null, kind);
+      const cachedNow = friendsCache.get(key) ?? null;
+      if (cachedNow) {
+        applySnapshot(kind, cachedNow);
+        setLoading(false);
+      } else if (!options?.silent) setLoading(true);
+      setError(null);
+      if (
+        cachedNow &&
+        !options?.force &&
+        Date.now() - cachedNow.loadedAt < FRIENDS_REVALIDATE_MS
+      ) {
+        setLoading(false);
+        return;
+      }
+      try {
+        if (kind === 'viewers') {
+          const list = await fetchProfileViewers();
+          if (requestRef.current !== requestId) return;
+          setViewers(list);
+          friendsCache.set(key, { items: [], viewers: list, loadedAt: Date.now() });
+        } else {
+          const list = await fetchFriendList(kind);
+          if (requestRef.current !== requestId) return;
+          setItems(list);
+          friendsCache.set(key, { items: list, viewers: [], loadedAt: Date.now() });
+        }
+      } catch (caught) {
+        if (requestRef.current !== requestId) return;
+        setError(caught instanceof DataError ? caught.messageKey : 'friends.errors.load');
+      } finally {
+        if (requestRef.current === requestId) setLoading(false);
+      }
+    },
+    [applySnapshot, user?.id]
+  );
+
+  useEffect(() => {
+    if (!isFriendTabOn(tab)) setTab(firstFriendTab);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, viewersTabOn, incomingTabOn, outgoingTabOn, friendsTabOn, firstFriendTab]);
 
   useFocusEffect(
     useCallback(() => {
@@ -77,7 +152,7 @@ export default function FriendsScreen() {
   useEffect(() => {
     if (tab === 'viewers') return;
     const unsubscribe = subscribeFriendships(() => {
-      void load(tab);
+      void load(tab, { silent: true, force: true });
     });
     return unsubscribe;
   }, [tab, load]);
@@ -88,7 +163,8 @@ export default function FriendsScreen() {
     try {
       await action();
       if (success) setNotice(success);
-      await load(tab);
+      // Liste ekranda kalır; yalnızca veri sessizce tazelenir.
+      await load(tab, { silent: true, force: true });
     } catch (caught) {
       Alert.alert(
         t('friends.title'),
@@ -111,6 +187,7 @@ export default function FriendsScreen() {
   }
 
   function openUser(userId: string, username: string) {
+    prefetchPublicProfile({ id: userId, username });
     router.push({ pathname: '/u/[username]', params: { username, id: userId } });
   }
 
@@ -162,7 +239,7 @@ export default function FriendsScreen() {
         contentContainerStyle={{ gap: spacing.xs, paddingVertical: spacing.xs, paddingRight: spacing.sm }}
         style={{ marginTop: spacing.sm, flexGrow: 0, flexShrink: 0 }}
       >
-        {TABS.map((entry) => {
+        {TABS.filter((entry) => isFriendTabOn(entry.key)).map((entry) => {
           const active = tab === entry.key;
           return (
             <Pressable

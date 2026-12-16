@@ -8,9 +8,11 @@ import { isConfigured } from './lib/supabase';
 import { Login } from './pages/Login';
 import { ResetPassword } from './pages/ResetPassword';
 import { Dashboard } from './pages/Dashboard';
+import { Activity } from './pages/Activity';
 import { Users } from './pages/Users';
 import { UserDetail } from './pages/UserDetail';
 import { DeletedUsers } from './pages/DeletedUsers';
+import { ScreenshotAttempts } from './pages/ScreenshotAttempts';
 import { UserReport } from './pages/UserReport';
 import { CoinPackages } from './pages/CoinPackages';
 import { AvatarFrames } from './pages/AvatarFrames';
@@ -24,13 +26,18 @@ import { Invite } from './pages/Invite';
 import { Pricing } from './pages/Pricing';
 import { Commission } from './pages/Commission';
 import { Finance } from './pages/Finance';
+import { FinanceCenter } from './pages/finance-center/FinanceCenter';
+import { Purchases } from './pages/Purchases';
+import { Today } from './pages/Today';
 import { Earnings } from './pages/Earnings';
 import { Kyc } from './pages/Kyc';
 import { Calls } from './pages/Calls';
+import { LiveCalls } from './pages/LiveCalls';
 import { Reports } from './pages/Reports';
 import { Support } from './pages/Support';
 import { Localization } from './pages/Localization';
 import { Settings } from './pages/Settings';
+import { Features } from './pages/Features';
 import { Audit } from './pages/Audit';
 import { Ai } from './pages/Ai';
 import { Agencies } from './pages/Agencies';
@@ -84,10 +91,34 @@ export function App() {
               }
             />
             <Route
+              path="today"
+              element={
+                <Guard any={['finance.center.view']}>
+                  <Today />
+                </Guard>
+              }
+            />
+            <Route
+              path="purchases"
+              element={
+                <Guard any={['finance.center.view']}>
+                  <Purchases />
+                </Guard>
+              }
+            />
+            <Route
               path="ai"
               element={
                 <Guard any={['dashboard.view']}>
                   <Ai />
+                </Guard>
+              }
+            />
+            <Route
+              path="activity"
+              element={
+                <Guard any={['activity.view']}>
+                  <Activity />
                 </Guard>
               }
             />
@@ -112,6 +143,14 @@ export function App() {
               element={
                 <Guard any={['users.manage']}>
                   <DeletedUsers />
+                </Guard>
+              }
+            />
+            <Route
+              path="screenshot-attempts"
+              element={
+                <Guard any={['users.view']}>
+                  <ScreenshotAttempts />
                 </Guard>
               }
             />
@@ -238,6 +277,14 @@ export function App() {
               }
             />
             <Route
+              path="finance-center"
+              element={
+                <Guard any={['finance.center.view']}>
+                  <FinanceCenter />
+                </Guard>
+              }
+            />
+            <Route
               path="earnings"
               element={
                 <Guard any={['earnings.view', 'withdrawals.view']}>
@@ -262,6 +309,14 @@ export function App() {
               }
             />
             <Route
+              path="live-calls"
+              element={
+                <Guard any={['calls.view']}>
+                  <LiveCalls />
+                </Guard>
+              }
+            />
+            <Route
               path="reports"
               element={
                 <Guard any={['reports.view']}>
@@ -282,6 +337,14 @@ export function App() {
               element={
                 <Guard any={['localization.view']}>
                   <Localization />
+                </Guard>
+              }
+            />
+            <Route
+              path="features"
+              element={
+                <Guard any={['settings.view']}>
+                  <Features />
                 </Guard>
               }
             />

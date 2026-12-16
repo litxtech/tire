@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Coins, Compass, LogOut, MessageCircle, Smartphone, UserRound } from 'lucide-react';
+import { Coins, Compass, Crown, LogOut, MessageCircle, Smartphone, UserRound } from 'lucide-react';
 import { Avatar, Logo, Spinner, VerifiedBadge } from '@/components/ui';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUnread } from '@/contexts/UnreadContext';
@@ -18,6 +18,7 @@ type NavItem = {
 const NAV: NavItem[] = [
   { to: '/discover', label: 'Discover', icon: Compass },
   { to: '/messages', label: 'Messages', icon: MessageCircle, badge: true },
+  { to: '/vip', label: 'VIP', icon: Crown },
   { to: '/coins', label: 'Coins', icon: Coins },
   { to: '/profile', label: 'Profile', icon: UserRound },
 ];
@@ -29,7 +30,43 @@ export function AppShell() {
   const { wallet, loading: walletLoading } = useWallet();
   const { unread } = useUnread();
   const [signingOut, setSigningOut] = useState(false);
+  const isChatRoute = location.pathname.startsWith('/messages/');
   usePresence();
+
+  // Track the real visible viewport so full-height mobile screens (chat,
+  // sheets) stay above the on-screen keyboard and inside safe areas.
+  useEffect(() => {
+    let lastHeight = 0;
+    let lastKeyboard = false;
+    const updateViewport = () => {
+      const viewport = window.visualViewport;
+      const nextHeight = Math.round(viewport?.height ?? window.innerHeight);
+      if (nextHeight !== lastHeight) {
+        lastHeight = nextHeight;
+        document.documentElement.style.setProperty('--app-height', `${nextHeight}px`);
+      }
+      const nextKeyboard =
+        window.innerWidth <= 1024 && window.innerHeight - nextHeight > 140;
+      if (nextKeyboard !== lastKeyboard) {
+        lastKeyboard = nextKeyboard;
+        document.documentElement.classList.toggle('keyboard-open', nextKeyboard);
+      }
+    };
+    updateViewport();
+    const viewport = window.visualViewport;
+    viewport?.addEventListener('resize', updateViewport);
+    viewport?.addEventListener('scroll', updateViewport);
+    window.addEventListener('resize', updateViewport);
+    window.addEventListener('orientationchange', updateViewport);
+    return () => {
+      viewport?.removeEventListener('resize', updateViewport);
+      viewport?.removeEventListener('scroll', updateViewport);
+      window.removeEventListener('resize', updateViewport);
+      window.removeEventListener('orientationchange', updateViewport);
+      document.documentElement.classList.remove('keyboard-open');
+      document.documentElement.style.removeProperty('--app-height');
+    };
+  }, []);
 
   // Clicking the tab you are already on should bring the page back to the top
   // instead of leaving the user half-way down a long list.
@@ -50,7 +87,7 @@ export function AppShell() {
   }
 
   return (
-    <div className="app">
+    <div className={cn('app', isChatRoute && 'app--chat')}>
       <aside className="sidebar">
         <div className="sidebar__top">
           <NavLink to="/discover" aria-label="Sigo home" onClick={() => scrollToTopIfCurrent('/discover')}>

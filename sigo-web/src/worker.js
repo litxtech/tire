@@ -1,7 +1,9 @@
-import { SITE } from "./seo/config.mjs";
+import { SITE, ASSET_VERSION } from "./seo/config.mjs";
+import { INLINE_HEAD_CSS_HASH } from "./seo/inline-css.mjs";
 import { resolvePath, isSeoRoute } from "./seo/routes.mjs";
 import { renderPage, renderNotFound } from "./seo/render.mjs";
 import { buildSitemapIndex, sitemapXml, robotsTxt } from "./seo/sitemaps.mjs";
+import { feedXml } from "./seo/feed.mjs";
 
 const CANONICAL_HOST = "sigochat.com";
 const LEGACY_HOSTS = new Set(["sigo.litxtech.com", "www.sigochat.com"]);
@@ -15,6 +17,13 @@ const ANALYTICS_ENABLED = Boolean(SITE.analytics.ga4 || SITE.analytics.gtm || SI
 const SSO_START_PATH = "/auth/start";
 const SSO_ALLOWED_HOST = "jcgrzizdcnelaitenczl.supabase.co";
 const SSO_ALLOWED_PATH = "/auth/v1/authorize";
+
+// Ziyaretçi etkinliği: tarayıcı yalnızca kendi origin'ine konuşur; ülke/şehir
+// Cloudflare request.cf'den eklenip tire.litxtech.com Worker'ına iletilir.
+const ACTIVITY_SCRIPT_PATH = "/activity.js";
+const ACTIVITY_PROXY_PATH = "/activity/web";
+const ACTIVITY_API_URL = "https://tire.litxtech.com/activity/web";
+const ACTIVITY_SCRIPT_TAG = `<script src="${ACTIVITY_SCRIPT_PATH}?v=${ASSET_VERSION}" defer></script>`;
 
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
@@ -58,7 +67,7 @@ function analyticsDirectives() {
   return { script, connect, img };
 }
 
-function cspFor(hashes = []) {
+function cspFor(hashes = [], styleHash = null) {
   const analytics = analyticsDirectives();
   // GTM injects inline tags, so when a GTM container is configured the
   // policy falls back to 'unsafe-inline' for that container only.
@@ -68,10 +77,11 @@ function cspFor(hashes = []) {
   // Cloudflare may inject its cookieless Web Analytics beacon at the edge.
   const edgeScript = " https://static.cloudflareinsights.com";
   const edgeConnect = " https://cloudflareinsights.com";
+  const styleSources = styleHash ? `'self' 'sha256-${styleHash}'` : "'self'";
   return [
     "default-src 'self'",
     `img-src 'self' data: blob:${analytics.img}`,
-    "style-src 'self'",
+    `style-src ${styleSources}`,
     `script-src ${scriptSources}${edgeScript}`,
     `connect-src 'self'${analytics.connect}${edgeConnect}`,
     "font-src 'self'",
@@ -85,20 +95,88 @@ function cspFor(hashes = []) {
   ].join("; ");
 }
 
-function htmlResponse(html, { status = 200, hashes = [], noindex = false, lang } = {}) {
+function injectActivity(html) {
+  if (html.includes(ACTIVITY_SCRIPT_PATH)) return html;
+  if (html.includes("</body>")) {
+    return html.replace("</body>", `${ACTIVITY_SCRIPT_TAG}\n</body>`);
+  }
+  return `${html}\n${ACTIVITY_SCRIPT_TAG}`;
+}
+
+function htmlResponse(html, { status = 200, hashes = [], styleHash = null, noindex = false, lang } = {}) {
   const headers = new Headers(SECURITY_HEADERS);
   headers.set("Content-Type", "text/html; charset=utf-8");
-  headers.set("Cache-Control", "public, max-age=300, s-maxage=3600");
-  headers.set("Content-Security-Policy", cspFor(hashes));
+  headers.set("Cache-Control", status >= 400 ? "no-store" : "public, max-age=300, s-maxage=3600");
+  headers.set("Content-Security-Policy", cspFor(hashes, styleHash));
   if (noindex) headers.set("X-Robots-Tag", "noindex, follow");
   if (lang) headers.set("Content-Language", lang);
-  return new Response(html, { status, headers });
+  return new Response(injectActivity(html), { status, headers });
+}
+
+async function injectActivityIntoResponse(response) {
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.includes("text/html")) return response;
+  const html = await response.text();
+  const headers = new Headers(response.headers);
+  headers.delete("content-length");
+  headers.delete("content-encoding");
+  return new Response(injectActivity(html), {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+/** Same-origin beacon proxy: tarayıcıdan gelen sınırlı alanları coğrafi bilgiyle iletir. */
+async function proxyActivity(request, ctx) {
+  const headers = new Headers(SECURITY_HEADERS);
+  if (request.method !== "POST") {
+    return new Response("Method not allowed", { status: 405, headers });
+  }
+  let payload = null;
+  try {
+    const text = await request.text();
+    if (text.length > 4096) {
+      return new Response("Payload too large", { status: 413, headers });
+    }
+    payload = JSON.parse(text);
+  } catch {
+    return new Response("Bad request", { status: 400, headers });
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return new Response("Bad request", { status: 400, headers });
+  }
+  const forward = {
+    visitorId: payload.visitorId,
+    type: payload.type,
+    path: payload.path,
+    durationMs: payload.durationMs,
+    visitMs: payload.visitMs,
+    pageChange: payload.pageChange === true,
+    referrer: payload.referrer,
+    query: payload.query,
+    userAgent: request.headers.get("user-agent") ?? "",
+    country: request.cf?.country ?? "",
+    city: request.cf?.city ?? "",
+  };
+  const upstreamPromise = fetch(ACTIVITY_API_URL, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(forward),
+  }).catch(() => null);
+  // İstemci sayfadan ayrılsa bile isteği tamamla; bildirim yarıda kesilmesin.
+  if (ctx && typeof ctx.waitUntil === "function") {
+    ctx.waitUntil(upstreamPromise);
+    return new Response(null, { status: 204, headers });
+  }
+  const upstream = await upstreamPromise;
+  return new Response(null, { status: upstream && upstream.ok ? 204 : 502, headers });
 }
 
 async function renderSeoPage(page) {
   const { html, jsonLd } = renderPage(page);
   const hashes = jsonLd ? [await sha256(jsonLd)] : [];
-  return htmlResponse(html, { status: 200, hashes, lang: page.htmlLang });
+  return htmlResponse(html, { status: 200, hashes, styleHash: INLINE_HEAD_CSS_HASH, lang: page.htmlLang });
 }
 
 function xmlResponse(xml, { cache = "public, max-age=3600, s-maxage=86400" } = {}) {
@@ -113,6 +191,13 @@ function textResponse(text) {
   headers.set("Content-Type", "text/plain; charset=utf-8");
   headers.set("Cache-Control", "public, max-age=3600, s-maxage=86400");
   return new Response(text, { status: 200, headers });
+}
+
+function feedResponse(xml) {
+  const headers = new Headers(SECURITY_HEADERS);
+  headers.set("Content-Type", "application/rss+xml; charset=utf-8");
+  headers.set("Cache-Control", "public, max-age=1800, s-maxage=3600");
+  return new Response(xml, { status: 200, headers });
 }
 
 function redirect(url, status = 301) {
@@ -158,7 +243,7 @@ function ssoStart(rawTarget) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     if (LEGACY_HOSTS.has(url.hostname)) {
@@ -176,6 +261,10 @@ export default {
     const method = request.method;
     const isRead = method === "GET" || method === "HEAD";
 
+    if (url.pathname === ACTIVITY_PROXY_PATH) {
+      return proxyActivity(request, ctx);
+    }
+
     if (isRead && url.pathname === SSO_START_PATH) {
       return ssoStart(url.searchParams.get("to"));
     }
@@ -188,6 +277,10 @@ export default {
 
     if (isRead && url.pathname === "/robots.txt") {
       return textResponse(robotsTxt());
+    }
+
+    if (isRead && url.pathname === "/feed.xml") {
+      return feedResponse(feedXml());
     }
 
     if (isRead && (url.pathname === "/sitemap.xml" || url.pathname === "/sitemap_index.xml")) {
@@ -229,10 +322,14 @@ export default {
           headers: request.headers,
         }),
       );
-      return withNoindex(shell);
+      return injectActivityIntoResponse(withNoindex(shell));
     }
 
-    if (isAppPath) return withNoindex(response);
+    if (isAppPath) {
+      const noindexed = withNoindex(response);
+      if (isRead) return injectActivityIntoResponse(noindexed);
+      return noindexed;
+    }
 
     if (
       response.status === 404 &&
@@ -243,7 +340,12 @@ export default {
       return htmlResponse(renderNotFound(url.pathname), {
         status: 404,
         noindex: true,
+        styleHash: INLINE_HEAD_CSS_HASH,
       });
+    }
+
+    if (isRead && (response.headers.get("content-type") ?? "").includes("text/html")) {
+      return await injectActivityIntoResponse(response);
     }
 
     return response;

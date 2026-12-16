@@ -79,9 +79,13 @@ export default function DeleteAccountScreen() {
       ], { cancelable: false });
     } catch (err) {
       setBusy(false);
-      setError(err instanceof Error && err.message === 'account_protected'
-        ? 'deleteAccount.protected'
-        : 'deleteAccount.failed');
+      setError(
+        err instanceof Error && err.message === 'account_protected'
+          ? 'deleteAccount.protected'
+          : err instanceof Error && err.message === 'withdrawal_pending'
+            ? 'deleteAccount.withdrawalPending'
+            : 'deleteAccount.failed'
+      );
     }
   }
 

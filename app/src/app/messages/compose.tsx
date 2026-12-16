@@ -23,7 +23,9 @@ export default function NewMessageScreen() {
   const { t } = useI18n();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  useScreenProtection('messages:compose', Boolean(user) && !authLoading);
+  useScreenProtection('messages:compose', Boolean(user) && !authLoading, {
+    surface: 'messages_compose',
+  });
 
   const [query, setQuery] = useState('');
   const [showAllPeople, setShowAllPeople] = useState(false);

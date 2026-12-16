@@ -59,7 +59,27 @@ export function friendlyError(error: unknown): string {
   if (lower.includes('blocked')) return 'You can’t message this person.';
   if (lower.includes('peer_unavailable')) return 'This person is unavailable right now.';
   if (lower.includes('insufficient_balance')) return 'You need more coins for this action.';
-  if (lower.includes('payment_not_configured')) return 'Web checkout is not live yet.';
+  if (lower.includes('payment_not_configured')) {
+    return 'Web checkout is not active yet. Card and wallet payments open once the payment account is approved.';
+  }
+  if (lower.includes('checkout_unavailable')) {
+    return 'Secure checkout could not start. Please try again in a moment.';
+  }
+  if (lower.includes('platform_not_supported')) {
+    return 'Please complete this purchase on the sigochat.com web checkout.';
+  }
+  if (lower.includes('package_not_found') || lower.includes('product_not_found')) {
+    return 'This product is no longer available. Refresh and try again.';
+  }
+  if (lower.includes('product_price_unavailable')) {
+    return 'Pricing for your region is unavailable right now.';
+  }
+  if (lower.includes('no_web_subscription')) {
+    return 'No active web VIP subscription was found for this account.';
+  }
+  if (lower.includes('portal_unavailable')) {
+    return 'Subscription management is unavailable right now. Please try again later.';
+  }
   if (lower.includes('failed to fetch') || lower.includes('network')) {
     return 'Network error. Check your connection and try again.';
   }
@@ -918,6 +938,8 @@ export interface PaymentConfig {
   configured: boolean;
   provider: string | null;
   reason: string | null;
+  mode?: 'live' | 'test' | null;
+  methods?: string[] | 'automatic';
 }
 
 export async function fetchPaymentConfig(): Promise<PaymentConfig> {
@@ -928,7 +950,9 @@ export async function fetchPaymentConfig(): Promise<PaymentConfig> {
   const res = await fetch(`${env.mediaApiUrl}/payments/status`, {
     headers: { authorization: `Bearer ${session.access_token}` },
   });
-  if (!res.ok) return { configured: false, provider: null, reason: 'unavailable' };
+  if (!res.ok) {
+    return { configured: false, provider: null, reason: 'unavailable', mode: null, methods: 'automatic' };
+  }
   return (await res.json()) as PaymentConfig;
 }
 
@@ -938,32 +962,202 @@ export interface PurchaseStart {
   redirectUrl: string | null;
 }
 
-export async function startCoinPurchase(packageId: string): Promise<PurchaseStart> {
+async function postCheckout(
+  body: Record<string, unknown>,
+  fallback: string,
+): Promise<PurchaseStart> {
   const {
     data: { session },
   } = await supabase.auth.getSession();
-  if (!session?.access_token) throw new ApiError('Sign in again.');
+  if (!session?.access_token) throw new ApiError('Sign in again.', 401);
   const res = await fetch(`${env.mediaApiUrl}/payments/checkout`, {
     method: 'POST',
     headers: {
       authorization: `Bearer ${session.access_token}`,
       'content-type': 'application/json',
     },
-    body: JSON.stringify({ packageId, platform: 'web' }),
+    body: JSON.stringify({ ...body, platform: 'web' }),
   });
   if (!res.ok) {
-    let message = 'Checkout is unavailable right now.';
+    let code = '';
     try {
       const payload = (await res.json()) as { error?: string };
-      if (payload.error === 'payment_not_configured') {
-        message = 'Web checkout is not live yet. You can buy coins in the Sigo app.';
-      } else if (payload.error) {
-        message = payload.error;
-      }
+      if (payload?.error) code = payload.error;
     } catch {
-      // keep default
+      // keep fallback
     }
-    throw new ApiError(message, res.status);
+    if (code) throw new ApiError(code, res.status, code);
+    throw new ApiError(fallback, res.status);
   }
   return (await res.json()) as PurchaseStart;
+}
+
+export async function startCoinPurchase(packageId: string): Promise<PurchaseStart> {
+  return await postCheckout({ packageId }, 'Checkout is unavailable right now.');
+}
+
+export async function startVipCheckout(productCode: string): Promise<PurchaseStart> {
+  return await postCheckout({ productCode }, 'VIP checkout is unavailable right now.');
+}
+
+export async function openVipPortal(): Promise<void> {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session?.access_token) throw new ApiError('Sign in again.', 401);
+  const res = await fetch(`${env.mediaApiUrl}/payments/portal`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${session.access_token}` },
+  });
+  if (!res.ok) {
+    let code = '';
+    try {
+      const payload = (await res.json()) as { error?: string };
+      if (payload?.error) code = payload.error;
+    } catch {
+      // keep fallback
+    }
+    throw new ApiError(code || 'portal_unavailable', res.status, code || 'portal_unavailable');
+  }
+  const payload = (await res.json()) as { url?: string };
+  if (!payload?.url) throw new ApiError('portal_unavailable', 502, 'portal_unavailable');
+  window.location.assign(payload.url);
+}
+
+export interface CoinPaymentState {
+  id: string;
+  status: 'pending' | 'requires_action' | 'paid' | 'failed' | 'cancelled' | 'refunded';
+  totalCoins: number;
+  amountMinor: number;
+  currency: string;
+}
+
+/** Webhook sonrası coin yüklemesinin gerçekleştiğini doğrulamak için ödeme satırını okur. */
+export async function fetchCoinPaymentState(paymentId: string): Promise<CoinPaymentState | null> {
+  const { data, error } = await supabase
+    .from('payments')
+    .select('id, status, total_coins, amount_minor, currency')
+    .eq('id', paymentId)
+    .maybeSingle();
+  if (error) return null;
+  if (!data) return null;
+  const row = data as {
+    id: string;
+    status: CoinPaymentState['status'];
+    total_coins: number | null;
+    amount_minor: number;
+    currency: string;
+  };
+  return {
+    id: row.id,
+    status: row.status,
+    totalCoins: Number(row.total_coins ?? 0),
+    amountMinor: row.amount_minor,
+    currency: row.currency,
+  };
+}
+
+export interface VipPrice {
+  countryCode: string;
+  currency: string;
+  priceMinor: number;
+}
+
+export interface VipProduct {
+  code: string;
+  displayName: string;
+  billingPeriod: 'month' | 'year';
+  sortOrder: number;
+  prices: VipPrice[];
+}
+
+export interface VipSubscriptionInfo {
+  id: string;
+  productCode: string | null;
+  productName: string | null;
+  billingPeriod: 'month' | 'year' | null;
+  platform: string;
+  status: string;
+  startedAt: string | null;
+  expiresAt: string | null;
+  graceUntil: string | null;
+  autoRenew: boolean;
+  cancelledAt: string | null;
+  priceMinor: number | null;
+  currency: string | null;
+  countryCode: string | null;
+}
+
+export interface VipHistoryEntry {
+  eventType: string;
+  createdAt: string;
+  productCode: string | null;
+  platform: string | null;
+}
+
+export interface VipStatus {
+  isVip: boolean;
+  status: string;
+  graceUntil: string | null;
+  subscription: VipSubscriptionInfo | null;
+  entitlements: string[];
+  products: VipProduct[];
+  history: VipHistoryEntry[];
+}
+
+export async function fetchVipStatus(): Promise<VipStatus> {
+  const { data, error } = await supabase.rpc('get_my_vip_status');
+  if (error) throw new ApiError(friendlyError(error));
+  const raw = (data ?? {}) as Record<string, unknown>;
+  const subscriptionRaw = raw.subscription as Record<string, unknown> | null | undefined;
+  const productsRaw = Array.isArray(raw.products) ? (raw.products as Record<string, unknown>[]) : [];
+  const historyRaw = Array.isArray(raw.history) ? (raw.history as Record<string, unknown>[]) : [];
+  const subscription: VipSubscriptionInfo | null = subscriptionRaw
+    ? {
+        id: String(subscriptionRaw.id ?? ''),
+        productCode: (subscriptionRaw.product_code as string | null) ?? null,
+        productName: (subscriptionRaw.product_name as string | null) ?? null,
+        billingPeriod:
+          subscriptionRaw.billing_period === 'month' || subscriptionRaw.billing_period === 'year'
+            ? subscriptionRaw.billing_period
+            : null,
+        platform: String(subscriptionRaw.platform ?? ''),
+        status: String(subscriptionRaw.status ?? ''),
+        startedAt: (subscriptionRaw.started_at as string | null) ?? null,
+        expiresAt: (subscriptionRaw.expires_at as string | null) ?? null,
+        graceUntil: (subscriptionRaw.grace_until as string | null) ?? null,
+        autoRenew: subscriptionRaw.auto_renew === true,
+        cancelledAt: (subscriptionRaw.cancelled_at as string | null) ?? null,
+        priceMinor:
+          typeof subscriptionRaw.price_minor === 'number' ? subscriptionRaw.price_minor : null,
+        currency: (subscriptionRaw.currency as string | null) ?? null,
+        countryCode: (subscriptionRaw.country_code as string | null) ?? null,
+      }
+    : null;
+  return {
+    isVip: raw.is_vip === true,
+    status: String(raw.status ?? 'none'),
+    graceUntil: (raw.grace_until as string | null) ?? null,
+    subscription,
+    entitlements: Array.isArray(raw.entitlements) ? raw.entitlements.map(String) : [],
+    products: productsRaw.map((product) => ({
+      code: String(product.code ?? ''),
+      displayName: String(product.display_name ?? product.code ?? 'VIP'),
+      billingPeriod: product.billing_period === 'year' ? 'year' : 'month',
+      sortOrder: typeof product.sort_order === 'number' ? product.sort_order : 0,
+      prices: (Array.isArray(product.prices) ? (product.prices as Record<string, unknown>[]) : []).map(
+        (price) => ({
+          countryCode: String(price.country_code ?? '*'),
+          currency: String(price.currency ?? 'USD'),
+          priceMinor: Number(price.price_minor ?? 0),
+        }),
+      ),
+    })),
+    history: historyRaw.map((entry) => ({
+      eventType: String(entry.event_type ?? ''),
+      createdAt: String(entry.created_at ?? ''),
+      productCode: (entry.product_code as string | null) ?? null,
+      platform: (entry.platform as string | null) ?? null,
+    })),
+  };
 }

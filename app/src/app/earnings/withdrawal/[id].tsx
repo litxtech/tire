@@ -184,6 +184,12 @@ export default function WithdrawalDetailScreen() {
         ) : null}
       </Card>
 
+      {withdrawal.status === 'completed' ? (
+        <View style={{ marginTop: spacing.md }}>
+          <Notice tone="info" message={t('earnings.withdrawal.bankTiming')} />
+        </View>
+      ) : null}
+
       <AppText variant="heading" style={{ marginTop: spacing.xl, marginBottom: spacing.sm }}>
         {t('earnings.withdrawal.method')}
       </AppText>

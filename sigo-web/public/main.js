@@ -57,4 +57,30 @@
     );
     reveals.forEach((el) => observer.observe(el));
   }
+  // Mobile-app download card for coin purchase attempts.
+  const downloadModal = document.getElementById('app-download-modal');
+  if (downloadModal) {
+    const openers = document.querySelectorAll('[data-open-app-download]');
+    const closers = downloadModal.querySelectorAll('[data-close-app-download]');
+    const closeBtn = downloadModal.querySelector('.download-modal__close');
+    let lastFocus = null;
+
+    const openDownload = () => {
+      lastFocus = document.activeElement;
+      downloadModal.hidden = false;
+      document.body.classList.add('has-modal');
+      if (closeBtn) closeBtn.focus();
+    };
+    const closeDownload = () => {
+      downloadModal.hidden = true;
+      document.body.classList.remove('has-modal');
+      if (lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus();
+    };
+
+    openers.forEach((button) => button.addEventListener('click', openDownload));
+    closers.forEach((button) => button.addEventListener('click', closeDownload));
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !downloadModal.hidden) closeDownload();
+    });
+  }
 })();

@@ -290,6 +290,20 @@ export async function fetchTaskEarnTask(taskId: string): Promise<EarnDetail> {
   };
 }
 
+function evidencePayload(evidence: EarnEvidenceInput[]): Record<string, unknown>[] {
+  return evidence.map((item) => ({
+    kind: item.kind,
+    storage_path: item.storagePath,
+    mime_type: item.mimeType,
+    size_bytes: item.sizeBytes,
+    content_hash: item.contentHash,
+    width: item.width ?? null,
+    height: item.height ?? null,
+    duration_seconds: item.durationSeconds ?? null,
+    note: item.note ?? null,
+  }));
+}
+
 export async function submitTaskEarn(input: {
   taskId: string;
   submissionId: string;
@@ -308,7 +322,7 @@ export async function submitTaskEarn(input: {
     p_form: input.form ?? {},
     p_share_platform: input.sharePlatform ?? null,
     p_device_hash: input.deviceHash ?? null,
-    p_evidence: input.evidence,
+    p_evidence: evidencePayload(input.evidence),
   });
   if (error) throw mapRpcError(error, 'tasks.earn.error.submitFailed');
   const payload = (data ?? {}) as Record<string, unknown>;
@@ -332,18 +346,19 @@ export async function submitTaskEarn(input: {
 export async function addTaskEarnEvidence(submissionId: string, evidence: EarnEvidenceInput[]): Promise<void> {
   const { error } = await supabase.rpc('add_task_earn_evidence', {
     p_submission_id: submissionId,
-    p_evidence: evidence,
+    p_evidence: evidencePayload(evidence),
   });
   if (error) throw mapRpcError(error, 'tasks.earn.error.submitFailed');
 }
 
-export async function claimTaskEarn(taskId: string): Promise<{ credited: boolean; alreadyClaimed: boolean; coins: number }> {
+export async function claimTaskEarn(taskId: string): Promise<{ credited: boolean; alreadyClaimed: boolean; held: boolean; coins: number }> {
   const { data, error } = await supabase.rpc('claim_task_earn', { p_task_id: taskId });
   if (error) throw mapRpcError(error, 'tasks.error.claimFailed');
   const payload = (data ?? {}) as Record<string, unknown>;
   return {
     credited: Boolean(payload.credited),
     alreadyClaimed: Boolean(payload.already_claimed),
+    held: Boolean(payload.held),
     coins: Number(payload.coins ?? 0),
   };
 }

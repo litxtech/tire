@@ -24,6 +24,12 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
         <path d="M16.5 14.2c2.5.4 4.5 2.4 4.5 5" />
       </>
     ),
+    camera: (
+      <>
+        <path d="M4 8.5h3L8.5 6.5h7l1.5 2h3a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18v-8A1.5 1.5 0 0 1 4 8.5Z" />
+        <circle cx="12" cy="13.5" r="3.2" />
+      </>
+    ),
     package: (
       <>
         <path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9L12 3Z" />
@@ -93,6 +99,12 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
     calls: (
       <>
         <path d="M6.5 3.5 9 3l2 4.5-2 1.5a12 12 0 0 0 6 6l1.5-2L21 15l-.5 2.5c-.3 1.4-1.6 2.3-3 2A16.5 16.5 0 0 1 4 6.5c-.3-1.4.6-2.7 2.5-3Z" />
+      </>
+    ),
+    live: (
+      <>
+        <rect x="2.5" y="6" width="13" height="12" rx="2.5" />
+        <path d="m15.5 10 6-3v10l-6-3" />
       </>
     ),
     reports: (
@@ -207,10 +219,41 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
         <path d="M9.9 10a3 3 0 0 0 4.2 4.2" />
       </>
     ),
+    activity: (
+      <>
+        <path d="M3 12h3.5l2.5-7 4.5 14 2.5-7H21" />
+      </>
+    ),
     mail: (
       <>
         <rect x="3" y="5" width="18" height="14" rx="2.5" />
         <path d="m3.5 7 8.5 6 8.5-6" />
+      </>
+    ),
+    toggle: (
+      <>
+        <rect x="2.5" y="7" width="19" height="10" rx="5" />
+        <circle cx="16" cy="12" r="3" />
+      </>
+    ),
+    bell: (
+      <>
+        <path d="M6 9.5a6 6 0 0 1 12 0c0 4 1.4 5.7 2 6.5H4c.6-.8 2-2.5 2-6.5Z" />
+        <path d="M10 19a2 2 0 0 0 4 0" />
+      </>
+    ),
+    today: (
+      <>
+        <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+        <path d="M3.5 9.5h17M8 3v4M16 3v4" />
+        <circle cx="12" cy="15" r="2.2" />
+      </>
+    ),
+    cart: (
+      <>
+        <circle cx="9.5" cy="19" r="1.4" />
+        <circle cx="17" cy="19" r="1.4" />
+        <path d="M3 4h2.2l2.1 10.4a1.5 1.5 0 0 0 1.5 1.2h8.7a1.5 1.5 0 0 0 1.5-1.2L20.5 8H6" />
       </>
     ),
   };

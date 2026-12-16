@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/Badge';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
-import { adminRpc, type DashboardData } from '@/features/admin/api';
+import { adminRpc, type DashboardData, type Paged } from '@/features/admin/api';
 import { AdminAlertsStrip } from '@/features/admin/AdminAlertsStrip';
 import { fmtMoney, fmtNumber, isoDaysAgo } from '@/features/admin/format';
 import { useAdminQuery } from '@/features/admin/hooks';
@@ -24,9 +24,18 @@ interface AdminModule {
   icon: IconName;
   href: string;
   permissions: string[];
+  roles?: string[];
 }
 
 const MODULES: readonly AdminModule[] = [
+  {
+    key: 'today',
+    title: 'Bugün',
+    description: 'Bugün kim hangi paketi aldı? Canlı satın alım listesi',
+    icon: 'today-outline',
+    href: '/admin/finance-center?section=purchases&preset=today',
+    permissions: ['finance.center.view'],
+  },
   {
     key: 'dashboard',
     title: 'Genel Bakış',
@@ -36,11 +45,27 @@ const MODULES: readonly AdminModule[] = [
     permissions: ['dashboard.view'],
   },
   {
+    key: 'purchases',
+    title: 'Satın Alımlar',
+    description: 'Ödeme yapan kullanıcılar, yeni coin satışları ve temiz PDF',
+    icon: 'cart-outline',
+    href: '/admin/finance-center?section=purchases',
+    permissions: ['finance.center.view'],
+  },
+  {
     key: 'users',
     title: 'Kullanıcılar',
     description: 'Hesap arama, detay ve işlemler',
     icon: 'people-outline',
     href: '/admin/users',
+    permissions: ['users.view'],
+  },
+  {
+    key: 'screenshot-attempts',
+    title: 'Ekran Görüntüsü Denemeleri',
+    description: 'Kim, ne zaman, kimin ekranını görüntülemeye çalıştı?',
+    icon: 'camera-outline',
+    href: '/admin/screenshot-attempts',
     permissions: ['users.view'],
   },
   {
@@ -68,6 +93,22 @@ const MODULES: readonly AdminModule[] = [
     permissions: ['finance.view'],
   },
   {
+    key: 'earnings',
+    title: 'Yaratıcı Kazançları',
+    description: 'Canlı çekilebilir bakiye ve $50 eşiği',
+    icon: 'wallet-outline',
+    href: '/admin/earnings',
+    permissions: ['withdrawals.view'],
+  },
+  {
+    key: 'finance-center',
+    title: 'Finansal Kontrol Merkezi',
+    description: 'Merkezi finansal raporlama, PDF ve denetim',
+    icon: 'pie-chart-outline',
+    href: '/admin/finance-center',
+    permissions: ['finance.center.view'],
+  },
+  {
     key: 'coins',
     title: 'Coin ve Cüzdan',
     description: 'Paketler ve coin hareketleri',
@@ -93,11 +134,20 @@ const MODULES: readonly AdminModule[] = [
   },
   {
     key: 'calls',
-    title: 'Canlı Görüşmeler',
-    description: 'Görüşme, süre ve faturalama',
+    title: 'Görüşme Kayıtları',
+    description: 'Arama, süre ve faturalama kayıtları',
     icon: 'videocam-outline',
     href: '/admin/calls',
     permissions: ['calls.view'],
+  },
+  {
+    key: 'live-calls',
+    title: 'Görüntülü Görüşenler',
+    description: 'Anlık görüntülü görüşmeleri izle ve denetle',
+    icon: 'eye-outline',
+    href: '/admin/live-calls',
+    permissions: ['calls.view'],
+    roles: ['super_admin', 'admin', 'moderator'],
   },
   {
     key: 'feed',
@@ -130,6 +180,14 @@ const MODULES: readonly AdminModule[] = [
     icon: 'shield-outline',
     href: '/admin/moderation',
     permissions: ['reports.view', 'feed.view'],
+  },
+  {
+    key: 'task-earn',
+    title: 'Görev Onayları',
+    description: 'Bekleyen görev kanıtlarını incele ve coin yükle',
+    icon: 'checkmark-done-outline',
+    href: '/admin/task-earn',
+    permissions: ['tasks.view'],
   },
   {
     key: 'tasks',
@@ -188,6 +246,14 @@ const MODULES: readonly AdminModule[] = [
     permissions: ['audit.view'],
   },
   {
+    key: 'features',
+    title: 'Özellik Kontrolü',
+    description: 'Uygulama özelliklerini canlı aç/kapat',
+    icon: 'options-outline',
+    href: '/admin/features',
+    permissions: ['settings.view'],
+  },
+  {
     key: 'settings',
     title: 'Sistem Ayarları',
     description: 'Platform, finans ve limitler',
@@ -237,8 +303,23 @@ export default function AdminHomeScreen() {
   const { me, has } = useAdmin();
   const router = useRouter();
 
-  const visibleModules = MODULES.filter((module) => module.permissions.some((permission) => has(permission)));
+  const visibleModules = MODULES.filter(
+    (module) =>
+      module.permissions.some((permission) => has(permission)) &&
+      (!module.roles || module.roles.includes(me?.role ?? ''))
+  );
   const role = adminRole(me?.role);
+  const pendingTaskLoad = useCallback(
+    () =>
+      adminRpc<Paged<{ id: string }>>('admin_list_task_earn_submissions', {
+        p_status: 'pending',
+        p_limit: 1,
+        p_offset: 0,
+      }),
+    []
+  );
+  const pendingTasks = useAdminQuery(pendingTaskLoad, has('tasks.view'));
+  const pendingTaskCount = pendingTasks.data?.total ?? 0;
 
   return (
     <AdminPage>
@@ -299,10 +380,31 @@ export default function AdminHomeScreen() {
                   borderRadius: radius.lg,
                   padding: spacing.lg,
                   gap: spacing.sm,
+                  position: 'relative',
                 },
                 pressed ? { opacity: 0.8 } : null,
               ]}
             >
+              {module.key === 'task-earn' && pendingTaskCount > 0 ? (
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: spacing.md,
+                    end: spacing.md,
+                    minWidth: 22,
+                    height: 22,
+                    paddingHorizontal: 6,
+                    borderRadius: 11,
+                    backgroundColor: colors.danger,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <AppText variant="small" color={colors.onPrimary} style={{ fontSize: 11, fontWeight: '700' }}>
+                    {pendingTaskCount > 99 ? '99+' : pendingTaskCount}
+                  </AppText>
+                </View>
+              ) : null}
               <View
                 style={{
                   width: 38,

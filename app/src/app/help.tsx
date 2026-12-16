@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -22,6 +23,7 @@ import { refreshVipStatus, useVipStatusState } from '@/features/vip/statusStore'
 import { VIP_COLORS } from '@/features/vip/vipTheme';
 import { SUPPORT_CATEGORY_META, SUPPORT_STATUS_META } from '@/features/support/meta';
 import { useSupportUnread } from '@/features/support/unread';
+import { openWhatsAppSupport, SUPPORT_WHATSAPP_DISPLAY } from '@/features/support/whatsapp';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 import { DataError } from '@/services/dataErrors';
@@ -186,11 +188,20 @@ function PurchaseCard({ purchase, onPress }: { purchase: MyPurchase; onPress: ()
 }
 
 export default function HelpScreen() {
+  return (
+    <FeatureGuard feature="help.screen">
+      <HelpScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function HelpScreenInner() {
   const router = useRouter();
   const { t, locale } = useI18n();
   const { user } = useAuth();
   const { snapshot: vipStatus } = useVipStatusState();
   const supportUnread = useSupportUnread();
+  const whatsappOn = useFeature('support.whatsapp');
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [purchases, setPurchases] = useState<MyPurchase[]>([]);
   const [loading, setLoading] = useState(true);
@@ -367,6 +378,83 @@ export default function HelpScreen() {
           </Pressable>
         ) : null}
       </LinearGradient>
+
+      {whatsappOn ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${t('support.whatsappTitle')} · ${SUPPORT_WHATSAPP_DISPLAY}`}
+        onPress={() => openWhatsAppSupport(t('support.whatsappPrefill'))}
+        style={({ pressed }) => ({ marginTop: spacing.lg, opacity: pressed ? 0.9 : 1 })}
+      >
+        <LinearGradient
+          colors={['#25D366', '#128C7E']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{
+            borderRadius: radius.xl,
+            padding: spacing.lg,
+            overflow: 'hidden',
+            gap: spacing.md,
+          }}
+        >
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              width: 150,
+              height: 150,
+              borderRadius: 75,
+              backgroundColor: 'rgba(255,255,255,0.14)',
+              top: -60,
+              right: -40,
+            }}
+          />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+            <View
+              style={{
+                width: 46,
+                height: 46,
+                borderRadius: radius.full,
+                backgroundColor: '#FFFFFF',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="logo-whatsapp" size={26} color="#25D366" />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="heading" color="#FFFFFF">
+                {t('support.whatsappTitle')}
+              </AppText>
+              <AppText variant="small" color="rgba(255,255,255,0.88)">
+                {t('support.whatsappSubtitle')}
+              </AppText>
+            </View>
+          </View>
+
+          <AppText variant="title" color="#FFFFFF" style={{ letterSpacing: 0.4 }}>
+            {SUPPORT_WHATSAPP_DISPLAY}
+          </AppText>
+
+          <View
+            style={{
+              height: 44,
+              borderRadius: radius.full,
+              backgroundColor: '#FFFFFF',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: spacing.sm,
+            }}
+          >
+            <Ionicons name="logo-whatsapp" size={18} color="#128C7E" />
+            <AppText variant="heading" color="#128C7E">
+              {t('support.whatsappAction')}
+            </AppText>
+          </View>
+        </LinearGradient>
+      </Pressable>
+      ) : null}
 
       <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
         <Card style={{ padding: 0 }}>

@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useFeature } from '@/features/featureControls';
 import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { SIGO_BRAND } from '@/constants/brand';
 import { radius, spacing } from '@/constants/theme';
-import { formatUsd, maskIban } from '@/features/earnings/format';
+import { formatDate, formatUsd, maskIban } from '@/features/earnings/format';
 import type { EarningsOverview, PayoutMethod, Withdrawal } from '@/features/earnings/types';
 import { KycStatusBadge } from '@/features/earnings/ui';
 import { useTheme } from '@/features/theme/ThemeProvider';
@@ -73,6 +74,10 @@ export function WithdrawTab({
   const { t, locale } = useI18n();
   const { mode } = useTheme();
   const v = walletVisuals(mode);
+  const newRequestOn = useFeature('wallet.new_withdrawal');
+  const manageBankOn = useFeature('wallet.manage_methods');
+  const kycOn = useFeature('wallet.kyc');
+  const allWithdrawalsOn = useFeature('wallet.withdrawals_all');
   const kycVerified = overview.kycStatus === 'verified';
   const providerConfigured = overview.withdrawal.payoutProviderConfigured;
   const minMinor = overview.withdrawal.minMinor;
@@ -176,6 +181,17 @@ export function WithdrawTab({
           </AppText>
         )}
 
+        <AppText variant="small" color={v.inkSecondary}>
+          {t('earnings.withdrawScreen.payoutCycle', {
+            day: String(overview.withdrawal.payoutBatchDay),
+            date: formatDate(`${overview.withdrawal.nextPayoutDate}T12:00:00Z`, locale),
+          })}
+        </AppText>
+        <AppText variant="small" color={v.muted}>
+          {t('earnings.withdrawScreen.bankTiming')}
+        </AppText>
+
+        {newRequestOn ? (
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ disabled: blocked }}
@@ -197,6 +213,7 @@ export function WithdrawTab({
             {t('wallet.withdrawTab.newRequest')}
           </AppText>
         </Pressable>
+        ) : null}
       </View>
 
       <View
@@ -214,17 +231,19 @@ export function WithdrawTab({
             {t('earnings.kyc.title')}
           </AppText>
           <KycStatusBadge status={overview.kycStatus} />
-          <Pressable accessibilityRole="button" onPress={onKyc} hitSlop={8}>
-            <Ionicons name="chevron-forward" size={16} color={v.muted} />
-          </Pressable>
+          {kycOn ? (
+            <Pressable accessibilityRole="button" onPress={onKyc} hitSlop={8}>
+              <Ionicons name="chevron-forward" size={16} color={v.muted} />
+            </Pressable>
+          ) : null}
         </View>
 
         {!kycVerified ? (
           <BlockNotice
             icon="shield-outline"
             text={t('wallet.withdrawTab.kycRequired')}
-            actionLabel={t('earnings.actions.kyc')}
-            onAction={onKyc}
+            actionLabel={kycOn ? t('earnings.actions.kyc') : undefined}
+            onAction={kycOn ? onKyc : undefined}
           />
         ) : null}
 
@@ -245,8 +264,8 @@ export function WithdrawTab({
           <BlockNotice
             icon="card-outline"
             text={t('wallet.withdrawTab.noBank')}
-            actionLabel={t('wallet.withdrawTab.addBank')}
-            onAction={onManageBank}
+            actionLabel={manageBankOn ? t('wallet.withdrawTab.addBank') : undefined}
+            onAction={manageBankOn ? onManageBank : undefined}
           />
         ) : null}
       </View>
@@ -293,11 +312,13 @@ export function WithdrawTab({
           <AppText variant="heading" color={v.ink} style={{ flex: 1 }}>
             {t('wallet.withdrawTab.bankTitle')}
           </AppText>
-          <Pressable accessibilityRole="button" onPress={onManageBank} hitSlop={8}>
-            <AppText variant="small" color={SIGO_BRAND.primary} style={{ fontWeight: '700' }}>
-              {t('wallet.withdrawTab.manageBank')}
-            </AppText>
-          </Pressable>
+          {manageBankOn ? (
+            <Pressable accessibilityRole="button" onPress={onManageBank} hitSlop={8}>
+              <AppText variant="small" color={SIGO_BRAND.primary} style={{ fontWeight: '700' }}>
+                {t('wallet.withdrawTab.manageBank')}
+              </AppText>
+            </Pressable>
+          ) : null}
         </View>
 
         {primaryMethod ? (
@@ -334,8 +355,8 @@ export function WithdrawTab({
       <View>
         <WalletSectionHeader
           title={t('wallet.withdrawTab.historyTitle')}
-          actionLabel={t('wallet.overview.viewAll')}
-          onAction={onAllWithdrawals}
+          actionLabel={allWithdrawalsOn ? t('wallet.overview.viewAll') : undefined}
+          onAction={allWithdrawalsOn ? onAllWithdrawals : undefined}
         />
         <View
           style={{

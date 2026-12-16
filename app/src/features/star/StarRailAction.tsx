@@ -26,13 +26,15 @@ export function StarRailAction({
       onPress={onPress}
       style={styles.action}
     >
-      <View>
-        <Ionicons name={ratedByMe ? 'star' : 'star-outline'} size={28} color={STAR_GOLD} />
+      <View style={styles.iconWrap}>
+        <Ionicons name={ratedByMe ? 'star' : 'star-outline'} size={22} color={STAR_GOLD} />
         {ratedByMe ? <View style={styles.dot} /> : null}
       </View>
-      <AppText variant="small" style={styles.label}>
-        {label}
-      </AppText>
+      <View style={styles.labelWrap}>
+        <AppText variant="small" style={styles.label} numberOfLines={1}>
+          {label}
+        </AppText>
+      </View>
     </Pressable>
   );
 }
@@ -40,11 +42,28 @@ export function StarRailAction({
 const styles = StyleSheet.create({
   action: {
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
+  },
+  iconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+  },
+  labelWrap: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 999,
+    backgroundColor: 'rgba(0,0,0,0.45)',
   },
   label: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 10.5,
+    fontWeight: '600',
   },
   dot: {
     position: 'absolute',

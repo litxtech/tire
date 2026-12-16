@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { FeatureGuard } from '@/features/featureControls';
 import * as Clipboard from 'expo-clipboard';
 import * as Crypto from 'expo-crypto';
 import * as Device from 'expo-device';
@@ -6,7 +7,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, Share, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, Share, View, type ScrollViewInstance } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { BackHeader } from '@/components/ui/BackHeader';
 import { Badge } from '@/components/ui/Badge';
@@ -276,6 +277,14 @@ function StatusCard({
 }
 
 export default function TaskEarnDetailScreen() {
+  return (
+    <FeatureGuard feature="tasks.earn">
+      <TaskEarnDetailScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function TaskEarnDetailScreenInner() {
   const { id } = useLocalSearchParams<{ id: string | string[] }>();
   const taskId = Array.isArray(id) ? id[0] : id;
   const { t, language, locale } = useI18n();
@@ -307,6 +316,7 @@ export default function TaskEarnDetailScreen() {
 
   const requestRef = useRef(0);
   const detailRef = useRef<EarnDetail | null>(null);
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
 
   useEffect(() => {
     detailRef.current = detail;
@@ -391,6 +401,10 @@ export default function TaskEarnDetailScreen() {
     setNote('');
   }
 
+  function clearErrorNotice() {
+    setNotice((current) => (current?.tone === 'error' ? null : current));
+  }
+
   async function copy(value: string) {
     if (!value) return;
     await Clipboard.setStringAsync(value);
@@ -403,6 +417,51 @@ export default function TaskEarnDetailScreen() {
       await Share.share({ message: fullShareText });
     } catch {
       // paylaşım iptal edildi
+    }
+  }
+
+  async function savePromoImage() {
+    const url = task?.imageUrl;
+    if (!url) return;
+    setNotice(null);
+    if (Platform.OS === 'web') {
+      try {
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = 'sigo-instagram-story.jpg';
+        anchor.target = '_blank';
+        anchor.rel = 'noopener';
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        setNotice({ tone: 'success', message: 'tasks.earn.instagram.imageSaved' });
+      } catch {
+        setNotice({ tone: 'error', message: 'tasks.earn.instagram.imageSaveFailed' });
+      }
+      return;
+    }
+    try {
+      const FileSystem = await import('expo-file-system/legacy');
+      const Sharing = await import('expo-sharing');
+      const directory = FileSystem.cacheDirectory ?? FileSystem.documentDirectory ?? '';
+      const target = `${directory}sigo-instagram-story.jpg`;
+      const downloaded = await FileSystem.downloadAsync(url, target);
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(downloaded.uri, {
+          mimeType: 'image/jpeg',
+          dialogTitle: t('tasks.earn.instagram.saveImage'),
+          UTI: 'public.jpeg',
+        });
+        setNotice({ tone: 'success', message: 'tasks.earn.instagram.imageReady' });
+      } else {
+        await Share.share({ url: downloaded.uri, message: fullShareText });
+      }
+    } catch {
+      try {
+        await Share.share({ url, message: fullShareText });
+      } catch {
+        setNotice({ tone: 'error', message: 'tasks.earn.instagram.imageSaveFailed' });
+      }
     }
   }
 
@@ -427,34 +486,6 @@ export default function TaskEarnDetailScreen() {
 
   function removePicked(index: number) {
     setPicked((current) => current.filter((_, itemIndex) => itemIndex !== index));
-  }
-
-  function validateForm(): TranslationKey | null {
-    if (!task || !detail) return 'errors.loadFailed';
-    if (
-      (task.limits.dailySubmissionLimit > 0 && detail.counts.dailySubmitted >= task.limits.dailySubmissionLimit) ||
-      (task.limits.monthlySubmissionLimit > 0 && detail.counts.monthlySubmitted >= task.limits.monthlySubmissionLimit) ||
-      (task.limits.lifetimeSubmissionLimit > 0 && detail.counts.lifetimeSubmitted >= task.limits.lifetimeSubmissionLimit)
-    ) {
-      return 'tasks.earn.error.limit';
-    }
-    if (task.code === 'earn_feedback') {
-      if (!favorite.trim() || !improve.trim() || !issues.trim() || !ideas.trim()) {
-        return 'tasks.earn.error.formIncomplete';
-      }
-      if (rating < 1 || rating > 5) return 'tasks.earn.error.ratingRequired';
-    }
-    if (task.code === 'earn_bug_report' || task.code === 'earn_bug_critical') {
-      if (!bugScreen.trim()) return 'tasks.earn.error.formIncomplete';
-      if (bugTitle.trim().length < 10) return 'tasks.earn.error.titleRequired';
-    }
-    if (task.mode === 'evidence' && !evidenceNeeded && task.requiresEvidence && picked.length === 0) {
-      return 'tasks.earn.error.evidenceRequired';
-    }
-    if (evidenceNeeded && picked.length === 0) {
-      return 'tasks.earn.error.evidenceRequired';
-    }
-    return null;
   }
 
   function buildPayload() {
@@ -492,6 +523,54 @@ export default function TaskEarnDetailScreen() {
     };
   }
 
+  function payloadTextLength(payload: ReturnType<typeof buildPayload>): number {
+    let total = (payload.body ?? '').trim().length;
+    for (const value of Object.values(payload.form)) {
+      if (value === null || value === undefined) continue;
+      total += String(value).trim().length;
+    }
+    return total;
+  }
+
+  function validateForm(): TranslationKey | null {
+    if (!task || !detail) return 'errors.loadFailed';
+    if (
+      (task.limits.dailySubmissionLimit > 0 && detail.counts.dailySubmitted >= task.limits.dailySubmissionLimit) ||
+      (task.limits.monthlySubmissionLimit > 0 && detail.counts.monthlySubmitted >= task.limits.monthlySubmissionLimit) ||
+      (task.limits.lifetimeSubmissionLimit > 0 && detail.counts.lifetimeSubmitted >= task.limits.lifetimeSubmissionLimit)
+    ) {
+      return 'tasks.earn.error.limit';
+    }
+    if (task.code === 'earn_feedback') {
+      if (!favorite.trim() || !improve.trim() || !issues.trim() || !ideas.trim()) {
+        return 'tasks.earn.error.formIncomplete';
+      }
+      if (rating < 1 || rating > 5) return 'tasks.earn.error.ratingRequired';
+    }
+    if (task.code === 'earn_bug_report' || task.code === 'earn_bug_critical') {
+      if (!bugScreen.trim()) return 'tasks.earn.error.formIncomplete';
+      if (bugTitle.trim().length < 10) return 'tasks.earn.error.titleRequired';
+      if (!bugDescription.trim()) return 'tasks.earn.error.formIncomplete';
+    }
+    if (task.mode === 'evidence' && !evidenceNeeded) {
+      const payload = buildPayload();
+      const length = payloadTextLength(payload);
+      if (task.limits.minTextLength > 0 && length < task.limits.minTextLength) {
+        return 'tasks.earn.error.textShort';
+      }
+      if (task.limits.maxTextLength > 0 && length > task.limits.maxTextLength) {
+        return 'tasks.earn.error.textLong';
+      }
+    }
+    if (task.mode === 'evidence' && !evidenceNeeded && task.requiresEvidence && picked.length === 0) {
+      return 'tasks.earn.error.evidenceRequired';
+    }
+    if (evidenceNeeded && picked.length === 0) {
+      return 'tasks.earn.error.evidenceRequired';
+    }
+    return null;
+  }
+
   async function submit() {
     if (!task || submitting) return;
     const validation = validateForm();
@@ -502,6 +581,7 @@ export default function TaskEarnDetailScreen() {
     setSubmitting(true);
     setNotice(null);
     const submissionId = evidenceNeeded?.id ?? Crypto.randomUUID();
+    const payload = buildPayload();
     const uploaded: EarnEvidenceInput[] = [];
     try {
       for (const item of picked) {
@@ -511,7 +591,6 @@ export default function TaskEarnDetailScreen() {
         await addTaskEarnEvidence(submissionId, uploaded);
         setNotice({ tone: 'success', message: 'tasks.earn.evidenceResubmitted' });
       } else {
-        const payload = buildPayload();
         const result = await submitTaskEarn({
           taskId: task.id,
           submissionId,
@@ -536,6 +615,7 @@ export default function TaskEarnDetailScreen() {
       }
       clearForm();
       await load('quiet');
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
     } catch (caught) {
       await Promise.all(uploaded.map((item) => removeTaskEvidenceObject(item.storagePath)));
       setNotice({
@@ -555,6 +635,8 @@ export default function TaskEarnDetailScreen() {
       const result = await claimTaskEarn(task.id);
       if (result.credited) {
         setNotice({ tone: 'success', message: 'tasks.earn.claimSuccess', params: { coins: result.coins } });
+      } else if (result.held) {
+        setNotice({ tone: 'info', message: 'tasks.earn.rewardHeld' });
       } else if (result.alreadyClaimed) {
         setNotice({ tone: 'info', message: 'tasks.earn.alreadyClaimed' });
       }
@@ -672,12 +754,12 @@ export default function TaskEarnDetailScreen() {
     (task.limits.monthlySubmissionLimit > 0 && detail.counts.monthlySubmitted >= task.limits.monthlySubmissionLimit) ||
     (task.limits.lifetimeSubmissionLimit > 0 && detail.counts.lifetimeSubmitted >= task.limits.lifetimeSubmissionLimit);
   const canSubmitNow = task.mode === 'evidence' && !activePending && latest?.status !== 'rewarded';
-  const showForm = task.mode === 'evidence' && (evidenceNeeded || canSubmitNow);
+  const showForm = task.mode === 'evidence' && (evidenceNeeded || (canSubmitNow && !limitReached));
   const cta = task.ctaRoute;
   const submittedRewarded = latest?.status === 'rewarded' || claimed;
 
   return (
-    <Screen scroll>
+    <Screen scroll scrollRef={scrollRef}>
       <BackHeader title={t('tasks.earn.detail.title')} fallbackHref="/tasks" />
 
       {notice ? (
@@ -829,6 +911,15 @@ export default function TaskEarnDetailScreen() {
             <Button label={t('tasks.earn.instagram.share')} onPress={() => void share()} style={{ flex: 1, height: 40 }} />
           </View>
 
+          {task.imageUrl ? (
+            <Button
+              label={t('tasks.earn.instagram.saveImage')}
+              variant="secondary"
+              onPress={() => void savePromoImage()}
+              style={{ height: 40 }}
+            />
+          ) : null}
+
           <View style={{ backgroundColor: colors.surfaceStrong, borderRadius: radius.md, padding: spacing.md, gap: 4 }}>
             <AppText variant="small" color={colors.textSecondary}>
               {t('tasks.earn.instagram.campaignText')}
@@ -912,10 +1003,10 @@ export default function TaskEarnDetailScreen() {
             <Ionicons name="bug-outline" size={18} color={colors.danger} />
             <AppText variant="heading">{t('tasks.earn.bug.title')}</AppText>
           </View>
-          <Field label={t('tasks.earn.bug.titleLabel')} value={bugTitle} onChangeText={setBugTitle} placeholder={t('tasks.earn.bug.titlePlaceholder')} maxLength={120} />
-          <Field label={t('tasks.earn.bug.description')} value={bugDescription} onChangeText={setBugDescription} placeholder={t('tasks.earn.bug.descriptionPlaceholder')} multiline maxLength={3000} />
-          <Field label={t('tasks.earn.bug.screen')} value={bugScreen} onChangeText={setBugScreen} placeholder={t('tasks.earn.bug.screenPlaceholder')} maxLength={120} />
-          <Field label={t('tasks.earn.bug.device')} value={bugDevice} onChangeText={setBugDevice} placeholder={Device.modelName ?? `${Platform.OS} ${String(Platform.Version)}`} maxLength={120} />
+          <Field label={t('tasks.earn.bug.titleLabel')} value={bugTitle} onChangeText={(value) => { setBugTitle(value); clearErrorNotice(); }} placeholder={t('tasks.earn.bug.titlePlaceholder')} maxLength={120} />
+          <Field label={t('tasks.earn.bug.description')} value={bugDescription} onChangeText={(value) => { setBugDescription(value); clearErrorNotice(); }} placeholder={t('tasks.earn.bug.descriptionPlaceholder')} multiline maxLength={3000} />
+          <Field label={t('tasks.earn.bug.screen')} value={bugScreen} onChangeText={(value) => { setBugScreen(value); clearErrorNotice(); }} placeholder={t('tasks.earn.bug.screenPlaceholder')} maxLength={120} />
+          <Field label={t('tasks.earn.bug.device')} value={bugDevice} onChangeText={(value) => { setBugDevice(value); clearErrorNotice(); }} placeholder={Device.modelName ?? `${Platform.OS} ${String(Platform.Version)}`} maxLength={120} />
           <SeverityPicker value={bugSeverity} onChange={setBugSeverity} />
           <AppText variant="small" color={colors.muted}>
             {t('tasks.earn.bug.duplicateNote')}
@@ -986,11 +1077,15 @@ export default function TaskEarnDetailScreen() {
             <Field
               label={t('tasks.earn.detail.note')}
               value={note}
-              onChangeText={setNote}
+              onChangeText={(value) => { setNote(value); clearErrorNotice(); }}
               placeholder={t('tasks.earn.detail.notePlaceholder')}
               multiline
               maxLength={1000}
             />
+          ) : null}
+
+          {notice?.tone === 'error' ? (
+            <Notice tone="error" message={t(notice.message, notice.params)} />
           ) : null}
 
           <Button label={evidenceNeeded ? t('tasks.earn.detail.addEvidence') : t('tasks.earn.detail.submit')} loading={submitting} onPress={() => void submit()} />

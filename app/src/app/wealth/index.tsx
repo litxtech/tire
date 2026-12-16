@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -10,6 +11,7 @@ import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import { prefetchPublicProfile } from '@/features/profile/publicProfileCache';
 import {
   fetchGiftLeaderboard,
   fetchGiftWeeks,
@@ -88,10 +90,20 @@ function levelLabel(entry: WealthEntry, locale: string): string | null {
 }
 
 export default function WealthScreen() {
+  return (
+    <FeatureGuard feature="wealth.screen">
+      <WealthScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function WealthScreenInner() {
   const { t, locale, formatNumber } = useI18n();
   const router = useRouter();
   const { user } = useAuth();
   const weekLabel = useWeekLabel();
+  const wealthTabOn = useFeature('wealth.tab_wealth');
+  const giftsTabOn = useFeature('wealth.tab_gifts');
   const params = useLocalSearchParams<{ tab?: string }>();
   const paramTab: LeaderboardTab = params.tab === 'gifts' ? 'gifts' : 'wealth';
   const [tabChoice, setTabChoice] = useState<{ param: LeaderboardTab; value: LeaderboardTab }>(
@@ -99,7 +111,9 @@ export default function WealthScreen() {
   );
   // Rota parametresi değişince seçim geçersizleşir; efektle state yazmak
   // yerine aktif sekmeyi türetiyoruz.
-  const activeTab = tabChoice.param === paramTab ? tabChoice.value : paramTab;
+  const rawTab = tabChoice.param === paramTab ? tabChoice.value : paramTab;
+  const activeTab: LeaderboardTab =
+    rawTab === 'gifts' ? (giftsTabOn ? 'gifts' : 'wealth') : wealthTabOn ? 'wealth' : 'gifts';
 
   const [weeks, setWeeks] = useState<WealthWeek[]>([]);
   const [selectedWeek, setSelectedWeek] = useState<string | null>(null);
@@ -155,6 +169,7 @@ export default function WealthScreen() {
 
   function openProfile(entry: WealthEntry) {
     if (!entry.userId) return;
+    prefetchPublicProfile({ id: entry.userId, username: entry.username });
     router.push({
       pathname: '/u/[username]',
       params: { username: entry.username, id: entry.userId },
@@ -209,7 +224,7 @@ export default function WealthScreen() {
             { key: 'wealth' as const, label: t('wealth.tab.wealth'), icon: 'trophy' as const },
             { key: 'gifts' as const, label: t('wealth.tab.gifts'), icon: 'gift' as const },
           ]
-        ).map((item) => {
+        ).filter((item) => (item.key === 'wealth' ? wealthTabOn : giftsTabOn)).map((item) => {
           const active = activeTab === item.key;
           return (
             <Pressable

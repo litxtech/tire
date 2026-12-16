@@ -123,26 +123,29 @@ function drawFrame(t) {
     ctx.fillStyle = bars[i];
     ctx.fillRect(i * bw, 0, bw, H);
   }
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  ctx.fillRect(0, H - 130, W, 130);
-  ctx.fillStyle = '#fff';
-  ctx.font = 'bold 64px Consolas, monospace';
-  ctx.fillText('SIGO TEST BOTU', 40, H - 58);
+  // Portre ekranda cover ile kırpılınca yalnızca ortadaki ~331px görünür.
+  // Deseni bu güvenli alana sığdır; alt şerit/koyu kutu yok (UI kartı sanılmasın).
   const secs = Math.floor(t / 1000);
   const mm = String(Math.floor(secs / 60)).padStart(2, '0');
   const ss = String(secs % 60).padStart(2, '0');
-  ctx.font = 'bold 46px Consolas, monospace';
-  ctx.fillText(mm + ':' + ss + '  ' + W + 'x' + H, 40, 84);
-  const bx = 100 + Math.sin(t / 700) * 340;
-  const by = 200 + Math.cos(t / 900) * 150;
+  ctx.font = 'bold 30px Consolas, monospace';
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(0,0,0,0.7)';
   ctx.fillStyle = '#fff';
+  const label = mm + ':' + ss;
+  ctx.strokeText(label, W / 2, 92);
+  ctx.fillText(label, W / 2, 92);
+  const bx = W / 2 + Math.sin(t / 700) * 110;
+  const by = H / 2 + Math.cos(t / 900) * 140;
   ctx.beginPath();
   ctx.arc(bx, by, 34, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff';
   ctx.fill();
   ctx.fillStyle = '#000';
   ctx.font = 'bold 30px Consolas, monospace';
-  ctx.fillText(String(Math.round(t / 100) % 10), bx - 9, by + 11);
-  requestAnimationFrame(drawFrame);
+  ctx.fillText(String(Math.round(t / 100) % 10), bx, by + 11);
+  ctx.textAlign = 'start';
 }
 requestAnimationFrame(drawFrame);
 const videoStream = canvas.captureStream(24);

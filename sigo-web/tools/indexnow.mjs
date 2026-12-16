@@ -48,36 +48,43 @@ const urlList = [
   ...staticPaths.map((pathname) => `${SITE.origin}${pathname}`),
 ];
 
-const payload = {
+const uniqueUrls = [...new Set(urlList)];
+const CHUNK = 10000;
+const chunks = [];
+for (let i = 0; i < uniqueUrls.length; i += CHUNK) chunks.push(uniqueUrls.slice(i, i + CHUNK));
+
+const basePayload = {
   host: new URL(SITE.origin).host,
   key,
   keyLocation: `${SITE.origin}/${keyFile}`,
-  urlList: [...new Set(urlList)],
 };
 
-console.log(`IndexNow: ${payload.urlList.length} URLs, key ${key.slice(0, 6)}…`);
+console.log(`IndexNow: ${uniqueUrls.length} URLs in ${chunks.length} chunk(s), key ${key.slice(0, 6)}…`);
 
 if (dryRun) {
-  console.log(JSON.stringify({ ...payload, urlList: payload.urlList.slice(0, 5) }, null, 2));
+  console.log(JSON.stringify({ ...basePayload, urlList: uniqueUrls.slice(0, 5) }, null, 2));
   process.exit(0);
 }
 
 let failed = false;
 for (const endpoint of endpoints) {
-  try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json; charset=utf-8' },
-      body: JSON.stringify(payload),
-    });
-    console.log(`${endpoint} -> ${response.status} ${response.statusText}`);
-    if (response.status >= 400) {
+  for (let index = 0; index < chunks.length; index += 1) {
+    const payload = { ...basePayload, urlList: chunks[index] };
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json; charset=utf-8' },
+        body: JSON.stringify(payload),
+      });
+      console.log(`${endpoint} [${index + 1}/${chunks.length}] -> ${response.status} ${response.statusText}`);
+      if (response.status >= 400) {
+        failed = true;
+        console.log((await response.text()).slice(0, 400));
+      }
+    } catch (error) {
       failed = true;
-      console.log((await response.text()).slice(0, 400));
+      console.error(`${endpoint} [${index + 1}/${chunks.length}] -> ${error.message}`);
     }
-  } catch (error) {
-    failed = true;
-    console.error(`${endpoint} -> ${error.message}`);
   }
 }
 

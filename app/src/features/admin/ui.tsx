@@ -119,21 +119,33 @@ function statTone(tone: NonNullable<StatTileProps['tone']>): string {
 }
 
 export function StatTile({ label, value, hint, tone = 'default' }: StatTileProps) {
+  const longValue = value.length > 13;
   return (
     <View
       style={{
         flexGrow: 1,
         flexBasis: '46%',
+        minHeight: 88,
         backgroundColor: colors.surface,
-        borderRadius: radius.md,
+        borderRadius: radius.lg,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: colors.border,
         padding: spacing.md,
-        gap: 2,
+        justifyContent: 'space-between',
+        gap: 4,
       }}
     >
-      <AppText variant="small" color={colors.textSecondary}>
+      <AppText variant="small" color={colors.textSecondary} numberOfLines={2}>
         {label}
       </AppText>
-      <AppText variant="title" color={statTone(tone)} numberOfLines={1} adjustsFontSizeToFit>
+      <AppText
+        variant={longValue ? 'heading' : 'title'}
+        color={statTone(tone)}
+        numberOfLines={2}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
+        style={longValue ? { fontWeight: '700', lineHeight: 21 } : { lineHeight: 28 }}
+      >
         {value}
       </AppText>
       {hint ? (
@@ -268,7 +280,12 @@ export function ChipBar({
 
   if (!scroll) return content;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={style}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={[{ flexGrow: 0, flexShrink: 0 }, style]}
+      contentContainerStyle={{ alignItems: 'center' }}
+    >
       {content}
     </ScrollView>
   );
@@ -599,6 +616,9 @@ interface ReasonSheetProps {
   busy?: boolean;
   error?: string | null;
   confirmDisabled?: boolean;
+  reasonLabel?: string;
+  reasonPlaceholder?: string;
+  maxReasonLength?: number;
   onCancel: () => void;
   onConfirm: () => void;
   children?: ReactNode;
@@ -615,6 +635,9 @@ export function ReasonSheet({
   busy = false,
   error,
   confirmDisabled = false,
+  reasonLabel = 'İşlem nedeni (zorunlu)',
+  reasonPlaceholder = 'Nedenini kısaca yazın…',
+  maxReasonLength = 500,
   onCancel,
   onConfirm,
   children,
@@ -647,15 +670,15 @@ export function ReasonSheet({
     >
       {children}
       <AppText variant="caption" color={colors.textSecondary}>
-        İşlem nedeni (zorunlu)
+        {reasonLabel}
       </AppText>
       <TextInput
         value={reason}
         onChangeText={onChangeReason}
-        placeholder="Nedenini kısaca yazın…"
+        placeholder={reasonPlaceholder}
         placeholderTextColor={colors.muted}
         multiline
-        maxLength={500}
+        maxLength={maxReasonLength}
         style={{
           minHeight: 84,
           borderRadius: radius.md,
@@ -684,7 +707,12 @@ export function TabsBar({
 }) {
   return (
     <View style={{ marginBottom: spacing.sm }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ flexGrow: 0, flexShrink: 0 }}
+        contentContainerStyle={{ alignItems: 'center' }}
+      >
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
           {tabs.map((tab) => {
             const active = tab.key === value;

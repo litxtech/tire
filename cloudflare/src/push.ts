@@ -374,7 +374,7 @@ async function sendFcm(
                 // Kanall ve öncelik AndroidNotification altında olmalı; üst
                 // seviye notification alanına yazılırsa FCM bu alanları yok sayar
                 // ve 8+ sürümlerde tepeden bildirim (heads-up) çıkmaz.
-                channel_id: "default",
+                channel_id: type === "incoming_call" ? "incoming_call" : "default",
                 sound: "default",
                 default_vibrate_timings: true,
                 notification_priority: "PRIORITY_MAX",
@@ -678,6 +678,28 @@ export async function dispatchPushQueue(
   return stats;
 }
 
+/**
+ * Çağrı zili push'unun kuyrukta gerçekten oluşup gönderilebilir olduğunu
+ * bildirir. Tercih kapalıysa veya kayıtlı cihaz yoksa tetikleyici satır
+ * oluşturmaz; bu durumda istemci "bildirim gönderildi" demez.
+ */
+export async function getCallPushNotified(env: PushEnv, callId: string): Promise<boolean> {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) return false;
+  try {
+    const res = await fetch(
+      `${env.SUPABASE_URL}/rest/v1/push_queue?dedupe_key=eq.${encodeURIComponent(`call:${callId}`)}&select=status&limit=1`,
+      { headers: serviceHeaders(key) }
+    );
+    if (!res.ok) return false;
+    const rows = (await res.json().catch(() => [])) as { status?: string }[];
+    const status = rows[0]?.status;
+    return status === "sent" || status === "sending" || status === "queued";
+  } catch {
+    return false;
+  }
+}
+
 export async function runPushDiagnostics(env: PushEnv): Promise<unknown> {
   const key = env.SUPABASE_SERVICE_ROLE_KEY;
   if (!key) return { error: "service_role_missing" };
@@ -849,18 +871,15 @@ export async function runPushDiagnostics(env: PushEnv): Promise<unknown> {
   };
 }
 
-export async function runScheduledPushJobs(env: PushEnv): Promise<{
+export async function runScheduledPushJobs(
+  env: PushEnv,
+  options?: { runWeekly?: boolean }
+): Promise<{
   jobs: unknown;
   dispatch: unknown;
 }> {
-  let jobs: unknown = null;
-  try {
-    jobs = await runWeeklyWealthJobs(env);
-  } catch (error) {
-    console.error("weekly_wealth_jobs_error", error instanceof Error ? error.message : error);
-    jobs = { error: "jobs_failed" };
-  }
-
+  // Push dağıtımı haftalık işlerin arkasında beklemez. Haftalık işler ağır
+  // olduğu için ayrıca daha seyrek çalıştırılır.
   let dispatch: unknown = null;
   try {
     dispatch = await dispatchPushQueue(env);
@@ -868,6 +887,16 @@ export async function runScheduledPushJobs(env: PushEnv): Promise<{
   } catch (error) {
     console.error("push_dispatch_error", error instanceof Error ? error.message : error);
     dispatch = { error: "dispatch_failed" };
+  }
+
+  let jobs: unknown = null;
+  if (options?.runWeekly !== false) {
+    try {
+      jobs = await runWeeklyWealthJobs(env);
+    } catch (error) {
+      console.error("weekly_wealth_jobs_error", error instanceof Error ? error.message : error);
+      jobs = { error: "jobs_failed" };
+    }
   }
 
   return { jobs, dispatch };

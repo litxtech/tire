@@ -1,7 +1,34 @@
 // Editorial guides. Written per language, not machine-translated into
 // locales that have no editor. Each post is a static, indexable article.
+import { ENTRIES as EN_ENTRIES } from './blog-en.mjs';
+import { ENTRIES as TR_ENTRIES } from './blog-tr.mjs';
+import { ENTRIES as ES_ENTRIES } from './blog-es.mjs';
+import { ENTRIES as AR_ENTRIES } from './blog-ar.mjs';
+import { ENTRIES as FIL_ENTRIES } from './blog-fil.mjs';
+import { ENTRIES as PT_ENTRIES } from './blog-pt.mjs';
+import { ENTRIES as HI_ENTRIES } from './blog-hi.mjs';
+import { countryPosts } from './blog-countries.mjs';
+import { BRAND_POSTS } from './blog-brand.mjs';
+import { EXTRA_BLOG_INDEXES, EXTRA_POSTS } from './blog-i18n.mjs';
+import { WORLD_GUIDE_POSTS } from './blog-world.mjs';
+import { VIDEO_GUIDE_POSTS } from './blog-video-guides.mjs';
+import { AGENCY_GUIDE_POSTS } from './blog-agency-guides.mjs';
+import { COIN_GUIDE_POSTS } from './blog-coin-guides.mjs';
+import { BRAND_EXTRA_POSTS } from './blog-brand-extra.mjs';
+import { COMPARISON_POSTS } from './blog-comparison.mjs';
+import { WORLD_EXTRA_POSTS } from './blog-world-extra.mjs';
+import { WORLD_GUIDES_FR } from './blog-world-guides-fr.mjs';
+import { WORLD_GUIDES_DE } from './blog-world-guides-de.mjs';
+import { WORLD_GUIDES_RU } from './blog-world-guides-ru.mjs';
+import { WORLD_GUIDES_ID } from './blog-world-guides-id.mjs';
+import { WORLD_GUIDES_TH } from './blog-world-guides-th.mjs';
+import { WORLD_GUIDES_JA } from './blog-world-guides-ja.mjs';
+import { WORLD_GUIDES_KO } from './blog-world-guides-ko.mjs';
+import { WORLD_GUIDES_ZH } from './blog-world-guides-zh.mjs';
+import { WORLD_GUIDES_MS } from './blog-world-guides-ms.mjs';
+import { WORLD_GUIDES_FA } from './blog-world-guides-fa.mjs';
 
-export const BLOG_INDEXES = {
+const BASE_BLOG_INDEXES = {
   en: {
     title: 'Sigo guides — Better conversations, safer connections',
     description:
@@ -26,9 +53,43 @@ export const BLOG_INDEXES = {
     intro:
       'Zamanını ve sınırlarını kaybetmeden çevrimiçi tanışmak üzerine kısa ve pratik yazılar. Büyüme taktikleri veya kopyalanacak senaryolar yok; gerçekten kullanabileceğin öneriler var.',
   },
+  ar: {
+    title: 'أدلة Sigo — محادثات أفضل وروابط أكثر أماناً',
+    description:
+      'أدلة عملية حول الرسالة الأولى والسلامة على الإنترنت ومتى تنتقل من الدردشة إلى مكالمة الفيديو. مكتوبة للبالغين 18+ على Sigo.',
+    h1: 'أدلة لمحادثات أفضل.',
+    intro:
+      'قراءات قصيرة وعملية للتعرف على الناس عبر الإنترنت دون إضاعة وقتك أو حدودك. بلا حيل نمو أو نصوص جاهزة — فقط نصائح يمكنك استخدامها.',
+  },
+  fil: {
+    title: 'Mga gabay ng Sigo — Mas magandang usapan, mas ligtas na koneksyon',
+    description:
+      'Praktikal na gabay sa unang mensahe, kaligtasan online at kung kailan lilipat sa video call. Para sa mga adultong 18+ sa Sigo.',
+    h1: 'Mga gabay para sa mas magandang usapan.',
+    intro:
+      'Maikli at praktikal na babasahin tungkol sa pakikipagkilala online nang hindi nasasayang ang oras o boundaries. Walang growth hack at script na kokopyahin — payo lang na magagamit mo.',
+  },
+  pt: {
+    title: 'Guias do Sigo — Conversas melhores, conexões mais seguras',
+    description:
+      'Guias práticos sobre primeira mensagem, segurança online e quando passar do chat para a videochamada. Escritos para adultos 18+ no Sigo.',
+    h1: 'Guias para conversas melhores.',
+    intro:
+      'Leituras curtas e práticas para conhecer pessoas online sem perder tempo nem limites. Sem truques de crescimento nem scripts prontos — só conselhos que você pode usar.',
+  },
+  hi: {
+    title: 'Sigo गाइड — बेहतर बातचीत, सुरक्षित पहचान',
+    description:
+      'पहला संदेश, ऑनलाइन सुरक्षा और चैट से वीडियो कॉल कब करें पर व्यावहारिक गाइड। Sigo पर 18+ वयस्कों के लिए लिखी गई।',
+    h1: 'बेहतर बातचीत के लिए गाइड।',
+    intro:
+      'समय और सीमाओं को खोए बिना ऑनलाइन लोगों से मिलने पर छोटी और व्यावहारिक सामग्री। कोई ग्रोथ हैक या कॉपी करने वाली स्क्रिप्ट नहीं — सिर्फ काम की सलाह।',
+  },
 };
 
-export const BLOG_POSTS = [
+export const BLOG_INDEXES = { ...BASE_BLOG_INDEXES, ...EXTRA_BLOG_INDEXES };
+
+const BASE_POSTS = [
   // ---------------------------------------------------------------- English
   {
     key: 'en-first-message',
@@ -367,6 +428,58 @@ export const BLOG_POSTS = [
       'Uygun değilse aramayı dürüstçe bitir.',
     ],
   },
+];
+
+const EXTRA_ENTRIES = {
+  en: EN_ENTRIES,
+  tr: TR_ENTRIES,
+  es: ES_ENTRIES,
+  ar: AR_ENTRIES,
+  fil: FIL_ENTRIES,
+  pt: PT_ENTRIES,
+  hi: HI_ENTRIES,
+};
+
+function buildExtraPosts() {
+  const posts = [];
+  for (const [language, entries] of Object.entries(EXTRA_ENTRIES)) {
+    for (const [topic, entry] of Object.entries(entries)) {
+      posts.push({
+        key: `${language}-${topic}`,
+        language,
+        topic,
+        date: '2026-12-14',
+        updated: '2026-12-15',
+        ...entry,
+      });
+    }
+  }
+  return posts;
+}
+
+export const BLOG_POSTS = [
+  ...BASE_POSTS,
+  ...buildExtraPosts(),
+  ...countryPosts(),
+  ...BRAND_POSTS,
+  ...EXTRA_POSTS,
+  ...WORLD_GUIDE_POSTS,
+  ...VIDEO_GUIDE_POSTS,
+  ...AGENCY_GUIDE_POSTS,
+  ...COIN_GUIDE_POSTS,
+  ...BRAND_EXTRA_POSTS,
+  ...COMPARISON_POSTS,
+  ...WORLD_EXTRA_POSTS,
+  ...WORLD_GUIDES_FR,
+  ...WORLD_GUIDES_DE,
+  ...WORLD_GUIDES_RU,
+  ...WORLD_GUIDES_ID,
+  ...WORLD_GUIDES_TH,
+  ...WORLD_GUIDES_JA,
+  ...WORLD_GUIDES_KO,
+  ...WORLD_GUIDES_ZH,
+  ...WORLD_GUIDES_MS,
+  ...WORLD_GUIDES_FA,
 ];
 
 for (const post of BLOG_POSTS) {

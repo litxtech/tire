@@ -43,6 +43,7 @@ const RPC_ERROR_KEYS: Record<string, TranslationKey> = {
   below_minimum_withdrawal: 'earnings.errors.belowMinimum',
   above_maximum_withdrawal: 'earnings.errors.aboveMaximum',
   insufficient_earnings: 'earnings.errors.insufficient',
+  withdrawal_already_open: 'earnings.errors.withdrawalOpen',
   payout_method_not_found: 'earnings.errors.methodNotFound',
   invalid_iban: 'earnings.errors.invalidIban',
   invalid_account_number: 'earnings.errors.invalidAccount',
@@ -67,12 +68,15 @@ function rpcError(error: { message?: string; code?: string }, fallback: Translat
 }
 
 async function requireUserId(): Promise<string> {
+  // Yerel oturum okuması: getUser her çağrıda ağ doğrulaması yapar; cüzdan
+  // açılışında paralel istekler auth kilidinde bekleyebilir. Yetki sunucuda
+  // RLS ile denetlenir.
   const {
-    data: { user },
+    data: { session },
     error,
-  } = await supabase.auth.getUser();
-  if (error || !user) throw new DataError('errors.sessionRequired');
-  return user.id;
+  } = await supabase.auth.getSession();
+  if (error || !session?.user) throw new DataError('errors.sessionRequired');
+  return session.user.id;
 }
 
 export async function fetchEarningsWallet(): Promise<EarningsWallet> {

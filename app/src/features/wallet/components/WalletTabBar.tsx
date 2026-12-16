@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useFeatureControls } from '@/features/featureControls';
 import { Pressable, ScrollView } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { SIGO_BRAND } from '@/constants/brand';
@@ -23,6 +24,8 @@ export function WalletTabBar({
   const { t } = useI18n();
   const { mode } = useTheme();
   const v = walletVisuals(mode);
+  const { isEnabled } = useFeatureControls();
+  const visibleTabs = WALLET_TABS.filter((tab) => isEnabled(`wallet.tab_${tab}`));
 
   return (
     <ScrollView
@@ -36,7 +39,7 @@ export function WalletTabBar({
       }}
       accessibilityRole="tablist"
     >
-      {WALLET_TABS.map((tab) => {
+      {(visibleTabs.length > 0 ? visibleTabs : WALLET_TABS.slice(0, 1)).map((tab) => {
         const selected = tab === active;
         return (
           <Pressable

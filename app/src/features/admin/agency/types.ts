@@ -107,6 +107,7 @@ export interface CommissionPlan {
   created_at?: string;
   approved_at?: string | null;
   agencies_using?: number;
+  is_default?: boolean;
 }
 
 export interface AgencyDetail {

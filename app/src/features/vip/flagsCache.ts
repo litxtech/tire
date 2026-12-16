@@ -25,7 +25,7 @@ function flush(): void {
       for (const id of ids) {
         cache.set(
           id,
-          flags.get(id) ?? { isVip: false, showBadge: false, profileTheme: null }
+          flags.get(id) ?? { isVip: false, showBadge: false, profileTheme: null, coverUrl: null }
         );
       }
       emit();
@@ -44,7 +44,7 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-const EMPTY_FLAGS = { isVip: false, showBadge: false, profileTheme: null } as const;
+const EMPTY_FLAGS = { isVip: false, showBadge: false, profileTheme: null, coverUrl: null } as const;
 
 export function useVipFlags(userId: string | null | undefined): VipFlags {
   const snapshot = useSyncExternalStore(

@@ -3,6 +3,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
+  ActivityIndicator,
   Animated,
   Easing,
   Keyboard,
@@ -22,6 +23,7 @@ import { displayName } from '@/features/profile/utils';
 import type { PublicProfile } from '@/features/profile/types';
 import { GIFT_BY_ID, GIFT_IMAGES, GIFT_NAME_KEYS } from '@/features/gifts/catalog';
 import type { CallChatMessage } from './useCallChat';
+import { CALL_VOICE_UNLOCK_COINS } from './api';
 import { formatNumberValue } from '@/i18n/formatting';
 import { useI18n } from '@/i18n';
 import { flagEmoji } from '@/features/countries/helpers';
@@ -29,12 +31,11 @@ import { flagEmoji } from '@/features/countries/helpers';
 interface CallChatOverlayProps {
   peer: PublicProfile | null;
   visible: boolean;
-  onClose: () => void;
-  /** Sohbet kapalıyken akan mesajlara dokununca tam sohbeti açar. */
-  onOpen: () => void;
   /** Yerel kullanıcının kimliği; kendi mesajlarını ayırt etmek için. */
   viewerId: string | null;
   messages: CallChatMessage[];
+  /** Sohbet kapalıyken kısa süreli baloncuk olarak gösterilecek mesaj. */
+  peekId: string | null;
   /** Karşı tarafın uygulama dili; kendi mesajlarımız ona çevrilir. */
   peerLanguage: string | null;
   translatingIds: Set<string>;
@@ -43,6 +44,14 @@ interface CallChatOverlayProps {
   /** Sohbet kartı açıkken de hediye gönderimi erişilebilir kalır. */
   onOpenGift: () => void;
   canSend: boolean;
+  /** Sesle yazma: mikrofon düğmesiyle konuşma metne çevrilir. */
+  speechListening: boolean;
+  speechBusy: boolean;
+  /** Mikrofon bu görüşmede henüz açılmadıysa ücret rozeti gösterilir. */
+  speechLocked: boolean;
+  speechPaying: boolean;
+  speechTranscript: string;
+  onToggleSpeech: () => void;
 }
 
 const PANEL_RATIO = 0.34;
@@ -53,9 +62,10 @@ const PANEL_MAX = 336;
 // Üst kontrol şeridi + SELF önizlemesi için ayrılan bölge.
 const TOP_RESERVED = 112;
 const STICK_THRESHOLD = 28;
-// Sohbet kapalıyken alttaki input çubuğunun üstünde akan son mesajlar.
-const PEEK_LINES = 4;
-const PEEK_BOTTOM = 84;
+// Sohbet kapalıyken beliren yeni mesaj balonunun ekranda kalma süresi.
+const PEEK_DURATION = 3600;
+// Kapalıyken alt mesaj çubuğunun (güvenli alan hariç) tahmini yüksekliği.
+const CLOSED_BAR_HEIGHT = 54;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), Math.max(min, max));
@@ -108,23 +118,64 @@ function useKeyboardLift() {
 export function CallChatOverlay({
   peer,
   visible,
-  onClose,
-  onOpen,
   viewerId,
   messages,
+  peekId,
   peerLanguage,
   translatingIds,
   onSend,
   onRetry,
   onOpenGift,
   canSend,
+  speechListening,
+  speechBusy,
+  speechLocked,
+  speechPaying,
+  speechTranscript,
+  onToggleSpeech,
 }: CallChatOverlayProps) {
   const insets = useSafeAreaInsets();
   const { height: screen } = useWindowDimensions();
-  const { lift, height: keyboard } = useKeyboardLift();
   const { t, language } = useI18n();
+  const { lift, height: keyboard } = useKeyboardLift();
   const [composing, setComposing] = useState(false);
   const heightAnim = useRef(new Animated.Value(0)).current;
+
+  // Sohbet kartı kapalıyken gelen son mesaj kısa süreli bir baloncuk olarak
+  // videonun üzerinde belirip kaybolur; kart açılınca mesaj listede zaten var.
+  const peekOpacity = useRef(new Animated.Value(0)).current;
+  const peekMessage = useMemo(
+    () => (peekId ? messages.find((item) => item.id === peekId) ?? null : null),
+    [messages, peekId]
+  );
+  const peekVisible = !visible && peekMessage !== null;
+
+  useEffect(() => {
+    if (!peekVisible) {
+      peekOpacity.stopAnimation();
+      peekOpacity.setValue(0);
+      return;
+    }
+    peekOpacity.stopAnimation();
+    peekOpacity.setValue(0);
+    Animated.timing(peekOpacity, {
+      toValue: 1,
+      duration: 180,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    }).start();
+    // Kaybolma süresi useCallChat'teki peek zamanlayıcısıyla aynı; son 300 ms'de
+    // balon yumuşakça soluklaşır, ardından mesaj kimliği temizlenir.
+    const fadeOut = setTimeout(() => {
+      Animated.timing(peekOpacity, {
+        toValue: 0,
+        duration: 280,
+        easing: Easing.in(Easing.quad),
+        useNativeDriver: true,
+      }).start();
+    }, PEEK_DURATION - 320);
+    return () => clearTimeout(fadeOut);
+  }, [peekId, peekOpacity, peekVisible]);
 
   useEffect(() => {
     if (!visible) Keyboard.dismiss();
@@ -150,55 +201,72 @@ export function CallChatOverlay({
     }).start();
   }, [boundedHeight, heightAnim, visible]);
 
-  // Sohbet paneli kapalıyken mesajlar gizlenmez: son birkaç mesaj videonun
-  // üzerinde, input çubuğunun hemen üstünde akar (TikTok canlı sohbeti).
+  // Sohbet kartı kapalıyken katman yalnızca yeni gelen mesajın kısa süreli
+  // baloncuğunu gösterir; altta tek satırlık mesaj input çubuğu kalır.
   if (!visible) {
-    if (messages.length === 0) return null;
-    const recent = messages.slice(0, PEEK_LINES).reverse();
+    if (!peekVisible || !peekMessage) return null;
+    const own = peekMessage.senderId === viewerId;
+    const translationTarget = own
+      ? peerLanguage && peerLanguage !== language
+        ? peerLanguage
+        : null
+      : language;
+    const translated = translationTarget
+      ? peekMessage.translations[translationTarget] ?? null
+      : null;
+    const label = own ? t('messages.you') : peer ? displayName(peer) : null;
     return (
       <Animated.View
-        pointerEvents="box-none"
-        style={[styles.peekWrap, { bottom: insets.bottom + PEEK_BOTTOM }]}
+        pointerEvents="none"
+        style={[
+          styles.peekWrap,
+          {
+            bottom: insets.bottom + spacing.md + CLOSED_BAR_HEIGHT + spacing.sm + spacing.xs,
+            opacity: peekOpacity,
+            transform: [
+              {
+                translateY: peekOpacity.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [8, 0],
+                }),
+              },
+            ],
+          },
+        ]}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('calls.chatToggle')}
-          onPress={onOpen}
-          style={styles.peek}
-        >
-          {recent.map((message) => {
-            const own = message.senderId === viewerId;
-            const gift = message.gift;
-            const giftDefinition = gift ? GIFT_BY_ID[gift.giftId] : null;
-            const translated = !own ? message.translations[language] : null;
-            const text = gift
-              ? giftDefinition
-                ? t(GIFT_NAME_KEYS[giftDefinition.id])
-                : t('messages.previewGift')
-              : translated ?? message.body;
-            if (!text) return null;
-            return (
-              <View key={message.id} style={styles.peekLine}>
+        <View style={styles.bubbleRow}>
+          {!own && peer ? (
+            <Avatar uri={peer.avatarUrl} name={displayName(peer)} userId={peer.id} size={22} />
+          ) : null}
+          <View style={[styles.bubble, own ? styles.bubbleOwn : styles.bubblePeer]}>
+            {label ? (
+              <AppText
+                variant="small"
+                color={own ? '#DDE2FF' : '#93C5FD'}
+                style={styles.chatMeta}
+              >
+                {label}
+              </AppText>
+            ) : null}
+            <AppText variant="body" color="#FFFFFF" style={styles.chatText}>
+              {peekMessage.body}
+            </AppText>
+            {translated ? (
+              <View style={styles.translationBox}>
                 <AppText
                   variant="small"
-                  color={own ? '#C7D2FE' : '#93C5FD'}
-                  style={[styles.chatMeta, { fontWeight: '700' }]}
+                  color="rgba(255,255,255,0.9)"
+                  style={styles.chatMeta}
                 >
-                  {own ? t('messages.you') : peer ? displayName(peer) : ''}
-                  {': '}
+                  {t('calls.chatTranslated')}
                 </AppText>
-                <AppText
-                  variant="small"
-                  color={own ? '#E0E7FF' : '#FFFFFF'}
-                  numberOfLines={2}
-                  style={[styles.chatText, { flexShrink: 1 }]}
-                >
-                  {text}
+                <AppText variant="body" color="#FFFFFF" style={styles.chatText}>
+                  {translated}
                 </AppText>
               </View>
-            );
-          })}
-        </Pressable>
+            ) : null}
+          </View>
+        </View>
       </Animated.View>
     );
   }
@@ -215,11 +283,16 @@ export function CallChatOverlay({
           messages={messages}
           peerLanguage={peerLanguage}
           translatingIds={translatingIds}
-          onClose={onClose}
           onSend={onSend}
           onRetry={onRetry}
           onOpenGift={onOpenGift}
           canSend={canSend}
+          speechListening={speechListening}
+          speechBusy={speechBusy}
+          speechLocked={speechLocked}
+          speechPaying={speechPaying}
+          speechTranscript={speechTranscript}
+          onToggleSpeech={onToggleSpeech}
           bottomSafe={bottomSafe}
           onComposingChange={setComposing}
         />
@@ -234,11 +307,16 @@ function ChatBody({
   messages,
   peerLanguage,
   translatingIds,
-  onClose,
   onSend,
   onRetry,
   onOpenGift,
   canSend,
+  speechListening,
+  speechBusy,
+  speechLocked,
+  speechPaying,
+  speechTranscript,
+  onToggleSpeech,
   bottomSafe,
   onComposingChange,
 }: {
@@ -247,11 +325,16 @@ function ChatBody({
   messages: CallChatMessage[];
   peerLanguage: string | null;
   translatingIds: Set<string>;
-  onClose: () => void;
   onSend: (text: string) => void;
   onRetry: (id: string) => void;
   onOpenGift: () => void;
   canSend: boolean;
+  speechListening: boolean;
+  speechBusy: boolean;
+  speechLocked: boolean;
+  speechPaying: boolean;
+  speechTranscript: string;
+  onToggleSpeech: () => void;
   bottomSafe: number;
   onComposingChange: (composing: boolean) => void;
 }) {
@@ -262,8 +345,8 @@ function ChatBody({
   // Input'a dokunulduğunda ya da yazı yazıldığında panel ekranın yarısına
   // yükselir; odak ve taslak boşalınca normal yüksekliğe döner.
   useEffect(() => {
-    onComposingChange(focused || draft.trim().length > 0);
-  }, [draft, focused, onComposingChange]);
+    onComposingChange(focused || draft.trim().length > 0 || speechListening);
+  }, [draft, focused, onComposingChange, speechListening]);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   // Yalnızca kullanıcı parmağıyla kaydırınca güncellenir; programatik otomatik
   // kaydırma bu bayrağı yanlışlıkla kapatıp yeni balonu ekran dışında bırakmasın.
@@ -286,13 +369,23 @@ function ChatBody({
   );
 
   const handleSend = useCallback(() => {
+    if (speechListening) return;
     const text = draft.trim();
     if (!text || !canSend) return;
     setDraft('');
     // Klavye açık kalır; panel zıplamadan gönderilen balon görünür kalır.
     pinnedRef.current = true;
     onSend(text);
-  }, [canSend, draft, onSend]);
+  }, [canSend, draft, onSend, speechListening]);
+
+  const handleMicPress = useCallback(() => {
+    if (speechBusy || speechPaying) return;
+    if (!speechListening) {
+      setDraft('');
+      Keyboard.dismiss();
+    }
+    onToggleSpeech();
+  }, [onToggleSpeech, speechBusy, speechListening, speechPaying]);
 
   const displayed = useMemo(() => messages.slice(0, 40).reverse(), [messages]);
 
@@ -300,29 +393,6 @@ function ChatBody({
 
   return (
     <View style={styles.body}>
-      <View style={styles.bodyHeader}>
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <Avatar
-            uri={peer?.avatarUrl ?? null}
-            name={peer ? displayName(peer) : null}
-            userId={peer?.id}
-            size={26}
-          />
-          <AppText variant="body" color="#FFFFFF" style={[styles.chatText, { fontWeight: '700' }]}>
-            {peer ? displayName(peer) : t('common.user')}
-          </AppText>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('calls.coinClose')}
-          onPress={onClose}
-          hitSlop={8}
-          style={styles.closeButton}
-        >
-          <Ionicons name="close" size={16} color="#FFFFFF" />
-        </Pressable>
-      </View>
-
       <View style={styles.listWrap}>
         {displayed.length === 0 ? (
           <View style={styles.emptyBox}>
@@ -402,11 +472,21 @@ function ChatBody({
                       size={22}
                     />
                   ) : null}
-                  <View style={styles.bubble}>
-                    {/* Balon arka planı yok; kendi mesajını avatar yerine
-                        küçük "Sen" etiketiyle ayırıyoruz. */}
+                  <View
+                    style={[
+                      styles.bubble,
+                      gift
+                        ? styles.bubbleGift
+                        : own
+                          ? styles.bubbleOwn
+                          : styles.bubblePeer,
+                    ]}
+                  >
+                    {/* Sohbet paneli tamamen şeffaf; baloncuklar yarı saydam
+                        zeminleriyle doğrudan video üzerinde yüzer. Kendi
+                        mesajını avatar yerine "Sen" etiketiyle ayırıyoruz. */}
                     {own ? (
-                      <AppText variant="small" color="#C7D2FE" style={styles.chatMeta}>
+                      <AppText variant="small" color="#DDE2FF" style={styles.chatMeta}>
                         {t('messages.you')}
                       </AppText>
                     ) : null}
@@ -456,13 +536,13 @@ function ChatBody({
                       </AppText>
                     ) : null}
                     {translating ? (
-                      <AppText variant="small" color="rgba(255,255,255,0.75)" style={styles.chatMeta}>
+                      <AppText variant="small" color="rgba(255,255,255,0.9)" style={styles.chatMeta}>
                         {t('calls.chatTranslating')}
                       </AppText>
                     ) : null}
                     {translated ? (
                       <View style={styles.translationBox}>
-                        <AppText variant="small" color="rgba(255,255,255,0.7)" style={styles.chatMeta}>
+                        <AppText variant="small" color="rgba(255,255,255,0.9)" style={styles.chatMeta}>
                           {t('calls.chatTranslated')}
                           {peerCountryFlag ? ` ${peerCountryFlag}` : ''}
                         </AppText>
@@ -488,9 +568,10 @@ function ChatBody({
 
       <View style={[styles.composer, { paddingBottom: bottomSafe + spacing.sm }]}>
         <TextInput
-          value={draft}
+          value={speechListening ? speechTranscript : draft}
           onChangeText={setDraft}
-          placeholder={t('messages.messagePlaceholder')}
+          editable={!speechListening}
+          placeholder={speechListening ? t('calls.voiceListening') : t('messages.messagePlaceholder')}
           placeholderTextColor="rgba(255,255,255,0.62)"
           multiline
           style={styles.composerInput}
@@ -500,6 +581,42 @@ function ChatBody({
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
         />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            speechListening
+              ? t('calls.voiceStop')
+              : speechLocked
+                ? t('calls.voiceCostLabel', { coins: CALL_VOICE_UNLOCK_COINS })
+                : t('calls.voiceInput')
+          }
+          accessibilityState={{
+            selected: speechListening,
+            busy: speechBusy || speechPaying,
+            disabled: !canSend || speechBusy || speechPaying,
+          }}
+          onPress={handleMicPress}
+          disabled={!canSend || speechBusy || speechPaying}
+          style={({ pressed }) => [
+            styles.composerMic,
+            speechListening ? styles.composerMicActive : null,
+            !canSend ? { opacity: 0.4 } : null,
+            pressed ? { opacity: 0.78 } : null,
+          ]}
+        >
+          {speechBusy || speechPaying ? (
+            <ActivityIndicator size="small" color="#FFFFFF" />
+          ) : (
+            <Ionicons name={speechListening ? 'mic' : 'mic-outline'} size={18} color="#FFFFFF" />
+          )}
+          {speechLocked && !speechListening && !speechBusy && !speechPaying ? (
+            <View style={styles.composerMicBadge} pointerEvents="none">
+              <AppText variant="small" color="#1A1200" style={styles.composerMicBadgeText}>
+                {CALL_VOICE_UNLOCK_COINS}
+              </AppText>
+            </View>
+          ) : null}
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('gifts.open')}
@@ -518,10 +635,10 @@ function ChatBody({
           accessibilityRole="button"
           accessibilityLabel={t('messages.send')}
           onPress={handleSend}
-          disabled={!draft.trim() || !canSend}
+          disabled={speechListening || !draft.trim() || !canSend}
           style={({ pressed }) => [
             styles.sendButton,
-            !draft.trim() || !canSend ? { opacity: 0.4 } : null,
+            speechListening || !draft.trim() || !canSend ? { opacity: 0.4 } : null,
             pressed ? { opacity: 0.78 } : null,
           ]}
         >
@@ -543,47 +660,23 @@ const styles = StyleSheet.create({
     // görüntünün altında çizilir ve input dokunuşları preview'a gider.
     elevation: 20,
   },
-  // Sohbet kapalıyken akan mesajlar: kart zemini yok, yalnızca gölgeli metin.
+  // Sohbet kartı kapalıyken yeni gelen mesaj için beliren geçici baloncuk.
+  // Panel gibi ekranın altına yapışır; alt mesaj çubuğunun üzerine konumlanır.
   peekWrap: {
     position: 'absolute',
-    left: 0,
-    right: 0,
+    left: spacing.md,
+    right: spacing.md,
     zIndex: 15,
     elevation: 15,
-    paddingHorizontal: spacing.md,
   },
-  peek: {
-    gap: 4,
-    paddingVertical: spacing.xs,
-  },
-  peekLine: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 4,
-    maxWidth: '96%',
-  },
-  // Görüntülü görüşmede sohbet kartı yok: mesajlar videonun üzerinde yüzer.
+  // Sohbet kapalıyken akan mesajlar: kart zemini yok, yalnızca gölgeli metin.
+  // Görüntülü görüşmede sohbet kartı/arka planı yok: baloncuklar doğrudan
+  // videonun üzerinde yüzer.
   panel: {
     flex: 1,
   },
   body: {
     flex: 1,
-  },
-  bodyHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.xs,
-    paddingBottom: spacing.sm,
-  },
-  closeButton: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   listWrap: {
     flex: 1,
@@ -607,19 +700,39 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: 6,
   },
-  // Görüşme içi sohbette tüm mesajlar solda durur ve balon zemini yoktur;
-  // okunabilirlik beyaz, kalın ve gölgeli metinle sağlanır.
+  // Görüşme içi sohbette tüm mesajlar solda durur; her mesaj yarı saydam
+  // bir baloncuk içinde videonun üzerinde yüzer. Kendi baloncuğun hafif
+  // indigo tonuyla ayrılır.
   bubbleRowOwn: {
     justifyContent: 'flex-start',
   },
   bubble: {
-    maxWidth: '86%',
-    paddingVertical: 2,
-    gap: 2,
+    maxWidth: '82%',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 1,
+  },
+  bubbleOwn: {
+    backgroundColor: 'rgba(79,70,229,0.6)',
+    borderColor: 'rgba(165,180,252,0.42)',
+  },
+  bubblePeer: {
+    backgroundColor: 'rgba(8,10,18,0.64)',
+    borderColor: 'rgba(255,255,255,0.18)',
+  },
+  bubbleGift: {
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    borderWidth: 0,
+    backgroundColor: 'transparent',
   },
   chatText: {
-    fontWeight: '600',
-    textShadowColor: 'rgba(0,0,0,0.85)',
+    fontSize: 14,
+    lineHeight: 18,
+    fontWeight: '700',
+    textShadowColor: 'rgba(0,0,0,0.95)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 4,
   },
@@ -655,7 +768,7 @@ const styles = StyleSheet.create({
   },
   translationBox: {
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.2)',
+    borderTopColor: 'rgba(255,255,255,0.32)',
     paddingTop: 4,
     marginTop: 2,
     gap: 2,
@@ -692,6 +805,39 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.22)',
+  },
+  composerMic: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.32)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
+  },
+  composerMicActive: {
+    backgroundColor: '#EF4444',
+    borderColor: '#F87171',
+  },
+  composerMicBadge: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    minWidth: 18,
+    height: 16,
+    paddingHorizontal: 4,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FACC15',
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.22)',
+  },
+  composerMicBadgeText: {
+    fontSize: 9,
+    lineHeight: 11,
+    fontWeight: '800',
   },
   sendButton: {
     width: 36,

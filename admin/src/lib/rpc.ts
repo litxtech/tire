@@ -19,6 +19,7 @@ const MESSAGES: Record<string, string> = {
   forbidden: 'Bu işlem için yetkiniz yok.',
   not_authenticated: 'Oturumunuz sona erdi. Yeniden giriş yapın.',
   reason_required: 'Bu işlem için gerekçe zorunludur (en az 3 karakter).',
+  session_not_found: 'Ziyaretçi oturumu bulunamadı.',
   invalid_reason: 'Geçersiz gerekçe.',
   user_not_found: 'Kullanıcı bulunamadı.',
   invalid_target: 'Geçersiz alıcı seçildi.',
@@ -43,11 +44,17 @@ const MESSAGES: Record<string, string> = {
   email_taken: 'Arşivdeki e-posta başka bir hesapta kullanılıyor; geri yükleme yapılamaz.',
   media_job_not_found: 'Medya işi bulunamadı.',
   invalid_user: 'Geçersiz kullanıcı.',
+  delete_reason_too_short: 'Kalıcı silme gerekçesi en az 10 karakter olmalıdır.',
+  '23503':
+    'İlişkili bir kayıt silmeyi engelliyor. Ayrıntı için sunucu kaydını kontrol edin.',
+  '42P01': 'Veritabanı şeması eksik; işlem tamamlanamadı.',
   cannot_deactivate_self: 'Kendi yönetici hesabınızı devre dışı bırakamazsınız.',
   user_has_pending_withdrawals:
     'Bekleyen para çekme talebi olduğu için hesap kapatılamaz. Önce talepleri sonuçlandırın.',
   last_super_admin: 'Son aktif Süper Admin kaldırılamaz veya yetkisi düşürülemez.',
   invalid_user_update: 'Geçersiz kullanıcı güncellemesi.',
+  invalid_user_status: 'Bu kullanıcının durumu bu işleme uygun değil.',
+  invalid_ban_duration: 'Ban süresi 1 saat ile 10 yıl arasında olmalı.',
   package_code_exists: 'Bu paket kodu zaten kullanılıyor.',
   package_not_found: 'Paket bulunamadı.',
   invalid_package_code: 'Paket kodu 3-24 karakter, küçük harf/rakam/alt çizgi olmalıdır.',
@@ -246,11 +253,47 @@ const MESSAGES: Record<string, string> = {
   evidence_not_uploaded: 'Kanıt dosyası depoda bulunamadı.',
   evidence_already_used: 'Bu kanıt daha önce başka bir gönderimde kullanılmış.',
   invalid_evidence_path: 'Geçersiz kanıt yolu.',
+  invalid_report_kind: 'Geçersiz rapor türü seçildi.',
+  invalid_report_format: 'Geçersiz rapor formatı.',
+  empty_report_content: 'Rapor içeriği boş; kayıt oluşturulamadı.',
+  report_too_large: 'Rapor dosyası arşiv sınırını (15 MB) aşıyor.',
+  fee_already_recorded: 'Bu ödeme için gerçek kesinti zaten kaydedilmiş; kayıtlar değiştirilemez.',
+  invalid_report: 'Geçersiz finansal rapor isteği.',
+  call_not_found: 'Görüşme kaydı bulunamadı.',
+  invalid_call: 'Geçersiz görüşme filtresi.',
+  invalid_agency: 'Geçersiz ajans seçildi.',
+  alert_settings_missing: 'Anomali ayarları bulunamadı; varsayılanlar kullanılıyor.',
+  closure_date_in_future: 'Gelecek tarih için günlük kapanış oluşturulamaz.',
+  closure_date_required: 'Kapanış için tarih zorunludur.',
+  closure_date_too_old: 'Bu tarih için kapanış oluşturulamaz (çok eski).',
+  fee_schedule_not_found: 'Ücret tarifesi kaydı bulunamadı.',
+  invalid_fee_bps: 'Komisyon baz puanı 0-10000 arasında olmalıdır.',
+  invalid_fee_minor: 'Kesinti tutarı sıfır veya daha büyük olmalıdır.',
+  invalid_fixed_fee_minor: 'Sabit ücret negatif olamaz.',
+  invalid_granularity: 'Geçersiz zaman aralığı gruplaması.',
+  invalid_payment: 'Geçersiz ödeme kaydı.',
+  invalid_platform: 'Geçersiz platform seçildi (ios/android/web).',
+  invalid_schedule: 'Ücret tarifesi bilgileri eksik veya geçersiz.',
+  invalid_settings: 'Anomali ayarlarından biri geçersiz.',
+  payment_not_found: 'Ödeme kaydı bulunamadı.',
+  payment_not_paid: 'Yalnızca başarılı (paid) ödemeler için kesinti kaydedilebilir.',
+  provider_required: 'Ödeme sağlayıcısı zorunludur.',
+  range_too_large_for_daily: 'Seçilen aralık günlük rapor için çok geniş.',
+  range_too_large_for_hourly: 'Seçilen aralık saatlik rapor için çok geniş (en fazla 62 gün).',
+  range_too_large_for_weekly: 'Seçilen aralık haftalık rapor için çok geniş.',
+  too_many_buckets: 'Çok fazla zaman dilimi oluşuyor; aralığı daraltın.',
+  immutable_financial_record: 'Finansal kayıtlar değiştirilemez veya silinemez; düzeltme yeni ters kayıtla yapılır.',
+  invalid_feature_key: 'Özellik anahtarı geçersiz.',
+  invalid_feature_state: 'Geçersiz özellik durumu.',
 };
 
 export function friendlyError(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
   if (MESSAGES[raw]) return MESSAGES[raw];
+  if (raw.startsWith('delete_conflict:')) {
+    const constraint = raw.slice('delete_conflict:'.length);
+    return `İlişkili bir kayıt silmeyi engelliyor (${constraint}). Önce bağlı kaydı kaldırın.`;
+  }
   if (raw.includes('JWT expired')) return 'Oturumunuz sona erdi. Yeniden giriş yapın.';
   if (raw.includes('duplicate key')) return 'Bu kayıt zaten mevcut.';
   if (raw.includes('permission denied')) return 'Bu işlem için yetkiniz yok.';

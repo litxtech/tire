@@ -24,8 +24,15 @@ export function toDataError(error: unknown, fallback: TranslationKey): DataError
   const e = error as PostgrestLike | undefined;
   const message = (e?.message ?? (error instanceof Error ? error.message : '')).toLowerCase();
 
-  if (/network request failed|failed to fetch|networkerror/.test(message)) {
+  if (
+    /network request failed|failed to fetch|networkerror|load failed|timed out|timeout|network connection was lost|internet connection appears to be offline/.test(
+      message
+    )
+  ) {
     return new DataError('errors.network', e?.code, error);
+  }
+  if (e?.status === 401 || message.includes('jwt expired') || message.includes('invalid jwt')) {
+    return new DataError('errors.sessionRequired', e?.code, error);
   }
   if (e?.code === '23505' || message.includes('duplicate key')) {
     return new DataError('errors.usernameTaken', e?.code, error);

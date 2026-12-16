@@ -56,10 +56,11 @@ interface PostTileProps {
   size: number;
   active: boolean;
   onPress: (post: FeedPost) => void;
+  onLongPress?: (post: FeedPost) => void;
   showStatus?: boolean;
 }
 
-export function PostTile({ post, size, active, onPress, showStatus = true }: PostTileProps) {
+export function PostTile({ post, size, active, onPress, onLongPress, showStatus = true }: PostTileProps) {
   const { t } = useI18n();
   const media = post.media[0];
   if (!media) return null;
@@ -75,6 +76,8 @@ export function PostTile({ post, size, active, onPress, showStatus = true }: Pos
       accessibilityRole="button"
       accessibilityLabel={post.caption ?? t('feed.video')}
       onPress={() => onPress(post)}
+      onLongPress={onLongPress ? () => onLongPress(post) : undefined}
+      delayLongPress={350}
       style={({ pressed }) => ({
         width: size,
         height: size,
@@ -135,6 +138,7 @@ export function PostTile({ post, size, active, onPress, showStatus = true }: Pos
 interface ProfilePostGridProps {
   items: FeedPost[];
   onPressPost: (post: FeedPost) => void;
+  onLongPressPost?: (post: FeedPost) => void;
   previewSeconds: number;
   horizontalPadding?: number;
   /** İlk satırdaki en fazla 3 video sırayla, sessiz önizlenir. */
@@ -144,6 +148,7 @@ interface ProfilePostGridProps {
 export function ProfilePostGrid({
   items,
   onPressPost,
+  onLongPressPost,
   previewSeconds,
   horizontalPadding = spacing.xl,
   sequencePreview = true,
@@ -215,6 +220,7 @@ export function ProfilePostGrid({
               size={size}
               active={appActive && activeId === post.id}
               onPress={onPressPost}
+              onLongPress={onLongPressPost}
               showStatus={false}
             />
           ))}

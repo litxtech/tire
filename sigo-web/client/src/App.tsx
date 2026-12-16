@@ -24,6 +24,7 @@ import { CompleteProfilePage } from '@/pages/auth/CompleteProfilePage';
 import { DiscoverPage } from '@/pages/DiscoverPage';
 import { MessagesPage } from '@/pages/MessagesPage';
 import { CoinsPage } from '@/pages/CoinsPage';
+import { VipPage } from '@/pages/VipPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 
 function Splash() {
@@ -125,6 +126,7 @@ export default function App() {
                 <Route path="/messages" element={<MessagesPage />} />
                 <Route path="/messages/:conversationId" element={<MessagesPage />} />
                 <Route path="/coins" element={<CoinsPage />} />
+                <Route path="/vip" element={<VipPage />} />
                 <Route path="/profile" element={<ProfilePage />} />
               </Route>
             </Route>

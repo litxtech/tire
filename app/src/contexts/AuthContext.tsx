@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { isAdminUserId } from '@/config/admin';
+import { stopActivitySession } from '@/features/activity/tracker';
 import { rememberAccount } from '@/features/auth/savedAccounts';
 import { unregisterCurrentPushDevice } from '@/features/notifications/push';
+import { markPresenceOffline } from '@/features/presence/api';
 import { supabase } from '@/services/supabase';
 
 interface AuthContextValue {
@@ -41,6 +43,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
           event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'USER_UPDATED'
         );
       }
+      // Giriş / yeni üye / çıkış bildirimleri ActivityTracker'ın başlattığı
+      // ziyaretçi oturumu üzerinden Worker'da üretilir.
     });
 
     return () => data.subscription.unsubscribe();
@@ -78,8 +82,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
         // Oturum kapatmadan önce hesabı cihaz listesine kaydet; yerel çıkış
         // yenileme belirtecini geçersiz kılmaz, lobiden tekrar girilebilir.
         const { data } = await supabase.auth.getSession();
-        if (data.session) await rememberAccount(data.session, false);
+        if (data.session) {
+          await rememberAccount(data.session, false);
+          // Ziyaretçi oturumu kapatılır; günün ilk oturumuysa Telegram "Çıkış"
+          // bildirimi Worker tarafından gönderilir.
+          await stopActivitySession('logout');
+        }
         await unregisterCurrentPushDevice();
+        // Oturum silinmeden önce çevrimdışı işaretle; cleanup sırasında JWT
+        // geçersiz olacağı için bu çağrı burada yapılmalı.
+        await markPresenceOffline().catch(() => undefined);
         await supabase.auth.signOut({ scope: 'local' });
       },
     };

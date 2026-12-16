@@ -2,6 +2,7 @@
 // Usage: node tools/http-smoke.mjs [baseUrl]
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { ASSET_VERSION } from '../src/seo/config.mjs';
 
 const base = (process.argv[2] || 'https://sigochat.com').replace(/\/$/, '');
 let checks = 0;
@@ -81,6 +82,10 @@ for (const [path, code, dir] of HOME_PAGES) {
   ok((headers.get('content-language') || '').startsWith(code), `${path} Content-Language`);
   ok((headers.get('content-security-policy') || '').includes("default-src 'self'"), `${path} CSP`);
   ok(!/aggregateRating/.test(text), `${path} no fake ratings`);
+  ok(text.includes('id="coins"'), `${path} coin packages section present`);
+  ok((text.match(/class="coin-card/g) || []).length === 6, `${path} six coin package cards`);
+  ok(text.includes('class="coin-note"'), `${path} coin note present`);
+  ok(text.includes('href="/refunds"'), `${path} coin note refund link`);
   const schema = jsonLdOf(text);
   const types = schema['@graph'].map((node) => node['@type']);
   for (const type of ['Organization', 'WebSite', 'WebPage', 'FAQPage']) {
@@ -96,16 +101,305 @@ const contentPages = [
   ['/fil/pilipinas/', 'WebPage', 'FAQPage'],
   ['/en/philippines/', 'WebPage', 'FAQPage'],
   ['/ar/saudi-arabia/', 'WebPage', 'FAQPage'],
+  ['/ar/qatar/', 'WebPage', 'FAQPage'],
+  ['/ar/uae/', 'WebPage', 'FAQPage'],
+  ['/ar/bahrain/', 'WebPage', 'FAQPage'],
+  ['/ar/oman/', 'WebPage', 'FAQPage'],
+  ['/en/night-chat/', 'WebPage', 'FAQPage'],
+  ['/es/chat-nocturno/', 'WebPage', 'FAQPage'],
+  ['/ar/dardasha-layliya/', 'WebPage', 'FAQPage'],
+  ['/fil/chat-sa-gabi/', 'WebPage', 'FAQPage'],
+  ['/pt/chat-noturno/', 'WebPage', 'FAQPage'],
   ['/en/video-chat/', 'WebPage', 'FAQPage'],
   ['/es/videollamada/', 'WebPage', 'FAQPage'],
   ['/en/blog/', 'WebPage'],
   ['/en/blog/how-to-send-a-first-message/', 'BlogPosting', 'BreadcrumbList'],
+  ['/en/blog/language-exchange-chat-tips/', 'BlogPosting', 'BreadcrumbList'],
+  ['/tr/rehberler/dil-degisimi-sohbeti-nasil-yapilir/', 'BlogPosting', 'BreadcrumbList'],
+  ['/es/guias/consentimiento-y-limites-en-chat-privado/', 'BlogPosting', 'BreadcrumbList'],
+  ['/ar/mudawana/kayfa-tursil-awwal-risala/', 'BlogPosting', 'BreadcrumbList'],
+  ['/fil/mga-gabay/paano-magsimula-ng-unang-mensabe/', 'BlogPosting', 'BreadcrumbList'],
+  ['/pt/guias/como-enviar-a-primeira-mensagem/', 'BlogPosting', 'BreadcrumbList'],
+  ['/hi/blog/pehla-message-kaise-bhejein/', 'BlogPosting', 'BreadcrumbList'],
+  ['/tr/rehberler/turkiye-ulke-rehberi/', 'BlogPosting', 'BreadcrumbList'],
+  ['/ar/mudawana/saudi-arabia-dalil-al-balad/', 'BlogPosting', 'BreadcrumbList'],
   ['/en/new-app/', 'WebPage', 'FAQPage'],
   ['/tr/yeni-uygulama/', 'WebPage', 'FAQPage'],
   ['/es/app-nueva/', 'WebPage', 'FAQPage'],
   ['/ar/app-jadid/', 'WebPage', 'FAQPage'],
   ['/fil/bagong-app/', 'WebPage', 'FAQPage'],
   ['/pt/app-novo/', 'WebPage', 'FAQPage'],
+  ['/en/flirt-chat/', 'WebPage', 'FAQPage'],
+  ['/tr/flort-sohbeti/', 'WebPage', 'FAQPage'],
+  ['/es/chat-de-flirteo/', 'WebPage', 'FAQPage'],
+  ['/ar/dardasha-ghazal/', 'WebPage', 'FAQPage'],
+  ['/fil/flirty-chat/', 'WebPage', 'FAQPage'],
+  ['/pt/chat-de-flerte/', 'WebPage', 'FAQPage'],
+  ['/hi/flirt-chat/', 'WebPage', 'FAQPage'],
+  ['/id/chat-flirty/', 'WebPage', 'FAQPage'],
+  ['/fr/chat-flirt/', 'WebPage', 'FAQPage'],
+  ['/de/flirtchat/', 'WebPage', 'FAQPage'],
+  ['/en/intimate-chat/', 'WebPage', 'FAQPage'],
+  ['/tr/gizli-sohbet/', 'WebPage', 'FAQPage'],
+  ['/es/chat-intimo/', 'WebPage', 'FAQPage'],
+  ['/ar/dardasha-hamimiya/', 'WebPage', 'FAQPage'],
+  ['/fil/intimate-chat/', 'WebPage', 'FAQPage'],
+  ['/pt/chat-intimo/', 'WebPage', 'FAQPage'],
+  ['/ar/egypt/', 'WebPage', 'FAQPage'],
+  ['/ar/morocco/', 'WebPage', 'FAQPage'],
+  ['/pt/brasil/', 'WebPage', 'FAQPage'],
+  ['/hi/india/', 'WebPage', 'FAQPage'],
+  ['/tr/turkiye/istanbul/', 'WebPage', 'FAQPage'],
+  ['/tr/turkiye/eskisehir/', 'WebPage', 'FAQPage'],
+  ['/es/espana/madrid/', 'WebPage', 'FAQPage'],
+  ['/es/venezuela/caracas/', 'WebPage', 'FAQPage'],
+  ['/es/colombia/bogota/', 'WebPage', 'FAQPage'],
+  ['/en/philippines/manila/', 'WebPage', 'FAQPage'],
+  ['/fil/pilipinas/manila/', 'WebPage', 'FAQPage'],
+  ['/ar/saudi-arabia/riyadh/', 'WebPage', 'FAQPage'],
+  ['/ar/egypt/cairo/', 'WebPage', 'FAQPage'],
+  ['/ar/morocco/casablanca/', 'WebPage', 'FAQPage'],
+  ['/pt/brasil/sao-paulo/', 'WebPage', 'FAQPage'],
+  ['/hi/india/mumbai/', 'WebPage', 'FAQPage'],
+  ['/hi/india/chennai/', 'WebPage', 'FAQPage'],
+  ['/en/philippines/cagayan-de-oro/', 'WebPage', 'FAQPage'],
+  ['/ar/uae/fujairah/', 'WebPage', 'FAQPage'],
+  ['/en/sigo-chat/', 'WebPage', 'FAQPage'],
+  ['/tr/sigo-mu-sugo-mu/', 'WebPage', 'FAQPage'],
+  ['/es/alternativa-a-sugo/', 'WebPage', 'FAQPage'],
+  ['/ar/badil-sugo/', 'WebPage', 'FAQPage'],
+  ['/fil/sugo-alternatibo/', 'WebPage', 'FAQPage'],
+  ['/pt/sigo-ou-sugo/', 'WebPage', 'FAQPage'],
+  ['/hi/sigo-ya-sugo/', 'WebPage', 'FAQPage'],
+  ['/en/blog/what-is-sigo-chat-app/', 'BlogPosting', 'BreadcrumbList'],
+  ['/tr/rehberler/sigo-ve-sugo-farki/', 'BlogPosting', 'BreadcrumbList'],
+  ['/es/guias/que-es-sigo-chat/', 'BlogPosting', 'BreadcrumbList'],
+  ['/ar/mudawana/ma-huwa-sigo-chat/', 'BlogPosting', 'BreadcrumbList'],
+  ['/fil/mga-gabay/ano-ang-sigo-chat/', 'BlogPosting', 'BreadcrumbList'],
+  ['/pt/guias/diferenca-entre-sigo-e-sugo/', 'BlogPosting', 'BreadcrumbList'],
+  ['/hi/blog/sigo-chat-kya-hai/', 'BlogPosting', 'BreadcrumbList'],
+  ['/en/blog/sigo-chat-guide-private-messaging/', 'BlogPosting', 'BreadcrumbList'],
+  ['/en/blog/online-chat-guide-keep-conversation-going/', 'BlogPosting', 'BreadcrumbList'],
+  ['/tr/rehberler/sigo-chat-kullanimi-rehberi/', 'BlogPosting', 'BreadcrumbList'],
+  ['/fr/guides/', 'WebPage'],
+  ['/fr/guides/quest-ce-que-sigo-chat/', 'BlogPosting', 'BreadcrumbList'],
+  ['/de/ratgeber/was-ist-sigo-chat/', 'BlogPosting', 'BreadcrumbList'],
+  ['/ru/blog/chto-takoe-sigo-chat/', 'BlogPosting', 'BreadcrumbList'],
+  ['/id/panduan/apa-itu-sigo-chat/', 'BlogPosting', 'BreadcrumbList'],
+  ['/th/blog/sigo-chat-khuen-arai/', 'BlogPosting', 'BreadcrumbList'],
+  ['/ja/blog/sigo-chat-towa/', 'BlogPosting', 'BreadcrumbList'],
+  ['/ko/blog/sigo-chat-neun-mueot/', 'BlogPosting', 'BreadcrumbList'],
+  ['/zh/blog/sigo-chat-shi-shenme/', 'BlogPosting', 'BreadcrumbList'],
+  ['/ms/panduan/apa-itu-sigo-chat/', 'BlogPosting', 'BreadcrumbList'],
+  ['/fa/blog/sigo-chat-chist/', 'BlogPosting', 'BreadcrumbList'],
+  ['/de/deutschland/', 'WebPage', 'FAQPage'],
+  ['/de/online-chat/', 'WebPage', 'FAQPage'],
+  ['/de/private-nachrichten/', 'WebPage', 'FAQPage'],
+  ['/de/deutschland/berlin/', 'WebPage', 'FAQPage'],
+  ['/fr/france/', 'WebPage', 'FAQPage'],
+  ['/fr/chat-en-ligne/', 'WebPage', 'FAQPage'],
+  ['/fr/france/paris/', 'WebPage', 'FAQPage'],
+  ['/ru/rossiya/', 'WebPage', 'FAQPage'],
+  ['/ru/onlayn-chat/', 'WebPage', 'FAQPage'],
+  ['/ru/rossiya/moskva/', 'WebPage', 'FAQPage'],
+  ['/id/indonesia/', 'WebPage', 'FAQPage'],
+  ['/id/obrolan-online/', 'WebPage', 'FAQPage'],
+  ['/id/indonesia/jakarta/', 'WebPage', 'FAQPage'],
+  ['/th/thailand/', 'WebPage', 'FAQPage'],
+  ['/th/chat-online/', 'WebPage', 'FAQPage'],
+  ['/th/thailand/bangkok/', 'WebPage', 'FAQPage'],
+  ['/ja/japan/', 'WebPage', 'FAQPage'],
+  ['/ja/online-chat/', 'WebPage', 'FAQPage'],
+  ['/ja/japan/tokyo/', 'WebPage', 'FAQPage'],
+  ['/ko/south-korea/', 'WebPage', 'FAQPage'],
+  ['/ko/private-message/', 'WebPage', 'FAQPage'],
+  ['/ko/south-korea/seoul/', 'WebPage', 'FAQPage'],
+  ['/zh/zhongguo/', 'WebPage', 'FAQPage'],
+  ['/zh/zaixian-liaotian/', 'WebPage', 'FAQPage'],
+  ['/zh/zhongguo/beijing/', 'WebPage', 'FAQPage'],
+  ['/ms/malaysia/', 'WebPage', 'FAQPage'],
+  ['/ms/sembang-online/', 'WebPage', 'FAQPage'],
+  ['/ms/malaysia/kuala-lumpur/', 'WebPage', 'FAQPage'],
+  ['/fa/iran/', 'WebPage', 'FAQPage'],
+  ['/fa/chat-online/', 'WebPage', 'FAQPage'],
+  ['/fa/iran/tehran/', 'WebPage', 'FAQPage'],
+  ['/en/united-states/', 'WebPage', 'FAQPage'],
+  ['/en/united-states/new-york/', 'WebPage', 'FAQPage'],
+  ['/en/blog/united-states-country-guide/', 'BlogPosting', 'BreadcrumbList'],
+  ['/es/mexico/', 'WebPage', 'FAQPage'],
+  ['/es/mexico/ciudad-de-mexico/', 'WebPage', 'FAQPage'],
+  ['/fr/belgique/', 'WebPage', 'FAQPage'],
+  ['/de/oesterreich/', 'WebPage', 'FAQPage'],
+  ['/ru/kazakhstan/', 'WebPage', 'FAQPage'],
+  ['/ar/jordan/', 'WebPage', 'FAQPage'],
+  ['/pt/portugal/', 'WebPage', 'FAQPage'],
+  ['/zh/taiwan/', 'WebPage', 'FAQPage'],
+  ['/ms/brunei/', 'WebPage', 'FAQPage'],
+  ['/fa/afghanistan/', 'WebPage', 'FAQPage'],
+  ['/en/agency-program/', 'WebPage', 'FAQPage'],
+  ['/en/earn-money/', 'WebPage', 'FAQPage'],
+  ['/tr/para-kazan/', 'WebPage', 'FAQPage'],
+  ['/es/ganar-dinero/', 'WebPage', 'FAQPage'],
+  ['/ar/kasb-almal/', 'WebPage', 'FAQPage'],
+  ['/fil/kumita-ng-pera/', 'WebPage', 'FAQPage'],
+  ['/pt/ganhar-dinheiro/', 'WebPage', 'FAQPage'],
+  ['/fr/programme-agences/', 'WebPage', 'FAQPage'],
+  ['/fr/gagner-de-largent/', 'WebPage', 'FAQPage'],
+  ['/de/agenturprogramm/', 'WebPage', 'FAQPage'],
+  ['/de/geld-verdienen/', 'WebPage', 'FAQPage'],
+  ['/ru/agentskaya-programma/', 'WebPage', 'FAQPage'],
+  ['/ru/zarabotok/', 'WebPage', 'FAQPage'],
+  ['/hi/agency-program/', 'WebPage', 'FAQPage'],
+  ['/hi/paisa-kamaye/', 'WebPage', 'FAQPage'],
+  ['/id/program-agensi/', 'WebPage', 'FAQPage'],
+  ['/id/cari-uang/', 'WebPage', 'FAQPage'],
+  ['/th/program-agnet/', 'WebPage', 'FAQPage'],
+  ['/th/hai-ngoen/', 'WebPage', 'FAQPage'],
+  ['/ja/agency-program/', 'WebPage', 'FAQPage'],
+  ['/ja/kasegu/', 'WebPage', 'FAQPage'],
+  ['/ko/agency-peurogeuraem/', 'WebPage', 'FAQPage'],
+  ['/ko/don-beolgi/', 'WebPage', 'FAQPage'],
+  ['/zh/dailishang-jihua/', 'WebPage', 'FAQPage'],
+  ['/zh/zhuanqian/', 'WebPage', 'FAQPage'],
+  ['/ms/program-agensi/', 'WebPage', 'FAQPage'],
+  ['/ms/jana-wang/', 'WebPage', 'FAQPage'],
+  ['/fa/barnameh-agence/', 'WebPage', 'FAQPage'],
+  ['/fa/kasb-daramad/', 'WebPage', 'FAQPage'],
+  ['/en/invite-friends-earn/', 'WebPage', 'FAQPage'],
+  ['/tr/arkadasini-davet-et-para-kazan/', 'WebPage', 'FAQPage'],
+  ['/en/blog/video-call-guide-chat-to-safe-call/', 'BlogPosting', 'BreadcrumbList'],
+  ['/en/blog/agency-earn-guide-invite-friends-and-grow-with-sigo/', 'BlogPosting', 'BreadcrumbList'],
+  ['/tr/rehberler/ajans-ve-para-kazanma-rehberi-arkadasini-davet-et/', 'BlogPosting', 'BreadcrumbList'],
+  ['/zh/blog/dailishang-zhuanqian-zhinan-yaoqing-haoyou-sigo/', 'BlogPosting', 'BreadcrumbList'],
+  ['/fr/chat-nocturne/', 'WebPage', 'FAQPage'],
+  ['/de/nachtchat/', 'WebPage', 'FAQPage'],
+  ['/ja/yakan-chatto/', 'WebPage', 'FAQPage'],
+  ['/fr/sigo-chat/', 'WebPage', 'FAQPage'],
+  ['/de/sigo-oder-sugo/', 'WebPage', 'FAQPage'],
+  ['/ja/sugo-no-daitai/', 'WebPage', 'FAQPage'],
+  ['/tr/bigo-live-alternatifi/', 'WebPage', 'FAQPage'],
+  ['/es/omegle-alternativa/', 'WebPage', 'FAQPage'],
+  ['/ja/bigo-live-no-daitai/', 'WebPage', 'FAQPage'],
+  ['/en/bigo-live-alternative/', 'WebPage', 'FAQPage'],
+  ['/tr/rehberler/sigo-coin-cuzdan-banka-odeme-sistemi/', 'BlogPosting', 'BreadcrumbList'],
+  ['/fr/guides/pieces-sigo-portefeuille-paiements-comment-ca-marche/', 'BlogPosting', 'BreadcrumbList'],
+  ['/ja/blog/sigo-coin-wallet-to-shiharai-no-shikumi/', 'BlogPosting', 'BreadcrumbList'],
+  ['/fr/guides/difference-entre-sigo-et-sugo/', 'BlogPosting', 'BreadcrumbList'],
+  ['/ja/blog/sugo-no-daitai-shisei-chatto/', 'BlogPosting', 'BreadcrumbList'],
+  ['/en/blog/sigo-vs-sugo-bigo-azar-ometv-comparison/', 'BlogPosting', 'BreadcrumbList'],
+  ['/tr/rehberler/sigo-sugo-bigo-azar-ometv-karsilastirma/', 'BlogPosting', 'BreadcrumbList'],
+  ['/ja/blog/sigo-sugo-bigo-azar-ometv-hikaku/', 'BlogPosting', 'BreadcrumbList'],
+  ['/en/best-video-chat-apps/', 'WebPage', 'FAQPage'],
+  ['/tr/en-iyi-goruntulu-sohbet-uygulamalari/', 'WebPage', 'FAQPage'],
+  ['/es/mejores-apps-de-videochat/', 'WebPage', 'FAQPage'],
+  ['/en/international-video-chat/', 'WebPage', 'FAQPage'],
+  ['/tr/uluslararasi-goruntulu-sohbet/', 'WebPage', 'FAQPage'],
+  ['/ar/dardasha-fidyv-duwaliya/', 'WebPage', 'FAQPage'],
+  ['/en/talk-to-strangers-online/', 'WebPage', 'FAQPage'],
+  ['/tr/yabancilarla-sohbet/', 'WebPage', 'FAQPage'],
+  ['/fil/makipag-usap-sa-mga-estranghero/', 'WebPage', 'FAQPage'],
+  ['/en/free-video-chat/', 'WebPage', 'FAQPage'],
+  ['/tr/ucretsiz-goruntulu-sohbet/', 'WebPage', 'FAQPage'],
+  ['/ja/muryo-bideo-chatto/', 'WebPage', 'FAQPage'],
+  ['/en/1v1-video-call/', 'WebPage', 'FAQPage'],
+  ['/tr/birebir-goruntulu-gorusme/', 'WebPage', 'FAQPage'],
+  ['/es/videollamada-1v1/', 'WebPage', 'FAQPage'],
+  ['/ar/mukalama-fidyu-fardiya/', 'WebPage', 'FAQPage'],
+  ['/fil/1v1-video-call/', 'WebPage', 'FAQPage'],
+  ['/pt/chamada-de-video-1v1/', 'WebPage', 'FAQPage'],
+  ['/fr/appel-video-1v1/', 'WebPage', 'FAQPage'],
+  ['/de/1v1-videoanruf/', 'WebPage', 'FAQPage'],
+  ['/ru/videozvonok-1-na-1/', 'WebPage', 'FAQPage'],
+  ['/hi/1v1-video-call/', 'WebPage', 'FAQPage'],
+  ['/id/panggilan-video-1v1/', 'WebPage', 'FAQPage'],
+  ['/th/video-call-1v1/', 'WebPage', 'FAQPage'],
+  ['/ja/1v1-bideo-tsuwa/', 'WebPage', 'FAQPage'],
+  ['/ko/1dae1-video-call/', 'WebPage', 'FAQPage'],
+  ['/zh/1v1-shipin-tonghua/', 'WebPage', 'FAQPage'],
+  ['/ms/panggilan-video-1v1/', 'WebPage', 'FAQPage'],
+  ['/fa/tamas-video-1v1/', 'WebPage', 'FAQPage'],
+  ['/en/voice-chat/', 'WebPage', 'FAQPage'],
+  ['/tr/sesli-sohbet/', 'WebPage', 'FAQPage'],
+  ['/en/chat-now/', 'WebPage', 'FAQPage'],
+  ['/ja/ima-chatto/', 'WebPage', 'FAQPage'],
+  ['/en/language-exchange-chat/', 'WebPage', 'FAQPage'],
+  ['/de/sprachaustausch/', 'WebPage', 'FAQPage'],
+  ['/en/make-friends-online/', 'WebPage', 'FAQPage'],
+  ['/zh/zaixian-jiao-pengyou/', 'WebPage', 'FAQPage'],
+  ['/hi/nayi-app/', 'WebPage', 'FAQPage'],
+  ['/hi/online-chat/', 'WebPage', 'FAQPage'],
+  ['/ja/furitto-chatto/', 'WebPage', 'FAQPage'],
+  ['/zh/qinmi-liaotian/', 'WebPage', 'FAQPage'],
+  ['/fa/chat-samimi/', 'WebPage', 'FAQPage'],
+  ['/ms/sembang-flirt/', 'WebPage', 'FAQPage'],
+  ['/en/sigo-vs-azar/', 'WebPage', 'FAQPage'],
+  ['/tr/azar-mi-sigo-mu/', 'WebPage', 'FAQPage'],
+  ['/ar/sigo-aw-azar/', 'WebPage', 'FAQPage'],
+  ['/en/sigo-vs-ometv/', 'WebPage', 'FAQPage'],
+  ['/tr/ometv-mi-sigo-mu/', 'WebPage', 'FAQPage'],
+  ['/ko/sigo-vs-ometv/', 'WebPage', 'FAQPage'],
+  ['/en/monkey-alternative/', 'WebPage', 'FAQPage'],
+  ['/tr/monkey-alternatifi/', 'WebPage', 'FAQPage'],
+  ['/en/chatspin-alternative/', 'WebPage', 'FAQPage'],
+  ['/tr/chatspin-alternatifi/', 'WebPage', 'FAQPage'],
+  ['/en/camsurf-alternative/', 'WebPage', 'FAQPage'],
+  ['/tr/camsurf-alternatifi/', 'WebPage', 'FAQPage'],
+  ['/en/shagle-alternative/', 'WebPage', 'FAQPage'],
+  ['/tr/shagle-alternatifi/', 'WebPage', 'FAQPage'],
+  ['/en/flingster-alternative/', 'WebPage', 'FAQPage'],
+  ['/tr/flingster-alternatifi/', 'WebPage', 'FAQPage'],
+  ['/en/coomeet-alternative/', 'WebPage', 'FAQPage'],
+  ['/tr/coomeet-alternatifi/', 'WebPage', 'FAQPage'],
+  ['/en/emerald-chat-alternative/', 'WebPage', 'FAQPage'],
+  ['/tr/emerald-chat-alternatifi/', 'WebPage', 'FAQPage'],
+  ['/en/holla-alternative/', 'WebPage', 'FAQPage'],
+  ['/tr/holla-alternatifi/', 'WebPage', 'FAQPage'],
+  ['/tr/azar-alternatifi/', 'WebPage', 'FAQPage'],
+  ['/tr/ometv-alternatifi/', 'WebPage', 'FAQPage'],
+  ['/tr/sugo-alternatifi/', 'WebPage', 'FAQPage'],
+  ['/tr/litmatch-alternatifi/', 'WebPage', 'FAQPage'],
+  ['/en/world-clock/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/tr/dunya-saati/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/tr/dunya-saati/united-states/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/ar/waqt-al-alam/saudi-arabia/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/ja/sekai-tokei/japan/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/fr/horloge-mondiale/canada/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/ms/waktu-dunia/malaysia/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/en/sigo-coins/', 'WebPage', 'FAQPage'],
+  ['/tr/sigo-coin/', 'WebPage', 'FAQPage'],
+  ['/en/sigo-coin-gifts/', 'WebPage', 'FAQPage'],
+  ['/en/sigo-coin-wallet/', 'WebPage', 'FAQPage'],
+  ['/en/adult-video-chat/', 'WebPage', 'FAQPage'],
+  ['/en/webcam-chat/', 'WebPage', 'FAQPage'],
+  ['/en/safe-video-chat/', 'WebPage', 'FAQPage'],
+  ['/tr/guvenli-goruntulu-sohbet/', 'WebPage', 'FAQPage'],
+  ['/en/philippines/manila/ermita/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/en/philippines/manila/ermita/padre-faura/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/tr/turkiye/istanbul/kadikoy/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/tr/turkiye/trabzon/ortahisar/degirmendere/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/en/world-comes-to-sigo/', 'WebPage', 'FAQPage'],
+  ['/tr/tum-dunya-sigoya-geliyor/', 'WebPage', 'FAQPage'],
+  ['/tr/sigo-arkadas-ve-sohbet/', 'WebPage', 'FAQPage'],
+  ['/es/el-mundo-llega-a-sigo/', 'WebPage', 'FAQPage'],
+  ['/tr/turkiye/sigo-insanlari/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/tr/turkiye/sigo-arkadaslik/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/tr/turkiye/sigo-ceviri-sohbet/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/tr/turkiye/sigo-coin-bilgileri/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/en/united-states/sigo-people-chat/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/ja/japan/sigo-coin-annai/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/en/how-to-use-sigo/', 'WebPage', 'FAQPage', 'HowTo'],
+  ['/en/how-to-start-a-call-on-sigo/', 'WebPage', 'FAQPage', 'HowTo'],
+  ['/en/how-to-buy-sigo-coins/', 'WebPage', 'FAQPage', 'HowTo'],
+  ['/tr/sigo-nasil-kullanilir/', 'WebPage', 'FAQPage', 'HowTo'],
+  ['/tr/sigoda-sohbet-cevirisi-nasil-kullanilir/', 'WebPage', 'FAQPage', 'HowTo'],
+  ['/en/safety-center/', 'WebPage', 'FAQPage'],
+  ['/en/sigo-wiki/', 'WebPage', 'FAQPage'],
+  ['/tr/guvenlik-merkezi/', 'WebPage', 'FAQPage'],
+  ['/es/centro-de-seguridad/', 'WebPage', 'FAQPage'],
+  ['/ar/markaz-al-aman/', 'WebPage', 'FAQPage'],
+  ['/ja/sigo-wiki/', 'WebPage', 'FAQPage'],
+  ['/ms/cara-menggunakan-sigo/', 'WebPage', 'FAQPage', 'HowTo'],
+  ['/fa/markaz-amaniat/', 'WebPage', 'FAQPage'],
 ];
 for (const [path, ...types] of contentPages) {
   const { status, text } = await get(path);
@@ -114,6 +408,42 @@ for (const [path, ...types] of contentPages) {
   const found = schema['@graph'].map((node) => node['@type']);
   for (const type of types) ok(found.includes(type), `${path} ${type} schema`);
   ok(!/undefined|\[object Object\]|NaN/.test(text), `${path} renders no undefined`);
+  ok(text.includes('class="section section--tight app-showcase"'), `${path} shows app showcase`);
+  ok(text.includes('https://apps.apple.com/app/sigo-video-call/id6845802520'), `${path} App Store button`);
+  ok(text.includes('https://play.google.com/store/apps/details?id=com.sigo.litxtech'), `${path} Google Play button`);
+  ok(text.includes('class="store-status"'), `${path} store status`);
+  ok(text.includes('property="og:image:alt"'), `${path} og:image:alt`);
+}
+
+// Footer world-clock link must be present on every page.
+{
+  const samples = [
+    ['/en/', '/en/world-clock/'],
+    ['/tr/', '/tr/dunya-saati/'],
+    ['/es/', '/es/reloj-mundial/'],
+    ['/ar/', '/ar/waqt-al-alam/'],
+    ['/fil/', '/fil/oras-sa-buong-mundo/'],
+    ['/pt/', '/pt/relogio-mundial/'],
+    ['/fr/', '/fr/horloge-mondiale/'],
+    ['/de/', '/de/weltzeituhr/'],
+    ['/ru/', '/ru/mirovye-chasy/'],
+    ['/hi/', '/hi/duniya-ka-samay/'],
+    ['/id/', '/id/jam-dunia/'],
+    ['/th/', '/th/nalika-lok/'],
+    ['/ja/', '/ja/sekai-tokei/'],
+    ['/ko/', '/ko/segye-sigye/'],
+    ['/zh/', '/zh/shijie-shizhong/'],
+    ['/ms/', '/ms/waktu-dunia/'],
+    ['/fa/', '/fa/saaat-jahani/'],
+    ['/tr/birebir-goruntulu-gorusme/', '/tr/dunya-saati/'],
+    ['/en/1v1-video-call/', '/en/world-clock/'],
+  ];
+  for (const [path, hub] of samples) {
+    const { status, text } = await get(path);
+    ok(status === 200, `${path} footer sample 200 (${status})`);
+    const footer = text.slice(text.indexOf('<footer class="site-footer"'));
+    ok(footer.includes(`href="${hub}"`), `${path} footer links ${hub}`);
+  }
 }
 
 // CSP hash must match the exact inline JSON-LD body.
@@ -123,25 +453,66 @@ for (const [path, ...types] of contentPages) {
   const hash = sha256Base64(match[1]);
   const csp = headers.get('content-security-policy') || '';
   ok(csp.includes(`'sha256-${hash}'`), `CSP hash matches JSON-LD (${hash})`);
-  ok(!csp.includes("'unsafe-inline'"), 'CSP has no unsafe-inline without GTM');
+  const styleMatch = text.match(/<style>([\s\S]*?)<\/style>/);
+  ok(Boolean(styleMatch), 'home has inline critical styles');
+  const styleHash = styleMatch ? sha256Base64(styleMatch[1]) : '';
+  ok(csp.includes(`'sha256-${styleHash}'`), `CSP hash matches inline CSS (${styleHash})`);
+  ok(!text.includes('rel="stylesheet" href="/seo.css"'), 'home has no render-blocking seo.css');
+  ok(text.includes('srcset="/assets/phone-discover-300.webp 300w'), 'home serves responsive hero images');
+  ok(!text.includes("'unsafe-inline'"), 'CSP has no unsafe-inline without GTM');
+}
+
+// ---------------------------------------------------------------- world clock
+for (const [path, tz] of [
+  ['/en/world-clock/', null],
+  ['/tr/dunya-saati/', null],
+  ['/tr/dunya-saati/united-states/', 'America/New_York'],
+  ['/ar/waqt-al-alam/saudi-arabia/', 'Asia/Riyadh'],
+  ['/ja/sekai-tokei/japan/', 'Asia/Tokyo'],
+  ['/ms/waktu-dunia/malaysia/', 'Asia/Kuala_Lumpur'],
+]) {
+  const { status, text, headers } = await get(path);
+  ok(status === 200, `${path} world clock 200 (${status})`);
+  ok((text.match(/<h1[\s>]/g) || []).length === 1, `${path} single h1`);
+  ok(/<script src="\/world-clock\.js\?v=[^"]+" defer><\/script>/.test(text), `${path} loads world-clock.js`);
+  ok(text.includes('data-clock-zone='), `${path} live clock zone attribute`);
+  ok(text.includes('data-clock-date-zone='), `${path} live date attribute`);
+  ok(text.includes('data-clock-offset='), `${path} live offset attribute`);
+  if (tz) ok(text.includes(`data-clock-zone="${tz}"`), `${path} live zone ${tz}`);
+  if (path === '/tr/dunya-saati/') {
+    ok(text.includes('data-local-clock'), 'world hub local clock');
+    ok(text.includes('data-local-date'), 'world hub local date');
+    ok(text.includes('data-local-zone'), 'world hub local zone');
+  }
+  ok(text.includes('data-app-card'), `${path} app download card`);
+  ok(text.includes('data-app-card-close'), `${path} app card close`);
+  ok(text.includes('https://apps.apple.com/app/sigo-video-call/id6845802520'), `${path} Apple button`);
+  ok(text.includes('https://play.google.com/store/apps/details?id=com.sigo.litxtech'), `${path} Google Play button`);
+  ok((text.match(/rel="alternate" hreflang=/g) || []).length === 18, `${path} 17 hreflangs + x-default`);
+  ok((headers.get('content-type') || '').includes('text/html'), `${path} html content type`);
 }
 
 // ---------------------------------------------------------------- sitemaps
 const sitemapLocs = [];
+let sitemapImageLocs = 0;
 {
   const index = await get('/sitemap.xml');
   ok(index.status === 200, 'sitemap index 200');
   ok(index.text.includes('<sitemapindex'), 'sitemap index root');
   ok((index.headers.get('content-type') || '').includes('xml'), 'sitemap content type');
-  for (const name of ['languages.xml', 'pages.xml', 'countries.xml', 'landing-pages.xml', 'blog.xml']) {
+  for (const name of ['languages.xml', 'pages.xml', 'countries.xml', 'cities.xml', 'districts.xml', 'neighborhoods.xml', 'local-intents.xml', 'country-topics.xml', 'landing-pages.xml', 'world-time.xml', 'blog.xml']) {
     const child = await get(`/sitemaps/${name}`);
     ok(child.status === 200, `${name} 200`);
     ok(child.text.includes('<urlset'), `${name} urlset`);
     ok(child.text.includes('xmlns:xhtml='), `${name} xhtml namespace`);
+    ok(child.text.includes('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"'), `${name} image namespace`);
+    sitemapImageLocs += [...child.text.matchAll(/<image:loc>/g)].length;
+    ok([...child.text.matchAll(/<image:caption>/g)].length === [...child.text.matchAll(/<image:loc>/g)].length, `${name} image captions`);
     ok(!/&(?!amp;|lt;|gt;|quot;|apos;)/.test(child.text), `${name} XML escaping`);
     for (const match of child.text.matchAll(/<loc>([^<]+)<\/loc>/g)) sitemapLocs.push(match[1]);
   }
-  ok(sitemapLocs.length === 144, `sitemap lists 144 URLs (${sitemapLocs.length})`);
+  ok(sitemapLocs.length === 16766, `sitemap lists 16766 URLs (${sitemapLocs.length})`);
+  ok(sitemapImageLocs === 3766, `sitemap lists 3766 selective image entries (${sitemapImageLocs})`);
   ok(new Set(sitemapLocs).size === sitemapLocs.length, 'sitemap URLs are unique');
   ok(
     !sitemapLocs.some((loc) => {
@@ -158,16 +529,32 @@ const sitemapLocs = [];
 
 // Every URL advertised in the sitemaps must be a live 200 with a self-canonical.
 {
+  const fetchLive = async (loc) => {
+    let response = null;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      response = await fetch(loc, { redirect: 'manual' });
+      if (response.status === 200) return response;
+      await response.text();
+      await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
+    }
+    return response;
+  };
+  const concurrency = Number(process.env.SMOKE_CONCURRENCY || 12);
   const queue = [...sitemapLocs];
+  let crawled = 0;
   while (queue.length) {
-    const batch = queue.splice(0, 6);
-    const results = await Promise.all(batch.map((loc) => fetch(loc, { redirect: 'manual' })));
+    const batch = queue.splice(0, concurrency);
+    const results = await Promise.all(batch.map((loc) => fetchLive(loc)));
     for (let i = 0; i < batch.length; i += 1) {
       const response = results[i];
       const html = await response.text();
       ok(response.status === 200, `sitemap URL live: ${batch[i]} (${response.status})`);
       ok(html.includes(`<link rel="canonical" href="${batch[i]}">`), `self canonical: ${batch[i]}`);
       ok(!/name="robots" content="[^"]*noindex/.test(html), `indexable: ${batch[i]}`);
+    }
+    crawled += batch.length;
+    if (process.env.SMOKE_PROGRESS && crawled % 2000 < concurrency) {
+      console.log(`sitemap crawl progress: ${crawled}/${sitemapLocs.length}`);
     }
   }
 }
@@ -209,6 +596,9 @@ const sitemapLocs = [];
       `${path} canonical`,
     );
     ok(!/name="robots" content="[^"]*noindex/.test(page.text), `${path} indexable`);
+    ok(page.text.includes('https://apps.apple.com/app/sigo-video-call/id6845802520'), `${path} App Store button`);
+    ok(page.text.includes('https://play.google.com/store/apps/details?id=com.sigo.litxtech'), `${path} Google Play button`);
+    ok(page.text.includes('static-store-status'), `${path} store status`);
   }
 }
 
@@ -225,9 +615,90 @@ const sitemapLocs = [];
 }
 
 // ---------------------------------------------------------------- assets
-for (const path of ['/styles.css', '/seo.css', '/seo.js', '/favicon.svg']) {
+for (const path of [
+  '/styles.css', '/styles.min.css', '/seo.css', '/seo.min.css', '/seo.js', '/world-clock.js', '/favicon.svg',
+  '/assets/logo-mark.svg', '/assets/og-sigo.jpg', '/assets/apple-touch-icon.png',
+  '/assets/sigo-app-discover.webp', '/assets/sigo-app-messages.webp',
+  '/assets/phone-chat.webp', '/assets/phone-discover.webp',
+  '/assets/phone-chat-300.webp', '/assets/phone-chat-400.webp', '/assets/phone-chat-640.webp',
+  '/assets/phone-discover-300.webp', '/assets/phone-discover-400.webp', '/assets/phone-discover-640.webp',
+]) {
   const asset = await get(path);
   ok(asset.status === 200, `${path} 200`);
+}
+{
+  const responsive = await get('/assets/phone-discover-400.webp');
+  ok((responsive.headers.get('cache-control') || '').includes('max-age=31536000'), 'hero variant cached for one year');
+  const seoScript = await get(`/seo.js?v=${ASSET_VERSION}`);
+  ok(seoScript.status === 200, 'versioned seo.js 200');
+  ok((seoScript.headers.get('cache-control') || '').includes('max-age=31536000'), 'versioned seo.js cached for one year');
+}
+
+// ---------------------------------------------------------------- discovery files
+{
+  const llms = await get('/llms.txt');
+  ok(llms.status === 200, '/llms.txt 200');
+  ok(llms.text.includes('Sigo'), '/llms.txt mentions Sigo');
+  ok(llms.text.includes('https://sigochat.com/sitemap.xml'), '/llms.txt links sitemap');
+  const manifest = await get('/site.webmanifest');
+  ok(manifest.status === 200, '/site.webmanifest 200');
+  const parsed = JSON.parse(manifest.text);
+  ok(parsed.name && parsed.short_name === 'Sigo', 'manifest names Sigo');
+  ok(Array.isArray(parsed.icons) && parsed.icons.length >= 1, 'manifest icons present');
+  const home = await get('/en/');
+  ok(home.text.includes('rel="manifest" href="/site.webmanifest"'), 'home links manifest');
+  const post = await get('/en/blog/online-chat-guide-keep-conversation-going/');
+  ok(post.status === 200, 'sample post 200');
+  ok(post.text.includes('class="article-figure"'), 'post has in-article figure');
+  const world = await get('/en/blog/sigo-around-the-world-country-guide/');
+  ok(world.status === 200, 'world guide post 200');
+  ok(world.text.includes('country-links'), 'world guide links country pages');
+  ok(world.text.includes('united-states/'), 'world guide links United States page');
+  const clockJs = await get('/world-clock.js');
+  ok(clockJs.status === 200, '/world-clock.js 200');
+  ok(clockJs.text.includes('data-clock-zone'), 'world-clock.js updates clock zones');
+  const seoJs = await get('/seo.js');
+  ok(seoJs.status === 200, '/seo.js 200');
+  ok(seoJs.text.includes('sigo-app-card-dismissed'), 'seo.js persists app-card dismissal');
+  const llmsWorld = await get('/llms.txt');
+  ok(llmsWorld.text.includes('https://sigochat.com/en/world-clock/'), 'llms.txt lists world clock hub');
+  ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/world-time.xml'), 'llms.txt lists world-time sitemap');
+  ok(llmsWorld.text.includes('https://sigochat.com/en/1v1-video-call/'), 'llms.txt lists 1v1 video call page');
+  ok(llmsWorld.text.includes('https://sigochat.com/en/voice-chat/'), 'llms.txt lists voice chat page');
+  ok(llmsWorld.text.includes('https://sigochat.com/en/sigo-coins/'), 'llms.txt lists coins page');
+  ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/districts.xml'), 'llms.txt lists districts sitemap');
+  ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/neighborhoods.xml'), 'llms.txt lists neighborhoods sitemap');
+  ok(llmsWorld.text.includes('16,766'), 'llms.txt reports 16,766 pages');
+  ok(llmsWorld.text.includes('1,449'), 'llms.txt reports 1,449 landing pages');
+  ok(llmsWorld.text.includes('https://sigochat.com/en/how-to-use-sigo/'), 'llms.txt lists how-to-use-Sigo guide');
+  ok(llmsWorld.text.includes('https://sigochat.com/en/safety-center/'), 'llms.txt lists safety center');
+  ok(llmsWorld.text.includes('https://sigochat.com/en/sigo-wiki/'), 'llms.txt lists Sigo wiki');
+  ok(llmsWorld.text.includes('https://sigochat.com/tr/sigo-nasil-kullanilir/'), 'llms.txt lists Turkish how-to guide');
+  ok(llmsWorld.text.includes('https://sigochat.com/tr/guvenlik-merkezi/'), 'llms.txt lists Turkish safety center');
+  ok(llmsWorld.text.includes('https://sigochat.com/en/translated-video-chat/'), 'llms.txt lists translated video chat');
+  ok(llmsWorld.text.includes('https://sigochat.com/en/love-of-your-life-online/'), 'llms.txt lists love of your life page');
+  ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/local-intents.xml'), 'llms.txt lists local intents sitemap');
+  ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/country-topics.xml'), 'llms.txt lists country topics sitemap');
+  ok(llmsWorld.text.includes('https://sigochat.com/en/world-comes-to-sigo/'), 'llms.txt lists world comes to Sigo page');
+  ok(llmsWorld.text.includes('https://sigochat.com/tr/turkiye/sigo-coin-bilgileri/'), 'llms.txt lists Turkish coin topic example');
+  ok(llmsWorld.text.includes('https://sigochat.com/en/is-sigo-safe/'), 'llms.txt lists thematic safety page');
+  const feed = await get('/feed.xml');
+  ok(feed.status === 200, '/feed.xml 200');
+  ok((feed.headers.get('content-type') || '').includes('application/rss+xml'), '/feed.xml rss content type');
+  ok(feed.text.includes('<rss version="2.0"'), '/feed.xml rss root');
+  ok((feed.text.match(/<item>/g) || []).length >= 10, '/feed.xml has feed items');
+  ok(feed.text.includes('https://sigochat.com/en/blog/'), '/feed.xml links English guides');
+  const jaUs = await get('/ja/amerika/');
+  ok(jaUs.status === 200, '/ja/amerika/ live');
+  ok((jaUs.text.match(/rel="alternate" hreflang=/g) || []).length >= 3, '/ja/amerika/ alternates');
+  const safetyFr = await get('/fr/guides/securite-et-consentement-en-chat/');
+  ok(safetyFr.status === 200, 'French safety guide live');
+  ok(safetyFr.text.includes('application/rss+xml'), 'pages link RSS feed');
+  const guideFr = await get('/fr/guides/premier-message-qui-recoit-une-reponse/');
+  ok(guideFr.status === 200, 'French first-message guide live');
+  ok((guideFr.text.match(/rel="alternate" hreflang=/g) || []).length >= 17, 'new guide has 17 language alternates');
+  const guideJa = await get('/ja/blog/henji-ga-kuru-shoki-message/');
+  ok(guideJa.status === 200, 'Japanese first-message guide live');
 }
 
 console.log(`HTTP smoke checks passed: ${checks} against ${base}`);

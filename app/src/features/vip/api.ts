@@ -29,6 +29,8 @@ const VIP_ERROR_KEYS: Record<string, TranslationKey> = {
   vip_required: 'vip.error.required',
   vip_not_active: 'vip.error.required',
   invalid_theme: 'vip.error.invalidTheme',
+  invalid_cover: 'vip.error.coverSave',
+  invalid_cover_key: 'vip.error.coverSave',
   not_authenticated: 'errors.sessionRequired',
   subscription_owned_by_other: 'vip.error.ownedByOther',
 };
@@ -79,6 +81,7 @@ function mapSubscription(raw: Record<string, unknown>): VipSubscription {
     status: (raw.status as VipStatus) ?? 'none',
     startedAt: String(raw.started_at ?? ''),
     expiresAt: String(raw.expires_at ?? ''),
+    graceUntil: (raw.grace_until as string | null) ?? null,
     autoRenew: Boolean(raw.auto_renew),
     cancelledAt: (raw.cancelled_at as string | null) ?? null,
     priceMinor: raw.price_minor === null || raw.price_minor === undefined ? null : asNumber(raw.price_minor),
@@ -105,6 +108,8 @@ export async function fetchVipStatus(): Promise<VipStatusSnapshot> {
     status: (raw.status as VipStatus) ?? 'none',
     serverNow: String(raw.server_now ?? new Date().toISOString()),
     profileTheme: (raw.profile_theme as VipTheme | null) ?? null,
+    coverUrl: (raw.cover_url as string | null) ?? null,
+    graceUntil: (raw.grace_until as string | null) ?? null,
     subscription: raw.subscription ? mapSubscription(raw.subscription as Record<string, unknown>) : null,
     entitlements: Array.isArray(raw.entitlements) ? raw.entitlements.map(String) : [],
     products: Array.isArray(raw.products)
@@ -125,11 +130,13 @@ export async function fetchVipFlags(userIds: string[]): Promise<Map<string, VipF
     is_vip: boolean;
     show_badge: boolean;
     profile_theme: VipTheme | null;
+    cover_url: string | null;
   }[]) {
     result.set(row.user_id, {
       isVip: Boolean(row.is_vip),
       showBadge: Boolean(row.show_badge),
       profileTheme: row.profile_theme ?? null,
+      coverUrl: row.cover_url ?? null,
     });
   }
   return result;
@@ -140,6 +147,30 @@ export async function updateProfileTheme(theme: VipTheme | null): Promise<VipThe
   if (error) throw mapVipError(error, 'vip.error.themeSave');
   const raw = (data ?? {}) as { profile_theme?: VipTheme | null };
   return raw.profile_theme ?? null;
+}
+
+export interface SetVipCoverResult {
+  coverUrl: string;
+  coverKey: string;
+  previousCoverKey: string | null;
+}
+
+export async function setMyVipCover(url: string, key: string): Promise<SetVipCoverResult> {
+  const { data, error } = await supabase.rpc('set_my_vip_cover', { p_url: url, p_key: key });
+  if (error) throw mapVipError(error, 'vip.error.coverSave');
+  const raw = (data ?? {}) as Record<string, unknown>;
+  return {
+    coverUrl: String(raw.cover_url ?? url),
+    coverKey: String(raw.cover_key ?? key),
+    previousCoverKey: (raw.previous_cover_key as string | null) ?? null,
+  };
+}
+
+export async function clearMyVipCover(): Promise<string | null> {
+  const { data, error } = await supabase.rpc('clear_my_vip_cover');
+  if (error) throw mapVipError(error, 'vip.error.coverSave');
+  const raw = (data ?? {}) as Record<string, unknown>;
+  return (raw.cover_key as string | null) ?? null;
 }
 
 export interface VerifyApplePurchaseInput {
@@ -232,6 +263,7 @@ function mapAdminSubRow(raw: Record<string, unknown>): AdminVipSubscriptionRow {
     billingPeriod: (raw.billing_period === 'year' ? 'year' : 'month') as VipBillingPeriod,
     startedAt: String(raw.started_at ?? ''),
     expiresAt: String(raw.expires_at ?? ''),
+    graceUntil: (raw.grace_until as string | null) ?? null,
     autoRenew: Boolean(raw.auto_renew),
     cancelledAt: (raw.cancelled_at as string | null) ?? null,
     priceMinor: raw.price_minor === null || raw.price_minor === undefined ? null : asNumber(raw.price_minor),

@@ -34,6 +34,7 @@ const migrations = [
   '20270121100000_agency_governance.sql',
   '20270122100000_agency_earnings_summary.sql',
   '20270123100000_agency_invite_candidates.sql',
+  '20270218160000_agency_integrity_fixes.sql',
 ];
 
 let checks = 0;

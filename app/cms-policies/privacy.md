@@ -1,9 +1,12 @@
 ## 1. Scope and data controller
 
-This Privacy Policy explains how LitxTech LLC ("LitxTech", "we", "us", or "our") collects, uses, shares, and protects personal
+This Privacy Policy explains how LITXTECH LTD ("LitxTech", "we", "us", or "our") collects, uses, shares, and protects personal
 information when you use the Sigo mobile application on Android and iOS, and when you interact with Sigo-related support channels.
-LitxTech LLC is a limited liability company registered in Wyoming, United States, and acts as the data controller for the processing
-described in this policy.
+LITXTECH LTD is a private limited company incorporated in England and Wales on 26 September 2025 under company number 16745093, with
+its registered office at 71-75 Shelton Street, Covent Garden, London WC2H 9JQ, United Kingdom, and acts as the data controller for the
+processing described in this policy.
+
+**Responsible companies.** LITXTECH LTD is the main responsible company and data controller for the Service. Toprak Travel Tourism Agency and LitxTech LLC also act as responsible companies for the Service within their respective roles and may process personal data as described in this Privacy Policy and applicable law. LitxTech LLC is a limited liability company registered in Wyoming, United States, with an address at 15442 Ventura Blvd., Ste 201-1834, Sherman Oaks, CA 91403, United States.
 
 Sigo is an adults-only social discovery and communication service. It is intended exclusively for users who are at least 18 years old.
 By creating an account or using Sigo, you confirm that you meet this age requirement and that you have read this Privacy Policy. If you
@@ -48,6 +51,8 @@ prevent abuse, investigate reports, and maintain reliability.
 **Coins and transactions.** Coin balance, coin grants, spending history, and records of paid feature usage. If an in-app
 purchase provider is enabled, payment card details are processed directly by that provider and its platform; Sigo does not store full
 card numbers.
+
+**Visitor activity data.** We keep an internal record of how the Sigo app and our website (sigochat.com) are used so that we can operate, secure, and improve the service. This record includes sign-in and sign-out times, session duration, your username and user ID when you are signed in, an approximate country and city derived from your IP address, device model, operating system and version, app version for the mobile app or browser type for the website, the screens or pages you open, how long you stay on them, and key actions such as creating a post, sending a message, starting a call, sending a gift, or completing a coin purchase. We record the type of these actions, not the content of your messages, calls, or gifts. On sigochat.com, anonymous visitors are assigned a random identifier stored in the browser's local storage so that repeat visits can be counted without an account; this identifier is not used for advertising. Our authorized administrators can view this activity in an internal admin panel and receive automated notifications (for example, new sign-ups, daily first sign-ins, and sign-outs) through our messaging tool. Visitor activity data is not used for advertising and is not sold.
 
 ## 3. Why we process your information
 
@@ -103,7 +108,7 @@ transferred as part of that transaction, subject to this policy and applicable l
 
 ## 6. International transfers
 
-LitxTech LLC is based in the United States, and our service providers may process information in the United States and other countries.
+LITXTECH LTD is based in the United Kingdom, and our service providers may process information in the United Kingdom, the United States and other countries.
 As a result, your personal information may be transferred to, stored in, or accessed from a country other than your own, where data
 protection laws may differ.
 
@@ -123,6 +128,8 @@ reports, and records needed to establish or defend legal claims.
 
 Messages you have sent may remain visible to other participants in their chat history even after your account is deleted, because those
 messages form part of their conversation records. Removing the app from your device does not delete your account or your data.
+
+Visitor activity records (sessions, page and action events, and anonymous website visitor identifiers) are retained for up to 180 days and then deleted automatically, unless a longer period is required by law or for security investigations.
 
 ## 8. Security
 
@@ -169,8 +176,10 @@ for more information.
 ## 11. Cookies and similar technologies
 
 The Sigo mobile app does not use advertising cookies. Our website may use strictly necessary cookies and similar technologies to
-operate, secure, and measure the performance of the site. Where required, we ask for consent before using non-essential technologies.
-You can control cookies through your browser settings.
+operate, secure, and measure the performance of the site. On sigochat.com we also store a random visitor identifier in your browser's
+local storage to count unique visitors and page views for our internal analytics; it does not identify you personally and is not used
+for advertising. Where required, we ask for consent before using non-essential technologies. You can clear cookies and local storage
+through your browser settings, which resets that identifier.
 
 ## 12. Changes to this policy
 
@@ -185,11 +194,15 @@ you should stop using the service and delete your account.
 
 If you have questions, requests, or complaints about this Privacy Policy or our handling of your personal information, contact:
 
-**LitxTech LLC**
+**LITXTECH LTD**
 
+71-75 Shelton Street
 
-Wyoming, United States
+Covent Garden, London WC2H 9JQ
 
+United Kingdom
+
+Company No. 16745093
 
 Email: support@litxtech.com
 

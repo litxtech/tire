@@ -1,4 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, Switch, View } from 'react-native';
@@ -8,6 +10,7 @@ import { BackHeader } from '@/components/ui/BackHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { FullscreenImageModal } from '@/components/ui/FullscreenImageModal';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
@@ -15,6 +18,7 @@ import { TextButton } from '@/components/ui/TextButton';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { isUsernameAvailable, signInWithEmail, updatePassword } from '@/features/auth/api';
+import { resolvePasswordAccess } from '@/features/auth/passwordAccess';
 import { AuthError } from '@/features/auth/errors';
 import { isStrongPassword, isValidUsername, normalizeUsername } from '@/features/auth/validation';
 import { CountryPicker } from '@/features/countries/CountryPicker';
@@ -28,7 +32,15 @@ import {
   MAX_PRICE_PER_MINUTE,
   MIN_PRICE_PER_MINUTE,
 } from '@/features/discover/constants';
-import { AvatarPickError, pickAvatar } from '@/features/profile/avatar';
+import { AvatarPickError, pickAvatar, pickCover } from '@/features/profile/avatar';
+import {
+  AVATAR_REWARD_FEATURE,
+  FIRST_AVATAR_REWARD_COINS,
+  claimFirstAvatarBonus,
+  refreshWalletAfterReward,
+} from '@/features/profile/avatarReward';
+import { clearMyVipCover, setMyVipCover } from '@/features/vip/api';
+import { loadVipStatus, refreshVipStatus, useVipStatusState } from '@/features/vip/statusStore';
 import { fetchKycVerification } from '@/features/earnings/api';
 import type { KycStatus } from '@/features/earnings/types';
 import {
@@ -41,6 +53,8 @@ import {
 import type { AccountStatus, AgeVerificationStatus, Gender, MyProfile } from '@/features/profile/types';
 import { formatDate, profileCompletion } from '@/features/profile/utils';
 import { markProfileDirty } from '@/features/profile/refreshFlag';
+import { clearDiscoverCache } from '@/features/discover/cache';
+import { markDiscoverDirty } from '@/features/discover/refreshFlag';
 import { ApiError } from '@/services/errors';
 import { DataError } from '@/services/dataErrors';
 import type { TranslationKey } from '@/i18n';
@@ -155,9 +169,24 @@ function InfoRow({ label, right }: { label: string; right: ReactNode }) {
 }
 
 export default function EditProfileScreen() {
+  return (
+    <FeatureGuard feature="profile_edit.screen">
+      <EditProfileScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function EditProfileScreenInner() {
   const { t, language, locale } = useI18n();
   const router = useRouter();
+  const verificationOn = useFeature('profile_edit.verification');
+  const avatarRewardOn = useFeature(AVATAR_REWARD_FEATURE);
   const { user, loading: authLoading } = useAuth();
+  const passwordAccess = resolvePasswordAccess(user);
+  const { snapshot: vipSnapshot } = useVipStatusState();
+  const isVip = Boolean(vipSnapshot?.isVip);
+  const coverEnabled = isVip && Boolean(vipSnapshot?.entitlements.includes('vip_themes'));
+  const coverUrl = vipSnapshot?.coverUrl ?? null;
 
   const [profile, setProfile] = useState<MyProfile | null>(null);
   const [kycStatus, setKycStatus] = useState<KycStatus | null>(null);
@@ -171,6 +200,7 @@ export default function EditProfileScreen() {
   const [countryCode, setCountryCode] = useState<string | null>(null);
   const [gender, setGender] = useState<Gender | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [coverOpen, setCoverOpen] = useState(false);
   const [price, setPrice] = useState(DEFAULT_PRICE_PER_MINUTE);
   const [discoverable, setDiscoverable] = useState(true);
   const [showLastSeen, setShowLastSeen] = useState(true);
@@ -191,9 +221,11 @@ export default function EditProfileScreen() {
   const [availability, setAvailability] = useState<'idle' | 'checking' | 'available' | 'taken'>('idle');
   const [fieldError, setFieldError] = useState<TranslationKey | null>(null);
   const [notice, setNotice] = useState<TranslationKey | null>(null);
+  const [rewardNotice, setRewardNotice] = useState<string | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [saving, setSaving] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
+  const [coverBusy, setCoverBusy] = useState(false);
 
   const load = useCallback(async (userId: string) => {
     setLoading(true);
@@ -239,6 +271,7 @@ export default function EditProfileScreen() {
           if (active) setKycStatus(row?.status ?? null);
         })
         .catch(() => {});
+      void loadVipStatus();
       return () => {
         active = false;
       };
@@ -296,6 +329,7 @@ export default function EditProfileScreen() {
           return;
         }
       }
+      const genderChanged = gender !== profile.gender;
       await updateMyProfile(user.id, {
         username: normalized,
         firstName,
@@ -320,6 +354,10 @@ export default function EditProfileScreen() {
         showLastSeen,
       });
       markProfileDirty();
+      if (genderChanged) {
+        clearDiscoverCache();
+        markDiscoverDirty();
+      }
       setNotice('profile.edit.saved');
     } catch (err) {
       const next = err instanceof DataError ? err.messageKey : 'errors.saveFailed';
@@ -348,7 +386,9 @@ export default function EditProfileScreen() {
     }
 
     const nextErrors: typeof passwordErrors = {};
-    if (!currentPassword) nextErrors.current = 'validation.required';
+    if (passwordAccess.requiresCurrentPassword && !currentPassword) {
+      nextErrors.current = 'validation.required';
+    }
     if (!isStrongPassword(newPassword)) nextErrors.next = 'validation.password';
     if (newPassword !== confirmPassword) nextErrors.confirm = 'validation.passwordMismatch';
     if (Object.keys(nextErrors).length > 0) {
@@ -359,9 +399,12 @@ export default function EditProfileScreen() {
     setPasswordErrors({});
     setPasswordSaving(true);
     try {
-      // Supabase "güvenli şifre değişimi" istese bile oturum tazelenir; mevcut
-      // şifre doğrulanmadan yeni şifre atanmaz.
-      await signInWithEmail(user.email, currentPassword);
+      // Apple/Google ile giren hesaplarda eski şifre yoktur; aktif sosyal
+      // oturum doğrulamasıyla yeni şifre doğrudan belirlenir. E-posta/şifre
+      // hesabında ise mevcut şifre önce doğrulanır.
+      if (passwordAccess.requiresCurrentPassword) {
+        await signInWithEmail(user.email, currentPassword);
+      }
       await updatePassword(newPassword);
       setCurrentPassword('');
       setNewPassword('');
@@ -369,7 +412,11 @@ export default function EditProfileScreen() {
       setPasswordOpen(false);
       setPasswordNotice('profile.edit.passwordUpdated');
     } catch (err) {
-      if (err instanceof AuthError && err.messageKey === 'errors.invalidCredentials') {
+      if (
+        passwordAccess.requiresCurrentPassword &&
+        err instanceof AuthError &&
+        err.messageKey === 'errors.invalidCredentials'
+      ) {
         setPasswordErrors({ current: 'profile.edit.wrongPassword' });
       } else {
         setPasswordError(err instanceof AuthError ? err.messageKey : 'errors.unknown');
@@ -383,6 +430,7 @@ export default function EditProfileScreen() {
     if (!user || !profile) return;
     setError(null);
     setNotice(null);
+    setRewardNotice(null);
     setAvatarBusy(true);
     try {
       const picked = await pickAvatar();
@@ -395,6 +443,17 @@ export default function EditProfileScreen() {
       setProfile({ ...profile, avatarUrl: uploaded.url, avatarKey: uploaded.key });
       markProfileDirty();
       setNotice('profile.avatar.uploaded');
+      if (avatarRewardOn) {
+        try {
+          const reward = await claimFirstAvatarBonus();
+          if (reward.claimed && reward.amount > 0) {
+            setRewardNotice(t('profile.avatar.rewardEarned', { amount: String(reward.amount) }));
+            void refreshWalletAfterReward();
+          }
+        } catch {
+          // ödül talebi başarısız olsa da fotoğraf yüklemesi tamamlanmıştır
+        }
+      }
     } catch (err) {
       if (err instanceof AvatarPickError) {
         setError(
@@ -413,6 +472,64 @@ export default function EditProfileScreen() {
       }
     } finally {
       setAvatarBusy(false);
+    }
+  }
+
+  function coverErrorKey(err: unknown): TranslationKey {
+    if (err instanceof AvatarPickError) {
+      return err.code === 'permission'
+        ? 'profile.avatar.permission'
+        : err.code === 'size'
+          ? 'errors.fileTooLarge'
+          : 'errors.fileType';
+    }
+    if (err instanceof DataError) return err.messageKey;
+    if (err instanceof ApiError) return 'errors.uploadFailed';
+    return 'vip.error.coverSave';
+  }
+
+  async function handleChangeCover() {
+    if (!user || coverBusy || !coverEnabled) return;
+    setError(null);
+    setNotice(null);
+    setCoverBusy(true);
+    let uploadedKey: string | null = null;
+    try {
+      const picked = await pickCover();
+      if (picked.status === 'cancelled') return;
+      const uploaded = await uploadMedia(picked.file, `avatars/${user.id}`);
+      uploadedKey = uploaded.key;
+      const result = await setMyVipCover(uploaded.url, uploaded.key);
+      if (result.previousCoverKey && result.previousCoverKey !== result.coverKey) {
+        deleteAvatarObject(result.previousCoverKey).catch(() => undefined);
+      }
+      uploadedKey = null;
+      await refreshVipStatus();
+      markProfileDirty();
+      setNotice('vip.cover.uploaded');
+    } catch (err) {
+      if (uploadedKey) deleteAvatarObject(uploadedKey).catch(() => undefined);
+      setError(coverErrorKey(err));
+    } finally {
+      setCoverBusy(false);
+    }
+  }
+
+  async function handleRemoveCover() {
+    if (!user || coverBusy || !coverUrl) return;
+    setError(null);
+    setNotice(null);
+    setCoverBusy(true);
+    try {
+      const removedKey = await clearMyVipCover();
+      if (removedKey) deleteAvatarObject(removedKey).catch(() => undefined);
+      await refreshVipStatus();
+      markProfileDirty();
+      setNotice('vip.cover.removed');
+    } catch (err) {
+      setError(coverErrorKey(err));
+    } finally {
+      setCoverBusy(false);
     }
   }
 
@@ -486,11 +603,8 @@ export default function EditProfileScreen() {
   });
   const displayNameValue =
     [firstName, lastName].map((part) => part.trim()).filter(Boolean).join(' ') || profile.username;
-  // Google ile giriş yapan hesaplarda şifre bulunmaz; değişim formu gizlenir.
-  const canChangePassword = Boolean(
-    user?.identities?.some((identity) => identity.provider === 'email') ||
-    user?.app_metadata?.provider === 'email'
-  );
+  const canChangePassword = passwordAccess.canChangePassword;
+  const requiresCurrentPassword = passwordAccess.requiresCurrentPassword;
 
   return (
     <Screen scroll>
@@ -500,13 +614,105 @@ export default function EditProfileScreen() {
           <TextButton
             label={saving ? t('common.saving') : t('common.save')}
             onPress={() => void handleSave()}
-            disabled={saving || avatarBusy}
+            disabled={saving || avatarBusy || coverBusy}
           />
         }
       />
 
       {notice ? <Notice tone="success" message={t(notice)} /> : null}
+      {rewardNotice ? <Notice tone="success" message={rewardNotice} /> : null}
       {error ? <Notice tone="error" message={t(error)} /> : null}
+
+      {isVip ? (
+        <Card style={{ gap: spacing.md }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <View
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 17,
+                backgroundColor: colors.accentSoft,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="image-outline" size={18} color={colors.accent} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="heading" style={{ fontSize: 16 }}>
+                {t('vip.cover.title')}
+              </AppText>
+              <AppText variant="small" color={colors.muted}>
+                {t('vip.cover.subtitle')}
+              </AppText>
+            </View>
+          </View>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('vip.cover.view')}
+            disabled={!coverUrl}
+            onPress={() => {
+              if (coverUrl) setCoverOpen(true);
+            }}
+            style={{
+              width: '100%',
+              aspectRatio: 16 / 9,
+              borderRadius: radius.lg,
+              overflow: 'hidden',
+              borderWidth: 1,
+              borderColor: colors.border,
+              backgroundColor: colors.surfaceStrong,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {coverUrl ? (
+              <Image
+                source={{ uri: coverUrl }}
+                style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+                contentFit="cover"
+                contentPosition="center"
+                cachePolicy="memory-disk"
+                transition={180}
+              />
+            ) : (
+              <View style={{ alignItems: 'center', gap: 6, padding: spacing.md }}>
+                <Ionicons name="images-outline" size={28} color={colors.muted} />
+                <AppText variant="small" color={colors.muted} style={{ textAlign: 'center' }}>
+                  {t('vip.cover.empty')}
+                </AppText>
+              </View>
+            )}
+          </Pressable>
+
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <Button
+              label={coverUrl ? t('vip.cover.change') : t('vip.cover.upload')}
+              onPress={handleChangeCover}
+              loading={coverBusy}
+              disabled={!coverEnabled}
+              variant="secondary"
+              style={{ flex: 1, height: 42 }}
+            />
+            {coverUrl ? (
+              <Button
+                label={t('vip.cover.remove')}
+                onPress={handleRemoveCover}
+                disabled={coverBusy}
+                variant="danger"
+                style={{ height: 42, paddingHorizontal: spacing.lg }}
+              />
+            ) : null}
+          </View>
+
+          {!coverEnabled ? (
+            <AppText variant="small" color={colors.muted}>
+              {t('vip.cover.disabled')}
+            </AppText>
+          ) : null}
+        </Card>
+      ) : null}
 
       <Card style={{ alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl }}>
         <Pressable
@@ -598,6 +804,27 @@ export default function EditProfileScreen() {
         <AppText variant="small" color={colors.muted} style={{ textAlign: 'center' }}>
           {t('profile.avatar.hint')}
         </AppText>
+        <AppText variant="small" color={colors.muted} style={{ textAlign: 'center' }}>
+          {t('profile.avatar.privacyHint')}
+        </AppText>
+        {!profile.avatarUrl && avatarRewardOn ? (
+          <View
+            style={{
+              alignSelf: 'stretch',
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: spacing.sm,
+              padding: spacing.md,
+              borderRadius: radius.md,
+              backgroundColor: colors.coinSoft,
+            }}
+          >
+            <Ionicons name="logo-bitcoin" size={16} color={colors.coin} />
+            <AppText variant="caption" color={colors.coin} style={{ flex: 1 }}>
+              {t('profile.avatar.rewardHint', { count: String(FIRST_AVATAR_REWARD_COINS) })}
+            </AppText>
+          </View>
+        ) : null}
       </Card>
 
       <SectionCard icon="person-outline" title={t('profile.edit.sectionBasics')}>
@@ -746,17 +973,24 @@ export default function EditProfileScreen() {
             {passwordError ? <Notice tone="error" message={t(passwordError)} /> : null}
             {passwordOpen ? (
               <>
-                <Input
-                  label={t('profile.edit.currentPassword')}
-                  value={currentPassword}
-                  onChangeText={setCurrentPassword}
-                  secureTextEntry
-                  autoCapitalize="none"
-                  autoComplete="current-password"
-                  textContentType="password"
-                  placeholder="••••••••"
-                  error={passwordErrors.current ? t(passwordErrors.current) : undefined}
-                />
+                {!requiresCurrentPassword ? (
+                  <AppText variant="small" color={colors.textSecondary}>
+                    {t('profile.edit.socialPasswordHint')}
+                  </AppText>
+                ) : null}
+                {requiresCurrentPassword ? (
+                  <Input
+                    label={t('profile.edit.currentPassword')}
+                    value={currentPassword}
+                    onChangeText={setCurrentPassword}
+                    secureTextEntry
+                    autoCapitalize="none"
+                    autoComplete="current-password"
+                    textContentType="password"
+                    placeholder="••••••••"
+                    error={passwordErrors.current ? t(passwordErrors.current) : undefined}
+                  />
+                ) : null}
                 <Input
                   label={t('profile.edit.newPassword')}
                   value={newPassword}
@@ -828,7 +1062,9 @@ export default function EditProfileScreen() {
                 <View style={{ flex: 1, gap: 2 }}>
                   <AppText variant="body">{t('profile.edit.changePassword')}</AppText>
                   <AppText variant="small" color={colors.muted}>
-                    {t('profile.edit.passwordHint')}
+                    {requiresCurrentPassword
+                      ? t('profile.edit.passwordHint')
+                      : t('profile.edit.socialPasswordHint')}
                   </AppText>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.muted} />
@@ -856,6 +1092,7 @@ export default function EditProfileScreen() {
           {t('verification.note')}
         </AppText>
 
+        {verificationOn ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('profile.edit.identityVerification')}
@@ -892,6 +1129,7 @@ export default function EditProfileScreen() {
           />
           <Ionicons name="chevron-forward" size={18} color={colors.muted} />
         </Pressable>
+        ) : null}
 
         <AppText variant="small" color={colors.muted}>
           {t('profile.memberSince', { date: formatDate(profile.createdAt, locale) })}
@@ -903,6 +1141,12 @@ export default function EditProfileScreen() {
         onPress={handleSave}
         loading={saving}
         style={{ marginTop: spacing.lg, marginBottom: spacing.xxl }}
+      />
+
+      <FullscreenImageModal
+        visible={coverOpen}
+        uri={coverUrl}
+        onClose={() => setCoverOpen(false)}
       />
 
       <CountryPicker

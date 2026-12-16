@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
-import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
+import { resolveBadgeGender, VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { colors, radius, spacing } from '@/constants/theme';
 import { formatLastSeen } from '@/features/discover/utils';
 import { peerName } from '@/features/messages/utils';
@@ -45,7 +45,9 @@ export function ContactRow({ contact, starting = false, onPress }: ContactRowPro
           <AppText variant="body" numberOfLines={1} style={{ fontWeight: '600', flexShrink: 1 }}>
             {name}
           </AppText>
-          {contact.identityVerified ? <VerifiedBadge gender={null} size={14} /> : null}
+          {contact.identityVerified ? (
+            <VerifiedBadge gender={resolveBadgeGender(contact.gender)} size={14} />
+          ) : null}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <AppText variant="caption" color={colors.textSecondary} numberOfLines={1} style={{ flexShrink: 1 }}>

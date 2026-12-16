@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -15,6 +16,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { BackHeader } from '@/components/ui/BackHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { TextButton } from '@/components/ui/TextButton';
@@ -26,11 +28,13 @@ import {
   claimFreeAvatarFrame,
   equipAvatarFrame,
   fetchAvatarFrameStore,
+  getFrameStoreRevision,
   purchaseAvatarFrame,
   unequipAvatarFrame,
 } from '@/features/frames/api';
 import { setEquippedFrame } from '@/features/frames/equippedCache';
 import { levelVisual } from '@/features/frames/components/LevelBadge';
+import { markFrameSeen, useFramesLiveState } from '@/features/frames/live';
 import type {
   AvatarFrameInfo,
   AvatarFrameStore,
@@ -58,6 +62,28 @@ const SOURCE_KEYS: Record<FrameSource, TranslationKey> = {
 
 type NoticeState = { tone: 'error' | 'success'; text: string } | null;
 
+const FRAMES_REVALIDATE_MS = 30_000;
+
+interface FramesSnapshot {
+  store: AvatarFrameStore;
+  balance: number | null;
+  myAvatar: string | null;
+  loadedAt: number;
+  revision: number;
+}
+
+const framesCache = new Map<string, FramesSnapshot>();
+
+function writeFramesCache(userId: string, snapshot: FramesSnapshot): void {
+  framesCache.delete(userId);
+  framesCache.set(userId, snapshot);
+  while (framesCache.size > 4) {
+    const oldest = framesCache.keys().next().value;
+    if (!oldest) break;
+    framesCache.delete(oldest);
+  }
+}
+
 function localized(text: LocalizedText, language: string): string {
   return text[language] ?? text.en ?? text.tr ?? '';
 }
@@ -83,43 +109,119 @@ function filterFrames(frames: AvatarFrameInfo[], category: FrameCategory): Avata
 }
 
 export default function FramesScreen() {
+  return (
+    <FeatureGuard feature="frames.screen">
+      <FramesScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function FramesScreenInner() {
   const { t, language, locale, isRTL } = useI18n();
   const { user } = useAuth();
   const router = useRouter();
 
-  const [store, setStore] = useState<AvatarFrameStore | null>(null);
-  const [balance, setBalance] = useState<number | null>(null);
-  const [myAvatar, setMyAvatar] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const userId = user?.id ?? null;
+  const live = useFramesLiveState(userId);
+  const initialCache = userId ? framesCache.get(userId) ?? null : null;
+  const [storeState, setStoreState] = useState<AvatarFrameStore | null>(initialCache?.store ?? null);
+  const store = live.store ?? storeState;
+  const newFrameSet = useMemo(() => new Set(live.newFrameIds), [live.newFrameIds]);
+  const [balance, setBalance] = useState<number | null>(initialCache?.balance ?? null);
+  const [myAvatar, setMyAvatar] = useState<string | null>(initialCache?.myAvatar ?? null);
+  const [loading, setLoading] = useState(Boolean(userId) && !initialCache);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [category, setCategory] = useState<FrameCategory>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<NoticeState>(null);
 
-  const load = useCallback(async () => {
+  const lastLoadedAtRef = useRef(initialCache?.loadedAt ?? 0);
+  const requestRef = useRef(0);
+
+  // Hesap değişince önceki hesabın vitrini gösterilmez; önbellek varsa anında çizilir.
+  const [cacheUserId, setCacheUserId] = useState<string | null>(userId);
+  if (cacheUserId !== userId) {
+    const next = userId ? framesCache.get(userId) ?? null : null;
+    setCacheUserId(userId);
+    setStoreState(next?.store ?? null);
+    setBalance(next?.balance ?? null);
+    setMyAvatar(next?.myAvatar ?? null);
+    setLoading(Boolean(userId) && !next);
     setLoadError(null);
-    try {
-      const [nextStore, wallet, profile] = await Promise.all([
-        fetchAvatarFrameStore(),
-        fetchCoinWallet().catch(() => null),
-        fetchMyProfile().catch(() => null),
-      ]);
-      setStore(nextStore);
-      setBalance(wallet?.totalCoins ?? null);
-      setMyAvatar(profile?.avatarUrl ?? null);
-    } catch (error) {
-      const key = (error as { message?: TranslationKey })?.message;
-      setLoadError(key ? t(key) : t('frames.error.generic'));
-    } finally {
-      setLoading(false);
-    }
-  }, [t]);
+    setSelectedId(null);
+    setNotice(null);
+  }
+
+  useEffect(() => {
+    const cachedNow = userId ? framesCache.get(userId) ?? null : null;
+    lastLoadedAtRef.current = cachedNow?.loadedAt ?? 0;
+    requestRef.current += 1;
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId || !store || lastLoadedAtRef.current <= 0) return;
+    writeFramesCache(userId, {
+      store,
+      balance,
+      myAvatar,
+      loadedAt: lastLoadedAtRef.current,
+      revision: getFrameStoreRevision(),
+    });
+  }, [balance, myAvatar, store, userId]);
+
+  const load = useCallback(
+    async (mode: 'initial' | 'quiet' = 'initial') => {
+      if (!userId) return;
+      const requestId = ++requestRef.current;
+      if (mode === 'initial') setLoading(true);
+      setLoadError(null);
+      try {
+        // Vitrin ana içerik; bakiye ve avatar ikincil istek olarak arkadan yüklenir.
+        const nextStore = await fetchAvatarFrameStore();
+        if (requestRef.current !== requestId) return;
+        lastLoadedAtRef.current = Date.now();
+        setStoreState(nextStore);
+        setLoading(false);
+        void Promise.all([
+          fetchCoinWallet().catch(() => null),
+          fetchMyProfile(userId).catch(() => null),
+        ])
+          .then(([wallet, profile]) => {
+            if (requestRef.current !== requestId) return;
+            if (wallet) setBalance(wallet.totalCoins);
+            if (profile) setMyAvatar(profile.avatarUrl ?? null);
+          })
+          .catch(() => undefined);
+      } catch (error) {
+        if (requestRef.current !== requestId) return;
+        if (mode !== 'quiet') {
+          const key = (error as { message?: TranslationKey })?.message;
+          setLoadError(key ? t(key) : t('frames.error.generic'));
+        }
+        setLoading(false);
+      }
+    },
+    [t, userId]
+  );
 
   useFocusEffect(
     useCallback(() => {
-      void load();
-    }, [load])
+      if (!userId) return;
+      const cachedNow = framesCache.get(userId) ?? null;
+      if (!cachedNow) {
+        void load('initial');
+        return;
+      }
+      // Önbellekteki vitrin anında görünür; bayatsa spinner olmadan tazelenir.
+      // VIP satın alma/bitişi mağaza önbelleğini geçersiz kıldıysa sürüm uyuşmaz.
+      if (
+        cachedNow.revision !== getFrameStoreRevision() ||
+        Date.now() - cachedNow.loadedAt > FRAMES_REVALIDATE_MS
+      ) {
+        void load('quiet');
+      }
+    }, [load, userId])
   );
 
   const levelNames = useMemo(() => {
@@ -183,6 +285,7 @@ export default function FramesScreen() {
   function openFrame(frame: AvatarFrameInfo) {
     setNotice(null);
     setSelectedId(frame.id);
+    if (userId) markFrameSeen(userId, frame.id);
   }
 
   function closePreview() {
@@ -196,8 +299,9 @@ export default function FramesScreen() {
     markProfileDirty();
     try {
       const [nextStore, wallet] = await Promise.all([fetchAvatarFrameStore(), fetchCoinWallet().catch(() => null)]);
-      setStore(nextStore);
-      setBalance(wallet?.totalCoins ?? null);
+      lastLoadedAtRef.current = Date.now();
+      setStoreState(nextStore);
+      if (wallet) setBalance(wallet.totalCoins);
     } catch {
       // store refetch is best-effort; the next screen focus will retry
     }
@@ -315,10 +419,36 @@ export default function FramesScreen() {
       ) : loadError ? (
         <View style={{ gap: spacing.md }}>
           <Notice tone="error" message={loadError} />
-          <TextButton label={t('common.retry')} onPress={() => void load()} />
+          <TextButton label={t('common.retry')} onPress={() => void load('initial')} />
         </View>
       ) : store ? (
         <>
+          {!myAvatar ? (
+            <Card style={{ gap: spacing.sm }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                <View
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 16,
+                    backgroundColor: colors.accentSoft,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons name="camera-outline" size={17} color={colors.accent} />
+                </View>
+                <AppText variant="body" style={{ flex: 1 }}>
+                  {t('frames.avatarHint')}
+                </AppText>
+              </View>
+              <Button
+                label={t('frames.avatarCta')}
+                onPress={() => router.push('/profile/edit')}
+                style={{ height: 40 }}
+              />
+            </Card>
+          ) : null}
           <LinearGradient
             colors={[colors.accentSoft, colors.background]}
             start={{ x: 0, y: 0 }}
@@ -500,6 +630,7 @@ export default function FramesScreen() {
                   locale={locale}
                   equipped={store.equippedFrameId === frame.id}
                   levelCoins={frame.levelCode ? levelMinByCode.get(frame.levelCode) ?? null : null}
+                  isNew={newFrameSet.has(frame.id)}
                   onPress={() => openFrame(frame)}
                 />
               ))}
@@ -699,10 +830,11 @@ interface FrameCardProps {
   locale: string;
   equipped: boolean;
   levelCoins: number | null;
+  isNew?: boolean;
   onPress: () => void;
 }
 
-function FrameCard({ frame, avatarUri, size, language, locale, equipped, levelCoins, onPress }: FrameCardProps) {
+function FrameCard({ frame, avatarUri, size, language, locale, equipped, levelCoins, isNew = false, onPress }: FrameCardProps) {
   const { t } = useI18n();
   return (
     <Pressable
@@ -716,9 +848,11 @@ function FrameCard({ frame, avatarUri, size, language, locale, equipped, levelCo
         borderWidth: 1,
         borderColor: equipped
           ? colors.accent
-          : frame.vipOnly
-            ? VIP_COLORS.goldDeep
-            : colors.border,
+          : isNew
+            ? colors.accent
+            : frame.vipOnly
+              ? VIP_COLORS.goldDeep
+              : colors.border,
         backgroundColor: colors.background,
         padding: spacing.md,
         alignItems: 'center',
@@ -743,20 +877,23 @@ function FrameCard({ frame, avatarUri, size, language, locale, equipped, levelCo
               ? t(SOURCE_KEYS[frame.source ?? 'free'])
               : t('frames.source.free')}
       </AppText>
-      {equipped ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-          <Ionicons name="checkmark-circle" size={12} color={colors.accent} />
-          <AppText variant="small" color={colors.accent}>
-            {t('frames.equipped')}
-          </AppText>
-        </View>
-      ) : frame.owned ? (
-        <Badge label={t('frames.owned')} tone="success" />
-      ) : frame.levelCode ? (
-        <Badge label={t(`frames.rarity.${frame.rarity}` as TranslationKey)} tone="neutral" />
-      ) : (
-        <Badge label={t(`frames.rarity.${frame.rarity}` as TranslationKey)} tone="accent" />
-      )}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+        {isNew ? <Badge label={t('frames.newBadge')} tone="accent" /> : null}
+        {equipped ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+            <Ionicons name="checkmark-circle" size={12} color={colors.accent} />
+            <AppText variant="small" color={colors.accent}>
+              {t('frames.equipped')}
+            </AppText>
+          </View>
+        ) : frame.owned ? (
+          <Badge label={t('frames.owned')} tone="success" />
+        ) : frame.levelCode ? (
+          <Badge label={t(`frames.rarity.${frame.rarity}` as TranslationKey)} tone="neutral" />
+        ) : (
+          <Badge label={t(`frames.rarity.${frame.rarity}` as TranslationKey)} tone="accent" />
+        )}
+      </View>
       {frame.vipOnly ? <VipBadge size="xs" /> : null}
     </Pressable>
   );

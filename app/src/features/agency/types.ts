@@ -61,6 +61,7 @@ export interface CommissionPlan {
   version: number;
   effective_from: string | null;
   effective_until: string | null;
+  is_default?: boolean;
 }
 
 export interface AgencyApplication {

@@ -1,4 +1,5 @@
 import { supabase } from '@/services/supabase';
+import { markPresenceOffline } from '@/features/presence/api';
 import type { AppLanguage } from '@/i18n/languages';
 import type { Gender } from '@/features/profile/types';
 import { toAuthError } from './errors';
@@ -63,6 +64,8 @@ export async function signOutLocal(): Promise<void> {
   // Yerel çıkıştan önce hesap, giriş lobisindeki avatar listesine kaydedilir.
   const { data } = await supabase.auth.getSession();
   if (data.session) await rememberAccount(data.session, false);
+  // JWT silinmeden önce kullanıcıyı anında çevrimdışı yap.
+  await markPresenceOffline().catch(() => undefined);
   const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error) throw toAuthError(error);
 }

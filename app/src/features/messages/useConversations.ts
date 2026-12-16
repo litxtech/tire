@@ -8,6 +8,7 @@ import { DataError } from '@/services/dataErrors';
 import type { TranslationKey } from '@/i18n';
 import {
   deleteConversations,
+  hydrateConversationIdentities,
   listConversations,
   markConversationUnread,
   markMessagesDelivered,
@@ -21,23 +22,58 @@ interface LoadOptions {
   refresh?: boolean;
 }
 
+interface ConversationsCacheEntry {
+  items: ConversationSummary[];
+  loadedAt: number;
+}
+
+// Sohbet listesi önbellekten anında çizilir; rozetler ve bayat veri arkada tamamlanır.
+const conversationsCache = new Map<string, ConversationsCacheEntry>();
+
+function writeConversationsCache(
+  userId: string,
+  items: ConversationSummary[],
+  loadedAt: number
+): void {
+  conversationsCache.delete(userId);
+  conversationsCache.set(userId, { items, loadedAt });
+  while (conversationsCache.size > 4) {
+    const oldest = conversationsCache.keys().next().value;
+    if (!oldest) break;
+    conversationsCache.delete(oldest);
+  }
+}
+
 // Sekmeye her dönüşte ağ isteği atılmaz; liste bu süre tazeyse korunur.
 const CONVERSATIONS_REVALIDATE_MS = 15_000;
 
 export function useConversations() {
   const { user } = useAuth();
-  const [items, setItems] = useState<ConversationSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+  const initialEntry = user ? conversationsCache.get(user.id) ?? null : null;
+  const [items, setItems] = useState<ConversationSummary[]>(initialEntry?.items ?? []);
+  const [loadedAt, setLoadedAt] = useState(initialEntry?.loadedAt ?? 0);
+  const [loading, setLoading] = useState(!initialEntry);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
   const mountedRef = useRef(true);
-  const itemsRef = useRef<ConversationSummary[]>([]);
-  const lastLoadedAtRef = useRef(0);
+  const itemsRef = useRef<ConversationSummary[]>(initialEntry?.items ?? []);
+  const lastLoadedAtRef = useRef(initialEntry?.loadedAt ?? 0);
+  const userRef = useRef(user);
+  const requestRef = useRef(0);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    itemsRef.current = items;
-  }, [items]);
+  // Hesap değişince önceki hesabın listesi gösterilmez; yeni hesabın önbelleği varsa anında çizilir.
+  const currentUserId = user?.id ?? null;
+  const [cacheUserId, setCacheUserId] = useState<string | null>(currentUserId);
+  if (cacheUserId !== currentUserId) {
+    const next = currentUserId ? conversationsCache.get(currentUserId) ?? null : null;
+    setCacheUserId(currentUserId);
+    setItems(next?.items ?? []);
+    setLoadedAt(next?.loadedAt ?? 0);
+    setLoading(!next);
+    setRefreshing(false);
+    setError(null);
+  }
 
   useEffect(() => {
     mountedRef.current = true;
@@ -46,29 +82,59 @@ export function useConversations() {
     };
   }, []);
 
+  // Ref'leri ve önbelleği tek yerde güncelle; iyimser değişiklikler de önbelleğe yansır.
+  useEffect(() => {
+    itemsRef.current = items;
+    lastLoadedAtRef.current = loadedAt;
+    userRef.current = user;
+    if (user?.id && loadedAt > 0) {
+      writeConversationsCache(user.id, items, loadedAt);
+    }
+  }, [items, loadedAt, user]);
+
   const load = useCallback(
     async (options: LoadOptions = {}) => {
       if (!user) {
         setLoading(false);
         return;
       }
+      const loadUserId = user.id;
+      const requestId = ++requestRef.current;
+      const live = () =>
+        mountedRef.current &&
+        requestRef.current === requestId &&
+        userRef.current?.id === loadUserId;
       if (options.refresh) setRefreshing(true);
       try {
-        const rows = await listConversations();
-        if (!mountedRef.current) return;
-        setItems(rows);
-        setError(null);
+        // Liste satırları hemen gelir; kimlik rozetleri ayrı istekte sonradan birleşir.
+        const base = await listConversations(undefined, { includeBadges: false });
+        if (!live()) return;
+        setItems(base);
+        itemsRef.current = base;
+        setLoadedAt(Date.now());
         lastLoadedAtRef.current = Date.now();
+        setError(null);
+        setLoading(false);
+        setRefreshing(false);
+        void hydrateConversationIdentities(base)
+          .then((hydrated) => {
+            if (!live() || hydrated === base) return;
+            const peers = new Map(hydrated.map((item) => [item.id, item.peer]));
+            setItems((prev) =>
+              prev.map((item) => {
+                const peer = peers.get(item.id);
+                return peer ? { ...item, peer } : item;
+              })
+            );
+          })
+          .catch(() => undefined);
       } catch (loadError) {
-        if (!mountedRef.current) return;
+        if (!live()) return;
         if (!options.silent) {
           setError(loadError instanceof DataError ? loadError.messageKey : 'errors.loadFailed');
         }
-      } finally {
-        if (mountedRef.current) {
-          setLoading(false);
-          setRefreshing(false);
-        }
+        setLoading(false);
+        setRefreshing(false);
       }
     },
     [user]
@@ -76,15 +142,17 @@ export function useConversations() {
 
   useFocusEffect(
     useCallback(() => {
-      // Elde liste varsa simge göstermeden yalnızca bayat veri tazelenir.
-      if (itemsRef.current.length > 0) {
-        if (Date.now() - lastLoadedAtRef.current > CONVERSATIONS_REVALIDATE_MS) {
+      if (!user) return;
+      const cachedEntry = conversationsCache.get(user.id) ?? null;
+      if (cachedEntry) {
+        // Önbellekte liste varsa (boş olsa bile) simge göstermeden yalnızca bayat veri tazelenir.
+        if (Date.now() - cachedEntry.loadedAt > CONVERSATIONS_REVALIDATE_MS) {
           void load({ silent: true });
         }
         return;
       }
       void load({ silent: false });
-    }, [load])
+    }, [load, user])
   );
 
   // Uygulama arka plandan dönünce kaçırılan Realtime olayları sessizce telafi edilir.
@@ -93,7 +161,7 @@ export function useConversations() {
     const subscription = AppState.addEventListener('change', (state) => {
       if (
         state === 'active' &&
-        itemsRef.current.length > 0 &&
+        lastLoadedAtRef.current > 0 &&
         Date.now() - lastLoadedAtRef.current > CONVERSATIONS_REVALIDATE_MS
       ) {
         void load({ silent: true });

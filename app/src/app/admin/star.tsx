@@ -37,13 +37,23 @@ interface StarContest {
   gold_coins: number;
   silver_coins: number;
   bronze_coins: number;
+  first_place_credit_mode?: 'auto' | 'manual';
   results_count: number;
   pending_rewards: number;
   distributed_coins: number;
 }
 
 interface StarOverview {
-  settings: { enabled: boolean; bayesian_m: number; platform_average_fallback: number };
+  settings: {
+    enabled: boolean;
+    bayesian_m: number;
+    platform_average_fallback: number;
+    weekly_gold_coins: number;
+    weekly_silver_coins: number;
+    weekly_bronze_coins: number;
+    weekly_winners_count: number;
+    first_place_credit_mode: 'auto' | 'manual';
+  };
   totals: {
     ratings_total: number;
     ratings_valid: number;
@@ -132,11 +142,38 @@ function Overview() {
   const { has } = useAdmin();
   const query = useAdminQuery(useCallback(() => adminRpc<StarOverview>('admin_star_overview'), []));
   const data = query.data;
+  const canManage = has('star.manage');
+  const [toggling, setToggling] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const toggleEnabled = async () => {
+    if (!data || toggling) return;
+    const next = !data.settings.enabled;
+    setToggling(true);
+    setNotice(null);
+    setActionError(null);
+    try {
+      await adminRpc('admin_update_star_settings', { p_patch: { enabled: next } });
+      setNotice(
+        next
+          ? 'SIGO STAR açıldı; tüm STAR giriş noktaları yeniden görünür.'
+          : 'SIGO STAR gizlendi; uygulamadaki tüm STAR butonları ve ekranı kapatıldı.'
+      );
+      query.reload();
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : 'İşlem tamamlanamadı.');
+    } finally {
+      setToggling(false);
+    }
+  };
 
   if (!has('star.view')) return <InfoBanner>STAR verileri için yetki gerekir.</InfoBanner>;
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl, gap: spacing.md }}>
+      {notice ? <InfoBanner>{notice}</InfoBanner> : null}
+      {actionError ? <ErrorBlock message={actionError} onRetry={() => setActionError(null)} /> : null}
       {query.loading && !data ? <LoadingBlock /> : null}
       {query.error && !data ? <ErrorBlock message={query.error} onRetry={query.reload} /> : null}
       {data ? (
@@ -204,10 +241,42 @@ function Overview() {
                   label: 'Platform ortalaması',
                   value: Number(data.settings.platform_average_fallback).toFixed(2),
                 },
+                {
+                  label: 'Haftalık coin (1/2/3)',
+                  value: `${fmtNumber(data.settings.weekly_gold_coins ?? 0)} / ${fmtNumber(
+                    data.settings.weekly_silver_coins ?? 0
+                  )} / ${fmtNumber(data.settings.weekly_bronze_coins ?? 0)}`,
+                },
+                {
+                  label: 'Kazanan sayısı',
+                  value: fmtNumber(data.settings.weekly_winners_count ?? 3),
+                },
+                {
+                  label: '1. sıra ödülü',
+                  value:
+                    data.settings.first_place_credit_mode === 'manual'
+                      ? 'Manuel dağıtım'
+                      : 'Otomatik yükleme',
+                },
                 { label: 'Yayındaki yerleşim', value: fmtNumber(data.totals.active_featured) },
               ]}
             />
-            <InfoBanner>Gelişmiş ayarlar ve rozet kataloğu web yönetim panelindeki SIGO STAR sayfasındadır.</InfoBanner>
+            {canManage ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                <ActionPill
+                  label={data.settings.enabled ? 'STAR’ı gizle' : 'STAR’ı aç'}
+                  icon={data.settings.enabled ? 'eye-off' : 'eye'}
+                  tone={data.settings.enabled ? 'danger' : 'accent'}
+                  disabled={toggling}
+                  onPress={() => void toggleEnabled()}
+                />
+              </View>
+            ) : null}
+            <InfoBanner>
+              STAR gizliyken uygulamadaki tüm STAR butonları, profil bölümü ve STAR ekranı görünmez.
+              Açtığınızda hepsi geri gelir. Haftalık coin hediyeleri ve 1. sıra dağıtım modu web
+              yönetim panelindeki SIGO STAR ayarlarından değiştirilir.
+            </InfoBanner>
           </SectionCard>
 
           <SectionCard title="En yüksek ağırlıklı puan" subtitle="Görüntüleme sayısı sıralamaya etki etmez.">
@@ -358,6 +427,13 @@ function Contests() {
                   contest.bronze_coins
                 )}`,
               },
+              {
+                label: '1. sıra ödülü',
+                value:
+                  contest.first_place_credit_mode === 'manual'
+                    ? 'Manuel dağıtım'
+                    : 'Otomatik yükleme',
+              },
               { label: 'Sonuç', value: fmtNumber(contest.results_count) },
               {
                 label: 'Ödül durumu',
@@ -429,7 +505,9 @@ function Contests() {
         title={action?.kind === 'finalize' ? 'Yarışmayı sonuçlandır' : 'Yarışmayı iptal et'}
         description={
           action?.kind === 'finalize'
-            ? 'Kazananlar, rozetler ve öne çıkarma kayıtları oluşturulur; coin ödülleri otomatik yüklenir ve kullanıcıya bildirim gider.'
+            ? action.contest.first_place_credit_mode === 'manual'
+              ? 'Kazananlar, rozetler ve öne çıkarma kayıtları oluşturulur; 1. sıra coin ödülü manuel dağıtım için bekler, diğer coin ödülleri otomatik yüklenir.'
+              : 'Kazananlar, rozetler ve öne çıkarma kayıtları oluşturulur; coin ödülleri otomatik yüklenir ve kullanıcıya bildirim gider.'
             : 'Yarışma iptal edilir; sonuçlanmış yarışma iptal edilemez.'
         }
         reason={reason}

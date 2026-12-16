@@ -16,7 +16,11 @@ export const JA = {
     meet: 'atarashii-hito',
     video: 'video-chat',
     privateMsg: 'private-message',
+    nightChat: 'yakan-chatto',
     blog: 'blog',
+    agency: 'agency-program',
+    earn: 'kasegu',
+    invite: 'shoutai-de-kasegu',
   },
   meta: {
     home: {
@@ -37,7 +41,7 @@ export const JA = {
     download: {
       title: 'Sigoをダウンロード — 18歳以上の無料ソーシャルアプリ',
       description:
-        'iOSまたはAndroid用のSigoをダウンロードするか、ブラウザでWebアプリを開きます。無料、18歳以上限定、任意のコイン、サブスクリプションなし。',
+        'iOSまたはAndroid用のSigoをダウンロードするか、ブラウザでWebアプリを開きます。無料、18歳以上限定、任意のコイン、任意のVIPサブスクリプション。',
     },
   },
   home: {
@@ -70,7 +74,7 @@ export const JA = {
     },
     {
       title: 'バーチャルギフトとコイン',
-      body: '小さなギフトで誰かの一日を彩りましょう。コインは任意でアプリ内で購入でき、サブスクリプションはありません。',
+      body: '小さなギフトで誰かの一日を彩りましょう。コインは任意でアプリ内で購入でき、VIPサブスクリプションも任意です。',
     },
     {
       title: '安全設定',
@@ -96,7 +100,7 @@ export const JA = {
       },
       {
         h: 'コインは任意、価格は明確',
-        p: 'Sigoは無料でダウンロード・利用できます。コインはバーチャルギフトや一部の追加機能のための任意のアプリ内通貨です。サブスクリプションはなく、コインに現金価値はなく、購入はGoogle PlayまたはApp Storeが各返金規定に従って処理します。',
+        p: 'Sigoは無料でダウンロード・利用できます。コインはバーチャルギフトや一部の追加機能のための任意のアプリ内通貨です。VIPサブスクリプションは任意で、コインに現金価値はなく、購入はGoogle PlayまたはApp Storeが各返金規定に従って処理します。',
       },
     ],
   },
@@ -152,7 +156,7 @@ export const JA = {
   faqs: [
     {
       q: 'Sigoは無料ですか？',
-      a: 'はい。Sigoのダウンロードと利用は無料です。バーチャルギフトや追加機能のための任意のコインパックがアプリ内にあり、サブスクリプションはありません。',
+      a: 'はい。Sigoのダウンロードと利用は無料です。バーチャルギフトや追加機能のための任意のコインパックがアプリ内にあり、VIPサブスクリプションも任意です。',
     },
     {
       q: 'Sigoを利用できるのは誰ですか？',
@@ -218,7 +222,7 @@ export const JA = {
       '無料でダウンロード・利用',
       '18歳以上の大人限定',
       'プライベートメッセージ、通話、翻訳',
-      '任意のコイン、サブスクリプションなし',
+      '任意のコインと任意のVIP',
     ],
   },
   cta: {
@@ -311,7 +315,11 @@ export const KO = {
     meet: 'saeoun-saram',
     video: 'video-chat',
     privateMsg: 'private-message',
+    nightChat: 'bam-chat',
     blog: 'blog',
+    agency: 'agency-peurogeuraem',
+    earn: 'don-beolgi',
+    invite: 'chingu-chodae-sudik',
   },
   meta: {
     home: {
@@ -332,7 +340,7 @@ export const KO = {
     download: {
       title: 'Sigo 다운로드 — 18세 이상 무료 소셜 앱',
       description:
-        'iOS 또는 Android용 Sigo를 다운로드하거나 브라우저에서 웹 앱을 여세요. 무료, 18세 이상 전용, 선택형 코인, 구독 없음.',
+        'iOS 또는 Android용 Sigo를 다운로드하거나 브라우저에서 웹 앱을 여세요. 무료, 18세 이상 전용, 선택형 코인, 선택형 VIP 구독.',
     },
   },
   home: {
@@ -365,7 +373,7 @@ export const KO = {
     },
     {
       title: '가상 선물과 코인',
-      body: '작은 선물로 누군가의 하루를 밝혀 주세요. 코인은 선택 사항이며 앱에서 구매하고 구독은 없습니다.',
+      body: '작은 선물로 누군가의 하루를 밝혀 주세요. 코인은 선택 사항이며 앱에서 구매하고 VIP 구독도 선택 사항입니다.',
     },
     {
       title: '안전 설정',
@@ -391,7 +399,7 @@ export const KO = {
       },
       {
         h: '코인은 선택, 가격은 명확',
-        p: 'Sigo는 무료로 다운로드하고 사용할 수 있습니다. 코인은 가상 선물과 일부 추가 기능을 위한 선택형 앱 내 통화입니다. 구독은 없고 코인에는 현금 가치가 없으며, 구매는 Google Play 또는 App Store가 각 환불 규정에 따라 처리합니다.',
+        p: 'Sigo는 무료로 다운로드하고 사용할 수 있습니다. 코인은 가상 선물과 일부 추가 기능을 위한 선택형 앱 내 통화입니다. VIP 구독은 선택 사항이고 코인에는 현금 가치가 없으며, 구매는 Google Play 또는 App Store가 각 환불 규정에 따라 처리합니다.',
       },
     ],
   },
@@ -447,7 +455,7 @@ export const KO = {
   faqs: [
     {
       q: 'Sigo는 무료인가요?',
-      a: '네. Sigo 다운로드와 사용은 무료입니다. 가상 선물과 추가 기능을 위한 선택형 코인 패키지가 앱 안에 있으며 구독은 없습니다.',
+      a: '네. Sigo 다운로드와 사용은 무료입니다. 가상 선물과 추가 기능을 위한 선택형 코인 패키지가 앱 안에 있으며 선택형 VIP 구독도 있습니다.',
     },
     {
       q: '누가 Sigo를 사용할 수 있나요?',
@@ -513,7 +521,7 @@ export const KO = {
       '무료 다운로드 및 사용',
       '18세 이상 성인 전용',
       '비공개 메시지, 통화, 번역',
-      '선택형 코인, 구독 없음',
+      '선택형 코인과 선택형 VIP',
     ],
   },
   cta: {
@@ -606,7 +614,11 @@ export const ZH = {
     meet: 'renshi-xin-pengyou',
     video: 'shipin-liaotian',
     privateMsg: 'sixin',
+    nightChat: 'yeban-liaotian',
     blog: 'blog',
+    agency: 'dailishang-jihua',
+    earn: 'zhuanqian',
+    invite: 'yaoqing-haoyou-zhuanqian',
   },
   meta: {
     home: {
@@ -627,7 +639,7 @@ export const ZH = {
     download: {
       title: '下载 Sigo — 18+ 免费社交应用',
       description:
-        '下载 iOS 或 Android 版 Sigo，或在浏览器中打开网页版。免费，仅限 18+，可选金币，无订阅。',
+        '下载 iOS 或 Android 版 Sigo，或在浏览器中打开网页版。免费，仅限 18+，可选金币，可选 VIP 订阅。',
     },
   },
   home: {
@@ -660,7 +672,7 @@ export const ZH = {
     },
     {
       title: '虚拟礼物和金币',
-      body: '送一份小礼物，让某人的一天更美好。金币是可选的，在应用内购买，无需订阅。',
+      body: '送一份小礼物，让某人的一天更美好。金币是可选的，在应用内购买，VIP 订阅也是可选的。',
     },
     {
       title: '安全控制',
@@ -686,7 +698,7 @@ export const ZH = {
       },
       {
         h: '金币可选，价格清晰',
-        p: 'Sigo 可免费下载和使用。金币是用于虚拟礼物和部分附加功能的可选应用内货币。没有订阅，金币没有现金价值，购买由 Google Play 或 App Store 按其退款规则处理。',
+        p: 'Sigo 可免费下载和使用。金币是用于虚拟礼物和部分附加功能的可选应用内货币。VIP 订阅是可选的，金币没有现金价值，购买由 Google Play 或 App Store 按其退款规则处理。',
       },
     ],
   },
@@ -742,7 +754,7 @@ export const ZH = {
   faqs: [
     {
       q: 'Sigo 免费吗？',
-      a: '是的。下载和使用 Sigo 免费。应用内提供可选金币包，用于虚拟礼物和附加功能，没有订阅。',
+      a: '是的。下载和使用 Sigo 免费。应用内提供可选金币包，用于虚拟礼物和附加功能，还可选择 VIP 订阅解锁额外功能。',
     },
     {
       q: '谁可以使用 Sigo？',
@@ -808,7 +820,7 @@ export const ZH = {
       '免费下载和使用',
       '仅限 18 岁及以上成年人',
       '私密消息、通话和翻译',
-      '可选金币，无订阅',
+      '可选金币与可选 VIP',
     ],
   },
   cta: {
@@ -901,7 +913,11 @@ export const MS = {
     meet: 'kenalan-baharu',
     video: 'panggilan-video',
     privateMsg: 'mesej-peribadi',
+    nightChat: 'sembang-malam',
     blog: 'panduan',
+    agency: 'program-agensi',
+    earn: 'jana-wang',
+    invite: 'jemput-sahabat-jana-wang',
   },
   meta: {
     home: {
@@ -922,7 +938,7 @@ export const MS = {
     download: {
       title: 'Muat turun Sigo — Aplikasi sosial percuma 18+',
       description:
-        'Muat turun Sigo untuk iOS atau Android, atau buka versi web dalam pelayar. Percuma, hanya 18+, dengan syiling pilihan dan tanpa langganan.',
+        'Muat turun Sigo untuk iOS atau Android, atau buka versi web dalam pelayar. Percuma, hanya 18+, dengan syiling pilihan dan langganan VIP pilihan.',
     },
   },
   home: {
@@ -955,7 +971,7 @@ export const MS = {
     },
     {
       title: 'Hadiah maya dan syiling',
-      body: 'Hantar hadiah kecil untuk menceriakan hari seseorang. Syiling adalah pilihan dan dibeli dalam aplikasi — tanpa langganan.',
+      body: 'Hantar hadiah kecil untuk menceriakan hari seseorang. Syiling adalah pilihan dan dibeli dalam aplikasi; langganan VIP juga pilihan.',
     },
     {
       title: 'Kawalan keselamatan',
@@ -981,7 +997,7 @@ export const MS = {
       },
       {
         h: 'Syiling pilihan, harga jelas',
-        p: 'Sigo percuma untuk dimuat turun dan digunakan. Syiling ialah mata wang dalam aplikasi yang pilihan untuk hadiah maya dan beberapa tambahan. Tiada langganan, syiling tiada nilai tunai, dan pembelian diproses oleh Google Play atau App Store mengikut peraturan bayaran balik mereka.',
+        p: 'Sigo percuma untuk dimuat turun dan digunakan. Syiling ialah mata wang dalam aplikasi yang pilihan untuk hadiah maya dan beberapa tambahan. Langganan VIP adalah pilihan, syiling tiada nilai tunai, dan pembelian diproses oleh Google Play atau App Store mengikut peraturan bayaran balik mereka.',
       },
     ],
   },
@@ -1037,7 +1053,7 @@ export const MS = {
   faqs: [
     {
       q: 'Adakah Sigo percuma?',
-      a: 'Ya. Memuat turun dan menggunakan Sigo adalah percuma. Terdapat pakej syiling pilihan dalam aplikasi untuk hadiah maya dan tambahan, dan tiada langganan.',
+      a: 'Ya. Memuat turun dan menggunakan Sigo adalah percuma. Terdapat pakej syiling pilihan dalam aplikasi untuk hadiah maya dan tambahan, dan langganan VIP pilihan membuka ciri tambahan.',
     },
     {
       q: 'Siapa boleh menggunakan Sigo?',
@@ -1103,7 +1119,7 @@ export const MS = {
       'Percuma untuk dimuat turun dan digunakan',
       'Hanya untuk dewasa 18+',
       'Mesej peribadi, panggilan dan terjemahan',
-      'Syiling pilihan, tanpa langganan',
+      'Syiling pilihan dan VIP pilihan',
     ],
   },
   cta: {
@@ -1196,7 +1212,11 @@ export const FA = {
     meet: 'ashnaii',
     video: 'tamas-video',
     privateMsg: 'payam-khosusi',
+    nightChat: 'chat-shabaneh',
     blog: 'blog',
+    agency: 'barnameh-agence',
+    earn: 'kasb-daramad',
+    invite: 'davat-az-doustan-kasb-daramad',
   },
   meta: {
     home: {
@@ -1217,7 +1237,7 @@ export const FA = {
     download: {
       title: 'دانلود Sigo — اپلیکیشن اجتماعی رایگان ۱۸+',
       description:
-        'Sigo را برای iOS یا Android دانلود کن یا نسخه وب را در مرورگر باز کن. رایگان، فقط ۱۸+، با سکه‌های اختیاری و بدون اشتراک.',
+        'Sigo را برای iOS یا Android دانلود کن یا نسخه وب را در مرورگر باز کن. رایگان، فقط ۱۸+، با سکه‌های اختیاری و اشتراک VIP اختیاری.',
     },
   },
   home: {
@@ -1250,7 +1270,7 @@ export const FA = {
     },
     {
       title: 'هدایای مجازی و سکه‌ها',
-      body: 'با یک هدیه کوچک روز کسی را بهتر کن. سکه‌ها اختیاری هستند و داخل برنامه خریداری می‌شوند — بدون اشتراک.',
+      body: 'با یک هدیه کوچک روز کسی را بهتر کن. سکه‌ها اختیاری هستند و داخل برنامه خریداری می‌شوند؛ اشتراک VIP هم اختیاری است.',
     },
     {
       title: 'کنترل‌های امنیتی',
@@ -1276,7 +1296,7 @@ export const FA = {
       },
       {
         h: 'سکه‌ها اختیاری، قیمت‌ها روشن',
-        p: 'دانلود و استفاده از Sigo رایگان است. سکه‌ها یک ارز داخلی اختیاری برای هدایای مجازی و برخی امکانات اضافه هستند. اشتراکی وجود ندارد، سکه‌ها ارزش نقدی ندارند و خریدها توسط Google Play یا App Store طبق قوانین بازپرداخت آن‌ها پردازش می‌شود.',
+        p: 'دانلود و استفاده از Sigo رایگان است. سکه‌ها یک ارز داخلی اختیاری برای هدایای مجازی و برخی امکانات اضافه هستند. اشتراک VIP اختیاری است، سکه‌ها ارزش نقدی ندارند و خریدها توسط Google Play یا App Store طبق قوانین بازپرداخت آن‌ها پردازش می‌شود.',
       },
     ],
   },
@@ -1332,7 +1352,7 @@ export const FA = {
   faqs: [
     {
       q: 'آیا Sigo رایگان است؟',
-      a: 'بله. دانلود و استفاده از Sigo رایگان است. بسته‌های سکه اختیاری برای هدایای مجازی و امکانات اضافه در برنامه وجود دارد و اشتراکی نیست.',
+      a: 'بله. دانلود و استفاده از Sigo رایگان است. بسته‌های سکه اختیاری برای هدایای مجازی و امکانات اضافه در برنامه وجود دارد و اشتراک VIP اختیاری امکانات بیشتری می‌دهد.',
     },
     {
       q: 'چه کسی می‌تواند از Sigo استفاده کند؟',
@@ -1398,7 +1418,7 @@ export const FA = {
       'دانلود و استفاده رایگان',
       'فقط برای بزرگسالان ۱۸+',
       'پیام خصوصی، تماس و ترجمه',
-      'سکه‌های اختیاری، بدون اشتراک',
+      'سکه‌های اختیاری و VIP اختیاری',
     ],
   },
   cta: {

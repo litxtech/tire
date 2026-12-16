@@ -135,6 +135,26 @@ export function TransactionDetailSheet({
             value={t(COIN_KIND_KEYS[entry.coinKind])}
           />
           <DetailRow label={t('wallet.detail.reference')} value={reference} />
+          {entry.privatePhoto ? (
+            <>
+              <DetailRow
+                label={t('privatePhotos.sell.buyerPays')}
+                value={`${formatNumberValue(entry.privatePhoto.priceCoins, locale)} ${t('wallet.coinUnit')}`}
+              />
+              <DetailRow
+                label={
+                  entry.privatePhoto.role === 'seller'
+                    ? t('wallet.privatePhoto.yourShare')
+                    : t('wallet.privatePhoto.creatorShare')
+                }
+                value={`${formatNumberValue(entry.privatePhoto.sellerCoins, locale)} ${t('wallet.coinUnit')}`}
+              />
+              <DetailRow
+                label={t('wallet.privatePhoto.platformShare')}
+                value={`${formatNumberValue(entry.privatePhoto.commissionCoins, locale)} ${t('wallet.coinUnit')}`}
+              />
+            </>
+          ) : null}
           {minutes !== null ? (
             <DetailRow
               label={t('earnings.detail.duration')}

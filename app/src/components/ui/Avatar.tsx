@@ -45,8 +45,9 @@ export function Avatar({
   const activeFrame = frame !== undefined ? frame : fetched;
   const flags = useVipFlags(userId);
   const initials = initialsOf(name);
-  const showVip = flags.showBadge && size >= 32;
-  const vipSize = Math.min(26, Math.max(14, Math.round(size * 0.3)));
+  const showVip = flags.showBadge && size >= 20;
+  const vipSize = Math.min(26, Math.max(12, Math.round(size * 0.42)));
+  const vipBorder = size < 32 ? 1 : 1.5;
 
   const content = (
     <View>
@@ -97,7 +98,7 @@ export function Avatar({
             width: vipSize,
             height: vipSize,
             borderRadius: vipSize / 2,
-            borderWidth: 1.5,
+            borderWidth: vipBorder,
             borderColor: colors.background,
             alignItems: 'center',
             justifyContent: 'center',

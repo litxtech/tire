@@ -1,3 +1,4 @@
+import { trackAction } from '@/features/activity/tracker';
 import { parseLocationMetadata } from '@/features/maps/api';
 import { fetchIdentityBadges } from '@/features/profile/identityBadges';
 import { mediaApiFetch } from '@/services/apiClient';
@@ -208,27 +209,52 @@ export async function startDirectConversation(peerId: string): Promise<string> {
   return id;
 }
 
-export async function listConversations(conversationId?: string): Promise<ConversationSummary[]> {
+export interface ListConversationsOptions {
+  /** Kimlik rozetleri ayrı istekte tamamlanır; liste ilk boyamayı bekletmemek için kapatılabilir. */
+  includeBadges?: boolean;
+}
+
+export async function listConversations(
+  conversationId?: string,
+  options: ListConversationsOptions = {}
+): Promise<ConversationSummary[]> {
   const { data, error } = await supabase.rpc('list_conversations', {
     p_conversation_id: conversationId ?? null,
   });
   if (error) throw toDataError(error, 'errors.loadFailed');
   const conversations = ((data ?? []) as RawConversation[]).map(parseConversation);
-  if (conversations.length > 0) {
-    const badges = await fetchIdentityBadges(conversations.map((item) => item.peer.id));
-    for (const conversation of conversations) {
-      const badge = badges.get(conversation.peer.id);
-      if (badge) {
-        conversation.peer.identityVerified = badge.verified;
-        conversation.peer.identityGender = badge.gender;
-      }
-    }
+  if (options.includeBadges !== false && conversations.length > 0) {
+    return hydrateConversationIdentities(conversations);
   }
   return conversations;
 }
 
-export async function fetchConversation(conversationId: string): Promise<ConversationSummary | null> {
-  const rows = await listConversations(conversationId);
+/** Sohbet listesindeki eşlerin doğrulama rozetlerini ayrı istekle birleştirir. */
+export async function hydrateConversationIdentities(
+  conversations: ConversationSummary[]
+): Promise<ConversationSummary[]> {
+  if (conversations.length === 0) return conversations;
+  const badges = await fetchIdentityBadges(conversations.map((item) => item.peer.id));
+  if (badges.size === 0) return conversations;
+  return conversations.map((conversation) => {
+    const badge = badges.get(conversation.peer.id);
+    if (!badge) return conversation;
+    return {
+      ...conversation,
+      peer: {
+        ...conversation.peer,
+        identityVerified: badge.verified,
+        identityGender: badge.gender,
+      },
+    };
+  });
+}
+
+export async function fetchConversation(
+  conversationId: string,
+  options: ListConversationsOptions = {}
+): Promise<ConversationSummary | null> {
+  const rows = await listConversations(conversationId, options);
   return rows[0] ?? null;
 }
 
@@ -307,6 +333,10 @@ export async function sendMessage(item: QueuedMessage): Promise<ChatMessage> {
       p_attachments: attachments.map(attachmentPayload),
     });
     if (error) throw toMessageError(error, 'messages.sendFailed');
+    trackAction('message_sent', {
+      kind: item.kind ?? null,
+      attachments: attachments.length,
+    });
     return parseMessage(data as RawMessage);
   }
 
@@ -320,6 +350,10 @@ export async function sendMessage(item: QueuedMessage): Promise<ChatMessage> {
     p_attachment: attachment,
   });
   if (error) throw toMessageError(error, 'messages.sendFailed');
+  trackAction('message_sent', {
+    kind: item.kind ?? null,
+    attachments: attachments.length,
+  });
   return parseMessage(data as RawMessage);
 }
 

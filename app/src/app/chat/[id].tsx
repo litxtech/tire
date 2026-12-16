@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useFeature } from '@/features/featureControls';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
@@ -45,6 +46,7 @@ import type { ChatMessage, ConversationSummary, MessageAttachment } from '@/feat
 import { newClientId, peerName, sameDay } from '@/features/messages/utils';
 import { useAutoTranslate } from '@/features/messages/useAutoTranslate';
 import { useChat } from '@/features/messages/useChat';
+import { prefetchPublicProfile } from '@/features/profile/publicProfileCache';
 import {
   MAX_CHAT_MEDIA,
   useChatMediaSend,
@@ -69,8 +71,8 @@ const EXTENSION_CONTENT_TYPES: Record<string, string> = {
   jpeg: 'image/jpeg',
   png: 'image/png',
   webp: 'image/webp',
-  heic: 'image/jpeg',
-  heif: 'image/jpeg',
+  heic: 'image/heic',
+  heif: 'image/heif',
   mp4: 'video/mp4',
   mov: 'video/quicktime',
   qt: 'video/quicktime',
@@ -106,8 +108,17 @@ export default function ChatScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const conversationId = id ?? '';
-
-  useScreenProtection(`chat:${conversationId || 'unknown'}`);
+  const screenOn = useFeature('chat.screen');
+  const callOn = useFeature('chat.call');
+  const actionsMenuOn = useFeature('chat.actions_menu');
+  const searchOn = useFeature('chat.search');
+  const mediaOn = useFeature('chat.media');
+  const cameraPhotoOn = useFeature('chat.camera_photo');
+  const cameraVideoOn = useFeature('chat.camera_video');
+  const replyOn = useFeature('chat.reply');
+  const editMessageOn = useFeature('chat.edit_message');
+  const forwardOn = useFeature('chat.forward');
+  const deleteMessageOn = useFeature('chat.delete_message');
 
   const {
     messages,
@@ -133,6 +144,14 @@ export default function ChatScreen() {
     updateFlags,
     addTranslation,
   } = useChat(conversationId);
+
+  useScreenProtection(`chat:${conversationId || 'unknown'}`, true, {
+    surface: 'chat',
+    entityType: 'conversation',
+    entityId: conversationId || null,
+    targetUserId: peer?.id ?? null,
+    targetUsername: peer?.username ?? null,
+  });
 
   const { translatingIds } = useAutoTranslate({
     conversationId,
@@ -201,6 +220,7 @@ export default function ChatScreen() {
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const previousFirstRef = useRef<string | null>(null);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingMediaActionRef = useRef<(() => void) | null>(null);
 
   useEffect(
     () => () => {
@@ -326,16 +346,33 @@ export default function ChatScreen() {
     setComposerOpen(true);
   }
 
-  async function openMediaLibrary() {
+  /**
+   * Seçim sayfası (BottomSheet) kapanırken picker'ı hemen sunmak iOS'ta sunum
+   * çakışmasına yol açıyor. Sabit bir gecikme yerine modalın kapanış
+   * animasyonunun bitişini (onDismiss) bekleriz; Android'de bekleme gereksiz.
+   */
+  function runMediaAction(action: () => Promise<void>) {
+    if (Platform.OS === 'ios') {
+      pendingMediaActionRef.current = () => void action();
+      setMediaOpen(false);
+      return;
+    }
     setMediaOpen(false);
-    // Modal kapanış animasyonu bitmeden picker sunulursa iOS sunum çakışır ve picker sessizce açılmaz.
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    void action();
+  }
 
+  function handleMediaSheetDismiss() {
+    const action = pendingMediaActionRef.current;
+    pendingMediaActionRef.current = null;
+    if (action) action();
+  }
+
+  async function openMediaLibrary() {
     // Android 13+ sistem fotoğraf seçicisini kullanır ve çalışma zamanı izni
     // gerektirmez. Android 14'te "Seçili fotoğraflar" (limited) modunda izin
     // yanıtı granted=false dönebildiği için burada izin istemiyoruz; aksi
     // halde kullanıcı medya seçemeden hata görüyordu.
-    if (Platform.OS !== 'android') {
+    if (Platform.OS === 'ios') {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted && permission.accessPrivileges !== 'limited') {
         Alert.alert(t('messages.photoPermissionTitle'), t('messages.photoPermissionBody'));
@@ -344,20 +381,23 @@ export default function ChatScreen() {
     }
 
     try {
+      // Cihazda sıkıştırma varsa picker orijinal dosyayı anında döndürür
+      // (quality 1 + Current); JPEG/H.264 dönüşümü gönderim sırasında tek
+      // geçişte yapılır. Eski derlemede sıkıştırıcı yoksa picker içinde uyumlu
+      // temsile (JPEG) çevrilir.
+      const fastLibrary = mediaCompressionAvailable();
       const result = await ImagePicker.launchImageLibraryAsync({
         // Tek seferde karışık fotoğraf + video seçimi.
         mediaTypes: ['images', 'videos'],
         allowsMultipleSelection: true,
         orderedSelection: true,
         selectionLimit: Math.max(1, MAX_CHAT_MEDIA - composerAssets.length),
-        // Cihazda sıkıştırma varsa picker'da ikinci kez kodlamayız: tam boy
-        // görsel gelir, sohbete özel tek geçişte 1440 px JPEG'e indirilir (daha hızlı).
-        quality: mediaCompressionAvailable() ? 1 : 0.8,
-        // iOS varsayılanı HEIC/HEVC döndürebiliyor; uyumlu (H.264/JPEG) temsili iste.
+        quality: fastLibrary ? 1 : 0.8,
         ...(Platform.OS === 'ios'
           ? {
-              preferredAssetRepresentationMode:
-                ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+              preferredAssetRepresentationMode: fastLibrary
+                ? ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current
+                : ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
             }
           : {}),
       });
@@ -370,21 +410,18 @@ export default function ChatScreen() {
   }
 
   async function openCamera(kind: 'image' | 'video') {
-    setMediaOpen(false);
-    await new Promise((resolve) => setTimeout(resolve, 400));
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
       Alert.alert(t('messages.cameraPermissionTitle'), t('messages.cameraPermissionBody'));
       return;
     }
     try {
+      const fastCapture = mediaCompressionAvailable();
       const result = await ImagePicker.launchCameraAsync({
         mediaTypes: [kind === 'video' ? 'videos' : 'images'],
-        quality: kind === 'video' || mediaCompressionAvailable() ? 1 : 0.8,
-        // iPhone kamera videoları HEVC olabiliyor; uyumlu H.264 720p çıktısı iste.
-        ...(Platform.OS === 'ios' && kind === 'video'
-          ? { videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720 }
-          : {}),
+        // iPhone kamera videoları .MOV/HEVC olabilir; H.264 MP4'e çevrim
+        // seçim anında değil gönderim sırasında (ilerleme göstergesiyle) yapılır.
+        quality: fastCapture ? 1 : 0.8,
       });
       if (result.canceled) return;
       appendComposerAssets(assetsFromPicker(result.assets));
@@ -615,11 +652,14 @@ export default function ChatScreen() {
     }
   }
 
-  const chatActionsVisible = actionsOpen;
+  const chatActionsVisible = actionsOpen && actionsMenuOn;
+
+  if (!screenOn) return <Redirect href="/(tabs)/messages" />;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top']}>
-      <KeyboardAvoidingView
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top']}>
+        <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior="padding"
       >
@@ -714,7 +754,11 @@ export default function ChatScreen() {
           <Pressable
             accessibilityRole="button"
             disabled={!peer}
-            onPress={() => peer && router.push(`/u/${peer.username}`)}
+            onPress={() => {
+              if (!peer) return;
+              prefetchPublicProfile({ id: peer.id, username: peer.username });
+              router.push({ pathname: '/u/[username]', params: { username: peer.username, id: peer.id } });
+            }}
             style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 }}
           >
             <Avatar
@@ -747,6 +791,7 @@ export default function ChatScreen() {
             </View>
           </Pressable>
 
+          {callOn ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('discover.call')}
@@ -756,6 +801,8 @@ export default function ChatScreen() {
           >
             <Ionicons name="call-outline" size={21} color={colors.accent} />
           </Pressable>
+          ) : null}
+          {actionsMenuOn ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('messages.actions')}
@@ -765,10 +812,11 @@ export default function ChatScreen() {
           >
             <Ionicons name="ellipsis-vertical" size={20} color={colors.text} />
           </Pressable>
+          ) : null}
         </View>
         )}
 
-        {searchOpen ? (
+        {searchOpen && searchOn ? (
           <View
             style={{
               flexDirection: 'row',
@@ -1025,7 +1073,7 @@ export default function ChatScreen() {
               onDismiss={handleDismissMedia}
             />
           ) : null}
-          {replyTo || editing ? (
+          {replyOn && (replyTo || editing) ? (
             <View
               style={{
                 flexDirection: 'row',
@@ -1073,10 +1121,14 @@ export default function ChatScreen() {
               paddingTop: spacing.xs,
             }}
           >
+            {mediaOn ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('messages.addMedia')}
-              onPress={() => setMediaOpen(true)}
+              onPress={() => {
+                pendingMediaActionRef.current = null;
+                setMediaOpen(true);
+              }}
               style={{
                 width: 38,
                 height: 38,
@@ -1088,6 +1140,7 @@ export default function ChatScreen() {
             >
               <Ionicons name="add" size={22} color={colors.accent} />
             </Pressable>
+            ) : null}
 
             <TextInput
               ref={inputRef}
@@ -1141,25 +1194,30 @@ export default function ChatScreen() {
       </KeyboardAvoidingView>
 
       <BottomSheet
-        visible={mediaOpen}
+        visible={mediaOpen && mediaOn}
         title={t('messages.addMedia')}
         onClose={() => setMediaOpen(false)}
+        onDismiss={handleMediaSheetDismiss}
       >
         <SheetAction
           icon="images-outline"
           label={t('messages.mediaLibraryTitle')}
-          onPress={() => void openMediaLibrary()}
+          onPress={() => runMediaAction(openMediaLibrary)}
         />
+        {cameraPhotoOn ? (
         <SheetAction
           icon="camera-outline"
           label={t('feed.cameraPhoto')}
-          onPress={() => void openCamera('image')}
+          onPress={() => runMediaAction(() => openCamera('image'))}
         />
+        ) : null}
+        {cameraVideoOn ? (
         <SheetAction
           icon="videocam-outline"
           label={t('feed.recordVideo')}
-          onPress={() => void openCamera('video')}
+          onPress={() => runMediaAction(() => openCamera('video'))}
         />
+        ) : null}
       </BottomSheet>
 
       <BottomSheet
@@ -1197,7 +1255,7 @@ export default function ChatScreen() {
               ))}
             </View>
 
-            {!actionMessage.deletedForAll ? (
+            {replyOn && !actionMessage.deletedForAll ? (
               <SheetAction icon="arrow-undo-outline" label={t('messages.reply')} onPress={() => startReply(actionMessage)} />
             ) : null}
             {actionMessage.body ? (
@@ -1211,12 +1269,13 @@ export default function ChatScreen() {
                 }}
               />
             ) : null}
-            {actionMessage.senderId === viewerId &&
+            {editMessageOn && actionMessage.senderId === viewerId &&
             actionMessage.body &&
             !actionMessage.deletedForAll ? (
               <SheetAction icon="pencil-outline" label={t('messages.edit')} onPress={() => startEdit(actionMessage)} />
             ) : null}
-            {(actionMessage.body || actionMessage.attachments.length > 0) &&
+            {forwardOn &&
+            (actionMessage.body || actionMessage.attachments.length > 0) &&
             !actionMessage.deletedForAll ? (
               <SheetAction
                 icon="arrow-redo-outline"
@@ -1253,7 +1312,7 @@ export default function ChatScreen() {
                 }}
               />
             ) : null}
-            {!actionMessage.deletedForAll ? (
+            {deleteMessageOn && !actionMessage.deletedForAll ? (
               <SheetAction
                 icon="trash-outline"
                 label={t('messages.delete')}
@@ -1304,6 +1363,7 @@ export default function ChatScreen() {
             setActionsOpen(false);
           }}
         />
+        {searchOn ? (
         <SheetAction
           icon="search-outline"
           label={t('messages.searchInChat')}
@@ -1312,6 +1372,7 @@ export default function ChatScreen() {
             setActionsOpen(false);
           }}
         />
+        ) : null}
         <SheetAction
           icon="flag-outline"
           label={t('safety.report')}
@@ -1334,7 +1395,7 @@ export default function ChatScreen() {
       </BottomSheet>
 
       <BottomSheet
-        visible={Boolean(forwarding)}
+        visible={Boolean(forwarding) && forwardOn}
         title={t('messages.forwardTo')}
         onClose={() => setForwarding(null)}
       >
@@ -1418,6 +1479,8 @@ export default function ChatScreen() {
         />
       ) : null}
 
+      </SafeAreaView>
+
       <MediaComposerModal
         visible={composerOpen}
         assets={composerAssets}
@@ -1439,6 +1502,6 @@ export default function ChatScreen() {
           })
         }
       />
-    </SafeAreaView>
+    </View>
   );
 }

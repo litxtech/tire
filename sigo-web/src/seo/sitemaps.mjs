@@ -1,4 +1,5 @@
 import { SITE, escapeXml, absolute } from './config.mjs';
+import { imageUrlsForPage } from './media.mjs';
 import {
   homePages,
   featuresPages,
@@ -6,8 +7,15 @@ import {
   downloadPages,
   landingPages,
   countryPages,
+  cityPages,
+  districtPages,
+  neighborhoodPages,
+  localIntentPages,
+  countryTopicPages,
   blogIndexPages,
   blogPostPages,
+  worldClockHubPages,
+  worldClockCountryPages,
 } from './routes.mjs';
 
 // Cloudflare/Google limits: 50,000 URLs and 50 MB uncompressed per file.
@@ -19,9 +27,42 @@ export const SITEMAP_FILES = [
   { name: 'languages.xml', pages: () => homePages() },
   { name: 'pages.xml', pages: () => [...featuresPages(), ...faqPages(), ...downloadPages()] },
   { name: 'countries.xml', pages: () => countryPages() },
+  { name: 'cities.xml', pages: () => cityPages() },
+  { name: 'districts.xml', pages: () => districtPages() },
+  { name: 'neighborhoods.xml', pages: () => neighborhoodPages() },
+  { name: 'local-intents.xml', pages: () => localIntentPages() },
+  { name: 'country-topics.xml', pages: () => countryTopicPages() },
   { name: 'landing-pages.xml', pages: () => landingPages() },
+  { name: 'world-time.xml', pages: () => [...worldClockHubPages(), ...worldClockCountryPages()] },
   { name: 'blog.xml', pages: () => [...blogIndexPages(), ...blogPostPages()] },
 ];
+
+const ALL_IMAGES_PAGE_TYPES = new Set(['home', 'features', 'download']);
+const TWO_IMAGES_PAGE_TYPES = new Set(['landing']);
+const ONE_IMAGE_PAGE_TYPES = new Set(['blog', 'post', 'faq', 'worldHub']);
+
+function sitemapImagesForPage(page) {
+  const images = imageUrlsForPage();
+  if (ALL_IMAGES_PAGE_TYPES.has(page.type)) return images;
+  if (TWO_IMAGES_PAGE_TYPES.has(page.type)) return images.filter((image) => image.key === 'banner' || image.key === 'discover');
+  if (ONE_IMAGE_PAGE_TYPES.has(page.type)) return images.filter((image) => image.key === 'banner');
+  return [];
+}
+
+function imageEntries(page) {
+  const images = sitemapImagesForPage(page);
+  if (!images.length) return '';
+  return images
+    .map(
+      (image) =>
+        `    <image:image>
+      <image:loc>${escapeXml(image.url)}</image:loc>
+      <image:title>${escapeXml(image.title)}</image:title>
+      <image:caption>${escapeXml(image.title)}</image:caption>
+    </image:image>`,
+    )
+    .join('\n');
+}
 
 function urlEntry(page) {
   const alternates = page.alternates
@@ -33,13 +74,15 @@ function urlEntry(page) {
   const xDefault = page.xDefault
     ? `\n    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(absolute(page.xDefault))}"/>`
     : '';
+  const imageXml = imageEntries(page);
   return `  <url>
     <loc>${escapeXml(page.canonical)}</loc>
     <lastmod>${escapeXml(page.lastmod)}</lastmod>
     <changefreq>${escapeXml(page.changefreq)}</changefreq>
     <priority>${escapeXml(page.priority)}</priority>
 ${alternates}${xDefault}
-  </url>`;
+${imageXml}
+  </url>`.replace(/\n\n  <\/url>/, '\n  </url>');
 }
 
 export function buildUrlset(pages) {
@@ -52,19 +95,24 @@ export function buildUrlset(pages) {
     seen.add(page.canonical);
   }
   return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 ${pages.map(urlEntry).join('\n')}
 </urlset>
 `;
 }
 
+function latestLastmod(pages) {
+  return pages.reduce((max, page) => (page.lastmod > max ? page.lastmod : max), SITE.lastmod);
+}
+
 export function buildSitemapIndex() {
-  const entries = SITEMAP_FILES.map(
-    (file) => `  <sitemap>
+  const entries = SITEMAP_FILES.map((file) => {
+    const lastmod = latestLastmod(file.pages());
+    return `  <sitemap>
     <loc>${escapeXml(absolute(`/sitemaps/${file.name}`))}</loc>
-    <lastmod>${escapeXml(SITE.lastmod)}</lastmod>
-  </sitemap>`,
-  ).join('\n');
+    <lastmod>${escapeXml(lastmod)}</lastmod>
+  </sitemap>`;
+  }).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${entries}

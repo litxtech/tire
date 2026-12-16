@@ -13,8 +13,11 @@ export function PresenceHeartbeat() {
   useEffect(() => {
     if (!user) return;
 
-    recordDailyActivity().catch(() => undefined);
-    registerDevice().catch(() => undefined);
+    // Günlük görev ve cihaz kaydı ilk ekranı bekletmesin; presence hemen güncellenir.
+    const deferred = setTimeout(() => {
+      recordDailyActivity().catch(() => undefined);
+      registerDevice().catch(() => undefined);
+    }, 1500);
 
     let timer: ReturnType<typeof setInterval> | null = null;
 
@@ -45,6 +48,7 @@ export function PresenceHeartbeat() {
     });
 
     return () => {
+      clearTimeout(deferred);
       stop();
       subscription.remove();
       markPresenceOffline().catch(() => undefined);

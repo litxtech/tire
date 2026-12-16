@@ -21,6 +21,7 @@ import { formatDateTime, formatNumber, shortId } from '../lib/format';
 
 type StarTab = 'overview' | 'contests' | 'featured' | 'moderation' | 'settings';
 type ContestStatus = 'draft' | 'active' | 'paused' | 'finalized' | 'cancelled';
+type FirstPlaceCreditMode = 'auto' | 'manual';
 type PlacementType = 'gold' | 'silver' | 'bronze' | 'top_rated' | 'editorial';
 type PlacementStatus = 'active' | 'expired' | 'removed';
 
@@ -57,6 +58,12 @@ interface StarSettings {
   cluster_window_minutes: number;
   cluster_min_count: number;
   default_featured_days: number;
+  weekly_gold_coins: number;
+  weekly_silver_coins: number;
+  weekly_bronze_coins: number;
+  weekly_winners_count: number;
+  weekly_featured_days: number;
+  first_place_credit_mode: FirstPlaceCreditMode;
   updated_at: string | null;
   updated_by: string | null;
 }
@@ -108,6 +115,7 @@ interface StarContest {
   silver_coins: number;
   bronze_coins: number;
   featured_days: number;
+  first_place_credit_mode: FirstPlaceCreditMode;
   finalized_at: string | null;
   cancelled_at: string | null;
   results_count: number;
@@ -170,9 +178,20 @@ interface ContestPlacement {
   post: AdminPost | null;
 }
 
+interface ContestRankingRow {
+  rank: number;
+  post_id: string;
+  user_id: string;
+  final_score: number;
+  rating_count: number;
+  rating_sum: number;
+  post: AdminPost | null;
+}
+
 interface ContestDetailData {
   contest: StarContest;
   results: ContestResult[];
+  ranking: ContestRankingRow[];
   rewards: StarReward[];
   featured: ContestPlacement[];
   moderation: Array<{
@@ -254,6 +273,7 @@ interface ContestForm {
   silver_coins: string;
   bronze_coins: string;
   featured_days: string;
+  first_place_credit_mode: FirstPlaceCreditMode;
 }
 
 const LIMIT = 20;
@@ -323,6 +343,7 @@ function emptyContestForm(): ContestForm {
     silver_coins: '50',
     bronze_coins: '25',
     featured_days: '7',
+    first_place_credit_mode: 'auto',
   };
 }
 
@@ -341,6 +362,7 @@ function formFromContest(contest: StarContest): ContestForm {
     silver_coins: String(contest.silver_coins),
     bronze_coins: String(contest.bronze_coins),
     featured_days: String(contest.featured_days),
+    first_place_credit_mode: contest.first_place_credit_mode ?? 'auto',
   };
 }
 
@@ -650,6 +672,7 @@ function ContestsPanel({ canManage }: { canManage: boolean }) {
             silver_coins: Number(form.silver_coins),
             bronze_coins: Number(form.bronze_coins),
             featured_days: Number(form.featured_days),
+            first_place_credit_mode: form.first_place_credit_mode,
           },
         });
       } else {
@@ -666,7 +689,7 @@ function ContestsPanel({ canManage }: { canManage: boolean }) {
           p_silver_coins: Number(form.silver_coins),
           p_bronze_coins: Number(form.bronze_coins),
           p_featured_days: Number(form.featured_days),
-          p_configuration: {},
+          p_configuration: { first_place_credit_mode: form.first_place_credit_mode },
         });
       }
       setNotice(form.id ? 'Yarışma güncellendi.' : 'Yarışma taslak olarak oluşturuldu.');
@@ -761,7 +784,8 @@ function ContestsPanel({ canManage }: { canManage: boolean }) {
                         {formatNumber(contest.gold_coins)} / {formatNumber(contest.silver_coins)} /{' '}
                         {formatNumber(contest.bronze_coins)}
                         <small className="block muted">
-                          {contest.winners_count} kazanan · {contest.featured_days}g öne çıkarma
+                          {contest.winners_count} kazanan · {contest.featured_days}g öne çıkarma · 1. sıra{' '}
+                          {contest.first_place_credit_mode === 'manual' ? 'manuel' : 'otomatik'}
                         </small>
                       </td>
                       <td>
@@ -974,11 +998,30 @@ function ContestsPanel({ canManage }: { canManage: boolean }) {
                   onChange={(event) => setForm({ ...form, featured_days: event.target.value })}
                 />
               </Field>
+              <Field
+                label="1. sıra coin ödülü"
+                hint="Manuel seçilirse 1. sıranın coin ödülü finalizasyonda otomatik yüklenmez; admin panelinden elle dağıtılır."
+              >
+                <select
+                  className="input"
+                  value={form.first_place_credit_mode}
+                  onChange={(event) =>
+                    setForm({
+                      ...form,
+                      first_place_credit_mode: event.target.value as FirstPlaceCreditMode,
+                    })
+                  }
+                >
+                  <option value="auto">Otomatik yükleme</option>
+                  <option value="manual">Manuel dağıtım</option>
+                </select>
+              </Field>
             </div>
             <InfoBanner>
               Sıralama yalnızca geçerli ve tekil puanlayıcıların ağırlıklı skoruyla hesaplanır; görüntüleme
               sayısı sıralamaya etki etmez. Sonuçlandırma işlemi kazananları, rozetleri ve öne çıkarmayı
-              oluşturur; coin ödülleri ayrıca dağıtılır.
+              oluşturur; coin ödülleri seçilen 1. sıra moduna göre otomatik yüklenir veya manuel dağıtım
+              bekler.
             </InfoBanner>
           </>
         )}
@@ -1033,7 +1076,8 @@ function ContestDetailModal({
     contestId,
   ]);
   const [distributing, setDistributing] = useState<string | null>(null);
-  const [disqualify, setDisqualify] = useState<ContestResult | null>(null);
+  const [modeSaving, setModeSaving] = useState(false);
+  const [disqualify, setDisqualify] = useState<{ post_id: string } | null>(null);
   const [removeFeatured, setRemoveFeatured] = useState(true);
   const [invalidateRatings, setInvalidateRatings] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -1060,6 +1104,30 @@ function ContestDetailModal({
       setActionError(friendlyError(caught));
     } finally {
       setDistributing(null);
+    }
+  }
+
+  async function changeMode(mode: FirstPlaceCreditMode) {
+    if (!detail.data || modeSaving) return;
+    setModeSaving(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      await rpc('admin_update_star_contest', {
+        p_contest_id: contestId,
+        p_patch: { first_place_credit_mode: mode },
+      });
+      setNotice(
+        mode === 'manual'
+          ? '1. sıra coin ödülü manuel dağıtıma alındı.'
+          : '1. sıra coin ödülü otomatik yüklemeye alındı.',
+      );
+      detail.reload();
+      onChanged();
+    } catch (caught) {
+      setActionError(friendlyError(caught));
+    } finally {
+      setModeSaving(false);
     }
   }
 
@@ -1091,6 +1159,13 @@ function ContestDetailModal({
   }
 
   const data = detail.data;
+  const isLiveContest = data
+    ? data.contest.status === 'draft' ||
+      data.contest.status === 'active' ||
+      data.contest.status === 'paused'
+    : false;
+  const canEditMode =
+    canManage && data ? data.contest.status !== 'finalized' && data.contest.status !== 'cancelled' : false;
 
   return (
     <>
@@ -1139,7 +1214,86 @@ function ContestDetailModal({
               <Stat label="Dağıtılan coin" value={formatNumber(data.stats.distributed_coins)} tone="positive" />
             </div>
 
-            <Card title="Sıralama" padded={false}>
+            <Card
+              title="1. sıra coin ödülü"
+              subtitle="Manuel modda 1. sıranın coin ödülü finalizasyonda otomatik yüklenmez; Ödüller bölümünden elle dağıtılır."
+            >
+              <div className="row gap">
+                <select
+                  className="input"
+                  value={data.contest.first_place_credit_mode ?? 'auto'}
+                  disabled={!canEditMode || modeSaving}
+                  onChange={(event) => void changeMode(event.target.value as FirstPlaceCreditMode)}
+                  style={{ maxWidth: 280 }}
+                >
+                  <option value="auto">Otomatik yükleme</option>
+                  <option value="manual">Manuel dağıtım</option>
+                </select>
+                {modeSaving && <span className="muted">Kaydediliyor…</span>}
+              </div>
+            </Card>
+
+            {isLiveContest ? (
+              <Card title="Canlı sıralama" padded={false}>
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>Gönderi</th>
+                        <th>Ortalama</th>
+                        <th>Puan</th>
+                        <th>Skor</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.ranking.map((row) => (
+                        <tr key={`${row.rank}:${row.post_id}`}>
+                          <td>
+                            <Badge tone={row.rank === 1 ? 'amber' : row.rank === 2 ? 'slate' : row.rank === 3 ? 'red' : 'gray'}>
+                              {row.rank}
+                            </Badge>
+                          </td>
+                          <td>
+                            <PostCell post={row.post} />
+                          </td>
+                          <td>
+                            {row.rating_count > 0 ? (row.rating_sum / row.rating_count).toFixed(2) : '—'}
+                          </td>
+                          <td>{formatNumber(row.rating_count)}</td>
+                          <td className="mono">{score(row.final_score)}</td>
+                          <td className="right">
+                            {canManage && (
+                              <button
+                                className="btn tiny danger"
+                                onClick={() => {
+                                  setActionError(null);
+                                  setRemoveFeatured(true);
+                                  setInvalidateRatings(false);
+                                  setDisqualify({ post_id: row.post_id });
+                                }}
+                              >
+                                Sıralamadan kaldır
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {data.ranking.length === 0 && (
+                  <Empty
+                    title="Canlı sıralama yok"
+                    hint="Yeterli geçerli puan toplandığında gönderiler burada sıralanır."
+                  />
+                )}
+              </Card>
+            ) : null}
+
+            {!isLiveContest && (
+            <Card title="Sonuçlanmış sıralama" padded={false}>
               <div className="table-wrap">
                 <table>
                   <thead>
@@ -1207,9 +1361,10 @@ function ContestDetailModal({
                 </table>
               </div>
               {data.results.length === 0 && (
-                <Empty title="Sonuç yok" hint="Yarışma sonuçlandırılmadıysa sıralama burada oluşur." />
+                <Empty title="Sonuç yok" hint="Yarışma sonuçlandırıldığında kazananlar burada listelenir." />
               )}
             </Card>
+            )}
 
             <Card title="Ödüller" padded={false}>
               <div className="table-wrap">
@@ -1338,9 +1493,9 @@ function ContestDetailModal({
 
       <ReasonModal
         open={Boolean(disqualify)}
-        title="Gönderiyi diskalifiye et"
-        description="Gönderi kazananlardan çıkarılır; öne çıkarma ve bekleyen ödüller işaretlenir."
-        confirmLabel="Diskalifiye et"
+        title="Gönderiyi sıralamadan kaldır"
+        description="Gönderi sıralamadan ve kazananlardan çıkarılır; öne çıkarma ve bekleyen ödüller işaretlenir."
+        confirmLabel="Sıralamadan kaldır"
         danger
         busy={busy}
         error={actionError}
@@ -1768,6 +1923,12 @@ function SettingsPanel({ canManage }: { canManage: boolean }) {
           cluster_window_minutes: settings.cluster_window_minutes,
           cluster_min_count: settings.cluster_min_count,
           default_featured_days: settings.default_featured_days,
+          weekly_gold_coins: settings.weekly_gold_coins,
+          weekly_silver_coins: settings.weekly_silver_coins,
+          weekly_bronze_coins: settings.weekly_bronze_coins,
+          weekly_winners_count: settings.weekly_winners_count,
+          weekly_featured_days: settings.weekly_featured_days,
+          first_place_credit_mode: settings.first_place_credit_mode,
         },
       });
       setNotice('STAR ayarları kaydedildi.');
@@ -1826,7 +1987,10 @@ function SettingsPanel({ canManage }: { canManage: boolean }) {
         }
       >
         <div className="form-grid two">
-          <Field label="SIGO STAR durumu" hint="Kapatıldığında yeni puan kabul edilmez ve vitrin gizlenir.">
+          <Field
+            label="SIGO STAR durumu"
+            hint="Kapatıldığında uygulamadaki tüm STAR butonları, profil vitrini ve STAR ekranı gizlenir; sunucu yeni puan ve yarışma verisi döndürmez. Açıldığında hepsi geri gelir."
+          >
             <label className="check-row">
               <input
                 type="checkbox"
@@ -1836,6 +2000,72 @@ function SettingsPanel({ canManage }: { canManage: boolean }) {
               />
               <span>{settings.enabled ? 'Açık' : 'Kapalı'}</span>
             </label>
+          </Field>
+          <Field label="1. sıra coin ödülü" hint="Haftalık ödül varsayılanı (0-10.000.000).">
+            <input
+              className="input"
+              type="number"
+              min={0}
+              max={10000000}
+              disabled={!canManage}
+              value={settings.weekly_gold_coins}
+              onChange={(event) => update('weekly_gold_coins', Number(event.target.value))}
+            />
+          </Field>
+          <Field label="2. sıra coin ödülü" hint="Haftalık ödül varsayılanı (0-10.000.000).">
+            <input
+              className="input"
+              type="number"
+              min={0}
+              max={10000000}
+              disabled={!canManage}
+              value={settings.weekly_silver_coins}
+              onChange={(event) => update('weekly_silver_coins', Number(event.target.value))}
+            />
+          </Field>
+          <Field label="3. sıra coin ödülü" hint="Haftalık ödül varsayılanı (0-10.000.000).">
+            <input
+              className="input"
+              type="number"
+              min={0}
+              max={10000000}
+              disabled={!canManage}
+              value={settings.weekly_bronze_coins}
+              onChange={(event) => update('weekly_bronze_coins', Number(event.target.value))}
+            />
+          </Field>
+          <Field label="1. sıra coin ödülü modu" hint="Otomatik: finalizasyonda yüklenir. Manuel: admin Ödüller bölümünden elle dağıtır.">
+            <select
+              className="input"
+              disabled={!canManage}
+              value={settings.first_place_credit_mode}
+              onChange={(event) => update('first_place_credit_mode', event.target.value as FirstPlaceCreditMode)}
+            >
+              <option value="auto">Otomatik yükleme</option>
+              <option value="manual">Manuel dağıtım</option>
+            </select>
+          </Field>
+          <Field label="Kazanan sayısı" hint="Haftalık yarışmada ödül alan ilk sıralar (1-10).">
+            <input
+              className="input"
+              type="number"
+              min={1}
+              max={10}
+              disabled={!canManage}
+              value={settings.weekly_winners_count}
+              onChange={(event) => update('weekly_winners_count', Number(event.target.value))}
+            />
+          </Field>
+          <Field label="Haftalık öne çıkarma (gün)" hint="Kazanan gönderilerin vitrinde kalacağı gün sayısı (0-90).">
+            <input
+              className="input"
+              type="number"
+              min={0}
+              max={90}
+              disabled={!canManage}
+              value={settings.weekly_featured_days}
+              onChange={(event) => update('weekly_featured_days', Number(event.target.value))}
+            />
           </Field>
           <Field label="Bayesian m" hint="Ağırlıklı skorda önceki ortalama gücü (1-1000).">
             <input

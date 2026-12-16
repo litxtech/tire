@@ -223,7 +223,10 @@ function AgencySheet({ id, onClose, onChanged }: { id: string; onClose: () => vo
                   value: [agency.contact_email, agency.contact_phone].filter(Boolean).join(' · ') || '—',
                 },
                 { label: 'Web sitesi', value: agency.website_url || '—' },
-                { label: 'Komisyon planı', value: agency.commission_plan?.name ?? '—' },
+                {
+                  label: 'Komisyon planı',
+                  value: agency.commission_plan?.name ?? "Atanmamış — varsayılan plan uygulanır",
+                },
                 { label: 'Kuruluş', value: fmtDateTime(agency.created_at) },
                 { label: 'Onay', value: fmtDateTime(agency.approved_at) },
               ]}

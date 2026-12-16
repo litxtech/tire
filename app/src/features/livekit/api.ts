@@ -22,3 +22,16 @@ export function fetchLivekitToken(callId: string): Promise<LiveKitToken> {
 export function checkLivekitStatus(): Promise<{ ok: boolean }> {
   return mediaApiFetch<{ ok: boolean }>('/livekit/status');
 }
+
+/**
+ * Yönetici canlı denetim gözlemcisi token'ı: yalnızca abone olabilen, yayın
+ * yapamayan kısa ömürlü gözlemci kimliği. Sunucu rol/yetki ve denetim kaydını
+ * doğrular.
+ */
+export function fetchAdminLiveToken(callId: string): Promise<LiveKitToken> {
+  return mediaApiFetch<LiveKitToken>('/livekit/admin-token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ callId }),
+  });
+}

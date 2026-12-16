@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useFeature } from '@/features/featureControls';
 import { useRouter } from 'expo-router';
 import type { ComponentProps, ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
@@ -6,7 +7,7 @@ import { AppText } from '@/components/ui/AppText';
 import { SIGO_BRAND } from '@/constants/brand';
 import { radius, spacing } from '@/constants/theme';
 import type { CoinTransaction, CoinWallet } from '@/features/coins/types';
-import { formatUsd } from '@/features/earnings/format';
+import { formatDate, formatUsd } from '@/features/earnings/format';
 import { KycStatusBadge } from '@/features/earnings/ui';
 import type {
   EarningsOverview,
@@ -131,10 +132,14 @@ export function WalletOverviewTab({
   onEarningPress: (entry: EarningsTransaction) => void;
   onWithdrawalPress: (withdrawal: Withdrawal) => void;
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, isRTL } = useI18n();
   const router = useRouter();
   const { mode } = useTheme();
   const v: WalletVisuals = walletVisuals(mode);
+  const packagesTabOn = useFeature('wallet.tab_packages');
+  const withdrawTabOn = useFeature('wallet.tab_withdraw');
+  const earnedTabOn = useFeature('wallet.tab_earned');
+  const historyTabOn = useFeature('wallet.tab_history');
   const recentCoin = coinTransactions.slice(0, 3);
   const recentEarnings = earningsTransactions.slice(0, 3);
   const recentWithdrawals = withdrawals.slice(0, 2);
@@ -149,6 +154,10 @@ export function WalletOverviewTab({
         : t('wallet.howto.step2Immediate'),
     t('wallet.howto.step3'),
     t('wallet.howto.step4'),
+    t('earnings.withdrawScreen.payoutCycle', {
+      day: String(overview.withdrawal.payoutBatchDay),
+      date: formatDate(`${overview.withdrawal.nextPayoutDate}T12:00:00Z`, locale),
+    }),
   ];
   const kycVerified = overview.kycStatus === 'verified';
   const primaryAction = !kycVerified
@@ -219,7 +228,9 @@ export function WalletOverviewTab({
           />
         </View>
 
-        <BuyCoinsButton label={t('wallet.buyCoins')} onPress={() => onOpenTab('packages')} />
+        {packagesTabOn ? (
+          <BuyCoinsButton label={t('wallet.buyCoins')} onPress={() => onOpenTab('packages')} />
+        ) : null}
 
         <View style={{ height: 1, backgroundColor: v.border }} />
 
@@ -247,7 +258,16 @@ export function WalletOverviewTab({
           gap: spacing.md,
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/earnings/dashboard')}
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: spacing.sm,
+            opacity: pressed ? 0.7 : 1,
+          })}
+        >
           <View style={{ flex: 1, gap: 1 }}>
             <AppText variant="heading" color={v.ink}>
               {t('wallet.earningsTitle')}
@@ -257,7 +277,12 @@ export function WalletOverviewTab({
             </AppText>
           </View>
           <WalletPill label="USD" tone="success" />
-        </View>
+          <Ionicons
+            name={isRTL ? 'chevron-back' : 'chevron-forward'}
+            size={16}
+            color={v.muted}
+          />
+        </Pressable>
 
         <View style={{ gap: 1 }}>
           <AppText variant="small" color={v.inkSecondary}>
@@ -298,7 +323,9 @@ export function WalletOverviewTab({
           <View style={{ flex: 1 }} />
         </View>
 
+        {withdrawTabOn || earnedTabOn ? (
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          {withdrawTabOn ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => onOpenTab('withdraw')}
@@ -316,6 +343,8 @@ export function WalletOverviewTab({
               {t('earnings.actions.withdraw')}
             </AppText>
           </Pressable>
+          ) : null}
+          {earnedTabOn ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => onOpenTab('earned')}
@@ -333,7 +362,9 @@ export function WalletOverviewTab({
               {t('wallet.tab.earned')}
             </AppText>
           </Pressable>
+          ) : null}
         </View>
+        ) : null}
       </View>
 
       <View
@@ -431,6 +462,7 @@ export function WalletOverviewTab({
           </AppText>
         </View>
 
+        {withdrawTabOn ? (
         <Pressable
           accessibilityRole="button"
           onPress={primaryAction}
@@ -447,6 +479,7 @@ export function WalletOverviewTab({
             {primaryLabel}
           </AppText>
         </Pressable>
+        ) : null}
 
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
           <Ionicons name="document-text-outline" size={13} color={v.muted} />
@@ -469,8 +502,8 @@ export function WalletOverviewTab({
       <View>
         <WalletSectionHeader
           title={t('wallet.overview.recentCoin')}
-          actionLabel={t('wallet.overview.viewAll')}
-          onAction={() => onOpenTab('history')}
+          actionLabel={historyTabOn ? t('wallet.overview.viewAll') : undefined}
+          onAction={historyTabOn ? () => onOpenTab('history') : undefined}
         />
         <SectionCard>
           {recentCoin.length > 0 ? (
@@ -491,8 +524,8 @@ export function WalletOverviewTab({
       <View>
         <WalletSectionHeader
           title={t('wallet.overview.recentEarnings')}
-          actionLabel={t('wallet.overview.viewAll')}
-          onAction={() => onOpenTab('earned')}
+          actionLabel={earnedTabOn ? t('wallet.overview.viewAll') : undefined}
+          onAction={earnedTabOn ? () => onOpenTab('earned') : undefined}
         />
         <SectionCard>
           {recentEarnings.length > 0 ? (
@@ -513,8 +546,8 @@ export function WalletOverviewTab({
       <View>
         <WalletSectionHeader
           title={t('wallet.overview.recentWithdrawals')}
-          actionLabel={t('wallet.overview.viewAll')}
-          onAction={() => onOpenTab('withdraw')}
+          actionLabel={withdrawTabOn ? t('wallet.overview.viewAll') : undefined}
+          onAction={withdrawTabOn ? () => onOpenTab('withdraw') : undefined}
         />
         <SectionCard>
           {recentWithdrawals.length > 0 ? (

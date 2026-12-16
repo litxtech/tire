@@ -1,3 +1,4 @@
+import { trackAction } from '@/features/activity/tracker';
 import { mapPublicProfile } from '@/features/profile/api';
 import type { PublicProfile } from '@/features/profile/types';
 import type { TranslationKey } from '@/i18n';
@@ -14,6 +15,25 @@ import type {
 
 const CALL_COLUMNS =
   'id, room_name, caller_id, callee_id, status, price_per_minute, created_at, answered_at, ended_at, end_reason, duration_seconds, billing_status, billing_started_at, billing_last_verified_at, billed_seconds, charged_coins, call_charge_id';
+
+/** Görüşme içi sesle yazma mikrofonunu açmanın görüşme başına ücreti. */
+export const CALL_VOICE_UNLOCK_COINS = 10;
+
+export interface CallVoiceUnlockResult {
+  unlocked: boolean;
+  alreadyUnlocked: boolean;
+  coins: number;
+  unlockId: string | null;
+  balanceTotal: number | null;
+}
+
+interface CallVoiceUnlockRow {
+  unlocked?: unknown;
+  already_unlocked?: unknown;
+  coins?: unknown;
+  unlock_id?: unknown;
+  balance_total?: unknown;
+}
 
 export interface CallRow {
   id: string;
@@ -65,6 +85,7 @@ const RPC_ERROR_KEYS: { needle: string; key: TranslationKey }[] = [
   { needle: 'callee_unavailable', key: 'calls.error.unavailable' },
   { needle: 'caller_unavailable', key: 'calls.error.accountUnavailable' },
   { needle: 'blocked', key: 'calls.error.blocked' },
+  { needle: 'rate_limited', key: 'calls.error.rateLimited' },
   { needle: 'self_call', key: 'calls.error.self' },
   { needle: 'not_authenticated', key: 'errors.sessionRequired' },
   { needle: 'invalid_call', key: 'calls.error.invalid' },
@@ -98,11 +119,14 @@ function toCallError(error: unknown): DataError {
 }
 
 async function requireUserId(): Promise<string> {
+  // Yerel oturum okuması: getUser her çağrıda ağ doğrulaması yapar ve çağrı
+  // geçmişi açılışını geciktirir. Yetki sunucuda RLS/RPC içinde denetlenir.
   const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new DataError('errors.sessionRequired');
-  return user.id;
+    data: { session },
+    error: authError,
+  } = await supabase.auth.getSession();
+  if (authError || !session?.user) throw new DataError('errors.sessionRequired');
+  return session.user.id;
 }
 
 async function rpcCall(name: string, params: Record<string, unknown>): Promise<CallRecord> {
@@ -115,19 +139,22 @@ async function rpcCall(name: string, params: Record<string, unknown>): Promise<C
 
 /**
  * Kuyruktaki gelen-arama push'unu çağrı halkası bitmeden hemen gönderir.
- * Worker'a ulaşamazsa 2 dakikalık cron yedeği devreye girer.
+ * Worker'a ulaşamazsa 2 dakikalık cron yedeği devreye girer. Dönüş değeri,
+ * arananın cihazına bildirim gerçekten kuyruğa girebildi mi sorusunu yanıtlar.
  */
-function dispatchCallPush(callId: string): void {
-  void mediaApiFetch<{ ok: boolean }>('/push/call', {
+export function dispatchCallPush(callId: string): Promise<boolean> {
+  return mediaApiFetch<{ ok: boolean; notified?: boolean }>('/push/call', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ callId }),
-  }).catch(() => undefined);
+  })
+    .then((result) => Boolean(result?.notified))
+    .catch(() => false);
 }
 
 export async function createCall(calleeId: string): Promise<CallRecord> {
   const call = await rpcCall('create_call', { p_callee_id: calleeId });
-  dispatchCallPush(call.id);
+  trackAction('call_started');
   return call;
 }
 
@@ -148,6 +175,35 @@ export function endCall(
   reason: Extract<CallEndReason, 'completed' | 'connection_lost' | 'failed'> = 'completed'
 ): Promise<CallRecord> {
   return rpcCall('end_call', { p_call_id: callId, p_reason: reason });
+}
+
+/**
+ * Görüşme mikrofon kilidini açar; ilk açılışta 10 coin sunucuda düşülür,
+ * aynı görüşmede tekrar açmak ücretsizdir. Fiyat ve bakiye denetimi RPC'de.
+ */
+export async function unlockCallVoice(callId: string): Promise<CallVoiceUnlockResult> {
+  const { data, error } = await supabase.rpc('unlock_call_voice', { p_call_id: callId });
+  if (error) {
+    const message = String(error.message ?? '').toLowerCase();
+    if (message.includes('call_not_active')) {
+      throw new DataError('calls.voiceCallInactive', error.code, error);
+    }
+    throw toCallError(error);
+  }
+  const row = (Array.isArray(data) ? data[0] : data) as CallVoiceUnlockRow | null;
+  if (!row || row.unlocked !== true) throw new DataError('calls.voiceUnlockFailed');
+  return {
+    unlocked: true,
+    alreadyUnlocked: row.already_unlocked === true,
+    coins: typeof row.coins === 'number' ? row.coins : Number(row.coins ?? CALL_VOICE_UNLOCK_COINS),
+    unlockId: typeof row.unlock_id === 'string' ? row.unlock_id : null,
+    balanceTotal:
+      typeof row.balance_total === 'number'
+        ? row.balance_total
+        : row.balance_total == null
+          ? null
+          : Number(row.balance_total),
+  };
 }
 
 export async function getActiveCall(): Promise<CallRecord | null> {

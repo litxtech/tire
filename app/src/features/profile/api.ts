@@ -2,7 +2,9 @@ import { mediaApiFetch } from '@/services/apiClient';
 import { DataError, toDataError } from '@/services/dataErrors';
 import type { TranslationKey } from '@/i18n';
 import { isAppLanguage } from '@/i18n/languages';
+import { getPreferredCountryCode, savePreferredCountryCode } from '@/features/localization/countryPreference';
 import { supabase } from '@/services/supabase';
+import { publishMyAvatar } from './avatarStore';
 import type {
   AppLanguage,
   MyProfile,
@@ -108,6 +110,9 @@ export async function fetchMyProfile(userId?: string): Promise<MyProfile> {
 
   const profile = profileRes.data as PublicProfileRow & { avatar_key: string | null; discoverable: boolean };
   const priv = privateRes.data as PrivateProfileRow;
+  if (profile.country_code && getPreferredCountryCode() !== profile.country_code.toUpperCase()) {
+    void savePreferredCountryCode(profile.country_code).catch(() => undefined);
+  }
 
   return {
     ...mapPublicProfile(profile),
@@ -246,6 +251,7 @@ export async function updateAvatar(
     .update({ avatar_url: avatarUrl, avatar_key: avatarKey })
     .eq('id', userId);
   if (error) throw profileError(error, 'errors.uploadFailed');
+  publishMyAvatar(userId, avatarUrl);
 }
 
 /** R2'den eski avatarı siler (Worker yalnızca kullanıcının kendi klasörünü silmeye izin verir). */

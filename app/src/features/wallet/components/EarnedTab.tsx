@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { SIGO_BRAND } from '@/constants/brand';
@@ -30,6 +31,7 @@ export function EarnedTab({
   onPressTransaction: (entry: EarningsTransaction) => void;
 }) {
   const { t, locale, currencyDisplay } = useI18n();
+  const router = useRouter();
   const { mode } = useTheme();
   const v = walletVisuals(mode);
   const totalMinutes = Math.round(overview.calls.totalBilledSeconds / 60);
@@ -72,6 +74,15 @@ export function EarnedTab({
               {t('wallet.earningsSubtitle')}
             </AppText>
           </View>
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => router.push('/earnings/dashboard')}
+          >
+            <AppText variant="small" color={SIGO_BRAND.primary} style={{ fontWeight: '600' }}>
+              {t('wallet.overview.viewAll')}
+            </AppText>
+          </Pressable>
         </View>
 
         <View style={{ gap: 1 }}>

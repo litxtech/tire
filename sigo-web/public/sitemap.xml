@@ -2,22 +2,38 @@
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <sitemap>
     <loc>https://sigochat.com/sitemaps/languages.xml</loc>
-    <lastmod>2026-12-13</lastmod>
+    <lastmod>2026-12-15</lastmod>
   </sitemap>
   <sitemap>
     <loc>https://sigochat.com/sitemaps/pages.xml</loc>
-    <lastmod>2026-12-13</lastmod>
+    <lastmod>2026-12-15</lastmod>
   </sitemap>
   <sitemap>
     <loc>https://sigochat.com/sitemaps/countries.xml</loc>
-    <lastmod>2026-12-13</lastmod>
+    <lastmod>2026-12-15</lastmod>
+  </sitemap>
+  <sitemap>
+    <loc>https://sigochat.com/sitemaps/cities.xml</loc>
+    <lastmod>2026-12-15</lastmod>
+  </sitemap>
+  <sitemap>
+    <loc>https://sigochat.com/sitemaps/districts.xml</loc>
+    <lastmod>2026-12-15</lastmod>
+  </sitemap>
+  <sitemap>
+    <loc>https://sigochat.com/sitemaps/neighborhoods.xml</loc>
+    <lastmod>2026-12-15</lastmod>
   </sitemap>
   <sitemap>
     <loc>https://sigochat.com/sitemaps/landing-pages.xml</loc>
-    <lastmod>2026-12-13</lastmod>
+    <lastmod>2026-12-15</lastmod>
+  </sitemap>
+  <sitemap>
+    <loc>https://sigochat.com/sitemaps/world-time.xml</loc>
+    <lastmod>2026-12-15</lastmod>
   </sitemap>
   <sitemap>
     <loc>https://sigochat.com/sitemaps/blog.xml</loc>
-    <lastmod>2026-12-13</lastmod>
+    <lastmod>2026-12-15</lastmod>
   </sitemap>
 </sitemapindex>

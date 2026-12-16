@@ -1,8 +1,13 @@
 import type { NotificationResponse } from 'expo-notifications';
 import { usePathname, useRouter, type Href } from 'expo-router';
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
-import { addPushTokenRefreshListener, registerForPushNotifications } from './push';
+import {
+  addPushTokenRefreshListener,
+  refreshNotificationRegistration,
+  registerForPushNotifications,
+} from './push';
 
 const handledResponses = new Set<string>();
 
@@ -34,6 +39,17 @@ export function PushBridge() {
     };
   }, [user]);
 
+  // Android'de kullanıcı sistem ayarlarından bildirim iznini açıp uygulamaya
+  // döndüğünde token'ı yeniden kaydet; ilk açılışta izin reddedildiyse cihaz
+  // sunucuda hiç kayıtlı olmaz ve kapalıyken bildirim gelmez.
+  useEffect(() => {
+    if (!user) return;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshNotificationRegistration();
+    });
+    return () => subscription.remove();
+  }, [user]);
+
   useEffect(() => {
     // Oturum geri yüklenmeden çağrı ekranı açılırsa RPC yetkisiz döner ve
     // "geçersiz arama" kartı görünür; bu yüzden tepki kullanıcı hazır olunca işlenir.
@@ -49,6 +65,9 @@ export function PushBridge() {
           handledResponses.add(id);
           const link = deepLinkOf(response);
           if (link) router.push(link as Href);
+          // Son bildirim yanıtı temizlenmezse uygulama sonraki soğuk
+          // açılışlarında aynı eski derin bağlantıyı tekrar açar.
+          void Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
         };
         const subscription = Notifications.addNotificationResponseReceivedListener(handle);
         unsubscribe = () => subscription.remove();

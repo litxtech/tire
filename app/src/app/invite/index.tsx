@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -244,6 +245,14 @@ function LeaderboardCard({
 }
 
 export default function InviteDashboardScreen() {
+  return (
+    <FeatureGuard feature="invite.screen">
+      <InviteDashboardScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function InviteDashboardScreenInner() {
   const { t, formatDate } = useI18n();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();

@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useFeature } from '@/features/featureControls';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
@@ -18,9 +19,13 @@ export function ProfileHeroActions({
   const { t } = useI18n();
   const { mode } = useTheme();
   const visual = profileVisuals(mode);
+  const editOn = useFeature('profile.edit');
+  const friendsOn = useFeature('profile.friends');
+  if (!editOn && !friendsOn) return null;
 
   return (
     <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+      {editOn ? (
       <Pressable accessibilityRole="button" onPress={onEdit} style={{ flex: 1 }}>
         {({ pressed }) => (
           <LinearGradient
@@ -53,7 +58,9 @@ export function ProfileHeroActions({
           </LinearGradient>
         )}
       </Pressable>
+      ) : null}
 
+      {friendsOn ? (
       <Pressable accessibilityRole="button" onPress={onFriends} style={{ flex: 1 }}>
         {({ pressed }) => (
           <View
@@ -77,6 +84,7 @@ export function ProfileHeroActions({
           </View>
         )}
       </Pressable>
+      ) : null}
     </View>
   );
 }

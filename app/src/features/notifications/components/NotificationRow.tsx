@@ -19,7 +19,7 @@ interface NotificationRowProps {
   onLongPress: () => void;
 }
 
-const BADGES: Record<NotificationKind, { icon: 'heart' | 'chatbubble' | 'person-add' | 'checkmark' | 'eye' | 'chatbubble-ellipses' | 'call' | 'gift' | 'wallet' | 'megaphone' }> = {
+const BADGES: Record<NotificationKind, { icon: 'heart' | 'chatbubble' | 'person-add' | 'checkmark' | 'eye' | 'chatbubble-ellipses' | 'call' | 'gift' | 'wallet' | 'megaphone' | 'pricetag' }> = {
   like: { icon: 'heart' },
   comment: { icon: 'chatbubble' },
   friend_request: { icon: 'person-add' },
@@ -29,6 +29,7 @@ const BADGES: Record<NotificationKind, { icon: 'heart' | 'chatbubble' | 'person-
   missed_call: { icon: 'call' },
   task: { icon: 'gift' },
   gift: { icon: 'gift' },
+  private_photo_sale: { icon: 'pricetag' },
   finance: { icon: 'wallet' },
   system: { icon: 'megaphone' },
 };
@@ -38,6 +39,7 @@ export const TASK_COPY: Record<string, TranslationKey> = {
   task_completed: 'notifications.task.completed',
   reward_credited: 'notifications.task.rewardCredited',
   reward_held: 'notifications.task.rewardHeld',
+  task_available: 'notifications.task.taskAvailable',
   submission_received: 'notifications.task.submissionReceived',
   submission_approved: 'notifications.task.submissionApproved',
   submission_rejected: 'notifications.task.submissionRejected',
@@ -169,6 +171,15 @@ export function NotificationRow({
         : null;
       break;
     }
+    case 'private_photo_sale': {
+      rest = t('notifications.privatePhotoSaleRest');
+      const sellerCoins = Number(entry.data.seller_coins);
+      detail =
+        Number.isFinite(sellerCoins) && sellerCoins > 0
+          ? t('notifications.privatePhotoSaleDetail', { count: formatNumber(sellerCoins) })
+          : null;
+      break;
+    }
     case 'finance': {
       const financeKind = dataString(entry.data, 'finance_kind') ?? '';
       title = t(FINANCE_COPY[financeKind] ?? 'notifications.finance.generic');
@@ -178,6 +189,8 @@ export function NotificationRow({
           Number.isFinite(coins) && coins > 0
             ? t('notifications.finance.coinPurchaseDetail', { count: formatNumber(coins) })
             : null;
+      } else if (financeKind === 'withdrawal_completed') {
+        detail = t('notifications.finance.withdrawalCompletedDetail');
       }
       break;
     }

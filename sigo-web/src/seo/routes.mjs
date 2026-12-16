@@ -2,7 +2,15 @@ import { SITE, absolute } from './config.mjs';
 import { LANGUAGES, getLanguage, DEFAULT_LANGUAGE } from './languages/index.mjs';
 import { LANDINGS, landingsForLanguage } from './landings.mjs';
 import { COUNTRIES, countriesForLanguage, countryCluster } from './countries.mjs';
+import { CITIES, cityPath } from './cities.mjs';
+import { DISTRICTS, districtPath } from './districts.mjs';
+import { NEIGHBORHOODS, neighborhoodPath } from './neighborhoods.mjs';
 import { BLOG_INDEXES, BLOG_POSTS, getBlogIndex, postsForLanguage } from './blog.mjs';
+import { WORLD_TIME_I18N, fillWorldCopy } from './world-time-i18n.mjs';
+import { WORLD_TIME_COUNTRIES, WORLD_TIME_BY_SLUG } from './world-time-data.mjs';
+import { WORLD_TIME_NAMES } from './world-time-names.mjs';
+import { getLocalIntentPages, localIntentForPath } from './local-intents.mjs';
+import { getCountryTopicPages } from './country-topics.mjs';
 
 const TRAILING = /\/$/;
 
@@ -21,9 +29,32 @@ export const PAGE_SLUGS = {
   download: 'download',
   landing: 'landing',
   country: 'country',
+  city: 'city',
+  district: 'district',
+  neighborhood: 'neighborhood',
+  localIntent: 'localIntent',
+  countryTopic: 'countryTopic',
   blog: 'blog',
   post: 'post',
+  worldHub: 'worldHub',
+  worldCountry: 'worldCountry',
 };
+
+function worldHubPathFor(lang) {
+  return join(lang.code, WORLD_TIME_I18N[lang.code].hubSlug);
+}
+
+function worldCountryPathFor(lang, countrySlug) {
+  return `${join(lang.code, WORLD_TIME_I18N[lang.code].hubSlug)}${countrySlug}/`;
+}
+
+export function worldHubPath(lang) {
+  return worldHubPathFor(lang);
+}
+
+export function worldCountryPath(lang, countrySlug) {
+  return worldCountryPathFor(lang, countrySlug);
+}
 
 function common(lang) {
   return {
@@ -70,8 +101,10 @@ export function homePages() {
   }));
 }
 
+const productCache = new Map();
 function productPages(kind) {
-  return LANGUAGES.map((lang) => {
+  if (productCache.has(kind)) return productCache.get(kind);
+  const pages = LANGUAGES.map((lang) => {
     const slug = lang.slugs[kind];
     const meta = lang.meta[kind];
     const path = join(lang.code, slug);
@@ -103,6 +136,8 @@ function productPages(kind) {
       changefreq: 'monthly',
     };
   });
+  productCache.set(kind, pages);
+  return pages;
 }
 
 export const featuresPages = () => productPages('features');
@@ -130,7 +165,7 @@ export function landingPages() {
       data: page,
       alternates: alternatesFor('landing', cluster),
       xDefault: page.language === 'en' ? path : cluster.find((c) => c.language === 'en')?.path || null,
-      lastmod: SITE.lastmod,
+      lastmod: page.updated || SITE.lastmod,
       priority: '0.8',
       changefreq: 'monthly',
     };
@@ -162,6 +197,190 @@ export function countryPages() {
       priority: '0.7',
       changefreq: 'monthly',
       region: country.hreflang,
+    };
+  });
+}
+
+export function cityPages() {
+  return CITIES.map((city) => {
+    const lang = getLanguage(city.language);
+    const path = cityPath(city);
+    const cluster = CITIES.filter((item) => item.cityKey === city.cityKey).map((item) => ({
+      hreflang: item.hreflang,
+      path: cityPath(item),
+      language: item.language,
+    }));
+    const en = cluster.find((item) => item.language === 'en');
+    return {
+      ...common(lang),
+      type: PAGE_SLUGS.city,
+      path,
+      canonical: absolute(path),
+      title: city.meta.title,
+      description: city.meta.description,
+      h1: city.h1,
+      data: city,
+      alternates: alternatesFor('city', cluster),
+      xDefault: cluster.length > 1 ? en?.path || null : null,
+      lastmod: SITE.lastmod,
+      priority: '0.6',
+      changefreq: 'monthly',
+      region: city.hreflang,
+    };
+  });
+}
+
+export function districtPages() {
+  return DISTRICTS.map((district) => {
+    const lang = getLanguage(district.language);
+    const path = districtPath(district);
+    const cluster = DISTRICTS.filter((item) => item.districtKey === district.districtKey).map(
+      (item) => ({
+        hreflang: item.hreflang,
+        path: districtPath(item),
+        language: item.language,
+      }),
+    );
+    const en = cluster.find((item) => item.language === 'en');
+    return {
+      ...common(lang),
+      type: PAGE_SLUGS.district,
+      path,
+      canonical: absolute(path),
+      title: district.meta.title,
+      description: district.meta.description,
+      h1: district.h1,
+      data: district,
+      alternates: alternatesFor('district', cluster),
+      xDefault: cluster.length > 1 ? en?.path || null : null,
+      lastmod: SITE.lastmod,
+      priority: '0.6',
+      changefreq: 'monthly',
+      region: district.hreflang,
+    };
+  });
+}
+
+export function neighborhoodPages() {
+  return NEIGHBORHOODS.map((neighborhood) => {
+    const lang = getLanguage(neighborhood.language);
+    const path = neighborhoodPath(neighborhood);
+    const cluster = NEIGHBORHOODS.filter(
+      (item) => item.neighborhoodKey === neighborhood.neighborhoodKey,
+    ).map((item) => ({
+      hreflang: item.hreflang,
+      path: neighborhoodPath(item),
+      language: item.language,
+    }));
+    const en = cluster.find((item) => item.language === 'en');
+    return {
+      ...common(lang),
+      type: PAGE_SLUGS.neighborhood,
+      path,
+      canonical: absolute(path),
+      title: neighborhood.meta.title,
+      description: neighborhood.meta.description,
+      h1: neighborhood.h1,
+      data: neighborhood,
+      alternates: alternatesFor('neighborhood', cluster),
+      xDefault: cluster.length > 1 ? en?.path || null : null,
+      lastmod: SITE.lastmod,
+      priority: '0.5',
+      changefreq: 'monthly',
+      region: neighborhood.hreflang,
+    };
+  });
+}
+
+
+function localIntentClusters() {
+  const pages = getLocalIntentPages();
+  const clusters = new Map();
+  for (const page of pages) {
+    const key = `${page.kind}|${page.placeKey}|${page.topic}`;
+    if (!clusters.has(key)) clusters.set(key, []);
+    clusters.get(key).push(page);
+  }
+  return clusters;
+}
+let localClusterCache = null;
+function getLocalClusters() {
+  if (!localClusterCache) localClusterCache = localIntentClusters();
+  return localClusterCache;
+}
+
+export function localIntentPages() {
+  const clusters = getLocalClusters();
+  return getLocalIntentPages().map((entry) => {
+    const lang = getLanguage(entry.language);
+    const cluster = (clusters.get(`${entry.kind}|${entry.placeKey}|${entry.topic}`) || [entry]).map((item) => ({
+      hreflang: item.hreflang,
+      path: item.path,
+      language: item.language,
+    }));
+    const en = cluster.find((item) => item.language === 'en');
+    return {
+      ...common(lang),
+      type: PAGE_SLUGS.localIntent,
+      topic: entry.topic,
+      path: entry.path,
+      canonical: absolute(entry.path),
+      title: entry.meta.title,
+      description: entry.meta.description,
+      h1: entry.h1,
+      data: entry,
+      alternates: alternatesFor('localIntent', cluster),
+      xDefault: cluster.length > 1 ? en?.path || null : null,
+      lastmod: SITE.lastmod,
+      priority: '0.6',
+      changefreq: 'monthly',
+      region: entry.hreflang,
+    };
+  });
+}
+
+function countryTopicClusters() {
+  const pages = getCountryTopicPages();
+  const clusters = new Map();
+  for (const page of pages) {
+    const key = `${page.cluster}|${page.topic}`;
+    if (!clusters.has(key)) clusters.set(key, []);
+    clusters.get(key).push(page);
+  }
+  return clusters;
+}
+let countryTopicClusterCache = null;
+function getCountryTopicClusters() {
+  if (!countryTopicClusterCache) countryTopicClusterCache = countryTopicClusters();
+  return countryTopicClusterCache;
+}
+
+export function countryTopicPages() {
+  const clusters = getCountryTopicClusters();
+  return getCountryTopicPages().map((entry) => {
+    const lang = getLanguage(entry.language);
+    const cluster = (clusters.get(`${entry.cluster}|${entry.topic}`) || [entry]).map((item) => ({
+      hreflang: item.hreflang,
+      path: item.path,
+      language: item.language,
+    }));
+    const en = cluster.find((item) => item.language === 'en');
+    return {
+      ...common(lang),
+      type: PAGE_SLUGS.countryTopic,
+      topic: entry.topic,
+      path: entry.path,
+      canonical: absolute(entry.path),
+      title: entry.meta.title,
+      description: entry.meta.description,
+      h1: entry.h1,
+      data: entry,
+      alternates: alternatesFor('countryTopic', cluster),
+      xDefault: cluster.length > 1 ? en?.path || null : null,
+      lastmod: SITE.lastmod,
+      priority: '0.7',
+      changefreq: 'monthly',
+      region: entry.hreflang,
     };
   });
 }
@@ -234,6 +453,76 @@ export function blogPostPages() {
   });
 }
 
+export function worldClockHubPages() {
+  return LANGUAGES.map((lang) => {
+    const copy = WORLD_TIME_I18N[lang.code];
+    const path = worldHubPathFor(lang);
+    return {
+      ...common(lang),
+      type: PAGE_SLUGS.worldHub,
+      path,
+      canonical: absolute(path),
+      title: copy.hub.title,
+      description: copy.hub.description,
+      h1: copy.hub.h1,
+      data: { lang, copy },
+      alternates: alternatesFor(
+        'worldHub',
+        LANGUAGES.map((l) => ({
+          hreflang: l.hreflang,
+          path: worldHubPathFor(l),
+          language: l.code,
+        })),
+      ),
+      xDefault: worldHubPathFor(DEFAULT_LANGUAGE),
+      lastmod: SITE.lastmod,
+      priority: '0.9',
+      changefreq: 'daily',
+    };
+  });
+}
+
+export function worldClockCountryPages() {
+  const pages = [];
+  for (const lang of LANGUAGES) {
+    const copy = WORLD_TIME_I18N[lang.code];
+    const names = WORLD_TIME_NAMES[lang.code] || WORLD_TIME_NAMES.en;
+    const alternates = alternatesFor(
+      'worldCountry',
+      LANGUAGES.map((l) => ({
+        hreflang: l.hreflang,
+        path: worldCountryPathFor(l, '__COUNTRY__'),
+        language: l.code,
+      })),
+    );
+    for (const country of WORLD_TIME_COUNTRIES) {
+      const name = names[country.iso] || country.slug;
+      const primary = country.zones[0];
+      const vars = { country: name, city: primary.city, zone: primary.tz };
+      const path = worldCountryPathFor(lang, country.slug);
+      pages.push({
+        ...common(lang),
+        type: PAGE_SLUGS.worldCountry,
+        path,
+        canonical: absolute(path),
+        title: fillWorldCopy(copy.country.title, vars),
+        description: fillWorldCopy(copy.country.description, vars),
+        h1: fillWorldCopy(copy.country.h1, vars),
+        data: { lang, copy, country, name, vars },
+        alternates: alternates.map((alt) => ({
+          ...alt,
+          path: alt.path.replace('__COUNTRY__', country.slug),
+        })),
+        xDefault: worldCountryPathFor(DEFAULT_LANGUAGE, country.slug),
+        lastmod: SITE.lastmod,
+        priority: '0.7',
+        changefreq: 'daily',
+      });
+    }
+  }
+  return pages;
+}
+
 // ---------------------------------------------------------------------------
 // Resolution
 // ---------------------------------------------------------------------------
@@ -246,6 +535,13 @@ export function allPages() {
     ...downloadPages(),
     ...landingPages(),
     ...countryPages(),
+    ...cityPages(),
+    ...districtPages(),
+    ...neighborhoodPages(),
+    ...localIntentPages(),
+    ...countryTopicPages(),
+    ...worldClockHubPages(),
+    ...worldClockCountryPages(),
     ...blogIndexPages(),
     ...blogPostPages(),
   ];
@@ -264,12 +560,20 @@ export function resolvePath(pathname) {
 
   const second = segments[1];
 
+  if (segments.length >= 4 && segments.length <= 6) {
+    const localPage = localIntentMap().get(`/${segments.join('/')}/`);
+    if (localPage) return localPage;
+  }
+
   if (segments.length === 2) {
     if (second === lang.slugs.features) return featuresPages().find((p) => p.lang.code === lang.code) || null;
     if (second === lang.slugs.faq) return faqPages().find((p) => p.lang.code === lang.code) || null;
     if (second === lang.slugs.download) return downloadPages().find((p) => p.lang.code === lang.code) || null;
     if (second === lang.slugs.blog && BLOG_INDEXES[lang.code]) {
       return blogIndexPages().find((p) => p.lang.code === lang.code) || null;
+    }
+    if (second === WORLD_TIME_I18N[lang.code].hubSlug) {
+      return worldClockHubPages().find((p) => p.lang.code === lang.code) || null;
     }
     const landing = landingPages().find((p) => p.lang.code === lang.code && p.data.slug === second);
     if (landing) return landing;
@@ -278,10 +582,54 @@ export function resolvePath(pathname) {
     return null;
   }
 
-  if (segments.length === 3 && second === lang.slugs.blog) {
-    const post = BLOG_POSTS.find((item) => item.language === lang.code && item.slug === segments[2]);
-    if (!post) return null;
-    return blogPostPages().find((p) => p.data.key === post.key) || null;
+  if (segments.length === 3) {
+    if (second === lang.slugs.blog) {
+      const post = BLOG_POSTS.find((item) => item.language === lang.code && item.slug === segments[2]);
+      if (!post) return null;
+      return blogPostPages().find((p) => p.data.key === post.key) || null;
+    }
+    if (second === WORLD_TIME_I18N[lang.code].hubSlug && WORLD_TIME_BY_SLUG.has(segments[2])) {
+      return (
+        worldClockCountryPages().find(
+          (p) => p.lang.code === lang.code && p.data.country.slug === segments[2],
+        ) || null
+      );
+    }
+    const countryTopic = countryTopicMap().get(`/${segments.join('/')}/`);
+    if (countryTopic) return countryTopic;
+    return (
+      cityPages().find(
+        (p) =>
+          p.lang.code === lang.code &&
+          p.data.countrySlug === second &&
+          p.data.slug === segments[2],
+      ) || null
+    );
+  }
+
+  if (segments.length === 4) {
+    return (
+      districtPages().find(
+        (p) =>
+          p.lang.code === lang.code &&
+          p.data.countrySlug === second &&
+          p.data.citySlug === segments[2] &&
+          p.data.slug === segments[3],
+      ) || null
+    );
+  }
+
+  if (segments.length === 5) {
+    return (
+      neighborhoodPages().find(
+        (p) =>
+          p.lang.code === lang.code &&
+          p.data.countrySlug === second &&
+          p.data.citySlug === segments[2] &&
+          p.data.districtSlug === segments[3] &&
+          p.data.slug === segments[4],
+      ) || null
+    );
   }
 
   return null;
@@ -303,6 +651,14 @@ export function languageSwitchPath(page, targetLangCode) {
   if (page.type === PAGE_SLUGS.faq) return join(target.code, target.slugs.faq);
   if (page.type === PAGE_SLUGS.download) return join(target.code, target.slugs.download);
 
+  if (page.type === PAGE_SLUGS.worldHub) {
+    return worldHubPathFor(target);
+  }
+
+  if (page.type === PAGE_SLUGS.worldCountry) {
+    return worldCountryPathFor(target, page.data.country.slug);
+  }
+
   if (page.type === PAGE_SLUGS.landing) {
     const match = LANDINGS.find((item) => item.topic === page.topic && item.language === target.code);
     return match ? join(match.language, match.slug) : homePath(target);
@@ -311,6 +667,84 @@ export function languageSwitchPath(page, targetLangCode) {
   if (page.type === PAGE_SLUGS.country) {
     const sameCountry = COUNTRIES.filter((item) => item.cluster === page.data.cluster && item.language === target.code)[0];
     return sameCountry ? join(sameCountry.language, sameCountry.slug) : homePath(target);
+  }
+
+  if (page.type === PAGE_SLUGS.city) {
+    const sameCity = CITIES.find((item) => item.cityKey === page.data.cityKey && item.language === target.code);
+    if (sameCity) return cityPath(sameCity);
+    const country = COUNTRIES.find((item) => item.key === page.data.countryKey);
+    const sameCountry = country
+      ? COUNTRIES.find((item) => item.cluster === country.cluster && item.language === target.code)
+      : null;
+    return sameCountry ? join(sameCountry.language, sameCountry.slug) : homePath(target);
+  }
+
+  if (page.type === PAGE_SLUGS.district) {
+    const sameDistrict = DISTRICTS.find(
+      (item) => item.districtKey === page.data.districtKey && item.language === target.code,
+    );
+    if (sameDistrict) return districtPath(sameDistrict);
+    const sameCity = CITIES.find((item) => item.cityKey === page.data.cityKey && item.language === target.code);
+    if (sameCity) return cityPath(sameCity);
+    return homePath(target);
+  }
+
+  if (page.type === PAGE_SLUGS.neighborhood) {
+    const same = NEIGHBORHOODS.find(
+      (item) => item.neighborhoodKey === page.data.neighborhoodKey && item.language === target.code,
+    );
+    if (same) return neighborhoodPath(same);
+    const sameDistrict = DISTRICTS.find(
+      (item) => item.districtKey === page.data.districtKey && item.language === target.code,
+    );
+    if (sameDistrict) return districtPath(sameDistrict);
+    const sameCity = CITIES.find((item) => item.cityKey === page.data.cityKey && item.language === target.code);
+    if (sameCity) return cityPath(sameCity);
+    return homePath(target);
+  }
+
+  if (page.type === PAGE_SLUGS.localIntent) {
+    const match = getLocalIntentPages().find(
+      (item) =>
+        item.kind === page.data.kind &&
+        item.placeKey === page.data.placeKey &&
+        item.topic === page.data.topic &&
+        item.language === target.code,
+    );
+    if (match) return match.path;
+    if (page.data.kind === 'neighborhood') {
+      const sameHood = NEIGHBORHOODS.find(
+        (item) => item.neighborhoodKey === page.data.placeKey && item.language === target.code,
+      );
+      if (sameHood) return neighborhoodPath(sameHood);
+    }
+    if (page.data.kind === 'district' || page.data.kind === 'neighborhood') {
+      const sameDistrict = DISTRICTS.find(
+        (item) => item.districtKey === page.data.districtKey && item.language === target.code,
+      );
+      if (sameDistrict) return districtPath(sameDistrict);
+    }
+    const sameCity = CITIES.find(
+      (item) => item.cityKey === page.data.cityKey && item.language === target.code,
+    );
+    if (sameCity) return cityPath(sameCity);
+    const sameCountry = COUNTRIES.find(
+      (item) => item.key === page.data.countryKey && item.language === target.code,
+    );
+    if (sameCountry) return join(sameCountry.language, sameCountry.slug);
+    return homePath(target);
+  }
+
+  if (page.type === PAGE_SLUGS.countryTopic) {
+    const match = getCountryTopicPages().find(
+      (item) => item.cluster === page.data.cluster && item.topic === page.data.topic && item.language === target.code,
+    );
+    if (match) return match.path;
+    const sameCountry = COUNTRIES.find(
+      (item) => item.cluster === page.data.cluster && item.language === target.code,
+    );
+    if (sameCountry) return join(sameCountry.language, sameCountry.slug);
+    return homePath(target);
   }
 
   if (page.type === PAGE_SLUGS.blog) {
@@ -332,6 +766,46 @@ export function languageSwitchPath(page, targetLangCode) {
 
 // Language suggestions listed in the footer: all locales, linked to their
 // equivalent page when one exists.
+// Page descriptors are pure and depend only on module data. Memoising them
+// keeps route resolution cheap inside the Worker CPU budget.
+function memoize(fn) {
+  let ready = false;
+  let value;
+  return () => {
+    if (!ready) {
+      value = fn();
+      ready = true;
+    }
+    return value;
+  };
+}
+
+homePages = memoize(homePages);
+landingPages = memoize(landingPages);
+countryPages = memoize(countryPages);
+cityPages = memoize(cityPages);
+districtPages = memoize(districtPages);
+neighborhoodPages = memoize(neighborhoodPages);
+worldClockHubPages = memoize(worldClockHubPages);
+worldClockCountryPages = memoize(worldClockCountryPages);
+blogIndexPages = memoize(blogIndexPages);
+blogPostPages = memoize(blogPostPages);
+localIntentPages = memoize(localIntentPages);
+countryTopicPages = memoize(countryTopicPages);
+function countryTopicMap() {
+  if (!countryTopicMap.cache) {
+    countryTopicMap.cache = new Map(countryTopicPages().map((page) => [page.path, page]));
+  }
+  return countryTopicMap.cache;
+}
+function localIntentMap() {
+  if (!localIntentMap.cache) {
+    localIntentMap.cache = new Map(localIntentPages().map((page) => [page.path, page]));
+  }
+  return localIntentMap.cache;
+}
+allPages = memoize(allPages);
+
 export function languageMenu(page) {
   return LANGUAGES.map((lang) => ({
     code: lang.code,

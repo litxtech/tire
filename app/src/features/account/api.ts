@@ -74,6 +74,7 @@ export async function deleteMyAccount(): Promise<void> {
   const { error } = await supabase.rpc('delete_my_account');
   if (error) {
     if (error.message.includes('account_protected')) throw new Error('account_protected');
+    if (error.message.includes('withdrawal_pending')) throw new Error('withdrawal_pending');
     throw toDataError(error, 'errors.unknown');
   }
 }

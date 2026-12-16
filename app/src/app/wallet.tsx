@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFeature, useFeatureControls } from '@/features/featureControls';
+import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import {
   useCallback,
   useEffect,
@@ -31,6 +32,7 @@ import {
   type CoinCallCharge,
 } from '@/features/coins/api';
 import type { CoinPackage } from '@/features/coins/packages';
+import { useCoinPackagePricing } from '@/features/coins/useCoinPackagePricing';
 import type { CoinTransaction, CoinWallet } from '@/features/coins/types';
 import {
   getCoinWalletCreditRevision,
@@ -42,14 +44,11 @@ import {
 import {
   fetchEarningsOverview,
   fetchEarningsTransactions,
-  fetchExchangeRate,
   fetchFinanceNotifications,
   fetchPayoutMethods,
   fetchWithdrawals,
   markFinanceNotificationsRead,
-  type FxRateInfo,
 } from '@/features/earnings/api';
-import { localCurrencyForCountry } from '@/features/earnings/format';
 import type {
   EarningsOverview,
   EarningsTransaction,
@@ -116,12 +115,20 @@ function walletValuesDiffer(a: CoinWallet, b: CoinWallet): boolean {
 export default function WalletScreen() {
   const { t } = useI18n();
   const router = useRouter();
+  const screenOn = useFeature('wallet.screen');
+  const { isEnabled, disabled } = useFeatureControls();
   const params = useLocalSearchParams<{ tab?: string }>();
   const { user, loading: authLoading } = useAuth();
   const { mode } = useTheme();
   const v = walletVisuals(mode);
 
   const [tab, setTab] = useState<WalletTab>(() => parseTab(params.tab) ?? 'overview');
+
+  useEffect(() => {
+    if (isEnabled(`wallet.tab_${tab}`)) return;
+    const first = WALLET_TABS.find((entry) => isEnabled(`wallet.tab_${entry}`));
+    if (first && first !== tab) setTab(first);
+  }, [tab, isEnabled, disabled]);
   const cached = user ? walletCache.get(user.id) ?? null : null;
   // Satın alma sonrası paylaşılan bakiye, önbellekten farklıysa o gösterilir.
   const storedWallet = user ? getCoinWalletSnapshot(user.id) : null;
@@ -148,11 +155,13 @@ export default function WalletScreen() {
   const [notifications, setNotifications] = useState<FinanceNotification[]>(
     cached?.notifications ?? []
   );
-  const [fx, setFx] = useState<{ quote: string; info: FxRateInfo } | null>(null);
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfig | null>(
     cached?.paymentConfig ?? null
   );
   const [loading, setLoading] = useState(!cached);
+  const [packagesReady, setPackagesReady] = useState(Boolean(cached));
+  const [ledgerReady, setLedgerReady] = useState(Boolean(cached));
+  const [earningsReady, setEarningsReady] = useState(Boolean(cached));
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [buyingId, setBuyingId] = useState<string | null>(null);
@@ -161,72 +170,157 @@ export default function WalletScreen() {
   const [selectedEntry, setSelectedEntry] = useState<CoinTransaction | null>(null);
 
   const requestRef = useRef(0);
+  const tabRef = useRef(tab);
   const loadedAtRef = useRef(cached?.loadedAt ?? 0);
   const loadedRevisionRef = useRef(getCoinWalletRevision());
   const loadedCreditRevisionRef = useRef(getCoinWalletCreditRevision());
   const scrollRef = useRef<ScrollViewInstance>(null);
 
+  useEffect(() => {
+    tabRef.current = tab;
+  }, [tab]);
+
   const load = useCallback(
     async (mode: 'initial' | 'refresh' | 'quiet') => {
-      if (!user) return;
+      if (!screenOn) return <Redirect href="/" />;
+
+  if (!user) return;
       const requestId = ++requestRef.current;
+      const live = () => requestId === requestRef.current;
       if (mode === 'initial') setLoading(true);
       else if (mode === 'refresh') setRefreshing(true);
       if (mode !== 'quiet') setError(null);
 
-      try {
-        const [
-          nextPackages,
-          nextWallet,
-          nextCoinTx,
-          nextOverview,
-          nextEarningsTx,
-          nextWithdrawals,
-          nextMethods,
-          nextNotifications,
-          nextConfig,
-        ] = await Promise.all([
-          fetchCoinPackages(),
-          fetchCoinWallet(),
-          fetchCoinTransactions(100),
-          fetchEarningsOverview(),
-          fetchEarningsTransactions(100),
-          fetchWithdrawals(50),
-          fetchPayoutMethods().catch(() => [] as PayoutMethod[]),
-          fetchFinanceNotifications(10).catch(() => [] as FinanceNotification[]),
-          fetchPaymentConfig().catch(() => null),
-        ]);
-
-        const nextCharges = await fetchCoinCallCharges(
-          nextCoinTx.map((entry) => entry.callChargeId).filter((id): id is string => Boolean(id))
-        ).catch(() => ({}) as Record<string, CoinCallCharge>);
-
-        if (requestId !== requestRef.current) return;
-        publishCoinWallet(nextWallet);
-        setPackages(nextPackages);
-        setWallet(nextWallet);
-        setCoinTransactions(nextCoinTx);
-        setCallCharges(nextCharges);
-        setOverview(nextOverview);
-        setEarningsTransactions(nextEarningsTx);
-        setWithdrawals(nextWithdrawals);
-        setPayoutMethods(nextMethods);
-        setNotifications(nextNotifications);
-        setPaymentConfig(nextConfig);
-        loadedAtRef.current = Date.now();
-        loadedRevisionRef.current = getCoinWalletRevision();
-        loadedCreditRevisionRef.current = getCoinWalletCreditRevision();
-      } catch (err) {
-        if (requestId !== requestRef.current) return;
+      // Her blok kendi yanıtıyla yazılır: önce açık sekmenin kritik verisi
+      // istenir, kalan bloklar ondan sonra arka planda tamamlanır. Böylece
+      // ilk açılışta 9 istek birden ağı tıkamaz.
+      const fail = (err: unknown) => {
         // Sessiz tazeleme başarısızsa eldeki cüzdan verisi korunur.
-        if (mode !== 'quiet') {
-          setError(err instanceof DataError ? err.messageKey : 'wallet.loadError');
+        if (!live() || mode === 'quiet') return;
+        setError(err instanceof DataError ? err.messageKey : 'wallet.loadError');
+      };
+
+      const started = new Map<string, Promise<void>>();
+
+      const runPackages = () =>
+        fetchCoinPackages()
+          .then((next) => {
+            if (!live()) return;
+            setPackages(next);
+            setPackagesReady(true);
+          })
+          .catch((err) => {
+            fail(err);
+            if (live()) setPackagesReady(true);
+          });
+      const runConfig = () =>
+        fetchPaymentConfig()
+          .then((next) => {
+            if (live()) setPaymentConfig(next);
+          })
+          .catch(() => undefined);
+      const runWallet = () =>
+        fetchCoinWallet()
+          .then((next) => {
+            if (!live()) return;
+            publishCoinWallet(next);
+            setWallet(next);
+            loadedRevisionRef.current = getCoinWalletRevision();
+            loadedCreditRevisionRef.current = getCoinWalletCreditRevision();
+          })
+          .catch(fail);
+      const runLedger = () =>
+        fetchCoinTransactions(100)
+          .then(async (next) => {
+            if (!live()) return;
+            setCoinTransactions(next);
+            setLedgerReady(true);
+            const charges = await fetchCoinCallCharges(
+              next.map((entry) => entry.callChargeId).filter((id): id is string => Boolean(id))
+            ).catch(() => ({}) as Record<string, CoinCallCharge>);
+            if (live()) setCallCharges(charges);
+          })
+          .catch((err) => {
+            fail(err);
+            if (live()) setLedgerReady(true);
+          });
+      const runOverview = () =>
+        fetchEarningsOverview()
+          .then((next) => {
+            if (live()) setOverview(next);
+          })
+          .catch(fail);
+      const runEarnings = () =>
+        fetchEarningsTransactions(100)
+          .then((next) => {
+            if (!live()) return;
+            setEarningsTransactions(next);
+            setEarningsReady(true);
+          })
+          .catch((err) => {
+            fail(err);
+            if (live()) setEarningsReady(true);
+          });
+      const runWithdrawals = () =>
+        fetchWithdrawals(50)
+          .then((next) => {
+            if (live()) setWithdrawals(next);
+          })
+          .catch(fail);
+      const runMethods = () =>
+        fetchPayoutMethods()
+          .then((next) => {
+            if (live()) setPayoutMethods(next);
+          })
+          .catch(() => undefined);
+      const runNotifications = () =>
+        fetchFinanceNotifications(10)
+          .then((next) => {
+            if (live()) setNotifications(next);
+          })
+          .catch(() => undefined);
+
+      const starters: Record<string, () => Promise<void>> = {
+        packages: runPackages,
+        config: runConfig,
+        wallet: runWallet,
+        ledger: runLedger,
+        overview: runOverview,
+        earnings: runEarnings,
+        withdrawals: runWithdrawals,
+        methods: runMethods,
+        notifications: runNotifications,
+      };
+      const ensure = (key: string) => {
+        let task = started.get(key);
+        if (!task) {
+          task = starters[key]();
+          started.set(key, task);
         }
-      } finally {
-        if (requestId === requestRef.current && mode !== 'quiet') {
-          setLoading(false);
-          setRefreshing(false);
-        }
+        return task;
+      };
+
+      const currentTab = tabRef.current;
+      const criticalKeys =
+        currentTab === 'packages'
+          ? ['wallet', 'packages']
+          : currentTab === 'spent' || currentTab === 'history'
+            ? ['wallet', 'ledger']
+            : ['wallet', 'overview', 'packages'];
+      const criticalTasks = criticalKeys.map(ensure);
+      // Sekmenin kritik verisi gelince iskelet kalkar; kalan bloklar arkada dolar.
+      await Promise.allSettled(criticalTasks);
+      if (live()) setLoading(false);
+
+      const secondaryKeys = Object.keys(starters).filter((key) => !criticalKeys.includes(key));
+      const secondaryTasks = secondaryKeys.map(ensure);
+      await Promise.allSettled([...criticalTasks, ...secondaryTasks]);
+      // Superseded olsa bile bir sonraki yükleme kendi bayrağını yönetir;
+      // burada yalnızca hâlâ güncel isek temizlenir.
+      if (live()) {
+        loadedAtRef.current = Date.now();
+        setLoading(false);
+        setRefreshing(false);
       }
     },
     [user]
@@ -253,11 +347,13 @@ export default function WalletScreen() {
     setPayoutMethods(next?.payoutMethods ?? []);
     setNotifications(next?.notifications ?? []);
     setPaymentConfig(next?.paymentConfig ?? null);
-    setFx(null);
     setPurchaseNotice(null);
     setSelectedEntry(null);
     setError(null);
     setLoading(!next);
+    setPackagesReady(Boolean(next));
+    setLedgerReady(Boolean(next));
+    setEarningsReady(Boolean(next));
     setRefreshing(false);
   }
 
@@ -266,6 +362,8 @@ export default function WalletScreen() {
   }, [user]);
 
   // Başarılı çekimler sonraki açılışlar için önbelleğe yazılır (state tetiklemez).
+  // Bakiye ve kazanç özeti birlikte geldiyse yazılır; yarı yüklü anlık görüntü
+  // kaydedilmez, aksi halde sonraki açılış eksik veriyle erken tazelamayı atlar.
   useEffect(() => {
     if (!user || !wallet) return;
     walletCache.delete(user.id);
@@ -337,7 +435,12 @@ export default function WalletScreen() {
         Boolean(
           storedNow && (!cachedNow?.wallet || walletValuesDiffer(storedNow, cachedNow.wallet))
         );
-      if (!storeIsNewer && cachedNow && Date.now() - loadedAtRef.current < WALLET_REVALIDATE_MS) {
+      if (
+        !storeIsNewer &&
+        cachedNow?.wallet &&
+        cachedNow.overview &&
+        Date.now() - loadedAtRef.current < WALLET_REVALIDATE_MS
+      ) {
         return;
       }
       // Önbellek varsa göstergesiz tazelenir; yoksa ilk yükleme iskeleti gösterilir.
@@ -349,24 +452,9 @@ export default function WalletScreen() {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [tab]);
 
-  const fxQuote = overview ? localCurrencyForCountry(overview.countryCode) : null;
-
-  useEffect(() => {
-    if (!fxQuote || fxQuote === 'USD') return;
-    let active = true;
-    fetchExchangeRate(fxQuote)
-      .then((info) => {
-        if (active && info) setFx({ quote: fxQuote, info });
-      })
-      .catch(() => {
-        // kur yoksa gösterilmez; tahmini değer üretilmez
-      });
-    return () => {
-      active = false;
-    };
-  }, [fxQuote]);
-
-  const fxRate = fx && fxQuote === fx.quote ? fx.info : null;
+  const pricing = useCoinPackagePricing(overview?.countryCode ?? null);
+  const fxRate = pricing.fxRate;
+  const fxQuote = pricing.fxRate ? pricing.fxQuote : null;
 
   const spentTransactions = useMemo(
     () =>
@@ -475,7 +563,7 @@ export default function WalletScreen() {
     );
   }
 
-  if (loading) {
+  if (loading && !wallet) {
     return (
       <Screen scroll={false} style={{ flex: 1 }} edges={['top', 'bottom']}>
         <BackHeader title={t('wallet.title')} />
@@ -498,9 +586,19 @@ export default function WalletScreen() {
   }
 
   const configured = paymentConfig?.configured === true || play.available;
+  const tabReady = Boolean(wallet) && (
+    tab === 'packages'
+      ? packagesReady
+      : tab === 'spent'
+        ? ledgerReady
+        : tab === 'history'
+          ? ledgerReady && earningsReady
+          : Boolean(overview)
+  );
 
   function renderTab() {
-    if (!wallet || !overview) return null;
+    if (!wallet) return null;
+    if (!isEnabled(`wallet.tab_${tab}`)) return null;
 
     switch (tab) {
       case 'packages':
@@ -512,13 +610,13 @@ export default function WalletScreen() {
             buyingId={buyingId}
             buyingCode={play.buyingCode}
             priceByCode={play.priceByCode}
-            fxRate={fxRate}
-            fxQuote={fxQuote}
+            pricing={pricing}
             purchaseNotice={purchaseNotice}
             onBuy={(pkg) => void handleBuy(pkg)}
           />
         );
       case 'earned':
+        if (!overview) return null;
         return (
           <EarnedTab
             overview={overview}
@@ -539,6 +637,7 @@ export default function WalletScreen() {
           />
         );
       case 'withdraw':
+        if (!overview) return null;
         return (
           <WithdrawTab
             overview={overview}
@@ -562,6 +661,7 @@ export default function WalletScreen() {
         );
       case 'overview':
       default:
+        if (!overview) return null;
         return (
           <WalletOverviewTab
             wallet={wallet}
@@ -634,17 +734,15 @@ export default function WalletScreen() {
         {error ? (
           <View style={{ gap: spacing.sm }}>
             <Notice tone="error" message={t(error)} />
-            {!wallet || !overview ? (
-              <Button
-                label={t('common.retry')}
-                onPress={() => void loadRef.current('initial')}
-                style={{ backgroundColor: SIGO_BRAND.primary }}
-              />
-            ) : null}
+            <Button
+              label={t('common.retry')}
+              onPress={() => void loadRef.current('initial')}
+              style={{ backgroundColor: SIGO_BRAND.primary }}
+            />
           </View>
         ) : null}
 
-        {wallet && overview ? (
+        {tabReady ? (
           renderTab()
         ) : !error ? (
           <View style={{ alignItems: 'center', paddingVertical: spacing.xxl, gap: spacing.sm }}>

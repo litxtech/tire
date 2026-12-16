@@ -1,0 +1,25 @@
+{
+  "name": "Sigo",
+  "short_name": "Sigo",
+  "description": "Meet people, chat privately and start video calls on Sigo.",
+  "start_url": "/app/discover",
+  "scope": "/app/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0510",
+  "theme_color": "#0a0510",
+  "icons": [
+    {
+      "src": "/app/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/app/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -217,6 +217,7 @@ export function DiscoverPage() {
             onChange={(event) => setSearchInput(event.target.value)}
             placeholder="Search by name, username or bio"
             aria-label="Search people"
+            enterKeyHint="search"
           />
           {searchInput ? (
             <button type="button" aria-label="Clear search" onClick={() => setSearchInput('')}>
@@ -398,6 +399,16 @@ function PersonCard({
           {user.inCall ? <span className="badge badge--busy">On a call</span> : null}
           {user.isVip ? <span className="badge badge--gold">VIP</span> : null}
         </div>
+        <span className={cn('person-card__price', user.pricePerMinute <= 0 && 'is-free')}>
+          {user.pricePerMinute > 0 ? (
+            <>
+              <strong>{formatCoins(user.pricePerMinute)}</strong>
+              <small>/min</small>
+            </>
+          ) : (
+            'Free chat'
+          )}
+        </span>
         <div className="person-card__info">
           <div className="person-card__name">
             {displayName(user)}

@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useFeature } from '@/features/featureControls';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
@@ -11,6 +12,7 @@ import {
   useRef,
   useState,
   type ReactElement,
+  type RefObject,
 } from 'react';
 import {
   Alert,
@@ -25,26 +27,33 @@ import {
   type ListRenderItemInfo,
 } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
+import { Avatar } from '@/components/ui/Avatar';
 import { PulseDot } from '@/components/ui/PulseDot';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
+import { VipBadge } from '@/components/ui/VipBadge';
 import { colors, themedStyles } from '@/constants/theme';
 import { callErrorMessage } from '@/features/calls/api';
 import { useCall } from '@/features/calls/CallContext';
+import { countryName, flagEmoji, getCountry } from '@/features/countries/helpers';
 import type { IdentityBadge } from '@/features/profile/identityBadges';
+import { useVipFlags } from '@/features/vip/flagsCache';
+import { VIP_COLORS } from '@/features/vip/vipTheme';
 import { useI18n } from '@/i18n';
 import type { FeedPost } from '../types';
 import { videoDurationLabel } from './FeedGrid';
 
-const COLUMNS = 3;
-const GAP = 6;
-const H_PADDING = 8;
-const PIN_RADIUS = 12;
-/** Üçlü ızgarada pencereler eşit; dikey videoyu andıran oran. */
-const TILE_RATIO = 1.35;
+const COLUMNS = 2;
+const GAP = 10;
+const H_PADDING = 12;
+const PIN_RADIUS = 16;
+/** İki sütunlu akışta pencereler eşit; dikey videoyu andıran oran. */
+const TILE_RATIO = 1.25;
 const PREVIEW_COUNT = 3;
 const PREVIEW_CANDIDATES = 12;
 const PREVIEW_HOLD_MS = 500;
-const SCRIM_COLORS = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.78)'] as const;
+const SCRIM_COLORS = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.86)'] as const;
+const GOLD_PILL = ['#FFF4C7', '#FFD34D', '#F2A400'] as const;
+const GOLD_INK = '#3A2200';
 
 /** Sessiz önizleme: kısa süre oynar, başa sarıp yerinde bekler. */
 function PinVideoPreview({ uri, seconds }: { uri: string; seconds: number }) {
@@ -92,7 +101,11 @@ const Pin = memo(function Pin({
   identity,
   previewSeconds,
   onPress,
+  onLike,
+  onComment,
   onGift,
+  adminEnabled,
+  onAdminPress,
 }: {
   post: FeedPost;
   width: number;
@@ -101,12 +114,24 @@ const Pin = memo(function Pin({
   identity?: IdentityBadge;
   previewSeconds: number;
   onPress: (post: FeedPost) => void;
+  onLike: (post: FeedPost) => void;
+  onComment: (post: FeedPost) => void;
   onGift: (post: FeedPost) => void;
+  adminEnabled?: boolean;
+  onAdminPress?: (post: FeedPost) => void;
 }) {
-  const { t } = useI18n();
+  const { t, language, formatNumber } = useI18n();
   const { startCall } = useCall();
+  const vipFlags = useVipFlags(post.userId);
+  const isVip = vipFlags.showBadge;
+  const callEnabled = useFeature('discover.card_call');
+  const likeEnabled = useFeature('post.like');
+  const commentEnabled = useFeature('post.comment');
+  const giftEnabled = useFeature('post.gift');
   const media = post.media[0];
   if (!media) return null;
+  const country = getCountry(identity?.countryCode);
+  const pricePerMinute = identity?.pricePerMinute ?? null;
   const isVideo = media.kind === 'video';
   const cover = media.thumbUrl ?? (isVideo ? null : media.url);
   const duration = videoDurationLabel(media.durationMs);
@@ -114,19 +139,41 @@ const Pin = memo(function Pin({
   const reported = Boolean(
     post.myReport && (post.myReport.status === 'open' || post.myReport.status === 'reviewing')
   );
+  const formatCount = (value: number) =>
+    value >= 1000
+      ? formatNumber(value, { notation: 'compact', maximumFractionDigits: 1 })
+      : formatNumber(value);
 
   const handleCall = () => {
     startCall(post.userId).catch((error) => {
-      Alert.alert(t('calls.errorTitle'), t(callErrorMessage(error)));
+      Alert.alert(t('calls.errorTitle'), callErrorMessage(error));
     });
+  };
+
+  const handleMore = () => {
+    if (adminEnabled && onAdminPress) {
+      onAdminPress(post);
+      return;
+    }
+    if (post.isOwner) {
+      onPress(post);
+      return;
+    }
+    const items: { text: string; onPress?: () => void; style?: 'cancel' }[] = [];
+    if (giftEnabled) items.push({ text: t('gifts.rail'), onPress: () => onGift(post) });
+    if (callEnabled) items.push({ text: t('discover.call'), onPress: handleCall });
+    items.push({ text: t('common.cancel'), style: 'cancel' });
+    Alert.alert(t('feed.ownerMenu'), undefined, items);
   };
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={post.caption ?? t('feed.video')}
+      accessibilityLabel={post.caption ?? `@${post.username}`}
       onPress={() => onPress(post)}
-      style={{ width }}
+      onLongPress={adminEnabled && onAdminPress ? () => onAdminPress(post) : undefined}
+      delayLongPress={350}
+      style={({ pressed }) => [{ width }, pressed ? { opacity: 0.92 } : null]}
     >
       <View
         style={{
@@ -147,7 +194,7 @@ const Pin = memo(function Pin({
           />
         ) : (
           <View style={styles.placeholder}>
-            <Ionicons name="videocam-outline" size={22} color={colors.muted} />
+            <Ionicons name="videocam-outline" size={24} color={colors.muted} />
           </View>
         )}
 
@@ -162,77 +209,159 @@ const Pin = memo(function Pin({
           pointerEvents="none"
         />
 
-        {busy ? (
-          <View style={styles.durationBadge}>
-            <PulseDot color={colors.warning} />
-            <AppText variant="small" style={styles.badgeText}>
-              {t('discover.inCall')}
-            </AppText>
-          </View>
-        ) : reported ? (
-          <View style={styles.reportBadge}>
-            <Ionicons name="flag" size={10} color="#FFFFFF" />
-          </View>
-        ) : review ? (
-          <View style={styles.reviewBadge}>
-            <Ionicons name="time-outline" size={10} color="#FFFFFF" />
-          </View>
-        ) : isVideo && duration ? (
-          <View style={styles.durationBadge}>
-            <AppText variant="small" style={styles.badgeText}>
-              {duration}
-            </AppText>
-          </View>
-        ) : null}
-
-        {post.media.length > 1 ? (
-          <View style={styles.stackBadge}>
-            <Ionicons name="copy-outline" size={9} color="#FFFFFF" />
-          </View>
-        ) : null}
-
-        <View style={styles.overlay}>
-          <View style={{ flex: 1, paddingEnd: 8 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-              <AppText variant="body" numberOfLines={1} style={[styles.nameText, { flexShrink: 1 }]}>
-                @{post.username}
-              </AppText>
-              {identity?.verified ? (
-                <VerifiedBadge size={12} gender={identity.gender} />
-              ) : null}
+        {isVideo && !active ? (
+          <View style={styles.playOverlay} pointerEvents="none">
+            <View style={styles.playButton}>
+              <Ionicons name="play" size={18} color="#FFFFFF" style={{ marginLeft: 2 }} />
             </View>
-            {post.caption ? (
-              <AppText variant="small" numberOfLines={1} style={styles.captionText}>
-                {post.caption}
+          </View>
+        ) : null}
+
+        <View style={styles.topLeftRow} pointerEvents="none">
+          {isVip ? <VipBadge size="xs" /> : null}
+          {busy ? (
+            <View style={styles.statusBadge}>
+              <PulseDot color={colors.warning} />
+              <AppText variant="small" style={styles.badgeText} numberOfLines={1}>
+                {t('discover.inCall')}
               </AppText>
+            </View>
+          ) : reported ? (
+            <View style={styles.reportBadge}>
+              <Ionicons name="flag" size={10} color="#FFFFFF" />
+            </View>
+          ) : review ? (
+            <View style={styles.reviewBadge}>
+              <Ionicons name="time-outline" size={10} color="#FFFFFF" />
+            </View>
+          ) : null}
+          {country ? (
+            <View
+              style={styles.flagBadge}
+              accessible
+              accessibilityLabel={countryName(country, language)}
+            >
+              <AppText style={styles.flagText}>{flagEmoji(country.code)}</AppText>
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.topRightRow} pointerEvents="none">
+          <View style={styles.topRightBadges}>
+            {post.media.length > 1 ? (
+              <View style={styles.stackBadge}>
+                <Ionicons name="copy-outline" size={10} color="#FFFFFF" />
+              </View>
+            ) : null}
+            {isVideo && duration ? (
+              <View style={styles.durationBadge}>
+                <AppText variant="small" style={styles.badgeText}>
+                  {duration}
+                </AppText>
+              </View>
             ) : null}
           </View>
-          {!post.isOwner ? (
+          {pricePerMinute !== null ? (
+            <View style={styles.pricePill}>
+              <LinearGradient
+                colors={GOLD_PILL}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+                pointerEvents="none"
+              />
+              <Ionicons name="logo-bitcoin" size={9} color={GOLD_INK} />
+              <AppText style={styles.priceText} numberOfLines={1}>
+                {t('discover.priceShort', { price: pricePerMinute })}
+              </AppText>
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.overlay}>
+          <View style={styles.userRow}>
+            <View style={[styles.avatarRing, isVip ? styles.avatarRingVip : null]}>
+              <Avatar
+                uri={post.avatarUrl}
+                name={post.username}
+                size={isVip ? 30 : 28}
+                userId={post.userId}
+              />
+            </View>
+            <AppText variant="caption" numberOfLines={1} style={[styles.nameText, { flexShrink: 1 }]}>
+              @{post.username}
+            </AppText>
+            {identity?.verified ? <VerifiedBadge size={12} gender={identity.gender} /> : null}
+            {!post.isOwner && callEnabled ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('discover.call')}
+                hitSlop={8}
+                onPress={(event) => {
+                  event.stopPropagation();
+                  handleCall();
+                }}
+                style={({ pressed }) => [styles.callButton, pressed ? { opacity: 0.8 } : null]}
+              >
+                <Ionicons name="videocam" size={14} color="#FFFFFF" />
+              </Pressable>
+            ) : null}
+          </View>
+
+          <View style={styles.statsRow}>
+            {likeEnabled ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={t('gifts.rail')}
-              hitSlop={6}
+              accessibilityLabel={formatCount(post.likeCount)}
+              accessibilityState={{ selected: post.likedByMe }}
+              hitSlop={8}
               onPress={(event) => {
                 event.stopPropagation();
-                onGift(post);
+                onLike(post);
               }}
-              style={({ pressed }) => [styles.giftButton, pressed ? { opacity: 0.8 } : null]}
+              style={styles.statButton}
             >
-              <Ionicons name="gift" size={14} color="#FFFFFF" />
+              <Ionicons name="heart" size={17} color="#FF3B5C" />
+              <AppText variant="small" style={styles.statText}>
+                {formatCount(post.likeCount)}
+              </AppText>
             </Pressable>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('discover.call')}
-            hitSlop={6}
-            onPress={(event) => {
-              event.stopPropagation();
-              handleCall();
-            }}
-            style={({ pressed }) => [styles.callButton, pressed ? { opacity: 0.8 } : null]}
-          >
-            <Ionicons name="videocam" size={15} color={colors.onPrimary} />
-          </Pressable>
+            ) : null}
+            {commentEnabled ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('feed.comments')}
+              hitSlop={8}
+              onPress={(event) => {
+                event.stopPropagation();
+                onComment(post);
+              }}
+              style={styles.statButton}
+            >
+              <Ionicons name="chatbubble-ellipses-outline" size={16} color="#FFFFFF" />
+              <AppText variant="small" style={styles.statText}>
+                {formatCount(post.commentCount)}
+              </AppText>
+            </Pressable>
+            ) : null}
+            <View style={{ flex: 1 }} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={adminEnabled ? 'Yönetici işlemleri' : t('feed.ownerMenu')}
+              hitSlop={8}
+              onPress={(event) => {
+                event.stopPropagation();
+                handleMore();
+              }}
+              style={styles.moreButton}
+            >
+              <Ionicons
+                name={adminEnabled ? 'shield-half-outline' : 'ellipsis-horizontal'}
+                size={adminEnabled ? 17 : 18}
+                color="#FFFFFF"
+              />
+            </Pressable>
+          </View>
         </View>
       </View>
     </Pressable>
@@ -244,6 +373,11 @@ interface ExploreMasonryProps {
   onPressPost: (post: FeedPost) => void;
   /** Izgaradaki hediye düğmesi: gönderiyi hediye sayfası açık olarak açar. */
   onGiftPost?: (post: FeedPost) => void;
+  onLikePost?: (post: FeedPost) => void;
+  onCommentPost?: (post: FeedPost) => void;
+  /** Yönetici yetkisi olan hesaplarda pencereden doğrudan moderasyon açar. */
+  adminEnabled?: boolean;
+  onAdminPress?: (post: FeedPost) => void;
   refreshing?: boolean;
   onRefresh?: () => void;
   onEndReached?: () => void;
@@ -253,12 +387,17 @@ interface ExploreMasonryProps {
   empty?: ReactElement | null;
   footer?: ReactElement | null;
   header?: ReactElement | null;
+  listRef?: RefObject<FlatList<FeedPost> | null>;
 }
 
 export function ExploreMasonry({
   items,
   onPressPost,
   onGiftPost,
+  onLikePost,
+  onCommentPost,
+  adminEnabled,
+  onAdminPress,
   refreshing = false,
   onRefresh,
   onEndReached,
@@ -268,6 +407,7 @@ export function ExploreMasonry({
   empty,
   footer,
   header,
+  listRef,
 }: ExploreMasonryProps) {
   const { width } = useWindowDimensions();
   const columnWidth = Math.floor((width - H_PADDING * 2 - GAP * (COLUMNS - 1)) / COLUMNS);
@@ -352,10 +492,27 @@ export function ExploreMasonry({
         identity={identityBadges?.get(item.userId)}
         previewSeconds={previewSeconds}
         onPress={onPressPost}
+        onLike={onLikePost ?? onPressPost}
+        onComment={onCommentPost ?? onPressPost}
         onGift={onGiftPost ?? onPressPost}
+        adminEnabled={adminEnabled}
+        onAdminPress={onAdminPress}
       />
     ),
-    [columnWidth, appActive, previewId, busyUserIds, identityBadges, previewSeconds, onPressPost, onGiftPost]
+    [
+      columnWidth,
+      appActive,
+      previewId,
+      busyUserIds,
+      identityBadges,
+      previewSeconds,
+      onPressPost,
+      onGiftPost,
+      onLikePost,
+      onCommentPost,
+      adminEnabled,
+      onAdminPress,
+    ]
   );
 
   const getItemLayout = useCallback(
@@ -369,6 +526,7 @@ export function ExploreMasonry({
 
   return (
     <FlatList
+      ref={listRef}
       data={items}
       keyExtractor={keyExtractor}
       renderItem={renderItem}
@@ -380,8 +538,8 @@ export function ExploreMasonry({
       showsVerticalScrollIndicator={false}
       // Başlık eklendiğinde sabit satır ofseti kayar; ölçüm FlatList'e bırakılır.
       getItemLayout={header ? undefined : getItemLayout}
-      initialNumToRender={9}
-      maxToRenderPerBatch={9}
+      initialNumToRender={8}
+      maxToRenderPerBatch={8}
       updateCellsBatchingPeriod={50}
       windowSize={7}
       removeClippedSubviews={Platform.OS === 'android'}
@@ -421,84 +579,179 @@ const styles = themedStyles(() => StyleSheet.create({
     start: 0,
     end: 0,
     bottom: 0,
-    height: '48%',
+    height: '52%',
   },
-  durationBadge: {
+  playOverlay: {
     position: 'absolute',
-    top: 6,
-    start: 6,
+    top: 0,
+    start: 0,
+    end: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  playButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 999,
+    backgroundColor: 'rgba(0,0,0,0.38)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topLeftRow: {
+    position: 'absolute',
+    top: 8,
+    start: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    maxWidth: '66%',
+  },
+  statusBadge: {
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: 'rgba(0,0,0,0.58)',
+  },
+  flagBadge: {
+    height: 22,
+    minWidth: 26,
+    paddingHorizontal: 4,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.58)',
+  },
+  flagText: {
+    fontSize: 13,
+    lineHeight: 16,
+  },
+  topRightRow: {
+    position: 'absolute',
+    top: 8,
+    end: 8,
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  topRightBadges: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  pricePill: {
+    height: 21,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    paddingHorizontal: 5,
-    paddingVertical: 2,
+    paddingHorizontal: 6,
     borderRadius: 999,
-    backgroundColor: 'rgba(0,0,0,0.55)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.7)',
+    overflow: 'hidden',
+    shadowColor: '#FFB300',
+    shadowOpacity: 0.55,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
+  },
+  priceText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: GOLD_INK,
+    fontVariant: ['tabular-nums'],
+    letterSpacing: -0.2,
+  },
+  durationBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: 'rgba(0,0,0,0.68)',
   },
   badgeText: {
     color: '#FFFFFF',
-    fontSize: 9,
+    fontSize: 10.5,
+    fontWeight: '600',
   },
   stackBadge: {
-    position: 'absolute',
-    top: 6,
-    end: 6,
-    padding: 3,
+    padding: 4,
     borderRadius: 999,
-    backgroundColor: 'rgba(0,0,0,0.55)',
+    backgroundColor: 'rgba(0,0,0,0.58)',
   },
   reviewBadge: {
-    position: 'absolute',
-    top: 6,
-    start: 6,
-    padding: 3,
+    padding: 4,
     borderRadius: 999,
     backgroundColor: 'rgba(180,120,0,0.85)',
   },
   reportBadge: {
-    position: 'absolute',
-    top: 6,
-    start: 6,
-    padding: 3,
+    padding: 4,
     borderRadius: 999,
     backgroundColor: 'rgba(200,32,48,0.9)',
   },
   overlay: {
     position: 'absolute',
-    start: 6,
-    end: 6,
-    bottom: 6,
+    start: 10,
+    end: 8,
+    bottom: 9,
+    gap: 6,
+  },
+  userRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 5,
+    alignItems: 'center',
+    gap: 6,
+  },
+  avatarRing: {
+    width: 34,
+    height: 34,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.9)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarRingVip: {
+    borderWidth: 2.5,
+    borderColor: VIP_COLORS.gold,
+    backgroundColor: 'rgba(245,196,81,0.18)',
   },
   nameText: {
     color: '#FFFFFF',
-    fontWeight: '600',
-    fontSize: 12,
+    fontWeight: '700',
+    fontSize: 12.5,
   },
-  captionText: {
-    color: 'rgba(255,255,255,0.78)',
-    marginTop: 1,
-    fontSize: 10,
+  statsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  statButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  statText: {
+    color: '#FFFFFF',
+    fontSize: 11.5,
+    fontWeight: '600',
   },
   callButton: {
-    width: 34,
-    height: 34,
+    marginStart: 'auto',
+    width: 28,
+    height: 28,
     borderRadius: 999,
     backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  giftButton: {
-    width: 30,
-    height: 30,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,61,200,0.86)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.35)',
+  moreButton: {
+    width: 24,
+    height: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 2,
   },
 }));

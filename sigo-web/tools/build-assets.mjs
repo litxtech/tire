@@ -53,7 +53,7 @@ const ogSvg = Buffer.from(`<svg width="1200" height="630" xmlns="http://www.w3.o
   <text x="72" y="414" font-family="Segoe UI, Arial, sans-serif" font-size="21" fill="#b9a8c7">Privacy-first nearby discovery and real conversations.</text>
   <rect x="72" y="474" width="300" height="58" rx="29" fill="#ff3d9a"/>
   <text x="222" y="510" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#ffffff" text-anchor="middle">sigochat.com</text>
-  <text x="72" y="588" font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#ffffff" fill-opacity="0.5">Sigo is for adults 18 and over. LitxTech LLC.</text>
+  <text x="72" y="588" font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#ffffff" fill-opacity="0.5">Sigo is for adults 18 and over. LITXTECH LTD.</text>
 </svg>`);
 
 const ogPhone = await sharp(`${OUT}/phone-discover.webp`).resize({ height: 560 }).png().toBuffer();

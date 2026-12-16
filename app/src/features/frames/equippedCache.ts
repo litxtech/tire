@@ -61,3 +61,19 @@ export function setEquippedFrame(userId: string, frame: EquippedFrameRef | null)
   cache.set(userId, frame);
   emit();
 }
+
+/**
+ * VIP satın alma/bitişi sonrası sunucudaki takılı çerçeveyi zorla tazeler.
+ * Çerçeve yalnızca VIP'e açıksa ve üyelik bittiyse sunucu null döner.
+ */
+export async function refreshEquippedFrame(userId: string): Promise<void> {
+  if (!userId) return;
+  epoch += 1;
+  try {
+    const frames = await fetchEquippedFrames([userId]);
+    cache.set(userId, frames.get(userId) ?? null);
+    emit();
+  } catch {
+    // Ağ hatasında mevcut önbellek korunur; sonraki açılışta yeniden denenir.
+  }
+}

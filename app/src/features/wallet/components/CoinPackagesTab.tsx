@@ -4,10 +4,9 @@ import { AppText } from '@/components/ui/AppText';
 import { Notice } from '@/components/ui/Notice';
 import { SIGO_BRAND } from '@/constants/brand';
 import { radius, spacing } from '@/constants/theme';
-import { formatUsdMinor, type CoinPackage } from '@/features/coins/packages';
+import type { CoinPackage } from '@/features/coins/packages';
 import type { CoinWallet } from '@/features/coins/types';
-import type { FxRateInfo } from '@/features/earnings/api';
-import { formatMoney, toLocalMinor } from '@/features/earnings/format';
+import type { CoinPackagePricing } from '@/features/coins/useCoinPackagePricing';
 import type { CoinPriceInfo } from '@/features/payments/useCoinBilling';
 import { useTheme } from '@/features/theme/ThemeProvider';
 import type { TranslationKey } from '@/i18n';
@@ -69,20 +68,16 @@ function PackageCard({
   pkg,
   configured,
   buying,
-  playPrice,
-  fxRate,
-  fxQuote,
+  displayPrice,
   onBuy,
 }: {
   pkg: CoinPackage;
   configured: boolean;
   buying: boolean;
-  playPrice: CoinPriceInfo | null;
-  fxRate: FxRateInfo | null;
-  fxQuote: string | null;
+  displayPrice: string;
   onBuy: () => void;
 }) {
-  const { t, locale, currencyDisplay } = useI18n();
+  const { t, locale } = useI18n();
   const { width } = useWindowDimensions();
   const { mode } = useTheme();
   const v: WalletVisuals = walletVisuals(mode);
@@ -90,10 +85,6 @@ function PackageCard({
   const singleColumn = highlighted || width < 360;
   const titleColor = highlighted ? SIGO_BRAND.white : v.ink;
   const secondaryColor = highlighted ? 'rgba(255,255,255,0.78)' : v.inkSecondary;
-  const localPriceMinor =
-    currencyDisplay !== 'usd' && fxRate && fxQuote && fxQuote !== 'USD'
-      ? toLocalMinor(pkg.priceMinor, fxRate.rateMicros, fxQuote)
-      : null;
 
   return (
     <View
@@ -174,24 +165,15 @@ function PackageCard({
           : ` · ${t('wallet.noBonus')}`}
       </AppText>
 
-      <View style={{ gap: 2 }}>
-        <AppText
-          variant="heading"
-          color={titleColor}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.75}
-        >
-          {playPrice ? playPrice.displayPrice : formatUsdMinor(pkg.priceMinor, locale)}
-        </AppText>
-        {!playPrice && localPriceMinor !== null && fxQuote ? (
-          <AppText variant="small" color={secondaryColor}>
-            {t('wallet.localApprox', {
-              amount: formatMoney(localPriceMinor, fxQuote, locale),
-            })}
-          </AppText>
-        ) : null}
-      </View>
+      <AppText
+        variant="heading"
+        color={titleColor}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
+      >
+        {displayPrice}
+      </AppText>
 
       <BuyButton
         label={buying ? t('wallet.paymentStarting') : t('wallet.buy')}
@@ -219,8 +201,7 @@ export function CoinPackagesTab({
   buyingId,
   buyingCode,
   priceByCode,
-  fxRate,
-  fxQuote,
+  pricing,
   purchaseNotice,
   onBuy,
 }: {
@@ -230,12 +211,18 @@ export function CoinPackagesTab({
   buyingId: string | null;
   buyingCode: string | null;
   priceByCode: Record<string, CoinPriceInfo>;
-  fxRate: FxRateInfo | null;
-  fxQuote: string | null;
+  pricing: CoinPackagePricing;
   purchaseNotice: PurchaseNotice | null;
   onBuy: (pkg: CoinPackage) => void;
 }) {
   const { t, locale } = useI18n();
+  const storeCurrency =
+    Object.values(priceByCode)
+      .map((entry) => entry.currency?.trim().toUpperCase())
+      .find((currency) => Boolean(currency)) ?? null;
+  const showPriceNote =
+    (pricing.displayCurrency !== 'USD' && Boolean(pricing.fxRate)) ||
+    (Boolean(storeCurrency) && storeCurrency !== pricing.displayCurrency);
   const { mode } = useTheme();
   const v = walletVisuals(mode);
   const policyLines = [
@@ -290,9 +277,9 @@ export function CoinPackagesTab({
               pkg={pkg}
               configured={configured}
               buying={buyingId === pkg.id || buyingCode === pkg.code}
-              playPrice={priceByCode[pkg.code] ?? null}
-              fxRate={fxRate}
-              fxQuote={fxQuote}
+              displayPrice={
+                pricing.formatPrice(pkg, priceByCode[pkg.code] ?? null).primary
+              }
               onBuy={() => onBuy(pkg)}
             />
           ))}
@@ -342,9 +329,9 @@ export function CoinPackagesTab({
         </View>
       </View>
 
-      {fxRate && fxQuote && fxQuote !== 'USD' ? (
+      {showPriceNote ? (
         <AppText variant="small" color={v.muted}>
-          {t('wallet.displayedPriceNote', { currency: 'USD' })}
+          {t('wallet.displayedPriceNote', { currency: storeCurrency ?? 'USD' })}
         </AppText>
       ) : null}
     </View>

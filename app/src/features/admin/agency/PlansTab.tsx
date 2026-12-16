@@ -83,6 +83,19 @@ export function PlansTab() {
     }
   };
 
+  const setDefaultPlan = async (plan: CommissionPlan) => {
+    setBusyId(plan.id);
+    setError(null);
+    try {
+      await adminRpc('admin_set_default_commission_plan', { p_id: plan.id });
+      query.reload();
+    } catch (caught) {
+      setError(adminErrorMessage(caught));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl, gap: spacing.sm }}>
       <ChipBar
@@ -123,7 +136,12 @@ export function PlansTab() {
             subtitle={`${PLAN_TYPE[plan.plan_type] ?? plan.plan_type} · ${
               CALC_METHOD[plan.calculation_method] ?? plan.calculation_method
             } · ${planRate(plan)} · ${plan.currency_code} · ${plan.country_code || 'Global'}`}
-            right={<StatusBadge label={meta.label} tone={meta.tone} />}
+            right={
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                {plan.is_default ? <StatusBadge label="Varsayılan" tone="accent" /> : null}
+                <StatusBadge label={meta.label} tone={meta.tone} />
+              </View>
+            }
             footer={
               <View style={{ gap: spacing.xs }}>
                 <AppText variant="small" color={colors.muted}>
@@ -173,6 +191,17 @@ export function PlansTab() {
                         tone="neutral"
                         disabled={busyId !== null}
                         onPress={() => void setPlanStatus(plan, 'archive')}
+                      />
+                    ) : null}
+                    {!plan.is_default &&
+                    ['approved', 'active'].includes(plan.status) &&
+                    (plan.plan_type === 'acquisition' || plan.plan_type === 'creator_revenue') ? (
+                      <ActionPill
+                        label="Varsayılan yap"
+                        icon="star-outline"
+                        tone="accent"
+                        disabled={busyId !== null}
+                        onPress={() => void setDefaultPlan(plan)}
                       />
                     ) : null}
                   </View>

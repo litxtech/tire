@@ -176,11 +176,28 @@ function contentTypeForName(value: string): string | null {
   }
 }
 
+/** Uzantısı bilinen bir dosya doğrudan yüklenebilir görsel biçiminde mi? */
+function isDirectImagePath(value: string): boolean {
+  const ext = extensionOf(value);
+  return ext === '' || ext === 'jpg' || ext === 'jpeg' || ext === 'png' || ext === 'webp';
+}
+
 /**
  * Kaynak video zaten hızlıca yüklenebilecek boyut/çözünürlükte mi?
  * Boyut eksikse diskten okunur; hiç okunamıyorsa güvenli tarafta kalıp sıkıştırırız.
+ *
+ * iPhone kütüphanesi/kamerası .MOV (QuickTime) döndürür ve bu dosyalar HEVC Main 10
+ * (10-bit) olabilir; expo-video bu codec'i oynatamıyor. Bu yüzden .mov/.qt dosyaları
+ * boyutları küçük olsa da her zaman H.264 MP4'e dönüştürülür.
  */
 function canSendVideoAsIs(source: CompressSource, tuning?: VideoCompressTuning): boolean {
+  const isQuickTime =
+    source.contentType === 'video/quicktime' ||
+    extensionOf(source.fileName) === 'mov' ||
+    extensionOf(source.fileName) === 'qt' ||
+    extensionOf(source.uri) === 'mov' ||
+    extensionOf(source.uri) === 'qt';
+  if (isQuickTime) return false;
   const limit = tuning?.fastPathBytes ?? FAST_VIDEO_SEND_BYTES;
   const maxDimension = tuning?.fastPathMaxDimension ?? FAST_VIDEO_MAX_DIMENSION;
   const size = source.sizeBytes ?? fileSize(source.uri, null);
@@ -278,13 +295,16 @@ export async function compressVideo(
 
 /**
  * Kaynak görsel zaten küçük ve doğrudan yüklenebilir biçimdeyse yeniden
- * kodlama atlanır; yükleme saniyeler içinde başlar.
+ * kodlama atlanır; yükleme saniyeler içinde başlar. Tür bilgisi kadar gerçek
+ * dosya uzantısına da bakılır: picker orijinali hızlıca döndürdüğünde HEIC
+ * bytes'ları .jpg sanıp yeniden kodlamadan göndermeyi önler.
  */
 function canSendImageAsIs(source: CompressSource, maxDimension: number): boolean {
   const type = (source.contentType ?? '').toLowerCase();
   if (type !== 'image/jpeg' && type !== 'image/jpg' && type !== 'image/png' && type !== 'image/webp') {
     return false;
   }
+  if (!isDirectImagePath(source.uri) || !isDirectImagePath(source.fileName)) return false;
   const size = source.sizeBytes ?? fileSize(source.uri, null);
   if (size == null || size > FAST_IMAGE_SEND_BYTES) return false;
   const longestSide = Math.max(source.width ?? 0, source.height ?? 0);

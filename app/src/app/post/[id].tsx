@@ -1,6 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useFeature } from '@/features/featureControls';
 import { useEvent, useEventListener } from 'expo';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -41,11 +43,16 @@ import {
   editFeedCaption,
   fetchFeedComments,
   fetchFeedPost,
+  fetchMyDiscoverCover,
   recordFeedView,
   reportFeedContent,
+  setDiscoverCover,
   setFeedLike,
   toFeedError,
 } from '@/features/feed/api';
+import { notifyDiscoverCoverChanged } from '@/features/discover/cache';
+import { hideFeedWindow, useFeedAdminAccess } from '@/features/feed/adminAccess';
+import { FeedAdminSheet } from '@/features/feed/components/FeedAdminSheet';
 import { markFeedDirty } from '@/features/feed/refreshFlag';
 import type { FeedComment, FeedMedia, FeedMyReport, FeedPost } from '@/features/feed/types';
 import { FriendButton } from '@/features/friends/FriendButton';
@@ -53,6 +60,8 @@ import { GiftOverlay } from '@/features/gifts/GiftOverlay';
 import { GiftSheet } from '@/features/gifts/GiftSheet';
 import { sendPostGiftWithRetry } from '@/features/gifts/api';
 import type { PostGiftEvent } from '@/features/gifts/types';
+import { prefetchPublicProfile } from '@/features/profile/publicProfileCache';
+import { useUserPreview } from '@/features/profile/UserPreviewProvider';
 import { StarRailAction } from '@/features/star/StarRailAction';
 import { StarRatingSheet } from '@/features/star/StarRatingSheet';
 import { useVipFlags } from '@/features/vip/flagsCache';
@@ -66,6 +75,19 @@ interface ResumeEntry {
 }
 
 const resumeMap = new Map<string, ResumeEntry>();
+// Yorum paneli tekrar açıldığında mevcut yorumlar beklemeden görünsün.
+const commentsCache = new Map<string, FeedComment[]>();
+const COMMENTS_CACHE_LIMIT = 24;
+
+function writeCommentsCache(postId: string, items: FeedComment[]) {
+  commentsCache.delete(postId);
+  commentsCache.set(postId, items);
+  while (commentsCache.size > COMMENTS_CACHE_LIMIT) {
+    const oldest = commentsCache.keys().next().value;
+    if (!oldest) break;
+    commentsCache.delete(oldest);
+  }
+}
 
 // expo-video oynatıcısı buyurgan (imperative) bir dış nesnedir; zaman/ses atamaları
 // yalnızca bu köprüler üzerinden yapılır ki React Compiler mutasyon kuralı sade kalsın.
@@ -134,8 +156,16 @@ export default function PostViewerScreen() {
   const { t } = useI18n();
   const { user } = useAuth();
   const router = useRouter();
+  const { openUserPreview } = useUserPreview();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
+  const likeOn = useFeature('post.like');
+  const commentOn = useFeature('post.comment');
+  const shareOn = useFeature('post.share');
+  const giftOn = useFeature('post.gift');
+  const starOn = useFeature('post.star');
+  const editOn = useFeature('post.edit');
+  const deleteOn = useFeature('post.delete');
   const params = useLocalSearchParams<{
     id: string;
     poster?: string;
@@ -144,6 +174,7 @@ export default function PostViewerScreen() {
     ids?: string;
     index?: string;
     gift?: string;
+    comments?: string;
   }>();
   const postId = Array.isArray(params.id) ? params.id[0] : params.id;
   const posterUri = optionalParam(params.poster);
@@ -170,7 +201,7 @@ export default function PostViewerScreen() {
   const [errorState, setErrorState] = useState<{ id: string; key: TranslationKey } | null>(null);
   const [mediaIndex, setMediaIndex] = useState(0);
   const [liking, setLiking] = useState(false);
-  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(() => optionalParam(params.comments) === '1');
   const [starOpen, setStarOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportStatusOpen, setReportStatusOpen] = useState(false);
@@ -179,11 +210,28 @@ export default function PostViewerScreen() {
   const [giftOpen, setGiftOpen] = useState(false);
   const [giftWallet, setGiftWallet] = useState<CoinWallet | null>(null);
   const [overlayGift, setOverlayGift] = useState<PostGiftEvent | null>(null);
+  const [selectedCoverId, setSelectedCoverId] = useState<string | null>(null);
+  const adminAccess = useFeedAdminAccess(user?.id ?? null);
+  const [adminOpen, setAdminOpen] = useState(false);
   const giftIntroRef = useRef<string | null>(null);
 
   const post = (fetched && fetched.id === activeId ? fetched : null) ?? postCache[activeId] ?? null;
   const postVip = useVipFlags(post?.userId);
   const error = errorState && errorState.id === activeId ? errorState.key : null;
+
+  const ownerId = post?.isOwner && user ? user.id : null;
+  useEffect(() => {
+    if (!ownerId) return;
+    let active = true;
+    fetchMyDiscoverCover()
+      .then((mediaId) => {
+        if (active) setSelectedCoverId(mediaId);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [ownerId]);
 
   const patchPost = useCallback((patchId: string, patch: Partial<FeedPost>) => {
     setFetched((prev) => (prev && prev.id === patchId ? { ...prev, ...patch } : prev));
@@ -396,15 +444,28 @@ export default function PostViewerScreen() {
 
   function openProfile() {
     if (!post) return;
-    router.push({ pathname: '/u/[username]', params: { username: post.username, id: post.userId } });
+    if (post.isOwner) {
+      prefetchPublicProfile({ id: post.userId, username: post.username });
+      router.push({ pathname: '/u/[username]', params: { username: post.username, id: post.userId } });
+      return;
+    }
+    openUserPreview({
+      id: post.userId,
+      username: post.username,
+      avatarUrl: post.avatarUrl,
+    });
   }
 
   function openOwnerMenu() {
     if (!post) return;
-    Alert.alert(t('feed.ownerMenu'), undefined, [
+    const buttons: { text: string; style?: 'cancel' | 'destructive'; onPress?: () => void }[] = [
       { text: t('common.cancel'), style: 'cancel' },
-      { text: t('feed.editCaption'), onPress: () => setEditOpen(true) },
-      {
+    ];
+    if (editOn) {
+      buttons.push({ text: t('feed.editCaption'), onPress: () => setEditOpen(true) });
+    }
+    if (deleteOn) {
+      buttons.push({
         text: t('common.delete'),
         style: 'destructive',
         onPress: () =>
@@ -416,6 +477,10 @@ export default function PostViewerScreen() {
               onPress: () => {
                 deleteFeedPost(post.id)
                   .then(() => {
+                    if (selectedCoverId && post.media.some((item) => item.id === selectedCoverId)) {
+                      setSelectedCoverId(null);
+                      if (user) notifyDiscoverCoverChanged(user.id, null);
+                    }
                     markFeedDirty();
                     router.back();
                   })
@@ -425,9 +490,67 @@ export default function PostViewerScreen() {
               },
             },
           ]),
-      },
-    ]);
+      });
+    }
+    if (buttons.length <= 1) return;
+    Alert.alert(t('feed.ownerMenu'), undefined, buttons);
   }
+
+  async function handleDiscoverCover() {
+    if (!post || !post.isOwner || !user || !media || media.kind !== 'photo') return;
+    const removing = selectedCoverId === media.id;
+    try {
+      await setDiscoverCover(removing ? null : media.id);
+      setSelectedCoverId(removing ? null : media.id);
+      notifyDiscoverCoverChanged(user.id, removing ? null : media.url);
+      setNotice('feed.discoverCoverUpdated');
+    } catch (caught) {
+      Alert.alert(
+        t('feed.errorTitle'),
+        t(toFeedError(caught, 'feed.discoverCoverError').messageKey)
+      );
+    }
+  }
+
+  const leaveViewer = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)');
+  }, [router]);
+
+  const closeAdminSheet = useCallback(() => {
+    setAdminOpen(false);
+  }, []);
+
+  const adminSheet = (
+    <FeedAdminSheet
+      visible={adminOpen && Boolean(post)}
+      post={post}
+      access={adminAccess}
+      currentUserId={user?.id ?? null}
+      onClose={closeAdminSheet}
+      onPostPatched={(patchId, patch) => {
+        patchPost(patchId, patch);
+        markFeedDirty();
+      }}
+      onPostRemoved={() => {
+        markFeedDirty();
+        setAdminOpen(false);
+        leaveViewer();
+      }}
+      onUserBanned={() => {
+        markFeedDirty();
+        setAdminOpen(false);
+        leaveViewer();
+      }}
+      onHideWindow={(targetPost) => {
+        if (!user) return;
+        void hideFeedWindow(user.id, targetPost);
+        markFeedDirty();
+        setAdminOpen(false);
+        leaveViewer();
+      }}
+    />
+  );
 
   const topInset = Math.max(insets.top, 12);
 
@@ -435,7 +558,14 @@ export default function PostViewerScreen() {
   if (post && post.status === 'removed') {
     return (
       <View style={{ flex: 1, backgroundColor: '#000', paddingTop: topInset }}>
-        <View style={{ paddingHorizontal: 12 }}>
+        <View
+          style={{
+            paddingHorizontal: 12,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('common.back')}
@@ -445,6 +575,17 @@ export default function PostViewerScreen() {
           >
             <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
           </Pressable>
+          {adminAccess.available ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Yönetici işlemleri"
+              hitSlop={10}
+              onPress={() => setAdminOpen(true)}
+              style={styles.roundButton}
+            >
+              <Ionicons name="shield-half-outline" size={20} color="#FFFFFF" />
+            </Pressable>
+          ) : null}
         </View>
         <View
           style={{
@@ -485,6 +626,7 @@ export default function PostViewerScreen() {
         {post.myReport ? (
           <ReportStatusSheet report={post.myReport} onClose={() => setReportStatusOpen(false)} />
         ) : null}
+        {adminSheet}
       </View>
     );
   }
@@ -501,9 +643,6 @@ export default function PostViewerScreen() {
               cachePolicy="memory-disk"
             />
           ) : null}
-          <View style={styles.loadingScrim}>
-            <ActivityIndicator color="#FFFFFF" />
-          </View>
         </View>
       );
     }
@@ -543,6 +682,19 @@ export default function PostViewerScreen() {
             cachePolicy="memory-disk"
           />
         )}
+
+        {/* Açık renkli görsellerde üst/alt beyaz yazı ve düğmelerin kaybolmaması
+            için izleyicinin üstüne ve altına koyu geçiş katmanı eklenir. */}
+        <LinearGradient
+          colors={['rgba(0,0,0,0.62)', 'rgba(0,0,0,0)']}
+          style={{ position: 'absolute', top: 0, start: 0, end: 0, height: topInset + 96 }}
+          pointerEvents="none"
+        />
+        <LinearGradient
+          colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.78)']}
+          style={{ position: 'absolute', bottom: 0, start: 0, end: 0, height: 230 }}
+          pointerEvents="none"
+        />
 
         {post ? (
           <View
@@ -618,9 +770,7 @@ export default function PostViewerScreen() {
               </View>
             </Pressable>
           ) : (
-            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            </View>
+            <View style={{ flex: 1 }} />
           )}
           {post?.isOwner ? (
             <Pressable
@@ -633,14 +783,25 @@ export default function PostViewerScreen() {
               <Ionicons name="ellipsis-horizontal" size={20} color="#FFFFFF" />
             </Pressable>
           ) : null}
+          {post && adminAccess.available ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Yönetici işlemleri"
+              hitSlop={10}
+              onPress={() => setAdminOpen(true)}
+              style={styles.roundButton}
+            >
+              <Ionicons name="shield-half-outline" size={20} color="#FFFFFF" />
+            </Pressable>
+          ) : null}
         </View>
 
         {post ? (
-          <View style={{ position: 'absolute', end: 10, bottom: Math.max(insets.bottom, 14) + 78, alignItems: 'center', gap: 16 }}>
+          <View style={{ position: 'absolute', end: 10, bottom: Math.max(insets.bottom, 14) + 78, alignItems: 'center', gap: 10 }}>
             <Pressable accessibilityRole="button" onPress={openProfile} style={styles.railAvatar}>
               <Avatar uri={post.avatarUrl} name={post.username} size={44} userId={post.userId} />
             </Pressable>
-            {!post.isOwner ? (
+            {!post.isOwner && giftOn ? (
               <RailAction
                 icon="gift"
                 label={t('gifts.rail')}
@@ -648,23 +809,43 @@ export default function PostViewerScreen() {
                 onPress={openGiftSheet}
               />
             ) : null}
+            {likeOn ? (
             <RailAction
               icon={post.likedByMe ? 'heart' : 'heart-outline'}
               label={String(post.likeCount)}
               color={post.likedByMe ? '#FF4D6D' : '#FFFFFF'}
               onPress={() => void toggleLike()}
             />
+            ) : null}
+            {starOn ? (
             <StarRailAction
               average={post.starAverage}
               ratedByMe={post.starMyRating !== null}
               onPress={() => setStarOpen(true)}
             />
+            ) : null}
+            {commentOn ? (
             <RailAction
               icon="chatbubble-ellipses-outline"
               label={String(post.commentCount)}
               onPress={() => setCommentsOpen(true)}
             />
+            ) : null}
+            {shareOn ? (
             <RailAction icon="paper-plane-outline" label={t('feed.share')} onPress={() => void handleShare()} />
+            ) : null}
+            {post.isOwner && media?.kind === 'photo' ? (
+              <RailAction
+                icon={selectedCoverId === media.id ? 'image' : 'image-outline'}
+                label={
+                  selectedCoverId === media.id
+                    ? t('feed.discoverCoverRemove')
+                    : t('feed.discoverCoverSet')
+                }
+                color={selectedCoverId === media.id ? colors.accent : '#FFFFFF'}
+                onPress={() => void handleDiscoverCover()}
+              />
+            ) : null}
             <FriendButton targetUserId={post.userId} variant="icon" />
             {!post.isOwner ? (
               <RailAction
@@ -721,7 +902,7 @@ export default function PostViewerScreen() {
         ) : null}
       </Animated.View>
 
-      {post ? (
+      {post && starOn ? (
         <StarRatingSheet
           key={post.id}
           visible={starOpen}
@@ -739,7 +920,7 @@ export default function PostViewerScreen() {
           }}
         />
       ) : null}
-      {post && commentsOpen ? (
+      {post && commentOn && commentsOpen ? (
         <CommentsSheet
           postId={post.id}
           onClose={() => setCommentsOpen(false)}
@@ -768,7 +949,7 @@ export default function PostViewerScreen() {
       {post && reportStatusOpen && post.myReport ? (
         <ReportStatusSheet report={post.myReport} onClose={() => setReportStatusOpen(false)} />
       ) : null}
-      {post && editOpen ? (
+      {post && editOn && editOpen ? (
         <EditCaptionSheet
           initial={post.caption ?? ''}
           onClose={() => setEditOpen(false)}
@@ -780,7 +961,7 @@ export default function PostViewerScreen() {
           }}
         />
       ) : null}
-      {post && user ? (
+      {post && user && giftOn ? (
         // Video yüzeyi Android'de RN katmanlarını ezebildiği için hediye
         // sayfası ve animasyon katmanı native Modal içinde açılır.
         <Modal
@@ -813,6 +994,7 @@ export default function PostViewerScreen() {
           />
         </Modal>
       ) : null}
+      {adminSheet}
     </View>
   );
 }
@@ -829,11 +1011,15 @@ function RailAction({
   onPress: () => void;
 }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={{ alignItems: 'center', gap: 3 }}>
-      <Ionicons name={icon} size={28} color={color} />
-      <AppText variant="small" style={{ color: '#FFFFFF', fontSize: 11 }}>
-        {label}
-      </AppText>
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.railAction}>
+      <View style={styles.railIcon}>
+        <Ionicons name={icon} size={22} color={color} />
+      </View>
+      <View style={styles.railLabelWrap}>
+        <AppText variant="small" style={styles.railLabel} numberOfLines={1}>
+          {label}
+        </AppText>
+      </View>
     </Pressable>
   );
 }
@@ -882,10 +1068,23 @@ function VideoStage({ postId, uri, thumbUri }: { postId: string; uri: string; th
   const player = useVideoPlayer(uri, (instance) => {
     instance.loop = false;
     instance.timeUpdateEventInterval = 0.4;
-    // Tampon sezgiselleri varsayılanda bırakılır. iOS'ta
-    // waitsToMinimizeStalling kapatılıp ileri tampon kısıtlanınca büyük
-    // uzak videolar hazır duruma geçmeden poster üzerinde takılı kalıyordu;
-    // varsayılan ayarlar AVPlayer'ın kendi hızında başlamasını sağlar.
+    // iOS'ta tampon ayarları varsayılanda bırakılır: waitsToMinimizeStalling
+    // kapatılıp ileri tampon kısıtlanınca büyük uzak videolar hazır duruma
+    // geçmeden poster üzerinde takılı kalıyordu. Android'de makul bir ileri
+    // tampon, ilk karenin daha hızlı gelmesini sağlar.
+    if (Platform.OS === 'android') {
+      instance.bufferOptions = {
+        preferredForwardBufferDuration: 2,
+        minBufferForPlayback: 0.5,
+      };
+    }
+    // Oynatmayı yükleme tamamlanmadan hemen başlat; yerel oynatıcı hazır
+    // olur olmaz ilk kareyi gösterir, poster bu sırada üstte kalır.
+    try {
+      instance.play();
+    } catch {
+      // VideoView bağlanmadan çağrı başarısız olursa readyToPlay etkisi devralır.
+    }
   });
   const status = useEvent(player, 'statusChange', { status: player.status });
   const playing = useEvent(player, 'playingChange', { isPlaying: player.playing });
@@ -958,6 +1157,18 @@ function VideoStage({ postId, uri, thumbUri }: { postId: string; uri: string; th
     player.play();
   }, [ready, player, postId]);
 
+  // Poster ve oynatıcı aynı anda hazırlanır; oynatıcı ilk kareyi çizene kadar
+  // poster üstte kalır. Ekstra yükleme göstergesi yoktur.
+  useEffect(() => {
+    if (!ready && player.status === 'loading') {
+      try {
+        player.play();
+      } catch {
+        // henüz tutamaç yoksa yukarıdaki ready etkisi devralır
+      }
+    }
+  }, [ready, player]);
+
   const retryPlayback = useCallback(() => {
     setFailed(false);
     initialized.current = false;
@@ -1015,21 +1226,22 @@ function VideoStage({ postId, uri, thumbUri }: { postId: string; uri: string; th
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      {thumbUri && !ready ? (
-        <Image
-          source={{ uri: thumbUri }}
-          style={StyleSheet.absoluteFill}
-          contentFit="contain"
-          cachePolicy="memory-disk"
-        />
-      ) : null}
-
       <VideoView
         player={player}
         style={StyleSheet.absoluteFill}
         nativeControls={false}
         contentFit="contain"
       />
+
+      {thumbUri && !ready && !error ? (
+        <Image
+          source={{ uri: thumbUri }}
+          style={StyleSheet.absoluteFill}
+          contentFit="contain"
+          cachePolicy="memory-disk"
+          pointerEvents="none"
+        />
+      ) : null}
 
       <Pressable
         accessibilityRole="button"
@@ -1085,12 +1297,6 @@ function VideoStage({ postId, uri, thumbUri }: { postId: string; uri: string; th
         </View>
       ) : null}
 
-      {!ready && !error ? (
-        <View style={styles.centerControls} pointerEvents="none">
-          <ActivityIndicator color="#FFFFFF" />
-        </View>
-      ) : null}
-
       {error ? (
         <View style={styles.centerControls}>
           <View style={styles.playbackError}>
@@ -1128,8 +1334,9 @@ function CommentsSheet({
   const { t, isRTL } = useI18n();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const [comments, setComments] = useState<FeedComment[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedComments = commentsCache.get(postId);
+  const [comments, setComments] = useState<FeedComment[]>(cachedComments ?? []);
+  const [loading, setLoading] = useState(!cachedComments);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [body, setBody] = useState('');
   const [replyTo, setReplyTo] = useState<FeedComment | null>(null);
@@ -1150,10 +1357,11 @@ function CommentsSheet({
   }, []);
 
   const reload = useCallback(async () => {
-    setLoading(true);
+    if (!commentsCache.has(postId)) setLoading(true);
     setError(null);
     try {
       const items = await fetchFeedComments(postId);
+      writeCommentsCache(postId, items);
       setComments(items);
       onCountChange(items.length);
     } catch (caught) {
@@ -1168,6 +1376,7 @@ function CommentsSheet({
     fetchFeedComments(postId)
       .then((items) => {
         if (!active) return;
+        writeCommentsCache(postId, items);
         setComments(items);
         onCountChange(items.length);
       })
@@ -1698,21 +1907,37 @@ const styles = themedStyles(() =>
     alignItems: 'center',
     justifyContent: 'center',
   },
-  loadingScrim: {
-    position: 'absolute',
-    top: 0,
-    start: 0,
-    end: 0,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.25)',
-  },
   railAvatar: {
-    padding: 2,
+    padding: 3,
     borderRadius: radius.full,
     borderWidth: 2,
     borderColor: '#FFFFFF',
+    backgroundColor: 'rgba(0,0,0,0.42)',
+  },
+  railAction: {
+    alignItems: 'center',
+    gap: 4,
+  },
+  railIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+  },
+  railLabelWrap: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 999,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+  },
+  railLabel: {
+    color: '#FFFFFF',
+    fontSize: 10.5,
+    fontWeight: '600',
   },
   reviewRibbon: {
     flexDirection: 'row',

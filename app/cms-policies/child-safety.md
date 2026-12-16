@@ -7,6 +7,8 @@ sextortion, trafficking, and any other form of abuse or inappropriate conduct in
 Any account that we determine belongs to a person under 18 is closed, and associated personal data is deleted, subject to legal
 retention obligations. We cooperate with law enforcement and child protection organizations where required or appropriate.
 
+**Responsible companies.** LITXTECH LTD is the main responsible company for the Service. Toprak Travel Tourism Agency and LitxTech LLC also act as responsible companies for the Service within their respective roles. LitxTech LLC is a limited liability company registered in Wyoming, United States, with an address at 15442 Ventura Blvd., Ste 201-1834, Sherman Oaks, CA 91403, United States.
+
 ## 2. Age safeguards
 
 Sigo requires users to declare their date of birth during registration and applies a server-side check to enforce the 18+ requirement.
@@ -81,11 +83,15 @@ always be published on this page.
 
 For child safety questions or reports, contact:
 
-**LitxTech LLC**
+**LITXTECH LTD**
 
+71-75 Shelton Street
 
-Wyoming, United States
+Covent Garden, London WC2H 9JQ
 
+United Kingdom
+
+Company No. 16745093
 
 Email: support@litxtech.com
 

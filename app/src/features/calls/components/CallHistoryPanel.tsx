@@ -25,12 +25,33 @@ import type { CallHistoryEntry } from '@/features/calls/types';
 import { formatCallRange, formatDuration, resolvedDuration } from '@/features/calls/utils';
 import { BottomSheet } from '@/features/messages/components/BottomSheet';
 import { SheetAction } from '@/features/messages/components/SheetAction';
+import { prefetchPublicProfile } from '@/features/profile/publicProfileCache';
 import { displayName } from '@/features/profile/utils';
 import { useVipFlags } from '@/features/vip/flagsCache';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 
 const PAGE_SIZE = 30;
+// Çağrı geçmişi paneli tekrar açıldığında liste anında görünsün.
+const CALL_HISTORY_REVALIDATE_MS = 15_000;
+
+interface CallHistorySnapshot {
+  entries: CallHistoryEntry[];
+  hasMore: boolean;
+  loadedAt: number;
+}
+
+const callHistoryCache = new Map<string, CallHistorySnapshot>();
+
+function writeCallHistoryCache(userId: string, snapshot: CallHistorySnapshot): void {
+  callHistoryCache.delete(userId);
+  callHistoryCache.set(userId, snapshot);
+  while (callHistoryCache.size > 4) {
+    const oldest = callHistoryCache.keys().next().value;
+    if (!oldest) break;
+    callHistoryCache.delete(oldest);
+  }
+}
 
 type CallFilter = 'all' | 'incoming' | 'outgoing' | 'missed';
 
@@ -271,31 +292,66 @@ export function CallHistoryPanel() {
   const { user, loading: authLoading } = useAuth();
   const { startCall } = useCall();
 
-  const [entries, setEntries] = useState<CallHistoryEntry[]>([]);
-  const [loading, setLoading] = useState(true);
+  const userId = user?.id ?? null;
+  const initialCache = userId ? callHistoryCache.get(userId) ?? null : null;
+  const [entries, setEntries] = useState<CallHistoryEntry[]>(initialCache?.entries ?? []);
+  const [loading, setLoading] = useState(Boolean(userId) && !initialCache);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
+  const [hasMore, setHasMore] = useState(initialCache?.hasMore ?? true);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [filter, setFilter] = useState<CallFilter>('all');
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [actionEntry, setActionEntry] = useState<CallHistoryEntry | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loadedAt, setLoadedAt] = useState(initialCache?.loadedAt ?? 0);
 
-  const entriesRef = useRef<CallHistoryEntry[]>([]);
+  const entriesRef = useRef<CallHistoryEntry[]>(initialCache?.entries ?? []);
   const requestRef = useRef(0);
-  const hasMoreRef = useRef(true);
+  const hasMoreRef = useRef(initialCache?.hasMore ?? true);
   const loadingMoreRef = useRef(false);
   const hiddenCountRef = useRef(0);
+  const lastLoadedAtRef = useRef(initialCache?.loadedAt ?? 0);
+
+  // Hesap değişince önceki hesabın çağrıları gösterilmez; önbellek varsa anında çizilir.
+  const [cacheUserId, setCacheUserId] = useState<string | null>(userId);
+  if (cacheUserId !== userId) {
+    const next = userId ? callHistoryCache.get(userId) ?? null : null;
+    setCacheUserId(userId);
+    setEntries(next?.entries ?? []);
+    setHasMore(next?.hasMore ?? true);
+    setLoadedAt(next?.loadedAt ?? 0);
+    setLoading(Boolean(userId) && !next);
+    setRefreshing(false);
+    setLoadingMore(false);
+    setError(null);
+    setSelecting(false);
+    setSelected(new Set());
+    setActionEntry(null);
+  }
 
   const applyEntries = useCallback((next: CallHistoryEntry[]) => {
     entriesRef.current = next;
     setEntries(next);
   }, []);
 
+  useEffect(() => {
+    entriesRef.current = entries;
+    hasMoreRef.current = hasMore;
+    lastLoadedAtRef.current = loadedAt;
+    if (userId && loadedAt > 0) {
+      writeCallHistoryCache(userId, { entries, hasMore, loadedAt });
+    }
+  }, [entries, hasMore, loadedAt, userId]);
+
+  useEffect(() => {
+    // Hesap değişiminde uçuştaki geçmiş yanıtı yeni hesaba yazılmasın.
+    requestRef.current += 1;
+  }, [userId]);
+
   const load = useCallback(
-    async (mode: 'initial' | 'refresh' | 'more') => {
+    async (mode: 'initial' | 'refresh' | 'quiet' | 'more') => {
       if (!user) return;
       if (mode === 'more' && (loadingMoreRef.current || !hasMoreRef.current)) return;
 
@@ -306,7 +362,7 @@ export function CallHistoryPanel() {
         loadingMoreRef.current = true;
         setLoadingMore(true);
       }
-      setError(null);
+      if (mode !== 'quiet') setError(null);
 
       try {
         const offset = mode === 'more' ? entriesRef.current.length + hiddenCountRef.current : 0;
@@ -320,18 +376,29 @@ export function CallHistoryPanel() {
           hiddenCountRef.current = 0;
           next = page;
         }
+        if (mode !== 'more') {
+          const now = Date.now();
+          lastLoadedAtRef.current = now;
+          setLoadedAt(now);
+        }
         applyEntries(next);
         hasMoreRef.current = page.length === PAGE_SIZE;
         setHasMore(hasMoreRef.current);
+        if (mode !== 'quiet') setError(null);
       } catch (err) {
-        if (requestId === requestRef.current) setError(callErrorMessage(err));
+        if (
+          requestId === requestRef.current &&
+          (mode !== 'quiet' || entriesRef.current.length === 0)
+        ) {
+          setError(callErrorMessage(err));
+        }
       } finally {
         if (requestId === requestRef.current) {
           setLoading(false);
           setRefreshing(false);
           setLoadingMore(false);
         }
-        loadingMoreRef.current = false;
+        if (mode === 'more') loadingMoreRef.current = false;
       }
     },
     [applyEntries, user]
@@ -348,12 +415,21 @@ export function CallHistoryPanel() {
       if (!user) {
         requestRef.current += 1;
         applyEntries([]);
+        setHasMore(true);
         setLoading(false);
         setRefreshing(false);
         setError(null);
         return;
       }
-      void loadRef.current(entriesRef.current.length > 0 ? 'refresh' : 'initial');
+      const cachedNow = callHistoryCache.get(user.id) ?? null;
+      if (!cachedNow) {
+        void loadRef.current('initial');
+        return;
+      }
+      // Önbellekteki geçmiş anında görünür; bayatsa simge göstermeden tazelenir.
+      if (Date.now() - cachedNow.loadedAt > CALL_HISTORY_REVALIDATE_MS) {
+        void loadRef.current('quiet');
+      }
     }, [applyEntries, authLoading, user])
   );
 
@@ -559,7 +635,11 @@ export function CallHistoryPanel() {
                     if (ongoing) {
                       router.push({ pathname: '/call/[id]', params: { id: item.call.id } });
                     } else if (item.peer) {
-                      router.push(`/u/${item.peer.username}`);
+                      prefetchPublicProfile({ id: item.peer.id, username: item.peer.username });
+                      router.push({
+                        pathname: '/u/[username]',
+                        params: { username: item.peer.username, id: item.peer.id },
+                      });
                     }
                   }}
                   onLongPress={() => {

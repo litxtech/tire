@@ -1,3 +1,4 @@
+import { trackAction } from '@/features/activity/tracker';
 import type { TranslationKey } from '@/i18n';
 import { supabase } from '@/services/supabase';
 import { DataError, toDataError } from '@/services/dataErrors';
@@ -11,6 +12,8 @@ import {
   type FeedMyReport,
   type FeedPage,
   type FeedPost,
+  type FeedPostState,
+  type FeedProfileTab,
   type FeedSettings,
   type FeedUserSummary,
 } from './types';
@@ -40,6 +43,7 @@ interface RawPost {
   username?: string;
   avatar_url?: string | null;
   caption?: string | null;
+  country_code?: string | null;
   status?: string;
   report_count?: number | null;
   created_at?: string;
@@ -102,6 +106,10 @@ const ERROR_KEYS: Record<string, TranslationKey> = {
   request_not_found: 'friends.errors.notFound',
   request_not_allowed: 'friends.errors.notAllowed',
   invalid_target: 'friends.errors.notFound',
+  invalid_country: 'feed.errors.load',
+  invalid_state: 'feed.errors.state',
+  invalid_tab: 'feed.errors.state',
+  post_not_editable: 'feed.errors.notEditable',
 };
 
 export function toFeedError(error: unknown, fallback: TranslationKey = 'errors.unknown'): DataError {
@@ -153,6 +161,10 @@ export function mapFeedPost(raw: RawPost): FeedPost {
     username: asString(raw.username),
     avatarUrl: raw.avatar_url ?? null,
     caption: raw.caption ?? null,
+    countryCode:
+      typeof raw.country_code === 'string' && /^[A-Z]{2}$/.test(raw.country_code)
+        ? raw.country_code
+        : null,
     status:
       raw.status === 'under_review' || raw.status === 'removed' || raw.status === 'deleted'
         ? raw.status
@@ -187,6 +199,18 @@ function mapComment(raw: RawComment): FeedComment {
   };
 }
 
+function mapFeedPage(data: unknown): FeedPage {
+  const payload = (data ?? {}) as {
+    items?: RawPost[];
+    next_cursor?: { created_at?: string; id?: string } | null;
+  };
+  const next = payload.next_cursor;
+  return {
+    items: Array.isArray(payload.items) ? payload.items.map(mapFeedPost) : [],
+    nextCursor: next?.created_at && next?.id ? { createdAt: next.created_at, id: next.id } : null,
+  };
+}
+
 export async function fetchFeedPage(
   cursor: FeedCursor | null = null,
   userId: string | null = null,
@@ -199,15 +223,69 @@ export async function fetchFeedPage(
     p_user_id: userId,
   });
   if (error) throw toFeedError(error, 'feed.errors.load');
-  const payload = (data ?? {}) as { items?: RawPost[]; next_cursor?: { created_at?: string; id?: string } | null };
-  const next = payload.next_cursor;
+  return mapFeedPage(data);
+}
+
+/** Ãœlke galerisi akÄ±ÅŸÄ±; beÄŸeni/yorum/izlenme mevcut feed RPC'lerini kullanÄ±r. */
+export async function fetchCountryFeedPage(
+  countryCode: string,
+  cursor: FeedCursor | null = null,
+  limit = FEED_PAGE_SIZE
+): Promise<FeedPage> {
+  const { data, error } = await supabase.rpc('feed_country_list', {
+    p_country_code: countryCode.toUpperCase(),
+    p_cursor: cursor?.createdAt ?? null,
+    p_cursor_id: cursor?.id ?? null,
+    p_limit: limit,
+  });
+  if (error) throw toFeedError(error, 'feed.errors.load');
+  return mapFeedPage(data);
+}
+
+export interface CountryNewPostActivity {
+  total: number;
+  counts: Record<string, number>;
+}
+
+/** Genel ve Ã¼lke bazlÄ± yeni gÃ¶nderi sayÄ±larÄ±; tek RPC ile dÃ¶ner. */
+export async function fetchCountryNewPostActivity(input: {
+  globalSinceIso: string;
+  countryBaseIso: string;
+  overrides: Record<string, string>;
+}): Promise<CountryNewPostActivity> {
+  const { data, error } = await supabase.rpc('feed_country_activity', {
+    p_global_since: input.globalSinceIso,
+    p_country_base: input.countryBaseIso,
+    p_overrides: input.overrides,
+  });
+  if (error) throw toFeedError(error, 'feed.errors.load');
+  const raw = (data ?? {}) as { global_count?: unknown; counts?: unknown };
+  const totalRaw = Number(raw.global_count ?? 0);
+  const counts: Record<string, number> = {};
+  if (raw.counts && typeof raw.counts === 'object') {
+    for (const [code, value] of Object.entries(raw.counts as Record<string, unknown>)) {
+      const count = Number(value);
+      if (/^[A-Z]{2}$/.test(code) && Number.isFinite(count) && count > 0) {
+        counts[code] = Math.floor(count);
+      }
+    }
+  }
   return {
-    items: Array.isArray(payload.items) ? payload.items.map(mapFeedPost) : [],
-    nextCursor: next?.created_at && next?.id ? { createdAt: next.created_at, id: next.id } : null,
+    total: Number.isFinite(totalRaw) && totalRaw > 0 ? Math.floor(totalRaw) : 0,
+    counts,
   };
 }
 
-export async function fetchFeedSettings(): Promise<FeedSettings> {
+/**
+ * AkÄ±ÅŸ ayarlarÄ± yÃ¶netici tarafÄ±ndan belirlenen kÃ¼resel bir yapÄ±landÄ±rmadÄ±r;
+ * kÄ±sa sÃ¼reli bellekte tutulur, aynÄ± karede birden fazla ekran istese de tek
+ * istek atÄ±lÄ±r. BÃ¶ylece profil/akÄ±ÅŸ ekranlarÄ± bu RPC'yi beklemez.
+ */
+const FEED_SETTINGS_TTL_MS = 60_000;
+let feedSettingsCache: { value: FeedSettings; loadedAt: number } | null = null;
+let feedSettingsInflight: Promise<FeedSettings> | null = null;
+
+async function requestFeedSettings(): Promise<FeedSettings> {
   const { data, error } = await supabase.rpc('get_feed_settings');
   if (error) throw toFeedError(error, 'feed.errors.load');
   const raw = (data ?? {}) as Record<string, unknown>;
@@ -220,14 +298,71 @@ export async function fetchFeedSettings(): Promise<FeedSettings> {
     maxCaptionLength: Number(raw.max_caption_length ?? 2200),
     maxCommentLength: Number(raw.max_comment_length ?? 1000),
     previewSeconds: Number(raw.preview_seconds ?? 3),
+    restrictedContent: raw.restricted_content === true,
   };
+}
+
+export async function fetchFeedSettings(options?: { force?: boolean }): Promise<FeedSettings> {
+  const cached = feedSettingsCache;
+  if (!options?.force && cached && Date.now() - cached.loadedAt < FEED_SETTINGS_TTL_MS) {
+    return cached.value;
+  }
+  if (!options?.force && feedSettingsInflight) return feedSettingsInflight;
+  const request = requestFeedSettings()
+    .then((value) => {
+      feedSettingsCache = { value, loadedAt: Date.now() };
+      return value;
+    })
+    .finally(() => {
+      if (feedSettingsInflight === request) feedSettingsInflight = null;
+    });
+  feedSettingsInflight = request;
+  return request;
 }
 
 export async function fetchFeedUserSummary(userId: string): Promise<FeedUserSummary> {
   const { data, error } = await supabase.rpc('feed_user_summary', { p_user_id: userId });
   if (error) throw toFeedError(error, 'feed.errors.load');
-  const raw = (data ?? {}) as { post_count?: number };
-  return { postCount: raw.post_count ?? 0 };
+  const raw = (data ?? {}) as {
+    post_count?: number;
+    hidden_count?: number;
+    archived_count?: number;
+  };
+  return {
+    postCount: raw.post_count ?? 0,
+    hiddenCount: raw.hidden_count ?? 0,
+    archivedCount: raw.archived_count ?? 0,
+  };
+}
+
+/** Sahibin gizlenen veya arÅŸivlenen gÃ¶nderileri; sayfalama diÄŸer akÄ±ÅŸlarla aynÄ±dÄ±r. */
+export async function fetchFeedProfileTabList(
+  tab: FeedProfileTab,
+  cursor: FeedCursor | null = null,
+  limit = FEED_PAGE_SIZE
+): Promise<FeedPage> {
+  const { data, error } = await supabase.rpc('feed_profile_tab_list', {
+    p_tab: tab,
+    p_cursor: cursor?.createdAt ?? null,
+    p_cursor_id: cursor?.id ?? null,
+    p_limit: limit,
+  });
+  if (error) throw toFeedError(error, 'feed.errors.load');
+  return mapFeedPage(data);
+}
+
+/** GÃ¶nderiyi profilde gizle/arÅŸivle veya yeniden gÃ¶rÃ¼nÃ¼r yap. */
+export async function setFeedPostState(
+  postId: string,
+  state: FeedPostState
+): Promise<FeedPostState> {
+  const { data, error } = await supabase.rpc('feed_set_post_state', {
+    p_post_id: postId,
+    p_state: state,
+  });
+  if (error) throw toFeedError(error, 'feed.errors.state');
+  const raw = (data ?? {}) as { state?: string };
+  return raw.state === 'hidden' || raw.state === 'archived' ? raw.state : 'visible';
 }
 
 export async function fetchFeedPost(postId: string): Promise<FeedPost> {
@@ -251,7 +386,8 @@ function roundInt(value: number | null | undefined): number | null {
 
 export async function createFeedPost(
   caption: string,
-  media: FeedMediaInput[]
+  media: FeedMediaInput[],
+  countryCode: string | null = null
 ): Promise<{ id: string; status: FeedPost['status'] }> {
   const payload = media.map((item) => ({
     kind: item.kind,
@@ -265,10 +401,16 @@ export async function createFeedPost(
   const { data, error } = await supabase.rpc('feed_create_post', {
     p_caption: caption.trim() ? caption.trim() : null,
     p_media: payload,
+    p_country_code: countryCode ? countryCode.toUpperCase() : null,
   });
   if (error) throw toFeedError(error, 'feed.errors.publish');
   const raw = (data ?? {}) as { id?: string; status?: string };
   if (!raw.id) throw new DataError('feed.errors.publish');
+  trackAction('post_created', {
+    mediaCount: payload.length,
+    kind: media[0]?.kind ?? null,
+    hasCaption: caption.trim().length > 0,
+  });
   return { id: raw.id, status: raw.status === 'under_review' ? 'under_review' : 'visible' };
 }
 
@@ -332,4 +474,21 @@ export async function reportFeedContent(
     p_details: details?.trim() ? details.trim() : null,
   });
   if (error) throw toFeedError(error, 'feed.errors.report');
+}
+
+/** Kullanýcýnýn keþfet listesi kartý için seçtiði medya kimliði; yoksa null. */
+export async function fetchMyDiscoverCover(): Promise<string | null> {
+  try {
+    const { data, error } = await supabase.rpc('get_my_discover_cover');
+    if (error) return null;
+    return typeof data === 'string' && data.length > 0 ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Keþfet kartý için gönderi fotoðrafý seçer; null seçimi kaldýrýr (profil fotoðrafý görünür). */
+export async function setDiscoverCover(mediaId: string | null): Promise<void> {
+  const { error } = await supabase.rpc('set_discover_cover', { p_media_id: mediaId });
+  if (error) throw toFeedError(error, 'feed.discoverCoverError');
 }

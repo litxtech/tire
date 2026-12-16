@@ -16,6 +16,7 @@ import {
   COIN_STATUS_KEYS,
   shortRef,
 } from '../ui';
+import { PrivatePhotoBreakdownLine } from './WalletRows';
 import { WalletEmpty } from './WalletUi';
 
 function SpentRow({
@@ -84,6 +85,7 @@ function SpentRow({
               </AppText>
             </View>
           ) : null}
+          <PrivatePhotoBreakdownLine entry={entry} />
           {reversed ? (
             <Badge label={t(COIN_STATUS_KEYS[entry.status])} tone="warning" />
           ) : null}

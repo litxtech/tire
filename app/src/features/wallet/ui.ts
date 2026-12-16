@@ -39,12 +39,16 @@ export const COIN_ENTRY_LABEL_KEYS: Record<CoinEntryType, TranslationKey> = {
   purchase: 'wallet.entry.purchase',
   bonus: 'wallet.entry.bonus',
   call_spend: 'wallet.entry.callSpend',
+  call_voice_spend: 'wallet.entry.callVoiceSpend',
   refund: 'wallet.entry.refund',
   admin_adjustment: 'wallet.entry.adminAdjustment',
   task_reward: 'wallet.entry.taskReward',
   frame_purchase: 'wallet.entry.framePurchase',
   gift_spend: 'wallet.entry.giftSpend',
   welcome_bonus: 'wallet.entry.welcomeBonus',
+  avatar_bonus: 'wallet.entry.avatarBonus',
+  private_photo_purchase: 'wallet.entry.privatePhotoPurchase',
+  private_photo_sale: 'wallet.entry.privatePhotoSale',
 };
 
 export const EARNINGS_ENTRY_LABEL_KEYS: Record<EarningsEntryType, TranslationKey> = {
@@ -63,12 +67,16 @@ export const COIN_ENTRY_ICONS: Record<CoinEntryType, IconName> = {
   purchase: 'card-outline',
   bonus: 'gift-outline',
   call_spend: 'videocam-outline',
+  call_voice_spend: 'mic-outline',
   refund: 'return-down-back-outline',
   admin_adjustment: 'construct-outline',
   task_reward: 'trophy-outline',
   frame_purchase: 'aperture-outline',
   gift_spend: 'sparkles-outline',
   welcome_bonus: 'sparkles',
+  avatar_bonus: 'camera-outline',
+  private_photo_purchase: 'lock-closed-outline',
+  private_photo_sale: 'pricetag-outline',
 };
 
 export const COIN_KIND_KEYS: Record<CoinKind, TranslationKey> = {
@@ -141,6 +149,7 @@ export function coinEntryFilter(entryType: CoinEntryType, delta: number): Histor
     case 'purchase':
       return 'purchase';
     case 'call_spend':
+    case 'call_voice_spend':
     case 'frame_purchase':
     case 'gift_spend':
     case 'admin_adjustment':
@@ -148,9 +157,14 @@ export function coinEntryFilter(entryType: CoinEntryType, delta: number): Histor
     case 'bonus':
     case 'task_reward':
     case 'welcome_bonus':
+    case 'avatar_bonus':
       return 'bonus';
     case 'refund':
       return 'refund';
+    case 'private_photo_purchase':
+      return 'spend';
+    case 'private_photo_sale':
+      return 'bonus';
   }
 }
 

@@ -1,4 +1,5 @@
 import type { TranslationKey } from '@/i18n';
+import { resolveFrameDesign } from './frameAssets';
 import { DataError, toDataError } from '@/services/dataErrors';
 import { supabase } from '@/services/supabase';
 import type {
@@ -74,7 +75,7 @@ function mapFrame(row: RawFrame): AvatarFrameInfo {
     code: row.code,
     name: row.name ?? {},
     description: row.description ?? {},
-    design: row.design,
+    design: resolveFrameDesign(row.design, row.code) ?? row.design,
     imageUrl: row.image_url,
     rarity: row.rarity,
     collection: row.collection,
@@ -97,7 +98,41 @@ function mapLevel(row: RawLevel): AvatarLevel {
   };
 }
 
-export async function fetchAvatarFrameStore(): Promise<AvatarFrameStore> {
+/**
+ * Mağaza yanıtı kullanıcıya özeldir (sahip olunan çerçeveler, kiralanan seviye).
+ * Kısa süreli önbelleğe kullanıcı kimliğiyle birlikte yazılır; satın alma,
+ * sahiplenme veya takma işlemleri önbelleği geçersiz kılar.
+ */
+const FRAME_STORE_TTL_MS = 60_000;
+let frameStoreCache: { userId: string; value: AvatarFrameStore; loadedAt: number } | null = null;
+let frameStoreInflight: { userId: string; promise: Promise<AvatarFrameStore> } | null = null;
+let frameStoreRevision = 0;
+
+/**
+ * Önbellek geçersiz kılınınca artar; ekranlar kendi kısa süreli vitrin
+ * önbelleklerinin bayatlayıp bayatlamadığını bu sürümle anlar.
+ */
+export function getFrameStoreRevision(): number {
+  return frameStoreRevision;
+}
+
+/**
+ * Taze mağaza verisi her çekildiğinde canlı çerçeve katmanına haber verilir;
+ * seviye kartı, çerçeve vitrini ve yeni çerçeve uyarıları tek kaynaktan beslenir.
+ */
+type FrameStoreObserver = (userId: string, store: AvatarFrameStore) => void;
+let frameStoreObserver: FrameStoreObserver | null = null;
+
+export function setFrameStoreObserver(observer: FrameStoreObserver | null): void {
+  frameStoreObserver = observer;
+}
+
+async function currentUserId(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user?.id ?? null;
+}
+
+async function requestAvatarFrameStore(): Promise<AvatarFrameStore> {
   const { data, error } = await supabase.rpc('get_avatar_frame_store');
   if (error) throw mapFrameError(error);
   const raw = data as RawStore | null;
@@ -108,6 +143,38 @@ export async function fetchAvatarFrameStore(): Promise<AvatarFrameStore> {
     equippedFrameId: raw.equipped_frame_id,
     totalPurchasedCoins: Number(raw.total_purchased_coins ?? 0),
   };
+}
+
+export async function fetchAvatarFrameStore(options?: { force?: boolean }): Promise<AvatarFrameStore> {
+  const userId = await currentUserId();
+  if (!options?.force && userId) {
+    const cached = frameStoreCache;
+    if (cached && cached.userId === userId && Date.now() - cached.loadedAt < FRAME_STORE_TTL_MS) {
+      frameStoreObserver?.(userId, cached.value);
+      return cached.value;
+    }
+    const inflight = frameStoreInflight;
+    if (inflight && inflight.userId === userId) return inflight.promise;
+  }
+  const promise = requestAvatarFrameStore()
+    .then((value) => {
+      if (userId) {
+        frameStoreCache = { userId, value, loadedAt: Date.now() };
+        frameStoreObserver?.(userId, value);
+      }
+      return value;
+    })
+    .finally(() => {
+      if (frameStoreInflight?.promise === promise) frameStoreInflight = null;
+    });
+  if (userId) frameStoreInflight = { userId, promise };
+  return promise;
+}
+
+export function invalidateFrameStore(): void {
+  frameStoreRevision += 1;
+  frameStoreCache = null;
+  frameStoreInflight = null;
 }
 
 interface RawLevelRef {
@@ -146,21 +213,25 @@ export async function fetchProfileLevel(userId: string): Promise<ProfileLevelInf
 export async function equipAvatarFrame(frameId: string): Promise<void> {
   const { error } = await supabase.rpc('equip_avatar_frame', { p_frame_id: frameId });
   if (error) throw mapFrameError(error);
+  invalidateFrameStore();
 }
 
 export async function unequipAvatarFrame(): Promise<void> {
   const { error } = await supabase.rpc('unequip_avatar_frame');
   if (error) throw mapFrameError(error);
+  invalidateFrameStore();
 }
 
 export async function claimFreeAvatarFrame(frameId: string): Promise<void> {
   const { error } = await supabase.rpc('claim_free_avatar_frame', { p_frame_id: frameId });
   if (error) throw mapFrameError(error);
+  invalidateFrameStore();
 }
 
 export async function purchaseAvatarFrame(frameId: string): Promise<PurchaseResult> {
   const { data, error } = await supabase.rpc('purchase_avatar_frame', { p_frame_id: frameId });
   if (error) throw mapFrameError(error);
+  invalidateFrameStore();
   const raw = (data ?? {}) as Record<string, unknown>;
   return {
     frameId: String(raw.frame_id ?? frameId),
@@ -184,7 +255,13 @@ export async function fetchEquippedFrames(userIds: string[]): Promise<Map<string
   for (const row of (data ?? []) as RawEquipped[]) {
     result.set(
       row.user_id,
-      row.frame ? { id: row.frame.id, design: row.frame.design, imageUrl: row.frame.image_url } : null
+      row.frame
+        ? {
+            id: row.frame.id,
+            design: resolveFrameDesign(row.frame.design, row.frame.code) ?? row.frame.design,
+            imageUrl: row.frame.image_url,
+          }
+        : null
     );
   }
   return result;

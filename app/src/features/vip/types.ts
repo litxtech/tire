@@ -39,6 +39,7 @@ export interface VipSubscription {
   status: VipStatus;
   startedAt: string;
   expiresAt: string;
+  graceUntil: string | null;
   autoRenew: boolean;
   cancelledAt: string | null;
   priceMinor: number | null;
@@ -58,6 +59,8 @@ export interface VipStatusSnapshot {
   status: VipStatus;
   serverNow: string;
   profileTheme: VipTheme | null;
+  coverUrl: string | null;
+  graceUntil: string | null;
   subscription: VipSubscription | null;
   entitlements: string[];
   products: VipProduct[];
@@ -68,6 +71,7 @@ export interface VipFlags {
   isVip: boolean;
   showBadge: boolean;
   profileTheme: VipTheme | null;
+  coverUrl: string | null;
 }
 
 export interface VipVerifyResult {
@@ -111,6 +115,7 @@ export interface AdminVipSubscriptionRow {
   billingPeriod: VipBillingPeriod;
   startedAt: string;
   expiresAt: string;
+  graceUntil: string | null;
   autoRenew: boolean;
   cancelledAt: string | null;
   priceMinor: number | null;

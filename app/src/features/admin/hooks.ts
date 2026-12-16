@@ -9,9 +9,9 @@ export interface AdminQuery<T> {
 }
 
 /** Sunucu verisini isteğe bağlı bir anahtarla yükler; yarış koşullarını atar. */
-export function useAdminQuery<T>(loader: () => Promise<T>): AdminQuery<T> {
+export function useAdminQuery<T>(loader: () => Promise<T>, enabled = true): AdminQuery<T> {
   const [data, setData] = useState<T | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
 
@@ -34,16 +34,21 @@ export function useAdminQuery<T>(loader: () => Promise<T>): AdminQuery<T> {
   }, [loader]);
 
   useEffect(() => {
+    if (!enabled) {
+      requestId.current += 1;
+      return;
+    }
     void run();
     return () => {
       requestId.current += 1;
     };
-  }, [run]);
+  }, [enabled, run]);
 
   const reload = useCallback(() => {
+    if (!enabled) return;
     setLoading(true);
     run();
-  }, [run]);
+  }, [enabled, run]);
 
   return { data, loading, error, reload };
 }

@@ -31,6 +31,10 @@ export const ALTERNATIVE_LANDINGS = [
         h: 'Safety comes before speed',
         p: 'Sigo is for adults 18 and over. Age confirmation is required at sign-up, exact location is never shown, and block or report works during a chat and a call. You can decline a call, end it at any time, or stay on text.',
       },
+      {
+        h: 'Independent and not affiliated with Omegle',
+        p: 'Sigo is an independent app published by LitxTech. Omegle and its name belong to their respective owner; Sigo is not affiliated with, endorsed by or sponsored by Omegle. The name is used only to compare formats so people can choose the right fit.',
+      },
     ],
     faqs: [
       {
@@ -72,6 +76,10 @@ export const ALTERNATIVE_LANDINGS = [
       {
         h: 'Boundaries that stay visible',
         p: 'You can turn calls down, end one at any moment or ask to stay on text. Blocking and reporting are available before, during and after a call, and your exact location is never shared.',
+      },
+      {
+        h: 'Independent and not affiliated with Azar',
+        p: 'Sigo is an independent app published by LitxTech. Azar and its name belong to their respective owner; Sigo is not affiliated with, endorsed by or sponsored by Azar. The name is used only to compare formats so people can choose the right fit.',
       },
     ],
     faqs: [
@@ -115,6 +123,10 @@ export const ALTERNATIVE_LANDINGS = [
         h: 'Private by default',
         p: 'Conversations and media stay inside the chat. There is no public stream and no public wall. Calls start from the conversation, and you can decline, end or report at any time.',
       },
+      {
+        h: 'Independent and not affiliated with OmeTV',
+        p: 'Sigo is an independent app published by LitxTech. OmeTV and its name belong to their respective owner; Sigo is not affiliated with, endorsed by or sponsored by OmeTV. The name is used only to compare formats so people can choose the right fit.',
+      },
     ],
     faqs: [
       {
@@ -157,6 +169,10 @@ export const ALTERNATIVE_LANDINGS = [
         h: 'Reporting works at every step',
         p: 'Block and report are available in profiles, chats and calls. You can end a call at any time and keep the conversation by text. Sigo is an 18+ app and enforces that rule at sign-up.',
       },
+      {
+        h: 'Independent and not affiliated with Chatroulette',
+        p: 'Sigo is an independent app published by LitxTech. Chatroulette and its name belong to their respective owner; Sigo is not affiliated with, endorsed by or sponsored by Chatroulette. The name is used only to compare formats so people can choose the right fit.',
+      },
     ],
     faqs: [
       {
@@ -181,9 +197,9 @@ export const ALTERNATIVE_LANDINGS = [
     topic: 'omegleAlt',
     slug: 'omegle-alternatifi',
     meta: {
-      title: 'Omegle alternatifi — Sigo ile tanış, görüntülü sohbet et',
+      title: 'Omegle Alternatifi Sigo — Canlı Sohbet ve 1v1 Görüntülü Arama',
       description:
-        'Omegle 2023’te kapandı. Sigo, rastgele eşleşme yerine yakınındaki yetişkinlerle profilli ve özel sohbet sunar; görüntülü arama sohbet içinden başlar. 18+.',
+        'Rastgele yabancı yerine profilli sohbet: yakınındaki yetişkinlerle özel yazış, hazır olduğunda 1v1 görüntülü veya sesli aramaya geç. Ücretsiz, 18+.',
     },
     h1: 'Profille başlayan Omegle alternatifi.',
     intro:
@@ -200,6 +216,10 @@ export const ALTERNATIVE_LANDINGS = [
       {
         h: 'Hız değil, güvenlik',
         p: 'Sigo 18 yaş ve üzeri yetişkinler içindir; kayıtta yaş onayı istenir. Tam konumun asla gösterilmez, sohbet ve arama sırasında engelle ve bildir çalışır. Aramayı reddedebilir, istediğin an bitirebilir veya yazışmaya devam edebilirsin.',
+      },
+      {
+        h: 'Bağımsız uygulama, Omegle ile bağlantılı değil',
+        p: 'Sigo, LitxTech tarafından yayımlanan bağımsız bir uygulamadır. Omegle ve adı kendi sahibine aittir; Sigo Omegle ile bağlantılı, onun tarafından desteklenen veya sponsorlu değildir. İsim yalnızca formatları karşılaştırmak ve doğru seçimi kolaylaştırmak için kullanılır.',
       },
     ],
     faqs: [
@@ -223,9 +243,9 @@ export const ALTERNATIVE_LANDINGS = [
     topic: 'azarAlt',
     slug: 'azar-alternatifi',
     meta: {
-      title: 'Azar alternatifi — Sigo’da sohbet, sonra görüntülü arama',
+      title: 'Azar Alternatifi: Yeni Nesil Görüntülü Sohbet | Sigo',
       description:
-        'Azar tarzı rastgele görüntülü sohbet herkese göre değil. Sigo’da yakınındaki yetişkinleri profilleriyle keşfet, özel mesajlaş, iki taraf da isterse görüntülü aramaya geç. 18+.',
+        'Rastgele görüntülü sohbet yerine profilli tanışma: yakınındaki yetişkinlerle özel yazış, iki taraf da isterse 1v1 görüntülü veya sesli aramaya geç. 18+.',
     },
     h1: 'Daha az sürprizli bir Azar alternatifi.',
     intro:
@@ -242,6 +262,10 @@ export const ALTERNATIVE_LANDINGS = [
       {
         h: 'Sınırlar görünür kalır',
         p: 'Aramayı reddedebilir, istediğin an bitirebilir veya yazışmada kalabilirsin. Engelleme ve bildirme aramadan önce, arama sırasında ve sonrasında çalışır; tam konumun paylaşılmaz.',
+      },
+      {
+        h: 'Bağımsız uygulama, Azar ile bağlantılı değil',
+        p: 'Sigo, LitxTech tarafından yayımlanan bağımsız bir uygulamadır. Azar ve adı kendi sahibine aittir; Sigo Azar ile bağlantılı, onun tarafından desteklenen veya sponsorlu değildir. İsim yalnızca formatları karşılaştırmak ve doğru seçimi kolaylaştırmak için kullanılır.',
       },
     ],
     faqs: [
@@ -265,9 +289,9 @@ export const ALTERNATIVE_LANDINGS = [
     topic: 'ometvAlt',
     slug: 'ometv-alternatifi',
     meta: {
-      title: 'OmeTV alternatifi — rastgele video yerine profilli sohbet',
+      title: 'OmeTV Alternatifi: Yeni İnsanlarla Tanış | Sigo',
       description:
-        'OmeTV sizi rastgele yabancılarla eşleştirir. Sigo profille başlar: yakınındaki yetişkinlere göz at, özel mesajlaş, iki taraf da hazır olunca videoya geç. 18+ topluluk.',
+        'OmeTV sizi rastgele yabancılarla eşleştirir. Sigo profille başlar: yakınındaki yetişkinlere göz at, özel mesajlaş, hazır olunca 1v1 videoya geç. 18+.',
     },
     h1: '“Sonraki” düğmesi olmayan bir OmeTV alternatifi.',
     intro:
@@ -284,6 +308,10 @@ export const ALTERNATIVE_LANDINGS = [
       {
         h: 'Varsayılan olarak özel',
         p: 'Sohbetler ve medya sohbetin içinde kalır. Herkese açık yayın ve duvar yoktur. Aramalar sohbetten başlar; reddedebilir, bitirebilir veya bildirebilirsin.',
+      },
+      {
+        h: 'Bağımsız uygulama, OmeTV ile bağlantılı değil',
+        p: 'Sigo, LitxTech tarafından yayımlanan bağımsız bir uygulamadır. OmeTV ve adı kendi sahibine aittir; Sigo OmeTV ile bağlantılı, onun tarafından desteklenen veya sponsorlu değildir. İsim yalnızca formatları karşılaştırmak ve doğru seçimi kolaylaştırmak için kullanılır.',
       },
     ],
     faqs: [
@@ -307,9 +335,9 @@ export const ALTERNATIVE_LANDINGS = [
     topic: 'chatrouletteAlt',
     slug: 'chatroulette-alternatifi',
     meta: {
-      title: 'Chatroulette alternatifi — Sigo’da özel görüntülü sohbet',
+      title: 'Chatroulette Alternatifi Sigo — Özel 1v1 Görüntülü Sohbet',
       description:
-        'Chatroulette doğası gereği rastgele. Sigo profille başlar: kiminle konuştuğunu gör, özel mesajlaş, iki taraf da isterse sohbetten görüntülü arama başlat. 18+.',
+        'Chatroulette rastgele; Sigo profilli. Kiminle konuştuğunu gör, özel mesajlaş, iki taraf da isterse sohbetten 1v1 görüntülü arama başlat. Ücretsiz, 18+.',
     },
     h1: 'Önce profil, sonra sohbet: bir Chatroulette alternatifi.',
     intro:
@@ -326,6 +354,10 @@ export const ALTERNATIVE_LANDINGS = [
       {
         h: 'Her adımda bildirme',
         p: 'Engelle ve bildir; profillerde, sohbetlerde ve aramalarda kullanılabilir. Aramayı istediğin an bitirip yazışmaya dönebilirsin. Sigo 18+ bir uygulamadır ve bu kuralı kayıtta uygular.',
+      },
+      {
+        h: 'Bağımsız uygulama, Chatroulette ile bağlantılı değil',
+        p: 'Sigo, LitxTech tarafından yayımlanan bağımsız bir uygulamadır. Chatroulette ve adı kendi sahibine aittir; Sigo Chatroulette ile bağlantılı, onun tarafından desteklenen veya sponsorlu değildir. İsim yalnızca formatları karşılaştırmak ve doğru seçimi kolaylaştırmak için kullanılır.',
       },
     ],
     faqs: [

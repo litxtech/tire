@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { Icon } from './icons';
+import { AdminAlertBell } from './AdminAlertBell';
 import { ROLE_LABELS } from '../lib/types';
 import { initials } from '../lib/format';
+import { rpc } from '../lib/rpc';
 
 interface NavItem {
   to: string;
@@ -16,16 +18,64 @@ export function Layout() {
   const { me, signOut, hasPermission } = useAuth();
   const location = useLocation();
   const [open, setOpen] = useState(false);
+  const [pendingTaskEarn, setPendingTaskEarn] = useState(0);
+  const canViewTaskEarn = hasPermission('tasks.view');
 
   useEffect(() => {
     setOpen(false);
     window.scrollTo({ top: 0 });
   }, [location.pathname]);
 
+  useEffect(() => {
+    if (!canViewTaskEarn) {
+      setPendingTaskEarn(0);
+      return;
+    }
+    let active = true;
+    rpc<{ total: number }>('admin_list_task_earn_submissions', {
+      p_status: 'pending',
+      p_limit: 1,
+      p_offset: 0,
+    })
+      .then((result) => {
+        if (active) setPendingTaskEarn(Number(result.total) || 0);
+      })
+      .catch(() => {
+        if (active) setPendingTaskEarn(0);
+      });
+    return () => {
+      active = false;
+    };
+  }, [location.pathname, canViewTaskEarn, me?.user_id]);
+
   const nav: NavItem[] = [
     { to: '/', label: 'Genel Bakış', icon: 'dashboard', visible: hasPermission('dashboard.view') },
+    {
+      to: '/today',
+      label: 'Bugün',
+      icon: 'today',
+      visible: hasPermission('finance.center.view'),
+    },
+    {
+      to: '/purchases',
+      label: 'Satın Alımlar',
+      icon: 'cart',
+      visible: hasPermission('finance.center.view'),
+    },
     { to: '/ai', label: 'Yapay Zekâ', icon: 'ai', visible: hasPermission('dashboard.view') },
+    {
+      to: '/activity',
+      label: 'Ziyaretçiler',
+      icon: 'activity',
+      visible: hasPermission('activity.view'),
+    },
     { to: '/users', label: 'Kullanıcılar', icon: 'users', visible: hasPermission('users.view') },
+    {
+      to: '/screenshot-attempts',
+      label: 'Ekran Görüntüsü Denemeleri',
+      icon: 'camera',
+      visible: hasPermission('users.view'),
+    },
     {
       to: '/deleted-users',
       label: 'Silinen Kullanıcılar',
@@ -110,6 +160,12 @@ export function Layout() {
       icon: 'commission',
       visible: hasPermission('finance.view'),
     },
+    {
+      to: '/finance-center',
+      label: 'Finansal Kontrol Merkezi',
+      icon: 'finance',
+      visible: hasPermission('finance.center.view'),
+    },
     { to: '/finance', label: 'Finans', icon: 'finance', visible: hasPermission('finance.view') },
     {
       to: '/earnings',
@@ -119,6 +175,14 @@ export function Layout() {
     },
     { to: '/kyc', label: 'KYC', icon: 'kyc', visible: hasPermission('kyc.view') },
     { to: '/calls', label: 'Görüşmeler', icon: 'calls', visible: hasPermission('calls.view') },
+    {
+      to: '/live-calls',
+      label: 'Görüntülü Görüşenler',
+      icon: 'live',
+      visible:
+        hasPermission('calls.view') &&
+        ['super_admin', 'admin', 'moderator'].includes(me?.role ?? ''),
+    },
     { to: '/reports', label: 'Şikayetler', icon: 'reports', visible: hasPermission('reports.view') },
     { to: '/support', label: 'Destek', icon: 'support', visible: hasPermission('support.view') },
     {
@@ -126,6 +190,12 @@ export function Layout() {
       label: 'Yerelleştirme',
       icon: 'localization',
       visible: hasPermission('localization.view'),
+    },
+    {
+      to: '/features',
+      label: 'Özellik Kontrolü',
+      icon: 'toggle',
+      visible: hasPermission('settings.view'),
     },
     { to: '/settings', label: 'Ayarlar', icon: 'settings', visible: hasPermission('settings.view') },
     { to: '/audit', label: 'Denetim Kaydı', icon: 'audit', visible: hasPermission('audit.view') },
@@ -164,6 +234,9 @@ export function Layout() {
                 <Icon name={item.icon} size={19} />
               </span>
               <span>{item.label}</span>
+              {item.to === '/task-earn' && pendingTaskEarn > 0 ? (
+                <span className="nav-badge">{pendingTaskEarn > 99 ? '99+' : pendingTaskEarn}</span>
+              ) : null}
             </NavLink>
           ))}
         </nav>
@@ -205,6 +278,7 @@ export function Layout() {
             </small>
           </div>
           <div className="topbar-right">
+            <AdminAlertBell />
             <span className="role-pill">{ROLE_LABELS[me.role]}</span>
             <div className="avatar small">{initials(me.username)}</div>
           </div>

@@ -8,6 +8,7 @@ interface SecurityEnv {
   SUPABASE_URL: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   BUCKET: R2Bucket;
+  ARCHIVE?: R2Bucket;
 }
 
 export type PairBlock = "none" | "a_blocks_b" | "b_blocks_a" | "both" | "unknown";
@@ -67,13 +68,17 @@ export async function isBlockedPair(
 }
 
 /** R2 öneki altındaki tüm nesneleri siler ve sayıyı döner. */
-async function deleteR2Prefix(env: SecurityEnv, prefix: string): Promise<number> {
+async function deleteR2Prefix(
+  env: SecurityEnv,
+  prefix: string,
+  bucket: R2Bucket = env.BUCKET
+): Promise<number> {
   let deleted = 0;
   let cursor: string | undefined;
   do {
-    const list = await env.BUCKET.list({ prefix, cursor, limit: R2_PAGE_LIMIT });
+    const list = await bucket.list({ prefix, cursor, limit: R2_PAGE_LIMIT });
     if (list.objects.length > 0) {
-      await env.BUCKET.delete(list.objects.map((o) => o.key));
+      await bucket.delete(list.objects.map((o) => o.key));
       deleted += list.objects.length;
     }
     cursor = list.truncated ? list.cursor : undefined;
@@ -165,10 +170,16 @@ export async function drainMediaPurgeQueue(env: SecurityEnv): Promise<Record<str
     }
 
     try {
-      const deleted =
-        job.scope === "storage-kyc"
-          ? await deleteStoragePrefix(env, prefix)
-          : await deleteR2Prefix(env, prefix);
+      let deleted: number;
+      if (job.scope === "storage-kyc") {
+        deleted = await deleteStoragePrefix(env, prefix);
+      } else if (job.scope === "r2-private") {
+        // Özel fotoğraf orijinalleri ARCHIVE kovasında tutulur.
+        if (!env.ARCHIVE) throw new Error("archive_bucket_missing");
+        deleted = await deleteR2Prefix(env, prefix, env.ARCHIVE);
+      } else {
+        deleted = await deleteR2Prefix(env, prefix);
+      }
       await rpc(env, "report_media_purge_result", {
         p_id: job.id,
         p_ok: true,

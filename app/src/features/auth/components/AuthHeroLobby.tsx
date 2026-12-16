@@ -258,7 +258,7 @@ export function AuthHeroLobby({
               </View>
             </View>
 
-            <View style={{ paddingHorizontal: spacing.lg, marginTop: 6 }}>
+            <View style={styles.cardWrap}>
               <LinearGradient
                 colors={['rgba(35,32,76,0.68)', 'rgba(13,14,32,0.88)']}
                 start={{ x: 0, y: 0 }}
@@ -490,6 +490,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.14)',
   },
+  cardWrap: {
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
+    paddingHorizontal: spacing.lg,
+    marginTop: 6,
+  },
   card: {
     borderRadius: 30,
     borderWidth: 1,
@@ -497,6 +504,9 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   legalBox: {
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
     marginTop: spacing.sm + 2,
     alignItems: 'center',
     gap: 6,

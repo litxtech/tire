@@ -10,15 +10,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { Dimensions, LogBox, Platform, View } from 'react-native';
 import { LaunchSplash } from '@/components/ui/LaunchSplash';
 import { colors, isDarkTheme, type ThemeMode } from '@/constants/theme';
+import { ActivityTracker } from '@/features/activity/ActivityTracker';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { OnboardingGate } from '@/features/auth/OnboardingGate';
 import { SessionGuard } from '@/features/auth/SessionGuard';
 import { CallProvider } from '@/features/calls/CallContext';
 import { CallStageProvider } from '@/features/calls/CallStage';
 import { CallTones } from '@/features/calls/CallTones';
+import { OfflineCallCard } from '@/features/calls/components/OfflineCallCard';
 import { CallPreferencesProvider } from '@/features/calls/preferences';
 import { WelcomeBonusCelebration } from '@/features/coins/components/WelcomeBonusCelebration';
+import { FeatureControlsProvider } from '@/features/featureControls';
 import { UploadBanner } from '@/features/feed/UploadBanner';
+import { FramesSync } from '@/features/frames/FramesSync';
 import { GiftBroadcastHost } from '@/features/gifts/GiftBroadcastHost';
 import { LanguageSync } from '@/features/localization/LanguageSync';
 import { configureNotificationHandler } from '@/features/notifications/push';
@@ -26,8 +30,11 @@ import { NotificationsProvider } from '@/features/notifications/NotificationsPro
 import { PushBridge } from '@/features/notifications/PushBridge';
 import { CoinBillingProvider } from '@/features/payments/useCoinBilling';
 import { PresenceHeartbeat } from '@/features/presence/PresenceHeartbeat';
+import { UserPreviewProvider } from '@/features/profile/UserPreviewProvider';
+import { ScreenshotAttemptMonitor } from '@/features/security/ScreenshotAttemptMonitor';
 import { AttributionGate } from '@/features/referrals/AttributionGate';
 import { ThemeProvider, useTheme } from '@/features/theme/ThemeProvider';
+import { VipSync } from '@/features/vip/VipSync';
 import { I18nProvider, useI18n } from '@/i18n';
 
 // Geliştirmede Play ürün sorgusu başarısız olduğunda LogBox bildirimi ekranın
@@ -35,6 +42,13 @@ import { I18nProvider, useI18n } from '@/i18n';
 // useCoinBilling içinde yutulduğu için yalnızca bu geliştirme gürültüsü gizlenir.
 if (__DEV__) {
   LogBox.ignoreLogs(['[Expo-IAP]']);
+}
+
+// Android geliştirme istemcisinde modül/LogBox hataları ekranı kapatıyor.
+// Mağaza build'i gönderilene kadar yalnızca Android __DEV__ içinde sessize
+// alınır; iOS ve üretim build'leri etkilenmez.
+if (__DEV__ && Platform.OS === 'android') {
+  LogBox.ignoreAllLogs(true);
 }
 
 /**
@@ -85,7 +99,9 @@ function AppShell() {
   }, []);
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, direction: isRTL ? 'rtl' : 'ltr' }}>
+      <FeatureControlsProvider>
       <AuthProvider>
+        <ScreenshotAttemptMonitor />
         <CoinBillingProvider>
           <NotificationsProvider>
           <CallPreferencesProvider>
@@ -93,47 +109,53 @@ function AppShell() {
             <LanguageSync />
             <SessionGuard />
             <PushBridge />
+            <ActivityTracker />
             <AttributionGate />
             <CallProvider>
               <CallTones />
               <CallStageProvider>
                 <PresenceHeartbeat />
+                <FramesSync />
+                <VipSync />
                 <StatusBar style={isDarkTheme(mode) ? 'light' : 'dark'} />
                 <NavigationThemeProvider value={navigationTheme(mode)}>
-                  <Stack
-                    key={mode}
-                    screenOptions={{
-                      headerShown: false,
-                      orientation: androidOrientation,
-                      contentStyle: { backgroundColor: colors.background },
-                      animation: isRTL ? 'slide_from_left' : 'slide_from_right',
-                    }}
-                  >
-                    <Stack.Screen name="(tabs)" />
-                    <Stack.Screen name="(auth)" />
-                    <Stack.Screen name="admin" />
-                    <Stack.Screen name="agency" />
-                    {/*
-                      Çağrı ekranı modal olarak SUNULMAZ: iOS'ta fullScreenModal
-                      (UIModalPresentationStyleFullScreen) açıkken kök görünüm
-                      hiyerarşisi pencereden çıkarılır; CallStageProvider'ın kök
-                      portalındaki canlı görüşme katmanı (video + kontroller)
-                      görünmez olur ve ekran boş/kararır. Normal yığın ekranı
-                      olarak itildiğinde portal üstte kalır.
-                    */}
-                    <Stack.Screen
-                      name="call/[id]"
-                      options={{ animation: 'fade', gestureEnabled: false }}
-                    />
-                    {/* Akıştaki video/foto'ya dokununca tam ekran izleyici
-                        yumuşak kaydırma yerine hızlı bir geçişle açılır. */}
-                    <Stack.Screen
-                      name="post/[id]"
-                      options={{ animation: 'fade', animationDuration: 150 }}
-                    />
-                  </Stack>
+                  <UserPreviewProvider>
+                    <Stack
+                      key={mode}
+                      screenOptions={{
+                        headerShown: false,
+                        orientation: androidOrientation,
+                        contentStyle: { backgroundColor: colors.background },
+                        animation: isRTL ? 'slide_from_left' : 'slide_from_right',
+                      }}
+                    >
+                      <Stack.Screen name="(tabs)" />
+                      <Stack.Screen name="(auth)" />
+                      <Stack.Screen name="admin" />
+                      <Stack.Screen name="agency" />
+                      {/*
+                        Çağrı ekranı modal olarak SUNULMAZ: iOS'ta fullScreenModal
+                        (UIModalPresentationStyleFullScreen) açıkken kök görünüm
+                        hiyerarşisi pencereden çıkarılır; CallStageProvider'ın kök
+                        portalındaki canlı görüşme katmanı (video + kontroller)
+                        görünmez olur ve ekran boş/kararır. Normal yığın ekranı
+                        olarak itildiğinde portal üstte kalır.
+                      */}
+                      <Stack.Screen
+                        name="call/[id]"
+                        options={{ animation: 'fade', gestureEnabled: false }}
+                      />
+                      {/* Akıştaki video/foto'ya dokununca tam ekran izleyici
+                          yumuşak kaydırma yerine hızlı bir geçişle açılır. */}
+                      <Stack.Screen
+                        name="post/[id]"
+                        options={{ animation: 'fade', animationDuration: 150 }}
+                      />
+                    </Stack>
+                  </UserPreviewProvider>
                   <UploadBanner />
                   <GiftBroadcastHost />
+                  <OfflineCallCard />
                   <WelcomeBonusCelebration />
                 </NavigationThemeProvider>
               </CallStageProvider>
@@ -143,6 +165,7 @@ function AppShell() {
         </NotificationsProvider>
         </CoinBillingProvider>
       </AuthProvider>
+      </FeatureControlsProvider>
       {launchDone ? null : <LaunchSplash onFinish={finishLaunch} />}
     </View>
   );

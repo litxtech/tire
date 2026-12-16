@@ -12,11 +12,12 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
-import { formatUsdMinor, type CoinPackage } from '@/features/coins/packages';
 import { fetchCoinPackages } from '@/features/coins/api';
+import type { CoinPackage } from '@/features/coins/packages';
 import type { CoinWallet } from '@/features/coins/types';
+import { useCoinPackagePricing } from '@/features/coins/useCoinPackagePricing';
 import { fetchPaymentConfig, startCoinPurchase, type PaymentConfig } from '@/features/payments/api';
-import { useCoinBilling, type CoinPriceInfo } from '@/features/payments/useCoinBilling';
+import { useCoinBilling } from '@/features/payments/useCoinBilling';
 import { DataError } from '@/services/dataErrors';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
@@ -51,6 +52,7 @@ export function CallCoinShop({
   purchaseVersion,
 }: CallCoinShopProps) {
   const { t, formatNumber } = useI18n();
+  const pricing = useCoinPackagePricing();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
 
@@ -108,6 +110,13 @@ export function CallCoinShop({
   }, [visible, packages.length, loadPackages]);
 
   const configured = paymentConfig?.configured === true || play.available;
+  const storeCurrency =
+    Object.values(play.priceByCode)
+      .map((entry) => entry.currency?.trim().toUpperCase())
+      .find((currency) => Boolean(currency)) ?? null;
+  const showPriceNote =
+    (pricing.displayCurrency !== 'USD' && Boolean(pricing.fxRate)) ||
+    (Boolean(storeCurrency) && storeCurrency !== pricing.displayCurrency);
 
   const handleBuy = useCallback(
     async (pkg: CoinPackage) => {
@@ -262,7 +271,9 @@ export function CallCoinShop({
                 pkg={pkg}
                 configured={configured}
                 buying={buyingId === pkg.id || play.buyingCode === pkg.code}
-                playPrice={play.priceByCode[pkg.code] ?? null}
+                displayPrice={
+                  pricing.formatPrice(pkg, play.priceByCode[pkg.code] ?? null).primary
+                }
                 onBuy={() => void handleBuy(pkg)}
               />
             ))}
@@ -276,6 +287,18 @@ export function CallCoinShop({
                 {t('wallet.coinPolicyShort')}
               </AppText>
             </View>
+            {showPriceNote ? (
+              <View style={styles.policyNote}>
+                <Ionicons
+                  name="information-circle-outline"
+                  size={13}
+                  color="rgba(255,255,255,0.6)"
+                />
+                <AppText variant="small" color="rgba(255,255,255,0.6)" style={{ flex: 1 }}>
+                  {t('wallet.displayedPriceNote', { currency: storeCurrency ?? 'USD' })}
+                </AppText>
+              </View>
+            ) : null}
           </ScrollView>
         )}
       </View>
@@ -287,13 +310,13 @@ function PackageRow({
   pkg,
   configured,
   buying,
-  playPrice,
+  displayPrice,
   onBuy,
 }: {
   pkg: CoinPackage;
   configured: boolean;
   buying: boolean;
-  playPrice: CoinPriceInfo | null;
+  displayPrice: string;
   onBuy: () => void;
 }) {
   const { t, locale } = useI18n();
@@ -339,7 +362,7 @@ function PackageRow({
 
       <View style={{ alignItems: 'flex-end', gap: 4 }}>
         <AppText variant="body" color="#FFFFFF" style={{ fontWeight: '700' }}>
-          {playPrice ? playPrice.displayPrice : formatUsdMinor(pkg.priceMinor, locale)}
+          {displayPrice}
         </AppText>
         <Pressable
           accessibilityRole="button"
