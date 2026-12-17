@@ -511,8 +511,8 @@ let sitemapImageLocs = 0;
     ok(!/&(?!amp;|lt;|gt;|quot;|apos;)/.test(child.text), `${name} XML escaping`);
     for (const match of child.text.matchAll(/<loc>([^<]+)<\/loc>/g)) sitemapLocs.push(match[1]);
   }
-  ok(sitemapLocs.length === 16766, `sitemap lists 16766 URLs (${sitemapLocs.length})`);
-  ok(sitemapImageLocs === 3766, `sitemap lists 3766 selective image entries (${sitemapImageLocs})`);
+  ok(sitemapLocs.length === 17873, `sitemap lists 17873 URLs (${sitemapLocs.length})`);
+  ok(sitemapImageLocs === 5929, `sitemap lists 5929 selective image entries (${sitemapImageLocs})`);
   ok(new Set(sitemapLocs).size === sitemapLocs.length, 'sitemap URLs are unique');
   ok(
     !sitemapLocs.some((loc) => {
@@ -668,8 +668,8 @@ for (const path of [
   ok(llmsWorld.text.includes('https://sigochat.com/en/sigo-coins/'), 'llms.txt lists coins page');
   ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/districts.xml'), 'llms.txt lists districts sitemap');
   ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/neighborhoods.xml'), 'llms.txt lists neighborhoods sitemap');
-  ok(llmsWorld.text.includes('16,766'), 'llms.txt reports 16,766 pages');
-  ok(llmsWorld.text.includes('1,449'), 'llms.txt reports 1,449 landing pages');
+  ok(llmsWorld.text.includes('17,873'), 'llms.txt reports 17,873 pages');
+  ok(llmsWorld.text.includes('2,505'), 'llms.txt reports 2,505 landing pages');
   ok(llmsWorld.text.includes('https://sigochat.com/en/how-to-use-sigo/'), 'llms.txt lists how-to-use-Sigo guide');
   ok(llmsWorld.text.includes('https://sigochat.com/en/safety-center/'), 'llms.txt lists safety center');
   ok(llmsWorld.text.includes('https://sigochat.com/en/sigo-wiki/'), 'llms.txt lists Sigo wiki');

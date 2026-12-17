@@ -3,12 +3,14 @@
 // (finance_settings.payout_provider and earnings_hold_hours set). Flip the
 // WOMEN_EARN_LIVE flag in landings.mjs when that happens, not before.
 
-const UPDATED = '2026-12-16';
+const UPDATED = '2026-12-17';
 
 const TERMS = {
   commissionPct: 40,
   creatorPct: 60,
-  minWithdrawalUsd: 20,
+  minWithdrawalUsd: 75,
+  holdHours: 72,
+  payoutDay: 5,
   minPriceCoins: 20,
   maxPriceCoins: 70,
 };
@@ -73,13 +75,14 @@ const linksAr = (self) =>
 export const WOMEN_EARN_LANDINGS = [
   // ------------------------------------------------------------------- Spanish
   {
+    key: 'women-earn-es',
     language: 'es',
     topic: 'women-earn',
     slug: 'ganar-coins-en-sigo-mujeres',
     meta: {
       title: 'Cómo ganar coins en Sigo con llamadas — condiciones reales',
       description:
-        'Gana con llamadas pagadas en Sigo: 60% para ti, 40% de comisión, retiro mínimo de 20 USD y verificación KYC. Sin garantía de ingresos y los coins no son dinero.',
+        'Gana con llamadas pagadas en Sigo: 60% para ti, 40% de comisión, retiro mínimo de 75 USD con KYC, retención 72 h y pago mensual el día 5. Sin garantía de ingresos; coins no son dinero.',
     },
     h1: 'Ganar coins en Sigo: las condiciones reales.',
     intro:
@@ -95,7 +98,7 @@ export const WOMEN_EARN_LANDINGS = [
       },
       {
         h: 'Cuándo puedes retirar',
-        p: `El retiro mínimo es de ${TERMS.minWithdrawalUsd} USD. Antes de solicitar un pago debes completar la verificación de identidad (KYC) y añadir un método de pago admitido en tu país. Las solicitudes se revisan y solo se marcan como pagadas cuando la transferencia se realiza de verdad. La disponibilidad de métodos y de proveedores de pago depende del país; si el tuyo aún no está habilitado, tus ganancias quedan registradas pero no se pueden cobrar todavía.`,
+        p: `El retiro mínimo es de ${TERMS.minWithdrawalUsd} USD. Antes de solicitar un pago debes completar la verificación de identidad (KYC) y añadir un método de pago admitido en tu país. Tus ganancias se retienen ${TERMS.holdHours} horas antes de poder solicitarse y los pagos se procesan en un lote mensual el día ${TERMS.payoutDay}. Las solicitudes se revisan y solo se marcan como pagadas cuando la transferencia se realiza de verdad. La disponibilidad de métodos y de proveedores de pago depende del país; si el tuyo aún no está habilitado, tus ganancias quedan registradas pero no se pueden cobrar todavía.`,
       },
       {
         h: 'Lo que esta página no promete',
@@ -117,7 +120,7 @@ export const WOMEN_EARN_LANDINGS = [
       },
       {
         q: '¿Por qué todavía no puedo retirar?',
-        a: 'El retiro requiere identidad verificada, un método de pago admitido y que el pago esté habilitado para tu país. Hasta que esas condiciones se cumplan, tus ganancias siguen registradas pero no se pueden transferir. Los pagos se envían una vez al mes, en un solo lote; una vez que Sigo envía el dinero, los plazos de transferencia dependen de tu banco.',
+        a: 'El retiro requiere identidad verificada, un método de pago admitido y que el pago esté habilitado para tu país. Hasta que esas condiciones se cumplan, tus ganancias siguen registradas pero no se pueden transferir. Las ganancias se retienen 72 horas, se procesan en un lote mensual el día 5 y solo se marcan como pagadas cuando la transferencia se realiza de verdad; después, los plazos dependen de tu banco.',
       },
       {
         q: '¿Sigo garantiza que voy a ganar?',
@@ -131,13 +134,14 @@ export const WOMEN_EARN_LANDINGS = [
 
   // ------------------------------------------------------------------- English
   {
+    key: 'women-earn-en',
     language: 'en',
     topic: 'women-earn',
     slug: 'earn-coins-on-sigo-women',
     meta: {
       title: 'How women earn coins on Sigo calls — real terms',
       description:
-        'Earn from paid calls on Sigo: you keep 60%, Sigo takes a 40% commission, $20 minimum withdrawal and KYC verification. No income guarantee; coins are not cash.',
+        'Earn from paid calls on Sigo: you keep 60%, Sigo takes 40%, $75 minimum withdrawal, a 72-hour hold, monthly payout on day 5 and KYC. No income guarantee; coins are not cash.',
     },
     h1: 'Earning coins on Sigo: the real terms.',
     intro:
@@ -153,7 +157,7 @@ export const WOMEN_EARN_LANDINGS = [
       },
       {
         h: 'When you can withdraw',
-        p: `The minimum withdrawal is $${TERMS.minWithdrawalUsd}. Before requesting a payout you must complete identity verification (KYC) and add a payout method supported in your country. Requests are reviewed and only marked paid when the transfer is actually made. Payout methods and providers depend on the country; if yours is not enabled yet, your earnings stay recorded but cannot be cashed out. Payouts are sent once a month in a single batch; once Sigo sends the money, bank transfer times depend on your bank.`,
+        p: `The minimum withdrawal is $${TERMS.minWithdrawalUsd}. Before requesting a payout you must complete identity verification (KYC) and add a payout method supported in your country. Requests are reviewed and only marked paid when the transfer is actually made. Payout methods and providers depend on the country; if yours is not enabled yet, your earnings stay recorded but cannot be cashed out. Earnings are held for 72 hours, processed in a monthly batch on day 5 and marked paid only when the transfer is actually made; bank transfer times after that depend on your bank.`,
       },
       {
         h: 'What this page does not promise',
@@ -189,13 +193,14 @@ export const WOMEN_EARN_LANDINGS = [
 
   // ------------------------------------------------------------------- Filipino
   {
+    key: 'women-earn-fil',
     language: 'fil',
     topic: 'women-earn',
     slug: 'kumita-ng-coins-sa-sigo-kababaihan',
     meta: {
       title: 'Paano kumita ng coins sa Sigo — totoong kondisyon',
       description:
-        'Kumita sa bayad na tawag sa Sigo: 60% sa iyo, 40% komisyon, $20 minimum withdrawal at KYC. Walang garantiya ng kita at hindi pera ang coins.',
+        'Kumita sa bayad na tawag sa Sigo: 60% sa iyo, 40% komisyon, $75 minimum withdrawal, 72-oras na hold, payout tuwing ika-5 at KYC. Walang garantiya ng kita; hindi pera ang coins.',
     },
     h1: 'Kumita ng coins sa Sigo: ang totoong kondisyon.',
     intro:
@@ -211,7 +216,7 @@ export const WOMEN_EARN_LANDINGS = [
       },
       {
         h: 'Kailan ka makakapag-withdraw',
-        p: `Ang minimum withdrawal ay $${TERMS.minWithdrawalUsd}. Bago mag-request ng payout, kailangan mong tapusin ang identity verification (KYC) at magdagdag ng payout method na sinusuportahan sa iyong bansa. Sinusuri ang mga request at minamarkahan lang na bayad kapag nagawa na talaga ang transfer. Depende sa bansa ang mga method at provider; kung hindi pa bukas sa iyo, mananatiling nakatala ang kita pero hindi pa ito maipapalit sa pera. Isang beses kada buwan ang payout sa isang batch; kapag naipadala na ng Sigo ang pera, ang tagal ng bank transfer ay depende sa iyong bangko.`,
+        p: `Ang minimum withdrawal ay $${TERMS.minWithdrawalUsd}. Bago mag-request ng payout, kailangan mong tapusin ang identity verification (KYC) at magdagdag ng payout method na sinusuportahan sa iyong bansa. Sinusuri ang mga request at minamarkahan lang na bayad kapag nagawa na talaga ang transfer. Depende sa bansa ang mga method at provider; kung hindi pa bukas sa iyo, mananatiling nakatala ang kita pero hindi pa ito maipapalit sa pera. Hinahawakan ang kita nang 72 oras, pinoproseso sa buwanang batch tuwing ika-5 araw at minamarkahan lang na bayad kapag naisagawa na talaga ang transfer; pagkatapos, depende sa bangko ang tagal.`,
       },
       {
         h: 'Ano ang hindi ipinapangako ng pahinang ito',
@@ -247,13 +252,14 @@ export const WOMEN_EARN_LANDINGS = [
 
   // ------------------------------------------------------------------- French
   {
+    key: 'women-earn-fr',
     language: 'fr',
     topic: 'women-earn',
     slug: 'gagner-des-coins-sur-sigo-femmes',
     meta: {
       title: 'Comment gagner des coins sur Sigo — conditions réelles',
       description:
-        'Gagnez avec les appels payants sur Sigo : 60 % pour vous, 40 % de commission, retrait minimum de 20 USD et vérification KYC. Aucun revenu garanti ; les coins ne sont pas de l’argent.',
+        'Gagnez sur les appels payants Sigo : 60 % pour vous, 40 % de commission, retrait 75 USD, rétention 72 h, paiement le 5 et KYC. Aucun revenu garanti ; les coins ne sont pas de l’argent.',
     },
     h1: 'Gagner des coins sur Sigo : les conditions réelles.',
     intro:
@@ -269,7 +275,7 @@ export const WOMEN_EARN_LANDINGS = [
       },
       {
         h: 'Quand vous pouvez retirer',
-        p: `Le retrait minimum est de ${TERMS.minWithdrawalUsd} USD. Avant de demander un paiement, vous devez terminer la vérification d’identité (KYC) et ajouter un moyen de paiement pris en charge dans votre pays. Les demandes sont examinées et ne sont marquées payées que lorsque le transfert est réellement effectué. Les moyens et les prestataires dépendent du pays ; si le vôtre n’est pas encore activé, vos gains restent enregistrés mais ne peuvent pas être encaissés. Les paiements sont envoyés une fois par mois, en un seul lot ; une fois l’argent envoyé par Sigo, les délais de virement dépendent de votre banque.`,
+        p: `Le retrait minimum est de ${TERMS.minWithdrawalUsd} USD. Avant de demander un paiement, vous devez terminer la vérification d’identité (KYC) et ajouter un moyen de paiement pris en charge dans votre pays. Les demandes sont examinées et ne sont marquées payées que lorsque le transfert est réellement effectué. Les moyens et les prestataires dépendent du pays ; si le vôtre n’est pas encore activé, vos gains restent enregistrés mais ne peuvent pas être encaissés. Les gains sont retenus 72 heures, traités en un lot mensuel le 5 du mois et marqués payés uniquement lorsque le transfert est réellement effectué ; ensuite, les délais dépendent de votre banque.`,
       },
       {
         h: 'Ce que cette page ne promet pas',
@@ -305,13 +311,14 @@ export const WOMEN_EARN_LANDINGS = [
 
   // ------------------------------------------------------------------- Arabic
   {
+    key: 'women-earn-ar',
     language: 'ar',
     topic: 'women-earn',
     slug: 'kasb-coins-sigo-nisa',
     meta: {
       title: 'كيف تكسبين العملات في Sigo — الشروط الحقيقية',
       description:
-        'اكسبي من المكالمات المدفوعة في Sigo: 60% لك، عمولة 40%، حد سحب 20 دولاراً وتحقق KYC. لا ضمان للدخل والعملات ليست نقداً.',
+        'اكسبي من المكالمات المدفوعة في Sigo: 60% لك، عمولة 40%، حد سحب 75 دولاراً، احتجاز 72 ساعة، دفع شهري في اليوم الخامس وتحقق KYC. لا ضمان للدخل والعملات ليست نقداً.',
     },
     h1: 'كسب العملات في Sigo: الشروط الحقيقية.',
     intro:
@@ -327,7 +334,7 @@ export const WOMEN_EARN_LANDINGS = [
       },
       {
         h: 'متى يمكنك السحب',
-        p: `الحد الأدنى للسحب ${TERMS.minWithdrawalUsd} دولاراً. قبل طلب الدفع يجب إكمال التحقق من الهوية (KYC) وإضافة وسيلة دفع مدعومة في بلدك. تُراجع الطلبات ولا تُعتبر مدفوعة إلا عند تنفيذ التحويل فعلاً. تعتمد الوسائل ومزودو الدفع على البلد؛ وإذا لم يكن بلدك مفعّلاً بعد، يبقى كسبك مسجلاً لكن لا يمكن صرفه. تُرسل المدفوعات مرة واحدة شهريًا في دفعة واحدة؛ وبعد أن ترسل Sigo المال، تعتمد مدة التحويل على بنكك.`,
+        p: `الحد الأدنى للسحب ${TERMS.minWithdrawalUsd} دولاراً. قبل طلب الدفع يجب إكمال التحقق من الهوية (KYC) وإضافة وسيلة دفع مدعومة في بلدك. تُراجع الطلبات ولا تُعتبر مدفوعة إلا عند تنفيذ التحويل فعلاً. تعتمد الوسائل ومزودو الدفع على البلد؛ وإذا لم يكن بلدك مفعّلاً بعد، يبقى كسبك مسجلاً لكن لا يمكن صرفه. تُحتجز الأرباح 72 ساعة وتُعالج في دفعة شهرية يوم 5 ولا تُعتبر مدفوعة إلا عند تنفيذ التحويل فعلاً؛ وبعدها تعتمد المدة على بنكك.`,
       },
       {
         h: 'ما لا تَعِد به هذه الصفحة',

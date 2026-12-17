@@ -27,6 +27,7 @@ import { WORLD_GUIDES_KO } from './blog-world-guides-ko.mjs';
 import { WORLD_GUIDES_ZH } from './blog-world-guides-zh.mjs';
 import { WORLD_GUIDES_MS } from './blog-world-guides-ms.mjs';
 import { WORLD_GUIDES_FA } from './blog-world-guides-fa.mjs';
+import { WOMEN_TRANSLATE_POSTS } from './blog-women-translate.mjs';
 
 const BASE_BLOG_INDEXES = {
   en: {
@@ -480,6 +481,7 @@ export const BLOG_POSTS = [
   ...WORLD_GUIDES_ZH,
   ...WORLD_GUIDES_MS,
   ...WORLD_GUIDES_FA,
+  ...WOMEN_TRANSLATE_POSTS,
 ];
 
 for (const post of BLOG_POSTS) {

@@ -101,7 +101,7 @@ const th = getLanguage('th');
 ok(!/protect\s/.test(JSON.stringify(th)), 'Thai copy must not contain English "protect"');
 
 // ---------------------------------------------------------------- landings
-eq(LANDINGS.length, 1449, 'one thousand four hundred forty-nine landing pages');
+eq(LANDINGS.length, 2505, 'two thousand five hundred five landing pages');
 const EXPECTED_LANDING_COUNTS = {
   onlineChat: 17,
   meet: 17,
@@ -319,7 +319,7 @@ for (const hood of NEIGHBORHOODS) {
 
 // ---------------------------------------------------------------- blog
 eq(Object.keys(BLOG_INDEXES).length, 17, 'seventeen blog indexes');
-eq(BLOG_POSTS.length, 511, 'five hundred eleven blog posts');
+eq(BLOG_POSTS.length, 562, 'five hundred sixty-two blog posts');
 for (const lang of LANGUAGES) {
   ok(BLOG_INDEXES[lang.code], `blog index for ${lang.code}`);
   for (const topic of ['brand-guide', 'sigo-chat-guide', 'chat-guide', 'world-guide', 'video-call-guide', 'agency-earn-guide', 'coin-wallet-guide', 'brand-vs-sugo', 'brand-sugo-alt', 'chat-app-compare']) {
@@ -363,7 +363,7 @@ eq(new Set(Object.values(WORLD_TIME_I18N).map((copy) => copy.hubSlug)).size, 17,
 
 // ---------------------------------------------------------------- routes
 const pages = allPages();
-eq(pages.length, 16766, 'expected 16766 indexable pages');
+eq(pages.length, 17873, 'expected 17873 indexable pages');
 eq(pages.filter((p) => p.type === 'localIntent').length, 8570, 'local intent page count');
 eq(pages.filter((p) => p.type === 'countryTopic').length, 500, 'country topic page count');
 eq(pages.filter((p) => p.type === 'district').length, 2481, 'district page count');

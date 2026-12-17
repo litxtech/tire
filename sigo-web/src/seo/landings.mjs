@@ -29,6 +29,8 @@ import { WOMEN_EN_LANDINGS } from './landings-women-en.mjs';
 import { WOMEN_FIL_LANDINGS } from './landings-women-fil.mjs';
 import { WOMEN_MA_LANDINGS } from './landings-women-ma.mjs';
 import { WOMEN_EARN_LANDINGS } from './landings-women-earn.mjs';
+import { WOMEN_WORLD_LANDINGS } from './landings-women-world.mjs';
+import { WOMEN_EDITORIAL_LANDINGS } from './landings-women-editorial.mjs';
 import { WORLD_HEART_LANDINGS, WORLD_HEART_TOPICS } from './landings-world-heart.mjs';
 import { SEARCH_VARIANTS_LANDINGS, SEARCH_VARIANT_TOPICS } from './landings-search-variants.mjs';
 import { NIGHT_VIDEO_LANDINGS, NIGHT_VIDEO_TOPICS } from './landings-night-video.mjs';
@@ -39,7 +41,7 @@ import { GLOBAL_COUNTRY_TOPICS, globalCountryLanding } from './country-topics.mj
 // Earn pages stay out of routes and the sitemap until payouts are actually
 // configured (finance_settings.payout_provider and earnings_hold_hours set).
 // Flip this to true in the same release that enables payouts.
-export const WOMEN_EARN_LIVE = false;
+export const WOMEN_EARN_LIVE = true;
 
 export const LANDING_TOPICS = [
   'onlineChat',
@@ -1751,6 +1753,8 @@ export const LANDINGS = [
   ...WOMEN_FIL_LANDINGS,
   ...WOMEN_MA_LANDINGS,
   ...(WOMEN_EARN_LIVE ? WOMEN_EARN_LANDINGS : []),
+  ...WOMEN_WORLD_LANDINGS,
+  ...WOMEN_EDITORIAL_LANDINGS,
 ];
 
 for (const page of LANDINGS) {
