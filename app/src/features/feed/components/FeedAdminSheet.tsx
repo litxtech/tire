@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { useState, type ComponentProps } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
@@ -12,7 +12,7 @@ import type { FeedAdminAccess, HiddenFeedWindow } from '../adminAccess';
 import { markFeedDirty } from '../refreshFlag';
 import type { FeedPost } from '../types';
 
-type SheetStep = 'menu' | 'remove' | 'delete' | 'review' | 'restore' | 'ban';
+type SheetStep = 'menu' | 'remove' | 'delete' | 'review' | 'restore' | 'feed_hide' | 'feed_show' | 'ban';
 
 const BAN_PRESETS: { label: string; hours: number | null }[] = [
   { label: '1 saat', hours: 1 },
@@ -27,7 +27,7 @@ const STEP_META: Record<Exclude<SheetStep, 'menu'>, { title: string; description
   remove: {
     title: 'Gönderiyi herkesten gizle',
     description:
-      'Gönderi tüm kullanıcıların akışlarından kaldırılır; herkes için gizlenir. Gerekçe zorunludur ve denetim kaydına yazılır.',
+      'Gönderi tüm kullanıcıların akışlarından ve listelerinden gizlenir; kullanıcıya bildirim gönderilmez. Gerekçe zorunludur ve denetim kaydına yazılır.',
     confirm: 'Herkesten gizle',
     reasonRequired: true,
   },
@@ -48,6 +48,20 @@ const STEP_META: Record<Exclude<SheetStep, 'menu'>, { title: string; description
     description: 'Gönderi yeniden yayına alınır.',
     confirm: 'Geri yükle',
     reasonRequired: false,
+  },
+  feed_hide: {
+    title: 'Gönderiyi akış ve listeden gizle',
+    description:
+      'Gönderi akıştan ve tüm listelerden gizlenir; kullanıcıya bildirim gitmez, gönderi profilden kalkmaz ve profil kartında görünmeye devam eder. Gerekçe zorunludur.',
+    confirm: 'Akış ve listeden gizle',
+    reasonRequired: true,
+  },
+  feed_show: {
+    title: 'Gönderiyi akışta göster',
+    description:
+      'Gönderi akışta ve listelerde yeniden görünür; kullanıcıya bildirim gitmez. Gerekçe zorunludur.',
+    confirm: 'Akışta göster',
+    reasonRequired: true,
   },
   ban: {
     title: 'Kullanıcıyı banla',
@@ -142,11 +156,27 @@ function FeedAdminSheetInner({
   const [banHours, setBanHours] = useState<number | null>(24);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [adminFeedHidden, setAdminFeedHidden] = useState<boolean | null>(null);
   const media = post.media[0];
   const thumb = media ? media.thumbUrl ?? (media.kind === 'photo' ? media.url : null) : null;
   const statusMeta = feedPostStatus(post.status);
   const canBanTarget = access.canBan && post.userId !== currentUserId;
   const meta = step === 'menu' ? null : STEP_META[step];
+
+  useEffect(() => {
+    if (!access.canModerate) return;
+    let alive = true;
+    adminRpc<{ feed_hidden?: boolean }>('admin_feed_post_detail', { p_post_id: post.id })
+      .then((detail) => {
+        if (alive) setAdminFeedHidden(Boolean(detail.feed_hidden));
+      })
+      .catch(() => {
+        if (alive) setAdminFeedHidden(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [post.id, access.canModerate]);
 
   const close = () => {
     if (!busy) onClose();
@@ -176,6 +206,16 @@ function FeedAdminSheetInner({
         });
         markFeedDirty();
         onUserBanned(post.userId);
+        onClose();
+        return;
+      }
+      if (step === 'feed_hide' || step === 'feed_show') {
+        await adminRpc('admin_set_feed_post_feed_hidden', {
+          p_post_id: post.id,
+          p_hidden: step === 'feed_hide',
+          p_reason: trimmed || null,
+        });
+        markFeedDirty();
         onClose();
         return;
       }
@@ -259,7 +299,7 @@ function FeedAdminSheetInner({
                   icon="earth-outline"
                   tone="danger"
                   label="Herkesten gizle"
-                  hint="Tüm kullanıcıların akışlarından kaldırılır; gerekçe zorunlu"
+                  hint="Tüm kullanıcıların akışlarından ve listelerinden gizlenir; kullanıcıya bildirim gönderilmez"
                   onPress={() => openStep('remove')}
                 />
               ) : null}
@@ -269,6 +309,22 @@ function FeedAdminSheetInner({
                   label="Gönderiyi geri yükle"
                   hint="Gönderi herkese yeniden görünür olur"
                   onPress={() => openStep('restore')}
+                />
+              ) : null}
+              {post.status !== 'deleted' && adminFeedHidden === false ? (
+                <ActionRow
+                  icon="eye-off-outline"
+                  label="Akış ve listeden gizle"
+                  hint="Akış ve listelerden düşer; kullanıcıya bildirim gitmez, profilden kalkmaz"
+                  onPress={() => openStep('feed_hide')}
+                />
+              ) : null}
+              {post.status !== 'deleted' && adminFeedHidden === true ? (
+                <ActionRow
+                  icon="eye-outline"
+                  label="Akışta göster"
+                  hint="Gönderi akışta ve listelerde yeniden görünür"
+                  onPress={() => openStep('feed_show')}
                 />
               ) : null}
               {post.status !== 'deleted' && post.status !== 'under_review' && post.status !== 'removed' ? (

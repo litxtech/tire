@@ -532,6 +532,9 @@ export interface FeedPost {
   created_at: string;
   removed_at: string | null;
   removal_reason: string | null;
+  feed_hidden: boolean;
+  feed_hidden_at: string | null;
+  feed_hidden_reason: string | null;
   like_count: number;
   comment_count: number;
   media_count: number;
@@ -912,6 +915,9 @@ export interface FeedPostDetail {
   created_at: string;
   removed_at: string | null;
   removal_reason: string | null;
+  feed_hidden: boolean;
+  feed_hidden_at: string | null;
+  feed_hidden_reason: string | null;
   account_status: string;
   like_count: number;
   comment_count: number;

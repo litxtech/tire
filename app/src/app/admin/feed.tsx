@@ -278,6 +278,7 @@ function Posts() {
                 <AppText variant="small" color={colors.textSecondary}>
                   {post.media_count} medya · {post.like_count} beğeni · {post.comment_count} yorum · {post.report_count} şikâyet
                   {post.review_safe ? ' · İnceleme güvenli' : ''}
+                  {post.feed_hidden ? ' · Akış ve listeden gizli' : ''}
                 </AppText>
               </SectionCard>
             </Pressable>
@@ -308,7 +309,7 @@ function PostDetailSheet({ postId, onClose, onChanged }: { postId: string; onClo
   const { has } = useAdmin();
   const load = useCallback(() => adminRpc<FeedPostDetail>('admin_feed_post_detail', { p_post_id: postId }), [postId]);
   const query = useAdminQuery(load);
-  const [action, setAction] = useState<'remove' | 'restore' | 'review' | 'delete' | 'safe' | 'unsafe' | null>(null);
+  const [action, setAction] = useState<'remove' | 'restore' | 'review' | 'delete' | 'safe' | 'unsafe' | 'feed_hide' | 'feed_show' | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -319,7 +320,13 @@ function PostDetailSheet({ postId, onClose, onChanged }: { postId: string; onClo
     setBusy(true);
     setError(null);
     try {
-      if (action === 'safe' || action === 'unsafe') {
+      if (action === 'feed_hide' || action === 'feed_show') {
+        await adminRpc('admin_set_feed_post_feed_hidden', {
+          p_post_id: postId,
+          p_hidden: action === 'feed_hide',
+          p_reason: reason.trim() || null,
+        });
+      } else if (action === 'safe' || action === 'unsafe') {
         await adminRpc('admin_set_feed_post_review_safe', {
           p_post_id: postId,
           p_review_safe: action === 'safe',
@@ -368,6 +375,12 @@ function PostDetailSheet({ postId, onClose, onChanged }: { postId: string; onClo
                 { label: 'Medya', value: `${detail.media.length} öğe` },
                 { label: 'Kaldırılma', value: detail.removed_at ? fmtDateTime(detail.removed_at) : '—' },
                 { label: 'Kaldırma nedeni', value: detail.removal_reason ?? '—' },
+                {
+                  label: 'Akışta gizli',
+                  value: detail.feed_hidden
+                    ? `${detail.feed_hidden_at ? fmtDateTime(detail.feed_hidden_at) : '—'} · ${detail.feed_hidden_reason ?? '—'}`
+                    : 'Hayır',
+                },
               ]}
             />
           </SectionCard>
@@ -385,9 +398,14 @@ function PostDetailSheet({ postId, onClose, onChanged }: { postId: string; onClo
           {has('feed.moderate') && detail.status !== 'deleted' ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
               {detail.status !== 'removed' ? (
-                <ActionPill label="Kaldır" icon="trash" tone="danger" onPress={() => { setError(null); setReason(''); setAction('remove'); }} />
+                <ActionPill label="Herkesten gizle" icon="trash" tone="danger" onPress={() => { setError(null); setReason(''); setAction('remove'); }} />
               ) : (
                 <ActionPill label="Geri yükle" icon="refresh" onPress={() => { setError(null); setReason(''); setAction('restore'); }} />
+              )}
+              {detail.feed_hidden ? (
+                <ActionPill label="Akışta göster" icon="eye" onPress={() => { setError(null); setReason(''); setAction('feed_show'); }} />
+              ) : (
+                <ActionPill label="Akış ve listeden gizle" icon="eye-off" tone="neutral" onPress={() => { setError(null); setReason(''); setAction('feed_hide'); }} />
               )}
               {detail.status !== 'under_review' ? (
                 <ActionPill label="İncelemeye al" icon="eye" tone="neutral" onPress={() => { setError(null); setReason(''); setAction('review'); }} />
@@ -408,20 +426,28 @@ function PostDetailSheet({ postId, onClose, onChanged }: { postId: string; onClo
         visible={action !== null}
         title={
           action === 'remove'
-            ? 'Gönderiyi kaldır'
+            ? 'Gönderiyi herkesten gizle'
             : action === 'restore'
               ? 'Gönderiyi geri yükle'
-              : action === 'delete'
-                ? 'Gönderiyi sil'
-                : action === 'safe'
-                  ? 'İnceleme güvenli işaretle'
-                  : action === 'unsafe'
-                    ? 'Güvenli işaretini kaldır'
-                    : 'İncelemeye al'
+              : action === 'feed_hide'
+                ? 'Gönderiyi akış ve listeden gizle'
+                : action === 'feed_show'
+                  ? 'Gönderiyi akışta göster'
+                  : action === 'delete'
+                    ? 'Gönderiyi sil'
+                    : action === 'safe'
+                      ? 'İnceleme güvenli işaretle'
+                      : action === 'unsafe'
+                        ? 'Güvenli işaretini kaldır'
+                        : 'İncelemeye al'
         }
         description={
-          action === 'remove'
-            ? 'Gönderi akıştan kaldırılır; sahibine bildirim gidebilir.'
+          action === 'feed_hide'
+            ? 'Gönderi akıştan ve tüm listelerden gizlenir; kullanıcıya bildirim gitmez, gönderi profilden kalkmaz ve profil kartında görünmeye devam eder.'
+            : action === 'feed_show'
+              ? 'Gönderi akışta ve listelerde yeniden görünür; kullanıcıya bildirim gitmez.'
+              : action === 'remove'
+            ? 'Gönderi akıştan ve listelerden herkesten gizlenir; kullanıcıya bildirim gönderilmez.'
             : action === 'delete'
               ? 'Gönderi kalıcı olarak silinir ve geri alınamaz. İşlem denetim kaydına yazılır.'
               : action === 'safe'
@@ -437,7 +463,12 @@ function PostDetailSheet({ postId, onClose, onChanged }: { postId: string; onClo
         busy={busy}
         error={error}
         confirmDisabled={
-          (action === 'remove' || action === 'delete' || action === 'safe' || action === 'unsafe') &&
+          (action === 'remove' ||
+            action === 'delete' ||
+            action === 'safe' ||
+            action === 'unsafe' ||
+            action === 'feed_hide' ||
+            action === 'feed_show') &&
           reason.trim().length < 3
         }
         onCancel={() => {

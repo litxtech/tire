@@ -66,6 +66,9 @@ interface PostRow {
   created_at: string;
   removed_at: string | null;
   removal_reason: string | null;
+  feed_hidden: boolean;
+  feed_hidden_at: string | null;
+  feed_hidden_reason: string | null;
   like_count: number;
   comment_count: number;
   media_count: number;
@@ -108,14 +111,15 @@ const STATUS_OPTIONS = [
   { value: '', label: 'Tüm durumlar' },
   { value: 'visible', label: 'Yayında' },
   { value: 'under_review', label: 'İncelemede' },
-  { value: 'removed', label: 'Kaldırıldı' },
+  { value: 'removed', label: 'Gizlendi' },
+  { value: 'feed_hidden', label: 'Akışta gizli' },
   { value: 'deleted', label: 'Silindi' },
 ];
 
 const STATUS_META: Record<string, { label: string; tone: 'green' | 'amber' | 'red' | 'gray' }> = {
   visible: { label: 'Yayında', tone: 'green' },
   under_review: { label: 'İncelemede', tone: 'amber' },
-  removed: { label: 'Kaldırıldı', tone: 'red' },
+  removed: { label: 'Gizlendi', tone: 'red' },
   deleted: { label: 'Silindi', tone: 'gray' },
 };
 
@@ -156,7 +160,7 @@ export function Feed() {
   const [detailError, setDetailError] = useState<unknown>(null);
 
   const [action, setAction] = useState<{
-    kind: 'remove' | 'restore' | 'review' | 'safe' | 'unsafe';
+    kind: 'remove' | 'restore' | 'review' | 'safe' | 'unsafe' | 'feed_hide' | 'feed_show';
     post: PostRow;
   } | null>(null);
   const [userAction, setUserAction] = useState<{
@@ -233,7 +237,18 @@ export function Feed() {
     setBusy(true);
     setActionError(null);
     try {
-      if (action.kind === 'safe' || action.kind === 'unsafe') {
+      if (action.kind === 'feed_hide' || action.kind === 'feed_show') {
+        await rpc('admin_set_feed_post_feed_hidden', {
+          p_post_id: action.post.id,
+          p_hidden: action.kind === 'feed_hide',
+          p_reason: reason || null,
+        });
+        setNotice(
+          action.kind === 'feed_hide'
+            ? 'Gönderi akıştan ve listelerden gizlendi; kullanıcıya bildirim gönderilmedi, profilden kalkmadı.'
+            : 'Gönderi akışta ve listelerde yeniden görünür.'
+        );
+      } else if (action.kind === 'safe' || action.kind === 'unsafe') {
         await rpc('admin_set_feed_post_review_safe', {
           p_post_id: action.post.id,
           p_review_safe: action.kind === 'safe',
@@ -252,7 +267,7 @@ export function Feed() {
         });
         setNotice(
           action.kind === 'remove'
-            ? 'Gönderi kaldırıldı ve denetim kaydına yazıldı.'
+            ? 'Gönderi herkesten gizlendi; kullanıcıya bildirim gönderilmedi.'
             : action.kind === 'restore'
               ? 'Gönderi yeniden yayına alındı.'
               : 'Gönderi incelemeye alındı.'
@@ -353,9 +368,12 @@ export function Feed() {
       )}
 
       <InfoBanner title="Moderasyon akışı" tone="info">
-        Şikâyetler gönderiyi otomatik olarak gizlemez. İçerik yalnızca yönetici kararıyla kaldırılır;
-        kaldırma, geri yükleme ve hesap kısıtlama işlemleri gerekçesiyle birlikte{' '}
-        <Link to="/audit">denetim kaydına</Link> yazılır. Şikâyet kararları{' '}
+        Şikâyetler gönderiyi otomatik olarak gizlemez. İçerik yalnızca yönetici kararıyla
+        herkesten gizlenir; gizleme ve geri yükleme işlemleri gerekçesiyle birlikte{' '}
+        <Link to="/audit">denetim kaydına</Link> yazılır, kullanıcıya bildirim gönderilmez.
+        “Akış ve listeden gizle” işlemi gönderiyi yalnızca akış ve listelerden düşürür; kullanıcıya
+        bildirim gitmez, gönderi profilden kalkmaz. “Herkesten gizle” ise gönderiyi herkesten
+        (sahibi dahil) gizler. Şikâyet kararları{' '}
         <Link to="/reports">Şikâyetler</Link> sayfasındaki içerik kartından verilir. Açık cinsel içerik
         dağıtımı mağaza politikaları gereği ürün kapsamı dışındadır; bu tür içerik incelendikten
         sonra kaldırılır.
@@ -568,6 +586,7 @@ export function Feed() {
                           <div className="row gap">
                             <Badge tone={meta.tone}>{meta.label}</Badge>
                             {row.review_safe ? <Badge tone="green">İnceleme güvenli</Badge> : null}
+                            {row.feed_hidden ? <Badge tone="amber">Akışta gizli</Badge> : null}
                           </div>
                         </td>
                         <td>
@@ -594,7 +613,7 @@ export function Feed() {
                                   setAction({ kind: 'remove', post: row });
                                 }}
                               >
-                                Kaldır
+                                Herkesten gizle
                               </button>
                             )}
                             {canModerate && row.status === 'removed' && (
@@ -606,6 +625,28 @@ export function Feed() {
                                 }}
                               >
                                 Geri yükle
+                              </button>
+                            )}
+                            {canModerate && row.status !== 'deleted' && !row.feed_hidden && (
+                              <button
+                                className="btn tiny"
+                                onClick={() => {
+                                  setActionError(null);
+                                  setAction({ kind: 'feed_hide', post: row });
+                                }}
+                              >
+                                Akış ve listeden gizle
+                              </button>
+                            )}
+                            {canModerate && row.feed_hidden && (
+                              <button
+                                className="btn tiny"
+                                onClick={() => {
+                                  setActionError(null);
+                                  setAction({ kind: 'feed_show', post: row });
+                                }}
+                              >
+                                Akışta göster
                               </button>
                             )}
                           </div>
@@ -649,7 +690,7 @@ export function Feed() {
                     setAction({ kind: 'remove', post: detail });
                   }}
                 >
-                  İçeriği kaldır
+                  Herkesten gizle
                 </button>
               )}
               {canModerate && detail.status === 'removed' && (
@@ -661,6 +702,28 @@ export function Feed() {
                   }}
                 >
                   Geri yükle
+                </button>
+              )}
+              {canModerate && detail.status !== 'deleted' && !detail.feed_hidden && (
+                <button
+                  className="btn"
+                  onClick={() => {
+                    setActionError(null);
+                    setAction({ kind: 'feed_hide', post: detail });
+                  }}
+                >
+                  Akış ve listeden gizle
+                </button>
+              )}
+              {canModerate && detail.feed_hidden && (
+                <button
+                  className="btn"
+                  onClick={() => {
+                    setActionError(null);
+                    setAction({ kind: 'feed_show', post: detail });
+                  }}
+                >
+                  Akışta göster
                 </button>
               )}
               {canModerate && detail.status === 'visible' && (
@@ -730,6 +793,12 @@ export function Feed() {
                 ['Beğeni / Yorum', `${detail.like_count} / ${detail.comment_count}`],
                 ['Şikâyet', String(detail.report_count)],
                 ['Kaldırılma', detail.removed_at ? `${formatDateTime(detail.removed_at)} · ${detail.removal_reason ?? '—'}` : '—'],
+                [
+                  'Akışta gizli',
+                  detail.feed_hidden
+                    ? `${formatDateTime(detail.feed_hidden_at)} · ${detail.feed_hidden_reason ?? '—'}`
+                    : 'Hayır',
+                ],
               ]}
             />
             {detail.caption ? <p className="pre-wrap">{detail.caption}</p> : null}
@@ -781,30 +850,48 @@ export function Feed() {
         open={Boolean(action)}
         title={
           action?.kind === 'remove'
-            ? 'Gönderiyi kaldır'
+            ? 'Gönderiyi herkesten gizle'
             : action?.kind === 'restore'
               ? 'Gönderiyi geri yükle'
-              : action?.kind === 'safe'
+              : action?.kind === 'feed_hide'
+                ? 'Gönderiyi akış ve listeden gizle'
+                : action?.kind === 'feed_show'
+                  ? 'Gönderiyi akışta göster'
+                  : action?.kind === 'safe'
                 ? 'İnceleme güvenli işaretle'
                 : action?.kind === 'unsafe'
                   ? 'Güvenli işaretini kaldır'
                   : 'İncelemeye al'
         }
         description={
-          action?.kind === 'safe' || action?.kind === 'unsafe'
+          action?.kind === 'feed_hide' || action?.kind === 'feed_show'
             ? `${action.post ? `@${action.post.username} · ${shortId(action.post.id)} · ` : ''}${
-                action.kind === 'safe'
-                  ? 'İçerik çıplaklık açısından incelendiyse işaretleyin; güvenli hesapta yalnızca bu pencereler gösterilir.'
-                  : 'Bu pencere güvenli hesaptan gizlenir.'
+                action.kind === 'feed_hide'
+                  ? 'Gönderi akıştan ve tüm listelerden gizlenir; kullanıcıya bildirim gitmez, gönderi profilden kalkmaz ve profil kartında görünmeye devam eder.'
+                  : 'Gönderi akışta ve listelerde yeniden görünür; kullanıcıya bildirim gitmez.'
               }`
-            : action?.post
-              ? `@${action.post.username} · ${shortId(action.post.id)}`
-              : undefined
+            : action?.kind === 'safe' || action?.kind === 'unsafe'
+              ? `${action.post ? `@${action.post.username} · ${shortId(action.post.id)} · ` : ''}${
+                  action.kind === 'safe'
+                    ? 'İçerik çıplaklık açısından incelendiyse işaretleyin; güvenli hesapta yalnızca bu pencereler gösterilir.'
+                    : 'Bu pencere güvenli hesaptan gizlenir.'
+                }`
+              : action?.post
+                ? `@${action.post.username} · ${shortId(action.post.id)} ${
+                    action.kind === 'remove'
+                      ? '· Akıştan ve listelerden herkese gizlenir; kullanıcıya bildirim gönderilmez.'
+                      : ''
+                  }`.trim()
+                : undefined
         }
         confirmLabel="Uygula"
         danger={action?.kind === 'remove'}
         reasonRequired={
-          action?.kind === 'remove' || action?.kind === 'safe' || action?.kind === 'unsafe'
+          action?.kind === 'remove' ||
+          action?.kind === 'safe' ||
+          action?.kind === 'unsafe' ||
+          action?.kind === 'feed_hide' ||
+          action?.kind === 'feed_show'
         }
         busy={busy}
         error={actionError}

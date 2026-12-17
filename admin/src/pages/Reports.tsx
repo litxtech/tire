@@ -76,7 +76,7 @@ const CONTENT_STATUS_META: Record<string, { label: string; tone: 'green' | 'ambe
   sold: { label: 'Satıldı', tone: 'green' },
   under_review: { label: 'İncelemede', tone: 'amber' },
   withdrawn: { label: 'Çekildi', tone: 'gray' },
-  removed: { label: 'Kaldırıldı', tone: 'red' },
+  removed: { label: 'Gizlendi', tone: 'red' },
   deleted: { label: 'Silindi', tone: 'gray' },
 };
 
