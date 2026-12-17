@@ -96,7 +96,8 @@ const COIN_ENTRY: Record<string, Meta> = {
 const FEED_POST_STATUS: Record<string, Meta> = {
   visible: { label: 'Yayında', tone: 'success' },
   under_review: { label: 'İncelemede', tone: 'warning' },
-  removed: { label: 'Kaldırıldı', tone: 'danger' },
+  removed: { label: 'Gizlendi', tone: 'danger' },
+  feed_hidden: { label: 'Akışta gizli', tone: 'warning' },
   deleted: { label: 'Silindi', tone: 'neutral' },
 };
 
