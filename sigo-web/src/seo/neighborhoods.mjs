@@ -4,6 +4,8 @@
 // Latin slugs so non-Latin scripts still get readable URLs.
 
 import { DISTRICTS, buildLocalizedCopy, districtPath } from './districts.mjs';
+import { CITIES } from './cities.mjs';
+import { buildTrNeighborhoodCopy } from './local-copy-tr.mjs';
 
 const n = (slug, name) => ({ slug, name });
 
@@ -1035,13 +1037,16 @@ for (const [key, items] of Object.entries(NEIGHBORHOOD_SETS)) {
     throw new Error(`Neighborhood set must have 2-4 entries: ${key}`);
   }
   const seenSlugs = new Set();
-  const siblingNames = items.map((item) => item.name).join(', ');
   items.forEach((item, index) => {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.slug)) {
       throw new Error(`Invalid neighborhood slug "${item.slug}" in ${key}`);
     }
     if (seenSlugs.has(item.slug)) throw new Error(`Duplicate neighborhood slug "${item.slug}" in ${key}`);
     seenSlugs.add(item.slug);
+    const siblingNames = items
+      .filter((other) => other.name !== item.name)
+      .map((other) => other.name)
+      .join(', ');
     const templateVars = {
       district: item.name,
       city: district.cityName,
@@ -1055,7 +1060,24 @@ for (const [key, items] of Object.entries(NEIGHBORHOOD_SETS)) {
       country: district.countryName,
       areas: siblingNames,
     };
-    const copy = buildLocalizedCopy(language, 'neighborhood', templateVars, hookVars);
+    const copy =
+      language === 'tr'
+        ? buildTrNeighborhoodCopy({
+            city: CITIES.find(
+              (city) => city.cityKey === district.cityKey && city.language === language,
+            ),
+            district: district.name,
+            neighborhood: item.name,
+            siblings: siblingNames,
+          })
+        : buildLocalizedCopy(
+            language,
+            'neighborhood',
+            templateVars,
+            hookVars,
+            `${countrySlug}/${citySlug}/${districtSlug}/${item.slug}`,
+            index,
+          );
     const path = `/${language}/${countrySlug}/${citySlug}/${districtSlug}/${item.slug}/`;
     if (seenPath.has(path)) throw new Error(`Duplicate neighborhood path: ${path}`);
     seenPath.add(path);
@@ -1077,7 +1099,7 @@ for (const [key, items] of Object.entries(NEIGHBORHOOD_SETS)) {
       hreflang: district.hreflang,
       name: item.name,
       path,
-      meta: copy.meta,
+      meta: copy.meta || { title: copy.title, description: copy.description },
       h1: copy.h1,
       intro: copy.intro,
       sections: copy.sections,

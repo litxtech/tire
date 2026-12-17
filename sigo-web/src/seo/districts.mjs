@@ -5,6 +5,8 @@
 // city pages and stays in the city page language.
 
 import { CITIES, cityPath } from './cities.mjs';
+import { buildTrDistrictCopy } from './local-copy-tr.mjs';
+import { diversifyLocalizedCopy } from './local-copy-i18n.mjs';
 
 const AREA_SPLIT = {
   tr: /,\s*|\s+ve\s+/u,
@@ -798,19 +800,17 @@ function fill(text, vars) {
 }
 
 // Shared local-copy builder for district and neighbourhood pages. `templateVars`
-// feed the long-form template placeholders; `hookVars` feed the short hook.
-export function buildLocalizedCopy(language, kind, templateVars, hookVars = templateVars) {
+// feed the long-form template placeholders; `hookVars` feed the short hook. The
+// filled copy then goes through the language-pack variation layer so supporting
+// sentences and FAQs differ per page while every translation stays in-language.
+export function buildLocalizedCopy(language, kind, templateVars, hookVars = templateVars, seed = '', index = 0) {
   const build = TEMPLATES[language] || TEMPLATES.en;
   const hooks = HOOKS[language] || HOOKS.en;
   const copy = build(templateVars);
-  const titleHook = hooks[`${kind}Title`];
-  const h1Hook = hooks[`${kind}H1`];
-  return {
-    meta: {
-      title: titleHook ? fill(titleHook(hookVars), hookVars) : fill(copy.title, templateVars),
-      description: fill(copy.description, templateVars),
-    },
-    h1: h1Hook ? fill(h1Hook(hookVars), hookVars) : fill(copy.h1, templateVars),
+  const filled = {
+    title: fill(copy.title, templateVars),
+    description: fill(copy.description, templateVars),
+    h1: fill(copy.h1, templateVars),
     intro: fill(copy.intro, templateVars),
     sections: copy.sections.map((section) => ({
       h: fill(section.h, templateVars),
@@ -821,16 +821,40 @@ export function buildLocalizedCopy(language, kind, templateVars, hookVars = temp
       a: fill(faq.a, templateVars),
     })),
   };
+  const varied = diversifyLocalizedCopy(filled, { language, kind, seed, index });
+  const titleHook = hooks[`${kind}Title`];
+  return {
+    meta: {
+      title: titleHook ? fill(titleHook(hookVars), hookVars) : varied.title,
+      description: varied.description,
+    },
+    h1: varied.h1,
+    intro: varied.intro,
+    sections: varied.sections,
+    faqs: varied.faqs,
+  };
 }
 
 function buildDistrict(city, entry, index, slug) {
+  const otherAreas = splitAreas(city.language, city.areas).filter((name) => name !== entry);
+  const areas = otherAreas.length ? otherAreas.join(', ') : entry;
   const vars = {
     district: entry,
     city: city.name,
     country: city.countryName,
-    areas: city.areas,
+    areas,
   };
-  const copy = buildLocalizedCopy(city.language, 'district', vars);
+  const copy =
+    city.language === 'tr'
+      ? buildTrDistrictCopy({ city, district: entry, areas })
+      : buildLocalizedCopy(
+          city.language,
+          'district',
+          vars,
+          vars,
+          `${city.countrySlug}/${city.slug}/${slug}`,
+          index,
+        );
   return {
     key: `${city.key}-${slug}`,
     districtKey: `${city.cityKey}-d${index + 1}`,
@@ -844,7 +868,7 @@ function buildDistrict(city, entry, index, slug) {
     slug,
     hreflang: city.hreflang,
     name: entry,
-    meta: copy.meta,
+    meta: copy.meta || { title: copy.title, description: copy.description },
     h1: copy.h1,
     intro: copy.intro,
     sections: copy.sections,

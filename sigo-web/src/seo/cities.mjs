@@ -6,6 +6,8 @@ import { COUNTRIES } from './countries.mjs';
 import { WORLD_CITY_SETS, WORLD_CITY_TEMPLATES } from './cities-world.mjs';
 import { EXPANDED_CITY_SETS, DEFAULT_CITY_NOTES } from './countries-expanded.mjs';
 import { TURKEY_CITY_ENTRIES } from './cities-turkey.mjs';
+import { buildTrCityCopy } from './local-copy-tr.mjs';
+import { diversifyLocalizedCopy } from './local-copy-i18n.mjs';
 
 const CITY_SETS = {
   'tr-turkiye': [
@@ -217,22 +219,6 @@ const CITY_SETS = {
 };
 
 const TEMPLATES = {
-  tr: ({ city, areas, note, country }) => ({
-    title: `Sigo ${city} — Yakınındaki İnsanlarla Özel Sohbet`,
-    description: `Sigo ${city}: ${areas} çevresinde 18+ özel sohbet, mesaj çevirisi ve karşılıklı rızayla görüntülü ya da sesli arama. ${country} genelinde ücretsiz.`,
-    h1: `${city} yakınında özel sohbet ve tanışma.`,
-    intro: `${city} içinde ${areas} ve çevresinde tanışabileceğin yetişkinleri keşfet. ${note} Sigo'da herkese açık akış yok; profilini oku, ilk mesajını at ve ne zaman arama yapmak istediğine sen karar ver.`,
-    sections: [
-      { h: `${city} içinde yakınlık, adresin gizli`, p: `Keşfet ekranı ${city} çevresinde yaklaşık mesafe gösterir; semt, cadde veya ev adresin diğer kullanıcılara gösterilmez. Konum iznini telefonundan ve uygulama ayarlarından dilediğin zaman değiştirebilirsin.` },
-      { h: `${areas} sohbeti başlatmak için yeter`, p: `${note} Profilde ortak noktaları okuyup ${city} hakkında doğal bir soruyla yazışmaya başlayabilirsin. Mesajlar, fotoğraflar ve sesli notlar özel sohbet içinde kalır; rahatsız edici bir hesabı tek dokunuşla engelleyebilir veya bildirebilirsin.` },
-      { h: `${city} içinde arama iki taraf hazır olunca`, p: `Görüntülü ya da sesli arama sohbetin içinden başlar. Hazır değilsen yazışmaya devam et, aramayı yok say veya kameranı kapalı tut. Mesajları içeride çevirebilir, aynı hesabı telefon ve webde kullanabilirsin.` },
-    ],
-    faqs: [
-      { q: `Sigo ${city} çevresinde nasıl çalışır?`, a: `${city} ve çevresindeki profilleri keşfedebilir, özel mesaj gönderebilir ve iki taraf da isterse görüntülü veya sesli arama başlatabilirsin. Uygulama 18+ yetişkinlere yöneliktir ve indirmek ücretsizdir.` },
-      { q: `${city} içinde tam konumum görünür mü?`, a: `Hayır. Keşfet yalnızca yaklaşık mesafe gösterir; ${areas} gibi semt bilgileri profilinde ipucu olabilir ama ev adresin veya kesin konumun paylaşılmaz.` },
-      { q: `${city} içinde görüntülü arama zorunlu mu?`, a: `Hayır. Sohbet metin veya sesli olarak devam edebilir. Görüntülü arama yalnızca iki taraf da hazır olduğunda sohbet içinden başlatılır.` },
-    ],
-  }),
   es: ({ city, areas, note, country }) => ({
     title: `Sigo ${city} (${country}) — Conoce gente cerca de ti`,
     description: `Sigo en ${city}: adultos 18+ cerca de ${areas}, chat privado, traducción de mensajes y videollamada solo si ambos queréis. Gratis en iOS y Android.`,
@@ -336,17 +322,36 @@ export function cityPath(city) {
   return `/${city.language}/${city.countrySlug}/${city.slug}/`;
 }
 
-function buildCity(country, entry) {
+function buildCity(country, entry, index) {
   const build = TEMPLATES[country.language];
-  if (!build) throw new Error(`No city template for language: ${country.language}`);
+  if (country.language !== 'tr' && !build) {
+    throw new Error(`No city template for language: ${country.language}`);
+  }
   const note = entry.note || DEFAULT_CITY_NOTES[country.language] || entry.name;
   const areas = entry.areas || entry.name;
-  const copy = build({
-    city: entry.name,
-    areas,
-    note,
-    country: country.name,
-  });
+  const copy =
+    country.language === 'tr'
+      ? buildTrCityCopy({
+          name: entry.name,
+          areas,
+          note,
+          slug: entry.slug,
+          countrySlug: country.slug,
+        })
+      : diversifyLocalizedCopy(
+          build({
+            city: entry.name,
+            areas,
+            note,
+            country: country.name,
+          }),
+          {
+            language: country.language,
+            kind: 'city',
+            seed: `${country.slug}/${entry.slug}`,
+            index,
+          },
+        );
   return {
     key: `${country.key}-${entry.key}`,
     cityKey: `${country.cluster}-${entry.key}`,
@@ -378,7 +383,7 @@ function cityEntriesFor(country) {
 }
 
 export const CITIES = COUNTRIES.flatMap((country) =>
-  cityEntriesFor(country).map((entry) => buildCity(country, entry)),
+  cityEntriesFor(country).map((entry, index) => buildCity(country, entry, index)),
 );
 
 export function citiesForCountry(countryKey) {
