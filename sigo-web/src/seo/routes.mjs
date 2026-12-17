@@ -201,24 +201,44 @@ export function countryPages() {
   });
 }
 
+let cityClusterCache = null;
+function cityClusters() {
+  if (!cityClusterCache) {
+    cityClusterCache = new Map();
+    for (const item of CITIES) {
+      const entry = {
+        hreflang: item.hreflang,
+        path: cityPath(item),
+        language: item.language,
+      };
+      if (!cityClusterCache.has(item.cityKey)) cityClusterCache.set(item.cityKey, []);
+      cityClusterCache.get(item.cityKey).push(entry);
+    }
+  }
+  return cityClusterCache;
+}
+
 export function cityPages() {
+  const clusters = cityClusters();
   return CITIES.map((city) => {
     const lang = getLanguage(city.language);
     const path = cityPath(city);
-    const cluster = CITIES.filter((item) => item.cityKey === city.cityKey).map((item) => ({
-      hreflang: item.hreflang,
-      path: cityPath(item),
-      language: item.language,
-    }));
+    const cluster = clusters.get(city.cityKey) || [];
     const en = cluster.find((item) => item.language === 'en');
     return {
       ...common(lang),
       type: PAGE_SLUGS.city,
       path,
       canonical: absolute(path),
-      title: city.meta.title,
-      description: city.meta.description,
-      h1: city.h1,
+      get title() {
+        return city.meta.title;
+      },
+      get description() {
+        return city.meta.description;
+      },
+      get h1() {
+        return city.h1;
+      },
       data: city,
       alternates: alternatesFor('city', cluster),
       xDefault: cluster.length > 1 ? en?.path || null : null,
@@ -230,26 +250,44 @@ export function cityPages() {
   });
 }
 
-export function districtPages() {
-  return DISTRICTS.map((district) => {
-    const lang = getLanguage(district.language);
-    const path = districtPath(district);
-    const cluster = DISTRICTS.filter((item) => item.districtKey === district.districtKey).map(
-      (item) => ({
+let districtClusterCache = null;
+function districtClusters() {
+  if (!districtClusterCache) {
+    districtClusterCache = new Map();
+    for (const item of DISTRICTS) {
+      const entry = {
         hreflang: item.hreflang,
         path: districtPath(item),
         language: item.language,
-      }),
-    );
+      };
+      if (!districtClusterCache.has(item.districtKey)) districtClusterCache.set(item.districtKey, []);
+      districtClusterCache.get(item.districtKey).push(entry);
+    }
+  }
+  return districtClusterCache;
+}
+
+export function districtPages() {
+  const clusters = districtClusters();
+  return DISTRICTS.map((district) => {
+    const lang = getLanguage(district.language);
+    const path = districtPath(district);
+    const cluster = clusters.get(district.districtKey) || [];
     const en = cluster.find((item) => item.language === 'en');
     return {
       ...common(lang),
       type: PAGE_SLUGS.district,
       path,
       canonical: absolute(path),
-      title: district.meta.title,
-      description: district.meta.description,
-      h1: district.h1,
+      get title() {
+        return district.meta.title;
+      },
+      get description() {
+        return district.meta.description;
+      },
+      get h1() {
+        return district.h1;
+      },
       data: district,
       alternates: alternatesFor('district', cluster),
       xDefault: cluster.length > 1 ? en?.path || null : null,
@@ -261,26 +299,46 @@ export function districtPages() {
   });
 }
 
+let neighborhoodClusterCache = null;
+function neighborhoodClusters() {
+  if (!neighborhoodClusterCache) {
+    neighborhoodClusterCache = new Map();
+    for (const item of NEIGHBORHOODS) {
+      const entry = {
+        hreflang: item.hreflang,
+        path: neighborhoodPath(item),
+        language: item.language,
+      };
+      if (!neighborhoodClusterCache.has(item.neighborhoodKey)) {
+        neighborhoodClusterCache.set(item.neighborhoodKey, []);
+      }
+      neighborhoodClusterCache.get(item.neighborhoodKey).push(entry);
+    }
+  }
+  return neighborhoodClusterCache;
+}
+
 export function neighborhoodPages() {
+  const clusters = neighborhoodClusters();
   return NEIGHBORHOODS.map((neighborhood) => {
     const lang = getLanguage(neighborhood.language);
     const path = neighborhoodPath(neighborhood);
-    const cluster = NEIGHBORHOODS.filter(
-      (item) => item.neighborhoodKey === neighborhood.neighborhoodKey,
-    ).map((item) => ({
-      hreflang: item.hreflang,
-      path: neighborhoodPath(item),
-      language: item.language,
-    }));
+    const cluster = clusters.get(neighborhood.neighborhoodKey) || [];
     const en = cluster.find((item) => item.language === 'en');
     return {
       ...common(lang),
       type: PAGE_SLUGS.neighborhood,
       path,
       canonical: absolute(path),
-      title: neighborhood.meta.title,
-      description: neighborhood.meta.description,
-      h1: neighborhood.h1,
+      get title() {
+        return neighborhood.meta.title;
+      },
+      get description() {
+        return neighborhood.meta.description;
+      },
+      get h1() {
+        return neighborhood.h1;
+      },
       data: neighborhood,
       alternates: alternatesFor('neighborhood', cluster),
       xDefault: cluster.length > 1 ? en?.path || null : null,

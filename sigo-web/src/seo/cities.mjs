@@ -329,29 +329,41 @@ function buildCity(country, entry, index) {
   }
   const note = entry.note || DEFAULT_CITY_NOTES[country.language] || entry.name;
   const areas = entry.areas || entry.name;
-  const copy =
-    country.language === 'tr'
-      ? buildTrCityCopy({
-          name: entry.name,
-          areas,
-          note,
-          slug: entry.slug,
-          countrySlug: country.slug,
-        })
-      : diversifyLocalizedCopy(
-          build({
-            city: entry.name,
+  let loaded = null;
+  const load = () => {
+    if (loaded) return loaded;
+    const copy =
+      country.language === 'tr'
+        ? buildTrCityCopy({
+            name: entry.name,
             areas,
             note,
-            country: country.name,
-          }),
-          {
-            language: country.language,
-            kind: 'city',
-            seed: `${country.slug}/${entry.slug}`,
-            index,
-          },
-        );
+            slug: entry.slug,
+            countrySlug: country.slug,
+          })
+        : diversifyLocalizedCopy(
+            build({
+              city: entry.name,
+              areas,
+              note,
+              country: country.name,
+            }),
+            {
+              language: country.language,
+              kind: 'city',
+              seed: `${country.slug}/${entry.slug}`,
+              index,
+            },
+          );
+    loaded = {
+      meta: { title: copy.title, description: copy.description },
+      h1: copy.h1,
+      intro: copy.intro,
+      sections: copy.sections,
+      faqs: copy.faqs,
+    };
+    return loaded;
+  };
   return {
     key: `${country.key}-${entry.key}`,
     cityKey: `${country.cluster}-${entry.key}`,
@@ -365,11 +377,23 @@ function buildCity(country, entry, index) {
     name: entry.name,
     areas,
     note,
-    meta: { title: copy.title, description: copy.description },
-    h1: copy.h1,
-    intro: copy.intro,
-    sections: copy.sections,
-    faqs: copy.faqs,
+    // Copy is generated on first use so Worker startup stays inside the CPU
+    // budget; every field is still a normal enumerable property.
+    get meta() {
+      return load().meta;
+    },
+    get h1() {
+      return load().h1;
+    },
+    get intro() {
+      return load().intro;
+    },
+    get sections() {
+      return load().sections;
+    },
+    get faqs() {
+      return load().faqs;
+    },
   };
 }
 

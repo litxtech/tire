@@ -1060,27 +1060,39 @@ for (const [key, items] of Object.entries(NEIGHBORHOOD_SETS)) {
       country: district.countryName,
       areas: siblingNames,
     };
-    const copy =
-      language === 'tr'
-        ? buildTrNeighborhoodCopy({
-            city: CITIES.find(
-              (city) => city.cityKey === district.cityKey && city.language === language,
-            ),
-            district: district.name,
-            neighborhood: item.name,
-            siblings: siblingNames,
-          })
-        : buildLocalizedCopy(
-            language,
-            'neighborhood',
-            templateVars,
-            hookVars,
-            `${countrySlug}/${citySlug}/${districtSlug}/${item.slug}`,
-            index,
-          );
     const path = `/${language}/${countrySlug}/${citySlug}/${districtSlug}/${item.slug}/`;
     if (seenPath.has(path)) throw new Error(`Duplicate neighborhood path: ${path}`);
     seenPath.add(path);
+    let loaded = null;
+    const load = () => {
+      if (loaded) return loaded;
+      const copy =
+        language === 'tr'
+          ? buildTrNeighborhoodCopy({
+              city: CITIES.find(
+                (city) => city.cityKey === district.cityKey && city.language === language,
+              ),
+              district: district.name,
+              neighborhood: item.name,
+              siblings: siblingNames,
+            })
+          : buildLocalizedCopy(
+              language,
+              'neighborhood',
+              templateVars,
+              hookVars,
+              `${countrySlug}/${citySlug}/${districtSlug}/${item.slug}`,
+              index,
+            );
+      loaded = {
+        meta: copy.meta || { title: copy.title, description: copy.description },
+        h1: copy.h1,
+        intro: copy.intro,
+        sections: copy.sections,
+        faqs: copy.faqs,
+      };
+      return loaded;
+    };
     entries.push({
       key: `${district.key}-${item.slug}`,
       neighborhoodKey: `${district.cityKey}-${district.slug}-${item.slug}`,
@@ -1099,11 +1111,21 @@ for (const [key, items] of Object.entries(NEIGHBORHOOD_SETS)) {
       hreflang: district.hreflang,
       name: item.name,
       path,
-      meta: copy.meta || { title: copy.title, description: copy.description },
-      h1: copy.h1,
-      intro: copy.intro,
-      sections: copy.sections,
-      faqs: copy.faqs,
+      get meta() {
+        return load().meta;
+      },
+      get h1() {
+        return load().h1;
+      },
+      get intro() {
+        return load().intro;
+      },
+      get sections() {
+        return load().sections;
+      },
+      get faqs() {
+        return load().faqs;
+      },
     });
   });
 }

@@ -844,17 +844,29 @@ function buildDistrict(city, entry, index, slug) {
     country: city.countryName,
     areas,
   };
-  const copy =
-    city.language === 'tr'
-      ? buildTrDistrictCopy({ city, district: entry, areas })
-      : buildLocalizedCopy(
-          city.language,
-          'district',
-          vars,
-          vars,
-          `${city.countrySlug}/${city.slug}/${slug}`,
-          index,
-        );
+  let loaded = null;
+  const load = () => {
+    if (loaded) return loaded;
+    const copy =
+      city.language === 'tr'
+        ? buildTrDistrictCopy({ city, district: entry, areas })
+        : buildLocalizedCopy(
+            city.language,
+            'district',
+            vars,
+            vars,
+            `${city.countrySlug}/${city.slug}/${slug}`,
+            index,
+          );
+    loaded = {
+      meta: copy.meta || { title: copy.title, description: copy.description },
+      h1: copy.h1,
+      intro: copy.intro,
+      sections: copy.sections,
+      faqs: copy.faqs,
+    };
+    return loaded;
+  };
   return {
     key: `${city.key}-${slug}`,
     districtKey: `${city.cityKey}-d${index + 1}`,
@@ -868,11 +880,21 @@ function buildDistrict(city, entry, index, slug) {
     slug,
     hreflang: city.hreflang,
     name: entry,
-    meta: copy.meta || { title: copy.title, description: copy.description },
-    h1: copy.h1,
-    intro: copy.intro,
-    sections: copy.sections,
-    faqs: copy.faqs,
+    get meta() {
+      return load().meta;
+    },
+    get h1() {
+      return load().h1;
+    },
+    get intro() {
+      return load().intro;
+    },
+    get sections() {
+      return load().sections;
+    },
+    get faqs() {
+      return load().faqs;
+    },
   };
 }
 
