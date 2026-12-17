@@ -33,51 +33,46 @@ function splitSentences(text) {
     .filter(Boolean);
 }
 
+// Pool strings are static, so splitting them once keeps startup light.
+const sentenceCache = new Map();
 function sentenceFrom(text, seed) {
-  const parts = splitSentences(text);
+  let parts = sentenceCache.get(text);
+  if (!parts) {
+    parts = splitSentences(text);
+    sentenceCache.set(text, parts);
+  }
   if (!parts.length) return '';
   return pick(parts, seed);
 }
 
-function fingerprints(text) {
-  const clean = String(text)
-    .toLocaleLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
-  const set = new Set();
-  for (let i = 0; i + 2 < clean.length; i += 1) set.add(clean.slice(i, i + 3));
-  return set;
-}
-
-function tooSimilar(a, b) {
+function sameLine(a, b) {
   if (!a || !b) return false;
-  const left = fingerprints(a);
-  const right = fingerprints(b);
-  if (!left.size || !right.size) return false;
-  let shared = 0;
-  for (const gram of left) if (right.has(gram)) shared += 1;
-  return shared / (left.size + right.size - shared) > 0.42;
+  return a.replace(/\s+/g, ' ').trim().toLocaleLowerCase() ===
+    b.replace(/\s+/g, ' ').trim().toLocaleLowerCase();
 }
 
-// Repeats the same fact when the base sentence already covers it, so walk the
-// pool until a sentence adds new wording instead of echoing the first one.
+// Keeps supporting sentences from echoing a line that is already in the
+// section. Exact matches are enough here and keep Worker startup cheap.
 function chooseExtras(pool, kept, seed, count, exclude = []) {
   const chosen = [];
-  for (let attempt = 0; attempt < 14 && chosen.length < count; attempt += 1) {
+  for (let attempt = 0; attempt < 8 && chosen.length < count; attempt += 1) {
     const candidate = sentenceFrom(pool[(seed + attempt) % pool.length], seed + attempt);
-    if (!candidate || tooSimilar(candidate, kept)) continue;
-    if (chosen.some((line) => tooSimilar(candidate, line))) continue;
-    if (exclude.some((line) => tooSimilar(candidate, line))) continue;
+    if (!candidate || sameLine(candidate, kept)) continue;
+    if (chosen.some((line) => sameLine(candidate, line))) continue;
+    if (exclude.some((line) => sameLine(candidate, line))) continue;
     chosen.push(candidate);
   }
   return chosen;
 }
 
+const poolCache = new WeakMap();
 function poolFor(pack) {
+  const cached = poolCache.get(pack);
+  if (cached) return cached;
   const sections = pack?.featuresPage?.sections || [];
   const safety = pack?.safety?.items || [];
   const features = pack?.features || [];
-  return {
+  const pools = {
     proximity: [sections[0]?.p, safety[1]?.body, features[0]?.body].filter(Boolean),
     chat: [
       sections[1]?.p,
@@ -91,6 +86,8 @@ function poolFor(pack) {
     headings: [sections[0]?.h, sections[1]?.h, sections[2]?.h].filter(Boolean),
     faqs: (pack?.faqs || []).filter((_, index) => index !== 2 && index !== 3),
   };
+  poolCache.set(pack, pools);
+  return pools;
 }
 
 const SECTION_ORDER = [
