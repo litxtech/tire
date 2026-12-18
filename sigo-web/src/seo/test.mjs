@@ -391,7 +391,11 @@ for (const lang of LANGUAGES) {
 
 // ---------------------------------------------------------------- routes
 const pages = allPages();
-eq(pages.length, 18039, 'expected 18039 indexable pages');
+eq(pages.length, 24822, 'expected 24822 indexable pages');
+eq(pages.filter((p) => p.type === 'identity').length, 6783, 'identity page count');
+eq(pages.filter((p) => p.type === 'identity' && p.data.kind === 'hub').length, 153, 'identity hub count');
+eq(pages.filter((p) => p.type === 'identity' && p.data.kind === 'country').length, 861, 'identity country count');
+eq(pages.filter((p) => p.type === 'identity' && p.data.kind === 'city').length, 5769, 'identity city count');
 eq(pages.filter((p) => p.type === 'localIntent').length, 8570, 'local intent page count');
 eq(pages.filter((p) => p.type === 'countryTopic').length, 500, 'country topic page count');
 eq(pages.filter((p) => p.type === 'district').length, 2481, 'district page count');
@@ -491,6 +495,21 @@ for (const lang of LANGUAGES) {
   const hub = worldHubs.find((page) => page.lang.code === lang.code);
   ok(resolvePath(hub.path)?.canonical === hub.canonical, `world hub resolves: ${hub.path}`);
 }
+ok(resolvePath('/en/gay-chat/')?.type === 'identity', 'English gay identity hub resolves');
+ok(resolvePath('/tr/erkeklerle-sohbet/')?.type === 'identity', 'Turkish men identity hub resolves');
+ok(resolvePath('/tr/erkeklerle-sohbet/turkiye/')?.type === 'identity', 'Turkish men identity country page resolves');
+ok(resolvePath('/tr/erkeklerle-sohbet/turkiye/istanbul/')?.type === 'identity', 'Turkish men identity city page resolves');
+ok(resolvePath('/en/chat-with-women/united-states/new-york/')?.type === 'identity', 'English women identity city page resolves');
+ok(resolvePath('/ar/dardasha-maa-al-rijal/saudi-arabia/')?.type === 'identity', 'Arabic men identity country page resolves');
+ok(resolvePath('/ar/dardasha-mithli-al-jins/saudi-arabia/') === null, 'restricted identity geo page skipped in Arabic');
+ok(resolvePath('/ru/gey-chat/rossiya/') === null, 'restricted identity geo page skipped in Russian');
+ok(resolvePath('/ru/chat-s-muzhchinami/rossiya/')?.type === 'identity', 'general identity geo page resolves in Russian');
+ok(resolvePath('/xx/gay-chat/') === null, 'identity hub unknown language returns null');
+for (const lang of LANGUAGES) {
+  const hubPages = pages.filter((p) => p.type === 'identity' && p.data.kind === 'hub' && p.lang.code === lang.code);
+  eq(hubPages.length, 9, `nine identity hubs: ${lang.code}`);
+  for (const hubPage of hubPages) ok(resolvePath(hubPage.path)?.canonical === hubPage.canonical, `identity hub resolves: ${hubPage.path}`);
+}
 for (const slug of ['united-states', 'united-kingdom', 'turkey', 'dr-congo', 'japan']) {
   for (const lang of LANGUAGES) {
     const path = `/${lang.code}/${WORLD_TIME_I18N[lang.code].hubSlug}/${slug}/`;
@@ -502,10 +521,36 @@ for (const slug of ['united-states', 'united-kingdom', 'turkey', 'dr-congo', 'ja
 
 // ---------------------------------------------------------------- rendering
 const REQUIRED_SCHEMA = ['Organization', 'WebSite', 'WebPage'];
+// Every internal link in every rendered page must resolve to a known route or
+// a known static asset/page. This guards against orphan links and typos.
+const STATIC_PATHS = new Set([
+  '/legal', '/legal/privacy', '/legal/terms', '/legal/child-safety', '/legal/delete-account',
+  '/legal/cashback', '/legal/agency', '/refunds', '/contact', '/app/', '/favicon.svg', '/styles.css', '/styles.min.css', '/seo.min.css', '/seo.css', '/seo.js',
+  '/world-clock.js', '/site.webmanifest', '/llms.txt', '/feed.xml',
+]);
+const linkCache = new Map();
+function linkIsValid(href) {
+  if (!href.startsWith('/')) return true;
+  const path = href.split('#')[0].split('?')[0];
+  if (!path || path === '/') return true;
+  if (STATIC_PATHS.has(path)) return true;
+  if (path.startsWith('/assets/') || path.startsWith('/app/')) return true;
+  if (!linkCache.has(path)) linkCache.set(path, Boolean(resolvePath(path)));
+  return linkCache.get(path);
+}
+// Only a handful of pages are inspected again after the render pass; keeping
+// every rendered HTML string in memory would exhaust the heap at ~25k pages.
+const KEEP_HTML_TYPES = new Set(['home', 'landing', 'policy']);
+const KEEP_HTML_PATHS = new Set(['/en/world-clock/nigeria/', '/tr/turkiye/istanbul/']);
 const rendered = new Map();
 for (const page of pages) {
   const { html, jsonLd } = renderPage(page);
-  rendered.set(page.path, html);
+  if (KEEP_HTML_TYPES.has(page.type) || KEEP_HTML_PATHS.has(page.path)) rendered.set(page.path, html);
+  for (const match of html.matchAll(/href="([^"]+)"/g)) {
+    const href = match[1];
+    if (href.startsWith('http') || href.startsWith('mailto:') || href.startsWith('#')) continue;
+    ok(linkIsValid(href), `internal link resolves on ${page.path}: ${href}`);
+  }
   ok(html.startsWith('<!DOCTYPE html>'), `doctype: ${page.path}`);
   ok(html.includes(`<link rel="canonical" href="${page.canonical}">`), `canonical tag: ${page.path}`);
   eq((html.match(/<h1[\s>]/g) || []).length, 1, `single h1: ${page.path}`);
@@ -526,7 +571,7 @@ for (const page of pages) {
   for (const type of REQUIRED_SCHEMA) ok(types.includes(type), `${type} schema: ${page.path}`);
   ok(!jsonLd.includes('aggregateRating'), `no fake ratings: ${page.path}`);
   if (page.type === 'post') ok(types.includes('BlogPosting'), `BlogPosting: ${page.path}`);
-  if (['home', 'faq', 'landing', 'country', 'city', 'district', 'neighborhood', 'localIntent', 'countryTopic', 'worldHub', 'worldCountry', 'policy'].includes(page.type)) {
+  if (['home', 'faq', 'landing', 'country', 'city', 'district', 'neighborhood', 'localIntent', 'countryTopic', 'worldHub', 'worldCountry', 'policy', 'identity'].includes(page.type)) {
     ok(types.includes('FAQPage'), `FAQPage: ${page.path}`);
   }
   const howtoNode = schema['@graph'].find((node) => node['@type'] === 'HowTo');
@@ -555,6 +600,22 @@ for (const page of pages) {
       ok(html.includes('id="key-facts"'), `world key facts section: ${page.path}`);
       ok(!/\{(capital|currency|calling|region|zones)\}/.test(html), `world fact placeholders filled: ${page.path}`);
     }
+  }
+  if (page.type === 'identity') {
+    ok(html.includes('class="hero-note guide-facts"'), `identity quick facts: ${page.path}`);
+    ok(html.includes('class="wrap prose"'), `identity prose: ${page.path}`);
+    eq((html.match(/class="prose-block"/g) || []).length, 3, `identity sections: ${page.path}`);
+    ok((html.match(/<details>/g) || []).length >= 5, `identity faqs: ${page.path}`);
+    ok(html.includes('class="cluster-links"'), `identity links: ${page.path}`);
+    if (page.data.kind === 'hub') {
+      ok(page.alternates.length === 17, `identity hub 17 alternates: ${page.path}`);
+      if (page.data.placeLinks.length) ok(html.includes('id="countries"'), `identity hub country cards: ${page.path}`);
+    } else {
+      ok(page.alternates.length === 1 && page.alternates[0].path === page.path, `identity geo self alternate: ${page.path}`);
+      ok(page.xDefault === null, `identity geo no x-default: ${page.path}`);
+    }
+    if (page.data.kind === 'country') ok(html.includes('id="cities"'), `identity country city cards: ${page.path}`);
+    if (page.data.kind !== 'hub') ok(html.includes('class="notice geo-notice"'), `identity geo notice: ${page.path}`);
   }
   ok(html.includes('data-app-card'), `app download card present: ${page.path}`);
   if (page.type !== 'home') ok(types.includes('BreadcrumbList'), `BreadcrumbList: ${page.path}`);
@@ -588,31 +649,6 @@ for (const page of pages) {
     ok(html.includes('class="coin-note"'), `homepage coin note: ${page.path}`);
     ok(html.includes(`href="${refundPolicyPathFor(page.lang.code)}"`), `homepage refund policy link: ${page.path}`);
     ok(html.includes(`href="/${page.lang.code}/${page.lang.slugs.download}/"`), `homepage download CTA: ${page.path}`);
-  }
-}
-
-// Every internal link in every rendered page must resolve to a known route or
-// a known static asset/page. This guards against orphan links and typos.
-const STATIC_PATHS = new Set([
-  '/legal', '/legal/privacy', '/legal/terms', '/legal/child-safety', '/legal/delete-account',
-  '/legal/cashback', '/legal/agency', '/refunds', '/contact', '/app/', '/favicon.svg', '/styles.css', '/styles.min.css', '/seo.min.css', '/seo.css', '/seo.js',
-  '/world-clock.js', '/site.webmanifest', '/llms.txt', '/feed.xml',
-]);
-const linkCache = new Map();
-function linkIsValid(href) {
-  if (!href.startsWith('/')) return true;
-  const path = href.split('#')[0].split('?')[0];
-  if (!path || path === '/') return true;
-  if (STATIC_PATHS.has(path)) return true;
-  if (path.startsWith('/assets/') || path.startsWith('/app/')) return true;
-  if (!linkCache.has(path)) linkCache.set(path, Boolean(resolvePath(path)));
-  return linkCache.get(path);
-}
-for (const [path, html] of rendered) {
-  const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
-  for (const href of hrefs) {
-    if (href.startsWith('http') || href.startsWith('mailto:') || href.startsWith('#')) continue;
-    ok(linkIsValid(href), `internal link resolves on ${path}: ${href}`);
   }
 }
 
@@ -695,7 +731,8 @@ for (const item of helpLandings) {
 }
 
 // ---------------------------------------------------------------- sitemaps
-eq(SITEMAP_FILES.length, 12, 'twelve child sitemaps');
+eq(SITEMAP_FILES.length, 13, 'thirteen child sitemaps');
+ok(SITEMAP_FILES.some((file) => file.name === 'identities.xml'), 'identities sitemap exists');
 ok(SITEMAP_FILES.some((file) => file.name === 'local-intents.xml'), 'local intents sitemap exists');
 ok(SITEMAP_FILES.some((file) => file.name === 'country-topics.xml'), 'country topics sitemap exists');
 ok(SITEMAP_FILES.some((file) => file.name === 'world-time.xml'), 'world time sitemap exists');
@@ -720,7 +757,7 @@ for (const file of SITEMAP_FILES) {
   for (const loc of locs) ok(loc.startsWith('https://sigochat.com/'), `sitemap origin: ${loc}`);
   const imageLocs = [...xml.matchAll(/<image:loc>([^<]+)<\/image:loc>/g)].map((match) => match[1]);
   ok(imageLocs.length <= locs.length * SHOWCASE_IMAGES.length, `image entries capped: ${file.name}`);
-  if (file.name === 'countries.xml' || file.name === 'cities.xml' || file.name === 'districts.xml' || file.name === 'neighborhoods.xml' || file.name === 'local-intents.xml' || file.name === 'country-topics.xml') {
+  if (file.name === 'countries.xml' || file.name === 'cities.xml' || file.name === 'districts.xml' || file.name === 'neighborhoods.xml' || file.name === 'local-intents.xml' || file.name === 'country-topics.xml' || file.name === 'identities.xml') {
     eq(imageLocs.length, 0, `no repeated images: ${file.name}`);
   } else {
     ok(imageLocs.length > 0, `has key images: ${file.name}`);

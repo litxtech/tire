@@ -13,6 +13,7 @@ import { getLocalIntentPages, localIntentForPath } from './local-intents.mjs';
 import { getCountryTopicPages } from './country-topics.mjs';
 import { applyPages, applyPageForPath } from './apply.mjs';
 import { REFUND_POLICY_COPY, REFUND_POLICY_UPDATED, refundPolicyPathFor } from './refund-policy-copy.mjs';
+import { getIdentityPages, hasIdentitySlug, identityHubPath } from './identities.mjs';
 
 const TRAILING = /\/$/;
 
@@ -43,6 +44,7 @@ export const PAGE_SLUGS = {
   worldHub: 'worldHub',
   worldCountry: 'worldCountry',
   policy: 'policy',
+  identity: 'identity',
 };
 
 function worldHubPathFor(lang) {
@@ -619,6 +621,29 @@ export function refundPolicyPages() {
 
 export { applyPages };
 
+export function identityPages() {
+  return getIdentityPages().map((entry) => {
+    const lang = getLanguage(entry.language);
+    return {
+      ...common(lang),
+      type: PAGE_SLUGS.identity,
+      topic: entry.identityKey,
+      path: entry.path,
+      canonical: absolute(entry.path),
+      title: entry.meta.title,
+      description: entry.meta.description,
+      h1: entry.h1,
+      data: entry,
+      alternates: alternatesFor('identity', entry.alternates),
+      xDefault: entry.xDefault,
+      lastmod: SITE.lastmod,
+      priority: entry.kind === 'hub' ? '0.8' : entry.kind === 'country' ? '0.65' : '0.55',
+      changefreq: 'monthly',
+      region: entry.hreflang,
+    };
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Resolution
 // ---------------------------------------------------------------------------
@@ -642,6 +667,7 @@ export function allPages() {
     ...blogPostPages(),
     ...applyPages(),
     ...refundPolicyPages(),
+    ...identityPages(),
   ];
 }
 
@@ -657,6 +683,11 @@ export function resolvePath(pathname) {
   }
 
   const second = segments[1];
+
+  if (segments.length >= 2 && segments.length <= 4 && hasIdentitySlug(lang.code, second)) {
+    const identity = identityRouteMap().get(`/${segments.join('/')}/`);
+    if (identity) return identity;
+  }
 
   if (segments.length >= 4 && segments.length <= 6) {
     const localPage = localIntentMap().get(`/${segments.join('/')}/`);
@@ -756,6 +787,10 @@ export function languageSwitchPath(page, targetLangCode) {
   if (page.type === PAGE_SLUGS.faq) return join(target.code, target.slugs.faq);
   if (page.type === PAGE_SLUGS.download) return join(target.code, target.slugs.download);
   if (page.type === PAGE_SLUGS.policy) return refundPolicyPathFor(target.code);
+
+  if (page.type === PAGE_SLUGS.identity) {
+    return identityHubPath(target.code, page.data.identityKey);
+  }
 
   if (page.type === PAGE_SLUGS.worldHub) {
     return worldHubPathFor(target);
@@ -899,6 +934,7 @@ blogPostPages = memoize(blogPostPages);
 localIntentPages = memoize(localIntentPages);
 countryTopicPages = memoize(countryTopicPages);
 refundPolicyPages = memoize(refundPolicyPages);
+identityPages = memoize(identityPages);
 function countryTopicMap() {
   if (!countryTopicMap.cache) {
     countryTopicMap.cache = new Map(countryTopicPages().map((page) => [page.path, page]));
@@ -910,6 +946,12 @@ function localIntentMap() {
     localIntentMap.cache = new Map(localIntentPages().map((page) => [page.path, page]));
   }
   return localIntentMap.cache;
+}
+function identityRouteMap() {
+  if (!identityRouteMap.cache) {
+    identityRouteMap.cache = new Map(identityPages().map((page) => [page.path, page]));
+  }
+  return identityRouteMap.cache;
 }
 allPages = memoize(allPages);
 

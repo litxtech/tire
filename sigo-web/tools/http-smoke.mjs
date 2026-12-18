@@ -401,7 +401,27 @@ const contentPages = [
   ['/ja/sigo-wiki/', 'WebPage', 'FAQPage'],
   ['/ms/cara-menggunakan-sigo/', 'WebPage', 'FAQPage', 'HowTo'],
   ['/fa/markaz-amaniat/', 'WebPage', 'FAQPage'],
+  ['/tr/erkeklerle-sohbet/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/tr/erkeklerle-sohbet/turkiye/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/tr/erkeklerle-sohbet/turkiye/istanbul/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/en/gay-chat/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/en/chat-with-women/united-states/new-york/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/ar/dardasha-maa-al-rijal/saudi-arabia/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/ja/gei-chatto/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
 ];
+// Identity pages additionally expose quick facts, prose sections and FAQ markup.
+for (const path of ['/tr/erkeklerle-sohbet/turkiye/istanbul/', '/en/gay-chat/']) {
+  const { text } = await get(path);
+  ok(text.includes('class="hero-note guide-facts"'), `${path} identity quick facts`);
+  ok(text.includes('class="wrap prose"'), `${path} identity prose`);
+  ok((text.match(/class="prose-block"/g) || []).length === 3, `${path} identity sections`);
+}
+{
+  const restricted = await get('/ar/dardasha-mithli-al-jins/saudi-arabia/');
+  ok(restricted.status === 404, `restricted identity geo page returns 404 (${restricted.status})`);
+  const hub = await get('/ar/dardasha-mithli-al-jins/');
+  ok(hub.status === 200, 'restricted identity global hub still returns 200');
+}
 for (const [path, ...types] of contentPages) {
   const { status, text } = await get(path);
   ok(status === 200, `${path} returns 200 (${status})`);
@@ -501,7 +521,7 @@ let sitemapImageLocs = 0;
   ok(index.status === 200, 'sitemap index 200');
   ok(index.text.includes('<sitemapindex'), 'sitemap index root');
   ok((index.headers.get('content-type') || '').includes('xml'), 'sitemap content type');
-  for (const name of ['languages.xml', 'pages.xml', 'countries.xml', 'cities.xml', 'districts.xml', 'neighborhoods.xml', 'local-intents.xml', 'country-topics.xml', 'landing-pages.xml', 'world-time.xml', 'blog.xml', 'apply.xml']) {
+  for (const name of ['languages.xml', 'pages.xml', 'countries.xml', 'cities.xml', 'districts.xml', 'neighborhoods.xml', 'local-intents.xml', 'country-topics.xml', 'landing-pages.xml', 'world-time.xml', 'blog.xml', 'apply.xml', 'identities.xml']) {
     const child = await get(`/sitemaps/${name}`);
     ok(child.status === 200, `${name} 200`);
     ok(child.text.includes('<urlset'), `${name} urlset`);
@@ -512,7 +532,7 @@ let sitemapImageLocs = 0;
     ok(!/&(?!amp;|lt;|gt;|quot;|apos;)/.test(child.text), `${name} XML escaping`);
     for (const match of child.text.matchAll(/<loc>([^<]+)<\/loc>/g)) sitemapLocs.push(match[1]);
   }
-  ok(sitemapLocs.length === 18039, `sitemap lists 18039 URLs (${sitemapLocs.length})`);
+  ok(sitemapLocs.length === 24822, `sitemap lists 24822 URLs (${sitemapLocs.length})`);
   ok(sitemapImageLocs === 6159, `sitemap lists 6159 selective image entries (${sitemapImageLocs})`);
   ok(new Set(sitemapLocs).size === sitemapLocs.length, 'sitemap URLs are unique');
   ok(
@@ -670,7 +690,11 @@ for (const path of [
   ok(llmsWorld.text.includes('https://sigochat.com/en/sigo-coins/'), 'llms.txt lists coins page');
   ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/districts.xml'), 'llms.txt lists districts sitemap');
   ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/neighborhoods.xml'), 'llms.txt lists neighborhoods sitemap');
-  ok(llmsWorld.text.includes('18,039'), 'llms.txt reports 18,039 pages');
+  ok(llmsWorld.text.includes('24,822'), 'llms.txt reports 24,822 pages');
+  ok(llmsWorld.text.includes('6,783'), 'llms.txt reports 6,783 identity pages');
+  ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/identities.xml'), 'llms.txt lists identities sitemap');
+  ok(llmsWorld.text.includes('https://sigochat.com/tr/erkeklerle-sohbet/'), 'llms.txt lists Turkish men identity hub');
+  ok(llmsWorld.text.includes('https://sigochat.com/en/gay-chat/'), 'llms.txt lists English gay identity hub');
   ok(llmsWorld.text.includes('2,586'), 'llms.txt reports 2,586 landing pages');
   ok(llmsWorld.text.includes('https://sigochat.com/en/cancellation-refund-policy/'), 'llms.txt lists cancellation and refund policy');
   ok(llmsWorld.text.includes('https://sigochat.com/en/how-to-use-sigo/'), 'llms.txt lists how-to-use-Sigo guide');

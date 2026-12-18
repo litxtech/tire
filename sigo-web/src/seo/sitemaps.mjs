@@ -18,6 +18,7 @@ import {
   worldClockCountryPages,
   applyPages,
   refundPolicyPages,
+  identityPages,
 } from './routes.mjs';
 
 // Cloudflare/Google limits: 50,000 URLs and 50 MB uncompressed per file.
@@ -38,6 +39,7 @@ export const SITEMAP_FILES = [
   { name: 'world-time.xml', pages: () => [...worldClockHubPages(), ...worldClockCountryPages()] },
   { name: 'blog.xml', pages: () => [...blogIndexPages(), ...blogPostPages()] },
   { name: 'apply.xml', pages: () => applyPages() },
+  { name: 'identities.xml', pages: () => identityPages() },
 ];
 
 const ALL_IMAGES_PAGE_TYPES = new Set(['home', 'features', 'download']);

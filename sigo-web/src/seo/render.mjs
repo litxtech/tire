@@ -27,6 +27,7 @@ import { applyPages, applyPageForPath, APPLY_SLUGS } from './apply.mjs';
 import { countryTopicsForCountry } from './country-topics.mjs';
 import { COIN_PACKAGES, COIN_COPY } from './coin-copy.mjs';
 import { refundPolicyPathFor } from './refund-policy-copy.mjs';
+import { IDENTITY_COPY, IDENTITY_KEYS } from './identity-copy.mjs';
 
 const SKIP = {
   en: 'Skip to content', tr: 'İçeriğe geç', es: 'Ir al contenido', ar: 'تخطَّ إلى المحتوى',
@@ -419,6 +420,13 @@ ${langItems}
   </header>`;
 }
 
+function identityBreadcrumbName(page) {
+  const data = page.data;
+  if (data.kind === 'hub') return data.phrase;
+  if (data.kind === 'country') return data.countryName;
+  return data.cityName;
+}
+
 function crumbs(page) {
   const lang = page.lang;
   const trail = [{ label: lang.labels.breadcrumbHome, href: homePath(lang) }];
@@ -446,6 +454,9 @@ function crumbs(page) {
   if (page.type === 'localIntent') {
     for (const item of page.data.trail) trail.push({ label: item.label, href: item.href });
   }
+  if (page.type === 'identity') {
+    for (const item of page.data.trail) trail.push({ label: item.label, href: item.href });
+  }
   if (page.type === 'countryTopic') {
     trail.push({
       label: page.data.countryName,
@@ -470,9 +481,11 @@ function crumbs(page) {
           ? `${page.data.topicLabel} · ${page.data.name}`
           : page.type === 'countryTopic'
             ? `${page.data.label} · ${page.data.countryName}`
-            : page.type === 'worldCountry'
-            ? page.data.name
-            : page.h1;
+            : page.type === 'identity'
+              ? identityBreadcrumbName(page)
+              : page.type === 'worldCountry'
+                ? page.data.name
+                : page.h1;
   return `<nav class="crumb" aria-label="Breadcrumb"><ol>${items}<li><span aria-current="page">${escapeHtml(trim(current, 64))}</span></li></ol></nav>`;
 }
 
@@ -1586,6 +1599,104 @@ function renderNeighborhood(page) {
 }
 
 
+function renderIdentity(page) {
+  const lang = page.lang;
+  const labels = lang.labels;
+  const data = page.data;
+  const copy = IDENTITY_COPY[lang.code];
+  const sections = data.sections
+    .map((section) => `<article class="prose-block"><h2>${escapeHtml(section.h)}</h2><p>${escapeHtml(section.p)}</p></article>`)
+    .join('');
+  const facts = data.quickFacts.map((item) => `<span>${ICONS.check}${escapeHtml(item)}</span>`).join('');
+  const seen = new Set();
+  const trailLinks = data.trail
+    .map((item) => {
+      if (seen.has(item.href)) return '';
+      seen.add(item.href);
+      return `<a class="pill-link" href="${escapeHtml(item.href)}">${escapeHtml(item.label)}</a>`;
+    })
+    .join('');
+  const placeLinks = data.placeLinks
+    .filter((item) => {
+      if (seen.has(item.href)) return false;
+      seen.add(item.href);
+      return true;
+    })
+    .map((item) => `<a class="pill-link" href="${escapeHtml(item.href)}">${escapeHtml(item.label)}</a>`)
+    .join('');
+  const identityLinks = data.identityLinks
+    .map((item) => `<a class="pill-link" href="${escapeHtml(item.href)}">${escapeHtml(item.label)}</a>`)
+    .join('');
+  const placeLabel =
+    data.kind === 'hub'
+      ? ''
+      : data.kind === 'country'
+        ? data.countryName
+        : `${data.cityName}, ${data.countryName}`;
+  const eyebrow = `${copy.kicker}${placeLabel ? ` · ${placeLabel}` : ''} · ${labels.adults}`;
+  const cards = [
+    ...data.related.map((item) => ({ href: item.href, title: item.label, body: item.body })),
+    { href: `/${lang.code}/${lang.slugs.features}/`, title: labels.features, body: lang.featuresPage.intro },
+    { href: `/${lang.code}/${lang.slugs.download}/`, title: labels.downloadNow, body: lang.downloadPage.intro },
+  ].slice(0, 6);
+  const countriesSection =
+    data.kind === 'hub' && data.placeLinks.length
+      ? `    <section class="section section--tight" id="countries">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">${escapeHtml(copy.kicker)}</p>
+          <h2>${escapeHtml(copy.labels.countriesTitle)}</h2>
+        </div>
+        ${linkCards(data.placeLinks.map((item) => ({ href: item.href, title: item.label, body: item.body || item.label })))}
+      </div>
+    </section>
+`
+      : '';
+  const citiesSection =
+    data.kind === 'country' && data.cityCards.length
+      ? `    <section class="section section--tight" id="cities">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">${escapeHtml(copy.kicker)}</p>
+          <h2>${escapeHtml(copy.labels.citiesTitle.replace('{country}', data.countryName))}</h2>
+        </div>
+        ${linkCards(data.cityCards)}
+      </div>
+    </section>
+`
+      : '';
+  const identitySection = identityLinks
+    ? `    <section class="section section--tight" id="identity-categories">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">${escapeHtml(copy.kicker)}</p>
+          <h2>${escapeHtml(copy.labels.identitiesTitle)}</h2>
+        </div>
+        <p class="cluster-links">${identityLinks}</p>
+      </div>
+    </section>
+`
+    : '';
+  return `    <section class="page-hero">
+      <div class="wrap">
+        ${crumbs(page)}
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>${escapeHtml(eyebrow)}</p>
+        <h1>${escapeHtml(data.h1)}</h1>
+        <p class="page-lead">${escapeHtml(data.intro)}</p>
+        <p class="hero-note guide-facts">${facts}</p>
+        ${data.kind === 'hub' ? '' : geoNoticeBlock(lang)}
+        ${trailLinks || placeLinks ? `<p class="cluster-links">${trailLinks}${placeLinks}</p>` : ''}
+        ${storeButtons(lang, { big: true })}
+      </div>
+    </section>
+    <section class="section">
+      <div class="wrap prose">${sections}</div>
+    </section>
+${countriesSection}${citiesSection}${identitySection}    ${faqBlock(lang, data.faqs, lang.faqPage.h1)}
+    ${relatedSection(page, cards)}
+    ${cta(page)}`;
+}
+
 function renderLocalIntent(page) {
   const lang = page.lang;
   const labels = lang.labels;
@@ -2339,6 +2450,7 @@ function renderMain(page) {
     case 'worldCountry': content = renderWorldCountry(page); break;
     case 'apply': content = renderApply(page); break;
     case 'policy': content = renderPolicy(page); break;
+    case 'identity': content = renderIdentity(page); break;
     default: content = '';
   }
   return content ? `${content}\n    ${appShowcase(page)}` : content;
@@ -2521,6 +2633,11 @@ function renderFooter(page) {
     const cLang = getLanguage(c.language);
     return `<a href="/${c.language}/${c.slug}/" hreflang="${escapeHtml(c.hreflang)}" lang="${escapeHtml(c.language)}" dir="${escapeHtml(cLang.dir)}">${escapeHtml(c.name)}</a>`;
   }).join('');
+  const identityCopy = IDENTITY_COPY[lang.code];
+  const identityFooterLinks = IDENTITY_KEYS.map((key) => {
+    const idc = identityCopy.identities[key];
+    return `<a href="/${lang.code}/${idc.slug}/">${escapeHtml(idc.label)}</a>`;
+  }).join('');
   return `  <footer class="site-footer">
     <div class="wrap">
       <div class="footer-grid">
@@ -2602,6 +2719,10 @@ function renderFooter(page) {
         <h3>${escapeHtml(labels.allLanguages)}</h3>
         <div>${langLinks}</div>
       </div>
+      <div class="footer-langs footer-identities">
+        <h3>${escapeHtml(identityCopy.labels.footerTitle)}</h3>
+        <div>${identityFooterLinks}</div>
+      </div>
       <div class="footer-langs footer-countries">
         <h3>${escapeHtml(labels.countryPages)}</h3>
         <div>${countryLinks}</div>
@@ -2652,6 +2773,10 @@ function breadcrumbLd(page) {
   if (page.type === 'worldCountry') {
     items.push({ name: page.data.copy.ui.worldClock, path: worldHubPath(lang) });
   }
+  if (page.type === 'identity') {
+    for (const item of page.data.trail) items.push({ name: item.label, path: item.href });
+    items.push({ name: identityBreadcrumbName(page), path: page.path });
+  }
   const currentName =
     page.type === 'features' ? lang.labels.features :
     page.type === 'faq' ? lang.labels.faq :
@@ -2663,10 +2788,18 @@ function breadcrumbLd(page) {
     page.type === 'post' ? trim(page.data.title, 70) :
     page.type === 'worldHub' ? trim(page.h1, 70) :
     page.type === 'worldCountry' ? page.data.name :
+    page.type === 'identity' ? identityBreadcrumbName(page) :
     page.type === 'policy' ? trim(page.h1, 70) :
     lang.labels.blog;
   if (page.type === 'home') return null;
-  if (page.type !== 'city' && page.type !== 'district' && page.type !== 'neighborhood') items.push({ name: currentName, path: page.path });
+  if (
+    page.type !== 'city' &&
+    page.type !== 'district' &&
+    page.type !== 'neighborhood' &&
+    page.type !== 'identity'
+  ) {
+    items.push({ name: currentName, path: page.path });
+  }
   return {
     '@type': 'BreadcrumbList',
     '@id': `${page.canonical}#breadcrumb`,
@@ -2693,6 +2826,7 @@ function faqLd(page) {
     page.type === 'worldHub' ? worldFaqs(page.data.copy.hub.faqs, {}) :
     page.type === 'worldCountry' ? worldFaqs(page.data.copy.country.faqs, page.data.vars) :
     page.type === 'policy' ? page.data.copy.faqs :
+    page.type === 'identity' ? page.data.faqs :
     null;
   if (!items || !items.length) return null;
   return {
