@@ -15,6 +15,7 @@ import { CITIES, cityPath } from './cities.mjs';
 import { DISTRICTS } from './districts.mjs';
 import { NEIGHBORHOODS } from './neighborhoods.mjs';
 import { LANDINGS } from './landings.mjs';
+import { identityGuideMeta } from './landings-identity-guides.mjs';
 import { BLOG_POSTS, BLOG_INDEXES } from './blog.mjs';
 import { LANGUAGES } from './languages/index.mjs';
 
@@ -465,7 +466,10 @@ function ensureBuilt() {
         .map((key) => hubIndex.get(`${page.language}|${key}`))
         .filter(Boolean)
         .map((item) => ({ href: item.path, label: item.phrase }));
-      page.related = [];
+      const hubGuide = identityGuideMeta(page.language, page.identityKey);
+      page.related = hubGuide
+        ? [{ href: hubGuide.href, label: hubGuide.label, body: trimText(hubGuide.description, 120) }]
+        : [];
     } else if (page.kind === 'country') {
       const country = countryByKey.get(page.countryKey);
       page.identityLinks = otherIdentities
@@ -498,6 +502,14 @@ function ensureBuilt() {
           href: hub.path,
           label: hub.phrase,
           body: trimText(hub.meta.description, 120),
+        });
+      }
+      const countryGuide = identityGuideMeta(page.language, page.identityKey);
+      if (countryGuide) {
+        related.push({
+          href: countryGuide.href,
+          label: countryGuide.label,
+          body: trimText(countryGuide.description, 120),
         });
       }
       page.related = related;
@@ -537,6 +549,14 @@ function ensureBuilt() {
           href: hub.path,
           label: hub.phrase,
           body: trimText(hub.meta.description, 120),
+        });
+      }
+      const cityGuide = identityGuideMeta(page.language, page.identityKey);
+      if (cityGuide) {
+        related.push({
+          href: cityGuide.href,
+          label: cityGuide.label,
+          body: trimText(cityGuide.description, 120),
         });
       }
       page.related = related;

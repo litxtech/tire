@@ -43,6 +43,7 @@ import { MISSING_ALTERNATIVE_LANDINGS, MISSING_ALTERNATIVE_TOPICS } from './land
 import { VIP_LANDINGS, VIP_TOPICS } from './landings-vip.mjs';
 import { DATING_ALT_LANDINGS, DATING_ALT_TOPICS, RELATIONSHIP_LANDINGS, RELATIONSHIP_TOPICS } from './landings-dating.mjs';
 import { MESSAGING_ALT_LANDINGS, MESSAGING_ALT_TOPICS, SOCIAL_ALT_LANDINGS, SOCIAL_ALT_TOPICS, PRIVACY_LANDINGS, PRIVACY_TOPICS } from './landings-messaging.mjs';
+import { IDENTITY_GUIDE_LANDINGS, IDENTITY_GUIDE_TOPICS } from './landings-identity-guides.mjs';
 
 // Earn pages stay out of routes and the sitemap until payouts are actually
 // configured (finance_settings.payout_provider and earnings_hold_hours set).
@@ -105,6 +106,7 @@ export const LANDING_TOPICS = [
   ...MESSAGING_ALT_TOPICS,
   ...SOCIAL_ALT_TOPICS,
   ...PRIVACY_TOPICS,
+  ...IDENTITY_GUIDE_TOPICS,
   'newFriends',
   ...GROWTH_CALL_TOPICS,
   ...COIN_LANDING_TOPICS,
@@ -1755,6 +1757,7 @@ export const LANDINGS = [
   ...MESSAGING_ALT_LANDINGS,
   ...SOCIAL_ALT_LANDINGS,
   ...PRIVACY_LANDINGS,
+  ...IDENTITY_GUIDE_LANDINGS,
 ];
 
 for (const page of LANDINGS) {

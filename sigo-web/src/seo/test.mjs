@@ -109,7 +109,7 @@ const th = getLanguage('th');
 ok(!/protect\s/.test(JSON.stringify(th)), 'Thai copy must not contain English "protect"');
 
 // ---------------------------------------------------------------- landings
-eq(LANDINGS.length, 2586, 'two thousand five hundred eighty-six landing pages');
+eq(LANDINGS.length, 2620, 'two thousand six hundred twenty landing pages');
 const EXPECTED_LANDING_COUNTS = {
   onlineChat: 17,
   meet: 17,
@@ -221,6 +221,9 @@ const EXPECTED_LANDING_COUNTS = {
   howToBuyCoins: 17,
   safetyCenter: 17,
   sigoWiki: 17,
+  // Gay / lesbian friends-worldwide editorial guides: one page per language.
+  gayFriendsWorld: 17,
+  lesbianFriendsWorld: 17,
 };
 for (const topic of [...LANGUAGE_PRACTICE_TOPICS, ...HOBBY_TOPICS, ...MISSING_ALTERNATIVE_TOPICS]) {
   EXPECTED_LANDING_COUNTS[topic] = 1;
@@ -391,7 +394,7 @@ for (const lang of LANGUAGES) {
 
 // ---------------------------------------------------------------- routes
 const pages = allPages();
-eq(pages.length, 24822, 'expected 24822 indexable pages');
+ok(pages.length === 24856, `expected 24856 indexable pages (got ${pages.length})`);
 eq(pages.filter((p) => p.type === 'identity').length, 6783, 'identity page count');
 eq(pages.filter((p) => p.type === 'identity' && p.data.kind === 'hub').length, 153, 'identity hub count');
 eq(pages.filter((p) => p.type === 'identity' && p.data.kind === 'country').length, 861, 'identity country count');
@@ -482,6 +485,13 @@ ok(resolvePath('/en/safety-center/')?.type === 'landing', 'English safety center
 ok(resolvePath('/tr/guvenlik-merkezi/')?.type === 'landing', 'Turkish safety center guide resolves');
 ok(resolvePath('/ja/sigo-wiki/')?.type === 'landing', 'Japanese Sigo wiki guide resolves');
 ok(resolvePath('/fa/rahnamaye-estefade-az-sigo/')?.type === 'landing', 'Persian how-to-use-Sigo guide resolves');
+ok(resolvePath('/en/gay-friends-worldwide-chat/')?.type === 'landing', 'English gay friends worldwide guide resolves');
+ok(resolvePath('/en/lesbian-friends-worldwide-chat/')?.type === 'landing', 'English lesbian friends worldwide guide resolves');
+ok(resolvePath('/tr/gay-arkadas-bul/')?.type === 'landing', 'Turkish gay friends guide resolves');
+ok(resolvePath('/tr/lezbiyen-arkadas-bul/')?.type === 'landing', 'Turkish lesbian friends guide resolves');
+ok(resolvePath('/ja/gei-tomodachi-chatto/')?.type === 'landing', 'Japanese gay friends guide resolves');
+ok(resolvePath('/ar/asdiqa-mithli-al-jins/')?.type === 'landing', 'Arabic gay friends guide resolves');
+ok(resolvePath('/fa/dustan-hamjensgara/')?.type === 'landing', 'Persian gay friends guide resolves');
 ok(!resolvePath('/tr/turkiye/sigo-unknown-topic/'), 'unknown country topic returns null');
 ok(!resolvePath('/tr/turkiye/trabzon/ortahisar/nowhere/'), 'unknown neighborhood route returns null');
 ok(!resolvePath('/en/philippines/manila/nowhere/'), 'unknown district route returns null');
@@ -541,7 +551,7 @@ function linkIsValid(href) {
 // Only a handful of pages are inspected again after the render pass; keeping
 // every rendered HTML string in memory would exhaust the heap at ~25k pages.
 const KEEP_HTML_TYPES = new Set(['home', 'landing', 'policy']);
-const KEEP_HTML_PATHS = new Set(['/en/world-clock/nigeria/', '/tr/turkiye/istanbul/']);
+const KEEP_HTML_PATHS = new Set(['/en/world-clock/nigeria/', '/tr/turkiye/istanbul/', '/en/gay-chat/', '/tr/lezbiyen-sohbet/']);
 const rendered = new Map();
 for (const page of pages) {
   const { html, jsonLd } = renderPage(page);
@@ -684,6 +694,20 @@ ok(rendered.get('/en/sigo-refund-policy/').includes("store's refund policy"), 'R
 ok(rendered.get('/en/sigo-age-verification/').includes('18 and over'), 'Age verification page renders');
 ok(rendered.get('/en/').includes('href="/en/practice-english-speaking/"'), 'homepage links new language practice page');
 ok(rendered.get('/en/online-chat/').includes('href="/en/practice-english-speaking/"'), 'online chat page links new language practice page');
+
+// Gay and lesbian friends-worldwide editorial guides render with quick facts,
+// four prose blocks, FAQs and contextual links to identity hubs, the sibling
+// guide and safety pages; the identity hubs link back to their guide.
+const enGayGuide = rendered.get('/en/gay-friends-worldwide-chat/');
+ok(enGayGuide.includes('class="hero-note guide-facts"'), 'gay worldwide guide has quick facts');
+ok((enGayGuide.match(/class="prose-block"/g) || []).length === 4, 'gay worldwide guide has four prose blocks');
+ok(enGayGuide.includes('href="/en/gay-chat/"'), 'gay worldwide guide links gay hub');
+ok(enGayGuide.includes('href="/en/lesbian-friends-worldwide-chat/"'), 'gay worldwide guide links lesbian sibling guide');
+ok(enGayGuide.includes('href="/legal/privacy"'), 'gay worldwide guide links privacy policy');
+ok((enGayGuide.match(/<details/g) || []).length >= 5, 'gay worldwide guide renders FAQs');
+ok(rendered.get('/en/lesbian-friends-worldwide-chat/').includes('href="/en/lesbian-chat/"'), 'lesbian worldwide guide links lesbian hub');
+ok(rendered.get('/en/gay-chat/').includes('href="/en/gay-friends-worldwide-chat/"'), 'gay hub links worldwide guide');
+ok(rendered.get('/tr/lezbiyen-sohbet/').includes('href="/tr/lezbiyen-arkadas-bul/"'), 'Turkish lesbian hub links worldwide guide');
 
 // Cancellation & refund policy pages render in all 17 languages with quick
 // facts, a summary checklist, sixteen prose sections, four numbered steps,

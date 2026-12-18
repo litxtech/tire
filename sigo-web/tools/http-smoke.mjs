@@ -408,7 +408,28 @@ const contentPages = [
   ['/en/chat-with-women/united-states/new-york/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
   ['/ar/dardasha-maa-al-rijal/saudi-arabia/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
   ['/ja/gei-chatto/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/en/gay-friends-worldwide-chat/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/en/lesbian-friends-worldwide-chat/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/tr/gay-arkadas-bul/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/tr/lezbiyen-arkadas-bul/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/ja/gei-tomodachi-chatto/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/ar/asdiqa-mithli-al-jins/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
 ];
+// Gay and lesbian worldwide friend guides expose quick facts, four prose
+// blocks, FAQs and contextual links to the identity hub and sibling guide.
+for (const path of ['/en/gay-friends-worldwide-chat/', '/tr/lezbiyen-arkadas-bul/']) {
+  const { text } = await get(path);
+  ok(text.includes('class="hero-note guide-facts"'), `${path} guide quick facts`);
+  ok((text.match(/class="prose-block"/g) || []).length === 4, `${path} guide sections`);
+  ok((text.match(/<details/g) || []).length >= 5, `${path} guide FAQs`);
+}
+{
+  const enGay = await get('/en/gay-friends-worldwide-chat/');
+  ok(enGay.text.includes('href="/en/gay-chat/"'), 'English gay guide links gay hub');
+  ok(enGay.text.includes('href="/en/lesbian-friends-worldwide-chat/"'), 'English gay guide links sibling guide');
+  const trHub = await get('/tr/lezbiyen-sohbet/');
+  ok(trHub.text.includes('href="/tr/lezbiyen-arkadas-bul/"'), 'Turkish lesbian hub links worldwide guide');
+}
 // Identity pages additionally expose quick facts, prose sections and FAQ markup.
 for (const path of ['/tr/erkeklerle-sohbet/turkiye/istanbul/', '/en/gay-chat/']) {
   const { text } = await get(path);
@@ -532,8 +553,8 @@ let sitemapImageLocs = 0;
     ok(!/&(?!amp;|lt;|gt;|quot;|apos;)/.test(child.text), `${name} XML escaping`);
     for (const match of child.text.matchAll(/<loc>([^<]+)<\/loc>/g)) sitemapLocs.push(match[1]);
   }
-  ok(sitemapLocs.length === 24822, `sitemap lists 24822 URLs (${sitemapLocs.length})`);
-  ok(sitemapImageLocs === 6159, `sitemap lists 6159 selective image entries (${sitemapImageLocs})`);
+  ok(sitemapLocs.length === 24856, `sitemap lists 24856 URLs (${sitemapLocs.length})`);
+  ok(sitemapImageLocs === 6227, `sitemap lists 6227 selective image entries (${sitemapImageLocs})`);
   ok(new Set(sitemapLocs).size === sitemapLocs.length, 'sitemap URLs are unique');
   ok(
     !sitemapLocs.some((loc) => {
@@ -690,12 +711,14 @@ for (const path of [
   ok(llmsWorld.text.includes('https://sigochat.com/en/sigo-coins/'), 'llms.txt lists coins page');
   ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/districts.xml'), 'llms.txt lists districts sitemap');
   ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/neighborhoods.xml'), 'llms.txt lists neighborhoods sitemap');
-  ok(llmsWorld.text.includes('24,822'), 'llms.txt reports 24,822 pages');
+  ok(llmsWorld.text.includes('24,856'), 'llms.txt reports 24,856 pages');
   ok(llmsWorld.text.includes('6,783'), 'llms.txt reports 6,783 identity pages');
   ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/identities.xml'), 'llms.txt lists identities sitemap');
   ok(llmsWorld.text.includes('https://sigochat.com/tr/erkeklerle-sohbet/'), 'llms.txt lists Turkish men identity hub');
   ok(llmsWorld.text.includes('https://sigochat.com/en/gay-chat/'), 'llms.txt lists English gay identity hub');
-  ok(llmsWorld.text.includes('2,586'), 'llms.txt reports 2,586 landing pages');
+  ok(llmsWorld.text.includes('https://sigochat.com/en/gay-friends-worldwide-chat/'), 'llms.txt lists gay friends worldwide guide');
+  ok(llmsWorld.text.includes('https://sigochat.com/tr/lezbiyen-arkadas-bul/'), 'llms.txt lists Turkish lesbian friends guide');
+  ok(llmsWorld.text.includes('2,620'), 'llms.txt reports 2,620 landing pages');
   ok(llmsWorld.text.includes('https://sigochat.com/en/cancellation-refund-policy/'), 'llms.txt lists cancellation and refund policy');
   ok(llmsWorld.text.includes('https://sigochat.com/en/how-to-use-sigo/'), 'llms.txt lists how-to-use-Sigo guide');
   ok(llmsWorld.text.includes('https://sigochat.com/en/safety-center/'), 'llms.txt lists safety center');
