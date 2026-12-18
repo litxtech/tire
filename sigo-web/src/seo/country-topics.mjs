@@ -7,7 +7,6 @@ import { COUNTRY_TOPIC_B } from './country-topics-copy-b.mjs';
 import { COUNTRIES } from './countries.mjs';
 import { CITIES } from './cities.mjs';
 import { LANGUAGES } from './languages/index.mjs';
-import { getLocalIntentPages } from './local-intents.mjs';
 
 const COPY = { ...COUNTRY_TOPIC_A, ...COUNTRY_TOPIC_B };
 
@@ -56,7 +55,6 @@ function baseTitleRegistry() {
   }
   for (const item of COUNTRIES) add(item.meta?.title);
   for (const item of CITIES) add(item.meta?.title);
-  for (const item of getLocalIntentPages()) add(item.meta?.title);
   return registry;
 }
 

@@ -51,7 +51,7 @@ export const IDENTITY_COPY = {
     h1City: `{phrase} · {city} · 18+ private chat`,
     introHub: `{phrase} on Sigo means private one-to-one conversation with adults, with no public feed and no follower count. Create a free profile, choose what to show and start a chat when someone replies. Sigo is strictly 18+.`,
     introCountry: `{phrase} in {country}: adults across {country} use Sigo for private messages, optional approximate-distance discovery and consent-only calls. Featured city pages include {cities}, and written messages can be translated in chat.`,
-    introCity: `{phrase} in {city}, {country}: around {areas}, Sigo lets adults start a private conversation without a public feed or follower count. {note} You decide what your profile shows and who you reply to.`,
+    introCity: `{phrase} in {city}, {country}: around {areas}, Sigo lets adults start a private conversation without a public feed or follower count. You decide what your profile shows and who you reply to.`,
     sections: [
       {
         h: `Private by default`,
@@ -125,7 +125,7 @@ export const IDENTITY_COPY = {
     h1City: `{phrase} · {city} · 18+ özel sohbet`,
     introHub: `Sigo'da {phrase}: herkese açık akış ve takipçi sayısı olmadan, yetişkinlerle birebir özel konuşma. Ücretsiz bir profil oluştur, neyi göstereceğini seç ve biri yanıt verdiğinde sohbete başla. Sigo yalnızca 18 yaş ve üzeri içindir.`,
     introCountry: `{country} için {phrase}: {country} genelinde yetişkinler Sigo'yu özel mesajlar, isteğe bağlı yaklaşık mesafe keşfi ve karşılıklı onayla arama için kullanıyor. Öne çıkan şehir sayfaları: {cities}. Yazılı mesajlar sohbet içinde çevrilebilir.`,
-    introCity: `{city}, {country} için {phrase}: {areas} çevresinde Sigo, herkese açık akış ve takipçi sayısı olmadan özel sohbet başlatmanızı sağlar. {note} Profilinizde neyin görüneceğine ve kime yanıt vereceğinize siz karar verirsiniz.`,
+    introCity: `{city}, {country} için {phrase}: {areas} çevresinde Sigo, herkese açık akış ve takipçi sayısı olmadan özel sohbet başlatmanızı sağlar. Profilinizde neyin görüneceğine ve kime yanıt vereceğinize siz karar verirsiniz.`,
     sections: [
       {
         h: `Varsayılan olarak gizli`,
@@ -199,7 +199,7 @@ export const IDENTITY_COPY = {
     h1City: `{phrase} · {city} · chat privado 18+`,
     introHub: `{phrase} en Sigo significa conversación privada uno a uno con adultos, sin feed público ni número de seguidores. Crea un perfil gratis, elige qué mostrar y empieza a chatear cuando alguien responda. Sigo es solo para mayores de 18 años.`,
     introCountry: `{phrase} en {country}: adultos de todo {country} usan Sigo para mensajes privados, descubrimiento opcional por distancia aproximada y llamadas solo con consentimiento. Ciudades destacadas: {cities}. Los mensajes escritos se pueden traducir en el chat.`,
-    introCity: `{phrase} en {city}, {country}: por {areas}, Sigo permite a los adultos iniciar una conversación privada sin feed público ni seguidores. {note} Tú decides qué muestra tu perfil y a quién respondes.`,
+    introCity: `{phrase} en {city}, {country}: por {areas}, Sigo permite a los adultos iniciar una conversación privada sin feed público ni seguidores. Tú decides qué muestra tu perfil y a quién respondes.`,
     sections: [
       {
         h: `Privado por defecto`,
@@ -273,7 +273,7 @@ export const IDENTITY_COPY = {
     h1City: `{phrase} · {city} · دردشة خاصة 18+`,
     introHub: `{phrase} على Sigo تعني محادثة خاصة فردية بين بالغين، بلا موجز عام وبلا عدد متابعين. أنشئ ملفًا مجانيًا، واختر ما تريد إظهاره، وابدأ الدردشة عندما يرد أحد. Sigo للبالغين من عمر 18 عامًا فما فوق فقط.`,
     introCountry: `{phrase} في {country}: يستخدم البالغون في {country} تطبيق Sigo للرسائل الخاصة، واكتشاف اختياري بمسافة تقريبية، ومكالمات بموافقة الطرفين. من المدن البارزة: {cities}. يمكن ترجمة الرسائل المكتوبة داخل المحادثة.`,
-    introCity: `{phrase} في {city}، {country}: حول {areas} يتيح Sigo للبالغين بدء محادثة خاصة بلا موجز عام وبلا عدد متابعين. {note} أنت تقرر ما يظهر في ملفك ولمن ترد.`,
+    introCity: `{phrase} في {city}، {country}: حول {areas} يتيح Sigo للبالغين بدء محادثة خاصة بلا موجز عام وبلا عدد متابعين. أنت تقرر ما يظهر في ملفك ولمن ترد.`,
     sections: [
       {
         h: `خصوصية افتراضية`,
@@ -347,7 +347,7 @@ export const IDENTITY_COPY = {
     h1City: `{phrase} · {city} · pribadong 18+ chat`,
     introHub: `Ang {phrase} sa Sigo ay pribadong usapan ng dalawang adult, walang public feed at walang follower count. Gumawa ng libreng profile, piliin kung ano ang ipapakita at magsimula ng chat kapag may sumagot. Para sa 18 pataas lamang ang Sigo.`,
     introCountry: `Ang {phrase} sa {country}: gumagamit ang mga adult sa {country} ng Sigo para sa pribadong mensahe, opsyonal na paghahanap ayon sa approximate na distansya at tawag na may pahintulot. Ilang lungsod: {cities}. Maaaring isalin ang mga nakasulat na mensahe sa chat.`,
-    introCity: `Ang {phrase} sa {city}, {country}: sa paligid ng {areas}, nagbibigay ang Sigo ng pribadong usapan nang walang public feed o follower count. {note} Ikaw ang pipili kung ano ang makikita sa profile mo at kung sino ang sasagutin.`,
+    introCity: `Ang {phrase} sa {city}, {country}: sa paligid ng {areas}, nagbibigay ang Sigo ng pribadong usapan nang walang public feed o follower count. Ikaw ang pipili kung ano ang makikita sa profile mo at kung sino ang sasagutin.`,
     sections: [
       {
         h: `Pribado bilang default`,
@@ -421,7 +421,7 @@ export const IDENTITY_COPY = {
     h1City: `{phrase} · {city} · chat privado 18+`,
     introHub: `{phrase} no Sigo é conversa privada um a um entre adultos, sem feed público e sem contagem de seguidores. Crie um perfil grátis, escolha o que mostrar e comece a conversar quando alguém responder. O Sigo é só para maiores de 18 anos.`,
     introCountry: `{phrase} em {country}: adultos de todo {country} usam o Sigo para mensagens privadas, descoberta opcional por distância aproximada e chamadas só com consentimento. Cidades em destaque: {cities}. Mensagens escritas podem ser traduzidas no chat.`,
-    introCity: `{phrase} em {city}, {country}: perto de {areas}, o Sigo permite que adultos iniciem uma conversa privada sem feed público ou seguidores. {note} Você decide o que o seu perfil mostra e a quem responde.`,
+    introCity: `{phrase} em {city}, {country}: perto de {areas}, o Sigo permite que adultos iniciem uma conversa privada sem feed público ou seguidores. Você decide o que o seu perfil mostra e a quem responde.`,
     sections: [
       {
         h: `Privado por padrão`,
@@ -495,7 +495,7 @@ export const IDENTITY_COPY = {
     h1City: `{phrase} · {city} · chat privé 18+`,
     introHub: `{phrase} sur Sigo, c'est une conversation privée en tête-à-tête entre adultes, sans fil public ni compteur d'abonnés. Créez un profil gratuit, choisissez ce que vous montrez et commencez à discuter quand quelqu'un répond. Sigo est strictement réservé aux 18 ans et plus.`,
     introCountry: `{phrase} en {country} : les adultes de {country} utilisent Sigo pour des messages privés, une découverte facultative par distance approximative et des appels uniquement avec consentement. Villes mises en avant : {cities}. Les messages écrits peuvent être traduits dans le chat.`,
-    introCity: `{phrase} à {city}, {country} : autour de {areas}, Sigo permet aux adultes de lancer une conversation privée sans fil public ni abonnés. {note} Vous décidez de ce que montre votre profil et à qui vous répondez.`,
+    introCity: `{phrase} à {city}, {country} : autour de {areas}, Sigo permet aux adultes de lancer une conversation privée sans fil public ni abonnés. Vous décidez de ce que montre votre profil et à qui vous répondez.`,
     sections: [
       {
         h: `Privé par défaut`,
@@ -569,7 +569,7 @@ export const IDENTITY_COPY = {
     h1City: `{phrase} · {city} · privater 18+ Chat`,
     introHub: `{phrase} auf Sigo bedeutet private Einzelgespräche unter Erwachsenen, ohne öffentlichen Feed und ohne Follower-Zahl. Erstelle ein kostenloses Profil, wähle, was du zeigst, und starte einen Chat, wenn jemand antwortet. Sigo ist nur für Erwachsene ab 18.`,
     introCountry: `{phrase} in {country}: Erwachsene in {country} nutzen Sigo für private Nachrichten, optionale Umgebungssuche nach ungefährer Entfernung und Anrufe nur mit Zustimmung. Ausgewählte Städte: {cities}. Geschriebene Nachrichten können im Chat übersetzt werden.`,
-    introCity: `{phrase} in {city}, {country}: rund um {areas} können Erwachsene auf Sigo private Gespräche ohne öffentlichen Feed und ohne Follower starten. {note} Du entscheidest, was dein Profil zeigt und wem du antwortest.`,
+    introCity: `{phrase} in {city}, {country}: rund um {areas} können Erwachsene auf Sigo private Gespräche ohne öffentlichen Feed und ohne Follower starten. Du entscheidest, was dein Profil zeigt und wem du antwortest.`,
     sections: [
       {
         h: `Standardmäßig privat`,
@@ -643,7 +643,7 @@ export const IDENTITY_COPY = {
     h1City: `{phrase} · {city} · приватный чат 18+`,
     introHub: `{phrase} в Sigo — это личная переписка взрослых один на один, без публичной ленты и счётчика подписчиков. Создайте бесплатный профиль, выберите, что показывать, и начните чат, когда кто-то ответит. Sigo строго для взрослых 18+.`,
     introCountry: `{phrase} в {country}: взрослые из {country} используют Sigo для личных сообщений, необязательного поиска по приблизительному расстоянию и звонков только по согласию. Популярные города: {cities}. Письменные сообщения можно переводить прямо в чате.`,
-    introCity: `{phrase} в {city}, {country}: рядом с {areas} Sigo позволяет взрослым начать личный разговор без публичной ленты и подписчиков. {note} Вы сами решаете, что показывать в профиле и кому отвечать.`,
+    introCity: `{phrase} в {city}, {country}: рядом с {areas} Sigo позволяет взрослым начать личный разговор без публичной ленты и подписчиков. Вы сами решаете, что показывать в профиле и кому отвечать.`,
     sections: [
       {
         h: `Приватность по умолчанию`,
@@ -717,7 +717,7 @@ export const IDENTITY_COPY = {
     h1City: `{phrase} · {city} · निजी 18+ चैट`,
     introHub: `Sigo पर {phrase} का मतलब है वयस्कों के बीच एक-से-एक निजी बातचीत, बिना सार्वजनिक फ़ीड और फ़ॉलोअर गिनती के। मुफ़्त प्रोफ़ाइल बनाएँ, दिखाने वाली जानकारी चुनें और किसी के जवाब देने पर चैट शुरू करें। Sigo केवल 18 वर्ष और उससे अधिक आयु के वयस्कों के लिए है।`,
     introCountry: `{country} में {phrase}: {country} के वयस्क Sigo को निजी संदेश, वैकल्पिक अनुमानित दूरी खोज और सहमति से कॉल के लिए उपयोग करते हैं। कुछ प्रमुख शहर: {cities}। लिखे संदेशों का चैट में अनुवाद किया जा सकता है।`,
-    introCity: `{city}, {country} में {phrase}: {areas} के आसपास Sigo वयस्कों को बिना सार्वजनिक फ़ीड और फ़ॉलोअर के निजी बातचीत शुरू करने देता है। {note} आप तय करते हैं कि प्रोफ़ाइल में क्या दिखे और आप किसे जवाब दें।`,
+    introCity: `{city}, {country} में {phrase}: {areas} के आसपास Sigo वयस्कों को बिना सार्वजनिक फ़ीड और फ़ॉलोअर के निजी बातचीत शुरू करने देता है। आप तय करते हैं कि प्रोफ़ाइल में क्या दिखे और आप किसे जवाब दें।`,
     sections: [
       {
         h: `डिफ़ॉल्ट रूप से निजी`,
@@ -791,7 +791,7 @@ export const IDENTITY_COPY = {
     h1City: `{phrase} · {city} · chat pribadi 18+`,
     introHub: `{phrase} di Sigo berarti percakapan pribadi satu-lawan-satu antar dewasa, tanpa feed publik dan tanpa jumlah pengikut. Buat profil gratis, pilih apa yang ditampilkan, dan mulai chat saat ada yang membalas. Sigo hanya untuk dewasa 18 tahun ke atas.`,
     introCountry: `{phrase} di {country}: orang dewasa di {country} memakai Sigo untuk pesan pribadi, pencarian opsional berdasarkan jarak perkiraan, dan panggilan hanya dengan persetujuan. Kota unggulan: {cities}. Pesan tertulis dapat diterjemahkan di chat.`,
-    introCity: `{phrase} di {city}, {country}: di sekitar {areas}, Sigo memungkinkan orang dewasa memulai percakapan pribadi tanpa feed publik atau pengikut. {note} Anda yang menentukan isi profil dan siapa yang Anda balas.`,
+    introCity: `{phrase} di {city}, {country}: di sekitar {areas}, Sigo memungkinkan orang dewasa memulai percakapan pribadi tanpa feed publik atau pengikut. Anda yang menentukan isi profil dan siapa yang Anda balas.`,
     sections: [
       {
         h: `Pribadi secara default`,
@@ -865,7 +865,7 @@ export const IDENTITY_COPY = {
     h1City: `{phrase} · {city} · แชทส่วนตัว 18+`,
     introHub: `{phrase} บน Sigo คือการสนทนาส่วนตัวแบบหนึ่งต่อหนึ่งระหว่างผู้ใหญ่ ไม่มีฟีดสาธารณะและไม่มีจำนวนผู้ติดตาม สร้างโปรไฟล์ฟรี เลือกว่าจะแสดงอะไร และเริ่มแชทเมื่อมีคนตอบ Sigo สำหรับผู้ใหญ่ 18 ปีขึ้นไปเท่านั้น`,
     introCountry: `{phrase} ใน {country}: ผู้ใหญ่ใน {country} ใช้ Sigo สำหรับข้อความส่วนตัว ค้นพบตามระยะทางโดยประมาณแบบเลือกได้ และโทรเมื่อทั้งสองฝ่ายยินยอม เมืองเด่น: {cities} ข้อความที่พิมพ์สามารถแปลในแชทได้`,
-    introCity: `{phrase} ใน {city}, {country}: แถว {areas} Sigo ช่วยให้ผู้ใหญ่เริ่มการสนทนาส่วนตัวโดยไม่มีฟีดสาธารณะหรือผู้ติดตาม {note} คุณเลือกเองว่าโปรไฟล์จะแสดงอะไรและจะตอบใคร`,
+    introCity: `{phrase} ใน {city}, {country}: แถว {areas} Sigo ช่วยให้ผู้ใหญ่เริ่มการสนทนาส่วนตัวโดยไม่มีฟีดสาธารณะหรือผู้ติดตาม คุณเลือกเองว่าโปรไฟล์จะแสดงอะไรและจะตอบใคร`,
     sections: [
       {
         h: `เป็นส่วนตัวโดยค่าเริ่มต้น`,
@@ -939,7 +939,7 @@ export const IDENTITY_COPY = {
     h1City: `{phrase} · {city} · 18+プライベートチャット`,
     introHub: `Sigoの{phrase}は、公開フィードもフォロワー数もない、大人同士の1対1のプライベートな会話です。無料でプロフィールを作り、見せる情報を選び、返信が来たらチャットを始めましょう。Sigoは18歳以上の方のみ利用できます。`,
     introCountry: `{country}の{phrase}：{country}の大人がSigoで、プライベートなメッセージ、任意の概算距離検索、双方同意の通話を利用しています。代表的な都市：{cities}。書いたメッセージはチャット内で翻訳できます。`,
-    introCity: `{city}（{country}）の{phrase}：{areas}周辺でも、Sigoなら公開フィードやフォロワーなしでプライベートな会話を始められます。{note} プロフィールに何を見せるか、誰に返信するかはあなたが決められます。`,
+    introCity: `{city}（{country}）の{phrase}：{areas}周辺でも、Sigoなら公開フィードやフォロワーなしでプライベートな会話を始められます。プロフィールに何を見せるか、誰に返信するかはあなたが決められます。`,
     sections: [
       {
         h: `デフォルトでプライベート`,
@@ -1013,7 +1013,7 @@ export const IDENTITY_COPY = {
     h1City: `{phrase} · {city} · 비공개 18+ 채팅`,
     introHub: `Sigo의 {phrase}는 공개 피드도 팔로워 수치도 없는 성인 간 1:1 비공개 대화입니다. 무료로 프로필을 만들고 보여줄 정보를 고르며, 답장이 오면 채팅을 시작하세요. Sigo는 만 18세 이상만 이용할 수 있습니다.`,
     introCountry: `{country}의 {phrase}: {country}의 성인들은 Sigo로 비공개 메시지, 선택적 대략 거리 탐색, 동의 기반 통화를 이용합니다. 주요 도시: {cities}. 작성한 메시지는 채팅 내에서 번역할 수 있습니다.`,
-    introCity: `{city}, {country}의 {phrase}: {areas} 주변에서도 Sigo는 공개 피드나 팔로워 없이 비공개 대화를 시작할 수 있게 합니다. {note} 프로필에 무엇을 보여줄지, 누구에게 답장할지는 내가 정합니다.`,
+    introCity: `{city}, {country}의 {phrase}: {areas} 주변에서도 Sigo는 공개 피드나 팔로워 없이 비공개 대화를 시작할 수 있게 합니다. 프로필에 무엇을 보여줄지, 누구에게 답장할지는 내가 정합니다.`,
     sections: [
       {
         h: `기본이 비공개`,
@@ -1087,7 +1087,7 @@ export const IDENTITY_COPY = {
     h1City: `{phrase} · {city} · 18+私密聊天`,
     introHub: `Sigo上的{phrase}是成人之间一对一的私密对话，没有公开动态，也没有粉丝数量。免费创建个人资料，选择要展示的内容，有人回复时即可开始聊天。Sigo仅限18岁及以上成人。`,
     introCountry: `在{country}使用{phrase}：{country}的成人在Sigo上发送私信、选择性地按粗略距离发现，并在双方同意后通话。热门城市页面包括{cities}。写下的消息可在聊天内翻译。`,
-    introCity: `在{city}（{country}）{phrase}：在{areas}附近，Sigo让成人无需公开动态或粉丝即可开始私密对话。{note} 个人资料展示什么、回复谁，都由你决定。`,
+    introCity: `在{city}（{country}）{phrase}：在{areas}附近，Sigo让成人无需公开动态或粉丝即可开始私密对话。个人资料展示什么、回复谁，都由你决定。`,
     sections: [
       {
         h: `默认私密`,
@@ -1161,7 +1161,7 @@ export const IDENTITY_COPY = {
     h1City: `{phrase} · {city} · chat peribadi 18+`,
     introHub: `{phrase} di Sigo ialah perbualan peribadi satu-dengan-satu antara dewasa, tanpa suapan awam dan tanpa bilangan pengikut. Cipta profil percuma, pilih apa yang dipaparkan dan mulakan chat apabila seseorang membalas. Sigo hanya untuk dewasa 18 tahun ke atas.`,
     introCountry: `{phrase} di {country}: dewasa di {country} menggunakan Sigo untuk mesej peribadi, penemuan pilihan berdasarkan jarak anggaran dan panggilan dengan persetujuan. Bandar utama: {cities}. Mesej bertulis boleh diterjemah dalam chat.`,
-    introCity: `{phrase} di {city}, {country}: sekitar {areas}, Sigo membolehkan dewasa memulakan perbualan peribadi tanpa suapan awam atau pengikut. {note} Anda menentukan apa yang dipaparkan pada profil dan siapa yang anda balas.`,
+    introCity: `{phrase} di {city}, {country}: sekitar {areas}, Sigo membolehkan dewasa memulakan perbualan peribadi tanpa suapan awam atau pengikut. Anda menentukan apa yang dipaparkan pada profil dan siapa yang anda balas.`,
     sections: [
       {
         h: `Peribadi secara lalai`,
@@ -1235,7 +1235,7 @@ export const IDENTITY_COPY = {
     h1City: `{phrase} · {city} · چت خصوصی ۱۸+`,
     introHub: `{phrase} در Sigo یعنی گفتگوی خصوصی یک‌به‌یک میان بزرگسالان، بدون فید عمومی و بدون شمارنده دنبال‌کننده. یک پروفایل رایگان بسازید، انتخاب کنید چه چیزی نمایش داده شود و وقتی کسی پاسخ داد چت را شروع کنید. Sigo فقط برای بزرگسالان ۱۸ سال به بالا است.`,
     introCountry: `{phrase} در {country}: بزرگسالان در {country} از Sigo برای پیام‌های خصوصی، کشف اختیاری با فاصله تقریبی و تماس با رضایت دو طرف استفاده می‌کنند. شهرهای شاخص: {cities}. پیام‌های نوشته‌شده در چت قابل ترجمه‌اند.`,
-    introCity: `{phrase} در {city}، {country}: در اطراف {areas}، Sigo به بزرگسالان امکان می‌دهد گفتگوی خصوصی را بدون فید عمومی یا دنبال‌کننده شروع کنند. {note} شما تصمیم می‌گیرید پروفایل چه چیزی نشان دهد و به چه کسی پاسخ دهید.`,
+    introCity: `{phrase} در {city}، {country}: در اطراف {areas}، Sigo به بزرگسالان امکان می‌دهد گفتگوی خصوصی را بدون فید عمومی یا دنبال‌کننده شروع کنند. شما تصمیم می‌گیرید پروفایل چه چیزی نشان دهد و به چه کسی پاسخ دهید.`,
     sections: [
       {
         h: `خصوصی به‌صورت پیش‌فرض`,

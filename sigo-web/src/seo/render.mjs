@@ -3,15 +3,12 @@ import { INLINE_HEAD_CSS } from './inline-css.mjs';
 import { LANGUAGES, getLanguage } from './languages/index.mjs';
 import { COUNTRIES } from './countries.mjs';
 import { citiesForCountry, cityPath, CITIES } from './cities.mjs';
-import { DISTRICTS, districtsForCity, districtPath } from './districts.mjs';
-import { neighborhoodsForDistrict, neighborhoodPath } from './neighborhoods.mjs';
-import { landingsForLanguage, countriesForLanguage, postsForLanguage, getBlogIndex, worldHubPath, worldCountryPath } from './routes.mjs';
+import { landingsForLanguage, countriesForLanguage, postsForLanguage, getBlogIndex, worldHubPath } from './routes.mjs';
 import { homePath, languageMenu, languageSwitchPath } from './routes.mjs';
 import { BLOG_INDEXES } from './blog.mjs';
 import { APP_IMAGES, imageUrlsForPage } from './media.mjs';
 import { WORLD_TIME_COUNTRIES, WORLD_TIME_BY_SLUG, WORLD_TIME_FEATURED, WORLD_TIME_HUB_EXTRAS } from './world-time-data.mjs';
 import { WORLD_TIME_NAMES } from './world-time-names.mjs';
-import { WORLD_TIME_FACTS, WORLD_TIME_FACT_COPY } from './world-time-facts.mjs';
 import { worldTimeCopy, fillWorldCopy } from './world-time-i18n.mjs';
 import { GROWTH_CALL_TOPICS } from './landings-growth-call.mjs';
 import { COIN_LANDING_TOPICS } from './landings-coins.mjs';
@@ -22,7 +19,6 @@ import { VIP_TOPICS } from './landings-vip.mjs';
 import { DATING_ALT_TOPICS, RELATIONSHIP_TOPICS } from './landings-dating.mjs';
 import { MESSAGING_ALT_TOPICS, SOCIAL_ALT_TOPICS, PRIVACY_TOPICS } from './landings-messaging.mjs';
 import { geoNotice } from './landings-search-variants.mjs';
-import { localIntentsForSource } from './local-intents.mjs';
 import { applyPages, applyPageForPath, APPLY_SLUGS } from './apply.mjs';
 import { countryTopicsForCountry } from './country-topics.mjs';
 import { COIN_PACKAGES, COIN_COPY } from './coin-copy.mjs';
@@ -1258,54 +1254,6 @@ function cityLabels(lang) {
   return CITY_LABELS[lang.code] || CITY_LABELS.en;
 }
 
-const DISTRICT_LABELS = {
-  tr: { kicker: 'Mahalleler ve bölgeler', title: '{city} içindeki bölgeler', intro: 'Şehrin farklı semtlerinde Sigo ile özel sohbete başla.' },
-  es: { kicker: 'Barrios y zonas', title: 'Barrios de {city}', intro: 'Empieza una conversación privada en tu barrio o zona.' },
-  en: { kicker: 'Districts & areas', title: 'Neighbourhoods in {city}', intro: 'Start a private chat in a specific district or neighbourhood.' },
-  fil: { kicker: 'Mga distrito at lugar', title: 'Mga lugar sa {city}', intro: 'Magsimula ng pribadong usapan sa iyong lugar.' },
-  ar: { kicker: 'الأحياء والمناطق', title: 'أحياء {city}', intro: 'ابدأ محادثة خاصة في حيّك أو منطقتك.' },
-  pt: { kicker: 'Bairros e regiões', title: 'Bairros de {city}', intro: 'Comece uma conversa privada no seu bairro ou região.' },
-  fr: { kicker: 'Quartiers et zones', title: 'Quartiers de {city}', intro: 'Commencez une conversation privée dans votre quartier.' },
-  de: { kicker: 'Stadtteile & Gebiete', title: 'Stadtteile von {city}', intro: 'Starte ein privates Gespräch in deinem Stadtteil.' },
-  ru: { kicker: 'Районы и кварталы', title: 'Районы города {city}', intro: 'Начните личную беседу в своём районе.' },
-  hi: { kicker: 'इलाके और क्षेत्र', title: '{city} के आस-पास के इलाके', intro: 'अपने इलाके में निजी बातचीत शुरू करें।' },
-  id: { kicker: 'Distrik & kawasan', title: 'Kawasan di {city}', intro: 'Mulai percakapan pribadi di kawasanmu.' },
-  th: { kicker: 'ย่านและพื้นที่', title: 'ย่านต่าง ๆ ใน {city}', intro: 'เริ่มบทสนทนาส่วนตัวในย่านของคุณ' },
-  ja: { kicker: '地区・エリア', title: '{city}のエリア', intro: '自分のエリアで非公開チャットを始めましょう。' },
-  ko: { kicker: '지역·동네', title: '{city} 지역별', intro: '내 동네에서 비공개 대화를 시작하세요.' },
-  zh: { kicker: '街区与区域', title: '{city} 各区域', intro: '在你所在的街区开始私密聊天。' },
-  ms: { kicker: 'Daerah & kawasan', title: 'Kawasan di {city}', intro: 'Mulakan perbualan peribadi di kawasan anda.' },
-  fa: { kicker: 'محله‌ها و مناطق', title: 'محله‌های {city}', intro: 'در محله خود گفتگویی خصوصی شروع کنید.' },
-};
-
-function districtLabels(lang) {
-  return DISTRICT_LABELS[lang.code] || DISTRICT_LABELS.en;
-}
-
-const NEIGHBORHOOD_LABELS = {
-  tr: { kicker: 'Mahalleler', title: '{district} mahalleleri', intro: 'Bulunduğun mahalleyi seç ve Sigo ile hemen özel sohbete başla.' },
-  en: { kicker: 'Neighbourhoods', title: 'Neighbourhoods in {district}', intro: 'Pick your neighbourhood and start a private chat right here.' },
-  es: { kicker: 'Barrios', title: 'Barrios de {district}', intro: 'Elige tu barrio y empieza una conversación privada aquí mismo.' },
-  fil: { kicker: 'Mga barangay at lugar', title: 'Mga lugar sa {district}', intro: 'Piliin ang iyong lugar at magsimula ng pribadong usapan dito.' },
-  ar: { kicker: 'الأحياء', title: 'أحياء {district}', intro: 'اختر حيّك وابدأ محادثة خاصة هنا.' },
-  pt: { kicker: 'Bairros', title: 'Bairros de {district}', intro: 'Escolha o seu bairro e comece uma conversa privada aqui.' },
-  fr: { kicker: 'Quartiers', title: 'Quartiers de {district}', intro: 'Choisissez votre quartier et commencez une conversation privée ici.' },
-  de: { kicker: 'Stadtteile', title: 'Stadtteile von {district}', intro: 'Wähle deinen Stadtteil und starte hier ein privates Gespräch.' },
-  ru: { kicker: 'Районы', title: 'Районы {district}', intro: 'Выберите свой район и начните личную беседу прямо здесь.' },
-  hi: { kicker: 'आस-पास के इलाके', title: '{district} के इलाके', intro: 'अपना इलाका चुनें और यहीं निजी बातचीत शुरू करें।' },
-  id: { kicker: 'Kelurahan & kawasan', title: 'Kawasan di {district}', intro: 'Pilih kawasanmu dan mulai percakapan pribadi di sini.' },
-  th: { kicker: 'ย่านใกล้เคียง', title: 'ย่านต่าง ๆ ใน {district}', intro: 'เลือกย่านของคุณแล้วเริ่มบทสนทนาส่วนตัวได้ที่นี่' },
-  ja: { kicker: '近隣エリア', title: '{district}のエリア', intro: '自分のエリアを選んで、ここで非公開チャットを始めましょう。' },
-  ko: { kicker: '동네', title: '{district} 동네별', intro: '내 동네를 선택하고 바로 여기서 비공개 대화를 시작하세요.' },
-  zh: { kicker: '街区', title: '{district} 各街区', intro: '选择你所在的街区，就在这里开始私密聊天。' },
-  ms: { kicker: 'Kawasan', title: 'Kawasan di {district}', intro: 'Pilih kawasan anda dan mulakan perbualan peribadi di sini.' },
-  fa: { kicker: 'محله‌ها', title: 'محله‌های {district}', intro: 'محله خود را انتخاب کنید و همین‌جا گفتگویی خصوصی شروع کنید.' },
-};
-
-function neighborhoodLabels(lang) {
-  return NEIGHBORHOOD_LABELS[lang.code] || NEIGHBORHOOD_LABELS.en;
-}
-
 function geoNoticeBlock(lang) {
   const notice = geoNotice(lang.code);
   const links = notice.links
@@ -1399,16 +1347,6 @@ function renderCity(page) {
     )
     .join('');
   const parentCountry = COUNTRIES.find((country) => country.key === city.countryKey);
-  const localLinks = localIntentsForSource('city', city.key, city.language)
-    .map((item) => `<a class="pill-link" href="${escapeHtml(item.path)}">${escapeHtml(item.topicLabel)}</a>`)
-    .join('');
-  const districts = districtsForCity(city.cityKey, city.language);
-  const districtCopy = districtLabels(lang);
-  const districtCards = districts.map((district) => ({
-    href: districtPath(district),
-    title: district.name,
-    body: trim(district.meta.description, 110),
-  }));
   const cards = [
     {
       href: countryHref,
@@ -1431,7 +1369,7 @@ function renderCity(page) {
         <h1>${escapeHtml(city.h1)}</h1>
         <p class="page-lead">${escapeHtml(city.intro)}</p>
         ${geoNoticeBlock(lang)}
-        <p class="cluster-links"><a class="pill-link" href="${countryHref}">${escapeHtml(city.countryName)}</a>${siblingLinks}${localLinks}</p>
+        <p class="cluster-links"><a class="pill-link" href="${countryHref}">${escapeHtml(city.countryName)}</a>${siblingLinks}</p>
         ${storeButtons(lang)}
       </div>
     </section>
@@ -1439,165 +1377,9 @@ function renderCity(page) {
       <div class="wrap prose">${sections}</div>
     </section>
     ${faqBlock(lang, city.faqs, lang.faqPage.h1)}
-    ${
-      districtCards.length
-        ? `<section class="section section--tight" id="districts">
-      <div class="wrap">
-        <div class="section-head">
-          <p class="kicker">${escapeHtml(districtCopy.kicker)}</p>
-          <h2>${escapeHtml(districtCopy.title.replace('{city}', city.name))}</h2>
-          <p>${escapeHtml(districtCopy.intro)}</p>
-        </div>
-        ${linkCards(districtCards)}
-      </div>
-    </section>`
-        : ''
-    }
     ${relatedSection(page, cards)}
     ${cta(page)}`;
 }
-
-function renderDistrict(page) {
-  const lang = page.lang;
-  const labels = lang.labels;
-  const district = page.data;
-  const sections = district.sections
-    .map((section) => `<article class="prose-block"><h2>${escapeHtml(section.h)}</h2><p>${escapeHtml(section.p)}</p></article>`)
-    .join('');
-  const countryHref = `/${lang.code}/${district.countrySlug}/`;
-  const cityHref = `/${lang.code}/${district.countrySlug}/${district.citySlug}/`;
-  const siblings = districtsForCity(district.cityKey).filter((item) => item.key !== district.key);
-  const siblingLinks = siblings
-    .map((item) => `<a class="pill-link" href="${districtPath(item)}">${escapeHtml(item.name)}</a>`)
-    .join('');
-  const parentCity = CITIES.find((city) => city.key === district.cityKey);
-  const localLinks = localIntentsForSource('district', district.key, district.language)
-    .map((item) => `<a class="pill-link" href="${escapeHtml(item.path)}">${escapeHtml(item.topicLabel)}</a>`)
-    .join('');
-  const neighborhoods = neighborhoodsForDistrict(district, district.language);
-  const neighborhoodCopy = neighborhoodLabels(lang);
-  const neighborhoodCards = neighborhoods.map((item) => ({
-    href: neighborhoodPath(item),
-    title: item.name,
-    body: trim(item.meta.description, 110),
-  }));
-  const cards = [
-    {
-      href: cityHref,
-      title: district.cityName,
-      body: trim(parentCity?.intro || district.cityName, 120),
-    },
-    {
-      href: countryHref,
-      title: district.countryName,
-      body: trim(COUNTRIES.find((country) => country.key === district.countryKey)?.intro || district.countryName, 120),
-    },
-    { href: `/${lang.code}/${lang.slugs.features}/`, title: labels.features, body: lang.featuresPage.intro },
-    ...priorityWomenCards(lang, 2),
-    ...siblings.slice(0, 3).map((item) => ({
-      href: districtPath(item),
-      title: item.name,
-      body: trim(item.meta.description, 110),
-    })),
-  ];
-  return `    <section class="page-hero">
-      <div class="wrap">
-        ${crumbs(page)}
-        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>${escapeHtml(district.name)} · ${escapeHtml(district.cityName)} · ${escapeHtml(labels.adults)}</p>
-        <h1>${escapeHtml(district.h1)}</h1>
-        <p class="page-lead">${escapeHtml(district.intro)}</p>
-        ${geoNoticeBlock(lang)}
-        <p class="cluster-links"><a class="pill-link" href="${cityHref}">${escapeHtml(district.cityName)}</a><a class="pill-link" href="${countryHref}">${escapeHtml(district.countryName)}</a>${siblingLinks}${localLinks}</p>
-        ${storeButtons(lang)}
-      </div>
-    </section>
-    <section class="section">
-      <div class="wrap prose">${sections}</div>
-    </section>
-    ${faqBlock(lang, district.faqs, lang.faqPage.h1)}
-    ${
-      neighborhoodCards.length
-        ? `<section class="section section--tight" id="neighborhoods">
-      <div class="wrap">
-        <div class="section-head">
-          <p class="kicker">${escapeHtml(neighborhoodCopy.kicker)}</p>
-          <h2>${escapeHtml(neighborhoodCopy.title.replace('{district}', district.name))}</h2>
-          <p>${escapeHtml(neighborhoodCopy.intro)}</p>
-        </div>
-        ${linkCards(neighborhoodCards)}
-      </div>
-    </section>`
-        : ''
-    }
-    ${relatedSection(page, cards)}
-    ${cta(page)}`;
-}
-
-function renderNeighborhood(page) {
-  const lang = page.lang;
-  const labels = lang.labels;
-  const hood = page.data;
-  const sections = hood.sections
-    .map((section) => `<article class="prose-block"><h2>${escapeHtml(section.h)}</h2><p>${escapeHtml(section.p)}</p></article>`)
-    .join('');
-  const countryHref = `/${lang.code}/${hood.countrySlug}/`;
-  const cityHref = `/${lang.code}/${hood.countrySlug}/${hood.citySlug}/`;
-  const districtHref = `/${lang.code}/${hood.countrySlug}/${hood.citySlug}/${hood.districtSlug}/`;
-  const siblings = neighborhoodsForDistrict(
-    { districtKey: hood.districtKey },
-    hood.language,
-  ).filter((item) => item.key !== hood.key && item.districtSlug === hood.districtSlug);
-  const siblingLinks = siblings
-    .map((item) => `<a class="pill-link" href="${neighborhoodPath(item)}">${escapeHtml(item.name)}</a>`)
-    .join('');
-  const parentDistrict = DISTRICTS.find((item) => item.districtKey === hood.districtKey);
-  const parentCity = CITIES.find((city) => city.key === hood.cityKey);
-  const localLinks = localIntentsForSource('neighborhood', hood.key, hood.language)
-    .map((item) => `<a class="pill-link" href="${escapeHtml(item.path)}">${escapeHtml(item.topicLabel)}</a>`)
-    .join('');
-  const cards = [
-    {
-      href: districtHref,
-      title: hood.districtName,
-      body: trim(parentDistrict?.intro || hood.districtName, 120),
-    },
-    {
-      href: cityHref,
-      title: hood.cityName,
-      body: trim(parentCity?.intro || hood.cityName, 120),
-    },
-    {
-      href: countryHref,
-      title: hood.countryName,
-      body: trim(COUNTRIES.find((country) => country.key === hood.countryKey)?.intro || hood.countryName, 120),
-    },
-    { href: `/${lang.code}/${lang.slugs.features}/`, title: labels.features, body: lang.featuresPage.intro },
-    ...priorityWomenCards(lang, 2),
-    ...siblings.slice(0, 3).map((item) => ({
-      href: neighborhoodPath(item),
-      title: item.name,
-      body: trim(item.meta.description, 110),
-    })),
-  ];
-  return `    <section class="page-hero">
-      <div class="wrap">
-        ${crumbs(page)}
-        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>${escapeHtml(hood.name)} · ${escapeHtml(hood.districtName)} · ${escapeHtml(hood.cityName)} · ${escapeHtml(labels.adults)}</p>
-        <h1>${escapeHtml(hood.h1)}</h1>
-        <p class="page-lead">${escapeHtml(hood.intro)}</p>
-        ${geoNoticeBlock(lang)}
-        <p class="cluster-links"><a class="pill-link" href="${districtHref}">${escapeHtml(hood.districtName)}</a><a class="pill-link" href="${cityHref}">${escapeHtml(hood.cityName)}</a><a class="pill-link" href="${countryHref}">${escapeHtml(hood.countryName)}</a>${siblingLinks}${localLinks}</p>
-        ${storeButtons(lang)}
-      </div>
-    </section>
-    <section class="section">
-      <div class="wrap prose">${sections}</div>
-    </section>
-    ${faqBlock(lang, hood.faqs, lang.faqPage.h1)}
-    ${relatedSection(page, cards)}
-    ${cta(page)}`;
-}
-
 
 function renderIdentity(page) {
   const lang = page.lang;
@@ -1693,45 +1475,6 @@ function renderIdentity(page) {
       <div class="wrap prose">${sections}</div>
     </section>
 ${countriesSection}${citiesSection}${identitySection}    ${faqBlock(lang, data.faqs, lang.faqPage.h1)}
-    ${relatedSection(page, cards)}
-    ${cta(page)}`;
-}
-
-function renderLocalIntent(page) {
-  const lang = page.lang;
-  const labels = lang.labels;
-  const data = page.data;
-  const sections = data.sections
-    .map((section) => `<article class="prose-block"><h2>${escapeHtml(section.h)}</h2><p>${escapeHtml(section.p)}</p></article>`)
-    .join('');
-  const trailLinks = data.trail
-    .map((item) => `<a class="pill-link" href="${escapeHtml(item.href)}">${escapeHtml(item.label)}</a>`)
-    .join('');
-  const topicSiblings = localIntentsForSource(data.kind, data.sourceKey, data.language)
-    .filter((item) => item.path !== data.path)
-    .map((item) => `<a class="pill-link" href="${escapeHtml(item.path)}">${escapeHtml(item.topicLabel)}</a>`)
-    .join('');
-  const cards = [
-    ...data.related.map((item) => ({ href: item.href, title: item.label, body: item.body })),
-    ...priorityWomenCards(lang, 1),
-    { href: `/${lang.code}/${lang.slugs.features}/`, title: labels.features, body: lang.featuresPage.intro },
-    { href: `/${lang.code}/${lang.slugs.download}/`, title: labels.downloadNow, body: lang.downloadPage.intro },
-  ].slice(0, 6);
-  return `    <section class="page-hero">
-      <div class="wrap">
-        ${crumbs(page)}
-        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>${escapeHtml(data.topicLabel)} · ${escapeHtml(data.name)} · ${escapeHtml(labels.adults)}</p>
-        <h1>${escapeHtml(data.h1)}</h1>
-        <p class="page-lead">${escapeHtml(data.intro)}</p>
-        ${geoNoticeBlock(lang)}
-        <p class="cluster-links">${trailLinks}${topicSiblings}</p>
-        ${storeButtons(lang)}
-      </div>
-    </section>
-    <section class="section">
-      <div class="wrap prose">${sections}</div>
-    </section>
-    ${faqBlock(lang, data.faqs, lang.faqPage.h1)}
     ${relatedSection(page, cards)}
     ${cta(page)}`;
 }
@@ -1883,19 +1626,6 @@ function worldHubClocks(lang, copy, now) {
       </div>`;
 }
 
-function worldCountryClock(lang, copy, country, vars, now) {
-  const locale = lang.storeLocale;
-  const primary = country.zones[0];
-  return `<div class="world-big-clock">
-        <p class="world-clock-label">${escapeHtml(fillWorldCopy(copy.country.clockLabel, vars))}</p>
-        <span class="world-live-badge"><span class="world-live-dot" aria-hidden="true"></span>${escapeHtml(copy.ui.liveLabel)}</span>
-        <strong class="world-big-time" data-clock-zone="${escapeHtml(primary.tz)}">${escapeHtml(previewClock(locale, primary.tz, now))}</strong>
-        <span class="world-big-date" data-clock-date-zone="${escapeHtml(primary.tz)}">${escapeHtml(previewDate(locale, primary.tz, now))}</span>
-        <span class="world-zone-meta"><span>${escapeHtml(copy.ui.timeZone)}: ${escapeHtml(primary.tz)}</span> · <span>${escapeHtml(primary.city)}</span> · <span data-clock-offset="${escapeHtml(primary.tz)}">${escapeHtml(previewOffset(locale, primary.tz, now))}</span></span>
-        <span class="world-live-note">${escapeHtml(copy.ui.updatedLive)}</span>
-      </div>`;
-}
-
 function renderWorldHub(page) {
   const lang = page.lang;
   const labels = lang.labels;
@@ -1914,8 +1644,6 @@ function renderWorldHub(page) {
       city: country.zones[0].city,
       tz: country.zones[0].tz,
       iso: country.iso,
-      href: worldCountryPath(lang, country.slug),
-      hreflang: lang.hreflang,
       featured: true,
       showDate: true,
     });
@@ -1935,8 +1663,6 @@ function renderWorldHub(page) {
       city: country.zones[0].city,
       tz: country.zones[0].tz,
       iso: country.iso,
-      href: worldCountryPath(lang, country.slug),
-      hreflang: lang.hreflang,
     }),
   );
   const faqs = worldFaqs(copy.hub.faqs, {});
@@ -1980,147 +1706,6 @@ function renderWorldHub(page) {
       </div>
     </section>
     ${faqBlock(lang, faqs, lang.faqPage.h1)}
-    ${relatedSection(page, cards)}
-    ${cta(page)}`;
-}
-
-function renderWorldCountry(page) {
-  const lang = page.lang;
-  const labels = lang.labels;
-  const data = page.data;
-  const copy = data.copy;
-  const ui = copy.ui;
-  const country = data.country;
-  const vars = data.vars;
-  const now = new Date();
-  const facts = WORLD_TIME_FACTS[country.slug] || null;
-  const factCopy = WORLD_TIME_FACT_COPY[lang.code] || WORLD_TIME_FACT_COPY.en;
-  const factVars = facts
-    ? {
-        country: data.name,
-        city: vars.city,
-        zone: vars.zone,
-        capital: facts.capital,
-        currency: facts.currency,
-        calling: facts.calling,
-        region: factCopy.regions[facts.region] || facts.region,
-        zones: String(country.zones.length),
-      }
-    : null;
-  const sections = copy.country.sections
-    .map(
-      ([h, p]) =>
-        `<article class="prose-block"><h2>${escapeHtml(fillWorldCopy(h, vars))}</h2><p>${escapeHtml(fillWorldCopy(p, vars))}</p></article>`,
-    )
-    .join('');
-  const extraSections =
-    facts && factVars
-      ? factCopy.sections
-          .map(
-            ([h, p]) =>
-              `<article class="prose-block"><h2>${escapeHtml(fillFactCopy(h, factVars))}</h2><p>${escapeHtml(fillFactCopy(p, factVars))}</p></article>`,
-          )
-          .join('')
-      : '';
-  const factsSection =
-    facts && factVars
-      ? `<section class="section section--tight" id="key-facts">
-      <div class="wrap">
-        <div class="section-head">
-          <p class="kicker">${escapeHtml(ui.worldClock)}</p>
-          <h2>${escapeHtml(fillFactCopy(factCopy.factsTitle, factVars))}</h2>
-        </div>
-        <div class="feature-grid">${[
-          [factCopy.capital, facts.capital],
-          [factCopy.currency, facts.currency],
-          [factCopy.calling, facts.calling],
-          [factCopy.region, factVars.region],
-          [factCopy.zoneLabel, `${vars.zone} · ${vars.city}`],
-        ]
-          .map(
-            ([label, value], index) =>
-              `<article class="card"><div class="ico">${FEATURE_ICONS[index % FEATURE_ICONS.length]}</div><h3>${escapeHtml(label)}</h3><p>${escapeHtml(value)}</p></article>`,
-          )
-          .join('')}</div>
-      </div>
-    </section>`
-      : '';
-  const zonesSection =
-    country.zones.length > 1
-      ? `<section class="section section--tight" id="zones">
-      <div class="wrap">
-        <div class="section-head">
-          <p class="kicker">${escapeHtml(copy.ui.liveLabel)}</p>
-          <h2>${escapeHtml(fillWorldCopy(copy.country.otherZonesTitle, vars))}</h2>
-        </div>
-        <div class="world-grid world-grid--zones">${country.zones
-          .map((zone) =>
-            worldCard(lang, now, {
-              name: zone.city,
-              city: zone.tz,
-              tz: zone.tz,
-              showDate: true,
-            }),
-          )
-          .join('')}</div>
-      </div>
-    </section>`
-      : '';
-  const langLinks = LANGUAGES.filter((item) => item.code !== lang.code)
-    .map(
-      (item) =>
-        `<a class="pill-link" href="${escapeHtml(languageSwitchPath(page, item.code))}" hreflang="${escapeHtml(item.hreflang)}" lang="${escapeHtml(item.code)}" dir="${escapeHtml(item.dir)}">${escapeHtml(item.nativeLabel)}</a>`,
-    )
-    .join('');
-  const otherFeatured = WORLD_TIME_FEATURED.filter((slug) => slug !== country.slug)
-    .slice(0, 12)
-    .map((slug) => {
-      const item = WORLD_TIME_BY_SLUG.get(slug);
-      if (!item) return '';
-      return worldCard(lang, now, {
-        name: worldName(lang.code, item),
-        city: item.zones[0].city,
-        tz: item.zones[0].tz,
-        iso: item.iso,
-        href: worldCountryPath(lang, item.slug),
-        hreflang: lang.hreflang,
-      });
-    })
-    .join('');
-  const faqs = worldFaqs(copy.country.faqs, vars);
-  const cards = [
-    { href: worldHubPath(lang), title: ui.worldClock, body: ui.allCountries },
-    { href: `/${lang.code}/${lang.slugs.features}/`, title: labels.features, body: lang.featuresPage.intro },
-    ...priorityWomenCards(lang, 3),
-    ...landingCards(lang).slice(0, 6),
-  ];
-  return `    <section class="page-hero world-hero world-hero--country">
-      <div class="wrap">
-        ${crumbs(page)}
-        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>${escapeHtml(data.name)} · ${escapeHtml(ui.worldClock)}</p>
-        <h1>${escapeHtml(page.h1)}</h1>
-        ${worldCountryClock(lang, copy, country, vars, now)}
-        <p class="page-lead">${escapeHtml(fillWorldCopy(copy.country.intro, vars))}</p>
-        <p class="cluster-links cluster-links--langs">${langLinks}</p>
-        ${storeButtons(lang, { big: true })}
-      </div>
-    </section>
-    <section class="section">
-      <div class="wrap prose">${sections}${extraSections}</div>
-    </section>
-    ${factsSection}
-    ${zonesSection}
-    ${faqBlock(lang, faqs, lang.faqPage.h1)}
-    <section class="section section--tight" id="more-countries">
-      <div class="wrap">
-        <div class="section-head">
-          <p class="kicker">${escapeHtml(ui.worldClock)}</p>
-          <h2>${escapeHtml(ui.otherCountries)}</h2>
-        </div>
-        <div class="world-grid world-grid--compact">${otherFeatured}</div>
-        <p class="center-link"><a class="btn btn--ghost" href="${escapeHtml(worldHubPath(lang))}">${escapeHtml(ui.allCountries)} ${ICONS.arrow}</a></p>
-      </div>
-    </section>
     ${relatedSection(page, cards)}
     ${cta(page)}`;
 }
@@ -2440,14 +2025,10 @@ function renderMain(page) {
     case 'landing': content = renderLanding(page); break;
     case 'country': content = renderCountry(page); break;
     case 'city': content = renderCity(page); break;
-    case 'district': content = renderDistrict(page); break;
-    case 'neighborhood': content = renderNeighborhood(page); break;
-    case 'localIntent': content = renderLocalIntent(page); break;
     case 'countryTopic': content = renderCountryTopic(page); break;
     case 'blog': content = renderBlogIndex(page); break;
     case 'post': content = renderPost(page); break;
     case 'worldHub': content = renderWorldHub(page); break;
-    case 'worldCountry': content = renderWorldCountry(page); break;
     case 'apply': content = renderApply(page); break;
     case 'policy': content = renderPolicy(page); break;
     case 'identity': content = renderIdentity(page); break;

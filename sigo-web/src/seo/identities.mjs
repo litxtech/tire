@@ -10,10 +10,9 @@
 // identities are not criminalized (RESTRICTED_COUNTRY_CLUSTERS is skipped for
 // those categories; their global hub page still exists in every language).
 import { IDENTITY_COPY, IDENTITY_KEYS } from './identity-copy.mjs';
+import { IDENTITY_LOCAL_COPY } from './identity-local-copy.mjs';
 import { COUNTRIES } from './countries.mjs';
 import { CITIES, cityPath } from './cities.mjs';
-import { DISTRICTS } from './districts.mjs';
-import { NEIGHBORHOODS } from './neighborhoods.mjs';
 import { LANDINGS } from './landings.mjs';
 import { identityGuideMeta } from './landings-identity-guides.mjs';
 import { identityCountryGuideMeta, identityCountryGuidesForLanguage } from './landings-identity-countries.mjs';
@@ -137,8 +136,6 @@ function existingTitleRegistry() {
   for (const item of LANDINGS) add(item.meta?.title);
   for (const item of COUNTRIES) add(item.meta?.title);
   for (const item of CITIES) add(item.meta?.title);
-  for (const item of DISTRICTS) add(item.meta?.title);
-  for (const item of NEIGHBORHOODS) add(item.meta?.title);
   for (const item of BLOG_POSTS) add(item.title);
   for (const key of Object.keys(BLOG_INDEXES)) add(BLOG_INDEXES[key].title);
   return registry;
@@ -319,6 +316,7 @@ function ensureBuilt() {
         registry,
       );
       const description = chooseDescription([fill(copy.countryDesc, vars), copy.baseDesc]);
+      const localCopy = IDENTITY_LOCAL_COPY[country.language] || IDENTITY_LOCAL_COPY.en;
       const page = {
         key: `identity-country-${country.key}-${identityKey}`,
         kind: 'country',
@@ -339,7 +337,10 @@ function ensureBuilt() {
         meta: { title, description },
         h1: fill(copy.h1Country, vars),
         intro: fill(copy.introCountry, vars),
-        sections: copy.sections,
+        sections: [
+          ...copy.sections,
+          { h: fill(localCopy.countrySectionTitle, vars), p: country.intro },
+        ],
         faqs: copy.faqs,
         quickFacts: copy.quickFacts,
         trail: [{ label: idc.phrase, href: hubPath }],
@@ -392,6 +393,7 @@ function ensureBuilt() {
         registry,
       );
       const description = chooseDescription([fill(copy.cityDesc, vars), copy.baseDesc]);
+      const localCopy = IDENTITY_LOCAL_COPY[city.language] || IDENTITY_LOCAL_COPY.en;
       const page = {
         key: `identity-city-${city.key}-${identityKey}`,
         kind: 'city',
@@ -418,8 +420,14 @@ function ensureBuilt() {
         meta: { title, description },
         h1: fill(copy.h1City, vars),
         intro: fill(copy.introCity, vars),
-        sections: copy.sections,
-        faqs: copy.faqs,
+        sections: [
+          ...copy.sections,
+          { h: fill(localCopy.citySectionTitle, vars), p: fill(localCopy.citySectionBody, vars) },
+        ],
+        faqs: [
+          ...copy.faqs,
+          { q: fill(localCopy.cityFaqQ, vars), a: fill(localCopy.cityFaqA, vars) },
+        ],
         quickFacts: copy.quickFacts,
         trail: [
           { label: idc.phrase, href: hubPath },

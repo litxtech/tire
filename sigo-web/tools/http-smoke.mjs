@@ -596,7 +596,7 @@ let sitemapImageLocs = 0;
   ok(index.status === 200, 'sitemap index 200');
   ok(index.text.includes('<sitemapindex'), 'sitemap index root');
   ok((index.headers.get('content-type') || '').includes('xml'), 'sitemap content type');
-  for (const name of ['languages.xml', 'pages.xml', 'countries.xml', 'cities.xml', 'districts.xml', 'neighborhoods.xml', 'local-intents.xml', 'country-topics.xml', 'landing-pages.xml', 'world-time.xml', 'blog.xml', 'apply.xml', 'identities.xml']) {
+  for (const name of ['languages.xml', 'pages.xml', 'countries.xml', 'cities.xml', 'country-topics.xml', 'landing-pages.xml', 'world-time.xml', 'blog.xml', 'apply.xml', 'identities.xml']) {
     const child = await get(`/sitemaps/${name}`);
     ok(child.status === 200, `${name} 200`);
     ok(child.text.includes('<urlset'), `${name} urlset`);
@@ -607,7 +607,7 @@ let sitemapImageLocs = 0;
     ok(!/&(?!amp;|lt;|gt;|quot;|apos;)/.test(child.text), `${name} XML escaping`);
     for (const match of child.text.matchAll(/<loc>([^<]+)<\/loc>/g)) sitemapLocs.push(match[1]);
   }
-  ok(sitemapLocs.length === 24878, `sitemap lists 24878 URLs (${sitemapLocs.length})`);
+  ok(sitemapLocs.length === 11630, `sitemap lists 11630 URLs (${sitemapLocs.length})`);
   ok(sitemapImageLocs === 6271, `sitemap lists 6271 selective image entries (${sitemapImageLocs})`);
   ok(new Set(sitemapLocs).size === sitemapLocs.length, 'sitemap URLs are unique');
   ok(
@@ -763,9 +763,7 @@ for (const path of [
   ok(llmsWorld.text.includes('https://sigochat.com/en/1v1-video-call/'), 'llms.txt lists 1v1 video call page');
   ok(llmsWorld.text.includes('https://sigochat.com/en/voice-chat/'), 'llms.txt lists voice chat page');
   ok(llmsWorld.text.includes('https://sigochat.com/en/sigo-coins/'), 'llms.txt lists coins page');
-  ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/districts.xml'), 'llms.txt lists districts sitemap');
-  ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/neighborhoods.xml'), 'llms.txt lists neighborhoods sitemap');
-  ok(llmsWorld.text.includes('24,878'), 'llms.txt reports 24,878 pages');
+      ok(llmsWorld.text.includes('11,630'), 'llms.txt reports 11,630 pages');
   ok(llmsWorld.text.includes('6,783'), 'llms.txt reports 6,783 identity pages');
   ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/identities.xml'), 'llms.txt lists identities sitemap');
   ok(llmsWorld.text.includes('https://sigochat.com/tr/erkeklerle-sohbet/'), 'llms.txt lists Turkish men identity hub');
@@ -785,8 +783,7 @@ for (const path of [
   ok(llmsWorld.text.includes('https://sigochat.com/tr/guvenlik-merkezi/'), 'llms.txt lists Turkish safety center');
   ok(llmsWorld.text.includes('https://sigochat.com/en/translated-video-chat/'), 'llms.txt lists translated video chat');
   ok(llmsWorld.text.includes('https://sigochat.com/en/love-of-your-life-online/'), 'llms.txt lists love of your life page');
-  ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/local-intents.xml'), 'llms.txt lists local intents sitemap');
-  ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/country-topics.xml'), 'llms.txt lists country topics sitemap');
+    ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/country-topics.xml'), 'llms.txt lists country topics sitemap');
   ok(llmsWorld.text.includes('https://sigochat.com/en/world-comes-to-sigo/'), 'llms.txt lists world comes to Sigo page');
   ok(llmsWorld.text.includes('https://sigochat.com/tr/turkiye/sigo-coin-bilgileri/'), 'llms.txt lists Turkish coin topic example');
   ok(llmsWorld.text.includes('https://sigochat.com/en/is-sigo-safe/'), 'llms.txt lists thematic safety page');
