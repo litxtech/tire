@@ -11,10 +11,12 @@ import { IDENTITY_COPY } from './identity-copy.mjs';
 import { getLanguage } from './languages/index.mjs';
 import { COUNTRIES } from './countries.mjs';
 import { identityGuideMeta, identityGuidePath } from './landings-identity-guides.mjs';
+import { IDENTITY_COUNTRY_GUIDES_B } from './identity-country-guides-data-b.mjs';
 
 const UPDATED = '2026-12-18';
 
 const PAGES = [
+  ...IDENTITY_COUNTRY_GUIDES_B,
   {
     language: 'es',
     topic: 'gayLesbianSpain',

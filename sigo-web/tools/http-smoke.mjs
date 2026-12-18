@@ -426,6 +426,16 @@ const contentPages = [
   ['/en/gay-lesbian-chat-australia/', 'WebPage', 'FAQPage', 'BreadcrumbList', 'HowTo'],
   ['/th/chat-gay-lesbian-thailand/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
   ['/fil/kaibigang-gay-lesbian-pilipinas/', 'WebPage', 'FAQPage', 'BreadcrumbList', 'HowTo'],
+  ['/es/chat-gay-lesbico-argentina/', 'WebPage', 'FAQPage', 'BreadcrumbList', 'HowTo'],
+  ['/es/chat-gay-lesbico-colombia/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/es/chat-gay-lesbico-chile/', 'WebPage', 'FAQPage', 'BreadcrumbList', 'HowTo'],
+  ['/es/chat-gay-lesbico-uruguay/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/fr/rencontres-gay-lesbiennes-belgique/', 'WebPage', 'FAQPage', 'BreadcrumbList', 'HowTo'],
+  ['/de/gay-lesben-chat-schweiz/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/de/gay-lesben-chat-oesterreich/', 'WebPage', 'FAQPage', 'BreadcrumbList', 'HowTo'],
+  ['/en/gay-lesbian-chat-netherlands/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/en/gay-lesbian-chat-ireland/', 'WebPage', 'FAQPage', 'BreadcrumbList', 'HowTo'],
+  ['/en/gay-lesbian-chat-new-zealand/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
 ];
 // Gay and lesbian worldwide friend guides expose quick facts, four prose
 // blocks, FAQs and contextual links to the identity hub and sibling guide.
@@ -444,7 +454,7 @@ for (const path of ['/en/gay-friends-worldwide-chat/', '/tr/lezbiyen-arkadas-bul
 }
 // Country-specific gay/lesbian guides are distinct pages with local copy,
 // quick facts, prose, FAQs, safety links and reciprocal identity links.
-for (const path of ['/es/chat-gay-lesbico-espana/', '/pt/chat-gay-lesbico-brasil/', '/en/gay-lesbian-chat-usa/', '/th/chat-gay-lesbian-thailand/', '/fil/kaibigang-gay-lesbian-pilipinas/']) {
+for (const path of ['/es/chat-gay-lesbico-espana/', '/pt/chat-gay-lesbico-brasil/', '/en/gay-lesbian-chat-usa/', '/th/chat-gay-lesbian-thailand/', '/fil/kaibigang-gay-lesbian-pilipinas/', '/es/chat-gay-lesbico-argentina/', '/fr/rencontres-gay-lesbiennes-belgique/', '/de/gay-lesben-chat-schweiz/', '/en/gay-lesbian-chat-netherlands/', '/en/gay-lesbian-chat-new-zealand/']) {
   const { text } = await get(path);
   ok(text.includes('class="hero-note guide-facts"'), `${path} country guide quick facts`);
   ok(text.includes('class="wrap prose"'), `${path} country guide prose`);
@@ -465,6 +475,14 @@ for (const path of ['/es/chat-gay-lesbico-espana/', '/pt/chat-gay-lesbico-brasil
   ok(esHub.text.includes('href="/es/amistad-gay-lesbica-mexico/"'), 'Spanish gay hub links Mexico guide');
   const esCountry = await get('/es/chat-gay/espana/');
   ok(esCountry.text.includes('href="/es/chat-gay-lesbico-espana/"'), 'Spain gay identity country page links Spain guide');
+  const arGuide = await get('/es/chat-gay-lesbico-argentina/');
+  ok(arGuide.text.includes('href="/es/chat-gay/argentina/"'), 'Argentina guide links gay identity country page');
+  ok(arGuide.text.includes('class="steps guide-steps"'), 'Argentina guide has steps section');
+  const nlGuide = await get('/en/gay-lesbian-chat-netherlands/');
+  ok(nlGuide.text.includes('class="check-list guide-checklist"'), 'Netherlands guide has checklist');
+  const enWorld = await get('/en/gay-friends-worldwide-chat/');
+  ok(enWorld.text.includes('href="/en/gay-lesbian-chat-netherlands/"'), 'worldwide guide links country guides in same language');
+  ok(enWorld.text.includes('href="/en/gay-lesbian-chat-new-zealand/"'), 'worldwide guide links New Zealand guide');
 }
 // Identity pages additionally expose quick facts, prose sections and FAQ markup.
 for (const path of ['/tr/erkeklerle-sohbet/turkiye/istanbul/', '/en/gay-chat/']) {
@@ -589,8 +607,8 @@ let sitemapImageLocs = 0;
     ok(!/&(?!amp;|lt;|gt;|quot;|apos;)/.test(child.text), `${name} XML escaping`);
     for (const match of child.text.matchAll(/<loc>([^<]+)<\/loc>/g)) sitemapLocs.push(match[1]);
   }
-  ok(sitemapLocs.length === 24868, `sitemap lists 24868 URLs (${sitemapLocs.length})`);
-  ok(sitemapImageLocs === 6251, `sitemap lists 6251 selective image entries (${sitemapImageLocs})`);
+  ok(sitemapLocs.length === 24878, `sitemap lists 24878 URLs (${sitemapLocs.length})`);
+  ok(sitemapImageLocs === 6271, `sitemap lists 6271 selective image entries (${sitemapImageLocs})`);
   ok(new Set(sitemapLocs).size === sitemapLocs.length, 'sitemap URLs are unique');
   ok(
     !sitemapLocs.some((loc) => {
@@ -747,7 +765,7 @@ for (const path of [
   ok(llmsWorld.text.includes('https://sigochat.com/en/sigo-coins/'), 'llms.txt lists coins page');
   ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/districts.xml'), 'llms.txt lists districts sitemap');
   ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/neighborhoods.xml'), 'llms.txt lists neighborhoods sitemap');
-  ok(llmsWorld.text.includes('24,868'), 'llms.txt reports 24,868 pages');
+  ok(llmsWorld.text.includes('24,878'), 'llms.txt reports 24,878 pages');
   ok(llmsWorld.text.includes('6,783'), 'llms.txt reports 6,783 identity pages');
   ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/identities.xml'), 'llms.txt lists identities sitemap');
   ok(llmsWorld.text.includes('https://sigochat.com/tr/erkeklerle-sohbet/'), 'llms.txt lists Turkish men identity hub');
@@ -756,7 +774,9 @@ for (const path of [
   ok(llmsWorld.text.includes('https://sigochat.com/tr/lezbiyen-arkadas-bul/'), 'llms.txt lists Turkish lesbian friends guide');
   ok(llmsWorld.text.includes('https://sigochat.com/es/chat-gay-lesbico-espana/'), 'llms.txt lists Spain gay/lesbian guide');
   ok(llmsWorld.text.includes('https://sigochat.com/th/chat-gay-lesbian-thailand/'), 'llms.txt lists Thailand gay/lesbian guide');
-  ok(llmsWorld.text.includes('2,632'), 'llms.txt reports 2,632 landing pages');
+  ok(llmsWorld.text.includes('https://sigochat.com/es/chat-gay-lesbico-argentina/'), 'llms.txt lists Argentina gay/lesbian guide');
+  ok(llmsWorld.text.includes('https://sigochat.com/en/gay-lesbian-chat-new-zealand/'), 'llms.txt lists New Zealand gay/lesbian guide');
+  ok(llmsWorld.text.includes('2,642'), 'llms.txt reports 2,642 landing pages');
   ok(llmsWorld.text.includes('https://sigochat.com/en/cancellation-refund-policy/'), 'llms.txt lists cancellation and refund policy');
   ok(llmsWorld.text.includes('https://sigochat.com/en/how-to-use-sigo/'), 'llms.txt lists how-to-use-Sigo guide');
   ok(llmsWorld.text.includes('https://sigochat.com/en/safety-center/'), 'llms.txt lists safety center');

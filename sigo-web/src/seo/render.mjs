@@ -1638,7 +1638,7 @@ function renderIdentity(page) {
     ...data.related.map((item) => ({ href: item.href, title: item.label, body: item.body })),
     { href: `/${lang.code}/${lang.slugs.features}/`, title: labels.features, body: lang.featuresPage.intro },
     { href: `/${lang.code}/${lang.slugs.download}/`, title: labels.downloadNow, body: lang.downloadPage.intro },
-  ].slice(0, 6);
+  ].slice(0, 10);
   const countriesSection =
     data.kind === 'hub' && data.placeLinks.length
       ? `    <section class="section section--tight" id="countries">

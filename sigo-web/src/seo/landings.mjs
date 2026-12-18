@@ -44,7 +44,7 @@ import { VIP_LANDINGS, VIP_TOPICS } from './landings-vip.mjs';
 import { DATING_ALT_LANDINGS, DATING_ALT_TOPICS, RELATIONSHIP_LANDINGS, RELATIONSHIP_TOPICS } from './landings-dating.mjs';
 import { MESSAGING_ALT_LANDINGS, MESSAGING_ALT_TOPICS, SOCIAL_ALT_LANDINGS, SOCIAL_ALT_TOPICS, PRIVACY_LANDINGS, PRIVACY_TOPICS } from './landings-messaging.mjs';
 import { IDENTITY_GUIDE_LANDINGS, IDENTITY_GUIDE_TOPICS } from './landings-identity-guides.mjs';
-import { IDENTITY_COUNTRY_LANDINGS, IDENTITY_COUNTRY_TOPICS } from './landings-identity-countries.mjs';
+import { IDENTITY_COUNTRY_LANDINGS, IDENTITY_COUNTRY_TOPICS, identityCountryGuidesForLanguage } from './landings-identity-countries.mjs';
 
 // Earn pages stay out of routes and the sitemap until payouts are actually
 // configured (finance_settings.payout_provider and earnings_hold_hours set).
@@ -1766,6 +1766,18 @@ export const LANDINGS = [
 for (const page of LANDINGS) {
   const lang = getLanguage(page.language);
   if (!page.slug) page.slug = lang?.slugs?.[page.topic] ?? page.topic;
+}
+
+// Link the worldwide gay/lesbian friend guides to the country-specific guides
+// written in the same language, so the editorial cluster is reciprocal.
+for (const guide of IDENTITY_GUIDE_LANDINGS) {
+  if (!Array.isArray(guide.links)) continue;
+  const known = new Set(guide.links.map((link) => link.href));
+  for (const countryGuide of identityCountryGuidesForLanguage(guide.language)) {
+    if (known.has(countryGuide.href)) continue;
+    guide.links.push({ href: countryGuide.href, label: countryGuide.label });
+    known.add(countryGuide.href);
+  }
 }
 
 export function landingsForLanguage(language) {

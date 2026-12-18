@@ -110,7 +110,7 @@ const th = getLanguage('th');
 ok(!/protect\s/.test(JSON.stringify(th)), 'Thai copy must not contain English "protect"');
 
 // ---------------------------------------------------------------- landings
-eq(LANDINGS.length, 2632, 'two thousand six hundred thirty-two landing pages');
+eq(LANDINGS.length, 2642, 'two thousand six hundred forty-two landing pages');
 const EXPECTED_LANDING_COUNTS = {
   onlineChat: 17,
   meet: 17,
@@ -398,7 +398,7 @@ for (const lang of LANGUAGES) {
 
 // ---------------------------------------------------------------- routes
 const pages = allPages();
-ok(pages.length === 24868, `expected 24868 indexable pages (got ${pages.length})`);
+ok(pages.length === 24878, `expected 24878 indexable pages (got ${pages.length})`);
 eq(pages.filter((p) => p.type === 'identity').length, 6783, 'identity page count');
 eq(pages.filter((p) => p.type === 'identity' && p.data.kind === 'hub').length, 153, 'identity hub count');
 eq(pages.filter((p) => p.type === 'identity' && p.data.kind === 'country').length, 861, 'identity country count');
@@ -558,7 +558,7 @@ function linkIsValid(href) {
 // Only a handful of pages are inspected again after the render pass; keeping
 // every rendered HTML string in memory would exhaust the heap at ~25k pages.
 const KEEP_HTML_TYPES = new Set(['home', 'landing', 'policy']);
-const KEEP_HTML_PATHS = new Set(['/en/world-clock/nigeria/', '/tr/turkiye/istanbul/', '/en/gay-chat/', '/tr/lezbiyen-sohbet/', '/es/chat-gay/', '/es/chat-gay/espana/', '/es/chat-lesbico/mexico/']);
+const KEEP_HTML_PATHS = new Set(['/en/world-clock/nigeria/', '/tr/turkiye/istanbul/', '/en/gay-chat/', '/tr/lezbiyen-sohbet/', '/es/chat-gay/', '/es/chat-gay/espana/', '/es/chat-lesbico/mexico/', '/es/chat-gay-lesbico-argentina/', '/fr/rencontres-gay-lesbiennes-belgique/', '/de/gay-lesben-chat-schweiz/', '/en/gay-lesbian-chat-netherlands/', '/en/gay-friends-worldwide-chat/']);
 const rendered = new Map();
 for (const page of pages) {
   const { html, jsonLd } = renderPage(page);
@@ -740,6 +740,17 @@ ok(rendered.get('/es/chat-lesbico/mexico/').includes('href="/es/amistad-gay-lesb
 ok(rendered.get('/es/chat-gay/').includes('href="/es/amistad-gay-lesbica-mexico/"'), 'Spanish gay hub links country guides');
 ok(rendered.get('/en/gay-lesbian-chat-usa/').includes('class="check-list guide-checklist"'), 'USA guide renders checklist');
 ok((rendered.get('/en/gay-lesbian-chat-usa/').match(/class="prose-block"/g) || []).length === 5, 'USA guide has five prose blocks');
+ok(rendered.get('/es/chat-gay-lesbico-argentina/').includes('href="/es/chat-gay/argentina/"'), 'Argentina guide links gay identity country page');
+ok(rendered.get('/es/chat-gay-lesbico-colombia/').includes('class="check-list guide-checklist"'), 'Colombia guide renders checklist');
+ok(rendered.get('/fr/rencontres-gay-lesbiennes-belgique/').includes('href="/fr/chat-gay/belgique/"'), 'Belgium guide links gay identity country page');
+ok(rendered.get('/de/gay-lesben-chat-schweiz/').includes('href="/de/gay-chat/schweiz/"'), 'Switzerland guide links gay identity country page');
+ok(rendered.get('/de/gay-lesben-chat-oesterreich/').includes('class="steps guide-steps"'), 'Austria guide renders steps');
+ok(rendered.get('/en/gay-lesbian-chat-netherlands/').includes('href="/en/gay-chat/netherlands/"'), 'Netherlands guide links gay identity country page');
+ok(rendered.get('/en/gay-lesbian-chat-ireland/').includes('class="steps guide-steps"'), 'Ireland guide renders steps');
+ok(rendered.get('/en/gay-lesbian-chat-new-zealand/').includes('class="check-list guide-checklist"'), 'New Zealand guide renders checklist');
+ok(rendered.get('/es/chat-gay/').includes('href="/es/chat-gay-lesbico-argentina/"'), 'Spanish gay hub links new Argentina guide');
+ok(rendered.get('/en/gay-friends-worldwide-chat/').includes('href="/en/gay-lesbian-chat-netherlands/"'), 'worldwide guide links country guides in same language');
+ok(rendered.get('/en/gay-friends-worldwide-chat/').includes('href="/en/gay-lesbian-chat-new-zealand/"'), 'worldwide guide links New Zealand guide');
 
 // Cancellation & refund policy pages render in all 17 languages with quick
 // facts, a summary checklist, sixteen prose sections, four numbered steps,
