@@ -1210,10 +1210,6 @@ export const LANDINGS = [
         h: 'What you get from day one',
         p: 'A free account, private messaging, photo and video sharing inside chats, built-in translation and optional voice or video calls. The same account works on iOS, Android and the web app. Blocking, reporting and age confirmation are built in from the start.',
       },
-      {
-        h: 'A launch gift for new accounts',
-        p: 'During the launch period, new accounts may receive 60 bonus coins as a welcome gift. If the gift is active in your country it appears in your wallet after sign-up; if it is not shown, the campaign has ended or is not available there. Bonus coins are promotional, work for gifts and calls inside Sigo, and have no cash value.',
-      },
     ],
     faqs: [
       {
@@ -1255,10 +1251,6 @@ export const LANDINGS = [
       {
         h: 'Lo que tienes desde el primer día',
         p: 'Cuenta gratis, mensajería privada, fotos y vídeos dentro del chat, traducción integrada y llamadas de voz o vídeo opcionales. La misma cuenta funciona en iOS, Android y la web. El bloqueo, las denuncias y la confirmación de edad están ahí desde el principio.',
-      },
-      {
-        h: 'Un regalo de lanzamiento para cuentas nuevas',
-        p: 'Durante el periodo de lanzamiento, las cuentas nuevas pueden recibir 60 monedas de bonificación como regalo de bienvenida. Si el regalo está activo en tu país, aparece en tu cartera después del registro; si no aparece, la campaña terminó o no está disponible allí. Las monedas de bonificación son promocionales, sirven para regalos y llamadas dentro de Sigo y no tienen valor en efectivo.',
       },
     ],
     faqs: [
@@ -1302,10 +1294,6 @@ export const LANDINGS = [
         h: 'İlk günden neler var?',
         p: 'Ücretsiz hesap, özel mesajlaşma, sohbet içinde fotoğraf ve video paylaşımı, yerleşik çeviri ve isteğe bağlı sesli veya görüntülü arama. Aynı hesap iOS, Android ve web uygulamasında çalışır. Engelleme, bildirme ve yaş doğrulaması ilk günden itibaren var.',
       },
-      {
-        h: 'Yeni hesaplara lansman hediyesi',
-        p: 'Lansman döneminde yeni hesaplara hoş geldin hediyesi olarak 60 bonus coin tanımlanabilir. Hediye ülkenizde etkinse kayıttan sonra cüzdanınızda görünür; görünmüyorsa kampanya sona ermiş veya bulunduğunuz yerde geçerli değildir. Bonus coinler promosyoneldir, Sigo içinde hediye ve aramalarda kullanılır ve nakit değeri yoktur.',
-      },
     ],
     faqs: [
       {
@@ -1347,10 +1335,6 @@ export const LANDINGS = [
       {
         h: 'ما تحصل عليه من اليوم الأول',
         p: 'حساب مجاني، ورسائل خاصة، ومشاركة صور وفيديو داخل المحادثة، وترجمة مدمجة، ومكالمات صوتية أو مرئية اختيارية. الحساب نفسه يعمل على iOS وAndroid وتطبيق الويب. الحظر والإبلاغ وتأكيد العمر موجودة منذ البداية.',
-      },
-      {
-        h: 'هدية إطلاق للحسابات الجديدة',
-        p: 'خلال فترة الإطلاق، قد تحصل الحسابات الجديدة على 60 عملة إضافية كهدية ترحيب. إذا كانت الهدية مفعّلة في بلدك فستظهر في محفظتك بعد التسجيل؛ وإذا لم تظهر فالمرجح أن الحملة انتهت أو أنها غير متاحة هناك. العملات الإضافية ترويجية، وتُستخدم للهدايا والمكالمات داخل سيغو، وليس لها قيمة نقدية.',
       },
     ],
     faqs: [
@@ -1394,10 +1378,6 @@ export const LANDINGS = [
         h: 'Ano ang mayroon ka mula unang araw',
         p: 'Libreng account, pribadong mensahe, pagbabahagi ng larawan at video sa loob ng chat, built-in na translation, at opsyonal na voice o video call. Gumagana ang parehong account sa iOS, Android at web app. Nandiyan mula sa simula ang block, report at age confirmation.',
       },
-      {
-        h: 'Launch gift para sa bagong account',
-        p: 'Sa panahon ng launch, maaaring makatanggap ang bagong account ng 60 bonus coins bilang welcome gift. Kung aktibo ito sa iyong bansa, lalabas sa wallet pagkatapos mag-sign up; kung wala, maaaring tapos na ang campaign o hindi ito available doon. Ang bonus coins ay promotional, gamit para sa gifts at calls sa loob ng Sigo, at walang cash value.',
-      },
     ],
     faqs: [
       {
@@ -1439,10 +1419,6 @@ export const LANDINGS = [
       {
         h: 'O que você tem desde o primeiro dia',
         p: 'Conta grátis, mensagens privadas, fotos e vídeos dentro do chat, tradução integrada e chamadas de voz ou vídeo opcionais. A mesma conta funciona no iOS, Android e na web. Bloqueio, denúncia e confirmação de idade existem desde o início.',
-      },
-      {
-        h: 'Um presente de lançamento para contas novas',
-        p: 'Durante o lançamento, contas novas podem receber 60 moedas de bônus como presente de boas-vindas. Se o presente estiver ativo no seu país, ele aparece na carteira após o cadastro; se não aparecer, a campanha terminou ou não está disponível ali. Moedas de bônus são promocionais, servem para presentes e chamadas dentro do Sigo e não têm valor em dinheiro.',
       },
     ],
     faqs: [
