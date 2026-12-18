@@ -9,6 +9,7 @@ import { HOBBY_TOPICS } from './landings-hobbies.mjs';
 import { MISSING_ALTERNATIVE_TOPICS } from './landings-missing-alternatives.mjs';
 import { VIP_TOPICS } from './landings-vip.mjs';
 import { DATING_ALT_TOPICS, RELATIONSHIP_TOPICS } from './landings-dating.mjs';
+import { IDENTITY_COUNTRY_LANDINGS, IDENTITY_COUNTRY_TOPICS } from './landings-identity-countries.mjs';
 import { MESSAGING_ALT_TOPICS, SOCIAL_ALT_TOPICS, PRIVACY_TOPICS } from './landings-messaging.mjs';
 import { COUNTRIES } from './countries.mjs';
 import { CITIES } from './cities.mjs';
@@ -109,7 +110,7 @@ const th = getLanguage('th');
 ok(!/protect\s/.test(JSON.stringify(th)), 'Thai copy must not contain English "protect"');
 
 // ---------------------------------------------------------------- landings
-eq(LANDINGS.length, 2620, 'two thousand six hundred twenty landing pages');
+eq(LANDINGS.length, 2632, 'two thousand six hundred thirty-two landing pages');
 const EXPECTED_LANDING_COUNTS = {
   onlineChat: 17,
   meet: 17,
@@ -230,6 +231,9 @@ for (const topic of [...LANGUAGE_PRACTICE_TOPICS, ...HOBBY_TOPICS, ...MISSING_AL
 }
 for (const topic of VIP_TOPICS) {
   EXPECTED_LANDING_COUNTS[topic] = topic === 'vip' ? 17 : 1;
+}
+for (const topic of IDENTITY_COUNTRY_TOPICS) {
+  EXPECTED_LANDING_COUNTS[topic] = 1;
 }
 for (const topic of [...DATING_ALT_TOPICS, ...RELATIONSHIP_TOPICS, ...MESSAGING_ALT_TOPICS, ...SOCIAL_ALT_TOPICS, ...PRIVACY_TOPICS]) {
   EXPECTED_LANDING_COUNTS[topic] = 1;
@@ -394,7 +398,7 @@ for (const lang of LANGUAGES) {
 
 // ---------------------------------------------------------------- routes
 const pages = allPages();
-ok(pages.length === 24856, `expected 24856 indexable pages (got ${pages.length})`);
+ok(pages.length === 24868, `expected 24868 indexable pages (got ${pages.length})`);
 eq(pages.filter((p) => p.type === 'identity').length, 6783, 'identity page count');
 eq(pages.filter((p) => p.type === 'identity' && p.data.kind === 'hub').length, 153, 'identity hub count');
 eq(pages.filter((p) => p.type === 'identity' && p.data.kind === 'country').length, 861, 'identity country count');
@@ -491,6 +495,9 @@ ok(resolvePath('/tr/gay-arkadas-bul/')?.type === 'landing', 'Turkish gay friends
 ok(resolvePath('/tr/lezbiyen-arkadas-bul/')?.type === 'landing', 'Turkish lesbian friends guide resolves');
 ok(resolvePath('/ja/gei-tomodachi-chatto/')?.type === 'landing', 'Japanese gay friends guide resolves');
 ok(resolvePath('/ar/asdiqa-mithli-al-jins/')?.type === 'landing', 'Arabic gay friends guide resolves');
+for (const item of IDENTITY_COUNTRY_LANDINGS) {
+  ok(resolvePath(`/${item.language}/${item.slug}/`)?.type === 'landing', `identity country guide resolves: ${item.key}`);
+}
 ok(resolvePath('/fa/dustan-hamjensgara/')?.type === 'landing', 'Persian gay friends guide resolves');
 ok(!resolvePath('/tr/turkiye/sigo-unknown-topic/'), 'unknown country topic returns null');
 ok(!resolvePath('/tr/turkiye/trabzon/ortahisar/nowhere/'), 'unknown neighborhood route returns null');
@@ -551,7 +558,7 @@ function linkIsValid(href) {
 // Only a handful of pages are inspected again after the render pass; keeping
 // every rendered HTML string in memory would exhaust the heap at ~25k pages.
 const KEEP_HTML_TYPES = new Set(['home', 'landing', 'policy']);
-const KEEP_HTML_PATHS = new Set(['/en/world-clock/nigeria/', '/tr/turkiye/istanbul/', '/en/gay-chat/', '/tr/lezbiyen-sohbet/']);
+const KEEP_HTML_PATHS = new Set(['/en/world-clock/nigeria/', '/tr/turkiye/istanbul/', '/en/gay-chat/', '/tr/lezbiyen-sohbet/', '/es/chat-gay/', '/es/chat-gay/espana/', '/es/chat-lesbico/mexico/']);
 const rendered = new Map();
 for (const page of pages) {
   const { html, jsonLd } = renderPage(page);
@@ -708,6 +715,31 @@ ok((enGayGuide.match(/<details/g) || []).length >= 5, 'gay worldwide guide rende
 ok(rendered.get('/en/lesbian-friends-worldwide-chat/').includes('href="/en/lesbian-chat/"'), 'lesbian worldwide guide links lesbian hub');
 ok(rendered.get('/en/gay-chat/').includes('href="/en/gay-friends-worldwide-chat/"'), 'gay hub links worldwide guide');
 ok(rendered.get('/tr/lezbiyen-sohbet/').includes('href="/tr/lezbiyen-arkadas-bul/"'), 'Turkish lesbian hub links worldwide guide');
+
+// Country-specific gay/lesbian editorial guides: each page carries its own
+// angle, local language copy, quick facts, prose, FAQ, a checklist or steps
+// and reciprocal links to the matching identity hub/country pages.
+for (const item of IDENTITY_COUNTRY_LANDINGS) {
+  const html = rendered.get(`/${item.language}/${item.slug}/`);
+  ok(html, `country guide rendered: ${item.key}`);
+  ok(html.includes('class="hero-note guide-facts"'), `country guide facts: ${item.key}`);
+  ok(html.includes('class="wrap prose"'), `country guide prose wrap: ${item.key}`);
+  ok((html.match(/class="prose-block"/g) || []).length >= 4, `country guide prose blocks: ${item.key}`);
+  ok((html.match(/<details/g) || []).length >= 4, `country guide FAQs: ${item.key}`);
+  ok(html.includes('href="/legal/privacy"') && html.includes('href="/legal/child-safety"'), `country guide safety links: ${item.key}`);
+  if (item.checklist) ok(html.includes('class="check-list guide-checklist"'), `country guide checklist: ${item.key}`);
+  if (item.steps) ok(html.includes('class="steps guide-steps"'), `country guide steps: ${item.key}`);
+}
+const esSpainGuide = rendered.get('/es/chat-gay-lesbico-espana/');
+ok(esSpainGuide.includes('href="/es/chat-gay/espana/"'), 'Spain guide links gay identity country page');
+ok(esSpainGuide.includes('href="/es/chat-lesbico/espana/"'), 'Spain guide links lesbian identity country page');
+ok(esSpainGuide.includes('href="/es/chat-gay/"'), 'Spain guide links gay hub');
+ok(esSpainGuide.includes('class="steps guide-steps"'), 'Spain guide renders steps');
+ok(rendered.get('/es/chat-gay/espana/').includes('href="/es/chat-gay-lesbico-espana/"'), 'Spain gay country page links country guide');
+ok(rendered.get('/es/chat-lesbico/mexico/').includes('href="/es/amistad-gay-lesbica-mexico/"'), 'Mexico lesbian city/country page links country guide');
+ok(rendered.get('/es/chat-gay/').includes('href="/es/amistad-gay-lesbica-mexico/"'), 'Spanish gay hub links country guides');
+ok(rendered.get('/en/gay-lesbian-chat-usa/').includes('class="check-list guide-checklist"'), 'USA guide renders checklist');
+ok((rendered.get('/en/gay-lesbian-chat-usa/').match(/class="prose-block"/g) || []).length === 5, 'USA guide has five prose blocks');
 
 // Cancellation & refund policy pages render in all 17 languages with quick
 // facts, a summary checklist, sixteen prose sections, four numbered steps,

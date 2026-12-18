@@ -16,6 +16,7 @@ import { DISTRICTS } from './districts.mjs';
 import { NEIGHBORHOODS } from './neighborhoods.mjs';
 import { LANDINGS } from './landings.mjs';
 import { identityGuideMeta } from './landings-identity-guides.mjs';
+import { identityCountryGuideMeta, identityCountryGuidesForLanguage } from './landings-identity-countries.mjs';
 import { BLOG_POSTS, BLOG_INDEXES } from './blog.mjs';
 import { LANGUAGES } from './languages/index.mjs';
 
@@ -467,9 +468,19 @@ function ensureBuilt() {
         .filter(Boolean)
         .map((item) => ({ href: item.path, label: item.phrase }));
       const hubGuide = identityGuideMeta(page.language, page.identityKey);
-      page.related = hubGuide
+      const hubRelated = hubGuide
         ? [{ href: hubGuide.href, label: hubGuide.label, body: trimText(hubGuide.description, 120) }]
         : [];
+      if (page.identityKey === 'gay' || page.identityKey === 'lesbian') {
+        for (const countryGuide of identityCountryGuidesForLanguage(page.language)) {
+          hubRelated.push({
+            href: countryGuide.href,
+            label: countryGuide.label,
+            body: trimText(countryGuide.description, 120),
+          });
+        }
+      }
+      page.related = hubRelated;
     } else if (page.kind === 'country') {
       const country = countryByKey.get(page.countryKey);
       page.identityLinks = otherIdentities
@@ -511,6 +522,16 @@ function ensureBuilt() {
           label: countryGuide.label,
           body: trimText(countryGuide.description, 120),
         });
+      }
+      if (page.identityKey === 'gay' || page.identityKey === 'lesbian') {
+        const localCountryGuide = identityCountryGuideMeta(page.language, page.countryKey);
+        if (localCountryGuide) {
+          related.push({
+            href: localCountryGuide.href,
+            label: localCountryGuide.label,
+            body: trimText(localCountryGuide.description, 120),
+          });
+        }
       }
       page.related = related;
     } else {
@@ -558,6 +579,16 @@ function ensureBuilt() {
           label: cityGuide.label,
           body: trimText(cityGuide.description, 120),
         });
+      }
+      if (page.identityKey === 'gay' || page.identityKey === 'lesbian') {
+        const localCountryGuide = identityCountryGuideMeta(page.language, page.countryKey);
+        if (localCountryGuide) {
+          related.push({
+            href: localCountryGuide.href,
+            label: localCountryGuide.label,
+            body: trimText(localCountryGuide.description, 120),
+          });
+        }
       }
       page.related = related;
     }
