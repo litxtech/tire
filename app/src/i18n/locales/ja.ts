@@ -738,7 +738,7 @@ export const ja = makeLocale({
   'wallet.packagesPolicy.title': "coin購入ポリシー",
   'wallet.packagesPolicy.billing': "coinはアプリ内デジタルアイテムであり、Apple App StoreまたはGoogle Playを通じて課金されます。",
   'wallet.packagesPolicy.noCash': "coinは現金に交換できず、譲渡やユーザー間での送付もできません。",
-  'wallet.packagesPolicy.refunds': "購入したcoinのうち未使用のものは購入から24日以内であれば返金できます。ギフト、通話、その他の機能に使用済みのcoinは返金できません。",
+  'wallet.packagesPolicy.refunds': "購入したcoinのうち未使用のものは購入から24時間以内であれば返金できます。ギフト、通話、その他の機能に使用済みのcoinは返金できません。",
   'wallet.packagesPolicy.refundLink': "キャンセル・返金ポリシーを読む",
   'wallet.packagesPolicy.earnings': "クリエイター報酬はcoinではなく、本人確認と銀行口座の登録後にUSDで支払われます。",
   'wallet.howto.title': "クリエイター報酬の出金方法は？",

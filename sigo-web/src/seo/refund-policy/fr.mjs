@@ -4,13 +4,13 @@ export const FR = {
   meta: {
     title: 'Politique d’annulation et de remboursement — Pièces Sigo',
     description:
-      'Comment fonctionnent les remboursements de pièces Sigo : les pièces achetées non dépensées sont remboursables sous 24 jours. Pièces dépensées, cadeaux et appels non remboursables.',
+      'Comment fonctionnent les remboursements de pièces Sigo : les pièces achetées non dépensées sont remboursables sous 24 heures. Pièces dépensées, cadeaux et appels non remboursables.',
   },
   h1: 'Politique d’annulation et de remboursement',
   lead:
-    'Cette Politique d’annulation et de remboursement explique quand un achat de pièces Sigo peut être annulé et remboursé, comment fonctionne la règle des 24 jours pour les pièces que vous n’avez pas dépensées, et pourquoi un achat dont une pièce a déjà été dépensée — en cadeau virtuel à un autre utilisateur, en appel ou dans toute autre fonction de l’application — ne peut pas être remboursé. Elle se lit avec nos Conditions d’utilisation.',
+    'Cette Politique d’annulation et de remboursement explique quand un achat de pièces Sigo peut être annulé et remboursé, comment fonctionne la règle des 24 heures pour les pièces que vous n’avez pas dépensées, et pourquoi un achat dont une pièce a déjà été dépensée — en cadeau virtuel à un autre utilisateur, en appel ou dans toute autre fonction de l’application — ne peut pas être remboursé. Elle se lit avec nos Conditions d’utilisation.',
   quickFacts: [
-    '24 jours pour les pièces non dépensées',
+    '24 heures pour les pièces non dépensées',
     'Les pièces dépensées ne sont pas remboursables',
     'Cadeaux et appels sont définitifs une fois livrés',
     'Reçu du magasin requis',
@@ -19,7 +19,7 @@ export const FR = {
   summary: {
     title: 'En résumé',
     items: [
-      'Les pièces achetées encore intactes dans votre portefeuille peuvent être annulées et remboursées dans les 24 jours suivant la date d’achat.',
+      'Les pièces achetées encore intactes dans votre portefeuille peuvent être annulées et remboursées dans les 24 heures suivant la date d’achat.',
       'Dès qu’une pièce d’un achat est dépensée — cadeau virtuel à un autre utilisateur, appel audio ou vidéo, cadre, déverrouillage de photo ou toute autre fonction — cet achat n’est plus remboursable.',
       'Le remboursement n’est jamais repris à la personne qui a reçu votre cadeau ni à l’utilisateur qui a gagné lors d’un appel. C’est précisément pour cela que les pièces dépensées sont définitives.',
       'Si vous ne demandez pas de remboursement, les pièces achetées non dépensées restent simplement dans votre portefeuille Sigo et demeurent à votre disposition.',
@@ -37,12 +37,12 @@ export const FR = {
       ],
     },
     {
-      id: '24-days',
-      h: '2. La règle des 24 jours pour les pièces non dépensées',
+      id: '24-hours',
+      h: '2. La règle des 24 heures pour les pièces non dépensées',
       p: [
-        'Si vous avez acheté des pièces et qu’aucune pièce de cet achat n’a été dépensée, vous pouvez annuler l’achat et demander un remboursement dans les 24 jours suivant la date d’achat, décomptés à partir du moment où le magasin confirme le paiement sur votre compte.',
+        'Si vous avez acheté des pièces et qu’aucune pièce de cet achat n’a été dépensée, vous pouvez annuler l’achat et demander un remboursement dans les 24 heures suivant la date d’achat, décomptés à partir du moment où le magasin confirme le paiement sur votre compte.',
         'La règle est volontairement simple : les pièces doivent toujours se trouver dans votre portefeuille, entières et intactes. Lorsque les conditions de cette politique sont réunies, nous lançons le remboursement sur le moyen de paiement d’origine, l’achat est annulé et les pièces couvertes par le remboursement sont retirées de votre portefeuille, ainsi que les éventuelles pièces bonus créditées pour cet achat.',
-        'Passé le délai de 24 jours, les pièces achetées ne peuvent plus être annulées ni remboursées au titre de cette politique. Elles ne disparaissent pas : elles restent dans votre portefeuille tant que votre compte est actif.',
+        'Passé le délai de 24 heures, les pièces achetées ne peuvent plus être annulées ni remboursées au titre de cette politique. Elles ne disparaissent pas : elles restent dans votre portefeuille tant que votre compte est actif.',
       ],
     },
     {
@@ -99,8 +99,8 @@ export const FR = {
       id: 'consumer-rights',
       h: '8. Vos droits légaux',
       p: [
-        'Rien dans cette politique ne limite ni n’exclut un droit que vous tenez de la législation obligatoire de protection des consommateurs de votre pays de résidence. La règle des 24 jours est un engagement supplémentaire et volontaire de Sigo ; elle ne remplace ni ne réduit vos droits légaux.',
-        'Lorsque la loi obligatoire vous donne le droit d’annuler un achat numérique, ce droit reste disponible dans les conditions et délais fixés par cette loi. Lorsque cette politique est plus favorable que la loi — par exemple en accordant 24 jours pour les pièces non dépensées — c’est cette politique qui s’applique. Lorsque la loi est plus favorable que cette politique, la loi prévaut.',
+        'Rien dans cette politique ne limite ni n’exclut un droit que vous tenez de la législation obligatoire de protection des consommateurs de votre pays de résidence. La règle des 24 heures est un engagement supplémentaire et volontaire de Sigo ; elle ne remplace ni ne réduit vos droits légaux.',
+        'Lorsque la loi obligatoire vous donne le droit d’annuler un achat numérique, ce droit reste disponible dans les conditions et délais fixés par cette loi. Lorsque cette politique est plus favorable que la loi — par exemple en accordant 24 heures pour les pièces non dépensées — c’est cette politique qui s’applique. Lorsque la loi est plus favorable que cette politique, la loi prévaut.',
       ],
     },
     {
@@ -150,7 +150,7 @@ export const FR = {
   },
   notice: {
     title: 'Clients de l’UE et du Royaume-Uni',
-    body: 'Si vous êtes consommateur dans l’Union européenne ou au Royaume-Uni, vous disposez normalement de 14 jours pour vous rétracter d’un achat de contenu numérique, sauf si la fourniture a commencé avec votre consentement préalable exprès et la reconnaissance de la perte de votre droit de rétractation. Notre règle des 24 jours pour les pièces non dépensées s’ajoute à ces droits et ne les supprime jamais.',
+    body: 'Si vous êtes consommateur dans l’Union européenne ou au Royaume-Uni, vous disposez normalement de 14 jours pour vous rétracter d’un achat de contenu numérique, sauf si la fourniture a commencé avec votre consentement préalable exprès et la reconnaissance de la perte de votre droit de rétractation. Notre règle des 24 heures pour les pièces non dépensées s’ajoute à ces droits et ne les supprime jamais.',
   },
   contact: {
     title: 'Des questions sur un remboursement ?',
@@ -158,11 +158,11 @@ export const FR = {
   },
   faqs: [
     { q: 'Puis-je obtenir le remboursement de pièces déjà envoyées en cadeau ?', a: 'Non. Un cadeau est dépensé dès sa livraison, et la personne qui l’a reçu serait lésée par une annulation. Les achats dont des pièces ont été dépensées — en cadeaux, appels ou toute autre fonction — ne sont pas remboursables.' },
-    { q: 'Combien de temps ai-je pour demander un remboursement ?', a: 'Les pièces achetées encore non dépensées peuvent être remboursées dans les 24 jours suivant la date d’achat. Passé 24 jours, l’achat ne peut plus être annulé ni remboursé au titre de cette politique, mais les pièces restent dans votre portefeuille et demeurent utilisables.' },
+    { q: 'Combien de temps ai-je pour demander un remboursement ?', a: 'Les pièces achetées encore non dépensées peuvent être remboursées dans les 24 heures suivant la date d’achat. Passé 24 heures, l’achat ne peut plus être annulé ni remboursé au titre de cette politique, mais les pièces restent dans votre portefeuille et demeurent utilisables.' },
     { q: 'Comment demander le remboursement de pièces non dépensées ?', a: 'Envoyez un e-mail à support@litxtech.com depuis votre adresse enregistrée avec le reçu ou le numéro de commande de l’App Store ou de Google Play, la date d’achat et le nom du pack. Ne dépensez pas les pièces jusqu’à notre réponse, généralement sous 2 jours ouvrés.' },
     { q: 'Que deviennent les pièces bonus en cas de remboursement ?', a: 'Les pièces bonus, promotionnelles et cashback ne sont pas remboursées en argent. Lorsqu’un achat est remboursé, les pièces bonus créditées pour cet achat sont retirées de votre portefeuille ; si elles ont déjà été dépensées, leur valeur peut être compensée sur le remboursement.' },
     { q: 'Combien de temps prend le remboursement ?', a: 'Nous lançons les remboursements approuvés sous 2 jours ouvrés. L’argent revient sur votre moyen de paiement d’origine, généralement sous 5 à 10 jours ouvrés, selon l’App Store, Google Play et votre banque.' },
-    { q: 'Mes pièces sont toujours dans mon portefeuille après 24 jours. Vont-elles disparaître ?', a: 'Non. Les pièces achetées non dépensées restent dans votre portefeuille tant que votre compte est actif et conservent toute leur valeur. Elles ne peuvent simplement plus être échangées contre un remboursement en espèces au titre de cette politique.' },
+    { q: 'Mes pièces sont toujours dans mon portefeuille après 24 heures. Vont-elles disparaître ?', a: 'Non. Les pièces achetées non dépensées restent dans votre portefeuille tant que votre compte est actif et conservent toute leur valeur. Elles ne peuvent simplement plus être échangées contre un remboursement en espèces au titre de cette politique.' },
   ],
   related: {
     title: 'Pages liées',

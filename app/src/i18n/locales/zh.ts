@@ -739,7 +739,7 @@ export const zh = makeLocale({
   'wallet.packagesPolicy.title': "coin 购买政策",
   'wallet.packagesPolicy.billing': "coin 是通过 Apple App Store 或 Google Play 计费的应用内数字商品。",
   'wallet.packagesPolicy.noCash': "coin 不可兑换现金、不可转让，也不可在用户之间发送。",
-  'wallet.packagesPolicy.refunds': "购买后尚未花费的 coin 可在购买之日起 24 天内申请退款；已用于礼物、通话或其他功能的 coin 不可退款。",
+  'wallet.packagesPolicy.refunds': "购买后尚未花费的 coin 可在购买之日起 24 小时内申请退款；已用于礼物、通话或其他功能的 coin 不可退款。",
   'wallet.packagesPolicy.refundLink': "阅读取消与退款政策",
   'wallet.packagesPolicy.earnings': "创作者收益不是 coin；完成身份验证并添加银行账户后，将以 USD 支付。",
   'wallet.howto.title': "如何提取创作者收益？",

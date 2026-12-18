@@ -4,13 +4,13 @@ export const MS = {
   meta: {
     title: 'Dasar Pembatalan & Bayaran Balik — Syiling Sigo',
     description:
-      'Cara bayaran balik Syiling Sigo berfungsi: syiling yang dibeli dan belum digunakan boleh dibayar balik dalam 24 hari. Syiling terpakai, hadiah dan panggilan tidak.',
+      'Cara bayaran balik Syiling Sigo berfungsi: syiling yang dibeli dan belum digunakan boleh dibayar balik dalam 24 jam. Syiling terpakai, hadiah dan panggilan tidak.',
   },
   h1: 'Dasar Pembatalan & Bayaran Balik',
   lead:
-    'Dasar Pembatalan & Bayaran Balik ini menerangkan bila pembelian Syiling Sigo boleh dibatalkan dan dibayar balik, bagaimana peraturan 24 hari terpakai untuk syiling yang belum anda gunakan, dan mengapa pembelian yang mana-mana syilingnya sudah digunakan — untuk hadiah maya kepada pengguna lain, panggilan, atau ciri lain dalam aplikasi — tidak boleh dibayar balik. Dasar ini perlu dibaca bersama Terma Perkhidmatan kami.',
+    'Dasar Pembatalan & Bayaran Balik ini menerangkan bila pembelian Syiling Sigo boleh dibatalkan dan dibayar balik, bagaimana peraturan 24 jam terpakai untuk syiling yang belum anda gunakan, dan mengapa pembelian yang mana-mana syilingnya sudah digunakan — untuk hadiah maya kepada pengguna lain, panggilan, atau ciri lain dalam aplikasi — tidak boleh dibayar balik. Dasar ini perlu dibaca bersama Terma Perkhidmatan kami.',
   quickFacts: [
-    '24 hari untuk syiling belum digunakan',
+    '24 jam untuk syiling belum digunakan',
     'Syiling terpakai tidak boleh dibayar balik',
     'Hadiah dan panggilan muktamad selepas dihantar',
     'Perlu resit dari kedai',
@@ -19,7 +19,7 @@ export const MS = {
   summary: {
     title: 'Versi ringkas',
     items: [
-      'Syiling yang dibeli dan masih utuh di dompet anda boleh dibatalkan dan dibayar balik dalam 24 hari dari tarikh pembelian.',
+      'Syiling yang dibeli dan masih utuh di dompet anda boleh dibatalkan dan dibayar balik dalam 24 jam dari tarikh pembelian.',
       'Sebaik sahaja mana-mana syiling daripada sesuatu pembelian digunakan — hadiah maya kepada pengguna lain, panggilan suara atau video, bingkai, buka kunci foto, atau ciri lain dalam aplikasi — pembelian itu tidak boleh dibayar balik.',
       'Bayaran balik tidak pernah ditarik balik daripada orang yang menerima hadiah anda atau daripada pengguna yang memperoleh pendapatan daripada panggilan. Itulah sebabnya syiling yang sudah digunakan adalah muktamad.',
       'Jika anda tidak meminta bayaran balik, syiling yang dibeli dan belum digunakan kekal di dompet Sigo anda dan masih boleh anda gunakan.',
@@ -37,12 +37,12 @@ export const MS = {
       ],
     },
     {
-      id: '24-days',
-      h: '2. Peraturan 24 hari untuk syiling yang belum digunakan',
+      id: '24-hours',
+      h: '2. Peraturan 24 jam untuk syiling yang belum digunakan',
       p: [
-        'Jika anda telah membeli syiling dan tidak seorang pun syiling daripada pembelian itu telah digunakan, anda boleh membatalkan pembelian dan meminta bayaran balik dalam masa 24 hari dari tarikh pembelian, dikira dari saat kedai mengesahkan pembayaran ke akaun anda.',
+        'Jika anda telah membeli syiling dan tidak seorang pun syiling daripada pembelian itu telah digunakan, anda boleh membatalkan pembelian dan meminta bayaran balik dalam masa 24 jam dari tarikh pembelian, dikira dari saat kedai mengesahkan pembayaran ke akaun anda.',
         'Peraturannya sengaja dibuat mudah: syiling mesti masih berada di dompet anda, utuh dan belum disentuh. Apabila syarat dalam dasar ini dipenuhi, kami memulakan bayaran balik ke kaedah pembayaran asal, pembelian dibatalkan, dan syiling yang diliputi bayaran balik dibuang daripada dompet anda bersama syiling bonus yang dikreditkan untuk pembelian itu.',
-        'Selepas tempoh 24 hari tamat, syiling yang dibeli tidak lagi boleh dibatalkan dan dibayar balik di bawah dasar ini. Syiling tersebut tidak hilang: ia kekal di dompet anda selagi akaun anda aktif.',
+        'Selepas tempoh 24 jam tamat, syiling yang dibeli tidak lagi boleh dibatalkan dan dibayar balik di bawah dasar ini. Syiling tersebut tidak hilang: ia kekal di dompet anda selagi akaun anda aktif.',
       ],
     },
     {
@@ -99,8 +99,8 @@ export const MS = {
       id: 'consumer-rights',
       h: '8. Hak undang-undang anda',
       p: [
-        'Tiada apa-apa dalam dasar ini yang mengehadkan atau membatalkan hak yang anda miliki di bawah undang-undang perlindungan pengguna yang wajib di negara tempat anda tinggal. Peraturan 24 hari ialah komitmen tambahan yang bersifat sukarela daripada Sigo; ia tidak menggantikan atau mengurangkan hak undang-undang anda.',
-        'Jika undang-undang wajib memberi anda hak untuk membatalkan pembelian digital, hak itu tetap tersedia mengikut syarat dan tempoh yang ditetapkan oleh undang-undang tersebut. Jika dasar ini lebih menguntungkan daripada undang-undang — contohnya dengan memberi 24 hari untuk syiling yang belum digunakan — dasar inilah yang terpakai. Jika undang-undang lebih menguntungkan daripada dasar ini, undang-undang yang terpakai.',
+        'Tiada apa-apa dalam dasar ini yang mengehadkan atau membatalkan hak yang anda miliki di bawah undang-undang perlindungan pengguna yang wajib di negara tempat anda tinggal. Peraturan 24 jam ialah komitmen tambahan yang bersifat sukarela daripada Sigo; ia tidak menggantikan atau mengurangkan hak undang-undang anda.',
+        'Jika undang-undang wajib memberi anda hak untuk membatalkan pembelian digital, hak itu tetap tersedia mengikut syarat dan tempoh yang ditetapkan oleh undang-undang tersebut. Jika dasar ini lebih menguntungkan daripada undang-undang — contohnya dengan memberi 24 jam untuk syiling yang belum digunakan — dasar inilah yang terpakai. Jika undang-undang lebih menguntungkan daripada dasar ini, undang-undang yang terpakai.',
       ],
     },
     {
@@ -150,7 +150,7 @@ export const MS = {
   },
   notice: {
     title: 'Pelanggan EU dan UK',
-    body: 'Jika anda pengguna di Kesatuan Eropah atau United Kingdom, anda biasanya mempunyai 14 hari untuk membatalkan pembelian kandungan digital, kecuali penyediaan telah bermula dengan persetujuan nyata anda terlebih dahulu dan pengakuan bahawa hak pembatalan anda hilang. Peraturan 24 hari kami untuk syiling yang belum digunakan terpakai di samping hak tersebut dan tidak pernah membatalkannya.',
+    body: 'Jika anda pengguna di Kesatuan Eropah atau United Kingdom, anda biasanya mempunyai 14 hari untuk membatalkan pembelian kandungan digital, kecuali penyediaan telah bermula dengan persetujuan nyata anda terlebih dahulu dan pengakuan bahawa hak pembatalan anda hilang. Peraturan 24 jam kami untuk syiling yang belum digunakan terpakai di samping hak tersebut dan tidak pernah membatalkannya.',
   },
   contact: {
     title: 'Ada soalan tentang bayaran balik?',
@@ -158,11 +158,11 @@ export const MS = {
   },
   faqs: [
     { q: 'Bolehkah saya mendapat bayaran balik untuk syiling yang sudah saya hantar sebagai hadiah?', a: 'Tidak. Hadiah digunakan semasa dihantar, dan penerimanya akan dirugikan jika ditarik balik. Pembelian yang sudah mempunyai syiling digunakan — untuk hadiah, panggilan atau ciri lain — tidak boleh dibayar balik.' },
-    { q: 'Berapa lama saya boleh meminta bayaran balik?', a: 'Syiling yang dibeli dan belum digunakan boleh dibayar balik dalam 24 hari dari tarikh pembelian. Selepas 24 hari, pembelian tidak lagi boleh dibatalkan atau dibayar balik di bawah dasar ini, tetapi syiling kekal di dompet anda dan masih boleh digunakan.' },
+    { q: 'Berapa lama saya boleh meminta bayaran balik?', a: 'Syiling yang dibeli dan belum digunakan boleh dibayar balik dalam 24 jam dari tarikh pembelian. Selepas 24 jam, pembelian tidak lagi boleh dibatalkan atau dibayar balik di bawah dasar ini, tetapi syiling kekal di dompet anda dan masih boleh digunakan.' },
     { q: 'Bagaimana cara meminta bayaran balik untuk syiling yang belum digunakan?', a: 'Hantar e-mel ke support@litxtech.com dari alamat berdaftar anda dengan resit atau nombor pesanan App Store atau Google Play, tarikh pembelian dan nama pakej. Jangan gunakan syiling sehingga kami membalas, biasanya dalam 2 hari bekerja.' },
     { q: 'Apa yang berlaku kepada syiling bonus jika saya mendapat bayaran balik?', a: 'Syiling bonus, promosi dan rebat wang tidak dibayar balik secara tunai. Apabila pembelian dibayar balik, syiling bonus yang dikreditkan untuknya dibuang daripada dompet anda; jika sudah digunakan, nilainya boleh ditolak daripada bayaran balik.' },
     { q: 'Berapa lama bayaran balik diproses?', a: 'Kami memulakan bayaran balik yang diluluskan dalam 2 hari bekerja. Wang kembali ke kaedah pembayaran asal, biasanya dalam 5–10 hari bekerja, bergantung pada App Store, Google Play dan bank anda.' },
-    { q: 'Syiling saya masih di dompet selepas 24 hari. Adakah ia akan hilang?', a: 'Tidak. Syiling yang dibeli dan belum digunakan kekal di dompet anda selagi akaun aktif dan nilainya kekal penuh. Ia hanya tidak lagi boleh ditukar dengan bayaran balik tunai di bawah dasar ini.' },
+    { q: 'Syiling saya masih di dompet selepas 24 jam. Adakah ia akan hilang?', a: 'Tidak. Syiling yang dibeli dan belum digunakan kekal di dompet anda selagi akaun aktif dan nilainya kekal penuh. Ia hanya tidak lagi boleh ditukar dengan bayaran balik tunai di bawah dasar ini.' },
   ],
   related: {
     title: 'Halaman berkaitan',

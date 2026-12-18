@@ -742,7 +742,7 @@ export const fa = makeLocale({
   'wallet.packagesPolicy.title': "سیاست خرید coin",
   'wallet.packagesPolicy.billing': "coinها اقلام دیجیتال درون‌برنامه‌ای هستند که از طریق Apple App Store یا Google Play صورت‌حساب می‌شوند.",
   'wallet.packagesPolicy.noCash': "coinها قابل تبدیل به پول نقد، انتقال یا ارسال بین کاربران نیستند.",
-  'wallet.packagesPolicy.refunds': "سکه‌های خریداری‌شده‌ای که هنوز خرج نشده‌اند تا ۲۴ روز پس از خرید قابل بازپرداخت هستند؛ سکه‌هایی که برای هدیه، تماس یا سایر امکانات خرج شده‌اند قابل بازپرداخت نیستند.",
+  'wallet.packagesPolicy.refunds': "سکه‌های خریداری‌شده‌ای که هنوز خرج نشده‌اند تا ۲۴ ساعت پس از خرید قابل بازپرداخت هستند؛ سکه‌هایی که برای هدیه، تماس یا سایر امکانات خرج شده‌اند قابل بازپرداخت نیستند.",
   'wallet.packagesPolicy.refundLink': "خواندن سیاست لغو و بازپرداخت",
   'wallet.packagesPolicy.earnings': "درآمد سازنده coin نیست؛ پس از احراز هویت و افزودن حساب بانکی، به دلار آمریکا (USD) پرداخت می‌شود.",
   'wallet.howto.title': "چگونه درآمد سازنده را برداشت کنم؟",

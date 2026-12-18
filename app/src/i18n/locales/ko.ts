@@ -739,7 +739,7 @@ export const ko = makeLocale({
   'wallet.packagesPolicy.title': "coin 구매 정책",
   'wallet.packagesPolicy.billing': "coin은 Apple App Store 또는 Google Play를 통해 결제되는 인앱 디지털 아이템입니다.",
   'wallet.packagesPolicy.noCash': "coin은 현금으로 교환하거나 양도할 수 없으며 사용자 간에 전송할 수 없습니다.",
-  'wallet.packagesPolicy.refunds': "구매한 coin 중 아직 사용하지 않은 coin은 구매 후 24일 이내에 환불받을 수 있으며, 선물·통화·기타 기능에 이미 사용한 coin은 환불할 수 없습니다.",
+  'wallet.packagesPolicy.refunds': "구매한 coin 중 아직 사용하지 않은 coin은 구매 후 24시간 이내에 환불받을 수 있으며, 선물·통화·기타 기능에 이미 사용한 coin은 환불할 수 없습니다.",
   'wallet.packagesPolicy.refundLink': "취소 및 환불 정책 읽기",
   'wallet.packagesPolicy.earnings': "크리에이터 수익은 coin이 아니며, 본인 인증과 은행 계좌 등록 후 USD로 지급됩니다.",
   'wallet.howto.title': "크리에이터 수익은 어떻게 출금하나요?",

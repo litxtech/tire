@@ -4,13 +4,13 @@ export const ID = {
   meta: {
     title: 'Kebijakan Pembatalan & Pengembalian Dana — Koin Sigo',
     description:
-      'Cara kerja pengembalian dana Koin Sigo: koin yang dibeli dan belum terpakai bisa dikembalikan dalam 24 hari. Koin terpakai, hadiah, dan panggilan tidak dapat dikembalikan.',
+      'Cara kerja pengembalian dana Koin Sigo: koin yang dibeli dan belum terpakai bisa dikembalikan dalam 24 jam. Koin terpakai, hadiah, dan panggilan tidak dapat dikembalikan.',
   },
   h1: 'Kebijakan Pembatalan & Pengembalian Dana',
   lead:
-    'Kebijakan Pembatalan & Pengembalian Dana ini menjelaskan kapan pembelian Koin Sigo dapat dibatalkan dan dikembalikan, bagaimana aturan 24 hari berlaku untuk koin yang belum Anda pakai, dan mengapa pembelian yang salah satu koinnya sudah terpakai — untuk hadiah virtual ke pengguna lain, panggilan, atau fitur lain di aplikasi — tidak dapat dikembalikan. Kebijakan ini dibaca bersama Ketentuan Layanan kami.',
+    'Kebijakan Pembatalan & Pengembalian Dana ini menjelaskan kapan pembelian Koin Sigo dapat dibatalkan dan dikembalikan, bagaimana aturan 24 jam berlaku untuk koin yang belum Anda pakai, dan mengapa pembelian yang salah satu koinnya sudah terpakai — untuk hadiah virtual ke pengguna lain, panggilan, atau fitur lain di aplikasi — tidak dapat dikembalikan. Kebijakan ini dibaca bersama Ketentuan Layanan kami.',
   quickFacts: [
-    '24 hari untuk koin belum terpakai',
+    '24 jam untuk koin belum terpakai',
     'Koin terpakai tidak dapat dikembalikan',
     'Hadiah dan panggilan final setelah terkirim',
     'Perlu struk dari toko',
@@ -19,7 +19,7 @@ export const ID = {
   summary: {
     title: 'Versi singkat',
     items: [
-      'Koin yang dibeli dan masih utuh di dompet Anda dapat dibatalkan dan dikembalikan dalam 24 hari sejak tanggal pembelian.',
+      'Koin yang dibeli dan masih utuh di dompet Anda dapat dibatalkan dan dikembalikan dalam 24 jam sejak tanggal pembelian.',
       'Setelah ada koin dari suatu pembelian yang terpakai — hadiah virtual ke pengguna lain, panggilan suara atau video, bingkai, buka foto, atau fitur lain di aplikasi — pembelian itu tidak dapat dikembalikan.',
       'Pengembalian dana tidak pernah ditarik dari orang yang menerima hadiah Anda atau dari pengguna yang berpenghasilan dari panggilan. Itulah sebabnya koin yang sudah terpakai bersifat final.',
       'Jika Anda tidak meminta pengembalian dana, koin yang dibeli dan belum terpakai tetap berada di dompet Sigo Anda dan tetap bisa Anda gunakan.',
@@ -37,12 +37,12 @@ export const ID = {
       ],
     },
     {
-      id: '24-days',
-      h: '2. Aturan 24 hari untuk koin yang belum terpakai',
+      id: '24-hours',
+      h: '2. Aturan 24 jam untuk koin yang belum terpakai',
       p: [
-        'Jika Anda telah membeli koin dan tidak satu pun koin dari pembelian itu terpakai, Anda dapat membatalkan pembelian dan meminta pengembalian dana dalam 24 hari sejak tanggal pembelian, dihitung dari saat toko mengonfirmasi pembayaran ke akun Anda.',
+        'Jika Anda telah membeli koin dan tidak satu pun koin dari pembelian itu terpakai, Anda dapat membatalkan pembelian dan meminta pengembalian dana dalam 24 jam sejak tanggal pembelian, dihitung dari saat toko mengonfirmasi pembayaran ke akun Anda.',
         'Aturannya sengaja dibuat sederhana: koin harus masih berada di dompet Anda, utuh dan belum disentuh. Bila syarat dalam kebijakan ini terpenuhi, kami memulai pengembalian dana ke metode pembayaran semula, pembelian dibatalkan, dan koin yang tercakup pengembalian dana dihapus dari dompet Anda bersama koin bonus yang dikreditkan untuk pembelian itu.',
-        'Setelah jendela 24 hari lewat, koin yang dibeli tidak dapat lagi dibatalkan dan dikembalikan berdasarkan kebijakan ini. Koin tersebut tidak hilang: tetap berada di dompet Anda selama akun Anda aktif.',
+        'Setelah jendela 24 jam lewat, koin yang dibeli tidak dapat lagi dibatalkan dan dikembalikan berdasarkan kebijakan ini. Koin tersebut tidak hilang: tetap berada di dompet Anda selama akun Anda aktif.',
       ],
     },
     {
@@ -99,8 +99,8 @@ export const ID = {
       id: 'consumer-rights',
       h: '8. Hak hukum Anda',
       p: [
-        'Tidak ada dalam kebijakan ini yang membatasi atau menghapus hak apa pun yang Anda miliki berdasarkan hukum perlindungan konsumen yang wajib di negara tempat Anda tinggal. Aturan 24 hari adalah komitmen tambahan yang bersifat sukarela dari Sigo; aturan ini tidak menggantikan atau mengurangi hak hukum Anda.',
-        'Jika hukum yang wajib memberi Anda hak untuk membatalkan pembelian digital, hak itu tetap tersedia sesuai syarat dan tenggat yang ditetapkan hukum tersebut. Jika kebijakan ini lebih menguntungkan daripada hukum — misalnya dengan memberi 24 hari untuk koin yang belum terpakai — kebijakan inilah yang berlaku. Jika hukum lebih menguntungkan daripada kebijakan ini, hukum yang berlaku.',
+        'Tidak ada dalam kebijakan ini yang membatasi atau menghapus hak apa pun yang Anda miliki berdasarkan hukum perlindungan konsumen yang wajib di negara tempat Anda tinggal. Aturan 24 jam adalah komitmen tambahan yang bersifat sukarela dari Sigo; aturan ini tidak menggantikan atau mengurangi hak hukum Anda.',
+        'Jika hukum yang wajib memberi Anda hak untuk membatalkan pembelian digital, hak itu tetap tersedia sesuai syarat dan tenggat yang ditetapkan hukum tersebut. Jika kebijakan ini lebih menguntungkan daripada hukum — misalnya dengan memberi 24 jam untuk koin yang belum terpakai — kebijakan inilah yang berlaku. Jika hukum lebih menguntungkan daripada kebijakan ini, hukum yang berlaku.',
       ],
     },
     {
@@ -150,7 +150,7 @@ export const ID = {
   },
   notice: {
     title: 'Pelanggan UE dan Inggris',
-    body: 'Jika Anda konsumen di Uni Eropa atau Inggris Raya, Anda biasanya memiliki 14 hari untuk membatalkan pembelian konten digital, kecuali penyediaan telah dimulai dengan persetujuan tegas Anda sebelumnya dan pengakuan bahwa hak membatalkan Anda hilang. Aturan 24 hari kami untuk koin yang belum terpakai berlaku di samping hak-hak tersebut dan tidak pernah menghapusnya.',
+    body: 'Jika Anda konsumen di Uni Eropa atau Inggris Raya, Anda biasanya memiliki 14 hari untuk membatalkan pembelian konten digital, kecuali penyediaan telah dimulai dengan persetujuan tegas Anda sebelumnya dan pengakuan bahwa hak membatalkan Anda hilang. Aturan 24 jam kami untuk koin yang belum terpakai berlaku di samping hak-hak tersebut dan tidak pernah menghapusnya.',
   },
   contact: {
     title: 'Ada pertanyaan tentang pengembalian dana?',
@@ -158,11 +158,11 @@ export const ID = {
   },
   faqs: [
     { q: 'Dapatkah saya mendapat pengembalian dana untuk koin yang sudah saya kirim sebagai hadiah?', a: 'Tidak. Hadiah terpakai saat dikirim, dan penerimanya akan dirugikan jika ditarik kembali. Pembelian yang sudah ada koin terpakai — untuk hadiah, panggilan, atau fitur lain — tidak dapat dikembalikan.' },
-    { q: 'Berapa lama saya bisa meminta pengembalian dana?', a: 'Koin yang dibeli dan belum terpakai dapat dikembalikan dalam 24 hari sejak tanggal pembelian. Setelah 24 hari, pembelian tidak dapat lagi dibatalkan atau dikembalikan berdasarkan kebijakan ini, tetapi koin tetap di dompet Anda dan tetap dapat digunakan.' },
+    { q: 'Berapa lama saya bisa meminta pengembalian dana?', a: 'Koin yang dibeli dan belum terpakai dapat dikembalikan dalam 24 jam sejak tanggal pembelian. Setelah 24 jam, pembelian tidak dapat lagi dibatalkan atau dikembalikan berdasarkan kebijakan ini, tetapi koin tetap di dompet Anda dan tetap dapat digunakan.' },
     { q: 'Bagaimana cara meminta pengembalian dana untuk koin yang belum terpakai?', a: 'Kirim email ke support@litxtech.com dari alamat terdaftar Anda dengan struk atau nomor pesanan App Store atau Google Play, tanggal pembelian, dan nama paket. Jangan pakai koin sampai kami membalas, biasanya dalam 2 hari kerja.' },
     { q: 'Apa yang terjadi pada koin bonus jika saya mendapat pengembalian dana?', a: 'Koin bonus, promosi, dan cashback tidak dikembalikan secara tunai. Saat pembelian dikembalikan, koin bonus yang dikreditkan untuknya dihapus dari dompet Anda; jika sudah terpakai, nilainya dapat diperhitungkan terhadap pengembalian dana.' },
     { q: 'Berapa lama pengembalian dana diproses?', a: 'Kami memulai pengembalian dana yang disetujui dalam 2 hari kerja. Uang kembali ke metode pembayaran semula, biasanya dalam 5–10 hari kerja, tergantung App Store, Google Play, dan bank Anda.' },
-    { q: 'Koin saya masih di dompet setelah 24 hari. Apakah akan hilang?', a: 'Tidak. Koin yang dibeli dan belum terpakai tetap di dompet Anda selama akun aktif dan nilainya tetap penuh. Koin tersebut hanya tidak lagi dapat ditukar dengan pengembalian dana tunai berdasarkan kebijakan ini.' },
+    { q: 'Koin saya masih di dompet setelah 24 jam. Apakah akan hilang?', a: 'Tidak. Koin yang dibeli dan belum terpakai tetap di dompet Anda selama akun aktif dan nilainya tetap penuh. Koin tersebut hanya tidak lagi dapat ditukar dengan pengembalian dana tunai berdasarkan kebijakan ini.' },
   ],
   related: {
     title: 'Halaman terkait',

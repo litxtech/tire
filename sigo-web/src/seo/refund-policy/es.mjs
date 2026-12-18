@@ -4,13 +4,13 @@ export const ES = {
   meta: {
     title: 'Política de Cancelación y Reembolso — Monedas Sigo',
     description:
-      'Cómo funcionan los reembolsos de monedas Sigo: las monedas no gastadas se reembolsan en 24 días. Monedas gastadas, regalos y llamadas no son reembolsables.',
+      'Cómo funcionan los reembolsos de monedas Sigo: las monedas no gastadas se reembolsan en 24 horas. Monedas gastadas, regalos y llamadas no son reembolsables.',
   },
   h1: 'Política de Cancelación y Reembolso',
   lead:
-    'Esta Política de Cancelación y Reembolso explica cuándo se puede cancelar y reembolsar una compra de monedas Sigo, cómo funciona la regla de 24 días para las monedas que no has gastado y por qué una compra de la que ya se ha gastado alguna moneda — en un regalo virtual a otro usuario, una llamada o cualquier otra función de la app — no puede reembolsarse. Debe leerse junto con nuestros Términos del Servicio.',
+    'Esta Política de Cancelación y Reembolso explica cuándo se puede cancelar y reembolsar una compra de monedas Sigo, cómo funciona la regla de 24 horas para las monedas que no has gastado y por qué una compra de la que ya se ha gastado alguna moneda — en un regalo virtual a otro usuario, una llamada o cualquier otra función de la app — no puede reembolsarse. Debe leerse junto con nuestros Términos del Servicio.',
   quickFacts: [
-    '24 días para monedas no gastadas',
+    '24 horas para monedas no gastadas',
     'Las monedas gastadas no se reembolsan',
     'Regalos y llamadas son definitivos',
     'Se requiere el recibo de la tienda',
@@ -19,7 +19,7 @@ export const ES = {
   summary: {
     title: 'Resumen breve',
     items: [
-      'Las monedas compradas que siguen intactas en tu cartera pueden cancelarse y reembolsarse dentro de los 24 días siguientes a la fecha de compra.',
+      'Las monedas compradas que siguen intactas en tu cartera pueden cancelarse y reembolsarse dentro de las 24 horas siguientes a la fecha de compra.',
       'En cuanto se gasta cualquier moneda de una compra — un regalo virtual a otro usuario, una llamada de voz o vídeo, un marco, un desbloqueo de foto o cualquier otra función — esa compra no es reembolsable.',
       'El reembolso nunca se recupera de la persona que recibió tu regalo ni del usuario que ganó en una llamada. Por eso mismo las monedas gastadas son definitivas.',
       'Si no solicitas un reembolso, las monedas compradas no gastadas simplemente se quedan en tu cartera Sigo y siguen disponibles para ti.',
@@ -37,12 +37,12 @@ export const ES = {
       ],
     },
     {
-      id: '24-days',
-      h: '2. La regla de 24 días para monedas no gastadas',
+      id: '24-hours',
+      h: '2. La regla de 24 horas para monedas no gastadas',
       p: [
-        'Si has comprado monedas y no se ha gastado ni una sola moneda de esa compra, puedes cancelar la compra y solicitar un reembolso dentro de los 24 días siguientes a la fecha de compra, contados desde el momento en que la tienda confirma el pago en tu cuenta.',
+        'Si has comprado monedas y no se ha gastado ni una sola moneda de esa compra, puedes cancelar la compra y solicitar un reembolso dentro de las 24 horas siguientes a la fecha de compra, contados desde el momento en que la tienda confirma el pago en tu cuenta.',
         'La regla es deliberadamente sencilla: las monedas deben seguir en tu cartera, completas e intactas. Cuando se cumplen las condiciones de esta política, iniciamos el reembolso al método de pago original, se cancela la compra y las monedas cubiertas por el reembolso se retiran de tu cartera junto con las monedas de bonificación acreditadas por esa compra.',
-        'Transcurridos los 24 días, las monedas compradas ya no pueden cancelarse ni reembolsarse conforme a esta política. No desaparecen: se quedan en tu cartera mientras tu cuenta siga activa.',
+        'Transcurridas las 24 horas, las monedas compradas ya no pueden cancelarse ni reembolsarse conforme a esta política. No desaparecen: se quedan en tu cartera mientras tu cuenta siga activa.',
       ],
     },
     {
@@ -99,8 +99,8 @@ export const ES = {
       id: 'consumer-rights',
       h: '8. Tus derechos legales',
       p: [
-        'Nada en esta política limita o excluye ningún derecho que tengas conforme a la legislación obligatoria de protección de consumidores de tu país de residencia. La regla de 24 días es un compromiso adicional y voluntario de Sigo; no sustituye ni reduce tus derechos legales.',
-        'Cuando la ley obligatoria te da derecho a cancelar una compra digital, ese derecho sigue disponible en las condiciones y plazos que fije esa ley. Cuando esta política es más favorable que la ley — por ejemplo al permitir 24 días para monedas no gastadas — se aplica esta política. Cuando la ley es más favorable que esta política, prevalece la ley.',
+        'Nada en esta política limita o excluye ningún derecho que tengas conforme a la legislación obligatoria de protección de consumidores de tu país de residencia. La regla de 24 horas es un compromiso adicional y voluntario de Sigo; no sustituye ni reduce tus derechos legales.',
+        'Cuando la ley obligatoria te da derecho a cancelar una compra digital, ese derecho sigue disponible en las condiciones y plazos que fije esa ley. Cuando esta política es más favorable que la ley — por ejemplo al permitir 24 horas para monedas no gastadas — se aplica esta política. Cuando la ley es más favorable que esta política, prevalece la ley.',
       ],
     },
     {
@@ -150,7 +150,7 @@ export const ES = {
   },
   notice: {
     title: 'Clientes de la UE y el Reino Unido',
-    body: 'Si eres consumidor en la Unión Europea o el Reino Unido, normalmente tienes 14 días para desistir de una compra de contenido digital, salvo que el suministro haya comenzado con tu consentimiento expreso previo y la aceptación de que pierdes tu derecho de desistimiento. Nuestra regla de 24 días para monedas no gastadas se suma a estos derechos y nunca los elimina.',
+    body: 'Si eres consumidor en la Unión Europea o el Reino Unido, normalmente tienes 14 días para desistir de una compra de contenido digital, salvo que el suministro haya comenzado con tu consentimiento expreso previo y la aceptación de que pierdes tu derecho de desistimiento. Nuestra regla de 24 horas para monedas no gastadas se suma a estos derechos y nunca los elimina.',
   },
   contact: {
     title: '¿Preguntas sobre un reembolso?',
@@ -158,11 +158,11 @@ export const ES = {
   },
   faqs: [
     { q: '¿Puedo obtener un reembolso por monedas que ya envié como regalo?', a: 'No. Un regalo se gasta en el momento en que se entrega y la persona que lo recibió se vería perjudicada por una reversión. Las compras de las que se ha gastado alguna moneda — en regalos, llamadas o cualquier otra función — no son reembolsables.' },
-    { q: '¿Cuánto tiempo tengo para solicitar un reembolso?', a: 'Las monedas compradas que siguen sin gastar pueden reembolsarse en los 24 días siguientes a la fecha de compra. Pasados los 24 días, la compra ya no puede cancelarse ni reembolsarse conforme a esta política, pero las monedas permanecen en tu cartera y siguen siendo utilizables.' },
+    { q: '¿Cuánto tiempo tengo para solicitar un reembolso?', a: 'Las monedas compradas que siguen sin gastar pueden reembolsarse en las 24 horas siguientes a la fecha de compra. Pasadas las 24 horas, la compra ya no puede cancelarse ni reembolsarse conforme a esta política, pero las monedas permanecen en tu cartera y siguen siendo utilizables.' },
     { q: '¿Cómo solicito un reembolso por monedas no gastadas?', a: 'Envía un correo a support@litxtech.com desde tu dirección registrada con el recibo o número de pedido de la App Store o Google Play, la fecha de compra y el nombre del paquete. No gastes las monedas hasta que respondamos, normalmente en 2 días hábiles.' },
     { q: '¿Qué pasa con las monedas de bonificación si me reembolsan?', a: 'Las monedas de bonificación, promocionales y de cashback no se reembolsan en dinero. Cuando se reembolsa una compra, las monedas de bonificación acreditadas por ella se retiran de tu cartera; si ya se habían gastado, su valor puede compensarse contra el reembolso.' },
     { q: '¿Cuánto tarda el reembolso?', a: 'Iniciamos los reembolsos aprobados en 2 días hábiles. El dinero vuelve a tu método de pago original, normalmente en 5–10 días hábiles, según la App Store, Google Play y tu banco.' },
-    { q: 'Mis monedas siguen en mi cartera después de 24 días. ¿Desaparecerán?', a: 'No. Las monedas compradas no gastadas permanecen en tu cartera mientras tu cuenta esté activa y conservan todo su valor. Simplemente ya no pueden cambiarse por un reembolso en efectivo conforme a esta política.' },
+    { q: 'Mis monedas siguen en mi cartera después de 24 horas. ¿Desaparecerán?', a: 'No. Las monedas compradas no gastadas permanecen en tu cartera mientras tu cuenta esté activa y conservan todo su valor. Simplemente ya no pueden cambiarse por un reembolso en efectivo conforme a esta política.' },
   ],
   related: {
     title: 'Páginas relacionadas',

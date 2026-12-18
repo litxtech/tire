@@ -121,7 +121,7 @@ Three new blog topics are published in every one of the 17 site languages (51 po
 - [Terms of Service](https://sigochat.com/legal/terms)
 - [Child Safety](https://sigochat.com/legal/child-safety)
 - [Account deletion](https://sigochat.com/legal/delete-account)
-- [Cancellation & Refund Policy](https://sigochat.com/en/cancellation-refund-policy/): Purchased coins still unspent in the wallet can be cancelled and refunded within 24 days of purchase; once any coin from a purchase is spent on a gift, a call or any other feature, that purchase is non-refundable. Published in all 17 languages (for example https://sigochat.com/tr/iptal-iade-politikasi/ , https://sigochat.com/es/politica-cancelacion-reembolso/ , https://sigochat.com/ar/siyasat-alilgha-walistirad/ ).
+- [Cancellation & Refund Policy](https://sigochat.com/en/cancellation-refund-policy/): Purchased coins still unspent in the wallet can be cancelled and refunded within 24 hours of purchase; once any coin from a purchase is spent on a gift, a call or any other feature, that purchase is non-refundable. Published in all 17 languages (for example https://sigochat.com/tr/iptal-iade-politikasi/ , https://sigochat.com/es/politica-cancelacion-reembolso/ , https://sigochat.com/ar/siyasat-alilgha-walistirad/ ).
 - [Cashback Policy](https://sigochat.com/legal/cashback)
 - [Refund summary page](https://sigochat.com/refunds)
 - [Contact](https://sigochat.com/contact)

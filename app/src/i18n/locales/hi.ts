@@ -738,7 +738,7 @@ export const hi = makeLocale({
   'wallet.packagesPolicy.title': "coin खरीद नीति",
   'wallet.packagesPolicy.billing': "coin इन-ऐप डिजिटल आइटम हैं जिनका बिल Apple App Store या Google Play के ज़रिए होता है।",
   'wallet.packagesPolicy.noCash': "coin को नकद में बदला, स्थानांतरित या उपयोगकर्ताओं के बीच भेजा नहीं जा सकता।",
-  'wallet.packagesPolicy.refunds': "खरीदे गए और अभी तक खर्च न किए गए coin खरीद की तारीख से 24 दिनों के भीतर रिफ़ंड किए जा सकते हैं; उपहार, कॉल या अन्य सुविधाओं पर खर्च हो चुके coin रिफ़ंड नहीं हो सकते।",
+  'wallet.packagesPolicy.refunds': "खरीदे गए और अभी तक खर्च न किए गए coin खरीद की तारीख से 24 घंटों के भीतर रिफ़ंड किए जा सकते हैं; उपहार, कॉल या अन्य सुविधाओं पर खर्च हो चुके coin रिफ़ंड नहीं हो सकते।",
   'wallet.packagesPolicy.refundLink': "रद्दीकरण और धनवापसी नीति पढ़ें",
   'wallet.packagesPolicy.earnings': "क्रिएटर कमाई coin नहीं है; पहचान सत्यापन और बैंक खाता जोड़ने के बाद इसका भुगतान USD में किया जाता है।",
   'wallet.howto.title': "क्रिएटर कमाई कैसे निकालें?",

@@ -738,7 +738,7 @@ export const th = makeLocale({
   'wallet.packagesPolicy.title': "นโยบายการซื้อ coin",
   'wallet.packagesPolicy.billing': "coin เป็นสินค้าดิจิทัลในแอปที่เรียกเก็บเงินผ่าน Apple App Store หรือ Google Play",
   'wallet.packagesPolicy.noCash': "coin ไม่สามารถแลกเป็นเงินสด โอน หรือส่งระหว่างผู้ใช้ได้",
-  'wallet.packagesPolicy.refunds': "coin ที่ซื้อและยังไม่ได้ใช้สามารถขอคืนเงินได้ภายใน 24 วันนับจากวันที่ซื้อ ส่วน coin ที่ใช้ไปแล้วกับของขวัญ การโทร หรือฟีเจอร์อื่นจะไม่สามารถขอคืนเงินได้",
+  'wallet.packagesPolicy.refunds': "coin ที่ซื้อและยังไม่ได้ใช้สามารถขอคืนเงินได้ภายใน 24 ชั่วโมงนับจากวันที่ซื้อ ส่วน coin ที่ใช้ไปแล้วกับของขวัญ การโทร หรือฟีเจอร์อื่นจะไม่สามารถขอคืนเงินได้",
   'wallet.packagesPolicy.refundLink': "อ่านนโยบายการยกเลิกและคืนเงิน",
   'wallet.packagesPolicy.earnings': "รายได้ของผู้สร้างไม่ใช่ coin แต่จะจ่ายเป็น USD หลังการยืนยันตัวตนและเพิ่มบัญชีธนาคารแล้ว",
   'wallet.howto.title': "ฉันจะถอนรายได้ของผู้สร้างได้อย่างไร?",

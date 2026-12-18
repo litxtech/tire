@@ -4,13 +4,13 @@ export const FIL = {
   meta: {
     title: 'Patakaran sa Pagkansela at Refund — Sigo Coins',
     description:
-      'Paano gumagana ang refund ng Sigo coins: ang hindi nagamit na biniling coins ay maaaring i-refund sa loob ng 24 araw. Nagamit na coins, regalo at tawag ay hindi na maibabalik.',
+      'Paano gumagana ang refund ng Sigo coins: ang hindi nagamit na biniling coins ay maaaring i-refund sa loob ng 24 oras. Nagamit na coins, regalo at tawag ay hindi na maibabalik.',
   },
   h1: 'Patakaran sa Pagkansela at Refund',
   lead:
-    'Ipinaliliwanag ng Patakaran sa Pagkansela at Refund na ito kung kailan makakansela at maire-refund ang isang biniling Sigo coin, paano gumagana ang 24-araw na panuntunan para sa mga coin na hindi mo pa nagagamit, at bakit hindi na maire-refund ang isang binili kung saan may nagamit nang coin — sa virtual na regalo sa ibang user, sa tawag o sa iba pang feature ng app. Dapat itong basahin kasama ng aming Mga Tuntunin ng Serbisyo.',
+    'Ipinaliliwanag ng Patakaran sa Pagkansela at Refund na ito kung kailan makakansela at maire-refund ang isang biniling Sigo coin, paano gumagana ang 24-oras na panuntunan para sa mga coin na hindi mo pa nagagamit, at bakit hindi na maire-refund ang isang binili kung saan may nagamit nang coin — sa virtual na regalo sa ibang user, sa tawag o sa iba pang feature ng app. Dapat itong basahin kasama ng aming Mga Tuntunin ng Serbisyo.',
   quickFacts: [
-    '24 araw para sa hindi nagamit na coin',
+    '24 oras para sa hindi nagamit na coin',
     'Hindi maire-refund ang nagamit na coin',
     'Final ang regalo at tawag kapag naipadala na',
     'Kailangan ang resibo ng store',
@@ -19,7 +19,7 @@ export const FIL = {
   summary: {
     title: 'Maikling bersyon',
     items: [
-      'Ang biniling coin na hindi pa ginalaw sa iyong wallet ay maaaring kanselahin at i-refund sa loob ng 24 araw mula sa petsa ng pagbili.',
+      'Ang biniling coin na hindi pa ginalaw sa iyong wallet ay maaaring kanselahin at i-refund sa loob ng 24 oras mula sa petsa ng pagbili.',
       'Kapag may nagamit nang coin mula sa isang pagbili — virtual na regalo sa ibang user, voice o video call, frame, pag-unlock ng larawan o iba pang feature — hindi na maire-refund ang pagbiling iyon.',
       'Hindi kailanman binabawi ang refund mula sa tumanggap ng regalo mo o sa user na kumita sa isang tawag. Iyon mismo ang dahilan kung bakit final ang nagamit na coin.',
       'Kung hindi ka hihingi ng refund, mananatili lang ang hindi nagamit na biniling coin sa iyong Sigo wallet at magagamit mo pa rin ito.',
@@ -37,12 +37,12 @@ export const FIL = {
       ],
     },
     {
-      id: '24-days',
-      h: '2. Ang 24-araw na panuntunan para sa hindi nagamit na coin',
+      id: '24-hours',
+      h: '2. Ang 24-oras na panuntunan para sa hindi nagamit na coin',
       p: [
-        'Kung bumili ka ng coin at wala pang isang coin mula sa pagbiling iyon ang nagamit, maaari mong kanselahin ang pagbili at humingi ng refund sa loob ng 24 araw mula sa petsa ng pagbili, bilang mula sa sandaling kumpirmahin ng store ang bayad sa iyong account.',
+        'Kung bumili ka ng coin at wala pang isang coin mula sa pagbiling iyon ang nagamit, maaari mong kanselahin ang pagbili at humingi ng refund sa loob ng 24 oras mula sa petsa ng pagbili, bilang mula sa sandaling kumpirmahin ng store ang bayad sa iyong account.',
         'Sadyang simple ang panuntunan: dapat nasa wallet mo pa rin ang mga coin, kumpleto at hindi pa nagalaw. Kapag natugunan ang mga kundisyon sa patakarang ito, sinisimulan namin ang refund sa orihinal na paraan ng pagbabayad, kinakansela ang pagbili, at inaalis sa wallet mo ang mga coin na saklaw ng refund kasama ang anumang bonus coin na naidagdag dahil sa pagbiling iyon.',
-        'Pagkatapos ng 24-araw na palugit, hindi na makakansela at maire-refund ang biniling coin sa ilalim ng patakarang ito. Hindi ito nawawala: nananatili ito sa iyong wallet hangga’t aktibo ang iyong account.',
+        'Pagkatapos ng 24-oras na palugit, hindi na makakansela at maire-refund ang biniling coin sa ilalim ng patakarang ito. Hindi ito nawawala: nananatili ito sa iyong wallet hangga’t aktibo ang iyong account.',
       ],
     },
     {
@@ -99,8 +99,8 @@ export const FIL = {
       id: 'consumer-rights',
       h: '8. Ang iyong mga karapatan sa batas',
       p: [
-        'Walang probisyon sa patakarang ito na naglilimita o nagtatanggal ng anumang karapatan mo sa ilalim ng mandatoryong batas sa proteksyon ng mamimili sa iyong bansa. Ang 24-araw na panuntunan ay karagdagang kusang-loob na pangako ng Sigo; hindi nito pinapalitan o binabawasan ang iyong legal na karapatan.',
-        'Kung binibigyan ka ng mandatoryong batas ng karapatang kanselahin ang isang digital na pagbili, nananatili ang karapatang iyon sa ilalim ng mga kundisyon at takdang panahon na itinakda ng batas. Kung mas mapagbigay ang patakarang ito kaysa sa batas — halimbawa sa pagbibigay ng 24 araw para sa hindi nagamit na coin — ito ang umiiral. Kung mas mapagbigay ang batas kaysa sa patakarang ito, ang batas ang masusunod.',
+        'Walang probisyon sa patakarang ito na naglilimita o nagtatanggal ng anumang karapatan mo sa ilalim ng mandatoryong batas sa proteksyon ng mamimili sa iyong bansa. Ang 24-oras na panuntunan ay karagdagang kusang-loob na pangako ng Sigo; hindi nito pinapalitan o binabawasan ang iyong legal na karapatan.',
+        'Kung binibigyan ka ng mandatoryong batas ng karapatang kanselahin ang isang digital na pagbili, nananatili ang karapatang iyon sa ilalim ng mga kundisyon at takdang panahon na itinakda ng batas. Kung mas mapagbigay ang patakarang ito kaysa sa batas — halimbawa sa pagbibigay ng 24 oras para sa hindi nagamit na coin — ito ang umiiral. Kung mas mapagbigay ang batas kaysa sa patakarang ito, ang batas ang masusunod.',
       ],
     },
     {
@@ -150,7 +150,7 @@ export const FIL = {
   },
   notice: {
     title: 'Mga customer sa EU at UK',
-    body: 'Kung consumer ka sa European Union o United Kingdom, karaniwan kang may 14 araw para mag-withdraw mula sa pagbili ng digital content, maliban kung nagsimula ang paghahatid nang may naunang malinaw na pahintulot mo at pag-amin na mawawala ang karapatang mag-withdraw. Ang aming 24-araw na panuntunan para sa hindi nagamit na coin ay karagdagan sa mga karapatang ito at hindi kailanman inaalis ang mga ito.',
+    body: 'Kung consumer ka sa European Union o United Kingdom, karaniwan kang may 14 araw para mag-withdraw mula sa pagbili ng digital content, maliban kung nagsimula ang paghahatid nang may naunang malinaw na pahintulot mo at pag-amin na mawawala ang karapatang mag-withdraw. Ang aming 24-oras na panuntunan para sa hindi nagamit na coin ay karagdagan sa mga karapatang ito at hindi kailanman inaalis ang mga ito.',
   },
   contact: {
     title: 'May tanong tungkol sa refund?',
@@ -158,11 +158,11 @@ export const FIL = {
   },
   faqs: [
     { q: 'Maaari ba akong makakuha ng refund sa mga coin na naipadala ko na bilang regalo?', a: 'Hindi. Nagamit na ang regalo sa sandaling maipadala ito, at mapapahamak ang tumanggap nito kung babawiin ang refund. Ang mga pagbiling may nagamit nang coin — sa regalo, tawag o iba pang feature — ay hindi na maire-refund.' },
-    { q: 'Gaano katagal ako bago makahingi ng refund?', a: 'Ang hindi nagamit na biniling coin ay maaaring i-refund sa loob ng 24 araw mula sa petsa ng pagbili. Pagkalipas ng 24 araw, hindi na makakansela o maire-refund ang pagbili sa ilalim ng patakarang ito, ngunit nananatili ang coin sa wallet mo at magagamit pa rin.' },
+    { q: 'Gaano katagal ako bago makahingi ng refund?', a: 'Ang hindi nagamit na biniling coin ay maaaring i-refund sa loob ng 24 oras mula sa petsa ng pagbili. Pagkalipas ng 24 oras, hindi na makakansela o maire-refund ang pagbili sa ilalim ng patakarang ito, ngunit nananatili ang coin sa wallet mo at magagamit pa rin.' },
     { q: 'Paano ako hihingi ng refund para sa hindi nagamit na coin?', a: 'Mag-email sa support@litxtech.com mula sa nakarehistrong address mo kasama ang resibo o order number ng App Store o Google Play, petsa ng pagbili at pangalan ng package. Huwag gamitin ang coin hanggang tumugon kami, karaniwang sa loob ng 2 business day.' },
     { q: 'Ano ang mangyayari sa bonus coin kung makuha ko ang refund?', a: 'Ang bonus, promotional at cashback coin ay hindi ibinabalik nang cash. Kapag ni-refund ang isang pagbili, inaalis sa wallet mo ang bonus coin na idinagdag dahil dito; kung nagamit na ang mga ito, maaaring i-offset ang halaga nila sa refund.' },
     { q: 'Gaano katagal ang refund?', a: 'Sinisimulan namin ang inaprubahang refund sa loob ng 2 business day. Bumabalik ang pera sa orihinal na paraan ng pagbabayad, karaniwang sa loob ng 5–10 business day, depende sa App Store, Google Play at bangko mo.' },
-    { q: 'Nasa wallet ko pa rin ang coin ko pagkatapos ng 24 araw. Mawawala ba ito?', a: 'Hindi. Ang hindi nagamit na biniling coin ay nananatili sa wallet mo hangga’t aktibo ang account mo at buo ang halaga nito. Hindi na lang ito maaaring ipalit sa cash refund sa ilalim ng patakarang ito.' },
+    { q: 'Nasa wallet ko pa rin ang coin ko pagkatapos ng 24 oras. Mawawala ba ito?', a: 'Hindi. Ang hindi nagamit na biniling coin ay nananatili sa wallet mo hangga’t aktibo ang account mo at buo ang halaga nito. Hindi na lang ito maaaring ipalit sa cash refund sa ilalim ng patakarang ito.' },
   ],
   related: {
     title: 'Kaugnay na pages',

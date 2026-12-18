@@ -734,7 +734,7 @@ export const es = makeLocale({
   'wallet.packagesPolicy.title': "Política de compra de coins",
   'wallet.packagesPolicy.billing': "Los coins son artículos digitales dentro de la app que se cobran a través de la Apple App Store o Google Play.",
   'wallet.packagesPolicy.noCash': "Los coins no se pueden canjear por efectivo, transferir ni enviar entre usuarios.",
-  'wallet.packagesPolicy.refunds': "Los coins comprados que aún no se hayan gastado pueden reembolsarse en un plazo de 24 días desde la compra; los coins ya gastados en regalos, llamadas u otras funciones no son reembolsables.",
+  'wallet.packagesPolicy.refunds': "Los coins comprados que aún no se hayan gastado pueden reembolsarse en un plazo de 24 horas desde la compra; los coins ya gastados en regalos, llamadas u otras funciones no son reembolsables.",
   'wallet.packagesPolicy.refundLink': "Leer la Política de Cancelación y Reembolso",
   'wallet.packagesPolicy.earnings': "Las ganancias de creador no son coins; se pagan en USD tras la verificación de identidad y añadir una cuenta bancaria.",
   'wallet.howto.title': "¿Cómo retiro las ganancias de creador?",

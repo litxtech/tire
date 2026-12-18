@@ -730,7 +730,7 @@ export const ms = makeLocale({
   'wallet.packagesPolicy.title': "Polisi pembelian coin",
   'wallet.packagesPolicy.billing': "Coin ialah item digital dalam aplikasi yang dibilkan melalui Apple App Store atau Google Play.",
   'wallet.packagesPolicy.noCash': "Coin tidak boleh ditukar dengan tunai, dipindahkan, atau dihantar antara pengguna.",
-  'wallet.packagesPolicy.refunds': "Coin yang dibeli dan belum dibelanjakan boleh dibayar balik dalam tempoh 24 hari dari tarikh pembelian; coin yang sudah dibelanjakan untuk hadiah, panggilan atau ciri lain tidak layak dibayar balik.",
+  'wallet.packagesPolicy.refunds': "Coin yang dibeli dan belum dibelanjakan boleh dibayar balik dalam tempoh 24 jam dari tarikh pembelian; coin yang sudah dibelanjakan untuk hadiah, panggilan atau ciri lain tidak layak dibayar balik.",
   'wallet.packagesPolicy.refundLink': "Baca Dasar Pembatalan dan Bayaran Balik",
   'wallet.packagesPolicy.earnings': "Pendapatan pencipta bukan coin; ia dibayar dalam USD selepas pengesahan identiti dan akaun bank ditambah.",
   'wallet.howto.title': "Bagaimana saya mengeluarkan pendapatan pencipta?",

@@ -1,5 +1,5 @@
 // Cancellation & Refund Policy — English master copy (all other locales mirror
-// the same facts: 24-day unspent-coin rule, spent coins are final, bonus coins
+// the same facts: 24-hour unspent-coin rule, spent coins are final, bonus coins
 // never paid in cash, store processing, statutory rights preserved).
 
 export const EN = {
@@ -8,13 +8,13 @@ export const EN = {
   meta: {
     title: 'Cancellation & Refund Policy — Sigo Coins',
     description:
-      'How Sigo coin refunds work: unspent purchased coins can be refunded within 24 days. Spent coins, gifts and calls are non-refundable. Full details.',
+      'How Sigo coin refunds work: unspent purchased coins can be refunded within 24 hours. Spent coins, gifts and calls are non-refundable. Full details.',
   },
   h1: 'Cancellation & Refund Policy',
   lead:
-    'This Cancellation & Refund Policy explains when a Sigo coin purchase can be cancelled and refunded, how the 24-day rule works for coins you have not spent, and why a purchase from which any coin has already been spent — on a virtual gift to another user, a call or any other in-app feature — cannot be refunded. It should be read together with our Terms of Service.',
+    'This Cancellation & Refund Policy explains when a Sigo coin purchase can be cancelled and refunded, how the 24-hour rule works for coins you have not spent, and why a purchase from which any coin has already been spent — on a virtual gift to another user, a call or any other in-app feature — cannot be refunded. It should be read together with our Terms of Service.',
   quickFacts: [
-    '24 days for unspent purchased coins',
+    '24 hours for unspent purchased coins',
     'Spent coins cannot be refunded',
     'Gifts and calls are final once delivered',
     'Store receipt required',
@@ -23,7 +23,7 @@ export const EN = {
   summary: {
     title: 'The short version',
     items: [
-      'Purchased coins that are still untouched in your wallet can be cancelled and refunded within 24 days of the purchase date.',
+      'Purchased coins that are still untouched in your wallet can be cancelled and refunded within 24 hours of the purchase date.',
       'Once any coin from a purchase is spent — a virtual gift to another user, a voice or video call, a frame, a photo unlock or any other in-app feature — that purchase is non-refundable.',
       'A refund is never taken back from the person who received your gift or from the user who earned on a call. That is exactly why spent coins are final.',
       'If you do not request a refund, unspent purchased coins simply stay in your Sigo wallet and remain available for you to use.',
@@ -41,12 +41,12 @@ export const EN = {
       ],
     },
     {
-      id: '24-days',
-      h: '2. The 24-day rule for unspent coins',
+      id: '24-hours',
+      h: '2. The 24-hour rule for unspent coins',
       p: [
-        'If you have purchased coins and not a single coin from that purchase has been spent, you may cancel the purchase and request a refund within 24 days of the purchase date, counted from the moment the store confirms the payment to your account.',
+        'If you have purchased coins and not a single coin from that purchase has been spent, you may cancel the purchase and request a refund within 24 hours of the purchase date, counted from the moment the store confirms the payment to your account.',
         'The rule is deliberately simple: the coins must still be in your wallet, whole and untouched. When the conditions in this policy are met, we initiate the refund to the original payment method, the purchase is cancelled, and the coins covered by the refund are removed from your wallet together with any bonus coins credited for that purchase.',
-        'After the 24-day window has passed, purchased coins can no longer be cancelled and refunded under this policy. They do not disappear: they stay in your wallet for as long as your account remains active.',
+        'After the 24-hour window has passed, purchased coins can no longer be cancelled and refunded under this policy. They do not disappear: they stay in your wallet for as long as your account remains active.',
       ],
     },
     {
@@ -103,8 +103,8 @@ export const EN = {
       id: 'consumer-rights',
       h: '8. Your statutory rights',
       p: [
-        'Nothing in this policy limits or excludes any right you have under mandatory consumer protection law in your country of residence. The 24-day rule is an additional, voluntary commitment by Sigo; it does not replace or reduce your legal rights.',
-        'Where mandatory law gives you a right to cancel a digital purchase, that right remains available under the conditions and time limits set by that law. Where this policy is more generous than the law — for example by allowing 24 days for unspent coins — this policy applies. Where the law is more generous than this policy, the law prevails.',
+        'Nothing in this policy limits or excludes any right you have under mandatory consumer protection law in your country of residence. The 24-hour rule is an additional, voluntary commitment by Sigo; it does not replace or reduce your legal rights.',
+        'Where mandatory law gives you a right to cancel a digital purchase, that right remains available under the conditions and time limits set by that law. Where this policy is more generous than the law — for example by allowing 24 hours for unspent coins — this policy applies. Where the law is more generous than this policy, the law prevails.',
       ],
     },
     {
@@ -154,7 +154,7 @@ export const EN = {
   },
   notice: {
     title: 'EU and UK customers',
-    body: 'If you are a consumer in the European Union or the United Kingdom, you normally have 14 days to withdraw from a digital content purchase unless supply began with your prior express consent and acknowledgement that your right to withdraw is lost. Our 24-day unspent-coin rule runs in addition to these rights and never takes them away.',
+    body: 'If you are a consumer in the European Union or the United Kingdom, you normally have 14 days to withdraw from a digital content purchase unless supply began with your prior express consent and acknowledgement that your right to withdraw is lost. Our 24-hour unspent-coin rule runs in addition to these rights and never takes them away.',
   },
   contact: {
     title: 'Questions about a refund?',
@@ -162,11 +162,11 @@ export const EN = {
   },
   faqs: [
     { q: 'Can I get a refund for coins I already sent as a gift?', a: 'No. A gift is spent the moment it is delivered, and the person who received it would be harmed by a reversal. Purchases from which any coins have been spent — on gifts, calls or any other feature — are non-refundable.' },
-    { q: 'How long do I have to request a refund?', a: 'Purchased coins that are still unspent can be refunded within 24 days of the purchase date. After 24 days the purchase can no longer be cancelled or refunded under this policy, but the coins stay in your wallet and remain usable.' },
+    { q: 'How long do I have to request a refund?', a: 'Purchased coins that are still unspent can be refunded within 24 hours of the purchase date. After 24 hours the purchase can no longer be cancelled or refunded under this policy, but the coins stay in your wallet and remain usable.' },
     { q: 'How do I request a refund for unspent coins?', a: 'Email support@litxtech.com from your registered address with the App Store or Google Play receipt or order number, the purchase date and the package name. Keep the coins unspent until we reply, usually within 2 business days.' },
     { q: 'What happens to bonus coins if I get a refund?', a: 'Bonus, promotional and cashback coins are not refunded in cash. When a purchase is refunded, the bonus coins credited for it are removed from your wallet; if they were already spent, their value may be offset against the refund.' },
     { q: 'How long does the refund take?', a: 'We initiate approved refunds within 2 business days. The money returns to your original payment method, usually within 5–10 business days, depending on the App Store, Google Play and your bank.' },
-    { q: 'My coins are still in my wallet after 24 days. Will they disappear?', a: 'No. Unspent purchased coins stay in your wallet for as long as your account is active and keep their full value. They simply can no longer be exchanged for a cash refund under this policy.' },
+    { q: 'My coins are still in my wallet after 24 hours. Will they disappear?', a: 'No. Unspent purchased coins stay in your wallet for as long as your account is active and keep their full value. They simply can no longer be exchanged for a cash refund under this policy.' },
   ],
   related: {
     title: 'Related pages',

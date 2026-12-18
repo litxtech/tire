@@ -120,11 +120,11 @@ const PRIVACY_PAGES = [
     topic: 'refundPolicy',
     updated: '2026-12-18',
     h1: 'Sigo refund policy: how refunds work for coins and VIP.',
-    intro: 'All Sigo payments are handled through your App Store or Google Play account, so refunds follow the store\'s refund policy and applicable law. Unspent coin purchases can also be cancelled within 24 days under Sigo\'s Cancellation & Refund Policy. This page explains both processes and what to expect.',
+    intro: 'All Sigo payments are handled through your App Store or Google Play account, so refunds follow the store\'s refund policy and applicable law. Unspent coin purchases can also be cancelled within 24 hours under Sigo\'s Cancellation & Refund Policy. This page explains both processes and what to expect.',
     sections: [
       {
-        h: 'The 24-day rule for unspent coins',
-        p: 'If you bought coins and not a single coin from that purchase has been used, you can cancel the purchase and request a refund within 24 days of the purchase date. Once any coin from a purchase is spent — on a virtual gift to another user, a voice or video call, a frame, a private photo unlock or any other feature — that purchase is final and cannot be refunded, because the recipient or creator has already received real value. The full terms are in the Cancellation & Refund Policy.',
+        h: 'The 24-hour rule for unspent coins',
+        p: 'If you bought coins and not a single coin from that purchase has been used, you can cancel the purchase and request a refund within 24 hours of the purchase date. Once any coin from a purchase is spent — on a virtual gift to another user, a voice or video call, a frame, a private photo unlock or any other feature — that purchase is final and cannot be refunded, because the recipient or creator has already received real value. The full terms are in the Cancellation & Refund Policy.',
       },
       {
         h: 'How coin refunds work',
@@ -157,7 +157,7 @@ const PRIVACY_PAGES = [
       },
       {
         q: 'Can I get a refund for coins I have already spent?',
-        a: 'No. Once any coin from a purchase is used — for a gift, a call or another feature — the purchase is final and cannot be refunded. Unspent coins from that purchase can be refunded within 24 days of the purchase date.',
+        a: 'No. Once any coin from a purchase is used — for a gift, a call or another feature — the purchase is final and cannot be refunded. Unspent coins from that purchase can be refunded within 24 hours of the purchase date.',
       },
       {
         q: 'What happens to my coins after a refund?',

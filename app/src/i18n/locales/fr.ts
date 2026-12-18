@@ -725,7 +725,7 @@ export const fr = makeLocale({
   'wallet.packagesPolicy.title': "Politique d'achat de coins",
   'wallet.packagesPolicy.billing': "Les coins sont des biens numériques intégrés à l'application, facturés via l'Apple App Store ou Google Play.",
   'wallet.packagesPolicy.noCash': "Les coins ne peuvent pas être échangés contre de l'argent, transférés ou envoyés entre utilisateurs.",
-  'wallet.packagesPolicy.refunds': "Les coins achetés qui n’ont pas encore été dépensés peuvent être remboursés dans les 24 jours suivant l’achat ; les coins déjà dépensés en cadeaux, appels ou autres fonctionnalités ne sont pas remboursables.",
+  'wallet.packagesPolicy.refunds': "Les coins achetés qui n’ont pas encore été dépensés peuvent être remboursés dans les 24 heures suivant l’achat ; les coins déjà dépensés en cadeaux, appels ou autres fonctionnalités ne sont pas remboursables.",
   'wallet.packagesPolicy.refundLink': "Lire la Politique d’annulation et de remboursement",
   'wallet.packagesPolicy.earnings': "Les revenus de créateur ne sont pas des coins ; ils sont versés en USD après vérification d'identité et ajout d'un compte bancaire.",
   'wallet.howto.title': "Comment retirer mes revenus de créateur ?",

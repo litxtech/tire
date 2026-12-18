@@ -700,7 +700,7 @@ export const fil = makeLocale({
   'wallet.packagesPolicy.title': "Patakaran sa pagbili ng coin",
   'wallet.packagesPolicy.billing': "Ang mga coin ay digital item sa app na sinisingil sa pamamagitan ng Apple App Store o Google Play.",
   'wallet.packagesPolicy.noCash': "Hindi maipapalit sa cash ang mga coin, hindi maaaring ilipat, o ipadala sa ibang user.",
-  'wallet.packagesPolicy.refunds': "Ang mga biniling coin na hindi pa nagagastos ay maaaring i-refund sa loob ng 24 na araw mula sa pagbili; ang mga coin na nagastos na sa regalo, tawag o ibang feature ay hindi na maibabalik.",
+  'wallet.packagesPolicy.refunds': "Ang mga biniling coin na hindi pa nagagastos ay maaaring i-refund sa loob ng 24 oras mula sa pagbili; ang mga coin na nagastos na sa regalo, tawag o ibang feature ay hindi na maibabalik.",
   'wallet.packagesPolicy.refundLink': "Basahin ang Patakaran sa Pagkansela at Refund",
   'wallet.packagesPolicy.earnings': "Ang kita ng creator ay hindi coin; binabayaran ito sa USD pagkatapos ma-verify ang identity at makapagdagdag ng bank account.",
   'wallet.howto.title': "Paano ako magwi-withdraw ng kita ng creator?",

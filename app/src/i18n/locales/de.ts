@@ -721,7 +721,7 @@ export const de = makeLocale({
   'wallet.packagesPolicy.title': "Richtlinie für Coin-Käufe",
   'wallet.packagesPolicy.billing': "Coins sind digitale In-App-Artikel, die über den Apple App Store oder Google Play abgerechnet werden.",
   'wallet.packagesPolicy.noCash': "Coins können nicht in Bargeld umgetauscht, übertragen oder zwischen Nutzern versendet werden.",
-  'wallet.packagesPolicy.refunds': "Gekaufte Coins, die noch nicht ausgegeben wurden, können innerhalb von 24 Tagen nach dem Kauf erstattet werden; bereits für Geschenke, Anrufe oder andere Funktionen ausgegebene Coins werden nicht erstattet.",
+  'wallet.packagesPolicy.refunds': "Gekaufte Coins, die noch nicht ausgegeben wurden, können innerhalb von 24 Stunden nach dem Kauf erstattet werden; bereits für Geschenke, Anrufe oder andere Funktionen ausgegebene Coins werden nicht erstattet.",
   'wallet.packagesPolicy.refundLink': "Storno- und Erstattungsrichtlinie lesen",
   'wallet.packagesPolicy.earnings': "Creator-Einnahmen sind keine Coins; sie werden nach der Identitätsprüfung und dem Hinzufügen eines Bankkontos in USD ausgezahlt.",
   'wallet.howto.title': "Wie hebe ich Creator-Einnahmen ab?",

@@ -757,7 +757,7 @@ export const tr = {
   'wallet.packagesPolicy.title': 'Coin satın alma politikası',
   'wallet.packagesPolicy.billing': 'Coinler Apple App Store veya Google Play üzerinden faturalandırılan uygulama içi dijital ürünlerdir.',
   'wallet.packagesPolicy.noCash': 'Coinler nakde çevrilemez, devredilemez ve kullanıcılar arasında aktarılamaz.',
-  'wallet.packagesPolicy.refunds': "Satın alınan ve henüz harcanmamış coinler, satın alma tarihinden itibaren 24 gün içinde iade edilebilir; hediye, görüşme veya başka bir özellikte harcanmış coinler iade edilemez.",
+  'wallet.packagesPolicy.refunds': "Satın alınan ve henüz harcanmamış coinler, satın alma tarihinden itibaren 24 saat içinde iade edilebilir; hediye, görüşme veya başka bir özellikte harcanmış coinler iade edilemez.",
   'wallet.packagesPolicy.refundLink': "İptal ve İade Politikası’nı oku",
   'wallet.packagesPolicy.earnings': 'Yayın kazancı coin değildir; kimlik doğrulaması ve banka hesabı sonrası USD olarak çekilir.',
 

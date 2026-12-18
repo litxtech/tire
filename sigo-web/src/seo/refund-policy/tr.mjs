@@ -4,13 +4,13 @@ export const TR = {
   meta: {
     title: 'İptal ve İade Politikası — Sigo Coin',
     description:
-      'Sigo coin iadeleri nasıl işler: harcanmamış satın alınmış coinler 24 gün içinde iade edilebilir. Harcanan coinler, hediyeler ve aramalar iade edilmez.',
+      'Sigo coin iadeleri nasıl işler: harcanmamış satın alınmış coinler 24 saat içinde iade edilebilir. Harcanan coinler, hediyeler ve aramalar iade edilmez.',
   },
   h1: 'İptal ve İade Politikası',
   lead:
-    'Bu İptal ve İade Politikası, bir Sigo coin satın alımının ne zaman iptal edilip iade edilebileceğini, harcanmamış coinler için 24 günlük kuralın nasıl işlediğini ve herhangi bir coinin harcandığı bir satın alımın — başka bir kullanıcıya gönderilen sanal hediye, bir arama veya uygulama içi başka bir özellik — neden iade edilemeyeceğini açıklar. Kullanım Şartları ile birlikte okunmalıdır.',
+    'Bu İptal ve İade Politikası, bir Sigo coin satın alımının ne zaman iptal edilip iade edilebileceğini, harcanmamış coinler için 24 saatlik kuralın nasıl işlediğini ve herhangi bir coinin harcandığı bir satın alımın — başka bir kullanıcıya gönderilen sanal hediye, bir arama veya uygulama içi başka bir özellik — neden iade edilemeyeceğini açıklar. Kullanım Şartları ile birlikte okunmalıdır.',
   quickFacts: [
-    'Harcanmamış coinler için 24 gün',
+    'Harcanmamış coinler için 24 saat',
     'Harcanan coinler iade edilemez',
     'Teslim edilen hediye ve aramalar kesindir',
     'Mağaza fişi gerekir',
@@ -19,7 +19,7 @@ export const TR = {
   summary: {
     title: 'Kısa özet',
     items: [
-      'Cüzdanında hâlâ el değmemiş duran satın alınmış coinler, satın alma tarihinden itibaren 24 gün içinde iptal edilip iade edilebilir.',
+      'Cüzdanında hâlâ el değmemiş duran satın alınmış coinler, satın alma tarihinden itibaren 24 saat içinde iptal edilip iade edilebilir.',
       'Bir satın alımdan herhangi bir coin harcandığında — başka bir kullanıcıya sanal hediye, sesli veya görüntülü arama, çerçeve, fotoğraf açma ya da başka bir uygulama içi özellik — o satın alım iade edilemez.',
       'İade, hediyeyi alan kişiden veya aramadan kazanan kullanıcıdan asla geri alınmaz. Harcanan coinlerin kesin olmasının nedeni tam olarak budur.',
       'İade talep etmezsen harcanmamış satın alınmış coinler Sigo cüzdanında kalır ve kullanmaya hazır olmaya devam eder.',
@@ -37,12 +37,12 @@ export const TR = {
       ],
     },
     {
-      id: '24-days',
-      h: '2. Harcanmamış coinler için 24 günlük kural',
+      id: '24-hours',
+      h: '2. Harcanmamış coinler için 24 saatlik kural',
       p: [
-        'Coin satın aldıysan ve o satın alıma ait tek bir coin bile harcanmadıysa, mağazanın ödemeyi hesabına onayladığı andan itibaren 24 gün içinde satın alımı iptal edip iade talep edebilirsin.',
+        'Coin satın aldıysan ve o satın alıma ait tek bir coin bile harcanmadıysa, mağazanın ödemeyi hesabına onayladığı andan itibaren 24 saat içinde satın alımı iptal edip iade talep edebilirsin.',
         'Kural bilerek basittir: coinler hâlâ cüzdanında, eksiksiz ve el değmemiş olmalıdır. Bu politikadaki koşullar sağlandığında iadeyi asıl ödeme yöntemine başlatırız, satın alım iptal edilir ve iade kapsamındaki coinler, o satın alım için verilen bonus coinlerle birlikte cüzdanından çıkarılır.',
-        '24 günlük süre geçtikten sonra satın alınmış coinler bu politika kapsamında artık iptal edilip iade edilemez. Yine de kaybolmazlar: hesabın açık olduğu sürece cüzdanında kalırlar.',
+        '24 saatlik süre geçtikten sonra satın alınmış coinler bu politika kapsamında artık iptal edilip iade edilemez. Yine de kaybolmazlar: hesabın açık olduğu sürece cüzdanında kalırlar.',
       ],
     },
     {
@@ -99,8 +99,8 @@ export const TR = {
       id: 'consumer-rights',
       h: '8. Yasal hakların',
       p: [
-        'Bu politikadaki hiçbir hüküm, ikamet ettiğin ülkenin zorunlu tüketici koruma mevzuatından doğan haklarını sınırlamaz veya ortadan kaldırmaz. 24 günlük kural Sigo’nun ek ve gönüllü taahhüdüdür; yasal haklarının yerine geçmez ve onları azaltmaz.',
-        'Zorunlu mevzuat sana bir dijital satın alımı iptal etme hakkı veriyorsa, bu hak kanunun öngördüğü koşullar ve süreler içinde geçerliliğini korur. Bu politika kanundan daha cömert olduğunda — örneğin harcanmamış coinler için 24 gün tanıdığında — bu politika uygulanır. Kanun bu politikadan daha geniş hak veriyorsa kanun geçerlidir.',
+        'Bu politikadaki hiçbir hüküm, ikamet ettiğin ülkenin zorunlu tüketici koruma mevzuatından doğan haklarını sınırlamaz veya ortadan kaldırmaz. 24 saatlik kural Sigo’nun ek ve gönüllü taahhüdüdür; yasal haklarının yerine geçmez ve onları azaltmaz.',
+        'Zorunlu mevzuat sana bir dijital satın alımı iptal etme hakkı veriyorsa, bu hak kanunun öngördüğü koşullar ve süreler içinde geçerliliğini korur. Bu politika kanundan daha cömert olduğunda — örneğin harcanmamış coinler için 24 saat tanıdığında — bu politika uygulanır. Kanun bu politikadan daha geniş hak veriyorsa kanun geçerlidir.',
       ],
     },
     {
@@ -150,7 +150,7 @@ export const TR = {
   },
   notice: {
     title: 'AB ve Birleşik Krallık müşterileri',
-    body: 'Avrupa Birliği veya Birleşik Krallık’ta tüketiciysen, dijital içerik satın alımından normalde 14 gün içinde cayabilirsin; ancak içerik, cayma hakkını kaybettiğini kabul ederek önceden açık onay verdiğin için teslim edilmeye başlandıysa bu hak sona erer. 24 günlük harcanmamış coin kuralımız bu haklara ek olarak işler ve onları asla ortadan kaldırmaz.',
+    body: 'Avrupa Birliği veya Birleşik Krallık’ta tüketiciysen, dijital içerik satın alımından normalde 14 gün içinde cayabilirsin; ancak içerik, cayma hakkını kaybettiğini kabul ederek önceden açık onay verdiğin için teslim edilmeye başlandıysa bu hak sona erer. 24 saatlik harcanmamış coin kuralımız bu haklara ek olarak işler ve onları asla ortadan kaldırmaz.',
   },
   contact: {
     title: 'İadeyle ilgili sorular',
@@ -158,11 +158,11 @@ export const TR = {
   },
   faqs: [
     { q: 'Hediye olarak gönderdiğim coinler için iade alabilir miyim?', a: 'Hayır. Hediye teslim edildiği anda harcanmış sayılır ve iadenin geri alınması hediyeyi alan kişiyi mağdur eder. Herhangi bir coinin harcandığı satın alımlar — hediyeler, aramalar veya başka özellikler — iade edilemez.' },
-    { q: 'İade talep etmek için ne kadar sürem var?', a: 'Hâlâ harcanmamış satın alınmış coinler, satın alma tarihinden itibaren 24 gün içinde iade edilebilir. 24 günden sonra satın alım bu politika kapsamında artık iptal edilip iade edilemez; ancak coinler cüzdanında kalır ve kullanılabilir.' },
+    { q: 'İade talep etmek için ne kadar sürem var?', a: 'Hâlâ harcanmamış satın alınmış coinler, satın alma tarihinden itibaren 24 saat içinde iade edilebilir. 24 saatten sonra satın alım bu politika kapsamında artık iptal edilip iade edilemez; ancak coinler cüzdanında kalır ve kullanılabilir.' },
     { q: 'Harcanmamış coinler için iadeyi nasıl talep ederim?', a: 'Kayıtlı adresinden support@litxtech.com’a App Store ya da Google Play fişi veya sipariş numarası, satın alma tarihi ve paket adıyla e-posta gönder. Genellikle 2 iş günü içinde yanıt verene kadar coinleri harcama.' },
     { q: 'İade alırsam bonus coinlere ne olur?', a: 'Bonus, promosyon ve geri ödeme coinleri nakden iade edilmez. Bir satın alım iade edildiğinde o satın alım için verilen bonus coinler cüzdanından çıkarılır; daha önce harcanmışlarsa değerleri iade tutarından mahsup edilebilir.' },
     { q: 'İade ne kadar sürer?', a: 'Onaylanan iadeleri 2 iş günü içinde başlatırız. Para, App Store, Google Play ve bankana bağlı olarak genellikle 5–10 iş günü içinde asıl ödeme yöntemine döner.' },
-    { q: '24 gün geçti, coinlerim hâlâ cüzdanımda. Kaybolacaklar mı?', a: 'Hayır. Harcanmamış satın alınmış coinler hesabın açık olduğu sürece cüzdanında kalır ve tam değerini korur. Yalnızca bu politika kapsamında artık nakden iadeye konu olamazlar.' },
+    { q: '24 saat geçti, coinlerim hâlâ cüzdanımda. Kaybolacaklar mı?', a: 'Hayır. Harcanmamış satın alınmış coinler hesabın açık olduğu sürece cüzdanında kalır ve tam değerini korur. Yalnızca bu politika kapsamında artık nakden iadeye konu olamazlar.' },
   ],
   related: {
     title: 'İlgili sayfalar',

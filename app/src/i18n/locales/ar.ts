@@ -739,7 +739,7 @@ export const ar = makeLocale({
   'wallet.packagesPolicy.title': "سياسة شراء الـ coin",
   'wallet.packagesPolicy.billing': "الـ coin عناصر رقمية داخل التطبيق تُفوتر عبر Apple App Store أو Google Play.",
   'wallet.packagesPolicy.noCash': "لا يمكن استبدال الـ coin نقدًا أو تحويلها أو إرسالها بين المستخدمين.",
-  'wallet.packagesPolicy.refunds': "يمكن استرداد الـ coins المشتراة التي لم تُستخدم بعد خلال 24 يومًا من تاريخ الشراء؛ أما الـ coins التي أُنفقت على هدايا أو مكالمات أو ميزات أخرى فلا يمكن استردادها.",
+  'wallet.packagesPolicy.refunds': "يمكن استرداد الـ coins المشتراة التي لم تُستخدم بعد خلال 24 ساعة من تاريخ الشراء؛ أما الـ coins التي أُنفقت على هدايا أو مكالمات أو ميزات أخرى فلا يمكن استردادها.",
   'wallet.packagesPolicy.refundLink': "اقرأ سياسة الإلغاء والاسترداد",
   'wallet.packagesPolicy.earnings': "أرباح المنشئ ليست coin؛ بل تُدفع بعملة USD بعد التحقق من الهوية وإضافة حساب بنكي.",
   'wallet.howto.title': "كيف أسحب أرباح المنشئ؟",

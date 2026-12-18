@@ -501,7 +501,7 @@ let sitemapImageLocs = 0;
   ok(index.status === 200, 'sitemap index 200');
   ok(index.text.includes('<sitemapindex'), 'sitemap index root');
   ok((index.headers.get('content-type') || '').includes('xml'), 'sitemap content type');
-  for (const name of ['languages.xml', 'pages.xml', 'countries.xml', 'cities.xml', 'districts.xml', 'neighborhoods.xml', 'local-intents.xml', 'country-topics.xml', 'landing-pages.xml', 'world-time.xml', 'blog.xml']) {
+  for (const name of ['languages.xml', 'pages.xml', 'countries.xml', 'cities.xml', 'districts.xml', 'neighborhoods.xml', 'local-intents.xml', 'country-topics.xml', 'landing-pages.xml', 'world-time.xml', 'blog.xml', 'apply.xml']) {
     const child = await get(`/sitemaps/${name}`);
     ok(child.status === 200, `${name} 200`);
     ok(child.text.includes('<urlset'), `${name} urlset`);

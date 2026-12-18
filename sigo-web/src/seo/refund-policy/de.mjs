@@ -4,13 +4,13 @@ export const DE = {
   meta: {
     title: 'Storno- und Erstattungsrichtlinie — Sigo Coins',
     description:
-      'So funktionieren Erstattungen für Sigo Coins: Nicht ausgegebene gekaufte Coins sind innerhalb von 24 Tagen erstattungsfähig. Ausgegebene Coins, Geschenke und Anrufe nicht.',
+      'So funktionieren Erstattungen für Sigo Coins: Nicht ausgegebene gekaufte Coins sind innerhalb von 24 Stunden erstattungsfähig. Ausgegebene Coins, Geschenke und Anrufe nicht.',
   },
   h1: 'Storno- und Erstattungsrichtlinie',
   lead:
-    'Diese Storno- und Erstattungsrichtlinie erklärt, wann ein Kauf von Sigo Coins storniert und erstattet werden kann, wie die 24-Tage-Regel für Coins funktioniert, die du noch nicht ausgegeben hast, und warum ein Kauf, von dem bereits ein Coin ausgegeben wurde — für ein virtuelles Geschenk an einen anderen Nutzer, einen Anruf oder eine andere Funktion der App — nicht erstattet werden kann. Sie ist zusammen mit unseren Nutzungsbedingungen zu lesen.',
+    'Diese Storno- und Erstattungsrichtlinie erklärt, wann ein Kauf von Sigo Coins storniert und erstattet werden kann, wie die 24-Stunden-Regel für Coins funktioniert, die du noch nicht ausgegeben hast, und warum ein Kauf, von dem bereits ein Coin ausgegeben wurde — für ein virtuelles Geschenk an einen anderen Nutzer, einen Anruf oder eine andere Funktion der App — nicht erstattet werden kann. Sie ist zusammen mit unseren Nutzungsbedingungen zu lesen.',
   quickFacts: [
-    '24 Tage für nicht ausgegebene Coins',
+    '24 Stunden für nicht ausgegebene Coins',
     'Ausgegebene Coins sind nicht erstattungsfähig',
     'Geschenke und Anrufe sind nach Zustellung endgültig',
     'Store-Beleg erforderlich',
@@ -19,7 +19,7 @@ export const DE = {
   summary: {
     title: 'Die Kurzfassung',
     items: [
-      'Gekaufte Coins, die noch unangetastet in deinem Wallet liegen, können innerhalb von 24 Tagen nach dem Kaufdatum storniert und erstattet werden.',
+      'Gekaufte Coins, die noch unangetastet in deinem Wallet liegen, können innerhalb von 24 Stunden nach dem Kaufdatum storniert und erstattet werden.',
       'Sobald ein Coin aus einem Kauf ausgegeben wurde — ein virtuelles Geschenk an einen anderen Nutzer, ein Sprach- oder Videoanruf, ein Rahmen, das Freischalten eines Fotos oder eine andere Funktion — ist dieser Kauf nicht erstattungsfähig.',
       'Eine Erstattung wird niemals von der Person zurückgeholt, die dein Geschenk erhalten hat, oder von dem Nutzer, der mit einem Anruf verdient hat. Genau deshalb sind ausgegebene Coins endgültig.',
       'Wenn du keine Erstattung beantragst, bleiben nicht ausgegebene gekaufte Coins einfach in deinem Sigo-Wallet und stehen dir weiter zur Verfügung.',
@@ -37,12 +37,12 @@ export const DE = {
       ],
     },
     {
-      id: '24-days',
-      h: '2. Die 24-Tage-Regel für nicht ausgegebene Coins',
+      id: '24-hours',
+      h: '2. Die 24-Stunden-Regel für nicht ausgegebene Coins',
       p: [
-        'Wenn du Coins gekauft hast und kein einziger Coin aus diesem Kauf ausgegeben wurde, kannst du den Kauf innerhalb von 24 Tagen nach dem Kaufdatum stornieren und eine Erstattung beantragen, gerechnet ab dem Zeitpunkt, an dem der Store die Zahlung auf deinem Konto bestätigt.',
+        'Wenn du Coins gekauft hast und kein einziger Coin aus diesem Kauf ausgegeben wurde, kannst du den Kauf innerhalb von 24 Stunden nach dem Kaufdatum stornieren und eine Erstattung beantragen, gerechnet ab dem Zeitpunkt, an dem der Store die Zahlung auf deinem Konto bestätigt.',
         'Die Regel ist bewusst einfach: Die Coins müssen sich noch vollständig und unangetastet in deinem Wallet befinden. Sind die Voraussetzungen dieser Richtlinie erfüllt, veranlassen wir die Erstattung auf die ursprüngliche Zahlungsmethode, der Kauf wird storniert und die von der Erstattung erfassten Coins werden zusammen mit den dafür gutgeschriebenen Bonus-Coins aus deinem Wallet entfernt.',
-        'Nach Ablauf der 24 Tage können gekaufte Coins im Rahmen dieser Richtlinie nicht mehr storniert und erstattet werden. Sie verschwinden aber nicht: Sie bleiben in deinem Wallet, solange dein Konto aktiv ist.',
+        'Nach Ablauf der 24 Stunden können gekaufte Coins im Rahmen dieser Richtlinie nicht mehr storniert und erstattet werden. Sie verschwinden aber nicht: Sie bleiben in deinem Wallet, solange dein Konto aktiv ist.',
       ],
     },
     {
@@ -99,8 +99,8 @@ export const DE = {
       id: 'consumer-rights',
       h: '8. Deine gesetzlichen Rechte',
       p: [
-        'Nichts in dieser Richtlinie beschränkt oder schließt Rechte aus, die dir nach zwingendem Verbraucherschutzrecht deines Wohnsitzlandes zustehen. Die 24-Tage-Regel ist eine zusätzliche, freiwillige Zusage von Sigo; sie ersetzt oder schmälert deine gesetzlichen Rechte nicht.',
-        'Sieht zwingendes Recht ein Widerrufsrecht für einen digitalen Kauf vor, bleibt dieses Recht unter den Bedingungen und Fristen jenes Rechts bestehen. Ist diese Richtlinie großzügiger als das Gesetz — etwa weil sie 24 Tage für nicht ausgegebene Coins einräumt —, gilt diese Richtlinie. Ist das Gesetz großzügiger als diese Richtlinie, geht das Gesetz vor.',
+        'Nichts in dieser Richtlinie beschränkt oder schließt Rechte aus, die dir nach zwingendem Verbraucherschutzrecht deines Wohnsitzlandes zustehen. Die 24-Stunden-Regel ist eine zusätzliche, freiwillige Zusage von Sigo; sie ersetzt oder schmälert deine gesetzlichen Rechte nicht.',
+        'Sieht zwingendes Recht ein Widerrufsrecht für einen digitalen Kauf vor, bleibt dieses Recht unter den Bedingungen und Fristen jenes Rechts bestehen. Ist diese Richtlinie großzügiger als das Gesetz — etwa weil sie 24 Stunden für nicht ausgegebene Coins einräumt —, gilt diese Richtlinie. Ist das Gesetz großzügiger als diese Richtlinie, geht das Gesetz vor.',
       ],
     },
     {
@@ -150,7 +150,7 @@ export const DE = {
   },
   notice: {
     title: 'Kunden in der EU und im Vereinigten Königreich',
-    body: 'Als Verbraucher in der Europäischen Union oder im Vereinigten Königreich hast du normalerweise 14 Tage, um einen Vertrag über digitale Inhalte zu widerrufen, es sei denn, die Bereitstellung hat mit deiner vorherigen ausdrücklichen Zustimmung und deiner Kenntnis vom Erlöschen des Widerrufsrechts begonnen. Unsere 24-Tage-Regel für nicht ausgegebene Coins gilt zusätzlich zu diesen Rechten und hebt sie niemals auf.',
+    body: 'Als Verbraucher in der Europäischen Union oder im Vereinigten Königreich hast du normalerweise 14 Tage, um einen Vertrag über digitale Inhalte zu widerrufen, es sei denn, die Bereitstellung hat mit deiner vorherigen ausdrücklichen Zustimmung und deiner Kenntnis vom Erlöschen des Widerrufsrechts begonnen. Unsere 24-Stunden-Regel für nicht ausgegebene Coins gilt zusätzlich zu diesen Rechten und hebt sie niemals auf.',
   },
   contact: {
     title: 'Fragen zu einer Erstattung?',
@@ -158,11 +158,11 @@ export const DE = {
   },
   faqs: [
     { q: 'Kann ich Coins erstattet bekommen, die ich bereits als Geschenk gesendet habe?', a: 'Nein. Ein Geschenk ist mit der Zustellung ausgegeben, und die empfangende Person würde durch eine Rückabwicklung benachteiligt. Käufe, aus denen Coins ausgegeben wurden — für Geschenke, Anrufe oder andere Funktionen —, sind nicht erstattungsfähig.' },
-    { q: 'Wie lange habe ich Zeit für einen Erstattungsantrag?', a: 'Nicht ausgegebene gekaufte Coins können innerhalb von 24 Tagen nach dem Kaufdatum erstattet werden. Nach 24 Tagen kann der Kauf im Rahmen dieser Richtlinie nicht mehr storniert oder erstattet werden, die Coins bleiben aber in deinem Wallet und weiterhin nutzbar.' },
+    { q: 'Wie lange habe ich Zeit für einen Erstattungsantrag?', a: 'Nicht ausgegebene gekaufte Coins können innerhalb von 24 Stunden nach dem Kaufdatum erstattet werden. Nach 24 Stunden kann der Kauf im Rahmen dieser Richtlinie nicht mehr storniert oder erstattet werden, die Coins bleiben aber in deinem Wallet und weiterhin nutzbar.' },
     { q: 'Wie beantrage ich eine Erstattung für nicht ausgegebene Coins?', a: 'Schreibe eine E-Mail an support@litxtech.com von deiner registrierten Adresse mit dem Beleg bzw. der Bestellnummer von App Store oder Google Play, dem Kaufdatum und dem Paketnamen. Gib die Coins bis zu unserer Antwort, in der Regel innerhalb von 2 Werktagen, nicht aus.' },
     { q: 'Was passiert mit Bonus-Coins bei einer Erstattung?', a: 'Bonus-, Promotions- und Cashback-Coins werden nicht in Geld erstattet. Wird ein Kauf erstattet, werden die dafür gutgeschriebenen Bonus-Coins aus deinem Wallet entfernt; wurden sie bereits ausgegeben, kann ihr Wert mit der Erstattung verrechnet werden.' },
     { q: 'Wie lange dauert die Erstattung?', a: 'Genehmigte Erstattungen veranlassen wir innerhalb von 2 Werktagen. Das Geld geht auf deine ursprüngliche Zahlungsmethode zurück, in der Regel innerhalb von 5–10 Werktagen, je nach App Store, Google Play und deiner Bank.' },
-    { q: 'Meine Coins sind nach 24 Tagen noch im Wallet. Verschwinden sie?', a: 'Nein. Nicht ausgegebene gekaufte Coins bleiben in deinem Wallet, solange dein Konto aktiv ist, und behalten ihren vollen Wert. Sie können lediglich nicht mehr im Rahmen dieser Richtlinie gegen eine Barerstattung eingetauscht werden.' },
+    { q: 'Meine Coins sind nach 24 Stunden noch im Wallet. Verschwinden sie?', a: 'Nein. Nicht ausgegebene gekaufte Coins bleiben in deinem Wallet, solange dein Konto aktiv ist, und behalten ihren vollen Wert. Sie können lediglich nicht mehr im Rahmen dieser Richtlinie gegen eine Barerstattung eingetauscht werden.' },
   ],
   related: {
     title: 'Verwandte Seiten',

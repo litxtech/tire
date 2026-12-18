@@ -759,7 +759,7 @@ export const en: Record<keyof typeof tr, string> = {
   'wallet.packagesPolicy.title': 'Coin purchase policy',
   'wallet.packagesPolicy.billing': 'Coins are in-app digital items billed through the Apple App Store or Google Play.',
   'wallet.packagesPolicy.noCash': 'Coins cannot be exchanged for cash, transferred, or sent between users.',
-  'wallet.packagesPolicy.refunds': "Unspent purchased coins can be refunded within 24 days of purchase; coins already spent on gifts, calls or other features are non-refundable.",
+  'wallet.packagesPolicy.refunds': "Unspent purchased coins can be refunded within 24 hours of purchase; coins already spent on gifts, calls or other features are non-refundable.",
   'wallet.packagesPolicy.refundLink': "Read the Cancellation & Refund Policy",
   'wallet.packagesPolicy.earnings': 'Creator earnings are not coins; they are paid out in USD after identity verification and a bank account is added.',
 
