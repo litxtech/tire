@@ -650,7 +650,7 @@ ok(rendered.get('/en/').includes('href="/en/practice-english-speaking/"'), 'home
 ok(rendered.get('/en/online-chat/').includes('href="/en/practice-english-speaking/"'), 'online chat page links new language practice page');
 
 // Cancellation & refund policy pages render in all 17 languages with quick
-// facts, a summary checklist, twelve prose sections, four numbered steps,
+// facts, a summary checklist, sixteen prose sections, four numbered steps,
 // the EU/UK notice, contact panel and FAQs.
 for (const lang of LANGUAGES) {
   const path = refundPolicyPathFor(lang.code);
@@ -659,7 +659,7 @@ for (const lang of LANGUAGES) {
   ok(html.includes('class="hero-note guide-facts"'), `policy quick facts: ${path}`);
   ok(html.includes('class="check-list guide-checklist"'), `policy summary checklist: ${path}`);
   ok(html.includes('class="wrap prose"'), `policy prose body: ${path}`);
-  eq((html.match(/class="prose-block"/g) || []).length, 12, `policy section count: ${path}`);
+  eq((html.match(/class="prose-block"/g) || []).length, 16, `policy section count: ${path}`);
   ok(html.includes('class="steps guide-steps"'), `policy steps markup: ${path}`);
   eq((html.match(/class="step"/g) || []).length, 4, `policy step count: ${path}`);
   ok(html.includes('class="notice"'), `policy store notice: ${path}`);
@@ -667,8 +667,8 @@ for (const lang of LANGUAGES) {
   ok(html.includes('href="/en/cancellation-refund-policy/"') || lang.code === 'en', `policy links English cluster: ${path}`);
   const coinLanding = LANDINGS.find((item) => item.language === lang.code && item.topic === 'coins');
   ok(coinLanding && html.includes(`href="/${coinLanding.language}/${coinLanding.slug}/"`), `policy links coin page: ${path}`);
-  eq(REFUND_POLICY_COPY[lang.code].sections.length, 12, `policy copy sections: ${lang.code}`);
-  eq(REFUND_POLICY_COPY[lang.code].faqs.length, 6, `policy copy faqs: ${lang.code}`);
+  eq(REFUND_POLICY_COPY[lang.code].sections.length, 16, `policy copy sections: ${lang.code}`);
+  eq(REFUND_POLICY_COPY[lang.code].faqs.length, 10, `policy copy faqs: ${lang.code}`);
 }
 
 // Help / how-to / safety / wiki guide pages render structured guide blocks.

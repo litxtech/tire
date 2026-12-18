@@ -120,27 +120,27 @@ const PRIVACY_PAGES = [
     topic: 'refundPolicy',
     updated: '2026-12-18',
     h1: 'Sigo refund policy: how refunds work for coins and VIP.',
-    intro: 'All Sigo payments are handled through your App Store or Google Play account, so refunds follow the store\'s refund policy and applicable law. Unspent coin purchases can also be cancelled within 24 hours under Sigo\'s Cancellation & Refund Policy. This page explains both processes and what to expect.',
+    intro: 'In-app Sigo payments are handled through your App Store or Google Play account, so store refunds follow the store\'s refund policy and applicable law. Coins bought on sigochat.com can be paid by card, bank transfer or other methods shown at checkout through a bank or licensed payment institution, and those refunds go back through the same bank or payment institution. Unspent coin purchases can also be cancelled within 24 hours under Sigo\'s Cancellation & Refund Policy. This page explains both processes and what to expect.',
     sections: [
       {
         h: 'The 24-hour rule for unspent coins',
-        p: 'If you bought coins and not a single coin from that purchase has been used, you can cancel the purchase and request a refund within 24 hours of the purchase date. Once any coin from a purchase is spent — on a virtual gift to another user, a voice or video call, a frame, a private photo unlock or any other feature — that purchase is final and cannot be refunded, because the recipient or creator has already received real value. The full terms are in the Cancellation & Refund Policy.',
+        p: 'If you bought coins and not a single coin from that purchase has been used, you can cancel the purchase and request a refund within 24 hours of the purchase date, counted from when the App Store or Google Play — or, for a web payment, the bank or payment institution — confirms the payment to your account. Once any coin from a purchase is spent — on a virtual gift to another user, a voice or video call, a frame, a private photo unlock or any other feature — that purchase is final and cannot be refunded, because the recipient or creator has already received real value. The full terms are in the Cancellation & Refund Policy.',
       },
       {
         h: 'How coin refunds work',
-        p: 'Coin purchases are made inside the Sigo app through the App Store or Google Play. Refunds are subject to the store\'s refund policy and applicable law, so request them through Apple or Google with your receipt. Sigo cannot issue store refunds directly, but approved refunds go back to your original payment method through the same store, and the refunded coins are removed from your wallet together with any bonus coins credited for that purchase.',
+        p: 'Coin purchases made inside the Sigo app are processed by the App Store or Google Play. Refunds for those purchases follow the store\'s refund policy and applicable law, so request them through Apple or Google with your receipt; approved refunds go back to your original payment method through the same store. Coins can also be bought on sigochat.com by card, bank transfer, e-wallet or local payment methods shown at checkout, collected by a bank or licensed payment institution acting for Sigo. If those coins are unspent and the refund is approved, Sigo initiates it within 2 business days through the same bank or payment institution to the original card, bank account or e-wallet — usually 5–10 business days for cards and up to 14 business days for bank transfers. In both cases the refunded coins are removed from your wallet together with any bonus coins credited for that purchase.',
       },
       {
         h: 'How VIP refunds work',
         p: 'VIP subscription payments are handled through your App Store or Google Play account. Refunds follow the store\'s refund policy and applicable law, so request them through Apple or Google with your receipt. Cancellation stops future renewals but does not automatically create a refund.',
       },
       {
-        h: 'What happens after a refund',
-        p: 'If a coin purchase is refunded, the coins are removed from your wallet. If a VIP subscription is refunded, your VIP benefits may be revoked. Unused promotional bonus coins may also be reversed on refund or abuse. Coins that are not refunded stay in your wallet while your account is active.',
+        h: 'What happens after a refund and with chargebacks',
+        p: 'If a coin purchase is refunded, the coins are removed from your wallet. If a VIP subscription is refunded, your VIP benefits may be revoked. Unused promotional bonus coins may also be reversed on refund or abuse. Coins that are not refunded stay in your wallet while your account is active. If you file a chargeback with your bank or card issuer while coins are in dispute, they may be held temporarily, and value already delivered to other users through gifts or calls may be recovered where the law allows. Contact support@litxtech.com first — most payment problems are resolved faster.',
       },
       {
         h: 'Contacting support',
-        p: 'If you have questions about refunds or billing, contact Sigo support at support@litxtech.com from the email linked to your account, or from the app. Support replies within 2 business days and can help explain the process, but cannot issue store refunds or override store refund decisions.',
+        p: 'If you have questions about refunds or billing, contact Sigo support at support@litxtech.com from the email linked to your account, or from the app. Support replies within 2 business days and can help explain the process and handle refund requests for web purchases, but cannot issue store refunds or override store refund decisions.',
       },
     ],
     linksTitle: 'Refund and coin pages',
@@ -153,7 +153,7 @@ const PRIVACY_PAGES = [
     faqs: [
       {
         q: 'Can Sigo issue refunds directly?',
-        a: 'No. All payments are handled through your App Store or Google Play account, so refunds must be requested through Apple or Google. Sigo can help you find the right store process but cannot issue store refunds directly.',
+        a: 'It depends on where you paid. Purchases made inside the Sigo app are handled through your App Store or Google Play account, so store refunds must be requested through Apple or Google and Sigo cannot issue them directly. Coins bought on sigochat.com are paid through a bank or licensed payment institution, and Sigo can approve an unspent-coin refund and send it back through that same bank or payment institution.',
       },
       {
         q: 'Can I get a refund for coins I have already spent?',
@@ -169,7 +169,7 @@ const PRIVACY_PAGES = [
       },
       {
         q: 'How do I request a refund?',
-        a: 'For unspent coins, email support@litxtech.com from the address linked to your account with your store receipt or order number, and do not use the coins while the request is open. Refunds are then processed through your App Store or Google Play account under the store\'s refund policy.',
+        a: 'For unspent coins, email support@litxtech.com from the address linked to your account with your store receipt or order number — or, for a web purchase, your order number and the payment confirmation from your bank or payment institution — and do not use the coins while the request is open. Approved refunds go back through your App Store or Google Play account under the store\'s refund policy, or through the same bank or payment institution for web payments.',
       },
     ],
   },
