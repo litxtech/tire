@@ -13,6 +13,7 @@ interface LegalLinksProps {
 const LINKS = [
   { key: 'legal.termsTitle', href: '/legal/terms' },
   { key: 'legal.privacyTitle', href: '/legal/privacy' },
+  { key: 'legal.refundPolicyTitle', href: '/legal/refund-policy' },
   { key: 'legal.childSafetyTitle', href: '/legal/child-safety' },
 ] as const;
 

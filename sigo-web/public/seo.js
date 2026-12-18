@@ -83,6 +83,86 @@
     }
   }
 
+  // Apply form submission
+  const applyForm = document.getElementById('apply-form');
+  if (applyForm) {
+    applyForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const statusEl = document.getElementById('form-status');
+      const submitBtn = applyForm.querySelector('button[type="submit"]');
+      
+      // Basic validation
+      const required = applyForm.querySelectorAll('[required]');
+      let valid = true;
+      required.forEach((input) => {
+        if (!input.value.trim() || (input.type === 'checkbox' && !input.checked)) {
+          input.style.borderColor = '#e53e3e';
+          valid = false;
+        } else {
+          input.style.borderColor = '';
+        }
+      });
+      
+      if (!valid) {
+        statusEl.hidden = false;
+        statusEl.textContent = 'Please fill in all required fields.';
+        statusEl.style.color = '#e53e3e';
+        return;
+      }
+      
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting…';
+      
+      const formData = new FormData(applyForm);
+      const payload = {
+        program: formData.get('program'),
+        full_name: formData.get('full_name'),
+        email: formData.get('email'),
+        phone: formData.get('phone'),
+        preferred_language: formData.get('preferred_language'),
+        country_code: formData.get('country_code'),
+        city: formData.get('city'),
+        company_name: formData.get('company_name') || null,
+        legal_name: formData.get('legal_name') || null,
+        business_type: formData.get('business_type') || null,
+        website_url: formData.get('website_url') || null,
+        agency_model: formData.get('agency_model') || null,
+        experience: formData.get('experience') || null,
+        motivation: formData.get('motivation') || null,
+        consent_terms: formData.get('consent_terms') === 'on',
+        consent_privacy: formData.get('consent_privacy') === 'on',
+        consent_marketing: formData.get('consent_marketing') === 'on',
+        source_page: window.location.pathname,
+      };
+      
+      try {
+        const res = await fetch('/apply/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        
+        const result = await res.json();
+        
+        if (res.ok && result.reference) {
+          statusEl.hidden = false;
+          statusEl.textContent = `Application submitted! Your reference: ${result.reference}. We will contact you within 2-3 business days.`;
+          statusEl.style.color = '#38a169';
+          applyForm.reset();
+        } else {
+          throw new Error(result.error || 'Submission failed');
+        }
+      } catch (err) {
+        statusEl.hidden = false;
+        statusEl.textContent = `Error: ${err.message}. Please try again or contact support@litxtech.com.`;
+        statusEl.style.color = '#e53e3e';
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit Application';
+      }
+    });
+  }
+
   // Analytics: nothing loads until the visitor accepts, and only when the
   // site is configured with real GA4 / GTM IDs.
   const banner = document.getElementById('consent');

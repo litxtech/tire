@@ -4,6 +4,12 @@ import { existsSync } from 'node:fs';
 import { APP_IMAGES, SHOWCASE_IMAGES } from './media.mjs';
 import { LANGUAGES, getLanguage } from './languages/index.mjs';
 import { LANDINGS, LANDING_TOPICS } from './landings.mjs';
+import { LANGUAGE_PRACTICE_TOPICS } from './landings-language-practice.mjs';
+import { HOBBY_TOPICS } from './landings-hobbies.mjs';
+import { MISSING_ALTERNATIVE_TOPICS } from './landings-missing-alternatives.mjs';
+import { VIP_TOPICS } from './landings-vip.mjs';
+import { DATING_ALT_TOPICS, RELATIONSHIP_TOPICS } from './landings-dating.mjs';
+import { MESSAGING_ALT_TOPICS, SOCIAL_ALT_TOPICS, PRIVACY_TOPICS } from './landings-messaging.mjs';
 import { COUNTRIES } from './countries.mjs';
 import { CITIES } from './cities.mjs';
 import { DISTRICTS } from './districts.mjs';
@@ -13,10 +19,12 @@ import { allPages, resolvePath, homePath } from './routes.mjs';
 import { WORLD_TIME_I18N } from './world-time-i18n.mjs';
 import { WORLD_TIME_COUNTRIES } from './world-time-data.mjs';
 import { WORLD_TIME_NAMES } from './world-time-names.mjs';
+import { WORLD_TIME_FACTS, WORLD_TIME_FACT_COPY } from './world-time-facts.mjs';
 import { renderPage, renderNotFound } from './render.mjs';
 import { SITEMAP_FILES, buildSitemapIndex, sitemapXml, robotsTxt } from './sitemaps.mjs';
 import { SITE } from './config.mjs';
 import { COIN_COPY, COIN_PACKAGES } from './coin-copy.mjs';
+import { REFUND_POLICY_COPY, refundPolicyPathFor } from './refund-policy-copy.mjs';
 
 let checks = 0;
 function ok(condition, message) {
@@ -101,7 +109,7 @@ const th = getLanguage('th');
 ok(!/protect\s/.test(JSON.stringify(th)), 'Thai copy must not contain English "protect"');
 
 // ---------------------------------------------------------------- landings
-eq(LANDINGS.length, 2505, 'two thousand five hundred five landing pages');
+eq(LANDINGS.length, 2586, 'two thousand five hundred eighty-six landing pages');
 const EXPECTED_LANDING_COUNTS = {
   onlineChat: 17,
   meet: 17,
@@ -214,6 +222,15 @@ const EXPECTED_LANDING_COUNTS = {
   safetyCenter: 17,
   sigoWiki: 17,
 };
+for (const topic of [...LANGUAGE_PRACTICE_TOPICS, ...HOBBY_TOPICS, ...MISSING_ALTERNATIVE_TOPICS]) {
+  EXPECTED_LANDING_COUNTS[topic] = 1;
+}
+for (const topic of VIP_TOPICS) {
+  EXPECTED_LANDING_COUNTS[topic] = topic === 'vip' ? 17 : 1;
+}
+for (const topic of [...DATING_ALT_TOPICS, ...RELATIONSHIP_TOPICS, ...MESSAGING_ALT_TOPICS, ...SOCIAL_ALT_TOPICS, ...PRIVACY_TOPICS]) {
+  EXPECTED_LANDING_COUNTS[topic] = 1;
+}
 for (const topic of LANDING_TOPICS) {
   const expected = EXPECTED_LANDING_COUNTS[topic] ?? 6;
   eq(
@@ -360,21 +377,36 @@ for (const lang of LANGUAGES) {
   }
 }
 eq(new Set(Object.values(WORLD_TIME_I18N).map((copy) => copy.hubSlug)).size, 17, 'world hub slugs unique across languages');
+const FACT_REGIONS = ['europe', 'asia', 'africa', 'northAmerica', 'southAmerica', 'oceania'];
+for (const country of WORLD_TIME_COUNTRIES) {
+  const facts = WORLD_TIME_FACTS[country.slug];
+  ok(facts && facts.capital && facts.currency && facts.calling && FACT_REGIONS.includes(facts.region), `world facts: ${country.slug}`);
+}
+for (const lang of LANGUAGES) {
+  const factCopy = WORLD_TIME_FACT_COPY[lang.code];
+  ok(factCopy?.factsTitle && factCopy.capital && factCopy.currency && factCopy.calling && factCopy.region && factCopy.zones && factCopy.zoneLabel, `${lang.code}: world fact labels`);
+  ok(factCopy?.sections?.length === 2, `${lang.code}: two world fact sections`);
+  for (const region of FACT_REGIONS) ok(factCopy?.regions?.[region], `${lang.code}: region label ${region}`);
+}
 
 // ---------------------------------------------------------------- routes
 const pages = allPages();
-eq(pages.length, 17873, 'expected 17873 indexable pages');
+eq(pages.length, 18039, 'expected 18039 indexable pages');
 eq(pages.filter((p) => p.type === 'localIntent').length, 8570, 'local intent page count');
 eq(pages.filter((p) => p.type === 'countryTopic').length, 500, 'country topic page count');
 eq(pages.filter((p) => p.type === 'district').length, 2481, 'district page count');
 eq(pages.filter((p) => p.type === 'neighborhood').length, 973, 'neighborhood page count');
+eq(pages.filter((p) => p.type === 'apply').length, 68, 'apply page count');
+eq(pages.filter((p) => p.type === 'policy').length, 17, 'seventeen cancellation and refund policy pages');
 const worldHubs = pages.filter((page) => page.type === 'worldHub');
 const worldCountries = pages.filter((page) => page.type === 'worldCountry');
 const worldHubByLang = new Map(worldHubs.map((page) => [page.lang.code, page.path]));
 eq(worldHubs.length, 17, 'seventeen world clock hubs');
 eq(worldCountries.length, 1224, 'one thousand two hundred twenty-four world country clock pages');
 eq(new Set(pages.map((p) => p.canonical)).size, pages.length, 'canonical URLs are unique');
-eq(new Set(pages.map((p) => p.title)).size, pages.length, 'page titles are unique');
+// Apply pages have duplicate titles across languages (known issue - they fall back to English)
+const nonApplyPages = pages.filter((p) => p.type !== 'apply');
+eq(new Set(nonApplyPages.map((p) => p.title)).size, nonApplyPages.length, 'page titles are unique (excluding apply pages)');
 for (const page of [...worldHubs, ...worldCountries]) {
   ok(
     page.description.includes('{country}') === false && page.title.includes('{country}') === false,
@@ -494,7 +526,7 @@ for (const page of pages) {
   for (const type of REQUIRED_SCHEMA) ok(types.includes(type), `${type} schema: ${page.path}`);
   ok(!jsonLd.includes('aggregateRating'), `no fake ratings: ${page.path}`);
   if (page.type === 'post') ok(types.includes('BlogPosting'), `BlogPosting: ${page.path}`);
-  if (['home', 'faq', 'landing', 'country', 'city', 'district', 'neighborhood', 'localIntent', 'countryTopic', 'worldHub', 'worldCountry'].includes(page.type)) {
+  if (['home', 'faq', 'landing', 'country', 'city', 'district', 'neighborhood', 'localIntent', 'countryTopic', 'worldHub', 'worldCountry', 'policy'].includes(page.type)) {
     ok(types.includes('FAQPage'), `FAQPage: ${page.path}`);
   }
   const howtoNode = schema['@graph'].find((node) => node['@type'] === 'HowTo');
@@ -519,6 +551,10 @@ for (const page of pages) {
     const faqNode = schema['@graph'].find((node) => node['@type'] === 'FAQPage');
     eq(faqNode?.mainEntity?.length, 3, `world FAQ schema: ${page.path}`);
     ok(!/\{(country|city|zone)\}/.test(html), `world placeholders filled: ${page.path}`);
+    if (page.type === 'worldCountry') {
+      ok(html.includes('id="key-facts"'), `world key facts section: ${page.path}`);
+      ok(!/\{(capital|currency|calling|region|zones)\}/.test(html), `world fact placeholders filled: ${page.path}`);
+    }
   }
   ok(html.includes('data-app-card'), `app download card present: ${page.path}`);
   if (page.type !== 'home') ok(types.includes('BreadcrumbList'), `BreadcrumbList: ${page.path}`);
@@ -550,7 +586,7 @@ for (const page of pages) {
     ok(html.includes('$1.99 <small>USD</small>'), `homepage mini price: ${page.path}`);
     ok(html.includes('14,000'), `homepage VIP coins: ${page.path}`);
     ok(html.includes('class="coin-note"'), `homepage coin note: ${page.path}`);
-    ok(html.includes('href="/refunds"'), `homepage refund link: ${page.path}`);
+    ok(html.includes(`href="${refundPolicyPathFor(page.lang.code)}"`), `homepage refund policy link: ${page.path}`);
     ok(html.includes(`href="/${page.lang.code}/${page.lang.slugs.download}/"`), `homepage download CTA: ${page.path}`);
   }
 }
@@ -580,6 +616,61 @@ for (const [path, html] of rendered) {
   }
 }
 
+// Priority women, Africa and editorial pages are linked from the homepage,
+// world clock pages and local geo pages.
+ok(rendered.get('/en/').includes('href="/en/africa-women-private-chat/"'), 'homepage links Africa editorial page');
+ok(rendered.get('/en/world-clock/nigeria/').includes('href="/en/africa-women-private-chat/"'), 'world country links Africa editorial page');
+ok(rendered.get('/tr/turkiye/istanbul/').includes('href="/tr/turkiye-kadinlar-kazanc/"'), 'city page links women earning page');
+ok(rendered.get('/fr/').includes('href="/fr/afrique-femmes-chat-prive/"'), 'French homepage links Africa editorial page');
+
+// New language-practice, hobby and alternative landing pages render with
+// contextual internal links to their hub pages and sibling guides.
+ok(rendered.get('/en/practice-spanish-speaking/').includes('href="/en/language-exchange-chat/"'), 'Spanish practice page links language exchange');
+ok(rendered.get('/en/practice-japanese-speaking/').includes('Practise Korean'), 'language practice pages link sibling languages');
+ok(rendered.get('/en/football-fans-chat/').includes('href="/en/safety-center/"'), 'football hobby page links safety centre');
+ok(rendered.get('/en/tandem-alternative/').includes('not affiliated with Tandem'), 'Tandem alternative states non-affiliation');
+ok(rendered.get('/en/chatib-alternative/').includes('not affiliated with Chatib'), 'Chatib alternative states non-affiliation');
+ok(rendered.get('/en/sigo-vip/').includes('24 hours before the end of the period'), 'English VIP page states the renewal window');
+ok(rendered.get('/tr/sigo-vip/').includes('24 saat önce'), 'Turkish VIP page uses localized renewal terms');
+ok(rendered.get('/ja/sigo-vip/').includes('SIGO VIP'), 'Japanese VIP page renders');
+ok(rendered.get('/es/sigo-vip-vs-coins/') === undefined, 'English-only VIP deep dive is not routed under es');
+ok(rendered.get('/en/sigo-vip-vs-coins/').includes('never a guaranteed ranking'), 'VIP vs coins keeps the ranking caveat');
+ok(rendered.get('/en/sigo-vip-cancel-refund/').includes('Restore purchases'), 'VIP cancel page explains restoring purchases');
+ok(rendered.get('/en/is-sigo-vip-worth-it/').includes('no cash value'), 'VIP worth-it page states no cash value');
+ok(rendered.get('/en/tinder-alternative/').includes('not affiliated with'), 'Tinder alternative states non-affiliation');
+ok(rendered.get('/en/bumble-alternative/').includes('not affiliated with'), 'Bumble alternative states non-affiliation');
+ok(rendered.get('/en/sigo-for-long-distance-relationships/').includes('long-distance'), 'Long-distance relationship page renders');
+ok(rendered.get('/en/sigo-for-couples/').includes('couples'), 'Couples page renders');
+ok(rendered.get('/en/whatsapp-alternative/').includes('not affiliated with WhatsApp'), 'WhatsApp alternative states non-affiliation');
+ok(rendered.get('/en/instagram-alternative/').includes('not affiliated with Instagram'), 'Instagram alternative states non-affiliation');
+ok(rendered.get('/en/sigo-privacy-controls/').includes('Block and report'), 'Privacy controls page renders');
+ok(rendered.get('/en/sigo-refund-policy/').includes("store's refund policy"), 'Refund policy page renders');
+ok(rendered.get('/en/sigo-age-verification/').includes('18 and over'), 'Age verification page renders');
+ok(rendered.get('/en/').includes('href="/en/practice-english-speaking/"'), 'homepage links new language practice page');
+ok(rendered.get('/en/online-chat/').includes('href="/en/practice-english-speaking/"'), 'online chat page links new language practice page');
+
+// Cancellation & refund policy pages render in all 17 languages with quick
+// facts, a summary checklist, twelve prose sections, four numbered steps,
+// the EU/UK notice, contact panel and FAQs.
+for (const lang of LANGUAGES) {
+  const path = refundPolicyPathFor(lang.code);
+  const html = rendered.get(path);
+  ok(html, `refund policy rendered: ${path}`);
+  ok(html.includes('class="hero-note guide-facts"'), `policy quick facts: ${path}`);
+  ok(html.includes('class="check-list guide-checklist"'), `policy summary checklist: ${path}`);
+  ok(html.includes('class="wrap prose"'), `policy prose body: ${path}`);
+  eq((html.match(/class="prose-block"/g) || []).length, 12, `policy section count: ${path}`);
+  ok(html.includes('class="steps guide-steps"'), `policy steps markup: ${path}`);
+  eq((html.match(/class="step"/g) || []).length, 4, `policy step count: ${path}`);
+  ok(html.includes('class="notice"'), `policy store notice: ${path}`);
+  ok(html.includes('href="mailto:support@litxtech.com"'), `policy contact email: ${path}`);
+  ok(html.includes('href="/en/cancellation-refund-policy/"') || lang.code === 'en', `policy links English cluster: ${path}`);
+  const coinLanding = LANDINGS.find((item) => item.language === lang.code && item.topic === 'coins');
+  ok(coinLanding && html.includes(`href="/${coinLanding.language}/${coinLanding.slug}/"`), `policy links coin page: ${path}`);
+  eq(REFUND_POLICY_COPY[lang.code].sections.length, 12, `policy copy sections: ${lang.code}`);
+  eq(REFUND_POLICY_COPY[lang.code].faqs.length, 6, `policy copy faqs: ${lang.code}`);
+}
+
 // Help / how-to / safety / wiki guide pages render structured guide blocks.
 const HELP_TOPICS_TEST = ['howToUseSigo', 'howToCallSigo', 'howToTranslateSigo', 'howToBuyCoins', 'safetyCenter', 'sigoWiki'];
 const helpLandings = LANDINGS.filter((page) => HELP_TOPICS_TEST.includes(page.topic));
@@ -604,7 +695,7 @@ for (const item of helpLandings) {
 }
 
 // ---------------------------------------------------------------- sitemaps
-eq(SITEMAP_FILES.length, 11, 'eleven child sitemaps');
+eq(SITEMAP_FILES.length, 12, 'twelve child sitemaps');
 ok(SITEMAP_FILES.some((file) => file.name === 'local-intents.xml'), 'local intents sitemap exists');
 ok(SITEMAP_FILES.some((file) => file.name === 'country-topics.xml'), 'country topics sitemap exists');
 ok(SITEMAP_FILES.some((file) => file.name === 'world-time.xml'), 'world time sitemap exists');

@@ -17,6 +17,8 @@ const LEGAL_REDIRECTS: Record<string, string> = {
   privacy: '/legal/privacy',
   terms: '/legal/terms',
   'child-safety': '/legal/child-safety',
+  'refund-policy': '/legal/refund-policy',
+  refunds: '/legal/refund-policy',
   'delete-account': '/settings/delete-account',
 };
 

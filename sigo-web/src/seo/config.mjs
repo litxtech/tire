@@ -1,6 +1,6 @@
 // Bump when /seo.js, /world-clock.js, /activity.js, /main.js or static HTML
 // asset references change; cached with a one-year immutable lifetime.
-export const ASSET_VERSION = '20261216a';
+export const ASSET_VERSION = '20261217a';
 
 export const SITE = {
   origin: 'https://sigochat.com',
@@ -13,7 +13,7 @@ export const SITE = {
   ogImageWidth: 1200,
   ogImageHeight: 630,
   logo: 'https://sigochat.com/assets/apple-touch-icon.png',
-  lastmod: '2026-12-16',
+  lastmod: '2026-12-18',
   appStore: 'https://apps.apple.com/app/sigo-video-call/id6845802520',
   playStore: 'https://play.google.com/store/apps/details?id=com.sigo.litxtech',
   privacy: '/legal/privacy',

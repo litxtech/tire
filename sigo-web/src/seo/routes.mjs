@@ -11,6 +11,8 @@ import { WORLD_TIME_COUNTRIES, WORLD_TIME_BY_SLUG } from './world-time-data.mjs'
 import { WORLD_TIME_NAMES } from './world-time-names.mjs';
 import { getLocalIntentPages, localIntentForPath } from './local-intents.mjs';
 import { getCountryTopicPages } from './country-topics.mjs';
+import { applyPages, applyPageForPath } from './apply.mjs';
+import { REFUND_POLICY_COPY, REFUND_POLICY_UPDATED, refundPolicyPathFor } from './refund-policy-copy.mjs';
 
 const TRAILING = /\/$/;
 
@@ -21,6 +23,8 @@ function join(lang, slug) {
 export function homePath(lang) {
   return `/${lang.code}/`;
 }
+
+const WORLD_PAGE_LASTMOD = '2026-12-17';
 
 export const PAGE_SLUGS = {
   home: 'home',
@@ -38,6 +42,7 @@ export const PAGE_SLUGS = {
   post: 'post',
   worldHub: 'worldHub',
   worldCountry: 'worldCountry',
+  policy: 'policy',
 };
 
 function worldHubPathFor(lang) {
@@ -533,7 +538,7 @@ export function worldClockHubPages() {
         })),
       ),
       xDefault: worldHubPathFor(DEFAULT_LANGUAGE),
-      lastmod: SITE.lastmod,
+      lastmod: WORLD_PAGE_LASTMOD,
       priority: '0.9',
       changefreq: 'daily',
     };
@@ -572,7 +577,7 @@ export function worldClockCountryPages() {
           path: alt.path.replace('__COUNTRY__', country.slug),
         })),
         xDefault: worldCountryPathFor(DEFAULT_LANGUAGE, country.slug),
-        lastmod: SITE.lastmod,
+        lastmod: WORLD_PAGE_LASTMOD,
         priority: '0.7',
         changefreq: 'daily',
       });
@@ -580,6 +585,39 @@ export function worldClockCountryPages() {
   }
   return pages;
 }
+
+export function refundPolicyPages() {
+  const alternates = alternatesFor(
+    'policy',
+    LANGUAGES.map((l) => ({
+      hreflang: l.hreflang,
+      path: `/${l.code}/${REFUND_POLICY_COPY[l.code].slug}/`,
+      language: l.code,
+    })),
+  );
+  const xDefault = `/${DEFAULT_LANGUAGE.code}/${REFUND_POLICY_COPY[DEFAULT_LANGUAGE.code].slug}/`;
+  return LANGUAGES.map((lang) => {
+    const copy = REFUND_POLICY_COPY[lang.code];
+    const path = `/${lang.code}/${copy.slug}/`;
+    return {
+      ...common(lang),
+      type: PAGE_SLUGS.policy,
+      path,
+      canonical: absolute(path),
+      title: copy.meta.title,
+      description: copy.meta.description,
+      h1: copy.h1,
+      data: { copy },
+      alternates,
+      xDefault,
+      lastmod: REFUND_POLICY_UPDATED,
+      priority: '0.5',
+      changefreq: 'monthly',
+    };
+  });
+}
+
+export { applyPages };
 
 // ---------------------------------------------------------------------------
 // Resolution
@@ -602,6 +640,8 @@ export function allPages() {
     ...worldClockCountryPages(),
     ...blogIndexPages(),
     ...blogPostPages(),
+    ...applyPages(),
+    ...refundPolicyPages(),
   ];
 }
 
@@ -635,12 +675,19 @@ export function resolvePath(pathname) {
     }
     const landing = landingPages().find((p) => p.lang.code === lang.code && p.data.slug === second);
     if (landing) return landing;
+    if (REFUND_POLICY_COPY[lang.code] && REFUND_POLICY_COPY[lang.code].slug === second) {
+      return refundPolicyPages().find((p) => p.lang.code === lang.code) || null;
+    }
     const country = countryPages().find((p) => p.lang.code === lang.code && p.data.slug === second);
     if (country) return country;
     return null;
   }
 
   if (segments.length === 3) {
+    // Apply pages: /{lang}/apply/{program}/
+    const applyPage = applyPageForPath(`/${segments.join('/')}/`);
+    if (applyPage) return applyPage;
+    
     if (second === lang.slugs.blog) {
       const post = BLOG_POSTS.find((item) => item.language === lang.code && item.slug === segments[2]);
       if (!post) return null;
@@ -708,6 +755,7 @@ export function languageSwitchPath(page, targetLangCode) {
   if (page.type === PAGE_SLUGS.features) return join(target.code, target.slugs.features);
   if (page.type === PAGE_SLUGS.faq) return join(target.code, target.slugs.faq);
   if (page.type === PAGE_SLUGS.download) return join(target.code, target.slugs.download);
+  if (page.type === PAGE_SLUGS.policy) return refundPolicyPathFor(target.code);
 
   if (page.type === PAGE_SLUGS.worldHub) {
     return worldHubPathFor(target);
@@ -850,6 +898,7 @@ blogIndexPages = memoize(blogIndexPages);
 blogPostPages = memoize(blogPostPages);
 localIntentPages = memoize(localIntentPages);
 countryTopicPages = memoize(countryTopicPages);
+refundPolicyPages = memoize(refundPolicyPages);
 function countryTopicMap() {
   if (!countryTopicMap.cache) {
     countryTopicMap.cache = new Map(countryTopicPages().map((page) => [page.path, page]));

@@ -4,6 +4,10 @@ main = "src/worker.js"
 compatibility_date = "2026-12-13"
 workers_dev = false
 
+[vars]
+SUPABASE_URL = "https://jcgrzizdcnelaitenczl.supabase.co"
+SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpjZ3J6aXpkY25lbGFpdGVuY3psIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTQxMDAsImV4cCI6MjExMjQ5MDEwMH0.cV2TfHHKG_1J4SXhsi5lZdwpQtBoHY-PWml727R2qfo"
+
 [assets]
 directory = "./public"
 binding = "ASSETS"

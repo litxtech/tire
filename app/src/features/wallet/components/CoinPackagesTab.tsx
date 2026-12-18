@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Notice } from '@/components/ui/Notice';
@@ -216,6 +217,7 @@ export function CoinPackagesTab({
   onBuy: (pkg: CoinPackage) => void;
 }) {
   const { t, locale } = useI18n();
+  const router = useRouter();
   const storeCurrency =
     Object.values(priceByCode)
       .map((entry) => entry.currency?.trim().toUpperCase())
@@ -327,6 +329,18 @@ export function CoinPackagesTab({
             </View>
           ))}
         </View>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={t('wallet.packagesPolicy.refundLink')}
+          hitSlop={8}
+          onPress={() => router.push('/legal/refund-policy')}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+        >
+          <Ionicons name="document-text-outline" size={14} color={SIGO_BRAND.primary} />
+          <AppText variant="small" color={SIGO_BRAND.primary} style={{ fontWeight: '600' }}>
+            {t('wallet.packagesPolicy.refundLink')}
+          </AppText>
+        </Pressable>
       </View>
 
       {showPriceNote ? (

@@ -1,0 +1,377 @@
+// Messaging app, social media alternatives and privacy/security pages (English only).
+// Sigo is positioned as private chat with optional video calls, not as a
+// messaging super-app or social network. These pages compare Sigo to major
+// messaging and social platforms, plus cover privacy and security topics.
+
+const MESSAGING_ALTS = [
+  {
+    key: 'WhatsApp',
+    slug: 'whatsapp-alternative',
+    topic: 'whatsappAlt',
+    what: 'WhatsApp is a messaging app focused on text, voice and video calls with contacts, group chats and public status updates.',
+    differ: 'Sigo is not a contact-based messaging app. You discover new people by approximate distance, send private messages and move to video calls only from an existing chat when both adults agree. There is no public status, stories or group chat focus.',
+  },
+  {
+    key: 'Telegram',
+    slug: 'telegram-alternative',
+    topic: 'telegramAlt',
+    what: 'Telegram is a messaging app with large group chats, public channels, bots and public status updates.',
+    differ: 'Sigo does not have large group chats, public channels or bots. You discover profiles by approximate distance, send private messages and start video calls only from an existing chat when both adults agree. There is no public feed or channel focus.',
+  },
+  {
+    key: 'Signal',
+    slug: 'signal-alternative',
+    topic: 'signalAlt',
+    what: 'Signal is a privacy-focused messaging app with end-to-end encryption for text, voice and video calls with contacts.',
+    differ: 'Sigo is not a contact-based messaging app. You discover new people by approximate distance, send private messages and optionally move to video calls from an existing chat. Sigo is for adults aged 18 and over, with a focus on private conversation rather than encrypted contact messaging.',
+  },
+  {
+    key: 'Messenger',
+    slug: 'messenger-alternative',
+    topic: 'messengerAlt',
+    what: 'Facebook Messenger is a messaging app tied to Facebook accounts, with group chats, public stories and video calls with contacts.',
+    differ: 'Sigo is not tied to a Facebook account and does not have group chats or public stories. You discover profiles by approximate distance, send private messages and start video calls only from an existing chat when both adults agree.',
+  },
+  {
+    key: 'Line',
+    slug: 'line-alternative',
+    topic: 'lineAlt',
+    what: 'Line is a messaging super-app with chat, payments, mini-programs, public timelines and stickers, popular in Asia.',
+    differ: 'Sigo is not a super-app and does not have payments, mini-programs or public timelines. You discover profiles by approximate distance, send private messages and optionally move to video calls from an existing chat. There is no public feed or payment focus.',
+  },
+  {
+    key: 'WeChat',
+    slug: 'wechat-alternative',
+    topic: 'wechatAlt',
+    what: 'WeChat is a messaging super-app with chat, payments, mini-programs, public moments and services, popular in China.',
+    differ: 'Sigo is not a super-app and does not have payments, mini-programs or public moments. You discover profiles by approximate distance, send private messages and start video calls only from an existing chat when both adults agree. There is no public feed or payment focus.',
+  },
+];
+
+const SOCIAL_ALTS = [
+  {
+    key: 'Instagram',
+    slug: 'instagram-alternative',
+    topic: 'instagramAlt',
+    what: 'Instagram is a social network focused on public photo and video posts, stories, reels and following public accounts.',
+    differ: 'Sigo does not have a public feed, stories or reels. You discover profiles by approximate distance, send private messages and move to video calls only from an existing chat when both adults agree. There is no public posting or following.',
+  },
+  {
+    key: 'Snapchat',
+    slug: 'snapchat-alternative',
+    topic: 'snapchatAlt',
+    what: 'Snapchat is a social app focused on disappearing messages, public stories, snaps and a public spotlight feed.',
+    differ: 'Sigo does not have disappearing messages, public stories or a spotlight feed. You discover profiles by approximate distance, send private messages and start video calls only from an existing chat when both adults agree. Messages do not disappear.',
+  },
+  {
+    key: 'TikTok',
+    slug: 'tiktok-alternative',
+    topic: 'tiktokAlt',
+    what: 'TikTok is a short-video social platform with a public for-you feed, live streams and public comments.',
+    differ: 'Sigo does not have a public feed, short videos or live streams. You discover profiles by approximate distance, send private messages and move to video calls only from an existing chat when both adults agree. There is no public content or algorithm-driven feed.',
+  },
+];
+
+const PRIVACY_PAGES = [
+  {
+    slug: 'sigo-privacy-controls',
+    topic: 'privacyControls',
+    h1: 'Sigo privacy controls: who sees you and what data you share.',
+    intro: 'Sigo gives you control over who can see your profile and what data you share. You can adjust discoverability, block specific people and delete your account at any time, with no public feed or posts that expose your activity to strangers.',
+    sections: [
+      {
+        h: 'Control who can discover your profile',
+        p: 'Sigo shows your profile to other adults by approximate distance, not by exact location. You can adjust your discoverability settings or hide your profile from specific people. There is no public feed or posts that expose your activity to strangers.',
+      },
+      {
+        h: 'Block and report at any time',
+        p: 'You can block any user at any time, which stops them from seeing your profile, messaging you or calling you. You can also report users who break the rules. Sigo is for adults aged 18 and over, and accounts that break this rule are removed.',
+      },
+      {
+        h: 'Delete your account',
+        p: 'You can delete your Sigo account at any time from the app settings. Account deletion removes your profile and data, subject to legal retention requirements. You can also contact support for help with account deletion.',
+      },
+      {
+        h: 'No public feed or posts',
+        p: 'Sigo does not have a public feed, stories or posts that other people can see. Your conversations are private and stay between the people in the chat. There is no public activity log or timeline that exposes what you do in the app.',
+      },
+    ],
+    faqs: [
+      {
+        q: 'Can I hide my profile from specific people?',
+        a: 'Yes. You can block specific users, which stops them from seeing your profile, messaging you or calling you. You can also adjust your discoverability settings.',
+      },
+      {
+        q: 'Does Sigo have a public feed?',
+        a: 'No. Sigo does not have a public feed, stories or posts. Your conversations are private and stay between the people in the chat.',
+      },
+      {
+        q: 'How do I delete my Sigo account?',
+        a: 'You can delete your account at any time from the app settings. Account deletion removes your profile and data, subject to legal retention requirements.',
+      },
+      {
+        q: 'Is my location shared on Sigo?',
+        a: 'Sigo shows your profile by approximate distance, not exact location. You control your discoverability settings and can hide from specific people.',
+      },
+    ],
+  },
+  {
+    slug: 'sigo-refund-policy',
+    topic: 'refundPolicy',
+    updated: '2026-12-18',
+    h1: 'Sigo refund policy: how refunds work for coins and VIP.',
+    intro: 'All Sigo payments are handled through your App Store or Google Play account, so refunds follow the store\'s refund policy and applicable law. Unspent coin purchases can also be cancelled within 24 days under Sigo\'s Cancellation & Refund Policy. This page explains both processes and what to expect.',
+    sections: [
+      {
+        h: 'The 24-day rule for unspent coins',
+        p: 'If you bought coins and not a single coin from that purchase has been used, you can cancel the purchase and request a refund within 24 days of the purchase date. Once any coin from a purchase is spent — on a virtual gift to another user, a voice or video call, a frame, a private photo unlock or any other feature — that purchase is final and cannot be refunded, because the recipient or creator has already received real value. The full terms are in the Cancellation & Refund Policy.',
+      },
+      {
+        h: 'How coin refunds work',
+        p: 'Coin purchases are made inside the Sigo app through the App Store or Google Play. Refunds are subject to the store\'s refund policy and applicable law, so request them through Apple or Google with your receipt. Sigo cannot issue store refunds directly, but approved refunds go back to your original payment method through the same store, and the refunded coins are removed from your wallet together with any bonus coins credited for that purchase.',
+      },
+      {
+        h: 'How VIP refunds work',
+        p: 'VIP subscription payments are handled through your App Store or Google Play account. Refunds follow the store\'s refund policy and applicable law, so request them through Apple or Google with your receipt. Cancellation stops future renewals but does not automatically create a refund.',
+      },
+      {
+        h: 'What happens after a refund',
+        p: 'If a coin purchase is refunded, the coins are removed from your wallet. If a VIP subscription is refunded, your VIP benefits may be revoked. Unused promotional bonus coins may also be reversed on refund or abuse. Coins that are not refunded stay in your wallet while your account is active.',
+      },
+      {
+        h: 'Contacting support',
+        p: 'If you have questions about refunds or billing, contact Sigo support at support@litxtech.com from the email linked to your account, or from the app. Support replies within 2 business days and can help explain the process, but cannot issue store refunds or override store refund decisions.',
+      },
+    ],
+    linksTitle: 'Refund and coin pages',
+    links: [
+      { href: '/en/cancellation-refund-policy/', label: 'Cancellation & Refund Policy' },
+      { href: '/en/sigo-coins/', label: 'Sigo coins' },
+      { href: '/en/sigo-vip-cancel-refund/', label: 'Cancel or refund VIP' },
+      { href: '/contact', label: 'Contact support' },
+    ],
+    faqs: [
+      {
+        q: 'Can Sigo issue refunds directly?',
+        a: 'No. All payments are handled through your App Store or Google Play account, so refunds must be requested through Apple or Google. Sigo can help you find the right store process but cannot issue store refunds directly.',
+      },
+      {
+        q: 'Can I get a refund for coins I have already spent?',
+        a: 'No. Once any coin from a purchase is used — for a gift, a call or another feature — the purchase is final and cannot be refunded. Unspent coins from that purchase can be refunded within 24 days of the purchase date.',
+      },
+      {
+        q: 'What happens to my coins after a refund?',
+        a: 'If a coin purchase is refunded, the coins are removed from your wallet. Unused promotional bonus coins may also be reversed on refund or abuse.',
+      },
+      {
+        q: 'Does cancelling VIP give me a refund?',
+        a: 'Cancellation stops future renewals and takes effect at the end of the current period. It does not automatically create a refund. Refunds follow the store\'s refund policy and applicable law.',
+      },
+      {
+        q: 'How do I request a refund?',
+        a: 'For unspent coins, email support@litxtech.com from the address linked to your account with your store receipt or order number, and do not use the coins while the request is open. Refunds are then processed through your App Store or Google Play account under the store\'s refund policy.',
+      },
+    ],
+  },
+  {
+    slug: 'sigo-age-verification',
+    topic: 'ageVerification',
+    h1: 'Sigo age verification: 18+ only and how we enforce it.',
+    intro: 'Sigo is for adults aged 18 and over. Age confirmation is required at sign-up, and accounts that break this rule are removed. This page explains how age verification works and what happens if we find an underage account.',
+    sections: [
+      {
+        h: 'Age confirmation at sign-up',
+        p: 'When you sign up for Sigo, you must confirm that you are 18 years of age or older. This is a legal requirement, and Sigo does not allow underage users on the platform.',
+      },
+      {
+        h: 'How we enforce the 18+ rule',
+        p: 'Sigo reviews reports of underage users and removes accounts that break the age rule. If we find evidence that a user is under 18, the account is deleted and the user is banned from creating new accounts.',
+      },
+      {
+        h: 'What to do if you see an underage user',
+        p: 'If you believe a Sigo user is under 18, you can report their profile from the app. Reports are reviewed by the Sigo safety team, and underage accounts are removed. You can also contact support directly for urgent cases.',
+      },
+      {
+        h: 'Why Sigo is 18+ only',
+        p: 'Sigo is a social chat app for adults, with private messaging and optional video calls. The 18+ rule protects minors and ensures that all users are legally able to consent to the app\'s features and interactions.',
+      },
+    ],
+    faqs: [
+      {
+        q: 'Is Sigo for people under 18?',
+        a: 'No. Sigo is for adults aged 18 and over. Age confirmation is required at sign-up, and accounts that break this rule are removed.',
+      },
+      {
+        q: 'How do I report an underage user?',
+        a: 'You can report a user\'s profile from the app, and the Sigo safety team will review the report. You can also contact support directly for urgent cases.',
+      },
+      {
+        q: 'What happens if Sigo finds an underage account?',
+        a: 'The account is deleted and the user is banned from creating new accounts. Sigo takes the 18+ rule seriously to protect minors.',
+      },
+      {
+        q: 'Why is Sigo 18+ only?',
+        a: 'Sigo is a social chat app for adults, with private messaging and optional video calls. The 18+ rule protects minors and ensures all users can legally consent to the app\'s features.',
+      },
+    ],
+  },
+];
+
+function buildMessagingAlt(alt) {
+  return {
+    key: `en-${alt.topic}`,
+    language: 'en',
+    topic: alt.topic,
+    slug: alt.slug,
+    updated: '2026-12-17',
+    meta: {
+      title: `${alt.key} Alternative — Private Chat on Sigo (18+)`,
+      description: `Looking for a ${alt.key} alternative? Sigo is a private chat app with optional video calls, no public feed and no group chat focus. 18+ only.`,
+    },
+    h1: `${alt.key} alternative: private chat and optional video calls on Sigo.`,
+    intro: `${alt.what} ${alt.differ} Sigo is a communication-first social chat app for adults aged 18 and over, not a messaging super-app.`,
+    sections: [
+      {
+        h: `What ${alt.key} does`,
+        p: alt.what,
+      },
+      {
+        h: 'How Sigo is different',
+        p: `${alt.differ} Sigo is for adults aged 18 and over, and there is no public feed or random roulette.`,
+      },
+      {
+        h: 'Private messaging without a public feed',
+        p: 'On Sigo, you discover profiles by approximate distance and interests, send a private message and move to a video call only from an existing chat when both adults agree. There is no public feed, stories or group chat focus.',
+      },
+      {
+        h: 'Video calls that stay optional',
+        p: 'Video and voice calls on Sigo start only from an existing private chat, and both adults must agree to connect. If a call uses coins, the per-minute rate is shown before you connect, and only connected time is charged. You can keep the camera off, stay in text or end the call at any time.',
+      },
+      {
+        h: 'Sigo is not affiliated with ' + alt.key,
+        p: `Sigo is an independent app and is not affiliated with, endorsed by or connected to ${alt.key} in any way. ${alt.key} is a trademark of its respective owner. This page compares features based on publicly available information.`,
+      },
+    ],
+    faqs: [
+      {
+        q: `Is Sigo a ${alt.key} alternative?`,
+        a: `Sigo is a communication-first social chat app, not a messaging app like ${alt.key}. You can use Sigo for private messaging and optional video calls, but it does not have group chats, public channels or a contact-based messaging focus.`,
+      },
+      {
+        q: `Is Sigo affiliated with ${alt.key}?`,
+        a: `No. Sigo is an independent app and is not affiliated with, endorsed by or connected to ${alt.key} in any way.`,
+      },
+      {
+        q: 'Does Sigo have group chats?',
+        a: 'No. Sigo does not have group chats, public channels or a contact-based messaging focus. You discover profiles by approximate distance and send private messages.',
+      },
+      {
+        q: 'Is Sigo free?',
+        a: 'Yes. Downloading Sigo, browsing profiles and sending private messages are free. Optional coins are used for virtual gifts and extras, and an optional VIP subscription unlocks extra features where available.',
+      },
+    ],
+    linksTitle: 'More Sigo guides',
+    links: [
+      { href: '/en/why-sigo/', label: 'Why Sigo' },
+      { href: '/en/is-sigo-safe/', label: 'Is Sigo safe?' },
+      { href: '/en/is-sigo-free/', label: 'Is Sigo free?' },
+      { href: '/en/safety-center/', label: 'Safety centre' },
+    ],
+  };
+}
+
+function buildSocialAlt(alt) {
+  return {
+    key: `en-${alt.topic}`,
+    language: 'en',
+    topic: alt.topic,
+    slug: alt.slug,
+    updated: '2026-12-17',
+    meta: {
+      title: `${alt.key} Alternative — Private Chat on Sigo (18+)`,
+      description: `Looking for a ${alt.key} alternative? Sigo is a private chat app with optional video calls, no public feed and no stories. 18+ only.`,
+    },
+    h1: `${alt.key} alternative: private chat and optional video calls on Sigo.`,
+    intro: `${alt.what} ${alt.differ} Sigo is a communication-first social chat app for adults aged 18 and over, not a social network.`,
+    sections: [
+      {
+        h: `What ${alt.key} does`,
+        p: alt.what,
+      },
+      {
+        h: 'How Sigo is different',
+        p: `${alt.differ} Sigo is for adults aged 18 and over, and there is no public feed or random roulette.`,
+      },
+      {
+        h: 'Private messaging without a public feed',
+        p: 'On Sigo, you discover profiles by approximate distance and interests, send a private message and move to a video call only from an existing chat when both adults agree. There is no public feed, stories or reels.',
+      },
+      {
+        h: 'Video calls that stay optional',
+        p: 'Video and voice calls on Sigo start only from an existing private chat, and both adults must agree to connect. If a call uses coins, the per-minute rate is shown before you connect, and only connected time is charged. You can keep the camera off, stay in text or end the call at any time.',
+      },
+      {
+        h: 'Sigo is not affiliated with ' + alt.key,
+        p: `Sigo is an independent app and is not affiliated with, endorsed by or connected to ${alt.key} in any way. ${alt.key} is a trademark of its respective owner. This page compares features based on publicly available information.`,
+      },
+    ],
+    faqs: [
+      {
+        q: `Is Sigo a ${alt.key} alternative?`,
+        a: `Sigo is a communication-first social chat app, not a social network like ${alt.key}. You can use Sigo for private messaging and optional video calls, but it does not have a public feed, stories or public posts.`,
+      },
+      {
+        q: `Is Sigo affiliated with ${alt.key}?`,
+        a: `No. Sigo is an independent app and is not affiliated with, endorsed by or connected to ${alt.key} in any way.`,
+      },
+      {
+        q: 'Does Sigo have a public feed?',
+        a: 'No. Sigo does not have a public feed, stories or posts. You discover profiles by approximate distance and send private messages.',
+      },
+      {
+        q: 'Is Sigo free?',
+        a: 'Yes. Downloading Sigo, browsing profiles and sending private messages are free. Optional coins are used for virtual gifts and extras, and an optional VIP subscription unlocks extra features where available.',
+      },
+    ],
+    linksTitle: 'More Sigo guides',
+    links: [
+      { href: '/en/why-sigo/', label: 'Why Sigo' },
+      { href: '/en/is-sigo-safe/', label: 'Is Sigo safe?' },
+      { href: '/en/is-sigo-free/', label: 'Is Sigo free?' },
+      { href: '/en/safety-center/', label: 'Safety centre' },
+    ],
+  };
+}
+
+function buildPrivacyPage(page) {
+  return {
+    key: `en-${page.topic}`,
+    language: 'en',
+    topic: page.topic,
+    slug: page.slug,
+    updated: '2026-12-17',
+    meta: {
+      title: page.h1.replace(/\.$/, '') + ' — Sigo (18+)',
+      description: page.intro.slice(0, 180),
+    },
+    h1: page.h1,
+    intro: page.intro,
+    sections: page.sections,
+    faqs: page.faqs,
+    linksTitle: 'More Sigo guides',
+    links: [
+      { href: '/en/why-sigo/', label: 'Why Sigo' },
+      { href: '/en/is-sigo-safe/', label: 'Is Sigo safe?' },
+      { href: '/en/safety-center/', label: 'Safety centre' },
+      { href: '/legal/privacy', label: 'Privacy policy' },
+    ],
+  };
+}
+
+export const MESSAGING_ALT_LANDINGS = MESSAGING_ALTS.map(buildMessagingAlt);
+export const SOCIAL_ALT_LANDINGS = SOCIAL_ALTS.map(buildSocialAlt);
+export const PRIVACY_LANDINGS = PRIVACY_PAGES.map(buildPrivacyPage);
+
+export const MESSAGING_ALT_TOPICS = MESSAGING_ALT_LANDINGS.map((page) => page.topic);
+export const SOCIAL_ALT_TOPICS = SOCIAL_ALT_LANDINGS.map((page) => page.topic);
+export const PRIVACY_TOPICS = PRIVACY_LANDINGS.map((page) => page.topic);

@@ -37,6 +37,12 @@ import { NIGHT_VIDEO_LANDINGS, NIGHT_VIDEO_TOPICS } from './landings-night-video
 import { THEMATIC_LANDINGS, THEMATIC_TOPICS } from './landings-thematic.mjs';
 import { HELP_LANDINGS, HELP_TOPICS } from './landings-help.mjs';
 import { GLOBAL_COUNTRY_TOPICS, globalCountryLanding } from './country-topics.mjs';
+import { LANGUAGE_PRACTICE_LANDINGS, LANGUAGE_PRACTICE_TOPICS } from './landings-language-practice.mjs';
+import { HOBBY_LANDINGS, HOBBY_TOPICS } from './landings-hobbies.mjs';
+import { MISSING_ALTERNATIVE_LANDINGS, MISSING_ALTERNATIVE_TOPICS } from './landings-missing-alternatives.mjs';
+import { VIP_LANDINGS, VIP_TOPICS } from './landings-vip.mjs';
+import { DATING_ALT_LANDINGS, DATING_ALT_TOPICS, RELATIONSHIP_LANDINGS, RELATIONSHIP_TOPICS } from './landings-dating.mjs';
+import { MESSAGING_ALT_LANDINGS, MESSAGING_ALT_TOPICS, SOCIAL_ALT_LANDINGS, SOCIAL_ALT_TOPICS, PRIVACY_LANDINGS, PRIVACY_TOPICS } from './landings-messaging.mjs';
 
 // Earn pages stay out of routes and the sitemap until payouts are actually
 // configured (finance_settings.payout_provider and earnings_hold_hours set).
@@ -90,6 +96,15 @@ export const LANDING_TOPICS = [
   ...THEMATIC_TOPICS,
   ...HELP_TOPICS,
   ...GLOBAL_COUNTRY_TOPICS,
+  ...LANGUAGE_PRACTICE_TOPICS,
+  ...HOBBY_TOPICS,
+  ...MISSING_ALTERNATIVE_TOPICS,
+  ...VIP_TOPICS,
+  ...DATING_ALT_TOPICS,
+  ...RELATIONSHIP_TOPICS,
+  ...MESSAGING_ALT_TOPICS,
+  ...SOCIAL_ALT_TOPICS,
+  ...PRIVACY_TOPICS,
   'newFriends',
   ...GROWTH_CALL_TOPICS,
   ...COIN_LANDING_TOPICS,
@@ -1755,6 +1770,15 @@ export const LANDINGS = [
   ...(WOMEN_EARN_LIVE ? WOMEN_EARN_LANDINGS : []),
   ...WOMEN_WORLD_LANDINGS,
   ...WOMEN_EDITORIAL_LANDINGS,
+  ...LANGUAGE_PRACTICE_LANDINGS,
+  ...HOBBY_LANDINGS,
+  ...MISSING_ALTERNATIVE_LANDINGS,
+  ...VIP_LANDINGS,
+  ...DATING_ALT_LANDINGS,
+  ...RELATIONSHIP_LANDINGS,
+  ...MESSAGING_ALT_LANDINGS,
+  ...SOCIAL_ALT_LANDINGS,
+  ...PRIVACY_LANDINGS,
 ];
 
 for (const page of LANDINGS) {

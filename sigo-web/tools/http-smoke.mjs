@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { ASSET_VERSION } from '../src/seo/config.mjs';
+import { refundPolicyPathFor } from '../src/seo/refund-policy-copy.mjs';
 
 const base = (process.argv[2] || 'https://sigochat.com').replace(/\/$/, '');
 let checks = 0;
@@ -85,7 +86,7 @@ for (const [path, code, dir] of HOME_PAGES) {
   ok(text.includes('id="coins"'), `${path} coin packages section present`);
   ok((text.match(/class="coin-card/g) || []).length === 6, `${path} six coin package cards`);
   ok(text.includes('class="coin-note"'), `${path} coin note present`);
-  ok(text.includes('href="/refunds"'), `${path} coin note refund link`);
+  ok(text.includes(`href="${refundPolicyPathFor(code)}"`), `${path} coin note refund link`);
   const schema = jsonLdOf(text);
   const types = schema['@graph'].map((node) => node['@type']);
   for (const type of ['Organization', 'WebSite', 'WebPage', 'FAQPage']) {
@@ -511,8 +512,8 @@ let sitemapImageLocs = 0;
     ok(!/&(?!amp;|lt;|gt;|quot;|apos;)/.test(child.text), `${name} XML escaping`);
     for (const match of child.text.matchAll(/<loc>([^<]+)<\/loc>/g)) sitemapLocs.push(match[1]);
   }
-  ok(sitemapLocs.length === 17873, `sitemap lists 17873 URLs (${sitemapLocs.length})`);
-  ok(sitemapImageLocs === 5929, `sitemap lists 5929 selective image entries (${sitemapImageLocs})`);
+  ok(sitemapLocs.length === 18039, `sitemap lists 18039 URLs (${sitemapLocs.length})`);
+  ok(sitemapImageLocs === 6159, `sitemap lists 6159 selective image entries (${sitemapImageLocs})`);
   ok(new Set(sitemapLocs).size === sitemapLocs.length, 'sitemap URLs are unique');
   ok(
     !sitemapLocs.some((loc) => {
@@ -584,7 +585,8 @@ let sitemapImageLocs = 0;
     ['/legal/child-safety', 'Child Safety Policy'],
     ['/legal/delete-account', 'Delete your account'],
     ['/legal/cashback', 'Cashback Policy'],
-    ['/refunds', 'Refund Policy'],
+    ['/refunds', 'Cancellation &amp; Refund Policy'],
+    ['/en/cancellation-refund-policy/', 'Cancellation &amp; Refund Policy'],
     ['/contact', 'Contact'],
   ];
   for (const [path, marker] of policies) {
@@ -668,8 +670,9 @@ for (const path of [
   ok(llmsWorld.text.includes('https://sigochat.com/en/sigo-coins/'), 'llms.txt lists coins page');
   ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/districts.xml'), 'llms.txt lists districts sitemap');
   ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/neighborhoods.xml'), 'llms.txt lists neighborhoods sitemap');
-  ok(llmsWorld.text.includes('17,873'), 'llms.txt reports 17,873 pages');
-  ok(llmsWorld.text.includes('2,505'), 'llms.txt reports 2,505 landing pages');
+  ok(llmsWorld.text.includes('18,039'), 'llms.txt reports 18,039 pages');
+  ok(llmsWorld.text.includes('2,586'), 'llms.txt reports 2,586 landing pages');
+  ok(llmsWorld.text.includes('https://sigochat.com/en/cancellation-refund-policy/'), 'llms.txt lists cancellation and refund policy');
   ok(llmsWorld.text.includes('https://sigochat.com/en/how-to-use-sigo/'), 'llms.txt lists how-to-use-Sigo guide');
   ok(llmsWorld.text.includes('https://sigochat.com/en/safety-center/'), 'llms.txt lists safety center');
   ok(llmsWorld.text.includes('https://sigochat.com/en/sigo-wiki/'), 'llms.txt lists Sigo wiki');

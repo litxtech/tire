@@ -11,13 +11,22 @@ import { BLOG_INDEXES } from './blog.mjs';
 import { APP_IMAGES, imageUrlsForPage } from './media.mjs';
 import { WORLD_TIME_COUNTRIES, WORLD_TIME_BY_SLUG, WORLD_TIME_FEATURED, WORLD_TIME_HUB_EXTRAS } from './world-time-data.mjs';
 import { WORLD_TIME_NAMES } from './world-time-names.mjs';
+import { WORLD_TIME_FACTS, WORLD_TIME_FACT_COPY } from './world-time-facts.mjs';
 import { worldTimeCopy, fillWorldCopy } from './world-time-i18n.mjs';
 import { GROWTH_CALL_TOPICS } from './landings-growth-call.mjs';
 import { COIN_LANDING_TOPICS } from './landings-coins.mjs';
+import { LANGUAGE_PRACTICE_TOPICS } from './landings-language-practice.mjs';
+import { HOBBY_TOPICS } from './landings-hobbies.mjs';
+import { MISSING_ALTERNATIVE_TOPICS } from './landings-missing-alternatives.mjs';
+import { VIP_TOPICS } from './landings-vip.mjs';
+import { DATING_ALT_TOPICS, RELATIONSHIP_TOPICS } from './landings-dating.mjs';
+import { MESSAGING_ALT_TOPICS, SOCIAL_ALT_TOPICS, PRIVACY_TOPICS } from './landings-messaging.mjs';
 import { geoNotice } from './landings-search-variants.mjs';
 import { localIntentsForSource } from './local-intents.mjs';
+import { applyPages, applyPageForPath, APPLY_SLUGS } from './apply.mjs';
 import { countryTopicsForCountry } from './country-topics.mjs';
 import { COIN_PACKAGES, COIN_COPY } from './coin-copy.mjs';
+import { refundPolicyPathFor } from './refund-policy-copy.mjs';
 
 const SKIP = {
   en: 'Skip to content', tr: 'İçeriğe geç', es: 'Ir al contenido', ar: 'تخطَّ إلى المحتوى',
@@ -365,6 +374,9 @@ function renderHeader(page) {
   const labels = lang.labels;
   const home = homePath(lang);
   const blog = BLOG_INDEXES[lang.code] ? `/${lang.code}/${lang.slugs.blog}/` : null;
+  const applySlug = APPLY_SLUGS[lang.code] || 'apply';
+  const applyLabel = { en: 'Apply', tr: 'Başvuru', es: 'Solicitar', fr: 'Candidature', de: 'Bewerben', ru: 'Заявка', pt: 'Candidatar', ar: 'تقديم', fil: 'Mag-apply', hi: 'आवेदन', id: 'Daftar', th: 'สมัคร', ja: '申し込む', ko: '지원', zh: '申请', ms: 'Mohon', fa: 'درخواست' };
+  const applyText = applyLabel[lang.code] || applyLabel.en;
   const menu = languageMenu(page);
   const langItems = menu
     .map(
@@ -386,6 +398,7 @@ function renderHeader(page) {
           <a href="${home}#safety">${escapeHtml(labels.safety)}</a>
           <a href="/${lang.code}/${lang.slugs.faq}/">${escapeHtml(labels.faq)}</a>
           ${blog ? `<a href="${blog}">${escapeHtml(labels.blog)}</a>` : ''}
+          <a href="/${lang.code}/${applySlug}/agency/">${escapeHtml(applyText)}</a>
           <a href="/app/">${escapeHtml(labels.webApp)}</a>
           <a class="nav-download" href="/${lang.code}/${lang.slugs.download}/">${escapeHtml(labels.get)}</a>
         </div>
@@ -539,14 +552,20 @@ function countryGrid(lang, currentCountryKey = null) {
 }
 
 function relatedSection(page, cards, title) {
-  if (!cards.length) return '';
+  const seen = new Set();
+  const unique = cards.filter((card) => {
+    if (!card || !card.href || seen.has(card.href)) return false;
+    seen.add(card.href);
+    return true;
+  });
+  if (!unique.length) return '';
   return `<section class="section section--tight">
       <div class="wrap">
         <div class="section-head">
           <p class="kicker">${escapeHtml(page.lang.labels.related)}</p>
           <h2>${escapeHtml(title || page.lang.labels.explore)}</h2>
         </div>
-        ${linkCards(cards)}
+        ${linkCards(unique)}
       </div>
     </section>`;
 }
@@ -618,6 +637,73 @@ const CORE_LANDING_PRIORITY = [
 const COIN_TOPIC_SET = new Set(COIN_LANDING_TOPICS);
 const GROWTH_TOPIC_SET = new Set(GROWTH_CALL_TOPICS);
 const HELP_TOPIC_SET = new Set(['howToUseSigo', 'howToCallSigo', 'howToTranslateSigo', 'howToBuyCoins', 'safetyCenter', 'sigoWiki']);
+const NEW_WAVE_TOPIC_SET = new Set([
+  ...LANGUAGE_PRACTICE_TOPICS,
+  ...HOBBY_TOPICS,
+  ...MISSING_ALTERNATIVE_TOPICS,
+  ...VIP_TOPICS,
+  ...DATING_ALT_TOPICS,
+  ...RELATIONSHIP_TOPICS,
+  ...MESSAGING_ALT_TOPICS,
+  ...SOCIAL_ALT_TOPICS,
+  ...PRIVACY_TOPICS,
+]);
+
+// Newest language-practice, hobby and alternative pages get a few guaranteed
+// contextual links so the new content is not buried behind older landings.
+const NEW_WAVE_GROUPS = [
+  new Set(LANGUAGE_PRACTICE_TOPICS),
+  new Set(HOBBY_TOPICS),
+  new Set(MISSING_ALTERNATIVE_TOPICS),
+  new Set(VIP_TOPICS),
+  new Set(DATING_ALT_TOPICS),
+  new Set(RELATIONSHIP_TOPICS),
+  new Set(MESSAGING_ALT_TOPICS),
+  new Set(SOCIAL_ALT_TOPICS),
+  new Set(PRIVACY_TOPICS),
+];
+
+function priorityNewCards(lang, limit = 3) {
+  const all = landingsForLanguage(lang.code).filter((item) => NEW_WAVE_TOPIC_SET.has(item.topic));
+  const picked = [];
+  for (const group of NEW_WAVE_GROUPS) {
+    const next = all.find((item) => group.has(item.topic) && !picked.includes(item));
+    if (next) picked.push(next);
+  }
+  for (const item of all) {
+    if (picked.length >= limit) break;
+    if (!picked.includes(item)) picked.push(item);
+  }
+  return picked.slice(0, limit).map((item) => ({
+    href: `/${item.language}/${item.slug}/`,
+    title: item.h1,
+    body: trim(item.meta.description, 120),
+  }));
+}
+
+// New-wave women, Africa and editorial pages get dedicated internal links so
+// they are not buried beneath the older intent clusters.
+function priorityWomenCards(lang, limit = 3) {
+  const list = landingsForLanguage(lang.code);
+  const ordered = [];
+  const add = (page) => {
+    if (page && !ordered.includes(page)) ordered.push(page);
+  };
+  for (const page of list) {
+    if (page.topic && (page.topic.includes('editorial') || page.topic === 'women-earn')) add(page);
+  }
+  for (const page of list) {
+    if (page.topic && /^women-(guide|ph|co|ve|ma)(-|$)/.test(page.topic)) add(page);
+  }
+  for (const page of list) {
+    if (page.topic && /^women-world-/.test(page.topic)) add(page);
+  }
+  return ordered.slice(0, limit).map((item) => ({
+    href: `/${item.language}/${item.slug}/`,
+    title: item.h1,
+    body: trim(item.meta.description, 120),
+  }));
+}
 
 function landingCards(lang, excludeTopic = null) {
   const all = landingsForLanguage(lang.code).filter((item) => item.topic !== excludeTopic);
@@ -660,11 +746,25 @@ function landingCards(lang, excludeTopic = null) {
       ...growthPages.slice(0, 3),
     ];
   }
-  return chosen.map((item) => ({
+  const cards = chosen.map((item) => ({
     href: `/${item.language}/${item.slug}/`,
     title: item.h1,
     body: trim(item.meta.description, 120),
   }));
+  const have = new Set(cards.map((card) => card.href));
+  for (const card of priorityWomenCards(lang, 3)) {
+    if (!have.has(card.href)) {
+      have.add(card.href);
+      cards.push(card);
+    }
+  }
+  for (const card of priorityNewCards(lang, 4)) {
+    if (!have.has(card.href)) {
+      have.add(card.href);
+      cards.push(card);
+    }
+  }
+  return cards;
 }
 
 // ---------------------------------------------------------------------------
@@ -706,7 +806,7 @@ function renderCoins(lang) {
         </div>
         <p class="coin-note">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-          <span>${escapeHtml(copy.note)} <a href="/refunds">${escapeHtml(lang.labels.refunds)}</a>.</span>
+          <span>${escapeHtml(copy.note)} <a href="${refundPolicyPathFor(lang.code)}">${escapeHtml(lang.labels.refunds)}</a>.</span>
         </p>
       </div>
     </section>
@@ -996,12 +1096,18 @@ function renderLanding(page) {
     { href: `/${lang.code}/${lang.slugs.download}/`, title: labels.downloadNow, body: lang.downloadPage.intro },
     ...landingCards(lang, data.topic),
   ];
+  const linkItems = [
+    ...(Array.isArray(data.links) ? data.links : []),
+    ...(COIN_LANDING_TOPICS.includes(data.topic)
+      ? [{ href: refundPolicyPathFor(lang.code), label: labels.refunds }]
+      : []),
+  ];
   const linksSection =
-    Array.isArray(data.links) && data.links.length
+    linkItems.length
       ? `    <section class="section section--tight">
       <div class="wrap">
         <h2>${escapeHtml(data.linksTitle || labels.related)}</h2>
-        <p class="cluster-links">${data.links
+        <p class="cluster-links">${linkItems
           .map((item) => `<a class="pill-link" href="${escapeHtml(item.href)}">${escapeHtml(item.label)}</a>`)
           .join('')}</p>
       </div>
@@ -1022,6 +1128,96 @@ ${stepsSection}${factsSection}${checklistSection}    <section class="section">
     </section>
     ${linksSection}${faqBlock(lang, data.faqs, lang.faqPage.h1)}
     ${relatedSection(page, cards)}
+    ${cta(page)}`;
+}
+
+function renderPolicy(page) {
+  const lang = page.lang;
+  const labels = lang.labels;
+  const copy = page.data.copy;
+  const factChips = `\n        <p class="hero-note guide-facts">${copy.quickFacts
+    .map((item) => `<span>${ICONS.check}${escapeHtml(item)}</span>`)
+    .join('')}</p>`;
+  const summaryItems = copy.summary.items
+    .map((item) => `<li>${ICONS.check}<span>${escapeHtml(item)}</span></li>`)
+    .join('');
+  const sections = copy.sections
+    .map((section) => {
+      const paragraphs = section.p.map((text) => `<p>${escapeHtml(text)}</p>`).join('');
+      const list =
+        Array.isArray(section.list) && section.list.length
+          ? `<div class="tips"><h2>${escapeHtml(section.listTitle || '')}</h2><ul class="check-list">${section.list
+              .map((item) => `<li>${ICONS.check}<span>${escapeHtml(item)}</span></li>`)
+              .join('')}</ul></div>`
+          : '';
+      return `<article class="prose-block"><h2 id="${escapeHtml(section.id)}">${escapeHtml(section.h)}</h2>${paragraphs}${list}</article>`;
+    })
+    .join('');
+  const steps = copy.steps.items
+    .map(
+      (step, index) =>
+        `<li class="step"><span class="step-num" aria-hidden="true">${index + 1}</span><div><h3>${escapeHtml(step.h)}</h3><p>${escapeHtml(step.p)}</p></div></li>`,
+    )
+    .join('');
+  const coinLanding = landingsForLanguage(lang.code).find((item) => item.topic === 'coins');
+  const relatedHrefs = [
+    coinLanding ? `/${coinLanding.language}/${coinLanding.slug}/` : `/${lang.code}/${lang.slugs.download}/`,
+    SITE.privacy,
+    SITE.terms,
+    SITE.support,
+  ];
+  const cards = copy.related.items.map((item, index) => ({
+    href: relatedHrefs[index] || SITE.support,
+    title: item.title,
+    body: item.body,
+  }));
+  return `    <section class="page-hero">
+      <div class="wrap">
+        ${crumbs(page)}
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>${escapeHtml(labels.refunds)}</p>
+        <h1>${escapeHtml(copy.h1)}</h1>
+        <p class="page-lead">${escapeHtml(copy.lead)}</p>${factChips}
+        <p class="post-meta"><span>${escapeHtml(labels.updated)}: ${escapeHtml(copy.updatedLabel)}</span></p>
+      </div>
+    </section>
+    <section class="section section--tight guide-section">
+      <div class="wrap">
+        <div class="guide-panel">
+          <h2>${escapeHtml(copy.summary.title)}</h2>
+          <ul class="check-list guide-checklist">${summaryItems}</ul>
+        </div>
+      </div>
+    </section>
+    <section class="section">
+      <div class="wrap prose">${sections}</div>
+    </section>
+    <section class="section section--tight guide-section" id="how-to-request-steps">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">${escapeHtml(labels.how)}</p>
+          <h2>${escapeHtml(copy.steps.title)}</h2>
+        </div>
+        <ol class="steps guide-steps">${steps}</ol>
+      </div>
+    </section>
+    <section class="section section--tight">
+      <div class="wrap">
+        <div class="notice">
+          <strong>${escapeHtml(copy.notice.title)}</strong>
+          <p>${escapeHtml(copy.notice.body)}</p>
+        </div>
+      </div>
+    </section>
+    <section class="section section--tight">
+      <div class="wrap">
+        <div class="guide-panel">
+          <h2>${escapeHtml(copy.contact.title)}</h2>
+          <p>${escapeHtml(copy.contact.body)} <a href="mailto:${SITE.email}">${SITE.email}</a></p>
+        </div>
+      </div>
+    </section>
+    ${faqBlock(lang, copy.faqs, lang.faqPage.h1)}
+    ${relatedSection(page, cards, copy.related.title)}
     ${cta(page)}`;
 }
 
@@ -1137,6 +1333,7 @@ function renderCountry(page) {
   const cards = [
     { href: `/${lang.code}/${lang.slugs.features}/`, title: labels.features, body: lang.featuresPage.intro },
     { href: `/${lang.code}/${lang.slugs.download}/`, title: labels.downloadNow, body: lang.downloadPage.intro },
+    ...priorityWomenCards(lang, 2),
     ...others,
   ];
   return `    <section class="page-hero">
@@ -1207,6 +1404,7 @@ function renderCity(page) {
     },
     { href: `/${lang.code}/${lang.slugs.features}/`, title: labels.features, body: lang.featuresPage.intro },
     { href: `/${lang.code}/${lang.slugs.download}/`, title: labels.downloadNow, body: lang.downloadPage.intro },
+    ...priorityWomenCards(lang, 2),
     ...siblings.slice(0, 3).map((item) => ({
       href: cityPath(item),
       title: item.name,
@@ -1282,6 +1480,7 @@ function renderDistrict(page) {
       body: trim(COUNTRIES.find((country) => country.key === district.countryKey)?.intro || district.countryName, 120),
     },
     { href: `/${lang.code}/${lang.slugs.features}/`, title: labels.features, body: lang.featuresPage.intro },
+    ...priorityWomenCards(lang, 2),
     ...siblings.slice(0, 3).map((item) => ({
       href: districtPath(item),
       title: item.name,
@@ -1360,6 +1559,7 @@ function renderNeighborhood(page) {
       body: trim(COUNTRIES.find((country) => country.key === hood.countryKey)?.intro || hood.countryName, 120),
     },
     { href: `/${lang.code}/${lang.slugs.features}/`, title: labels.features, body: lang.featuresPage.intro },
+    ...priorityWomenCards(lang, 2),
     ...siblings.slice(0, 3).map((item) => ({
       href: neighborhoodPath(item),
       title: item.name,
@@ -1402,9 +1602,10 @@ function renderLocalIntent(page) {
     .join('');
   const cards = [
     ...data.related.map((item) => ({ href: item.href, title: item.label, body: item.body })),
+    ...priorityWomenCards(lang, 1),
     { href: `/${lang.code}/${lang.slugs.features}/`, title: labels.features, body: lang.featuresPage.intro },
     { href: `/${lang.code}/${lang.slugs.download}/`, title: labels.downloadNow, body: lang.downloadPage.intro },
-  ].slice(0, 5);
+  ].slice(0, 6);
   return `    <section class="page-hero">
       <div class="wrap">
         ${crumbs(page)}
@@ -1441,9 +1642,10 @@ function renderCountryTopic(page) {
     .join('');
   const cards = [
     ...data.related.map((item) => ({ href: item.href, title: item.label, body: item.body })),
+    ...priorityWomenCards(lang, 1),
     { href: `/${lang.code}/${lang.slugs.features}/`, title: labels.features, body: lang.featuresPage.intro },
     { href: `/${lang.code}/${lang.slugs.download}/`, title: labels.downloadNow, body: lang.downloadPage.intro },
-  ].slice(0, 5);
+  ].slice(0, 6);
   return `    <section class="page-hero">
       <div class="wrap">
         ${crumbs(page)}
@@ -1515,6 +1717,12 @@ function previewOffset(locale, tz, now) {
 function worldName(langCode, country) {
   const names = WORLD_TIME_NAMES[langCode] || WORLD_TIME_NAMES.en;
   return names[country.iso] || country.slug;
+}
+
+function fillFactCopy(text, vars) {
+  return String(text).replace(/\{(\w+)\}/g, (match, key) =>
+    Object.prototype.hasOwnProperty.call(vars, key) ? vars[key] : match,
+  );
 }
 
 function worldFaqs(items, vars) {
@@ -1624,6 +1832,7 @@ function renderWorldHub(page) {
   const cards = [
     { href: `/${lang.code}/${lang.slugs.features}/`, title: labels.features, body: lang.featuresPage.intro },
     { href: `/${lang.code}/${lang.slugs.download}/`, title: labels.downloadNow, body: lang.downloadPage.intro },
+    ...priorityWomenCards(lang, 4),
     ...landingCards(lang).slice(0, 8),
   ];
   return `    <section class="page-hero world-hero">
@@ -1673,12 +1882,58 @@ function renderWorldCountry(page) {
   const country = data.country;
   const vars = data.vars;
   const now = new Date();
+  const facts = WORLD_TIME_FACTS[country.slug] || null;
+  const factCopy = WORLD_TIME_FACT_COPY[lang.code] || WORLD_TIME_FACT_COPY.en;
+  const factVars = facts
+    ? {
+        country: data.name,
+        city: vars.city,
+        zone: vars.zone,
+        capital: facts.capital,
+        currency: facts.currency,
+        calling: facts.calling,
+        region: factCopy.regions[facts.region] || facts.region,
+        zones: String(country.zones.length),
+      }
+    : null;
   const sections = copy.country.sections
     .map(
       ([h, p]) =>
         `<article class="prose-block"><h2>${escapeHtml(fillWorldCopy(h, vars))}</h2><p>${escapeHtml(fillWorldCopy(p, vars))}</p></article>`,
     )
     .join('');
+  const extraSections =
+    facts && factVars
+      ? factCopy.sections
+          .map(
+            ([h, p]) =>
+              `<article class="prose-block"><h2>${escapeHtml(fillFactCopy(h, factVars))}</h2><p>${escapeHtml(fillFactCopy(p, factVars))}</p></article>`,
+          )
+          .join('')
+      : '';
+  const factsSection =
+    facts && factVars
+      ? `<section class="section section--tight" id="key-facts">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">${escapeHtml(ui.worldClock)}</p>
+          <h2>${escapeHtml(fillFactCopy(factCopy.factsTitle, factVars))}</h2>
+        </div>
+        <div class="feature-grid">${[
+          [factCopy.capital, facts.capital],
+          [factCopy.currency, facts.currency],
+          [factCopy.calling, facts.calling],
+          [factCopy.region, factVars.region],
+          [factCopy.zoneLabel, `${vars.zone} · ${vars.city}`],
+        ]
+          .map(
+            ([label, value], index) =>
+              `<article class="card"><div class="ico">${FEATURE_ICONS[index % FEATURE_ICONS.length]}</div><h3>${escapeHtml(label)}</h3><p>${escapeHtml(value)}</p></article>`,
+          )
+          .join('')}</div>
+      </div>
+    </section>`
+      : '';
   const zonesSection =
     country.zones.length > 1
       ? `<section class="section section--tight" id="zones">
@@ -1725,6 +1980,7 @@ function renderWorldCountry(page) {
   const cards = [
     { href: worldHubPath(lang), title: ui.worldClock, body: ui.allCountries },
     { href: `/${lang.code}/${lang.slugs.features}/`, title: labels.features, body: lang.featuresPage.intro },
+    ...priorityWomenCards(lang, 3),
     ...landingCards(lang).slice(0, 6),
   ];
   return `    <section class="page-hero world-hero world-hero--country">
@@ -1739,8 +1995,9 @@ function renderWorldCountry(page) {
       </div>
     </section>
     <section class="section">
-      <div class="wrap prose">${sections}</div>
+      <div class="wrap prose">${sections}${extraSections}</div>
     </section>
+    ${factsSection}
     ${zonesSection}
     ${faqBlock(lang, faqs, lang.faqPage.h1)}
     <section class="section section--tight" id="more-countries">
@@ -1944,6 +2201,124 @@ function appShowcase(page) {
     </section>`;
 }
 
+function renderApply(page) {
+  const lang = page.lang;
+  const labels = lang.labels;
+  const program = page.program;
+  const content = page.data.content;
+
+  const programLabels = {
+    agency: { en: 'Agency Program', tr: 'Ajans Programı', es: 'Programa de Agencias' },
+    acquisition_agency: { en: 'User Acquisition Agency', tr: 'Kullanıcı Kazanım Ajansı' },
+    creator_agency: { en: 'Creator Management Agency', tr: 'İçerik Üretici Ajansı' },
+    creator: { en: 'Creator Program', tr: 'İçerik Üretici Programı' },
+  };
+  const programLabel = programLabels[program]?.[lang.code] || programLabels[program]?.en || 'Application';
+
+  // Country list (249 countries)
+  const countries = [
+    ['AF','Afghanistan'],['AL','Albania'],['DZ','Algeria'],['AR','Argentina'],['AM','Armenia'],['AU','Australia'],['AT','Austria'],['AZ','Azerbaijan'],
+    ['BH','Bahrain'],['BD','Bangladesh'],['BY','Belarus'],['BE','Belgium'],['BR','Brazil'],['BG','Bulgaria'],['CA','Canada'],['CL','Chile'],['CN','China'],
+    ['CO','Colombia'],['HR','Croatia'],['CZ','Czech Republic'],['DK','Denmark'],['EG','Egypt'],['FI','Finland'],['FR','France'],['GE','Georgia'],
+    ['DE','Germany'],['GR','Greece'],['HK','Hong Kong'],['HU','Hungary'],['IN','India'],['ID','Indonesia'],['IR','Iran'],['IQ','Iraq'],['IE','Ireland'],
+    ['IL','Israel'],['IT','Italy'],['JP','Japan'],['JO','Jordan'],['KZ','Kazakhstan'],['KE','Kenya'],['KR','South Korea'],['KW','Kuwait'],['LV','Latvia'],
+    ['LB','Lebanon'],['LT','Lithuania'],['LU','Luxembourg'],['MY','Malaysia'],['MX','Mexico'],['MA','Morocco'],['NL','Netherlands'],['NZ','New Zealand'],
+    ['NG','Nigeria'],['NO','Norway'],['OM','Oman'],['PK','Pakistan'],['PH','Philippines'],['PL','Poland'],['PT','Portugal'],['QA','Qatar'],['RO','Romania'],
+    ['RU','Russia'],['SA','Saudi Arabia'],['RS','Serbia'],['SG','Singapore'],['SK','Slovakia'],['ZA','South Africa'],['ES','Spain'],['SE','Sweden'],
+    ['CH','Switzerland'],['TW','Taiwan'],['TH','Thailand'],['TR','Turkey'],['UA','Ukraine'],['AE','United Arab Emirates'],['GB','United Kingdom'],
+    ['US','United States'],['VN','Vietnam'],
+  ];
+
+  const formHtml = `
+    <form class="apply-form" id="apply-form" novalidate>
+      <input type="hidden" name="program" value="${program}">
+      <input type="hidden" name="website" value="" aria-hidden="true">
+
+      <fieldset>
+        <legend>Contact Information</legend>
+        <div class="form-row">
+          <label>Full Name *<input type="text" name="full_name" required autocomplete="name"></label>
+          <label>Email *<input type="email" name="email" required autocomplete="email"></label>
+        </div>
+        <div class="form-row">
+          <label>Phone *<input type="tel" name="phone" required autocomplete="tel" placeholder="+1 234 567 8900"></label>
+          <label>Preferred Language<select name="preferred_language">
+            <option value="en">English</option><option value="tr">Türkçe</option><option value="es">Español</option>
+            <option value="ar">العربية</option><option value="fr">Français</option><option value="de">Deutsch</option>
+            <option value="ru">Русский</option><option value="pt">Português</option><option value="zh">中文</option>
+            <option value="ja">日本語</option><option value="ko">한국어</option><option value="hi">हिन्दी</option>
+          </select></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Location</legend>
+        <div class="form-row">
+          <label>Country *<select name="country_code" required>
+            <option value="">Select…</option>
+            ${countries.map(([code, name]) => `<option value="${code}">${name}</option>`).join('')}
+          </select></label>
+          <label>City *<input type="text" name="city" required list="city-list" autocomplete="address-level2"></label>
+        </div>
+        <datalist id="city-list"></datalist>
+      </fieldset>
+
+      ${program !== 'creator' ? `
+      <fieldset>
+        <legend>Business Details</legend>
+        <div class="form-row">
+          <label>Company Name<input type="text" name="company_name" autocomplete="organization"></label>
+          <label>Legal Name<input type="text" name="legal_name"></label>
+        </div>
+        <div class="form-row">
+          <label>Business Type<select name="business_type">
+            <option value="individual">Individual</option><option value="company">Company</option>
+            <option value="network">Network</option><option value="media">Media</option><option value="other">Other</option>
+          </select></label>
+          <label>Website<input type="url" name="website_url" placeholder="https://"></label>
+        </div>
+        ${program === 'agency' || program === 'acquisition_agency' || program === 'creator_agency' ? `
+        <label>Agency Model<select name="agency_model">
+          <option value="acquisition">User Acquisition</option><option value="creator_management">Creator Management</option>
+          <option value="both">Both</option>
+        </select></label>` : ''}
+      </fieldset>` : ''}
+
+      ${program === 'creator' ? `
+      <fieldset>
+        <legend>About You</legend>
+        <label>Experience (brief description)<textarea name="experience" rows="3"></textarea></label>
+      </fieldset>` : ''}
+
+      <fieldset>
+        <label>Motivation (why do you want to join?)<textarea name="motivation" rows="3"></textarea></label>
+      </fieldset>
+
+      <fieldset class="consent-group">
+        <label class="checkbox"><input type="checkbox" name="consent_terms" required> I accept the <a href="/legal/terms" target="_blank">Terms</a> *</label>
+        <label class="checkbox"><input type="checkbox" name="consent_privacy" required> I accept the <a href="/legal/privacy" target="_blank">Privacy Policy</a> *</label>
+        <label class="checkbox"><input type="checkbox" name="consent_marketing"> Send me updates about the program</label>
+      </fieldset>
+
+      <button type="submit" class="btn btn--primary btn--big">Submit Application</button>
+      <div class="form-status" id="form-status" hidden></div>
+    </form>`;
+
+  return `    <section class="page-hero">
+      <div class="wrap">
+        ${crumbs(page, [{ label: programLabel, href: page.path }])}
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>${escapeHtml(programLabel)}</p>
+        <h1>${escapeHtml(page.h1)}</h1>
+        <p class="page-lead">${escapeHtml(page.intro)}</p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="wrap">
+        ${formHtml}
+      </div>
+    </section>`;
+}
+
 function renderMain(page) {
   let content = '';
   switch (page.type) {
@@ -1962,6 +2337,8 @@ function renderMain(page) {
     case 'post': content = renderPost(page); break;
     case 'worldHub': content = renderWorldHub(page); break;
     case 'worldCountry': content = renderWorldCountry(page); break;
+    case 'apply': content = renderApply(page); break;
+    case 'policy': content = renderPolicy(page); break;
     default: content = '';
   }
   return content ? `${content}\n    ${appShowcase(page)}` : content;
@@ -2011,6 +2388,26 @@ function consentBanner(lang) {
     </div>
   </div>`;
 }
+
+const APPLY_FOOTER_LABELS = {
+  en: 'Partner Programs',
+  tr: 'Ortaklık Programları',
+  es: 'Programas de socios',
+  ar: 'برامج الشراكة',
+  fil: 'Partner Programs',
+  pt: 'Programas de parceiros',
+  fr: 'Programmes partenaires',
+  de: 'Partnerprogramme',
+  ru: 'Партнёрские программы',
+  hi: 'पार्टनर प्रोग्राम',
+  id: 'Program Mitra',
+  th: 'โปรแกรมพาร์ทเนอร์',
+  ja: 'パートナープログラム',
+  ko: '파트너 프로그램',
+  zh: '合作伙伴计划',
+  ms: 'Program Rakan Kongsi',
+  fa: 'برنامه‌های مشارکت',
+};
 
 const AGENCY_LABELS = {
   en: 'Agency Program',
@@ -2155,7 +2552,7 @@ function renderFooter(page) {
             <li><a href="/legal">${escapeHtml(labels.legalCenter)}</a></li>
             <li><a href="${SITE.privacy}">${escapeHtml(labels.privacy)}</a></li>
             <li><a href="${SITE.terms}">${escapeHtml(labels.terms)}</a></li>
-            <li><a href="/refunds">${escapeHtml(labels.refunds)}</a></li>
+            <li><a href="${refundPolicyPathFor(lang.code)}">${escapeHtml(labels.refunds)}</a></li>
             <li><a href="${SITE.cashback}">Cashback Policy</a></li>
             <li><a href="${SITE.childSafety}">${escapeHtml(labels.childSafety)}</a></li>
             <li><a href="${agencyHref(lang)}">${escapeHtml(AGENCY_LABELS[lang.code] || AGENCY_LABELS.en)}</a></li>
@@ -2168,6 +2565,7 @@ function renderFooter(page) {
             <li><a href="/contact">${escapeHtml(labels.contact)}</a></li>
             <li><a href="mailto:${SITE.email}">${SITE.email}</a></li>
             <li><a href="https://www.litxtech.com" target="_blank" rel="noopener">LITXTECH LTD</a></li>
+            <li><a href="/${lang.code}/${APPLY_SLUGS[lang.code] || 'apply'}/agency/">${escapeHtml(APPLY_FOOTER_LABELS[lang.code] || APPLY_FOOTER_LABELS.en)}</a></li>
           </ul>
           <div class="footer-social footer-social--company">
             <a href="https://www.linkedin.com/in/soner-toprak-ba4597449" target="_blank" rel="noopener" aria-label="LinkedIn">
@@ -2265,6 +2663,7 @@ function breadcrumbLd(page) {
     page.type === 'post' ? trim(page.data.title, 70) :
     page.type === 'worldHub' ? trim(page.h1, 70) :
     page.type === 'worldCountry' ? page.data.name :
+    page.type === 'policy' ? trim(page.h1, 70) :
     lang.labels.blog;
   if (page.type === 'home') return null;
   if (page.type !== 'city' && page.type !== 'district' && page.type !== 'neighborhood') items.push({ name: currentName, path: page.path });
@@ -2293,6 +2692,7 @@ function faqLd(page) {
     page.type === 'countryTopic' ? page.data.faqs :
     page.type === 'worldHub' ? worldFaqs(page.data.copy.hub.faqs, {}) :
     page.type === 'worldCountry' ? worldFaqs(page.data.copy.country.faqs, page.data.vars) :
+    page.type === 'policy' ? page.data.copy.faqs :
     null;
   if (!items || !items.length) return null;
   return {

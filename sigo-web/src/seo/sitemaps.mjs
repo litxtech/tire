@@ -16,6 +16,8 @@ import {
   blogPostPages,
   worldClockHubPages,
   worldClockCountryPages,
+  applyPages,
+  refundPolicyPages,
 } from './routes.mjs';
 
 // Cloudflare/Google limits: 50,000 URLs and 50 MB uncompressed per file.
@@ -25,7 +27,7 @@ const MAX_URLS = 45000;
 
 export const SITEMAP_FILES = [
   { name: 'languages.xml', pages: () => homePages() },
-  { name: 'pages.xml', pages: () => [...featuresPages(), ...faqPages(), ...downloadPages()] },
+  { name: 'pages.xml', pages: () => [...featuresPages(), ...faqPages(), ...downloadPages(), ...refundPolicyPages()] },
   { name: 'countries.xml', pages: () => countryPages() },
   { name: 'cities.xml', pages: () => cityPages() },
   { name: 'districts.xml', pages: () => districtPages() },
@@ -35,11 +37,12 @@ export const SITEMAP_FILES = [
   { name: 'landing-pages.xml', pages: () => landingPages() },
   { name: 'world-time.xml', pages: () => [...worldClockHubPages(), ...worldClockCountryPages()] },
   { name: 'blog.xml', pages: () => [...blogIndexPages(), ...blogPostPages()] },
+  { name: 'apply.xml', pages: () => applyPages() },
 ];
 
 const ALL_IMAGES_PAGE_TYPES = new Set(['home', 'features', 'download']);
 const TWO_IMAGES_PAGE_TYPES = new Set(['landing']);
-const ONE_IMAGE_PAGE_TYPES = new Set(['blog', 'post', 'faq', 'worldHub']);
+const ONE_IMAGE_PAGE_TYPES = new Set(['blog', 'post', 'faq', 'worldHub', 'apply']);
 
 function sitemapImagesForPage(page) {
   const images = imageUrlsForPage();

@@ -242,6 +242,141 @@ function ssoStart(rawTarget) {
   return new Response(null, { status: 302, headers });
 }
 
+// ============================================================================
+// Partner application handlers
+// ============================================================================
+
+async function handlePartnerApplicationSubmit(request, env) {
+  const headers = new Headers(SECURITY_HEADERS);
+  headers.set("Content-Type", "application/json");
+
+  // Debug: check if service role key exists
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) {
+    return new Response(JSON.stringify({ error: "Service not configured", hasKey: false }), { status: 503, headers });
+  }
+
+  let payload;
+  try {
+    const text = await request.text();
+    if (text.length > 65536) {
+      return new Response(JSON.stringify({ error: "Payload too large" }), { status: 413, headers });
+    }
+    payload = JSON.parse(text);
+  } catch (e) {
+    return new Response(JSON.stringify({ error: "Invalid JSON", details: e.message }), { status: 400, headers });
+  }
+
+  // Honeypot
+  if (payload.website || payload._honeypot) {
+    return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
+  }
+
+  const documents = Array.isArray(payload.documents) ? payload.documents : [];
+  const ip = request.headers.get("cf-connecting-ip");
+  const meta = {
+    source_page: payload.source_page || null,
+    utm: payload.utm || {},
+    ip_hash: ip ? await sha256(ip) : null,
+    user_agent: request.headers.get("user-agent") || "",
+    cf_country: request.cf?.country || "",
+    cf_city: request.cf?.city || "",
+  };
+
+  try {
+    const rpcUrl = `${env.SUPABASE_URL}/rest/v1/rpc/submit_partner_application`;
+    const res = await fetch(rpcUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      },
+      body: JSON.stringify({
+        p_payload: payload,
+        p_documents: documents,
+        p_meta: meta,
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      return new Response(JSON.stringify({ error: "Submission failed", rpc_status: res.status, rpc_error: errText }), { status: 500, headers });
+    }
+
+    const result = await res.json();
+    return new Response(JSON.stringify(result), { status: 201, headers });
+  } catch (err) {
+    return new Response(JSON.stringify({ error: "Internal error", details: err.message }), { status: 500, headers });
+  }
+}
+
+async function handlePartnerApplicationUpload(request, env) {
+  const headers = new Headers(SECURITY_HEADERS);
+  headers.set("Content-Type", "application/json");
+
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) {
+    return new Response(JSON.stringify({ error: "Service not configured" }), { status: 503, headers });
+  }
+
+  const contentType = request.headers.get("content-type") || "";
+  if (!contentType.includes("multipart/form-data")) {
+    return new Response(JSON.stringify({ error: "Multipart required" }), { status: 400, headers });
+  }
+
+  let formData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return new Response(JSON.stringify({ error: "Invalid multipart" }), { status: 400, headers });
+  }
+
+  const file = formData.get("file");
+  if (!file || !(file instanceof File)) {
+    return new Response(JSON.stringify({ error: "File required" }), { status: 400, headers });
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    return new Response(JSON.stringify({ error: "File too large (max 5MB)" }), { status: 413, headers });
+  }
+
+  const allowedTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+  if (!allowedTypes.includes(file.type)) {
+    return new Response(JSON.stringify({ error: "Invalid file type" }), { status: 400, headers });
+  }
+
+  const ext = file.name.split(".").pop() || "bin";
+  const path = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${ext}`;
+
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const uploadRes = await fetch(`${env.SUPABASE_URL}/storage/v1/object/partner-application-documents/${path}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": file.type,
+        apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+      },
+      body: arrayBuffer,
+    });
+
+    if (!uploadRes.ok) {
+      const errText = await uploadRes.text();
+      console.error("Storage upload error:", errText);
+      return new Response(JSON.stringify({ error: "Upload failed" }), { status: 500, headers });
+    }
+
+    return new Response(JSON.stringify({
+      path,
+      name: file.name,
+      mime_type: file.type,
+      size_bytes: file.size,
+    }), { status: 201, headers });
+  } catch (err) {
+    console.error("Upload handler error:", err);
+    return new Response(JSON.stringify({ error: "Internal error" }), { status: 500, headers });
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -260,6 +395,14 @@ export default {
 
     const method = request.method;
     const isRead = method === "GET" || method === "HEAD";
+
+    // Partner application endpoints
+    if (url.pathname === "/apply/submit" && method === "POST") {
+      return handlePartnerApplicationSubmit(request, env);
+    }
+    if (url.pathname === "/apply/upload" && method === "POST") {
+      return handlePartnerApplicationUpload(request, env);
+    }
 
     if (url.pathname === ACTIVITY_PROXY_PATH) {
       return proxyActivity(request, ctx);
