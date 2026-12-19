@@ -14,7 +14,7 @@ import { MESSAGING_ALT_TOPICS, SOCIAL_ALT_TOPICS, PRIVACY_TOPICS } from './landi
 import { COUNTRIES } from './countries.mjs';
 import { CITIES } from './cities.mjs';
 import { BLOG_INDEXES, BLOG_POSTS } from './blog.mjs';
-import { allPages, resolvePath, homePath } from './routes.mjs';
+import { allPages, resolvePath, homePath, legacyRedirectTarget } from './routes.mjs';
 import { WORLD_TIME_I18N } from './world-time-i18n.mjs';
 import { WORLD_TIME_COUNTRIES } from './world-time-data.mjs';
 import { WORLD_TIME_NAMES } from './world-time-names.mjs';
@@ -460,6 +460,26 @@ ok(resolvePath('/tr/dunya-saati/')?.type === 'worldHub', 'Turkish world hub rout
 ok(resolvePath('/en/world-clock/united-states/') === null, 'removed world country route returns null');
 ok(resolvePath('/tr/dunya-saati/amerika-birlesik-devletleri-nope/') === null, 'unknown world country returns null');
 ok(!resolvePath('/en/world-clock/not-a-country/'), 'unknown world country slug returns null');
+
+// Removed thin layers permanently redirect to their strongest surviving parent.
+eq(legacyRedirectTarget('/en/world-clock/united-states/'), '/en/world-clock/', 'removed world country redirects to hub');
+eq(legacyRedirectTarget('/tr/dunya-saati/united-states/'), '/tr/dunya-saati/', 'Turkish removed world country redirects to hub');
+eq(legacyRedirectTarget('/es/reloj-mundial/argentina/'), '/es/reloj-mundial/', 'Spanish removed world country redirects to hub');
+eq(legacyRedirectTarget('/ja/sekai-tokei/austria'), '/ja/sekai-tokei/', 'world country without slash redirects to hub');
+eq(legacyRedirectTarget('/en/philippines/manila/ermita/'), '/en/philippines/manila/', 'removed district redirects to city');
+eq(legacyRedirectTarget('/tr/turkiye/istanbul/kadikoy/'), '/tr/turkiye/istanbul/', 'removed Turkish district redirects to city');
+eq(legacyRedirectTarget('/tr/turkiye/istanbul/gece-sohbeti/'), '/tr/turkiye/istanbul/', 'removed city local intent redirects to city');
+eq(legacyRedirectTarget('/fr/senegal/dakar/chat-nocturne/'), '/fr/senegal/dakar/', 'removed French city local intent redirects to city');
+eq(legacyRedirectTarget('/tr/turkiye/istanbul/kadikoy/gece-sohbeti/'), '/tr/turkiye/istanbul/', 'removed district local intent redirects to city');
+eq(legacyRedirectTarget('/pt/brasil/belo-horizonte/pampulha/videochamada/'), '/pt/brasil/belo-horizonte/', 'removed neighbourhood local intent redirects to city');
+eq(legacyRedirectTarget('/tr/turkiye/trabzon/ortahisar/degirmendere/'), '/tr/turkiye/trabzon/', 'removed neighbourhood redirects to city');
+eq(legacyRedirectTarget('/tr/turkiye/trabzon/ortahisar/degirmendere/gece-sohbeti/'), '/tr/turkiye/trabzon/', 'removed neighbourhood topic redirects to city');
+eq(legacyRedirectTarget('/en/philippines/manila/ermita'), '/en/philippines/manila/', 'district without slash redirects to city');
+eq(legacyRedirectTarget('/'), null, 'home has no legacy redirect');
+eq(legacyRedirectTarget('/en/'), null, 'language home has no legacy redirect');
+eq(legacyRedirectTarget('/en/does-not-exist/'), null, 'unknown route has no legacy redirect');
+eq(legacyRedirectTarget('/tr/turkiye/nowhere/'), null, 'unknown city has no legacy redirect');
+eq(legacyRedirectTarget('/en/philippines/manila/nowhere/'), '/en/philippines/manila/', 'unknown sub-page under an existing city redirects to city');
 for (const lang of LANGUAGES) {
   const hub = worldHubs.find((page) => page.lang.code === lang.code);
   ok(resolvePath(hub.path)?.canonical === hub.canonical, `world hub resolves: ${hub.path}`);

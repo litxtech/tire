@@ -532,6 +532,31 @@ export function isSeoRoute(pathname) {
   return Boolean(resolvePath(normalized));
 }
 
+let cityPathSetCache = null;
+function cityPathSet() {
+  if (!cityPathSetCache) cityPathSetCache = new Set(CITIES.map((city) => cityPath(city)));
+  return cityPathSetCache;
+}
+
+// Removed thin layers keep their strongest parent as a permanent redirect:
+// world-clock country pages -> hub, district/neighbourhood/local-intent pages -> city.
+export function legacyRedirectTarget(pathname) {
+  if (!pathname || pathname === '/') return null;
+  const clean = pathname.length > 1 ? pathname.replace(TRAILING, '') : pathname;
+  const segments = clean.split('/').filter(Boolean);
+  if (segments.length < 3 || segments.length > 6) return null;
+  const lang = getLanguage(segments[0]);
+  if (!lang) return null;
+  if (segments.length === 3 && segments[1] === WORLD_TIME_I18N[lang.code]?.hubSlug) {
+    return worldHubPathFor(lang);
+  }
+  if (segments.length >= 4) {
+    const city = `/${segments[0]}/${segments[1]}/${segments[2]}/`;
+    if (cityPathSet().has(city)) return city;
+  }
+  return null;
+}
+
 export function languageSwitchPath(page, targetLangCode) {
   const target = getLanguage(targetLangCode);
   if (!target) return homePath(DEFAULT_LANGUAGE);

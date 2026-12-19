@@ -1,6 +1,6 @@
 import { SITE, ASSET_VERSION } from "./seo/config.mjs";
 import { INLINE_HEAD_CSS_HASH } from "./seo/inline-css.mjs";
-import { resolvePath, isSeoRoute } from "./seo/routes.mjs";
+import { resolvePath, isSeoRoute, legacyRedirectTarget } from "./seo/routes.mjs";
 import { renderPage, renderNotFound } from "./seo/render.mjs";
 import { buildSitemapIndex, sitemapXml, robotsTxt } from "./seo/sitemaps.mjs";
 import { feedXml } from "./seo/feed.mjs";
@@ -24,6 +24,7 @@ const ACTIVITY_SCRIPT_PATH = "/activity.js";
 const ACTIVITY_PROXY_PATH = "/activity/web";
 const ACTIVITY_API_URL = "https://tire.litxtech.com/activity/web";
 const ACTIVITY_SCRIPT_TAG = `<script src="${ACTIVITY_SCRIPT_PATH}?v=${ASSET_VERSION}" defer></script>`;
+const LEGACY_SITEMAPS = new Set(["districts.xml", "neighborhoods.xml", "local-intents.xml"]);
 
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
@@ -432,6 +433,9 @@ export default {
 
     if (isRead && url.pathname.startsWith("/sitemaps/")) {
       const name = url.pathname.slice("/sitemaps/".length);
+      if (LEGACY_SITEMAPS.has(name)) {
+        return redirect(`https://${url.hostname}/sitemap.xml`);
+      }
       if (/^[a-z-]+\.xml$/.test(name)) {
         const xml = sitemapXml(name);
         if (xml) return xmlResponse(xml);
@@ -445,6 +449,13 @@ export default {
       }
       const page = resolvePath(url.pathname);
       if (page) return renderSeoPage(page);
+    }
+
+    if (isRead) {
+      const legacyTarget = legacyRedirectTarget(url.pathname);
+      if (legacyTarget) {
+        return redirect(`https://${url.hostname}${legacyTarget}${url.search}`);
+      }
     }
 
     const response = await env.ASSETS.fetch(request);

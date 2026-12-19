@@ -38,6 +38,23 @@ function jsonLdOf(html) {
   const noSlash = await get('/en/features');
   ok([301, 308].includes(noSlash.status), 'missing trailing slash redirects');
   ok((noSlash.headers.get('location') || '').endsWith('/en/features/'), 'redirect adds trailing slash');
+
+  for (const [path, target] of [
+    ['/en/world-clock/united-states/', '/en/world-clock/'],
+    ['/tr/dunya-saati/united-states/', '/tr/dunya-saati/'],
+    ['/es/reloj-mundial/argentina/', '/es/reloj-mundial/'],
+    ['/en/philippines/manila/ermita/', '/en/philippines/manila/'],
+    ['/en/philippines/manila/ermita/padre-faura/', '/en/philippines/manila/'],
+    ['/tr/turkiye/istanbul/kadikoy/', '/tr/turkiye/istanbul/'],
+    ['/tr/turkiye/istanbul/gece-sohbeti/', '/tr/turkiye/istanbul/'],
+    ['/fr/senegal/dakar/chat-nocturne/', '/fr/senegal/dakar/'],
+    ['/pt/brasil/belo-horizonte/pampulha/videochamada/', '/pt/brasil/belo-horizonte/'],
+    ['/tr/turkiye/trabzon/ortahisar/degirmendere/', '/tr/turkiye/trabzon/'],
+  ]) {
+    const legacy = await get(path);
+    ok(legacy.status === 301, `${path} legacy redirect 301 (${legacy.status})`);
+    ok((legacy.headers.get('location') || '').endsWith(target), `${path} redirects to ${target} (${legacy.headers.get('location')})`);
+  }
 }
 
 // ---------------------------------------------------------------- social sso
@@ -361,11 +378,11 @@ const contentPages = [
   ['/tr/litmatch-alternatifi/', 'WebPage', 'FAQPage'],
   ['/en/world-clock/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
   ['/tr/dunya-saati/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
-  ['/tr/dunya-saati/united-states/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
-  ['/ar/waqt-al-alam/saudi-arabia/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
-  ['/ja/sekai-tokei/japan/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
-  ['/fr/horloge-mondiale/canada/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
-  ['/ms/waktu-dunia/malaysia/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/es/reloj-mundial/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/ar/waqt-al-alam/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/ja/sekai-tokei/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/fr/horloge-mondiale/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/ms/waktu-dunia/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
   ['/en/sigo-coins/', 'WebPage', 'FAQPage'],
   ['/tr/sigo-coin/', 'WebPage', 'FAQPage'],
   ['/en/sigo-coin-gifts/', 'WebPage', 'FAQPage'],
@@ -374,10 +391,6 @@ const contentPages = [
   ['/en/webcam-chat/', 'WebPage', 'FAQPage'],
   ['/en/safe-video-chat/', 'WebPage', 'FAQPage'],
   ['/tr/guvenli-goruntulu-sohbet/', 'WebPage', 'FAQPage'],
-  ['/en/philippines/manila/ermita/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
-  ['/en/philippines/manila/ermita/padre-faura/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
-  ['/tr/turkiye/istanbul/kadikoy/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
-  ['/tr/turkiye/trabzon/ortahisar/degirmendere/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
   ['/en/world-comes-to-sigo/', 'WebPage', 'FAQPage'],
   ['/tr/tum-dunya-sigoya-geliyor/', 'WebPage', 'FAQPage'],
   ['/tr/sigo-arkadas-ve-sohbet/', 'WebPage', 'FAQPage'],
@@ -485,11 +498,11 @@ for (const path of ['/es/chat-gay-lesbico-espana/', '/pt/chat-gay-lesbico-brasil
   ok(enWorld.text.includes('href="/en/gay-lesbian-chat-new-zealand/"'), 'worldwide guide links New Zealand guide');
 }
 // Identity pages additionally expose quick facts, prose sections and FAQ markup.
-for (const path of ['/tr/erkeklerle-sohbet/turkiye/istanbul/', '/en/gay-chat/']) {
+for (const [path, sections] of [['/tr/erkeklerle-sohbet/turkiye/istanbul/', 4], ['/en/gay-chat/', 3]]) {
   const { text } = await get(path);
   ok(text.includes('class="hero-note guide-facts"'), `${path} identity quick facts`);
   ok(text.includes('class="wrap prose"'), `${path} identity prose`);
-  ok((text.match(/class="prose-block"/g) || []).length === 3, `${path} identity sections`);
+  ok((text.match(/class="prose-block"/g) || []).length === sections, `${path} identity sections`);
 }
 {
   const restricted = await get('/ar/dardasha-mithli-al-jins/saudi-arabia/');
@@ -562,10 +575,9 @@ for (const [path, ...types] of contentPages) {
 for (const [path, tz] of [
   ['/en/world-clock/', null],
   ['/tr/dunya-saati/', null],
-  ['/tr/dunya-saati/united-states/', 'America/New_York'],
-  ['/ar/waqt-al-alam/saudi-arabia/', 'Asia/Riyadh'],
-  ['/ja/sekai-tokei/japan/', 'Asia/Tokyo'],
-  ['/ms/waktu-dunia/malaysia/', 'Asia/Kuala_Lumpur'],
+  ['/ar/waqt-al-alam/', null],
+  ['/ja/sekai-tokei/', null],
+  ['/ms/waktu-dunia/', null],
 ]) {
   const { status, text, headers } = await get(path);
   ok(status === 200, `${path} world clock 200 (${status})`);
@@ -619,6 +631,11 @@ let sitemapImageLocs = 0;
   );
   const missing = await get('/sitemaps/missing.xml');
   ok(missing.status === 404, 'unknown sitemap 404');
+  for (const name of ['districts.xml', 'neighborhoods.xml', 'local-intents.xml']) {
+    const legacySitemap = await get(`/sitemaps/${name}`);
+    ok(legacySitemap.status === 301, `${name} redirects 301 (${legacySitemap.status})`);
+    ok((legacySitemap.headers.get('location') || '').endsWith('/sitemap.xml'), `${name} redirects to sitemap index`);
+  }
   const altIndex = await get('/sitemap_index.xml');
   ok(altIndex.status === 200, 'sitemap_index.xml alias 200');
 }
