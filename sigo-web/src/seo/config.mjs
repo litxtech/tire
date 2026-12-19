@@ -5,6 +5,7 @@ export const ASSET_VERSION = '20261217a';
 export const SITE = {
   origin: 'https://sigochat.com',
   name: 'Sigo',
+  brand: 'Sigo Chat',
   legalName: 'LITXTECH LTD',
   email: 'support@litxtech.com',
   locale: 'en',

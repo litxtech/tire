@@ -335,7 +335,7 @@ ${verification}
   <link rel="manifest" href="/site.webmanifest">
 ${alternates}${xDefault}
   <meta property="og:type" content="${ogType}">
-  <meta property="og:site_name" content="Sigo">
+  <meta property="og:site_name" content="${escapeHtml(SITE.brand)}">
   <meta property="og:title" content="${escapeHtml(page.title)}">
   <meta property="og:description" content="${escapeHtml(page.description)}">
   <meta property="og:url" content="${escapeHtml(page.canonical)}">
@@ -384,9 +384,9 @@ function renderHeader(page) {
   return `  <header class="site-header" id="top">
     <div class="wrap">
       <nav class="nav" aria-label="Main navigation">
-        <a class="brand" href="${home}" aria-label="Sigo 18+ — ${escapeHtml(labels.home)}">
-          <img class="brand-logo" src="/assets/logo-mark.svg" alt="Sigo Chat" width="38" height="38">
-          Sigo
+        <a class="brand" href="${home}" aria-label="${SITE.brand} 18+ — ${escapeHtml(labels.home)}">
+          <img class="brand-logo" src="/assets/logo-mark.svg" alt="${SITE.brand}" width="38" height="38">
+          ${SITE.brand}
           <span class="badge-18">18+</span>
         </a>
         <div class="nav-links" id="nav-links">
@@ -2223,9 +2223,9 @@ function renderFooter(page) {
     <div class="wrap">
       <div class="footer-grid">
         <div class="footer-brand">
-          <a class="brand" href="${home}" aria-label="Sigo 18+ — ${escapeHtml(labels.home)}">
-            <img class="brand-logo" src="/assets/logo-mark.svg" alt="Sigo Chat" width="38" height="38">
-            Sigo
+          <a class="brand" href="${home}" aria-label="${SITE.brand} 18+ — ${escapeHtml(labels.home)}">
+            <img class="brand-logo" src="/assets/logo-mark.svg" alt="${SITE.brand}" width="38" height="38">
+            ${SITE.brand}
             <span class="badge-18">18+</span>
           </a>
           <p>${escapeHtml(labels.ageNote)} LITXTECH LTD.</p>
@@ -2433,8 +2433,8 @@ function buildJsonLd(page) {
     {
       '@type': 'Organization',
       '@id': orgId,
-      name: SITE.name,
-      alternateName: ['Sigo Chat', 'sigochat', 'Sigo app'],
+      name: SITE.brand,
+      alternateName: ['Sigo', 'sigochat', 'Sigo app'],
       description:
         'Sigo is an 18+ private chat and optional video-call app for meeting people nearby. Available on iOS, Android and the web at sigochat.com.',
       disambiguatingDescription:
@@ -2465,8 +2465,8 @@ function buildJsonLd(page) {
       '@type': 'WebSite',
       '@id': websiteId,
       url: `${SITE.origin}/`,
-      name: SITE.name,
-      alternateName: ['Sigo Chat', 'sigochat'],
+      name: SITE.brand,
+      alternateName: ['Sigo', 'sigochat'],
       inLanguage: page.hreflang || lang.hreflang,
       publisher: { '@id': orgId },
     },
@@ -2539,7 +2539,7 @@ function buildJsonLd(page) {
       datePublished: `${page.data.date}T00:00:00Z`,
       dateModified: `${(page.data.updated || page.data.date)}T00:00:00Z`,
       inLanguage: lang.hreflang,
-      author: { '@type': 'Organization', name: SITE.name, url: `${SITE.origin}/` },
+      author: { '@type': 'Organization', name: SITE.brand, url: `${SITE.origin}/` },
       publisher: { '@id': orgId },
       image: imageUrlsForPage().map((image) => image.url),
       mainEntityOfPage: { '@id': webPageId },
