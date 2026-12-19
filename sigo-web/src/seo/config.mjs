@@ -38,7 +38,7 @@ export const SITE = {
   verification: {
     google: '',
     bing: '',
-    yandex: '',
+    yandex: '5f0e9036179cd866',
   },
 };
 
