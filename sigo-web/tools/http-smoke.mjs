@@ -524,6 +524,66 @@ for (const [path, ...types] of contentPages) {
   ok(text.includes('property="og:image:alt"'), `${path} og:image:alt`);
 }
 
+// Türkiye country page carries its dedicated WebP visual, Turkish SEO caption
+// and matching Open Graph, Twitter and structured-data image metadata.
+{
+  const turkey = await get('/tr/turkiye/');
+  ok(turkey.status === 200, `/tr/turkiye/ returns 200 (${turkey.status})`);
+  const text = turkey.text;
+  ok(text.includes('<figure class="country-figure">'), '/tr/turkiye/ shows Türkiye regional figure');
+  ok(text.includes('src="/assets/turkiye-goruntulu-sohbet-sigochat.webp"'), '/tr/turkiye/ main Türkiye WebP');
+  ok(
+    text.includes(
+      'srcset="/assets/turkiye-goruntulu-sohbet-sigochat-480.webp 480w, /assets/turkiye-goruntulu-sohbet-sigochat-800.webp 800w, /assets/turkiye-goruntulu-sohbet-sigochat.webp 1254w"',
+    ),
+    '/tr/turkiye/ responsive srcset',
+  );
+  ok(text.includes('sizes="(max-width: 848px) calc(100vw - 48px), 800px"'), '/tr/turkiye/ figure sizes');
+  ok(text.includes('alt="Türkiye’den insanlarla SigoChat üzerinden görüntülü sohbet."'), '/tr/turkiye/ Türkiye image alt');
+  ok(text.includes('title="Türkiye Görüntülü Sohbet – SigoChat"'), '/tr/turkiye/ Türkiye image title');
+  ok(text.includes('width="1254" height="706" loading="lazy" decoding="async"'), '/tr/turkiye/ image dimensions and lazy loading');
+  ok(
+    text.includes('<figcaption>Türkiye&#39;nin dört bir yanından insanlarla SigoChat üzerinden görüntülü sohbet edin.'),
+    '/tr/turkiye/ Turkish SEO caption',
+  );
+  ok(
+    text.includes('<meta property="og:image" content="https://sigochat.com/assets/turkiye-goruntulu-sohbet-sigochat.webp">'),
+    '/tr/turkiye/ og:image',
+  );
+  ok(text.includes('<meta property="og:image:type" content="image/webp">'), '/tr/turkiye/ og:image:type');
+  ok(text.includes('<meta property="og:image:width" content="1254">'), '/tr/turkiye/ og:image:width');
+  ok(text.includes('<meta property="og:image:height" content="706">'), '/tr/turkiye/ og:image:height');
+  ok(
+    text.includes('<meta property="og:image:alt" content="Türkiye’den insanlarla SigoChat üzerinden görüntülü sohbet.">'),
+    '/tr/turkiye/ og:image:alt',
+  );
+  ok(
+    text.includes('<meta name="twitter:image" content="https://sigochat.com/assets/turkiye-goruntulu-sohbet-sigochat.webp">'),
+    '/tr/turkiye/ twitter:image',
+  );
+  ok(
+    text.includes('<meta name="twitter:image:alt" content="Türkiye’den insanlarla SigoChat üzerinden görüntülü sohbet.">'),
+    '/tr/turkiye/ twitter:image:alt',
+  );
+  const schema = jsonLdOf(text);
+  const webPage = schema['@graph'].find((node) => node['@type'] === 'WebPage');
+  ok(
+    webPage.primaryImageOfPage.url === 'https://sigochat.com/assets/turkiye-goruntulu-sohbet-sigochat.webp',
+    '/tr/turkiye/ primaryImageOfPage',
+  );
+  ok(webPage.primaryImageOfPage.encodingFormat === 'image/webp', '/tr/turkiye/ primaryImageOfPage format');
+  ok(
+    text.includes('<link rel="canonical" href="https://sigochat.com/tr/turkiye/">'),
+    '/tr/turkiye/ canonical unchanged',
+  );
+  const otherCountry = await get('/es/espana/');
+  ok(!otherCountry.text.includes('<figure class="country-figure">'), '/es/espana/ has no Türkiye figure');
+  ok(
+    otherCountry.text.includes('<meta property="og:image" content="https://sigochat.com/assets/og-sigo.jpg">'),
+    '/es/espana/ keeps default og:image',
+  );
+}
+
 // Footer world-clock link must be present on every page.
 {
   const samples = [
@@ -620,7 +680,18 @@ let sitemapImageLocs = 0;
     for (const match of child.text.matchAll(/<loc>([^<]+)<\/loc>/g)) sitemapLocs.push(match[1]);
   }
   ok(sitemapLocs.length === 11630, `sitemap lists 11630 URLs (${sitemapLocs.length})`);
-  ok(sitemapImageLocs === 6271, `sitemap lists 6271 selective image entries (${sitemapImageLocs})`);
+  ok(sitemapImageLocs === 6272, `sitemap lists 6272 selective image entries (${sitemapImageLocs})`);
+  const countriesSitemap = await get('/sitemaps/countries.xml');
+  ok(countriesSitemap.text.includes('<loc>https://sigochat.com/tr/turkiye/</loc>'), 'countries sitemap lists Türkiye URL');
+  ok(
+    countriesSitemap.text.includes('<image:loc>https://sigochat.com/assets/turkiye-goruntulu-sohbet-sigochat.webp</image:loc>'),
+    'countries sitemap ties Türkiye image to its country URL',
+  );
+  ok(
+    countriesSitemap.text.includes('<image:title>Türkiye Görüntülü Sohbet – SigoChat</image:title>'),
+    'countries sitemap carries Türkiye image title',
+  );
+  ok([...countriesSitemap.text.matchAll(/<image:loc>/g)].length === 1, 'countries sitemap has exactly one image entry');
   ok(new Set(sitemapLocs).size === sitemapLocs.length, 'sitemap URLs are unique');
   ok(
     !sitemapLocs.some((loc) => {
@@ -736,6 +807,9 @@ for (const path of [
   '/assets/phone-chat.webp', '/assets/phone-discover.webp',
   '/assets/phone-chat-300.webp', '/assets/phone-chat-400.webp', '/assets/phone-chat-640.webp',
   '/assets/phone-discover-300.webp', '/assets/phone-discover-400.webp', '/assets/phone-discover-640.webp',
+  '/assets/turkiye-goruntulu-sohbet-sigochat.webp',
+  '/assets/turkiye-goruntulu-sohbet-sigochat-800.webp',
+  '/assets/turkiye-goruntulu-sohbet-sigochat-480.webp',
 ]) {
   const asset = await get(path);
   ok(asset.status === 200, `${path} 200`);
@@ -743,6 +817,9 @@ for (const path of [
 {
   const responsive = await get('/assets/phone-discover-400.webp');
   ok((responsive.headers.get('cache-control') || '').includes('max-age=31536000'), 'hero variant cached for one year');
+  const turkeyImage = await get('/assets/turkiye-goruntulu-sohbet-sigochat.webp');
+  ok((turkeyImage.headers.get('content-type') || '').includes('image/webp'), 'Türkiye image webp content type');
+  ok((turkeyImage.headers.get('cache-control') || '').includes('max-age=31536000'), 'Türkiye image cached for one year');
   const seoScript = await get(`/seo.js?v=${ASSET_VERSION}`);
   ok(seoScript.status === 200, 'versioned seo.js 200');
   ok((seoScript.headers.get('cache-control') || '').includes('max-age=31536000'), 'versioned seo.js cached for one year');

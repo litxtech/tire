@@ -97,7 +97,7 @@ The world clock hub is live in all 17 languages (17 hub pages total). Each hub s
 
 Country pages are available in 17 languages (125 localized country pages), with 831 city pages below them. Each city page carries its own local notes, area names and nearby-city links in the page's language. Examples: https://sigochat.com/en/philippines/ , https://sigochat.com/en/philippines/manila/ , https://sigochat.com/tr/turkiye/istanbul/ , https://sigochat.com/tr/turkiye/trabzon/ , https://sigochat.com/ar/saudi-arabia/riyadh/ , https://sigochat.com/de/deutschland/berlin/ , https://sigochat.com/ja/amerika/new-york/ , https://sigochat.com/fr/etats-unis/ .
 
-The site deliberately keeps its focus on these 125 country and 831 city pages instead of multiplying thin district, neighbourhood and repeated intent pages, so crawl attention stays on pages with distinct local content.
+The site deliberately keeps its focus on these 125 country and 831 city pages instead of multiplying thin district, neighbourhood and repeated intent pages, so crawl attention stays on pages with distinct local content. The Türkiye country page (https://sigochat.com/tr/turkiye/) also features a dedicated regional visual, https://sigochat.com/assets/turkiye-goruntulu-sohbet-sigochat.webp ("Türkiye Görüntülü Sohbet – SigoChat"), listed in the countries sitemap with its Turkish caption.
 
 ## Help, how-to, safety center and Sigo Wiki
 

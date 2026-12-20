@@ -48,6 +48,30 @@ export const APP_IMAGES = [
 
 export const SHOWCASE_IMAGES = [LOGO_IMAGE, ...APP_IMAGES];
 
+// Dedicated regional visual for the Türkiye country page (/tr/turkiye/).
+// The base WebP keeps the public share filename and doubles as the page's
+// Open Graph image; smaller variants are served responsively via srcset.
+export const TURKIYE_PAGE_IMAGE = {
+  key: 'turkiye',
+  title: 'Türkiye Görüntülü Sohbet – SigoChat',
+  alt: 'Türkiye’den insanlarla SigoChat üzerinden görüntülü sohbet.',
+  caption:
+    "Türkiye'nin dört bir yanından insanlarla SigoChat üzerinden görüntülü sohbet edin. İstanbul Boğazı manzarası eşliğinde yakınındaki profilleri keşfedin, özel mesajlaşın ve iki taraf da hazır olduğunda tek dokunuşla görüntülü aramaya geçin. SigoChat 18 yaş ve üzeri yetişkinlere özeldir; görüntülü arama yalnızca karşılıklı onayla başlar, engelleme ve bildirme araçları her zaman elinizin altındadır.",
+  src: '/assets/turkiye-goruntulu-sohbet-sigochat.webp',
+  width: 1254,
+  height: 706,
+  srcset: [
+    { src: '/assets/turkiye-goruntulu-sohbet-sigochat-480.webp', width: 480 },
+    { src: '/assets/turkiye-goruntulu-sohbet-sigochat-800.webp', width: 800 },
+    { src: '/assets/turkiye-goruntulu-sohbet-sigochat.webp', width: 1254 },
+  ],
+  sizes: '(max-width: 848px) calc(100vw - 48px), 800px',
+};
+
+export function countryPageImage(country) {
+  return country?.key === 'tr-turkiye' ? TURKIYE_PAGE_IMAGE : null;
+}
+
 export function imageUrlsForPage() {
   return SHOWCASE_IMAGES.map((image) => ({
     ...image,

@@ -6,7 +6,7 @@ import { citiesForCountry, cityPath, CITIES } from './cities.mjs';
 import { landingsForLanguage, countriesForLanguage, postsForLanguage, getBlogIndex, worldHubPath } from './routes.mjs';
 import { homePath, languageMenu, languageSwitchPath } from './routes.mjs';
 import { BLOG_INDEXES } from './blog.mjs';
-import { APP_IMAGES, imageUrlsForPage } from './media.mjs';
+import { APP_IMAGES, imageUrlsForPage, countryPageImage } from './media.mjs';
 import { WORLD_TIME_COUNTRIES, WORLD_TIME_BY_SLUG, WORLD_TIME_FEATURED, WORLD_TIME_HUB_EXTRAS } from './world-time-data.mjs';
 import { WORLD_TIME_NAMES } from './world-time-names.mjs';
 import { worldTimeCopy, fillWorldCopy } from './world-time-i18n.mjs';
@@ -296,6 +296,25 @@ function head(page) {
     ? `\n  <link rel="alternate" hreflang="x-default" href="${escapeHtml(absolute(page.xDefault))}">`
     : '';
   const showcase = SHOWCASE_LABELS[lang.code] || SHOWCASE_LABELS.en;
+  const regionalImage = page.type === 'country' ? countryPageImage(page.data) : null;
+  const shareImage = regionalImage
+    ? {
+        url: absolute(regionalImage.src),
+        width: regionalImage.width,
+        height: regionalImage.height,
+        alt: regionalImage.alt,
+        type: 'image/webp',
+      }
+    : {
+        url: SITE.ogImage,
+        width: SITE.ogImageWidth,
+        height: SITE.ogImageHeight,
+        alt: showcase.banner,
+        type: '',
+      };
+  const shareImageType = shareImage.type
+    ? `\n  <meta property="og:image:type" content="${escapeHtml(shareImage.type)}">`
+    : '';
   const isArticle = page.type === 'post';
   const isWorld = page.type === 'worldHub' || page.type === 'worldCountry';
   const ogType = isArticle ? 'article' : 'website';
@@ -339,16 +358,16 @@ ${alternates}${xDefault}
   <meta property="og:title" content="${escapeHtml(page.title)}">
   <meta property="og:description" content="${escapeHtml(page.description)}">
   <meta property="og:url" content="${escapeHtml(page.canonical)}">
-  <meta property="og:image" content="${SITE.ogImage}">
-  <meta property="og:image:width" content="${SITE.ogImageWidth}">
-  <meta property="og:image:height" content="${SITE.ogImageHeight}">
-  <meta property="og:image:alt" content="${escapeHtml(showcase.banner)}">
+  <meta property="og:image" content="${escapeHtml(shareImage.url)}">${shareImageType}
+  <meta property="og:image:width" content="${shareImage.width}">
+  <meta property="og:image:height" content="${shareImage.height}">
+  <meta property="og:image:alt" content="${escapeHtml(shareImage.alt)}">
   <meta property="og:locale" content="${escapeHtml(lang.storeLocale.replace('-', '_'))}">${articleMeta}
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${escapeHtml(page.title)}">
   <meta name="twitter:description" content="${escapeHtml(page.description)}">
-  <meta name="twitter:image" content="${SITE.ogImage}">
-  <meta name="twitter:image:alt" content="${escapeHtml(showcase.banner)}">
+  <meta name="twitter:image" content="${escapeHtml(shareImage.url)}">
+  <meta name="twitter:image:alt" content="${escapeHtml(shareImage.alt)}">
 ${page.type === 'home' ? '  <link rel="preload" as="image" href="/assets/phone-discover-400.webp" imagesrcset="/assets/phone-discover-300.webp 300w, /assets/phone-discover-400.webp 400w, /assets/phone-discover-640.webp 640w, /assets/phone-discover.webp 716w" imagesizes="(max-width: 780px) 210px, (max-width: 1020px) 240px, 300px" fetchpriority="high">\n' : ''}  <style>${INLINE_HEAD_CSS}</style>
   <script type="application/ld+json">${jsonLdText}</script>
   <script src="/seo.js?v=${ASSET_VERSION}" defer></script>${isWorld ? `\n  <script src="/world-clock.js?v=${ASSET_VERSION}" defer></script>` : ''}
@@ -1262,10 +1281,21 @@ function geoNoticeBlock(lang) {
   return `<div class="notice geo-notice"><p><strong>${escapeHtml(notice.title)}</strong></p><p>${escapeHtml(notice.body)}</p><p class="cluster-links">${links}</p></div>`;
 }
 
+function countryFigure(image) {
+  const srcset = image.srcset.map((item) => `${item.src} ${item.width}w`).join(', ');
+  return `<figure class="country-figure">
+          <img src="${image.src}" srcset="${srcset}" sizes="${escapeHtml(image.sizes)}" alt="${escapeHtml(image.alt)}" title="${escapeHtml(image.title)}" width="${image.width}" height="${image.height}" loading="lazy" decoding="async">
+          <figcaption>${escapeHtml(image.caption)}</figcaption>
+        </figure>
+        `;
+}
+
 function renderCountry(page) {
   const lang = page.lang;
   const labels = lang.labels;
   const country = page.data;
+  const regionalImage = countryPageImage(country);
+  const figure = regionalImage ? countryFigure(regionalImage) : '';
   const sections = country.sections
     .map((section) => `<article class="prose-block"><h2>${escapeHtml(section.h)}</h2><p>${escapeHtml(section.p)}</p></article>`)
     .join('');
@@ -1310,7 +1340,7 @@ function renderCountry(page) {
       </div>
     </section>
     <section class="section">
-      <div class="wrap prose">${sections}</div>
+      <div class="wrap prose">${figure}${sections}</div>
     </section>
     ${faqBlock(lang, country.faqs, lang.faqPage.h1)}
     ${
@@ -2429,6 +2459,19 @@ function buildJsonLd(page) {
   const orgId = `${SITE.origin}/#organization`;
   const websiteId = `${SITE.origin}/#website`;
   const webPageId = `${page.canonical}#webpage`;
+  const regionalImage = page.type === 'country' ? countryPageImage(page.data) : null;
+  const primaryImage = regionalImage
+    ? {
+        '@type': 'ImageObject',
+        url: absolute(regionalImage.src),
+        width: regionalImage.width,
+        height: regionalImage.height,
+        name: regionalImage.title,
+        caption: regionalImage.caption,
+        description: regionalImage.alt,
+        encodingFormat: 'image/webp',
+      }
+    : buildImageObject(APP_IMAGES[0]);
   const graph = [
     {
       '@type': 'Organization',
@@ -2478,7 +2521,7 @@ function buildJsonLd(page) {
       description: page.description,
       isPartOf: { '@id': websiteId },
       inLanguage: page.hreflang || lang.hreflang,
-      primaryImageOfPage: buildImageObject(APP_IMAGES[0]),
+      primaryImageOfPage: primaryImage,
       image: imageUrlsForPage().map((image) => image.url),
       dateModified: `${page.lastmod}T00:00:00Z`,
       publisher: { '@id': orgId },

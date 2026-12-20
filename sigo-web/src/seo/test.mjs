@@ -1,7 +1,7 @@
 // Static SEO verification suite. Run with: node src/seo/test.mjs
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { APP_IMAGES, SHOWCASE_IMAGES } from './media.mjs';
+import { APP_IMAGES, SHOWCASE_IMAGES, TURKIYE_PAGE_IMAGE } from './media.mjs';
 import { LANGUAGES, getLanguage } from './languages/index.mjs';
 import { LANDINGS, LANDING_TOPICS } from './landings.mjs';
 import { LANGUAGE_PRACTICE_TOPICS } from './landings-language-practice.mjs';
@@ -522,7 +522,7 @@ function linkIsValid(href) {
 // Only a handful of pages are inspected again after the render pass; keeping
 // every rendered HTML string in memory would exhaust the heap at ~25k pages.
 const KEEP_HTML_TYPES = new Set(['home', 'landing', 'policy']);
-const KEEP_HTML_PATHS = new Set(['/en/world-clock/', '/tr/turkiye/istanbul/', '/en/gay-chat/', '/tr/lezbiyen-sohbet/', '/es/chat-gay/', '/es/chat-gay/espana/', '/es/chat-lesbico/mexico/', '/es/chat-gay-lesbico-argentina/', '/fr/rencontres-gay-lesbiennes-belgique/', '/de/gay-lesben-chat-schweiz/', '/en/gay-lesbian-chat-netherlands/', '/en/gay-friends-worldwide-chat/']);
+const KEEP_HTML_PATHS = new Set(['/tr/turkiye/', '/en/world-clock/', '/tr/turkiye/istanbul/', '/en/gay-chat/', '/tr/lezbiyen-sohbet/', '/es/chat-gay/', '/es/chat-gay/espana/', '/es/chat-lesbico/mexico/', '/es/chat-gay-lesbico-argentina/', '/fr/rencontres-gay-lesbiennes-belgique/', '/de/gay-lesben-chat-schweiz/', '/en/gay-lesbian-chat-netherlands/', '/en/gay-friends-worldwide-chat/']);
 const rendered = new Map();
 for (const page of pages) {
   const { html, jsonLd } = renderPage(page);
@@ -783,7 +783,9 @@ for (const file of SITEMAP_FILES) {
   for (const loc of locs) ok(loc.startsWith('https://sigochat.com/'), `sitemap origin: ${loc}`);
   const imageLocs = [...xml.matchAll(/<image:loc>([^<]+)<\/image:loc>/g)].map((match) => match[1]);
   ok(imageLocs.length <= locs.length * SHOWCASE_IMAGES.length, `image entries capped: ${file.name}`);
-  if (file.name === 'countries.xml' || file.name === 'cities.xml' || file.name === 'country-topics.xml' || file.name === 'identities.xml') {
+  if (file.name === 'countries.xml') {
+    eq(imageLocs.length, 1, 'countries sitemap carries only the dedicated Türkiye image');
+  } else if (file.name === 'cities.xml' || file.name === 'country-topics.xml' || file.name === 'identities.xml') {
     eq(imageLocs.length, 0, `no repeated images: ${file.name}`);
   } else {
     ok(imageLocs.length > 0, `has key images: ${file.name}`);
@@ -793,6 +795,92 @@ for (const file of SITEMAP_FILES) {
 }
 for (const image of SHOWCASE_IMAGES) {
   ok(existsSync(new URL(`../../public${image.src}`, import.meta.url)), `showcase asset exists: ${image.src}`);
+}
+
+// Dedicated Türkiye visual: only the /tr/turkiye/ country page references it,
+// its WebP variants exist, and countries.xml maps the image to that URL.
+{
+  for (const variant of [{ src: TURKIYE_PAGE_IMAGE.src }, ...TURKIYE_PAGE_IMAGE.srcset]) {
+    ok(existsSync(new URL(`../../public${variant.src}`, import.meta.url)), `Türkiye image asset exists: ${variant.src}`);
+  }
+  const countriesXmlSitemap = sitemapXml('countries.xml');
+  const turkeyUrlBlock = countriesXmlSitemap.match(/<url>\s*<loc>https:\/\/sigochat\.com\/tr\/turkiye\/<\/loc>[\s\S]*?<\/url>/)?.[0] || '';
+  ok(
+    turkeyUrlBlock.includes(`<image:loc>https://sigochat.com${TURKIYE_PAGE_IMAGE.src}</image:loc>`),
+    'countries sitemap: Türkiye image loc',
+  );
+  ok(turkeyUrlBlock.includes('<image:title>Türkiye Görüntülü Sohbet – SigoChat</image:title>'), 'countries sitemap: Türkiye image title');
+  ok(
+    turkeyUrlBlock.includes('<image:caption>Türkiye&apos;nin dört bir yanından insanlarla SigoChat üzerinden görüntülü sohbet edin.'),
+    'countries sitemap: Türkiye image caption',
+  );
+  ok(
+    !countriesXmlSitemap.replace(turkeyUrlBlock, '').includes('turkiye-goruntulu-sohbet-sigochat.webp'),
+    'countries sitemap: Türkiye image not repeated on other country URLs',
+  );
+}
+
+// The Türkiye country page embeds the regional visual responsively with
+// Turkish SEO copy under the image, and overrides Open Graph, Twitter and
+// structured-data image metadata only for this page.
+{
+  const trTurkey = rendered.get('/tr/turkiye/');
+  ok(trTurkey, 'Türkiye country page rendered');
+  ok(trTurkey.includes('<figure class="country-figure">'), 'Türkiye page shows regional figure');
+  ok(trTurkey.includes('src="/assets/turkiye-goruntulu-sohbet-sigochat.webp"'), 'Türkiye figure uses main WebP');
+  ok(
+    trTurkey.includes(
+      'srcset="/assets/turkiye-goruntulu-sohbet-sigochat-480.webp 480w, /assets/turkiye-goruntulu-sohbet-sigochat-800.webp 800w, /assets/turkiye-goruntulu-sohbet-sigochat.webp 1254w"',
+    ),
+    'Türkiye figure responsive srcset',
+  );
+  ok(trTurkey.includes('sizes="(max-width: 848px) calc(100vw - 48px), 800px"'), 'Türkiye figure sizes');
+  ok(trTurkey.includes('alt="Türkiye’den insanlarla SigoChat üzerinden görüntülü sohbet."'), 'Türkiye figure alt text');
+  ok(trTurkey.includes('title="Türkiye Görüntülü Sohbet – SigoChat"'), 'Türkiye figure title');
+  ok(trTurkey.includes('width="1254" height="706" loading="lazy" decoding="async"'), 'Türkiye figure dimensions and lazy loading');
+  const turkeyFigureIndex = trTurkey.indexOf('<figure class="country-figure">');
+  const turkeyCaptionIndex = trTurkey.indexOf('<figcaption>', turkeyFigureIndex);
+  ok(turkeyFigureIndex > 0 && turkeyCaptionIndex > turkeyFigureIndex, 'Türkiye caption follows the image');
+  ok(
+    trTurkey.includes('<figcaption>Türkiye&#39;nin dört bir yanından insanlarla SigoChat üzerinden görüntülü sohbet edin.'),
+    'Türkiye figure has natural Turkish SEO caption',
+  );
+  ok(
+    trTurkey.includes('<meta property="og:image" content="https://sigochat.com/assets/turkiye-goruntulu-sohbet-sigochat.webp">'),
+    'Türkiye og:image',
+  );
+  ok(trTurkey.includes('<meta property="og:image:type" content="image/webp">'), 'Türkiye og:image:type');
+  ok(trTurkey.includes('<meta property="og:image:width" content="1254">'), 'Türkiye og:image:width');
+  ok(trTurkey.includes('<meta property="og:image:height" content="706">'), 'Türkiye og:image:height');
+  ok(
+    trTurkey.includes('<meta property="og:image:alt" content="Türkiye’den insanlarla SigoChat üzerinden görüntülü sohbet.">'),
+    'Türkiye og:image:alt',
+  );
+  ok(
+    trTurkey.includes('<meta name="twitter:image" content="https://sigochat.com/assets/turkiye-goruntulu-sohbet-sigochat.webp">'),
+    'Türkiye twitter:image',
+  );
+  ok(
+    trTurkey.includes('<meta name="twitter:image:alt" content="Türkiye’den insanlarla SigoChat üzerinden görüntülü sohbet.">'),
+    'Türkiye twitter:image:alt',
+  );
+  const trSchema = JSON.parse(trTurkey.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  const trWebPage = trSchema['@graph'].find((node) => node['@type'] === 'WebPage');
+  eq(trWebPage.primaryImageOfPage.url, `https://sigochat.com${TURKIYE_PAGE_IMAGE.src}`, 'Türkiye primaryImageOfPage');
+  eq(trWebPage.primaryImageOfPage.caption, TURKIYE_PAGE_IMAGE.caption, 'Türkiye primaryImageOfPage caption');
+  ok(trWebPage.dateModified.startsWith('2026-12-20'), 'Türkiye page dateModified');
+  ok(trTurkey.includes('<link rel="canonical" href="https://sigochat.com/tr/turkiye/">'), 'Türkiye canonical unchanged');
+
+  const otherCountry = renderPage(resolvePath('/es/espana/')).html;
+  ok(!otherCountry.includes('<figure class="country-figure">'), 'other country pages have no regional figure');
+  ok(
+    otherCountry.includes('<meta property="og:image" content="https://sigochat.com/assets/og-sigo.jpg">'),
+    'other country pages keep the default og:image',
+  );
+  ok(!otherCountry.includes('turkiye-goruntulu-sohbet-sigochat'), 'other country pages do not reference the Türkiye image');
+  const otherSchema = JSON.parse(otherCountry.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  const otherWebPage = otherSchema['@graph'].find((node) => node['@type'] === 'WebPage');
+  eq(otherWebPage.primaryImageOfPage.url, `https://sigochat.com${APP_IMAGES[0].src}`, 'other country pages keep default primaryImageOfPage');
 }
 ok(existsSync(new URL('../../public/llms.txt', import.meta.url)), 'llms.txt exists');
 ok(existsSync(new URL('../../public/site.webmanifest', import.meta.url)), 'site.webmanifest exists');

@@ -1033,6 +1033,37 @@ html[dir="rtl"] .phone-shot--back {
   line-height: 1.55;
 }
 
+/* Regional figure on country pages (Türkiye) */
+.country-figure {
+  margin: 0 0 30px;
+}
+
+.country-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.country-figure figcaption {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+
+@media (max-width: 560px) {
+  .country-figure img {
+    border-radius: 14px;
+  }
+
+  .country-figure figcaption {
+    font-size: 14px;
+  }
+}
+
 .cluster-link-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
 .cluster-link-list a { display: inline-block; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; font-size: 14px; text-decoration: none; background: rgba(255, 255, 255, 0.03); }
 .cluster-link-list a:hover { border-color: var(--accent, #ff4fd8); }

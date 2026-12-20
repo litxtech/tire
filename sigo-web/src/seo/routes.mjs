@@ -183,7 +183,7 @@ export function countryPages() {
       data: country,
       alternates: alternatesFor('country', cluster),
       xDefault: cluster.length > 1 ? en?.path || null : null,
-      lastmod: SITE.lastmod,
+      lastmod: country.updated || SITE.lastmod,
       priority: '0.7',
       changefreq: 'monthly',
       region: country.hreflang,

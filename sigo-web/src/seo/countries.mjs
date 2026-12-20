@@ -13,6 +13,7 @@ export const COUNTRIES = [
     slug: 'turkiye',
     hreflang: 'tr-TR',
     name: 'Türkiye',
+    updated: '2026-12-20',
     meta: {
       title: "Sigo Türkiye — Canlı Sohbet ve Yakınındaki İnsanlarla Tanış",
       description:

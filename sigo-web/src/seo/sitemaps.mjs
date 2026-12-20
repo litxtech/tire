@@ -1,5 +1,5 @@
 import { SITE, escapeXml, absolute } from './config.mjs';
-import { imageUrlsForPage } from './media.mjs';
+import { imageUrlsForPage, countryPageImage } from './media.mjs';
 import {
   homePages,
   featuresPages,
@@ -44,6 +44,10 @@ function sitemapImagesForPage(page) {
   if (ALL_IMAGES_PAGE_TYPES.has(page.type)) return images;
   if (TWO_IMAGES_PAGE_TYPES.has(page.type)) return images.filter((image) => image.key === 'banner' || image.key === 'discover');
   if (ONE_IMAGE_PAGE_TYPES.has(page.type)) return images.filter((image) => image.key === 'banner');
+  if (page.type === 'country') {
+    const regionalImage = countryPageImage(page.data);
+    return regionalImage ? [{ ...regionalImage, url: absolute(regionalImage.src) }] : [];
+  }
   return [];
 }
 
@@ -56,7 +60,7 @@ function imageEntries(page) {
         `    <image:image>
       <image:loc>${escapeXml(image.url)}</image:loc>
       <image:title>${escapeXml(image.title)}</image:title>
-      <image:caption>${escapeXml(image.title)}</image:caption>
+      <image:caption>${escapeXml(image.caption || image.title)}</image:caption>
     </image:image>`,
     )
     .join('\n');
