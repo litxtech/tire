@@ -34,15 +34,202 @@ const PROGRAM_SLUGS = {
   creator: 'creator',
 };
 
+const APPLY_UPDATED = '2026-12-20';
+
+// Rich SEO content for the main Agency Program application page (the page the
+// header "Agency Application" link opens). Turkish, English and Spanish are
+// localized; other languages fall back to English like the rest of the page.
+const AGENCY_COPY = {
+  en: {
+    title: 'Sigo Agency Application — Join the Agency Program',
+    h1: 'Sigo Agency Application',
+    intro:
+      'Apply to the Sigo Agency Program. Fill in the form below and our team will review your application and share the verification steps, agency model and commission plan with you.',
+    meta: 'Sigo agency application: apply as a user acquisition or creator management agency. Approved referral codes, server-calculated commission and verified payouts.',
+    quickFacts: ['Free to apply', '18+ platform', 'Server-calculated commission', 'Verified payouts'],
+    stepsTitle: 'How to apply to the Sigo Agency Program',
+    steps: [
+      { h: 'Fill in the form', p: 'Enter your contact details, country and city, agency model and a short motivation.' },
+      { h: 'Submit your application', p: 'Send the form; you will receive an application reference and our team starts the review.' },
+      { h: 'Complete verification', p: 'We check business details and at least one verified owner before an agency can earn or withdraw.' },
+      { h: 'Get set up', p: 'Approved agencies receive referral-code or creator-management setup, written terms and a payout-process walkthrough.' },
+    ],
+    sections: [
+      {
+        h: 'What is the Sigo Agency Program?',
+        p: 'The Sigo Agency Program is designed for businesses and individuals who grow Sigo, an 18+ private chat and optional video-call app, through approved channels. There are two agency models: user acquisition agencies promote Sigo with approved referral codes and campaigns, while creator management agencies represent adult creators and manage them under a written plan. Both models use the same verification, commission and payout system.',
+      },
+      {
+        h: 'Who can apply?',
+        p: 'Businesses or individuals who can legally operate in their country can apply. The form asks for contact details, country and city, your agency model and optional company details. During review we verify the business and at least one verified owner. Approval is discretionary and agencies must follow advertising, consumer-protection, sanctions and anti-fraud laws.',
+      },
+      {
+        h: 'How commission and payouts work',
+        p: 'Commission is calculated on the server from recorded eligible transactions under an approved plan. Rates can vary by country, campaign, agency model and revenue type; changes never apply retroactively, and screenshots or verbal promises do not change the plan. The ledger is append-only: refunds, chargebacks and corrections appear as new entries instead of rewriting history. Verified agencies request payouts to a verified destination; the amount is reserved, reviewed by finance and marked paid only when the payment is actually sent. Methods, minimums and currencies vary by country.',
+      },
+      {
+        h: 'Rules and safe growth',
+        p: 'Fake accounts, bots, self-referral, spam, undisclosed paid sign-ups and targeting minors are prohibited, and serious violations can end participation. Sigo is strictly for adults aged 18 and over. Sigo does not guarantee fixed income; earnings depend on eligibility, verified conversions, your approved plan and payout review.',
+      },
+    ],
+    faqTitle: 'Sigo Agency Application FAQ',
+    faqs: [
+      {
+        q: 'How do I apply to the Sigo Agency Program?',
+        a: 'Complete the agency application form on this page. Share your contact details, country and city, agency model and a short motivation; our team reviews it and emails you the verification steps.',
+      },
+      {
+        q: 'Who can apply for the Sigo Agency Program?',
+        a: 'Businesses or individuals that can legally operate in their country. Verification requires business details and at least one verified owner, and approval is discretionary.',
+      },
+      {
+        q: 'Is there a fee to apply?',
+        a: 'No. The Sigo agency application is free. We never ask for a payment to apply or to be reviewed; ignore any unofficial payment requests.',
+      },
+      {
+        q: 'How long does the review take?',
+        a: 'Applications are usually reviewed within a few business days. If something is missing, our team contacts you by email with the details needed to continue.',
+      },
+      {
+        q: 'How is agency commission calculated?',
+        a: 'Commission is calculated on the server from recorded eligible transactions using the method and rate in your approved agency plan. Changes are not retroactive.',
+      },
+      {
+        q: 'How do agency payouts work?',
+        a: 'Verified agencies request a payout to a verified destination. The amount is reserved, reviewed by finance and marked paid once the payment is sent; supported methods, minimums and currencies vary by country.',
+      },
+    ],
+  },
+  tr: {
+    title: 'Sigo Ajans Başvuru — Ajans Programına Katıl',
+    h1: 'Sigo Ajans Başvurusu',
+    intro:
+      'Sigo Ajans Programı’na katılmak için başvuru formunu doldur. Başvurun incelendikten sonra doğrulama adımları, ajans modelin ve komisyon planı seninle paylaşılır.',
+    meta: 'Sigo Ajans Başvuru formunu doldur: kullanıcı kazanımı veya içerik üretici yönetimi ajansı olarak başvur; onaylı kod, sunucu hesaplı komisyon ve doğrulanmış ödeme.',
+    quickFacts: ['Ücretsiz başvuru', '18+ yetişkin platformu', 'Sunucu hesaplı komisyon', 'Doğrulanmış ödeme'],
+    stepsTitle: 'Ajans başvurusu nasıl yapılır?',
+    steps: [
+      { h: 'Formu doldur', p: 'Ad, iletişim, ülke ve şehir bilgilerini; ajans modelini ve kısa motivasyonunu eksiksiz gir.' },
+      { h: 'Başvurunu gönder', p: 'Formu gönderdiğinde başvuru referansın oluşur ve ekibimiz inceleme sürecini başlatır.' },
+      { h: 'Doğrulamayı tamamla', p: 'İşletme bilgileri ve en az bir doğrulanmış sahip kontrol edilir; ajans ancak doğrulamadan sonra kazanabilir veya ödeme talep edebilir.' },
+      { h: 'Kurulum ve oryantasyon', p: 'Onaylanan ajanslar için referans kodu veya üretici yönetimi kurulumu, yazılı şartlar ve ödeme süreci anlatımı yapılır.' },
+    ],
+    sections: [
+      {
+        h: 'Sigo Ajans Programı nedir?',
+        p: 'Sigo Ajans Programı; 18 yaş ve üzeri yetişkinlere yönelik özel sohbet ve isteğe bağlı görüntülü arama uygulaması Sigo’yu onaylı yöntemlerle büyüten işletmeler ve kişiler için tasarlanmıştır. İki ajans modeli vardır: kullanıcı kazanım ajansları onaylı referans kodları ve kampanyalarla Sigo’yu tanıtır; içerik üretici yönetimi ajansları yetişkin içerik üreticilerini temsil eder ve yazılı plan kapsamında yönetir. İki model de aynı doğrulama, komisyon ve ödeme altyapısını kullanır.',
+      },
+      {
+        h: 'Ajans başvurusuna kimler katılabilir?',
+        p: 'Ülkesinde yasal olarak faaliyet gösterebilen işletmeler veya kişiler başvurabilir. Formda iletişim bilgileri, ülke ve şehir, ajans modeli ve varsa şirket bilgileri istenir. İnceleme sırasında işletme bilgileri ve en az bir doğrulanmış sahip kontrol edilir; onay takdire bağlıdır ve ajanslar reklam, tüketici koruma, yaptırım ve dolandırıcılıkla mücadele yasalarına uymalıdır.',
+      },
+      {
+        h: 'Komisyon ve ödemeler nasıl işler?',
+        p: 'Komisyon, onaylı bir plan kapsamında kayıtlı uygun işlemlerden sunucuda hesaplanır. Oranlar ülkeye, kampanyaya, ajans modeline ve gelir türüne göre değişebilir; değişiklikler geriye dönük uygulanmaz, ekran görüntüsü veya sözlü vaat planı değiştirmez. Defter yalnızca ekleme yapılarak tutulur: iadeler, ters ibrazlar ve düzeltmeler geçmişi yeniden yazmak yerine yeni kayıt olarak görünür. Doğrulanmış ajanslar doğrulanmış bir hedefe ödeme talebi oluşturur; tutar rezerve edilir, finans ekibi inceler ve ödeme ancak gerçekten gönderildiğinde ödendi olarak işaretlenir. Yöntem, alt limit ve para birimi ülkeye göre değişir.',
+      },
+      {
+        h: 'Kurallar ve güvenli büyüme',
+        p: 'Sahte hesap, bot, kendi kendine davet, spam, açıklanmayan ücretli kayıtlar ve reşit olmayanları hedeflemek yasaktır; ciddi ihlaller katılımı sona erdirebilir. Sigo yalnızca 18 yaş ve üzeri yetişkinlere özeldir. Sigo sabit gelir vaat etmez; kazanç; uygunluk, doğrulanmış dönüşüm, onaylı plan ve ödeme incelemesine bağlıdır.',
+      },
+    ],
+    faqTitle: 'Sigo Ajans Başvuru Hakkında Sık Sorulan Sorular',
+    faqs: [
+      {
+        q: 'Sigo ajans başvurusu nasıl yapılır?',
+        a: 'Bu sayfadaki ajans başvuru formunu doldurman yeterli. İletişim bilgilerini, ülke ve şehrini, ajans modelini ve kısa motivasyonunu paylaş; ekibimiz başvurunu inceleyip doğrulama adımlarını e-posta ile iletir.',
+      },
+      {
+        q: 'Sigo Ajans Programı’na kimler başvurabilir?',
+        a: 'Ülkesinde yasal olarak faaliyet gösterebilen işletmeler veya kişiler. Doğrulama için işletme bilgileri ve en az bir doğrulanmış sahip gerekir; onay takdire bağlıdır.',
+      },
+      {
+        q: 'Ajans başvurusu ücretli mi?',
+        a: 'Hayır, Sigo Ajans Başvuru formu ücretsizdir. Başvuru veya inceleme için ödeme istenmez; resmi olmayan ödeme taleplerini dikkate alma.',
+      },
+      {
+        q: 'Başvurum ne kadar sürede yanıtlanır?',
+        a: 'Başvurular genellikle birkaç iş günü içinde incelenir. Eksik bilgi varsa ekibimiz e-posta üzerinden tamamlaman gerekenleri bildirir.',
+      },
+      {
+        q: 'Ajans komisyonu nasıl hesaplanır?',
+        a: 'Komisyon, onaylı ajans planındaki yöntem ve orana göre kayıtlı uygun işlemlerden sunucuda hesaplanır. Değişiklikler geriye dönük uygulanmaz; ekran görüntüsü veya sözlü vaat planı değiştirmez.',
+      },
+      {
+        q: 'Ajans ödemeleri nasıl yapılır?',
+        a: 'Doğrulanmış ajanslar doğrulanmış bir hedefe ödeme talebi oluşturur. Tutar rezerve edilir, finans ekibi inceler ve ödeme gönderildiğinde ödendi olarak işaretlenir; yöntem, alt limit ve para birimi ülkeye göre değişir.',
+      },
+    ],
+  },
+  es: {
+    title: 'Solicitud de Agencia Sigo — Únete al Programa de Agencias',
+    h1: 'Solicitud de agencia Sigo',
+    intro:
+      'Solicita el Programa de Agencias de Sigo. Completa el formulario y nuestro equipo revisará tu solicitud y te compartirá los pasos de verificación, el modelo de agencia y el plan de comisiones.',
+    meta: 'Solicitud de agencia Sigo: solicita como agencia de adquisición de usuarios o de gestión de creadores. Códigos aprobados, comisiones del servidor y pagos verificados.',
+    quickFacts: ['Solicitud gratuita', 'Plataforma 18+', 'Comisión calculada en el servidor', 'Pagos verificados'],
+    stepsTitle: 'Cómo solicitar el Programa de Agencias de Sigo',
+    steps: [
+      { h: 'Completa el formulario', p: 'Indica tus datos de contacto, país y ciudad, modelo de agencia y una breve motivación.' },
+      { h: 'Envía tu solicitud', p: 'Al enviar el formulario recibirás una referencia y nuestro equipo iniciará la revisión.' },
+      { h: 'Completa la verificación', p: 'Revisamos los datos de la empresa y al menos un propietario verificado antes de que la agencia pueda ganar o retirar.' },
+      { h: 'Configuración y orientación', p: 'Las agencias aprobadas reciben configuración de código o gestión de creadores, condiciones por escrito y una guía del proceso de pago.' },
+    ],
+    sections: [
+      {
+        h: '¿Qué es el Programa de Agencias de Sigo?',
+        p: 'El Programa de Agencias de Sigo está diseñado para empresas y personas que hacen crecer Sigo, una app 18+ de chat privado y videollamadas opcionales, por canales aprobados. Hay dos modelos: las agencias de adquisición de usuarios promocionan Sigo con códigos y campañas aprobados, y las agencias de gestión de creadores representan a creadores adultos bajo un plan escrito. Ambos usan el mismo sistema de verificación, comisiones y pagos.',
+      },
+      {
+        h: '¿Quién puede solicitar?',
+        p: 'Empresas o personas que puedan operar legalmente en su país. El formulario pide datos de contacto, país y ciudad, modelo de agencia y datos opcionales de la empresa. En la revisión verificamos la empresa y al menos un propietario verificado; la aprobación es discrecional y las agencias deben cumplir las leyes de publicidad, protección al consumidor, sanciones y antifraude.',
+      },
+      {
+        h: 'Cómo funcionan las comisiones y los pagos',
+        p: 'La comisión se calcula en el servidor a partir de transacciones elegibles registradas según un plan aprobado. Las tasas varían por país, campaña, modelo y tipo de ingreso; los cambios no se aplican retroactivamente y las capturas o promesas verbales no modifican el plan. El libro es de solo adición: reembolsos, contracargos y correcciones aparecen como nuevos asientos. Las agencias verificadas solicitan pagos a un destino verificado; el importe se reserva, finanzas lo revisa y solo se marca pagado cuando el pago se envía. Métodos, mínimos y monedas varían por país.',
+      },
+      {
+        h: 'Reglas y crecimiento seguro',
+        p: 'Se prohíben cuentas falsas, bots, auto-referidos, spam, registros pagados no declarados y dirigirse a menores; las infracciones graves pueden finalizar la participación. Sigo es solo para adultos de 18 años o más y no garantiza ingresos fijos; las ganancias dependen de la elegibilidad, conversiones verificadas, tu plan aprobado y la revisión de pagos.',
+      },
+    ],
+    faqTitle: 'Preguntas frecuentes sobre la solicitud de agencia Sigo',
+    faqs: [
+      {
+        q: '¿Cómo solicito el Programa de Agencias de Sigo?',
+        a: 'Completa el formulario de agencia de esta página con tus datos de contacto, país y ciudad, modelo de agencia y una breve motivación; nuestro equipo lo revisa y te envía por correo los pasos de verificación.',
+      },
+      {
+        q: '¿Quién puede solicitar el Programa de Agencias de Sigo?',
+        a: 'Empresas o personas que puedan operar legalmente en su país. La verificación exige datos de la empresa y al menos un propietario verificado; la aprobación es discrecional.',
+      },
+      {
+        q: '¿Solicitar tiene algún coste?',
+        a: 'No. La solicitud de agencia de Sigo es gratuita. Nunca pedimos un pago para solicitar o ser revisado; ignora cualquier petición de pago no oficial.',
+      },
+      {
+        q: '¿Cuánto tarda la revisión?',
+        a: 'Las solicitudes suelen revisarse en pocos días hábiles. Si falta algo, nuestro equipo te contacta por correo con los detalles necesarios.',
+      },
+      {
+        q: '¿Cómo se calcula la comisión de agencia?',
+        a: 'Se calcula en el servidor a partir de transacciones elegibles registradas con el método y la tasa de tu plan de agencia aprobado. Los cambios no son retroactivos.',
+      },
+      {
+        q: '¿Cómo funcionan los pagos de agencia?',
+        a: 'Las agencias verificadas solicitan un pago a un destino verificado. El importe se reserva, finanzas lo revisa y se marca pagado cuando se envía; los métodos, mínimos y monedas varían por país.',
+      },
+    ],
+  },
+};
+
 // Localized page content per program
 function getProgramContent(lang, program) {
+  if (program === 'agency') {
+    const copy = AGENCY_COPY[lang] || AGENCY_COPY.en;
+    return { ...copy, updated: APPLY_UPDATED };
+  }
+
   const labels = {
-    agency: {
-      en: { title: 'Sigo Agency Program — Apply Now', h1: 'Grow with Sigo Agency Program', intro: 'Build a business helping adults discover Sigo. Earn server-calculated commissions on creator revenue and user acquisition.', meta: 'Join the Sigo Agency Program: referral codes, creator management, verified payouts, and clear terms.' },
-      tr: { title: 'Sigo Ajans Programı — Başvur', h1: 'Sigo Ajans Programı ile Büyü', intro: 'Yetişkinlere Sigo\'yu tanıtarak iş kur. Sunucu tarafından hesaplanan komisyonlarla kazan.', meta: 'Sigo Ajans Programı\'na katıl: referans kodları, yaratıcı yönetimi, doğrulanmış ödemeler.' },
-      es: { title: 'Programa de Agencias Sigo — Solicita', h1: 'Crece con el Programa de Agencias Sigo', intro: 'Construye un negocio ayudando a adultos a descubrir Sigo. Gana comisiones calculadas por el servidor.', meta: 'Únete al Programa de Agencias Sigo: códigos de referido, gestión de creadores, pagos verificados.' },
-      // ... other languages would follow same pattern
-    },
     acquisition_agency: {
       en: { title: 'Sigo User Acquisition Agency — Apply', h1: 'Earn from User Acquisition', intro: 'Promote Sigo with approved campaigns and earn commissions on verified conversions.', meta: 'Join as a User Acquisition Agency: approved codes, server-calculated commissions, verified payouts.' },
       tr: { title: 'Sigo Kullanıcı Kazanım Ajansı — Başvur', h1: 'Kullanıcı Kazanımdan Kazan', intro: 'Sigo\'yu onaylı kampanyalarla tanıt, doğrulanmış dönüşümlerden komisyon kazan.', meta: 'Kullanıcı Kazanım Ajansı olarak katıl: onaylı kodlar, sunucu hesaplı komisyonlar.' },
@@ -58,23 +245,23 @@ function getProgramContent(lang, program) {
   };
 
   const langLabels = labels[program]?.[lang] || labels[program]?.en || { title: 'Sigo Application', h1: 'Apply', intro: 'Apply now.', meta: 'Apply to Sigo.' };
-  return langLabels;
+  return { ...langLabels, quickFacts: [], steps: [], sections: [], faqs: [] };
 }
 
 export function applyPages() {
   const pages = [];
-  
+
   for (const langCode of Object.keys(APPLY_SLUGS)) {
     const lang = getLanguage(langCode);
     if (!lang) continue;
-    
+
     const applySlug = APPLY_SLUGS[langCode];
-    
+
     for (const program of PROGRAMS) {
       const programSlug = PROGRAM_SLUGS[program];
       const path = `/${langCode}/${applySlug}/${programSlug}/`;
       const content = getProgramContent(langCode, program);
-      
+
       // Build hreflang cluster for this program across all languages
       const alternates = [];
       for (const otherLangCode of Object.keys(APPLY_SLUGS)) {
@@ -87,9 +274,9 @@ export function applyPages() {
           language: otherLangCode,
         });
       }
-      
+
       const enAlternate = alternates.find(a => a.language === 'en');
-      
+
       pages.push({
         lang,
         htmlLang: lang.htmlLang,
@@ -102,16 +289,24 @@ export function applyPages() {
         description: content.meta,
         h1: content.h1,
         intro: content.intro,
-        data: { program, content },
+        data: {
+          program,
+          content,
+          quickFacts: content.quickFacts || [],
+          sections: content.sections || [],
+          steps: content.steps || [],
+          stepsTitle: content.stepsTitle || '',
+          faqs: content.faqs || [],
+        },
         alternates,
         xDefault: enAlternate?.path || null,
-        lastmod: '2026-12-17',
+        lastmod: content.updated || '2026-12-17',
         priority: '0.8',
         changefreq: 'monthly',
       });
     }
   }
-  
+
   return pages;
 }
 

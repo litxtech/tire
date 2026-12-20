@@ -86,6 +86,7 @@
   // Apply form submission
   const applyForm = document.getElementById('apply-form');
   if (applyForm) {
+    const formMsg = (key, fallback) => applyForm.dataset[key] || fallback;
     applyForm.addEventListener('submit', async (event) => {
       event.preventDefault();
       const statusEl = document.getElementById('form-status');
@@ -105,13 +106,13 @@
       
       if (!valid) {
         statusEl.hidden = false;
-        statusEl.textContent = 'Please fill in all required fields.';
+        statusEl.textContent = formMsg('msgRequired', 'Please fill in all required fields.');
         statusEl.style.color = '#e53e3e';
         return;
       }
       
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Submitting…';
+      submitBtn.textContent = formMsg('msgSubmitting', 'Submitting…');
       
       const formData = new FormData(applyForm);
       const payload = {
@@ -146,7 +147,10 @@
         
         if (res.ok && result.reference) {
           statusEl.hidden = false;
-          statusEl.textContent = `Application submitted! Your reference: ${result.reference}. We will contact you within 2-3 business days.`;
+          statusEl.textContent = formMsg(
+            'msgSuccess',
+            'Application submitted! Your reference: {ref}. We will contact you within 2-3 business days.',
+          ).replace('{ref}', result.reference);
           statusEl.style.color = '#38a169';
           applyForm.reset();
         } else {
@@ -154,11 +158,14 @@
         }
       } catch (err) {
         statusEl.hidden = false;
-        statusEl.textContent = `Error: ${err.message}. Please try again or contact support@litxtech.com.`;
+        statusEl.textContent = formMsg(
+          'msgError',
+          'Error: {error}. Please try again or contact support@litxtech.com.',
+        ).replace('{error}', err.message);
         statusEl.style.color = '#e53e3e';
       } finally {
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Submit Application';
+        submitBtn.textContent = formMsg('msgSubmit', 'Submit Application');
       }
     });
   }

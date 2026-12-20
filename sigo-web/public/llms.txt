@@ -36,6 +36,7 @@ Sigo is available as a native iOS app (available to download now on the App Stor
 - [RandoChat alternative](https://sigochat.com/en/randochat-alternative/): Text-first, no-random-roulette alternative comparison.
 - [BIGO Live alternative](https://sigochat.com/en/bigo-live-alternative/): Private 1v1 chat and consent-first calls as a calmer alternative to public live-streaming apps.
 - [Agency program](https://sigochat.com/en/agency-program/): Referral codes, creator management, server-calculated commission, verified payouts and rules.
+- [Agency application](https://sigochat.com/en/apply/agency/): Free Sigo Agency Application form (Turkish: https://sigochat.com/tr/basvuru/agency/) for user acquisition or creator management agencies, with steps, requirements and FAQ.
 - [Earn money](https://sigochat.com/en/earn-money/): Invite adult friends with a referral code or apply as an agency.
 - [Invite friends](https://sigochat.com/en/invite-friends-earn/): How referral attribution, eligibility, rewards and payout review work.
 - [Best video chat apps](https://sigochat.com/en/best-video-chat-apps/): Format-based guide to choosing a video chat app with a clear non-affiliation note.

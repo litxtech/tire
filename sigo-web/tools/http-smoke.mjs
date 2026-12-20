@@ -584,6 +584,43 @@ for (const [path, ...types] of contentPages) {
   );
 }
 
+// Agency application ("Ajans Başvuru") pages and hamburger menu label.
+{
+  const trApply = await get('/tr/basvuru/agency/');
+  ok(trApply.status === 200, `/tr/basvuru/agency/ 200 (${trApply.status})`);
+  ok(trApply.text.includes('<title>Sigo Ajans Başvuru — Ajans Programına Katıl</title>'), 'TR agency apply title');
+  ok(trApply.text.includes('<h1>Sigo Ajans Başvurusu</h1>'), 'TR agency apply h1');
+  ok(trApply.text.includes('<a href="/tr/basvuru/agency/">Ajans Başvuru</a>'), 'TR Ajans Başvuru link');
+  ok(trApply.text.includes('<legend>İletişim Bilgileri</legend>'), 'TR apply form localized');
+  ok(trApply.text.includes('>Başvuruyu Gönder</button>'), 'TR apply submit localized');
+  ok(trApply.text.includes('Ajans başvurusu nasıl yapılır?'), 'TR agency apply steps');
+  ok(trApply.text.includes('<h2>Sigo Ajans Programı nedir?</h2>'), 'TR agency apply program section');
+  const trApplySchema = jsonLdOf(trApply.text);
+  ok(trApplySchema['@graph'].some((node) => node['@type'] === 'FAQPage'), 'TR agency apply FAQPage');
+  ok(
+    trApplySchema['@graph'].some((node) => node['@type'] === 'HowTo' && node.step.length === 4),
+    'TR agency apply HowTo',
+  );
+  const trApplyCrumb = trApplySchema['@graph'].find((node) => node['@type'] === 'BreadcrumbList');
+  ok(trApplyCrumb && trApplyCrumb.itemListElement[1].name === 'Sigo Ajans Başvurusu', 'TR agency apply breadcrumb name');
+
+  const trHome = await get('/tr/');
+  ok(trHome.text.includes('<a href="/tr/basvuru/agency/">Ajans Başvuru</a>'), 'TR homepage menu shows Ajans Başvuru');
+  ok(!trHome.text.includes('<a href="/tr/basvuru/agency/">Başvuru</a>'), 'TR generic Başvuru label removed');
+
+  const enApply = await get('/en/apply/agency/');
+  ok(enApply.status === 200, `/en/apply/agency/ 200 (${enApply.status})`);
+  ok(enApply.text.includes('<a href="/en/apply/agency/">Agency Application</a>'), 'EN Agency Application label');
+  ok(enApply.text.includes('<h1>Sigo Agency Application</h1>'), 'EN agency apply h1');
+  const enApplySchema = jsonLdOf(enApply.text);
+  ok(enApplySchema['@graph'].some((node) => node['@type'] === 'FAQPage'), 'EN agency apply FAQPage');
+  ok(enApplySchema['@graph'].some((node) => node['@type'] === 'HowTo'), 'EN agency apply HowTo');
+
+  const applySitemap = await get('/sitemaps/apply.xml');
+  ok(applySitemap.text.includes('<loc>https://sigochat.com/tr/basvuru/agency/</loc>'), 'apply sitemap lists TR agency apply');
+  ok(applySitemap.text.includes('<lastmod>2026-12-20</lastmod>'), 'apply sitemap lastmod updated');
+}
+
 // Footer world-clock link must be present on every page.
 {
   const samples = [

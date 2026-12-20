@@ -391,8 +391,9 @@ function renderHeader(page) {
   const home = homePath(lang);
   const blog = BLOG_INDEXES[lang.code] ? `/${lang.code}/${lang.slugs.blog}/` : null;
   const applySlug = APPLY_SLUGS[lang.code] || 'apply';
-  const applyLabel = { en: 'Apply', tr: 'Başvuru', es: 'Solicitar', fr: 'Candidature', de: 'Bewerben', ru: 'Заявка', pt: 'Candidatar', ar: 'تقديم', fil: 'Mag-apply', hi: 'आवेदन', id: 'Daftar', th: 'สมัคร', ja: '申し込む', ko: '지원', zh: '申请', ms: 'Mohon', fa: 'درخواست' };
-  const applyText = applyLabel[lang.code] || applyLabel.en;
+  // Header and footer link to the Agency Program application page; the label
+  // matches the page's search intent ("Ajans Başvuru" in Turkish).
+  const applyText = AGENCY_APPLY_LABELS[lang.code] || AGENCY_APPLY_LABELS.en;
   const menu = languageMenu(page);
   const langItems = menu
     .map(
@@ -1927,11 +1928,121 @@ function appShowcase(page) {
     </section>`;
 }
 
+const APPLY_FORM_COPY = {
+  en: {
+    contactLegend: 'Contact Information',
+    fullName: 'Full Name',
+    email: 'Email',
+    phone: 'Phone',
+    preferredLanguage: 'Preferred Language',
+    locationLegend: 'Location',
+    country: 'Country',
+    city: 'City',
+    select: 'Select…',
+    businessLegend: 'Business Details',
+    companyName: 'Company Name',
+    legalName: 'Legal Name',
+    businessType: 'Business Type',
+    businessTypes: { individual: 'Individual', company: 'Company', network: 'Network', media: 'Media', other: 'Other' },
+    website: 'Website',
+    agencyModel: 'Agency Model',
+    agencyModels: { acquisition: 'User Acquisition', creator_management: 'Creator Management', both: 'Both' },
+    aboutYouLegend: 'About You',
+    experience: 'Experience (brief description)',
+    motivation: 'Motivation (why do you want to join?)',
+    consentTermsBefore: 'I accept the ',
+    termsLink: 'Terms',
+    consentTermsAfter: '',
+    consentPrivacyBefore: 'I accept the ',
+    privacyLink: 'Privacy Policy',
+    consentPrivacyAfter: '',
+    consentMarketing: 'Send me updates about the program',
+    submit: 'Submit Application',
+    msgRequired: 'Please fill in all required fields.',
+    msgSubmitting: 'Submitting…',
+    msgSuccess: 'Application submitted! Your reference: {ref}. We will contact you within 2-3 business days.',
+    msgError: 'Error: {error}. Please try again or contact support@litxtech.com.',
+  },
+  tr: {
+    contactLegend: 'İletişim Bilgileri',
+    fullName: 'Ad Soyad',
+    email: 'E-posta',
+    phone: 'Telefon',
+    preferredLanguage: 'Tercih Edilen Dil',
+    locationLegend: 'Konum',
+    country: 'Ülke',
+    city: 'Şehir',
+    select: 'Seç…',
+    businessLegend: 'İşletme Bilgileri',
+    companyName: 'Şirket Adı',
+    legalName: 'Yasal Ad',
+    businessType: 'İşletme Türü',
+    businessTypes: { individual: 'Bireysel', company: 'Şirket', network: 'Ağ / Network', media: 'Medya', other: 'Diğer' },
+    website: 'Web Sitesi',
+    agencyModel: 'Ajans Modeli',
+    agencyModels: { acquisition: 'Kullanıcı Kazanımı', creator_management: 'İçerik Üretici Yönetimi', both: 'İkisi de' },
+    aboutYouLegend: 'Hakkında',
+    experience: 'Deneyim (kısa açıklama)',
+    motivation: 'Motivasyon (neden katılmak istiyorsun?)',
+    consentTermsBefore: '',
+    termsLink: 'Kullanım Şartları',
+    consentTermsAfter: "'nı kabul ediyorum",
+    consentPrivacyBefore: '',
+    privacyLink: 'Gizlilik Politikası',
+    consentPrivacyAfter: "'nı kabul ediyorum",
+    consentMarketing: 'Program hakkında güncellemeler almak istiyorum',
+    submit: 'Başvuruyu Gönder',
+    msgRequired: 'Lütfen tüm zorunlu alanları doldurun.',
+    msgSubmitting: 'Gönderiliyor…',
+    msgSuccess: 'Başvurun alındı! Referans numaran: {ref}. 2-3 iş günü içinde seninle iletişime geçeceğiz.',
+    msgError: 'Hata: {error}. Lütfen tekrar dene veya support@litxtech.com adresine yaz.',
+  },
+  es: {
+    contactLegend: 'Información de contacto',
+    fullName: 'Nombre completo',
+    email: 'Correo electrónico',
+    phone: 'Teléfono',
+    preferredLanguage: 'Idioma preferido',
+    locationLegend: 'Ubicación',
+    country: 'País',
+    city: 'Ciudad',
+    select: 'Selecciona…',
+    businessLegend: 'Datos de la empresa',
+    companyName: 'Nombre de la empresa',
+    legalName: 'Nombre legal',
+    businessType: 'Tipo de negocio',
+    businessTypes: { individual: 'Individual', company: 'Empresa', network: 'Red', media: 'Medios', other: 'Otro' },
+    website: 'Sitio web',
+    agencyModel: 'Modelo de agencia',
+    agencyModels: { acquisition: 'Adquisición de usuarios', creator_management: 'Gestión de creadores', both: 'Ambos' },
+    aboutYouLegend: 'Sobre ti',
+    experience: 'Experiencia (breve descripción)',
+    motivation: 'Motivación (¿por qué quieres unirte?)',
+    consentTermsBefore: 'Acepto los ',
+    termsLink: 'Términos',
+    consentTermsAfter: '',
+    consentPrivacyBefore: 'Acepto la ',
+    privacyLink: 'Política de Privacidad',
+    consentPrivacyAfter: '',
+    consentMarketing: 'Quiero recibir novedades sobre el programa',
+    submit: 'Enviar solicitud',
+    msgRequired: 'Completa todos los campos obligatorios.',
+    msgSubmitting: 'Enviando…',
+    msgSuccess: '¡Solicitud enviada! Tu referencia: {ref}. Te contactaremos en 2-3 días hábiles.',
+    msgError: 'Error: {error}. Inténtalo de nuevo o escribe a support@litxtech.com.',
+  },
+};
+
 function renderApply(page) {
   const lang = page.lang;
   const labels = lang.labels;
   const program = page.program;
   const content = page.data.content;
+  const fc = APPLY_FORM_COPY[lang.code] || APPLY_FORM_COPY.en;
+  const quickFacts = page.data.quickFacts || [];
+  const sectionsList = page.data.sections || [];
+  const steps = page.data.steps || [];
+  const faqs = page.data.faqs || [];
 
   const programLabels = {
     agency: { en: 'Agency Program', tr: 'Ajans Programı', es: 'Programa de Agencias' },
@@ -1941,7 +2052,7 @@ function renderApply(page) {
   };
   const programLabel = programLabels[program]?.[lang.code] || programLabels[program]?.en || 'Application';
 
-  // Country list (249 countries)
+  // Country list
   const countries = [
     ['AF','Afghanistan'],['AL','Albania'],['DZ','Algeria'],['AR','Argentina'],['AM','Armenia'],['AU','Australia'],['AT','Austria'],['AZ','Azerbaijan'],
     ['BH','Bahrain'],['BD','Bangladesh'],['BY','Belarus'],['BE','Belgium'],['BR','Brazil'],['BG','Bulgaria'],['CA','Canada'],['CL','Chile'],['CN','China'],
@@ -1956,19 +2067,19 @@ function renderApply(page) {
   ];
 
   const formHtml = `
-    <form class="apply-form" id="apply-form" novalidate>
+    <form class="apply-form" id="apply-form" novalidate data-msg-required="${escapeHtml(fc.msgRequired)}" data-msg-submitting="${escapeHtml(fc.msgSubmitting)}" data-msg-success="${escapeHtml(fc.msgSuccess)}" data-msg-error="${escapeHtml(fc.msgError)}" data-msg-submit="${escapeHtml(fc.submit)}">
       <input type="hidden" name="program" value="${program}">
       <input type="hidden" name="website" value="" aria-hidden="true">
 
       <fieldset>
-        <legend>Contact Information</legend>
+        <legend>${escapeHtml(fc.contactLegend)}</legend>
         <div class="form-row">
-          <label>Full Name *<input type="text" name="full_name" required autocomplete="name"></label>
-          <label>Email *<input type="email" name="email" required autocomplete="email"></label>
+          <label>${escapeHtml(fc.fullName)} *<input type="text" name="full_name" required autocomplete="name"></label>
+          <label>${escapeHtml(fc.email)} *<input type="email" name="email" required autocomplete="email"></label>
         </div>
         <div class="form-row">
-          <label>Phone *<input type="tel" name="phone" required autocomplete="tel" placeholder="+1 234 567 8900"></label>
-          <label>Preferred Language<select name="preferred_language">
+          <label>${escapeHtml(fc.phone)} *<input type="tel" name="phone" required autocomplete="tel" placeholder="+1 234 567 8900"></label>
+          <label>${escapeHtml(fc.preferredLanguage)}<select name="preferred_language">
             <option value="en">English</option><option value="tr">Türkçe</option><option value="es">Español</option>
             <option value="ar">العربية</option><option value="fr">Français</option><option value="de">Deutsch</option>
             <option value="ru">Русский</option><option value="pt">Português</option><option value="zh">中文</option>
@@ -1978,71 +2089,127 @@ function renderApply(page) {
       </fieldset>
 
       <fieldset>
-        <legend>Location</legend>
+        <legend>${escapeHtml(fc.locationLegend)}</legend>
         <div class="form-row">
-          <label>Country *<select name="country_code" required>
-            <option value="">Select…</option>
+          <label>${escapeHtml(fc.country)} *<select name="country_code" required>
+            <option value="">${escapeHtml(fc.select)}</option>
             ${countries.map(([code, name]) => `<option value="${code}">${name}</option>`).join('')}
           </select></label>
-          <label>City *<input type="text" name="city" required list="city-list" autocomplete="address-level2"></label>
+          <label>${escapeHtml(fc.city)} *<input type="text" name="city" required list="city-list" autocomplete="address-level2"></label>
         </div>
         <datalist id="city-list"></datalist>
       </fieldset>
 
       ${program !== 'creator' ? `
       <fieldset>
-        <legend>Business Details</legend>
+        <legend>${escapeHtml(fc.businessLegend)}</legend>
         <div class="form-row">
-          <label>Company Name<input type="text" name="company_name" autocomplete="organization"></label>
-          <label>Legal Name<input type="text" name="legal_name"></label>
+          <label>${escapeHtml(fc.companyName)}<input type="text" name="company_name" autocomplete="organization"></label>
+          <label>${escapeHtml(fc.legalName)}<input type="text" name="legal_name"></label>
         </div>
         <div class="form-row">
-          <label>Business Type<select name="business_type">
-            <option value="individual">Individual</option><option value="company">Company</option>
-            <option value="network">Network</option><option value="media">Media</option><option value="other">Other</option>
+          <label>${escapeHtml(fc.businessType)}<select name="business_type">
+            <option value="individual">${escapeHtml(fc.businessTypes.individual)}</option><option value="company">${escapeHtml(fc.businessTypes.company)}</option>
+            <option value="network">${escapeHtml(fc.businessTypes.network)}</option><option value="media">${escapeHtml(fc.businessTypes.media)}</option><option value="other">${escapeHtml(fc.businessTypes.other)}</option>
           </select></label>
-          <label>Website<input type="url" name="website_url" placeholder="https://"></label>
+          <label>${escapeHtml(fc.website)}<input type="url" name="website_url" placeholder="https://"></label>
         </div>
         ${program === 'agency' || program === 'acquisition_agency' || program === 'creator_agency' ? `
-        <label>Agency Model<select name="agency_model">
-          <option value="acquisition">User Acquisition</option><option value="creator_management">Creator Management</option>
-          <option value="both">Both</option>
+        <label>${escapeHtml(fc.agencyModel)}<select name="agency_model">
+          <option value="acquisition">${escapeHtml(fc.agencyModels.acquisition)}</option><option value="creator_management">${escapeHtml(fc.agencyModels.creator_management)}</option>
+          <option value="both">${escapeHtml(fc.agencyModels.both)}</option>
         </select></label>` : ''}
       </fieldset>` : ''}
 
       ${program === 'creator' ? `
       <fieldset>
-        <legend>About You</legend>
-        <label>Experience (brief description)<textarea name="experience" rows="3"></textarea></label>
+        <legend>${escapeHtml(fc.aboutYouLegend)}</legend>
+        <label>${escapeHtml(fc.experience)}<textarea name="experience" rows="3"></textarea></label>
       </fieldset>` : ''}
 
       <fieldset>
-        <label>Motivation (why do you want to join?)<textarea name="motivation" rows="3"></textarea></label>
+        <label>${escapeHtml(fc.motivation)}<textarea name="motivation" rows="3"></textarea></label>
       </fieldset>
 
       <fieldset class="consent-group">
-        <label class="checkbox"><input type="checkbox" name="consent_terms" required> I accept the <a href="/legal/terms" target="_blank">Terms</a> *</label>
-        <label class="checkbox"><input type="checkbox" name="consent_privacy" required> I accept the <a href="/legal/privacy" target="_blank">Privacy Policy</a> *</label>
-        <label class="checkbox"><input type="checkbox" name="consent_marketing"> Send me updates about the program</label>
+        <label class="checkbox"><input type="checkbox" name="consent_terms" required> ${escapeHtml(fc.consentTermsBefore)}<a href="/legal/terms" target="_blank">${escapeHtml(fc.termsLink)}</a>${escapeHtml(fc.consentTermsAfter)} *</label>
+        <label class="checkbox"><input type="checkbox" name="consent_privacy" required> ${escapeHtml(fc.consentPrivacyBefore)}<a href="/legal/privacy" target="_blank">${escapeHtml(fc.privacyLink)}</a>${escapeHtml(fc.consentPrivacyAfter)} *</label>
+        <label class="checkbox"><input type="checkbox" name="consent_marketing"> ${escapeHtml(fc.consentMarketing)}</label>
       </fieldset>
 
-      <button type="submit" class="btn btn--primary btn--big">Submit Application</button>
+      <button type="submit" class="btn btn--primary btn--big">${escapeHtml(fc.submit)}</button>
       <div class="form-status" id="form-status" hidden></div>
     </form>`;
+
+  const factChips = quickFacts.length
+    ? `\n        <p class="hero-note guide-facts">${quickFacts
+        .map((item) => `<span>${ICONS.check}${escapeHtml(item)}</span>`)
+        .join('')}</p>`
+    : '';
+
+  const stepsSection =
+    steps.length
+      ? `    <section class="section section--tight guide-section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>${escapeHtml(page.data.stepsTitle || '')}</h2>
+        </div>
+        <ol class="steps guide-steps">${steps
+          .map(
+            (step, index) =>
+              `<li class="step"><span class="step-num" aria-hidden="true">${index + 1}</span><div><h3>${escapeHtml(step.h)}</h3><p>${escapeHtml(step.p)}</p></div></li>`,
+          )
+          .join('')}</ol>
+      </div>
+    </section>
+`
+      : '';
+
+  const sectionsHtml = sectionsList
+    .map((section) => `<article class="prose-block"><h2>${escapeHtml(section.h)}</h2><p>${escapeHtml(section.p)}</p></article>`)
+    .join('');
+  const sectionsSection = sectionsHtml
+    ? `    <section class="section">
+      <div class="wrap prose">${sectionsHtml}</div>
+    </section>
+`
+    : '';
+
+  const faqSection = faqs.length ? `${faqBlock(lang, faqs, content.faqTitle || programLabel)}\n` : '';
+
+  const relatedLinks = [];
+  const agencyLanding = agencyHref(lang);
+  if (agencyLanding) relatedLinks.push({ href: agencyLanding, label: AGENCY_LABELS[lang.code] || AGENCY_LABELS.en });
+  const agencyGuide = (postsForLanguage(lang.code) || []).find((post) => post.topic === 'agency-earn-guide');
+  if (agencyGuide && lang.slugs.blog) {
+    relatedLinks.push({ href: `/${lang.code}/${lang.slugs.blog}/${agencyGuide.slug}/`, label: trim(agencyGuide.title, 58) });
+  }
+  const linksSection = relatedLinks.length
+    ? `    <section class="section section--tight">
+      <div class="wrap">
+        <h2>${escapeHtml(labels.related)}</h2>
+        <p class="cluster-links">${relatedLinks
+          .map((item) => `<a class="pill-link" href="${escapeHtml(item.href)}">${escapeHtml(item.label)}</a>`)
+          .join('')}</p>
+      </div>
+    </section>
+`
+    : '';
 
   return `    <section class="page-hero">
       <div class="wrap">
         ${crumbs(page, [{ label: programLabel, href: page.path }])}
         <p class="eyebrow"><span class="dot" aria-hidden="true"></span>${escapeHtml(programLabel)}</p>
         <h1>${escapeHtml(page.h1)}</h1>
-        <p class="page-lead">${escapeHtml(page.intro)}</p>
+        <p class="page-lead">${escapeHtml(page.intro)}</p>${factChips}
       </div>
     </section>
     <section class="section">
       <div class="wrap">
         ${formHtml}
       </div>
-    </section>`;
+    </section>
+${stepsSection}${sectionsSection}${faqSection}${linksSection}`;
 }
 
 function renderMain(page) {
@@ -2112,24 +2279,24 @@ function consentBanner(lang) {
   </div>`;
 }
 
-const APPLY_FOOTER_LABELS = {
-  en: 'Partner Programs',
-  tr: 'Ortaklık Programları',
-  es: 'Programas de socios',
-  ar: 'برامج الشراكة',
-  fil: 'Partner Programs',
-  pt: 'Programas de parceiros',
-  fr: 'Programmes partenaires',
-  de: 'Partnerprogramme',
-  ru: 'Партнёрские программы',
-  hi: 'पार्टनर प्रोग्राम',
-  id: 'Program Mitra',
-  th: 'โปรแกรมพาร์ทเนอร์',
-  ja: 'パートナープログラム',
-  ko: '파트너 프로그램',
-  zh: '合作伙伴计划',
-  ms: 'Program Rakan Kongsi',
-  fa: 'برنامه‌های مشارکت',
+const AGENCY_APPLY_LABELS = {
+  en: 'Agency Application',
+  tr: 'Ajans Başvuru',
+  es: 'Solicitud de agencia',
+  ar: 'طلب الوكالة',
+  fil: 'Mag-apply bilang Ahensya',
+  pt: 'Candidatura de agência',
+  fr: 'Candidature agence',
+  de: 'Agentur-Bewerbung',
+  ru: 'Заявка агентства',
+  hi: 'एजेंसी आवेदन',
+  id: 'Daftar Agensi',
+  th: 'สมัครเอเจนซี่',
+  ja: 'エージェンシー申請',
+  ko: '에이전시 신청',
+  zh: '代理申请',
+  ms: 'Mohon Agensi',
+  fa: 'درخواست نمایندگی',
 };
 
 const AGENCY_LABELS = {
@@ -2293,7 +2460,7 @@ function renderFooter(page) {
             <li><a href="/contact">${escapeHtml(labels.contact)}</a></li>
             <li><a href="mailto:${SITE.email}">${SITE.email}</a></li>
             <li><a href="https://www.litxtech.com" target="_blank" rel="noopener">LITXTECH LTD</a></li>
-            <li><a href="/${lang.code}/${APPLY_SLUGS[lang.code] || 'apply'}/agency/">${escapeHtml(APPLY_FOOTER_LABELS[lang.code] || APPLY_FOOTER_LABELS.en)}</a></li>
+            <li><a href="/${lang.code}/${APPLY_SLUGS[lang.code] || 'apply'}/agency/">${escapeHtml(AGENCY_APPLY_LABELS[lang.code] || AGENCY_APPLY_LABELS.en)}</a></li>
           </ul>
           <div class="footer-social footer-social--company">
             <a href="https://www.linkedin.com/in/soner-toprak-ba4597449" target="_blank" rel="noopener" aria-label="LinkedIn">
@@ -2395,6 +2562,7 @@ function breadcrumbLd(page) {
     page.type === 'worldCountry' ? page.data.name :
     page.type === 'identity' ? identityBreadcrumbName(page) :
     page.type === 'policy' ? trim(page.h1, 70) :
+    page.type === 'apply' ? trim(page.h1, 64) :
     lang.labels.blog;
   if (page.type === 'home') return null;
   if (
@@ -2431,6 +2599,7 @@ function faqLd(page) {
     page.type === 'worldHub' ? worldFaqs(page.data.copy.hub.faqs, {}) :
     page.type === 'worldCountry' ? worldFaqs(page.data.copy.country.faqs, page.data.vars) :
     page.type === 'policy' ? page.data.copy.faqs :
+    page.type === 'apply' ? page.data.faqs :
     page.type === 'identity' ? page.data.faqs :
     null;
   if (!items || !items.length) return null;
@@ -2556,7 +2725,7 @@ function buildJsonLd(page) {
   const faq = faqLd(page);
   if (faq) graph.push(faq);
 
-  if (page.type === 'landing' && Array.isArray(page.data?.steps) && page.data.steps.length) {
+  if ((page.type === 'landing' || page.type === 'apply') && Array.isArray(page.data?.steps) && page.data.steps.length) {
     graph.push({
       '@type': 'HowTo',
       '@id': `${page.canonical}#howto`,

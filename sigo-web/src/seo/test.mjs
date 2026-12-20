@@ -1,6 +1,6 @@
 // Static SEO verification suite. Run with: node src/seo/test.mjs
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { APP_IMAGES, SHOWCASE_IMAGES, TURKIYE_PAGE_IMAGE } from './media.mjs';
 import { LANGUAGES, getLanguage } from './languages/index.mjs';
 import { LANDINGS, LANDING_TOPICS } from './landings.mjs';
@@ -522,7 +522,7 @@ function linkIsValid(href) {
 // Only a handful of pages are inspected again after the render pass; keeping
 // every rendered HTML string in memory would exhaust the heap at ~25k pages.
 const KEEP_HTML_TYPES = new Set(['home', 'landing', 'policy']);
-const KEEP_HTML_PATHS = new Set(['/tr/turkiye/', '/en/world-clock/', '/tr/turkiye/istanbul/', '/en/gay-chat/', '/tr/lezbiyen-sohbet/', '/es/chat-gay/', '/es/chat-gay/espana/', '/es/chat-lesbico/mexico/', '/es/chat-gay-lesbico-argentina/', '/fr/rencontres-gay-lesbiennes-belgique/', '/de/gay-lesben-chat-schweiz/', '/en/gay-lesbian-chat-netherlands/', '/en/gay-friends-worldwide-chat/']);
+const KEEP_HTML_PATHS = new Set(['/tr/turkiye/', '/en/world-clock/', '/tr/turkiye/istanbul/', '/en/gay-chat/', '/tr/lezbiyen-sohbet/', '/es/chat-gay/', '/es/chat-gay/espana/', '/es/chat-lesbico/mexico/', '/es/chat-gay-lesbico-argentina/', '/fr/rencontres-gay-lesbiennes-belgique/', '/de/gay-lesben-chat-schweiz/', '/en/gay-lesbian-chat-netherlands/', '/en/gay-friends-worldwide-chat/', '/tr/basvuru/agency/', '/en/apply/agency/', '/es/solicitud/agency/', '/tr/basvuru/creator/']);
 const rendered = new Map();
 for (const page of pages) {
   const { html, jsonLd } = renderPage(page);
@@ -555,8 +555,9 @@ for (const page of pages) {
   if (['home', 'faq', 'landing', 'country', 'city', 'countryTopic', 'worldHub', 'policy', 'identity'].includes(page.type)) {
     ok(types.includes('FAQPage'), `FAQPage: ${page.path}`);
   }
+  if (page.type === 'apply' && page.data.faqs?.length) ok(types.includes('FAQPage'), `apply FAQPage: ${page.path}`);
   const howtoNode = schema['@graph'].find((node) => node['@type'] === 'HowTo');
-  if (page.type === 'landing' && Array.isArray(page.data?.steps) && page.data.steps.length) {
+  if ((page.type === 'landing' || page.type === 'apply') && Array.isArray(page.data?.steps) && page.data.steps.length) {
     ok(howtoNode, `HowTo schema: ${page.path}`);
     eq(howtoNode.step.length, page.data.steps.length, `HowTo step count: ${page.path}`);
   } else {
@@ -881,6 +882,85 @@ for (const image of SHOWCASE_IMAGES) {
   const otherSchema = JSON.parse(otherCountry.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
   const otherWebPage = otherSchema['@graph'].find((node) => node['@type'] === 'WebPage');
   eq(otherWebPage.primaryImageOfPage.url, `https://sigochat.com${APP_IMAGES[0].src}`, 'other country pages keep default primaryImageOfPage');
+}
+
+// ---------------------------------------------------------------- agency application (Ajans Başvuru)
+// The hamburger menu and footer link to the agency application page with the
+// localized "Ajans Başvuru" anchor, and the page carries rich Turkish/English/
+// Spanish content, FAQPage + HowTo + BreadcrumbList schema and a localized form.
+{
+  const trApply = rendered.get('/tr/basvuru/agency/');
+  ok(trApply, 'Turkish agency application page rendered');
+  ok(trApply.includes('<title>Sigo Ajans Başvuru — Ajans Programına Katıl</title>'), 'Turkish agency apply title');
+  ok(
+    trApply.includes('<meta name="description" content="Sigo Ajans Başvuru formunu doldur'),
+    'Turkish agency apply meta description',
+  );
+  ok(trApply.includes('<h1>Sigo Ajans Başvurusu</h1>'), 'Turkish agency apply h1');
+  ok(trApply.includes('<a href="/tr/basvuru/agency/">Ajans Başvuru</a>'), 'Turkish header/footer label is Ajans Başvuru');
+  ok(!trApply.includes('>Başvuru</a>'), 'generic Başvuru label replaced');
+  const trHome = rendered.get('/tr/');
+  ok(trHome && trHome.includes('<a href="/tr/basvuru/agency/">Ajans Başvuru</a>'), 'Turkish homepage menu shows Ajans Başvuru');
+  ok(trApply.includes('Ajans başvurusu nasıl yapılır?'), 'Turkish agency apply steps section');
+  ok(trApply.includes('<h2>Sigo Ajans Programı nedir?</h2>'), 'Turkish agency apply program section');
+  ok(trApply.includes('<h2>Ajans başvurusuna kimler katılabilir?</h2>'), 'Turkish agency apply eligibility section');
+  ok(trApply.includes('<h2>Komisyon ve ödemeler nasıl işler?</h2>'), 'Turkish agency apply commission section');
+  ok(trApply.includes('<h2>Kurallar ve güvenli büyüme</h2>'), 'Turkish agency apply rules section');
+  ok(trApply.includes('Sigo Ajans Başvuru Hakkında Sık Sorulan Sorular'), 'Turkish agency apply FAQ heading');
+  ok(trApply.includes('<legend>İletişim Bilgileri</legend>'), 'Turkish apply form legend');
+  ok(trApply.includes('Ad Soyad *<input type="text" name="full_name"'), 'Turkish apply form full name label');
+  ok(trApply.includes('>Başvuruyu Gönder</button>'), 'Turkish apply form submit label');
+  ok(trApply.includes('data-msg-required="Lütfen tüm zorunlu alanları doldurun."'), 'Turkish apply form validation message');
+  ok(trApply.includes('data-msg-success="Başvurun alındı! Referans numaran: {ref}.'), 'Turkish apply form success message');
+  ok(trApply.includes('href="/tr/ajans-programi/"'), 'agency apply links to agency program landing');
+  ok(
+    trApply.includes('href="/tr/rehberler/ajans-ve-para-kazanma-rehberi-arkadasini-davet-et/"'),
+    'agency apply links to Turkish agency guide post',
+  );
+  const trApplySchema = JSON.parse(trApply.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  const trApplyFaq = trApplySchema['@graph'].find((node) => node['@type'] === 'FAQPage');
+  ok(trApplyFaq && trApplyFaq.mainEntity.length === 6, 'Turkish agency apply FAQPage with 6 questions');
+  eq(trApplyFaq.mainEntity[0].name, 'Sigo ajans başvurusu nasıl yapılır?', 'Turkish agency apply FAQ first question');
+  const trApplyHowTo = trApplySchema['@graph'].find((node) => node['@type'] === 'HowTo');
+  ok(trApplyHowTo && trApplyHowTo.step.length === 4, 'Turkish agency apply HowTo with 4 steps');
+  const trApplyBreadcrumb = trApplySchema['@graph'].find((node) => node['@type'] === 'BreadcrumbList');
+  eq(trApplyBreadcrumb.itemListElement[1].name, 'Sigo Ajans Başvurusu', 'agency apply breadcrumb uses program name');
+  ok(trApply.includes('<link rel="canonical" href="https://sigochat.com/tr/basvuru/agency/">'), 'agency apply canonical unchanged');
+  ok(trApply.includes('<meta property="og:title" content="Sigo Ajans Başvuru — Ajans Programına Katıl">'), 'agency apply og:title');
+
+  const enApply = rendered.get('/en/apply/agency/');
+  ok(enApply, 'English agency application page rendered');
+  ok(enApply.includes('<title>Sigo Agency Application — Join the Agency Program</title>'), 'English agency apply title');
+  ok(enApply.includes('<a href="/en/apply/agency/">Agency Application</a>'), 'English header/footer label is Agency Application');
+  ok(enApply.includes('How to apply to the Sigo Agency Program'), 'English agency apply steps section');
+  ok(enApply.includes('data-msg-required="Please fill in all required fields."'), 'English apply form messages');
+  const enApplySchema = JSON.parse(enApply.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  ok(enApplySchema['@graph'].some((node) => node['@type'] === 'FAQPage'), 'English agency apply FAQPage');
+
+  const esApply = rendered.get('/es/solicitud/agency/');
+  ok(esApply, 'Spanish agency application page rendered');
+  ok(esApply.includes('<a href="/es/solicitud/agency/">Solicitud de agencia</a>'), 'Spanish label is Solicitud de agencia');
+  ok(esApply.includes('<h1>Solicitud de agencia Sigo</h1>'), 'Spanish agency apply h1');
+  ok(esApply.includes('<legend>Información de contacto</legend>'), 'Spanish apply form legend');
+  const esApplySchema = JSON.parse(esApply.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  ok(esApplySchema['@graph'].some((node) => node['@type'] === 'FAQPage'), 'Spanish agency apply FAQPage');
+
+  // Non-agency apply pages stay lean: no FAQ/HowTo, but the breadcrumb label is
+  // no longer the blog label and the form follows the page language.
+  const creatorApply = rendered.get('/tr/basvuru/creator/');
+  ok(creatorApply, 'Turkish creator application page rendered');
+  const creatorSchema = JSON.parse(creatorApply.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  ok(!creatorSchema['@graph'].some((node) => node['@type'] === 'FAQPage'), 'creator apply has no FAQPage');
+  ok(!creatorSchema['@graph'].some((node) => node['@type'] === 'HowTo'), 'creator apply has no HowTo');
+  const creatorBreadcrumb = creatorSchema['@graph'].find((node) => node['@type'] === 'BreadcrumbList');
+  ok(creatorBreadcrumb.itemListElement[1].name !== 'Rehberler', 'apply breadcrumb is not mislabeled as blog');
+  ok(creatorApply.includes('<legend>İletişim Bilgileri</legend>'), 'Turkish creator apply form is localized');
+
+  const seoScript = readFileSync(new URL('../../public/seo.js', import.meta.url), 'utf8');
+  ok(
+    seoScript.includes('applyForm.dataset') && seoScript.includes("'msgSuccess'") && seoScript.includes("'msgRequired'"),
+    'seo.js uses localized apply form messages',
+  );
 }
 ok(existsSync(new URL('../../public/llms.txt', import.meta.url)), 'llms.txt exists');
 ok(existsSync(new URL('../../public/site.webmanifest', import.meta.url)), 'site.webmanifest exists');

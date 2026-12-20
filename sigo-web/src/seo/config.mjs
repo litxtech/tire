@@ -1,6 +1,6 @@
 // Bump when /seo.js, /world-clock.js, /activity.js, /main.js or static HTML
 // asset references change; cached with a one-year immutable lifetime.
-export const ASSET_VERSION = '20261217a';
+export const ASSET_VERSION = '20261220a';
 
 export const SITE = {
   origin: 'https://sigochat.com',
