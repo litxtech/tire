@@ -27,7 +27,7 @@ import { countryName, flagEmoji, getCountry } from '@/features/countries/helpers
 import { formatClockDate, formatClockTime } from '@/features/worldClock/clock';
 import { COUNTRY_TIMEZONES } from '@/features/worldClock/timezones';
 import { useClockNow } from '@/features/worldClock/useClockNow';
-import { acceptContentConsent } from '@/features/legal/api';
+import { useContentConsent } from '@/features/legal/useContentConsent';
 import { fetchFeedSettings } from '@/features/feed/api';
 import { markFeedDirty } from '@/features/feed/refreshFlag';
 import { mediaCompressionAvailable } from '@/features/media/compress';
@@ -243,7 +243,8 @@ function NewPostScreenInner() {
   const [priceText, setPriceText] = useState('');
   const [accepted, setAccepted] = useState(false);
   // Yükleme öncesi hak/rıza beyanı (public feed + özel fotoğraf için ortak).
-  const [contentConsent, setContentConsent] = useState(false);
+  // Hesap başına bir kez alınır; sunucuda kayıtlıysa kart hiç gösterilmez.
+  const consent = useContentConsent(user?.id ?? null);
   const [consentBusy, setConsentBusy] = useState(false);
   const [privateBusy, setPrivateBusy] = useState<'pick' | 'upload' | null>(null);
   const [privateProgress, setPrivateProgress] = useState(0);
@@ -370,14 +371,14 @@ function NewPostScreenInner() {
       router.push('/login');
       return;
     }
-    if (!contentConsent) {
+    if (!consent.accepted) {
       setError('legal.contentConsentError');
       return;
     }
     setConsentBusy(true);
     setError(null);
     try {
-      await acceptContentConsent();
+      await consent.save();
     } catch {
       setError('legal.contentConsentSaveError');
       setConsentBusy(false);
@@ -433,14 +434,14 @@ function NewPostScreenInner() {
       setError('privatePhotos.errors.termsRequired');
       return;
     }
-    if (!contentConsent) {
+    if (!consent.accepted) {
       setError('legal.contentConsentError');
       return;
     }
     setPrivateBusy('upload');
     setPrivateProgress(0);
     try {
-      await acceptContentConsent();
+      await consent.save();
       const uploaded = await uploadPrivatePhoto(user.id, privatePicked, (ratio) => setPrivateProgress(ratio)).promise;
       await createPrivatePhoto({
         caption: privateCaption.trim() || null,
@@ -480,14 +481,15 @@ function NewPostScreenInner() {
   function scrollFieldIntoView() {
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 250);
   }
-  const canPublish = hasAssets && limits.enabled && activeMode === 'public' && !consentBusy;
+  const canPublish =
+    hasAssets && limits.enabled && activeMode === 'public' && !consentBusy && consent.accepted;
   const limitsHint = mediaCompressionAvailable()
     ? t('feed.limits', { photos: limits.maxPhotos })
     : t('feed.limitsNoCompress', { photos: limits.maxPhotos });
   const counterColor =
     caption.length > limits.maxCaptionLength * 0.9 ? colors.warning : colors.muted;
   const privateCanPublish =
-    Boolean(privatePicked) && validPrice && accepted && contentConsent && privateBusy === null && privateEnabled;
+    Boolean(privatePicked) && validPrice && accepted && consent.accepted && privateBusy === null && privateEnabled;
   const switchLocked = privateBusy === 'upload';
 
   function selectMode(next: 'public' | 'private') {
@@ -798,43 +800,46 @@ function NewPostScreenInner() {
             />
           </View>
 
-          <View style={[styles.card, { marginTop: spacing.md, gap: spacing.sm }]}>
-            <Checkbox
-              checked={contentConsent}
-              disabled={consentBusy}
-              onToggle={() => setContentConsent((value) => !value)}
-              label={
-                <View style={{ gap: 4 }}>
-                  <AppText variant="caption" color={colors.text} style={{ fontWeight: '700' }}>
-                    {t('legal.contentConsentLinks')}
-                  </AppText>
-                  <AppText variant="small" color={colors.textSecondary}>
-                    {t('legal.contentConsentLabel')}
-                  </AppText>
-                </View>
-              }
-            />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, paddingStart: 30 }}>
-              {(['image-consent', 'adult-content', 'complaints-appeals'] as const).map((slug) => (
-                <Pressable
-                  key={slug}
-                  accessibilityRole="link"
-                  hitSlop={8}
-                  onPress={() => router.push(`/legal/${slug}` as never)}
-                >
-                  <AppText variant="caption" color={colors.accent} style={{ fontWeight: '600', textDecorationLine: 'underline' }}>
-                    {t(
-                      slug === 'image-consent'
-                        ? 'legal.imageConsentTitle'
-                        : slug === 'adult-content'
-                          ? 'legal.adultContentTitle'
-                          : 'legal.complaintsAppealsTitle'
-                    )}
-                  </AppText>
-                </Pressable>
-              ))}
+          {/* Rıza beyanı hesap başına bir kez: sunucuda kayıtlıysa kart gelmez. */}
+          {consent.needsPrompt ? (
+            <View style={[styles.card, { marginTop: spacing.md, gap: spacing.sm }]}>
+              <Checkbox
+                checked={consent.accepted}
+                disabled={consentBusy}
+                onToggle={consent.toggle}
+                label={
+                  <View style={{ gap: 4 }}>
+                    <AppText variant="caption" color={colors.text} style={{ fontWeight: '700' }}>
+                      {t('legal.contentConsentLinks')}
+                    </AppText>
+                    <AppText variant="small" color={colors.textSecondary}>
+                      {t('legal.contentConsentLabel')}
+                    </AppText>
+                  </View>
+                }
+              />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, paddingStart: 30 }}>
+                {(['image-consent', 'adult-content', 'complaints-appeals'] as const).map((slug) => (
+                  <Pressable
+                    key={slug}
+                    accessibilityRole="link"
+                    hitSlop={8}
+                    onPress={() => router.push(`/legal/${slug}` as never)}
+                  >
+                    <AppText variant="caption" color={colors.accent} style={{ fontWeight: '600', textDecorationLine: 'underline' }}>
+                      {t(
+                        slug === 'image-consent'
+                          ? 'legal.imageConsentTitle'
+                          : slug === 'adult-content'
+                            ? 'legal.adultContentTitle'
+                            : 'legal.complaintsAppealsTitle'
+                      )}
+                    </AppText>
+                  </Pressable>
+                ))}
+              </View>
             </View>
-          </View>
+          ) : null}
 
           <View style={{ gap: spacing.sm, marginTop: spacing.lg, paddingBottom: spacing.xxl }}>
             <Pressable
@@ -1112,27 +1117,31 @@ function NewPostScreenInner() {
                 </View>
               }
             />
-            <Checkbox
-              checked={contentConsent}
-              disabled={privateBusy !== null}
-              onToggle={() => setContentConsent((value) => !value)}
-              label={
-                <View style={{ gap: 2 }}>
-                  <AppText variant="small" color={colors.textSecondary}>
-                    {t('legal.contentConsentLabel')}
+            {consent.needsPrompt ? (
+              <>
+                <Checkbox
+                  checked={consent.accepted}
+                  disabled={privateBusy !== null}
+                  onToggle={consent.toggle}
+                  label={
+                    <View style={{ gap: 2 }}>
+                      <AppText variant="small" color={colors.textSecondary}>
+                        {t('legal.contentConsentLabel')}
+                      </AppText>
+                    </View>
+                  }
+                />
+                <Pressable
+                  accessibilityRole="link"
+                  hitSlop={8}
+                  onPress={() => router.push('/legal/image-consent' as never)}
+                >
+                  <AppText variant="caption" color={colors.accent} style={{ fontWeight: '600', textDecorationLine: 'underline' }}>
+                    {t('legal.imageConsentTitle')}
                   </AppText>
-                </View>
-              }
-            />
-            <Pressable
-              accessibilityRole="link"
-              hitSlop={8}
-              onPress={() => router.push('/legal/image-consent' as never)}
-            >
-              <AppText variant="caption" color={colors.accent} style={{ fontWeight: '600', textDecorationLine: 'underline' }}>
-                {t('legal.imageConsentTitle')}
-              </AppText>
-            </Pressable>
+                </Pressable>
+              </>
+            ) : null}
           </View>
 
           {privateBusy === 'upload' ? (

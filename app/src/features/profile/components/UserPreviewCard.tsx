@@ -80,10 +80,9 @@ import type { PublicProfile } from '../types';
 import { displayName } from '../utils';
 import { ProfileCardMediaEditor } from './ProfileCardMediaEditor';
 
-/** Alt bilgi panelinin ayırdığı asgari yükseklik. Medya alanı kart
- * yüksekliğinden bu pay çıkarılarak sabit hesaplanır; panel içeriği
- * sonradan değişse bile görsel yeniden ölçülmez, panel görselin üzerine
- * kayar. Böylece kart açıldıktan sonra görsel "küçülmez". */
+/** Alt bilgi panelinin ayırdığı asgari yükseklik. Görsel kartın tamamını
+ * kaplar, panel ise görselin üzerine şeffaf olarak biner; bu yüzden panel
+ * içeriği sonradan uzasa bile görsel yeniden ölçülmez. */
 const SHEET_MIN_HEIGHT = 240;
 /** Meta satırı yaş/ülke/çevrimiçi bilgileri sonradan gelse bile aynı
  * yükseklikte kalır; satır içindeki rozetler yerine oturur. */
@@ -286,9 +285,6 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
   const cardWidth = width;
   const cardHeight = Math.max(320, Math.min(height - topGap, 900));
   const slideWidth = cardWidth;
-  // Medya alanı panel içeriğinden bağımsız sabit yüksekliktedir; panel
-  // büyüdüğünde görselin üzerine kayar, görselin boyutu değişmez.
-  const mediaPaneHeight = Math.max(180, cardHeight - SHEET_MIN_HEIGHT);
 
   const avatarRef = useRef<string | null>(seededInfo?.avatarUrl ?? target.avatarUrl ?? null);
   const listRef = useRef<FlatList<PreviewSlide>>(null);
@@ -787,7 +783,7 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
             { width: cardWidth, height: cardHeight, transform: [{ translateY }] },
           ]}
         >
-          <View style={[styles.mediaPane, { height: mediaPaneHeight }]}>
+          <View style={styles.mediaPane}>
             {showEmptyMedia ? (
               <View style={styles.mediaFallback}>
                 <LinearGradient
@@ -879,7 +875,7 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
                     <View
                       style={[
                         styles.slide,
-                        { width: slideWidth, height: mediaPaneHeight },
+                        { width: slideWidth, height: cardHeight },
                       ]}
                     >
                       <PreviewSlideImage slide={item} />
@@ -896,7 +892,8 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
               pointerEvents="none"
             />
             <LinearGradient
-              colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.5)']}
+              colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.34)', 'rgba(0,0,0,0.72)']}
+              locations={[0, 0.55, 1]}
               style={styles.bottomScrim}
               pointerEvents="none"
             />
@@ -1256,7 +1253,7 @@ const styles = themedStyles(() =>
       borderBottomLeftRadius: 0,
       borderBottomRightRadius: 0,
       overflow: 'hidden',
-      backgroundColor: colors.background,
+      backgroundColor: 'transparent',
       elevation: 12,
     },
     mediaPane: {
@@ -1264,6 +1261,7 @@ const styles = themedStyles(() =>
       top: 0,
       start: 0,
       end: 0,
+      bottom: 0,
       backgroundColor: '#050505',
       overflow: 'hidden',
     },
@@ -1318,7 +1316,7 @@ const styles = themedStyles(() =>
       bottom: 0,
       left: 0,
       right: 0,
-      height: 120,
+      height: SHEET_MIN_HEIGHT + 150,
     },
     closeButton: {
       position: 'absolute',
@@ -1390,7 +1388,9 @@ const styles = themedStyles(() =>
       justifyContent: 'flex-end',
       borderTopLeftRadius: 30,
       borderTopRightRadius: 30,
-      backgroundColor: '#161619',
+      backgroundColor: 'rgba(9,9,13,0.72)',
+      borderTopWidth: 1,
+      borderTopColor: 'rgba(255,255,255,0.08)',
       paddingHorizontal: 18,
       paddingTop: spacing.sm,
       gap: spacing.sm,

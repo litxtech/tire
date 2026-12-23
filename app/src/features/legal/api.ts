@@ -54,6 +54,27 @@ export async function acceptContentConsent(): Promise<void> {
   if (error) throw error;
 }
 
+export interface ContentConsentStatus {
+  accepted: boolean;
+  requiredVersion: string;
+}
+
+/**
+ * Kullanıcının içerik rıza beyanının sunucudaki durumu. Tablo RLS ile kapalı
+ * olduğu için yalnızca security-definer okuma fonksiyonu üzerinden görülür;
+ * fonksiyon yoksa (eski sunucu) hata fırlatır ve çağıran tekrar onay ister.
+ */
+export async function fetchContentConsentStatus(): Promise<ContentConsentStatus> {
+  const { data, error } = await supabase.rpc('get_content_consent_status');
+  if (error) throw error;
+  const row = data && typeof data === 'object' ? (data as Record<string, unknown>) : null;
+  return {
+    accepted: row?.accepted === true,
+    requiredVersion:
+      typeof row?.required_version === 'string' ? row.required_version : CONTENT_CONSENT_VERSION,
+  };
+}
+
 export async function fetchPublicLegalPolicy(
   slug: string,
   locale: string

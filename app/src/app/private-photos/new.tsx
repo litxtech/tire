@@ -13,7 +13,7 @@ import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { colors, isDarkTheme, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
-import { acceptContentConsent } from '@/features/legal/api';
+import { useContentConsent } from '@/features/legal/useContentConsent';
 import { createPrivatePhoto, toPrivatePhotoError } from '@/features/privatePhotos/api';
 import { uploadPrivatePhoto, pickPrivatePhoto, type PickedPrivatePhoto } from '@/features/privatePhotos/media';
 import {
@@ -57,7 +57,7 @@ function NewPrivatePhotoScreenInner() {
   const [caption, setCaption] = useState('');
   const [priceText, setPriceText] = useState('');
   const [accepted, setAccepted] = useState(false);
-  const [contentConsent, setContentConsent] = useState(false);
+  const consent = useContentConsent(user?.id ?? null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [busy, setBusy] = useState<'pick' | 'upload' | null>(null);
   const [progress, setProgress] = useState(0);
@@ -102,7 +102,7 @@ function NewPrivatePhotoScreenInner() {
       setError('privatePhotos.errors.termsRequired');
       return;
     }
-    if (!contentConsent) {
+    if (!consent.accepted) {
       setError('legal.contentConsentError');
       return;
     }
@@ -110,7 +110,7 @@ function NewPrivatePhotoScreenInner() {
     setProgress(0);
     try {
       try {
-        await acceptContentConsent();
+        await consent.save();
       } catch {
         setError('legal.contentConsentSaveError');
         setBusy(null);
@@ -397,23 +397,28 @@ function NewPrivatePhotoScreenInner() {
           }
         />
 
-        <Checkbox
-          checked={contentConsent}
-          disabled={busy !== null}
-          onToggle={() => setContentConsent((value) => !value)}
-          label={
-            <View style={{ gap: 2 }}>
-              <AppText variant="small" color={colors.textSecondary}>
-                {t('legal.contentConsentLabel')}
+        {/* Rıza beyanı hesap başına bir kez; sunucuda kayıtlıysa sorulmaz. */}
+        {consent.needsPrompt ? (
+          <>
+            <Checkbox
+              checked={consent.accepted}
+              disabled={busy !== null}
+              onToggle={consent.toggle}
+              label={
+                <View style={{ gap: 2 }}>
+                  <AppText variant="small" color={colors.textSecondary}>
+                    {t('legal.contentConsentLabel')}
+                  </AppText>
+                </View>
+              }
+            />
+            <Pressable accessibilityRole="link" hitSlop={8} onPress={() => router.push('/legal/image-consent' as never)}>
+              <AppText variant="caption" color={PRIVATE_PINK} style={{ fontWeight: '600', textDecorationLine: 'underline' }}>
+                {t('legal.imageConsentTitle')}
               </AppText>
-            </View>
-          }
-        />
-        <Pressable accessibilityRole="link" hitSlop={8} onPress={() => router.push('/legal/image-consent' as never)}>
-          <AppText variant="caption" color={PRIVATE_PINK} style={{ fontWeight: '600', textDecorationLine: 'underline' }}>
-            {t('legal.imageConsentTitle')}
-          </AppText>
-        </Pressable>
+            </Pressable>
+          </>
+        ) : null}
 
         {busy === 'upload' ? (
           <View style={{ gap: spacing.sm }}>
