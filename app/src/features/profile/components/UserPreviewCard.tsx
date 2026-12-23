@@ -3,20 +3,23 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Animated,
+  Easing,
   FlatList,
   Modal,
   PanResponder,
+  Platform,
   Pressable,
   StyleSheet,
   View,
   useWindowDimensions,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type PanResponderGestureState,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
@@ -25,10 +28,13 @@ import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { VipBadge } from '@/components/ui/VipBadge';
+import { RichBadge } from '@/components/ui/RichBadge';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { callErrorMessage } from '@/features/calls/api';
 import { useCall } from '@/features/calls/CallContext';
+import { fetchCoinWallet } from '@/features/coins/api';
+import type { CoinWallet } from '@/features/coins/types';
 import { countryName, flagEmoji, getCountry } from '@/features/countries/helpers';
 import { fetchProfilePresence } from '@/features/discover/api';
 import {
@@ -39,7 +45,10 @@ import {
 import type { ProfilePresence } from '@/features/discover/types';
 import { useFeature } from '@/features/featureControls';
 import { fetchFeedPage, fetchMyDiscoverCover } from '@/features/feed/api';
-import { FriendButton } from '@/features/friends/FriendButton';
+import { GiftOverlay } from '@/features/gifts/GiftOverlay';
+import { GiftSheet } from '@/features/gifts/GiftSheet';
+import { sendProfileGiftWithRetry } from '@/features/gifts/api';
+import type { ProfileGiftEvent } from '@/features/gifts/types';
 import { startDirectConversation } from '@/features/messages/api';
 import { isBlocked } from '@/features/safety/api';
 import { useVipFlags } from '@/features/vip/flagsCache';
@@ -71,6 +80,18 @@ import type { PublicProfile } from '../types';
 import { displayName } from '../utils';
 import { ProfileCardMediaEditor } from './ProfileCardMediaEditor';
 
+/** Alt bilgi panelinin ayırdığı asgari yükseklik. Medya alanı kart
+ * yüksekliğinden bu pay çıkarılarak sabit hesaplanır; panel içeriği
+ * sonradan değişse bile görsel yeniden ölçülmez, panel görselin üzerine
+ * kayar. Böylece kart açıldıktan sonra görsel "küçülmez". */
+const SHEET_MIN_HEIGHT = 240;
+/** Meta satırı yaş/ülke/çevrimiçi bilgileri sonradan gelse bile aynı
+ * yükseklikte kalır; satır içindeki rozetler yerine oturur. */
+const META_ROW_HEIGHT = 30;
+const OPEN_DURATION_MS = 320;
+const CLOSE_DURATION_MS = 230;
+const DRAG_CLOSE_DURATION_MS = 185;
+
 interface PreviewInfo {
   id: string;
   username: string;
@@ -82,6 +103,7 @@ interface PreviewInfo {
   identityVerified: boolean;
   identityGender: 'male' | 'female' | null;
   pricePerMinute: number;
+  isRich: boolean;
 }
 
 function infoFromPublic(profile: PublicProfile): PreviewInfo {
@@ -96,6 +118,7 @@ function infoFromPublic(profile: PublicProfile): PreviewInfo {
     identityVerified: profile.identityVerified,
     identityGender: profile.identityGender ?? null,
     pricePerMinute: profile.pricePerMinute,
+    isRich: profile.isRich === true,
   };
 }
 
@@ -112,6 +135,7 @@ function infoFromTarget(target: UserPreviewTarget): PreviewInfo | null {
     identityVerified: Boolean(target.identityVerified),
     identityGender: target.identityGender ?? null,
     pricePerMinute: target.pricePerMinute,
+    isRich: Boolean(target.isRich),
   };
 }
 
@@ -142,6 +166,40 @@ function PreviewVideo({ uri }: { uri: string }) {
   );
 }
 
+/**
+ * Slayt görseli. FlatList hücresi yeniden kurulurken expo-image'ın
+ * recyclingKey/geçiş animasyonuyla görüntüyü temizlemesine izin verilmez;
+ * Android'de ilk açılışta büyük görselin boş kalmasının önüne geçer.
+ */
+const PreviewSlideImage = memo(function PreviewSlideImage({ slide }: { slide: PreviewSlide }) {
+  const isVideo = slide.kind === 'video';
+  const cover = isVideo ? slide.thumbUrl ?? null : slide.url;
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+
+  if (!cover || failedUri === cover) {
+    return (
+      <View style={styles.videoCoverFallback}>
+        <Ionicons
+          name={isVideo ? 'videocam-outline' : 'image-outline'}
+          size={34}
+          color="rgba(255,255,255,0.75)"
+        />
+      </View>
+    );
+  }
+
+  return (
+    <Image
+      source={{ uri: cover }}
+      style={StyleSheet.absoluteFill}
+      contentFit="cover"
+      cachePolicy="memory-disk"
+      transition={Platform.OS === 'android' ? 0 : 120}
+      onError={() => setFailedUri(cover)}
+    />
+  );
+});
+
 interface UserPreviewCardProps {
   target: UserPreviewTarget;
   visible: boolean;
@@ -149,7 +207,7 @@ interface UserPreviewCardProps {
 }
 
 export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardProps) {
-  const { t, language } = useI18n();
+  const { t, language, isRTL } = useI18n();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -157,6 +215,10 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
   const { startCall } = useCall();
   const callEnabled = useFeature('discover.card_call');
   const coverPickerOn = useFeature('discover.cover_picker');
+  const mediaEditOn = useFeature('card.media_edit');
+  const messageOn = useFeature('card.message');
+  const giftOn = useFeature('card.gift');
+  const visitOn = useFeature('card.visit_profile');
   const vipFlags = useVipFlags(target.id);
 
   const cachedSnapshot = readPublicProfileCache(target.id) ?? readPublicProfileCache(target.username.toLowerCase());
@@ -205,80 +267,140 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
   const [editorOpening, setEditorOpening] = useState(false);
   const [editorErrorKey, setEditorErrorKey] = useState<TranslationKey | null>(null);
   const [closing, setClosing] = useState(false);
+  const [giftOpen, setGiftOpen] = useState(false);
+  const [giftWallet, setGiftWallet] = useState<CoinWallet | null>(null);
+  const [overlayGift, setOverlayGift] = useState<ProfileGiftEvent | null>(null);
   const isSelf = Boolean(user && user.id === target.id);
 
-  const avatarRef = useRef<string | null>(seededInfo?.avatarUrl ?? target.avatarUrl ?? null);
-  const listRef = useRef<FlatList<PreviewSlide>>(null);
-  const offsetRef = useRef(0);
-  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [translateY] = useState(() => new Animated.Value(0));
+  // Kart kapanınca veya hedef değişince açık hediye sayfası sıfırlanır;
+  // yeni hediye animasyonu bir önceki kartın olayı olarak kalmaz.
+  const giftResetKey = `${target.id}:${visible ? '1' : '0'}`;
+  const [giftContext, setGiftContext] = useState(giftResetKey);
+  if (giftContext !== giftResetKey) {
+    setGiftContext(giftResetKey);
+    setGiftOpen(false);
+    setOverlayGift(null);
+  }
 
   const topGap = Math.max(insets.top, spacing.md);
   const cardWidth = width;
   const cardHeight = Math.max(320, Math.min(height - topGap, 900));
   const slideWidth = cardWidth;
+  // Medya alanı panel içeriğinden bağımsız sabit yüksekliktedir; panel
+  // büyüdüğünde görselin üzerine kayar, görselin boyutu değişmez.
+  const mediaPaneHeight = Math.max(180, cardHeight - SHEET_MIN_HEIGHT);
 
+  const avatarRef = useRef<string | null>(seededInfo?.avatarUrl ?? target.avatarUrl ?? null);
+  const listRef = useRef<FlatList<PreviewSlide>>(null);
+  const offsetRef = useRef(0);
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [translateY] = useState(() => new Animated.Value(cardHeight));
+
+  // Kart açılırken alttan yumuşak bir süzülmeyle oturur; Modal'ın kendi
+  // geçişi yerine native sürücüyle sabit süreli bir animasyon kullanılır.
   useEffect(() => {
     if (!visible) return;
-    translateY.setValue(0);
-  }, [visible, translateY]);
+    translateY.setValue(cardHeight);
+    const openAnimation = Animated.timing(translateY, {
+      toValue: 0,
+      duration: OPEN_DURATION_MS,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+      useNativeDriver: true,
+    });
+    openAnimation.start();
+    return () => openAnimation.stop();
+  }, [visible, cardHeight, translateY]);
 
-  const panResponder = useMemo(
-    () =>
+  // Kapatma istekleri (X, arka plan, geri tuşu, aşağı çekme) önce yumuşak
+  // bir aşağı süzülme oynatır, ardından kartı kaldırır. Üst üste gelen
+  // çağrılarda yalnızca son animasyon tamamlanır; öncekinin iptal geri
+  // çağrısı yok sayılır.
+  const runDismiss = useCallback(
+    (duration: number, easing: (value: number) => number) => {
+      if (closing) return;
+      setClosing(true);
+      Animated.timing(translateY, {
+        toValue: cardHeight,
+        duration,
+        easing,
+        useNativeDriver: true,
+      }).start(({ finished }) => {
+        if (!finished) return;
+        setClosing(false);
+        onClose();
+      });
+    },
+    [cardHeight, closing, onClose, translateY]
+  );
+  const dismiss = useCallback(() => {
+    runDismiss(CLOSE_DURATION_MS, Easing.in(Easing.cubic));
+  }, [runDismiss]);
+
+  const canDragCard = !closing && !editorOpen && !coverPickerOpen;
+  const shouldClaimDrag = useCallback(
+    (gesture: PanResponderGestureState) =>
+      canDragCard &&
+      gesture.dy > 4 &&
+      Math.abs(gesture.dy) >= Math.abs(gesture.dx) * 1.05,
+    [canDragCard]
+  );
+  const createDragResponder = useCallback(
+    (claimOnStart: boolean) =>
       PanResponder.create({
-        onStartShouldSetPanResponder: () => false,
-        onStartShouldSetPanResponderCapture: () => false,
-        // Yakalama (capture) aşamasında al: kart içindeki yatay FlatList/native
-        // ScrollView dokunuşu önce kapmasın; yalnızca aşağı yönlü dikey sürükleme
-        // kapatma hareketi sayılır, yatay kaydırma slayt kaydırmaya kalır.
-        onMoveShouldSetPanResponderCapture: (_, gesture) =>
-          !closing &&
-          !editorOpen &&
-          !coverPickerOpen &&
-          gesture.dy > 6 &&
-          Math.abs(gesture.dy) > Math.abs(gesture.dx) * 1.15,
-        onMoveShouldSetPanResponder: (_, gesture) =>
-          !closing &&
-          !editorOpen &&
-          !coverPickerOpen &&
-          gesture.dy > 6 &&
-          Math.abs(gesture.dy) > Math.abs(gesture.dx) * 1.15,
+        // Başlık tutamağında dokunuş başlar başlamaz, kartın geri kalanında
+        // ise parmak aşağı yönde hareket eder etmez yakala. Böylece kartın her
+        // yerinden (medya, bilgi, butonlar) aşağı çekerek kapatılabilir;
+        // yatay slayt kaydırma ve dokunuşlar bozulmaz.
+        onStartShouldSetPanResponder: () => claimOnStart && canDragCard,
+        onStartShouldSetPanResponderCapture: () => claimOnStart && canDragCard,
+        onMoveShouldSetPanResponder: (_, gesture) => shouldClaimDrag(gesture),
+        onMoveShouldSetPanResponderCapture: (_, gesture) => shouldClaimDrag(gesture),
         onPanResponderTerminationRequest: () => false,
         onShouldBlockNativeResponder: () => true,
+        onPanResponderGrant: () => {
+          translateY.stopAnimation();
+        },
         onPanResponderMove: (_, gesture) => {
           translateY.setValue(gesture.dy > 0 ? gesture.dy : gesture.dy * 0.12);
         },
         onPanResponderRelease: (_, gesture) => {
-          const threshold = Math.min(96, cardHeight * 0.1);
-          if (gesture.dy > threshold || (gesture.vy > 0.5 && gesture.dy > 14)) {
-            setClosing(true);
-            Animated.timing(translateY, {
-              toValue: cardHeight,
-              duration: 140,
-              useNativeDriver: true,
-            }).start(() => {
-              setClosing(false);
-              onClose();
-            });
+          const threshold = Math.min(96, cardHeight * 0.12);
+          if (gesture.dy > threshold || (gesture.vy > 0.35 && gesture.dy > 12)) {
+            // Parmakla fırlatılan kart beklemeden, kalan mesafeyi hızla
+            // tamamlayarak aşağı süzülür.
+            runDismiss(DRAG_CLOSE_DURATION_MS, Easing.out(Easing.quad));
             return;
           }
           Animated.spring(translateY, {
             toValue: 0,
-            friction: 9,
-            tension: 120,
+            friction: 8,
+            tension: 100,
             useNativeDriver: true,
           }).start();
         },
         onPanResponderTerminate: () => {
           Animated.spring(translateY, {
             toValue: 0,
-            friction: 9,
-            tension: 120,
+            friction: 8,
+            tension: 100,
             useNativeDriver: true,
           }).start();
         },
       }),
-    [cardHeight, closing, coverPickerOpen, editorOpen, onClose, translateY]
+    [canDragCard, cardHeight, runDismiss, shouldClaimDrag, translateY]
+  );
+  const panResponder = useMemo(() => createDragResponder(false), [createDragResponder]);
+  const handlePanResponder = useMemo(() => createDragResponder(true), [createDragResponder]);
+
+  // Kart aşağı çekilirken arka plan perdesi de sönükleşir.
+  const backdropOpacity = useMemo(
+    () =>
+      translateY.interpolate({
+        inputRange: [0, Math.max(1, cardHeight)],
+        outputRange: [1, 0],
+        extrapolate: 'clamp',
+      }),
+    [cardHeight, translateY]
   );
 
   useEffect(() => {
@@ -463,6 +585,7 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
   );
 
   const isVip = vipFlags.isVip || Boolean(target.isVip);
+  const isRich = info ? info.isRich : Boolean(target.isRich);
   const price =
     info?.pricePerMinute ?? (typeof target.pricePerMinute === 'number' ? target.pricePerMinute : null);
   const country = getCountry(info?.countryCode ?? target.countryCode ?? null);
@@ -470,7 +593,6 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
   const username = info?.username ?? target.username;
   const targetId = info?.id ?? target.id;
   const avatarUri = info?.avatarUrl ?? target.avatarUrl ?? null;
-  const bio = info?.bio?.trim() ?? '';
   const showEmptyMedia = slides.length === 0;
   const coverPhotos: DiscoverCoverPhoto[] = slides
     .map((slide) => ({ slide, mediaId: previewSlideCoverMediaId(slide) }))
@@ -550,6 +672,16 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
     writePreviewMediaCache(target.id, nextSlides);
   }
 
+  const slideKey = useCallback((item: PreviewSlide) => item.id, []);
+  const getSlideLayout = useCallback(
+    (_data: ArrayLike<PreviewSlide> | null | undefined, index: number) => ({
+      length: slideWidth,
+      offset: slideWidth * index,
+      index,
+    }),
+    [slideWidth]
+  );
+
   function handleScrollEndDrag(event: NativeSyntheticEvent<NativeScrollEvent>) {
     offsetRef.current = event.nativeEvent.contentOffset.x;
     if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
@@ -608,19 +740,44 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
     }
   }
 
+  function handleOpenGift() {
+    if (!user) {
+      onClose();
+      router.push('/login');
+      return;
+    }
+    void fetchCoinWallet()
+      .then(setGiftWallet)
+      .catch(() => undefined);
+    setGiftOpen(true);
+  }
+
+  async function handleGiftSend(giftId: string, quantity: number) {
+    const event = await sendProfileGiftWithRetry(info?.id ?? target.id, giftId, quantity);
+    setOverlayGift(event);
+    void fetchCoinWallet()
+      .then(setGiftWallet)
+      .catch(() => undefined);
+  }
+
   return (
     <Modal
       visible={visible}
       transparent
-      animationType="fade"
+      animationType="none"
+      hardwareAccelerated
       statusBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={dismiss}
     >
       <View style={styles.root}>
+        <Animated.View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: backdropOpacity }]}
+        />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('common.close')}
-          onPress={onClose}
+          onPress={dismiss}
           style={StyleSheet.absoluteFill}
         />
         <Animated.View
@@ -630,7 +787,7 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
             { width: cardWidth, height: cardHeight, transform: [{ translateY }] },
           ]}
         >
-          <View style={styles.media}>
+          <View style={[styles.mediaPane, { height: mediaPaneHeight }]}>
             {showEmptyMedia ? (
               <View style={styles.mediaFallback}>
                 <LinearGradient
@@ -663,7 +820,7 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
                         {t('public.previewEmptyMedia')}
                       </AppText>
                     </View>
-                    {isSelf ? (
+                    {isSelf && mediaEditOn ? (
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={t('profile.cardMediaAdd')}
@@ -694,20 +851,18 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
                 data={slides}
                 horizontal
                 pagingEnabled
+                removeClippedSubviews={false}
                 showsHorizontalScrollIndicator={false}
-                keyExtractor={(item) => item.id}
-                getItemLayout={(_, index) => ({
-                  length: slideWidth,
-                  offset: slideWidth * index,
-                  index,
-                })}
-                initialNumToRender={2}
-                windowSize={3}
+                keyExtractor={slideKey}
+                getItemLayout={getSlideLayout}
+                initialNumToRender={3}
+                maxToRenderPerBatch={3}
+                windowSize={5}
                 onScrollBeginDrag={() => setDragging(true)}
                 onScroll={(event) => {
                   offsetRef.current = event.nativeEvent.contentOffset.x;
                 }}
-                scrollEventThrottle={16}
+                scrollEventThrottle={32}
                 onScrollEndDrag={handleScrollEndDrag}
                 onMomentumScrollEnd={handleMomentumEnd}
                 onScrollToIndexFailed={(result) => {
@@ -719,24 +874,15 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
                 style={StyleSheet.absoluteFill}
                 renderItem={({ item, index }) => {
                   const isVideo = item.kind === 'video';
-                  const cover = isVideo ? item.thumbUrl ?? null : item.url;
                   const active = index === slideIndexSafe;
                   return (
-                    <View style={{ width: slideWidth, height: '100%', backgroundColor: '#050505' }}>
-                      {cover ? (
-                        <Image
-                          source={{ uri: cover }}
-                          style={StyleSheet.absoluteFill}
-                          contentFit="cover"
-                          cachePolicy="memory-disk"
-                          transition={120}
-                          recyclingKey={item.id}
-                        />
-                      ) : (
-                        <View style={styles.videoCoverFallback}>
-                          <Ionicons name="videocam-outline" size={34} color="rgba(255,255,255,0.75)" />
-                        </View>
-                      )}
+                    <View
+                      style={[
+                        styles.slide,
+                        { width: slideWidth, height: mediaPaneHeight },
+                      ]}
+                    >
+                      <PreviewSlideImage slide={item} />
                       {isVideo && active && visible ? <PreviewVideo uri={item.url} /> : null}
                     </View>
                   );
@@ -749,8 +895,13 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
               style={styles.topScrim}
               pointerEvents="none"
             />
+            <LinearGradient
+              colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.5)']}
+              style={styles.bottomScrim}
+              pointerEvents="none"
+            />
 
-            {isSelf ? (
+            {isSelf && mediaEditOn ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t('profile.cardMediaEdit')}
@@ -775,7 +926,7 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
               accessibilityRole="button"
               accessibilityLabel={t('common.close')}
               hitSlop={8}
-              onPress={onClose}
+              onPress={dismiss}
               style={({ pressed }) => [
                 styles.closeButton,
                 styles.closeButtonEnd,
@@ -784,7 +935,14 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
             >
               <Ionicons name="close" size={24} color="#FFFFFF" />
             </Pressable>
+          </View>
 
+          <View
+            style={[
+              styles.sheet,
+              { paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.sm },
+            ]}
+          >
             {slides.length > 1 ? (
               slides.length <= 12 ? (
                 <View style={styles.dots} pointerEvents="none">
@@ -803,36 +961,33 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
                 </View>
               )
             ) : null}
-          </View>
-
-          <View
-            {...panResponder.panHandlers}
-            style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.sm }]}
-          >
-            <View style={styles.grabber} pointerEvents="none" />
-            <View style={styles.identityRow}>
-              {slides.length > 0 ? (
-                <Avatar uri={avatarUri} name={display} size={64} userId={targetId} />
-              ) : null}
-              <View style={{ flex: 1, gap: 2 }}>
-                <View style={styles.nameRow}>
-                  <AppText
-                    variant="title"
-                    style={{ fontSize: 20, flexShrink: 1 }}
-                    numberOfLines={1}
-                  >
-                    {display}
-                  </AppText>
-                  {info?.identityVerified ? (
-                    <VerifiedBadge size={17} gender={info.identityGender} />
-                  ) : null}
-                  {isVip ? <VipBadge size="xs" /> : null}
-                </View>
-                <AppText variant="caption" color={colors.muted} numberOfLines={1}>
-                  @{username}
-                </AppText>
-              </View>
+            <View {...handlePanResponder.panHandlers} style={styles.handleZone}>
+              <View style={styles.grabber} pointerEvents="none" />
             </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('public.visitProfile')}
+              disabled={!visitOn}
+              onPress={visitOn ? handleVisitProfile : undefined}
+              style={({ pressed }) => [
+                styles.identityBlock,
+                pressed && visitOn ? { opacity: 0.85 } : null,
+              ]}
+            >
+              <View style={styles.nameRow}>
+                <AppText style={styles.nameText} numberOfLines={1}>
+                  {display}
+                </AppText>
+                {info?.identityVerified ? (
+                  <VerifiedBadge size={17} gender={info.identityGender} />
+                ) : null}
+                {isVip ? <VipBadge size="xs" /> : null}
+                {isRich ? <RichBadge size="xs" /> : null}
+              </View>
+              <AppText style={styles.usernameText} numberOfLines={1}>
+                @{username}
+              </AppText>
+            </Pressable>
 
             {notFound ? (
               <Notice tone="error" message={t('public.notFound')} />
@@ -840,63 +995,55 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
               <Notice tone="error" message={t('errors.loadFailed')} />
             ) : (
               <>
-                {age !== null || country || presence ? (
-                  <View style={styles.metaRow}>
-                    {age !== null ? (
-                      <LinearGradient
-                        colors={[colors.accent, colors.primary]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                        style={styles.agePill}
+                <View style={styles.metaRow}>
+                  {age !== null ? (
+                    <LinearGradient
+                      colors={[colors.accent, colors.primary]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={styles.agePill}
+                    >
+                      <Ionicons name="sparkles" size={11} color={colors.onPrimary} />
+                      <AppText style={[styles.agePillText, { color: colors.onPrimary }]}>
+                        {t('public.ageYears', { age })}
+                      </AppText>
+                    </LinearGradient>
+                  ) : null}
+                  {country ? (
+                    <View style={styles.metaPill}>
+                      <AppText style={styles.metaFlag}>{flagEmoji(country.code)}</AppText>
+                      <AppText style={styles.metaPillText} numberOfLines={1}>
+                        {countryName(country, language)}
+                      </AppText>
+                    </View>
+                  ) : null}
+                  {presence ? (
+                    <View
+                      style={[styles.metaPill, presence.isOnline ? styles.metaPillOnline : null]}
+                    >
+                      <View
+                        style={[
+                          styles.onlineDot,
+                          {
+                            backgroundColor: presence.isOnline
+                              ? '#4ADE80'
+                              : 'rgba(255,255,255,0.45)',
+                          },
+                        ]}
+                      />
+                      <AppText
+                        style={[
+                          styles.metaPillText,
+                          presence.isOnline
+                            ? styles.metaPillTextOnline
+                            : styles.metaPillTextOffline,
+                        ]}
                       >
-                        <Ionicons name="sparkles" size={11} color={colors.onPrimary} />
-                        <AppText style={[styles.agePillText, { color: colors.onPrimary }]}>
-                          {t('public.ageYears', { age })}
-                        </AppText>
-                      </LinearGradient>
-                    ) : null}
-                    {country ? (
-                      <View style={styles.metaItem}>
-                        <AppText style={{ fontSize: 14 }}>{flagEmoji(country.code)}</AppText>
-                        <AppText
-                          variant="caption"
-                          color={colors.textSecondary}
-                          numberOfLines={1}
-                          style={{ flexShrink: 1 }}
-                        >
-                          {countryName(country, language)}
-                        </AppText>
-                      </View>
-                    ) : null}
-                    {presence ? (
-                      <View style={styles.metaItem}>
-                        <View
-                          style={[
-                            styles.onlineDot,
-                            { backgroundColor: presence.isOnline ? colors.success : colors.muted },
-                          ]}
-                        />
-                        <AppText
-                          variant="caption"
-                          color={presence.isOnline ? colors.success : colors.muted}
-                        >
-                          {presence.isOnline ? t('discover.online') : t('discover.offline')}
-                        </AppText>
-                      </View>
-                    ) : null}
-                  </View>
-                ) : null}
-
-                {bio ? (
-                  <View style={{ gap: 2 }}>
-                    <AppText variant="small" color={colors.muted}>
-                      {t('public.about')}
-                    </AppText>
-                    <AppText variant="body" numberOfLines={2}>
-                      {bio}
-                    </AppText>
-                  </View>
-                ) : null}
+                        {presence.isOnline ? t('discover.online') : t('discover.offline')}
+                      </AppText>
+                    </View>
+                  ) : null}
+                </View>
 
                 {blocked ? (
                   <Notice tone="info" message={t('public.blockedNotice')} />
@@ -910,11 +1057,14 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
                         {coverNoticeKey ? (
                           <Notice tone="success" message={t(coverNoticeKey)} />
                         ) : null}
-                        <Button
-                          label={t('profile.cardMediaEdit')}
-                          loading={editorOpening}
-                          onPress={() => void openCardEditor()}
-                        />
+                        {mediaEditOn ? (
+                          <Button
+                            label={t('profile.cardMediaEdit')}
+                            loading={editorOpening}
+                            onPress={() => void openCardEditor()}
+                            style={styles.selfButton}
+                          />
+                        ) : null}
                         {coverPickerOn && coverOwner && coverPhotos.length > 0 ? (
                           <Button
                             label={t('feed.discoverCoverTitle')}
@@ -923,78 +1073,107 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
                               setCoverNoticeKey(null);
                               setCoverPickerOpen(true);
                             }}
+                            style={styles.selfButton}
                           />
                         ) : null}
-                        <Button
-                          label={t('public.visitProfile')}
-                          variant="secondary"
-                          onPress={handleVisitProfile}
-                        />
+                        {visitOn ? (
+                          <Button
+                            label={t('public.visitProfile')}
+                            variant="secondary"
+                            onPress={handleVisitProfile}
+                            style={styles.selfButton}
+                          />
+                        ) : null}
                       </View>
                     ) : (
                       <>
                         <View style={styles.actionRow}>
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={t('public.previewMessage')}
-                            disabled={messaging}
-                            onPress={() => void handleMessage()}
-                            style={({ pressed }) => [
-                              styles.messageButton,
-                              pressed ? { opacity: 0.82 } : null,
-                              messaging ? { opacity: 0.6 } : null,
-                            ]}
-                          >
-                            {messaging ? (
-                              <ActivityIndicator size="small" color={colors.accent} />
-                            ) : (
-                              <Ionicons
-                                name="chatbubble-ellipses-outline"
-                                size={19}
-                                color={colors.accent}
-                              />
-                            )}
-                            <AppText style={[styles.messageLabel, { color: colors.accent }]}>
-                              {t('public.previewMessage')}
-                            </AppText>
-                          </Pressable>
-                          {callEnabled && price !== null ? (
+                          {messageOn ? (
                             <Pressable
                               accessibilityRole="button"
-                              accessibilityLabel={`${t('public.previewCall')} · ${t('discover.priceShort', { price })}`}
-                              onPress={handleCall}
+                              accessibilityLabel={t('public.previewMessage')}
+                              disabled={messaging}
+                              onPress={() => void handleMessage()}
                               style={({ pressed }) => [
-                                styles.callButton,
-                                pressed ? { opacity: 0.85 } : null,
+                                styles.dockButton,
+                                pressed ? styles.dockButtonPressed : null,
+                                messaging ? { opacity: 0.6 } : null,
                               ]}
                             >
-                              <Ionicons name="videocam" size={19} color={colors.onPrimary} />
-                              <View style={{ flexShrink: 1 }}>
+                              {messaging ? (
+                                <ActivityIndicator size="small" color="#FFFFFF" />
+                              ) : (
+                                <Ionicons name="chatbubble-ellipses" size={21} color="#FFFFFF" />
+                              )}
+                            </Pressable>
+                          ) : null}
+                          {giftOn ? (
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={t('gifts.open')}
+                              onPress={handleOpenGift}
+                              style={({ pressed }) => [
+                                styles.dockButton,
+                                pressed ? styles.dockButtonPressed : null,
+                              ]}
+                            >
+                              <Ionicons name="gift" size={21} color="#FFFFFF" />
+                            </Pressable>
+                          ) : null}
+                          {callEnabled && price !== null ? (
+                            <View style={styles.callWrap}>
+                              <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={`${t('public.previewCall')} · ${t('discover.priceShort', { price })}`}
+                                onPress={handleCall}
+                                style={({ pressed }) => [
+                                  styles.callButton,
+                                  pressed ? { opacity: 0.92, transform: [{ scale: 0.98 }] } : null,
+                                ]}
+                              >
+                                <LinearGradient
+                                  colors={[colors.accent, colors.primary]}
+                                  start={{ x: 0, y: 0 }}
+                                  end={{ x: 1, y: 1 }}
+                                  pointerEvents="none"
+                                  style={StyleSheet.absoluteFill}
+                                />
+                                <Ionicons name="videocam" size={19} color={colors.onPrimary} />
                                 <AppText
                                   style={[styles.callLabel, { color: colors.onPrimary }]}
                                   numberOfLines={1}
                                 >
                                   {t('public.previewCall')}
                                 </AppText>
-                                <AppText
-                                  variant="small"
-                                  style={{ color: colors.onPrimary, opacity: 0.88 }}
-                                  numberOfLines={1}
-                                >
+                              </Pressable>
+                              <View style={styles.priceChip} pointerEvents="none">
+                                <Ionicons name="logo-bitcoin" size={11} color="#F6C445" />
+                                <AppText style={styles.priceChipText} numberOfLines={1}>
                                   {t('discover.priceShort', { price })}
                                 </AppText>
                               </View>
-                            </Pressable>
+                            </View>
                           ) : null}
                         </View>
 
-                        <FriendButton targetUserId={info?.id ?? target.id} />
-
-                        <Button
-                          label={t('public.visitProfile')}
-                          variant="secondary"
-                          onPress={handleVisitProfile}
-                        />
+                        {visitOn ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={t('public.visitProfile')}
+                            onPress={handleVisitProfile}
+                            style={({ pressed }) => [
+                              styles.profileButton,
+                              pressed ? { opacity: 0.7 } : null,
+                            ]}
+                          >
+                            <AppText style={styles.profileLabel}>{t('public.visitProfile')}</AppText>
+                            <Ionicons
+                              name={isRTL ? 'chevron-back' : 'chevron-forward'}
+                              size={15}
+                              color="rgba(255,255,255,0.55)"
+                            />
+                          </Pressable>
+                        ) : null}
                       </>
                     )}
                   </View>
@@ -1024,6 +1203,38 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
             onClose={() => setEditorOpen(false)}
           />
         ) : null}
+        {giftOn && user ? (
+          <Modal
+            visible={giftOpen}
+            transparent
+            animationType="none"
+            statusBarTranslucent
+            onRequestClose={() => setGiftOpen(false)}
+          >
+            <GiftSheet
+              visible={giftOpen}
+              wallet={giftWallet}
+              onClose={() => setGiftOpen(false)}
+              onSend={handleGiftSend}
+              onOpenCoinShop={() => {
+                setGiftOpen(false);
+                onClose();
+                router.push({ pathname: '/wallet', params: { tab: 'packages' } });
+              }}
+              subtitleKey="gifts.sheet.subtitleProfile"
+            />
+          </Modal>
+        ) : null}
+        {overlayGift && user ? (
+          <Modal visible transparent animationType="none" statusBarTranslucent>
+            <GiftOverlay
+              key={overlayGift.eventId}
+              event={overlayGift}
+              selfId={user.id}
+              onDone={() => setOverlayGift(null)}
+            />
+          </Modal>
+        ) : null}
       </View>
     </Modal>
   );
@@ -1035,6 +1246,8 @@ const styles = themedStyles(() =>
       flex: 1,
       alignItems: 'center',
       justifyContent: 'flex-end',
+    },
+    backdrop: {
       backgroundColor: 'rgba(0,0,0,0.72)',
     },
     card: {
@@ -1046,8 +1259,11 @@ const styles = themedStyles(() =>
       backgroundColor: colors.background,
       elevation: 12,
     },
-    media: {
-      flex: 1,
+    mediaPane: {
+      position: 'absolute',
+      top: 0,
+      start: 0,
+      end: 0,
       backgroundColor: '#050505',
       overflow: 'hidden',
     },
@@ -1097,22 +1313,31 @@ const styles = themedStyles(() =>
       right: 0,
       height: 96,
     },
+    bottomScrim: {
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
+      height: 120,
+    },
     closeButton: {
       position: 'absolute',
       top: spacing.md,
-      width: 38,
-      height: 38,
+      width: 40,
+      height: 40,
       borderRadius: radius.full,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: 'rgba(0,0,0,0.48)',
+      backgroundColor: 'rgba(0,0,0,0.42)',
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.22)',
     },
     closeButtonEnd: {
       end: spacing.md,
     },
     editButton: {
       start: spacing.md,
-      backgroundColor: 'rgba(0,0,0,0.55)',
+      backgroundColor: 'rgba(0,0,0,0.46)',
     },
     emptyAddButton: {
       flexDirection: 'row',
@@ -1130,7 +1355,7 @@ const styles = themedStyles(() =>
     },
     dots: {
       position: 'absolute',
-      bottom: 34,
+      top: -30,
       alignSelf: 'center',
       flexDirection: 'row',
       alignItems: 'center',
@@ -1152,7 +1377,7 @@ const styles = themedStyles(() =>
     },
     counter: {
       position: 'absolute',
-      bottom: 30,
+      top: -36,
       alignSelf: 'center',
       paddingHorizontal: 10,
       paddingVertical: 4,
@@ -1160,45 +1385,72 @@ const styles = themedStyles(() =>
       backgroundColor: 'rgba(0,0,0,0.45)',
     },
     sheet: {
-      marginTop: -22,
-      borderTopLeftRadius: radius.xl,
-      borderTopRightRadius: radius.xl,
-      backgroundColor: colors.background,
-      paddingHorizontal: spacing.lg,
+      marginTop: 'auto',
+      minHeight: SHEET_MIN_HEIGHT,
+      justifyContent: 'flex-end',
+      borderTopLeftRadius: 30,
+      borderTopRightRadius: 30,
+      backgroundColor: '#161619',
+      paddingHorizontal: 18,
       paddingTop: spacing.sm,
       gap: spacing.sm,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: -4 },
+      shadowOpacity: 0.08,
+      shadowRadius: 12,
+      elevation: 10,
+    },
+    handleZone: {
+      alignSelf: 'stretch',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingTop: 6,
+      paddingBottom: 8,
+      marginTop: -6,
     },
     grabber: {
-      alignSelf: 'center',
       width: 42,
-      height: 5,
+      height: 4.5,
       borderRadius: radius.full,
-      backgroundColor: colors.border,
-      marginBottom: 2,
+      backgroundColor: 'rgba(255,255,255,0.26)',
     },
-    identityRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.md,
+    identityBlock: {
+      paddingVertical: 2,
+      gap: 3,
     },
     nameRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
     },
+    nameText: {
+      fontSize: 21,
+      lineHeight: 26,
+      fontWeight: '800',
+      letterSpacing: -0.2,
+      color: '#FFFFFF',
+      flexShrink: 1,
+    },
+    usernameText: {
+      fontSize: 13.5,
+      lineHeight: 17,
+      fontWeight: '600',
+      color: 'rgba(255,255,255,0.62)',
+    },
     metaRow: {
+      height: META_ROW_HEIGHT,
       flexDirection: 'row',
-      flexWrap: 'wrap',
+      flexWrap: 'nowrap',
       alignItems: 'center',
-      columnGap: 12,
-      rowGap: 6,
+      gap: 6,
+      overflow: 'hidden',
     },
     agePill: {
+      height: 30,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
       paddingHorizontal: 10,
-      paddingVertical: 5,
       borderRadius: radius.full,
     },
     agePillText: {
@@ -1206,52 +1458,122 @@ const styles = themedStyles(() =>
       fontWeight: '800',
       letterSpacing: 0.2,
     },
-    metaItem: {
+    metaPill: {
+      height: 30,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
+      gap: 5,
+      paddingHorizontal: 10,
+      borderRadius: radius.full,
+      backgroundColor: 'rgba(255,255,255,0.13)',
       flexShrink: 1,
+    },
+    metaPillOnline: {
+      backgroundColor: 'rgba(74,222,128,0.16)',
+    },
+    metaFlag: {
+      fontSize: 13,
+      lineHeight: 16,
+    },
+    metaPillText: {
+      fontSize: 12,
+      lineHeight: 15,
+      fontWeight: '700',
+      color: 'rgba(255,255,255,0.88)',
+      flexShrink: 1,
+    },
+    metaPillTextOnline: {
+      color: '#4ADE80',
+    },
+    metaPillTextOffline: {
+      color: 'rgba(255,255,255,0.62)',
     },
     onlineDot: {
       width: 7,
       height: 7,
       borderRadius: 4,
     },
+    slide: {
+      backgroundColor: '#050505',
+    },
     actionRow: {
       flexDirection: 'row',
-      gap: spacing.sm,
+      alignItems: 'center',
+      gap: 10,
     },
-    messageButton: {
-      flex: 1,
-      height: 52,
-      borderRadius: radius.lg,
-      borderWidth: 1.5,
-      borderColor: colors.accent,
-      backgroundColor: colors.accentSoft,
-      flexDirection: 'row',
+    dockButton: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 7,
-      paddingHorizontal: spacing.md,
+      backgroundColor: 'rgba(255,255,255,0.13)',
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.16)',
     },
-    messageLabel: {
-      fontSize: 15,
-      fontWeight: '700',
+    dockButtonPressed: {
+      opacity: 0.85,
+      transform: [{ scale: 0.96 }],
+    },
+    callWrap: {
+      flex: 1,
     },
     callButton: {
-      flex: 1,
-      height: 52,
-      borderRadius: radius.lg,
+      height: 56,
+      borderRadius: 28,
       backgroundColor: colors.accent,
+      overflow: 'hidden',
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 7,
-      paddingHorizontal: spacing.md,
+      gap: 8,
+      paddingHorizontal: spacing.sm,
+      shadowColor: colors.accent,
+      shadowOffset: { width: 0, height: 5 },
+      shadowOpacity: 0.34,
+      shadowRadius: 12,
+      elevation: 6,
     },
     callLabel: {
-      fontSize: 15,
+      fontSize: 16,
+      fontWeight: '800',
+      letterSpacing: 0.1,
+    },
+    priceChip: {
+      position: 'absolute',
+      top: -11,
+      end: 12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      paddingHorizontal: 8,
+      paddingVertical: 3.5,
+      borderRadius: radius.full,
+      backgroundColor: '#101013',
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.16)',
+    },
+    priceChipText: {
+      fontSize: 10.5,
+      lineHeight: 13,
+      fontWeight: '800',
+      color: '#FFFFFF',
+    },
+    profileButton: {
+      height: 36,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+    },
+    profileLabel: {
+      fontSize: 13.5,
       fontWeight: '700',
+      color: 'rgba(255,255,255,0.88)',
+    },
+    selfButton: {
+      height: 50,
+      borderRadius: 25,
     },
   })
 );

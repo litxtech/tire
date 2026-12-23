@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { FeatureGuard, useFeature } from '@/features/featureControls';
 import * as WebBrowser from 'expo-web-browser';
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Badge } from '@/components/ui/Badge';
@@ -15,6 +15,8 @@ import { Screen } from '@/components/ui/Screen';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useI18n, type TranslationKey } from '@/i18n';
 import { applyAgencyReferralCode, respondAgencyMember, respondCreatorInvite } from '@/features/agency/api';
+import { bindPendingAgencyCode } from '@/features/agency/bindReferral';
+import { savePendingAgencyCode } from '@/features/attribution/capture';
 import { AGENCY_POLICY_URL } from '@/features/agency/links';
 import { dateLabel } from '@/features/agency/format';
 import { useAgencyMe } from '@/features/agency/hooks';
@@ -32,6 +34,11 @@ import {
   VERIFICATION_STATUS_TONES,
   AGENCY_ROLE_KEYS,
 } from '@/features/agency/labels';
+
+function firstParam(value: string | string[] | undefined): string {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return (raw ?? '').trim().toUpperCase();
+}
 
 function applicationBodyKey(status: string): TranslationKey {
   switch (status) {
@@ -60,6 +67,8 @@ export default function AgencyHubScreen() {
 function AgencyHubScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
+  const params = useLocalSearchParams<{ ag?: string | string[]; agency_code?: string | string[] }>();
+  const referralParam = firstParam(params.ag) || firstParam(params.agency_code);
   const { me, loading, error, reload } = useAgencyMe();
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -128,6 +137,29 @@ function AgencyHubScreenInner() {
       setBusy(null);
     }
   };
+
+  // /sigo/agency?ag=KOD bağlantısıyla açıldığında kodu otomatik bağla.
+  const autoReferralDone = useRef(false);
+  useEffect(() => {
+    const value = referralParam;
+    if (!value || autoReferralDone.current) return;
+    autoReferralDone.current = true;
+    void (async () => {
+      await savePendingAgencyCode(value, 'link');
+      setCode(value);
+      const outcome = await bindPendingAgencyCode({ force: true });
+      if (outcome === 'applied') {
+        setCode('');
+        showNotice(t('agency.hub.referralApplied'));
+        await reload();
+      } else if (outcome === 'already') {
+        setCode('');
+        await reload();
+      } else if (outcome === 'invalid') {
+        setCodeError(t('agency.errors.invalidCode'));
+      }
+    })();
+  }, [referralParam, reload, t]);
 
   const activeMemberships = me?.memberships.filter((item) => item.member_status === 'active') ?? [];
   const invitedMemberships = me?.memberships.filter((item) => item.member_status === 'invited') ?? [];

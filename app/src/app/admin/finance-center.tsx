@@ -21,7 +21,7 @@ import { ReportsTab } from '@/features/admin/financeCenter/ReportsTab';
 import { SpendingTab } from '@/features/admin/financeCenter/SpendingTab';
 import { UsersTab } from '@/features/admin/financeCenter/UsersTab';
 import { adminRole } from '@/features/admin/labels';
-import { AdminHeader, AdminPage, ChipBar, InfoBanner, SectionCard, Sheet, TabsBar } from '@/features/admin/ui';
+import { AdminHeader, AdminPage, ActionPill, ChipBar, InfoBanner, SectionCard, Sheet, TabsBar } from '@/features/admin/ui';
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const PLATFORMS = [
@@ -194,7 +194,7 @@ export default function AdminFinanceCenterScreen() {
       <AdminHeader
         title="Finansal Kontrol Merkezi"
         subtitle={`${adminName} · ${role.label} · ${canExport ? 'Dışa aktarma açık' : 'Salt görüntüleme'}`}
-        right={<Button label="Filtreler" variant="secondary" onPress={openFilters} />}
+        right={<ActionPill label="Filtreler" icon="options-outline" tone="neutral" onPress={openFilters} />}
       />
       <TabsBar
         tabs={FINANCE_TABS}

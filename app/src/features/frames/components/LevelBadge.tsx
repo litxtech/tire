@@ -82,19 +82,24 @@ export function ProfileLevelBar({
   level,
   nextLevel,
   isMaxLevel,
+  totalCoins,
   onPress,
 }: {
-  level: ProfileLevelRef;
+  /** Henüz seviyesi olmayan kullanıcılarda null; bar yine de ilerlemeyi gösterir. */
+  level: ProfileLevelRef | null;
   nextLevel: ProfileLevelRef | null;
   isMaxLevel: boolean;
+  totalCoins?: number;
   onPress?: () => void;
 }) {
-  const { t, language } = useI18n();
-  const visual = levelVisual(level.code);
-  const name = localized(level.name, language) || level.code;
+  const { t, language, locale } = useI18n();
+  const visual = levelVisual(level?.code);
+  const name = level ? localized(level.name, language) || level.code : t('frames.noLevelYet');
   const nextName = nextLevel ? localized(nextLevel.name, language) || nextLevel.code : null;
   // sort_order 10..90 aralığında; merdivendeki basamak sayısına çevir.
-  const reached = Math.min(LEVEL_LADDER_SIZE, Math.max(1, Math.round(level.sortOrder / 10)));
+  const reached = level
+    ? Math.min(LEVEL_LADDER_SIZE, Math.max(1, Math.round(level.sortOrder / 10)))
+    : 0;
   const isTopTier = reached >= LEVEL_LADDER_SIZE;
 
   const [width, setWidth] = useState(0);
@@ -170,18 +175,21 @@ export function ProfileLevelBar({
     outputRange: [0.28, 0.8],
   });
 
-  const nextLabel = isMaxLevel || !nextName
-    ? t('frames.highestLevel')
-    : t('frames.nextLevel', { level: nextName });
+  const nextLabel = !level
+    ? nextLevel
+      ? t('frames.levelProgress', {
+          current: formatNumberValue(totalCoins ?? 0, locale),
+          next: formatNumberValue(nextLevel.minTotalCoins, locale),
+        })
+      : t('frames.highestLevel')
+    : isMaxLevel || !nextName
+      ? t('frames.highestLevel')
+      : t('frames.nextLevel', { level: nextName });
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={
-        isMaxLevel || !nextName
-          ? `${name}, ${t('frames.highestLevel')}`
-          : `${name}, ${t('frames.nextLevel', { level: nextName })}`
-      }
+      accessibilityLabel={`${name}, ${nextLabel}`}
       accessibilityValue={{ min: 0, max: LEVEL_LADDER_SIZE, now: reached }}
       disabled={!onPress}
       onPress={onPress}
@@ -354,8 +362,203 @@ export function ProfileLevelBar({
   );
 }
 
-function Progress({ ratio }: { ratio: number }) {
+/**
+ * Önizleme kartındaki seviye özeti: tam genişlikte sade kart. Seviye ikonu,
+ * adı, yüklenen coin / sonraki eşik, ilerleme çubuğu ve merdiven konumunu
+ * kırpılmadan gösterir; alttaki satır sonraki seviyeye kalan coin miktarını
+ * yazar. Tıklanınca çerçeve/seviye vitrinini açar.
+ */
+export function ProfileLevelStrip({
+  level,
+  nextLevel,
+  isMaxLevel,
+  totalCoins,
+  onPress,
+}: {
+  level: ProfileLevelRef | null;
+  nextLevel: ProfileLevelRef | null;
+  isMaxLevel: boolean;
+  totalCoins?: number;
+  onPress?: () => void;
+}) {
+  const { t, language, locale, isRTL } = useI18n();
+  const visual = levelVisual(level?.code ?? nextLevel?.code);
+  const name = level ? localized(level.name, language) || level.code : t('frames.noLevelYet');
+  const nextName = nextLevel ? localized(nextLevel.name, language) || nextLevel.code : null;
+  const reached = level
+    ? Math.min(LEVEL_LADDER_SIZE, Math.max(1, Math.round(level.sortOrder / 10)))
+    : 0;
+  const isTopTier = reached >= LEVEL_LADDER_SIZE;
+
+  const total = Math.max(0, totalCoins ?? 0);
+  const base = level?.minTotalCoins ?? 0;
+  const target = !isMaxLevel && nextLevel ? nextLevel.minTotalCoins : null;
+  const ratio =
+    target !== null && target > base ? (total - base) / Math.max(1, target - base) : 1;
+  const clamped = Math.min(1, Math.max(0, ratio));
+  const remaining = target !== null ? Math.max(0, target - total) : 0;
+
+  const progressLabel = t('frames.levelProgress', {
+    current: formatNumberValue(total, locale),
+    next: formatNumberValue(target ?? total, locale),
+  });
+  const hint =
+    target !== null && nextName
+      ? t('frames.coinsToLevel', {
+          coins: formatNumberValue(remaining, locale),
+          level: nextName,
+        })
+      : t('frames.highestLevel');
+
   return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${name}, ${hint}`}
+      accessibilityValue={{ min: 0, max: LEVEL_LADDER_SIZE, now: reached }}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        alignSelf: 'stretch',
+        opacity: pressed ? 0.86 : 1,
+        transform: [{ scale: pressed ? 0.985 : 1 }],
+      })}
+    >
+      <View
+        style={{
+          borderRadius: radius.lg,
+          backgroundColor: colors.surface,
+          paddingHorizontal: 11,
+          paddingVertical: 9,
+          gap: 7,
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+          <LinearGradient
+            colors={visual.gradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 11,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.16)',
+            }}
+          >
+            <Ionicons name={visual.icon} size={17} color={visual.accent} />
+          </LinearGradient>
+
+          <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <AppText
+                style={{
+                  fontSize: 8.5,
+                  fontWeight: '800',
+                  letterSpacing: 0.9,
+                  textTransform: 'uppercase',
+                  color: colors.muted,
+                }}
+              >
+                {t('frames.level')}
+              </AppText>
+              <AppText
+                numberOfLines={1}
+                style={{
+                  flexShrink: 1,
+                  fontSize: 14,
+                  fontWeight: '800',
+                  color: colors.text,
+                }}
+              >
+                {name}
+              </AppText>
+            </View>
+            <AppText
+              numberOfLines={1}
+              style={{
+                fontSize: 11.5,
+                fontWeight: '700',
+                color: colors.textSecondary,
+                fontVariant: ['tabular-nums'],
+              }}
+            >
+              {progressLabel}
+            </AppText>
+          </View>
+
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 2,
+              paddingHorizontal: 7,
+              paddingVertical: 4,
+              borderRadius: radius.full,
+              backgroundColor: colors.coinSoft,
+            }}
+          >
+            <MaterialCommunityIcons
+              name={isTopTier ? 'crown' : 'star-four-points'}
+              size={11}
+              color={colors.coin}
+            />
+            <AppText
+              style={{
+                fontSize: 10.5,
+                fontWeight: '800',
+                color: colors.coin,
+                fontVariant: ['tabular-nums'],
+              }}
+            >
+              {reached}/{LEVEL_LADDER_SIZE}
+            </AppText>
+          </View>
+          <Ionicons
+            name={isRTL ? 'chevron-back' : 'chevron-forward'}
+            size={15}
+            color={colors.muted}
+          />
+        </View>
+
+        <View
+          style={{
+            height: 6,
+            borderRadius: radius.full,
+            backgroundColor: colors.surfaceStrong,
+            overflow: 'hidden',
+          }}
+        >
+          {clamped > 0 ? (
+            <LinearGradient
+              colors={[visual.accent, '#F5C542']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={{
+                height: '100%',
+                width: `${Math.max(4, Math.round(clamped * 100))}%`,
+                borderRadius: radius.full,
+              }}
+            />
+          ) : null}
+        </View>
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Ionicons name="logo-bitcoin" size={10} color={colors.coin} />
+          <AppText
+            numberOfLines={1}
+            style={{ flex: 1, fontSize: 10.5, fontWeight: '600', color: colors.muted }}
+          >
+            {hint}
+          </AppText>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+function Progress({ ratio }: { ratio: number }) {  return (
     <View
       style={{
         height: 6,
@@ -409,110 +612,131 @@ export function ProfileLevelCard({
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => ({ marginTop: spacing.lg, opacity: pressed ? 0.88 : 1 })}
+      style={({ pressed }) => ({
+        marginTop: spacing.md,
+        opacity: pressed ? 0.9 : 1,
+        transform: [{ scale: pressed ? 0.985 : 1 }],
+      })}
     >
       <LinearGradient
         colors={visual.levelGradient}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{
-          borderRadius: radius.xl,
+          borderRadius: radius.lg - 2,
           borderWidth: 1,
           borderColor: visual.levelBorder,
-          padding: spacing.md,
-          gap: spacing.sm,
+          paddingHorizontal: 13,
+          paddingVertical: 12,
+          gap: 9,
           overflow: 'hidden',
         }}
       >
         <View
           pointerEvents="none"
-          style={{ position: 'absolute', end: 2, top: 10, opacity: 0.5 }}
+          style={{ position: 'absolute', end: 4, top: 4, opacity: 0.4 }}
         >
-          <MaterialCommunityIcons name="crown" size={72} color="rgba(255,206,110,0.16)" />
+          <MaterialCommunityIcons name="crown" size={48} color="rgba(255,206,110,0.12)" />
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <LinearGradient
             colors={['#FFE08A', '#D19A2A']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={{
-              width: 42,
-              height: 42,
-              borderRadius: 21,
+              width: 36,
+              height: 36,
+              borderRadius: 12,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <Ionicons name={levelVisual(current?.code ?? next?.code).icon} size={20} color="#5C3A00" />
+            <Ionicons name={levelVisual(current?.code ?? next?.code).icon} size={18} color="#5C3A00" />
           </LinearGradient>
-          <View style={{ flex: 1, gap: 1 }}>
-            <AppText
-              color="#F3C46B"
+          <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <AppText
+                color="#F3C46B"
+                style={{
+                  fontSize: 8.5,
+                  fontWeight: '700',
+                  letterSpacing: 0.9,
+                  textTransform: 'uppercase',
+                }}
+              >
+                {t('frames.level')}
+              </AppText>
+              <AppText
+                color="#FFFFFF"
+                numberOfLines={1}
+                style={{ flexShrink: 1, fontSize: 15, fontWeight: '800' }}
+              >
+                {current ? localized(current.name, language) || current.code : t('frames.noLevelYet')}
+              </AppText>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1 }}
+              >
+                <Ionicons name="logo-bitcoin" size={11} color={levelAccent} />
+                <AppText color="#FFFFFF" style={{ fontSize: 11, fontWeight: '700' }}>
+                  {formatCoins(total)}
+                </AppText>
+                <AppText
+                  color="rgba(255,255,255,0.6)"
+                  numberOfLines={1}
+                  style={{ fontSize: 10.5, flexShrink: 1 }}
+                >
+                  {t('frames.purchasedShort')}
+                </AppText>
+              </View>
+              <View
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1 }}
+              >
+                <Ionicons name="aperture-outline" size={11} color="rgba(255,255,255,0.75)" />
+                <AppText color="#FFFFFF" style={{ fontSize: 11, fontWeight: '700' }}>
+                  {ownedLevelFrames.length}
+                </AppText>
+                <AppText
+                  color="rgba(255,255,255,0.6)"
+                  numberOfLines={1}
+                  style={{ fontSize: 10.5, flexShrink: 1 }}
+                >
+                  {t('frames.earnedShort')}
+                </AppText>
+              </View>
+            </View>
+          </View>
+          {newFrameCount > 0 ? (
+            <View
+              accessibilityLabel={t('frames.newReward', { count: newFrameCount })}
               style={{
-                fontSize: 10,
-                fontWeight: '700',
-                letterSpacing: 1.4,
-                textTransform: 'uppercase',
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 3,
+                paddingHorizontal: 6,
+                paddingVertical: 3,
+                borderRadius: radius.full,
+                borderWidth: 1,
+                borderColor: 'rgba(243,196,107,0.75)',
+                backgroundColor: 'rgba(255,224,138,0.18)',
               }}
             >
-              {t('frames.level')}
-            </AppText>
-            <AppText color="#FFFFFF" numberOfLines={1} style={{ fontSize: 19, fontWeight: '800' }}>
-              {current ? localized(current.name, language) || current.code : t('frames.noLevelYet')}
-            </AppText>
-          </View>
+              <Ionicons name="gift" size={11} color="#FFE08A" />
+              <AppText color="#FFE08A" style={{ fontSize: 10, fontWeight: '700' }}>
+                {newFrameCount}
+              </AppText>
+            </View>
+          ) : null}
           <Ionicons
             name={isRTL ? 'chevron-back' : 'chevron-forward'}
-            size={18}
+            size={15}
             color="rgba(255,255,255,0.55)"
           />
         </View>
 
-        {newFrameCount > 0 ? (
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 6,
-              alignSelf: 'flex-start',
-              paddingHorizontal: 10,
-              paddingVertical: 5,
-              borderRadius: radius.full,
-              borderWidth: 1,
-              borderColor: 'rgba(243,196,107,0.75)',
-              backgroundColor: 'rgba(255,224,138,0.18)',
-            }}
-          >
-            <Ionicons name="gift" size={13} color="#FFE08A" />
-            <AppText color="#FFE08A" style={{ fontSize: 11.5, fontWeight: '700' }}>
-              {t('frames.newReward', { count: newFrameCount })}
-            </AppText>
-          </View>
-        ) : null}
-
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <Ionicons name="logo-bitcoin" size={14} color={levelAccent} />
-            <AppText color="#FFFFFF" style={{ fontSize: 13, fontWeight: '700' }}>
-              {formatCoins(total)}
-            </AppText>
-            <AppText variant="small" color="rgba(255,255,255,0.62)">
-              {t('frames.purchasedShort')}
-            </AppText>
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <Ionicons name="aperture-outline" size={14} color="rgba(255,255,255,0.75)" />
-            <AppText color="#FFFFFF" style={{ fontSize: 13, fontWeight: '700' }}>
-              {ownedLevelFrames.length}
-            </AppText>
-            <AppText variant="small" color="rgba(255,255,255,0.62)">
-              {t('frames.earnedShort')}
-            </AppText>
-          </View>
-        </View>
-
-        <View style={{ gap: 6 }}>
+        <View style={{ gap: 4 }}>
           <Progress ratio={ratio} />
           <View
             style={{
@@ -522,7 +746,7 @@ export function ProfileLevelCard({
               gap: spacing.sm,
             }}
           >
-            <AppText variant="small" color="rgba(255,255,255,0.74)">
+            <AppText color="rgba(255,255,255,0.72)" numberOfLines={1} style={{ fontSize: 10.5 }}>
               {next
                 ? t('frames.levelProgress', {
                     current: formatCoins(total),
@@ -532,10 +756,9 @@ export function ProfileLevelCard({
             </AppText>
             {next ? (
               <AppText
-                variant="small"
                 color="#F3C46B"
                 numberOfLines={1}
-                style={{ flexShrink: 1, textAlign: isRTL ? 'left' : 'right' }}
+                style={{ flexShrink: 1, textAlign: isRTL ? 'left' : 'right', fontSize: 10.5 }}
               >
                 {t('frames.coinsToLevel', {
                   coins: formatCoins(remaining),

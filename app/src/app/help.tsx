@@ -24,6 +24,8 @@ import { VIP_COLORS } from '@/features/vip/vipTheme';
 import { SUPPORT_CATEGORY_META, SUPPORT_STATUS_META } from '@/features/support/meta';
 import { useSupportUnread } from '@/features/support/unread';
 import { openWhatsAppSupport, SUPPORT_WHATSAPP_DISPLAY } from '@/features/support/whatsapp';
+import { openSupportLink, supportLinkDisplay } from '@/features/support/telegram';
+import { useSupportChannels } from '@/features/support/SupportChannelsProvider';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 import { DataError } from '@/services/dataErrors';
@@ -202,6 +204,8 @@ function HelpScreenInner() {
   const { snapshot: vipStatus } = useVipStatusState();
   const supportUnread = useSupportUnread();
   const whatsappOn = useFeature('support.whatsapp');
+  const telegramOn = useFeature('support.telegram');
+  const { telegramUrl } = useSupportChannels();
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [purchases, setPurchases] = useState<MyPurchase[]>([]);
   const [loading, setLoading] = useState(true);
@@ -450,6 +454,83 @@ function HelpScreenInner() {
             <Ionicons name="logo-whatsapp" size={18} color="#128C7E" />
             <AppText variant="heading" color="#128C7E">
               {t('support.whatsappAction')}
+            </AppText>
+          </View>
+        </LinearGradient>
+      </Pressable>
+      ) : null}
+
+      {telegramOn ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${t('support.telegramTitle')} · ${supportLinkDisplay(telegramUrl)}`}
+        onPress={() => openSupportLink(telegramUrl)}
+        style={({ pressed }) => ({ marginTop: spacing.lg, opacity: pressed ? 0.9 : 1 })}
+      >
+        <LinearGradient
+          colors={['#2AABEE', '#1D8FD0']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{
+            borderRadius: radius.xl,
+            padding: spacing.lg,
+            overflow: 'hidden',
+            gap: spacing.md,
+          }}
+        >
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              width: 150,
+              height: 150,
+              borderRadius: 75,
+              backgroundColor: 'rgba(255,255,255,0.14)',
+              top: -60,
+              right: -40,
+            }}
+          />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+            <View
+              style={{
+                width: 46,
+                height: 46,
+                borderRadius: radius.full,
+                backgroundColor: '#FFFFFF',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="paper-plane" size={24} color="#229ED9" />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="heading" color="#FFFFFF">
+                {t('support.telegramTitle')}
+              </AppText>
+              <AppText variant="small" color="rgba(255,255,255,0.88)">
+                {t('support.telegramSubtitle')}
+              </AppText>
+            </View>
+          </View>
+
+          <AppText variant="title" color="#FFFFFF" style={{ letterSpacing: 0.4 }}>
+            {supportLinkDisplay(telegramUrl)}
+          </AppText>
+
+          <View
+            style={{
+              height: 44,
+              borderRadius: radius.full,
+              backgroundColor: '#FFFFFF',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: spacing.sm,
+            }}
+          >
+            <Ionicons name="paper-plane" size={18} color="#1D8FD0" />
+            <AppText variant="heading" color="#1D8FD0">
+              {t('support.telegramAction')}
             </AppText>
           </View>
         </LinearGradient>

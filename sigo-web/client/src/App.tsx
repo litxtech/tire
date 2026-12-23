@@ -21,6 +21,7 @@ import { VerifyPage } from '@/pages/auth/VerifyPage';
 import { ForgotPage } from '@/pages/auth/ForgotPage';
 import { ResetPage } from '@/pages/auth/ResetPage';
 import { CompleteProfilePage } from '@/pages/auth/CompleteProfilePage';
+import { OAuthCallbackPage } from '@/pages/auth/OAuthCallbackPage';
 import { DiscoverPage } from '@/pages/DiscoverPage';
 import { MessagesPage } from '@/pages/MessagesPage';
 import { CoinsPage } from '@/pages/CoinsPage';
@@ -130,7 +131,7 @@ export default function App() {
                 <Route path="/profile" element={<ProfilePage />} />
               </Route>
             </Route>
-            <Route path="/auth/callback" element={<Navigate to="/discover" replace />} />
+            <Route path="/auth/callback" element={<OAuthCallbackPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AuthProvider>

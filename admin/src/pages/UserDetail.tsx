@@ -3,6 +3,11 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { Icon } from '../components/icons';
 import {
+  RestrictionsModal,
+  restrictionSummary,
+  type UserRestrictionsState,
+} from '../components/RestrictionsModal';
+import {
   Badge,
   Card,
   ErrorBox,
@@ -44,6 +49,9 @@ interface UserDetailData {
   language: string;
   status: string;
   legacy_role: string;
+  /** Yeni sunucu sürümü döndürür; eski sürümde alan yoktur. */
+  suspended_until?: string | null;
+  suspension_reason?: string | null;
   show_last_seen: boolean;
   age_verification: { status: string; provider: string | null; reviewed_at: string | null } | null;
   kyc: {
@@ -98,10 +106,109 @@ interface UserDetailData {
 
 const STATUS_ACTIONS: { value: string; label: string; danger?: boolean }[] = [
   { value: 'active', label: 'Aktifleştir' },
-  { value: 'suspended', label: 'Geçici askıya al', danger: true },
+  { value: 'suspended', label: 'Yasakla (süreli / kalıcı)', danger: true },
   { value: 'restricted', label: 'Kalıcı kısıtla', danger: true },
   { value: 'closed', label: 'Hesabı kapat', danger: true },
 ];
+
+type BanMode = 'timed' | 'permanent';
+
+const BAN_PRESETS: Array<{ label: string; hours: number }> = [
+  { label: '1 saat', hours: 1 },
+  { label: '6 saat', hours: 6 },
+  { label: '24 saat', hours: 24 },
+  { label: '7 gün', hours: 168 },
+  { label: '30 gün', hours: 720 },
+];
+
+function banDurationLabel(hours: number): string {
+  if (hours % 24 === 0 && hours >= 24) return `${hours / 24} gün`;
+  return `${hours} saat`;
+}
+
+function UserRestrictionsCard({
+  userId,
+  username,
+  canEdit,
+  editBlockedReason,
+}: {
+  userId: string;
+  username: string;
+  canEdit: boolean;
+  editBlockedReason: string | null;
+}) {
+  const { data, loading, error, reload } = useAsync<UserRestrictionsState>(
+    () => rpc<UserRestrictionsState>('admin_get_user_restrictions', { p_user_id: userId }),
+    [userId],
+  );
+  const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
+  const summary = restrictionSummary(data);
+  const editable = canEdit && !editBlockedReason;
+
+  return (
+    <Card
+      title="Mesaj ve gönderi kısıtları"
+      subtitle="Günlük mesaj kotası ve gönderi kısıtı Europe/Istanbul gününe göre sıfırlanır."
+      actions={
+        editable ? (
+          <button
+            className="btn"
+            onClick={() => {
+              setSaved(null);
+              setOpen(true);
+            }}
+          >
+            Kısıtlamayı düzenle
+          </button>
+        ) : undefined
+      }
+    >
+      {saved && <div className="alert success">{saved}</div>}
+      {loading && !data ? (
+        <p className="muted">Kısıtlamalar yükleniyor…</p>
+      ) : error ? (
+        <ErrorBox error={error} onRetry={reload} />
+      ) : (
+        <KeyValue
+          rows={[
+            ['Mesaj kotası', summary.message],
+            ['Gönderi kısıtı', summary.post],
+            [
+              'Bugün kullanım',
+              data
+                ? `${formatNumber(data.messages_today)} mesaj · ${formatNumber(data.posts_today)} gönderi`
+                : '—',
+            ],
+            [
+              'Son kısıt güncellemesi',
+              data?.restrictions_updated_at
+                ? formatDateTime(data.restrictions_updated_at)
+                : 'Henüz kısıt uygulanmamış',
+            ],
+          ]}
+        />
+      )}
+      {canEdit && editBlockedReason && <p className="muted small">{editBlockedReason}</p>}
+      {!canEdit && (
+        <p className="muted small">Kısıtlama düzenlemek için kullanıcı yönetimi yetkisi gerekir.</p>
+      )}
+      {open && (
+        <RestrictionsModal
+          open={open}
+          userId={userId}
+          username={username}
+          onClose={() => setOpen(false)}
+          onSaved={() => {
+            setOpen(false);
+            setSaved('Kısıtlamalar güncellendi ve denetim kaydına yazıldı.');
+            reload();
+          }}
+        />
+      )}
+    </Card>
+  );
+}
 
 export function UserDetail() {
   const { id } = useParams<{ id: string }>();
@@ -126,6 +233,8 @@ export function UserDetail() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [discoverTarget, setDiscoverTarget] = useState<'hide' | 'show' | null>(null);
+  const [banMode, setBanMode] = useState<BanMode>('timed');
+  const [banHours, setBanHours] = useState(24);
 
   const canManage = hasPermission('users.manage');
   const isSuperAdmin = me?.role === 'super_admin';
@@ -135,14 +244,29 @@ export function UserDetail() {
     if (!statusTarget || !id) return;
     setBusy(true);
     setActionError(null);
+    const banning = statusTarget.value === 'suspended';
     try {
-      await rpc('admin_set_user_status', {
-        p_user_id: id,
-        p_status: statusTarget.value,
-        p_reason: reason,
-      });
+      if (banning) {
+        // Yasak her zaman admin_ban_user ile uygulanır: süre, oturum iptali ve
+        // kullanıcıya bildirim tek yerde toplanır (admin_set_user_status kalıcı ban atar).
+        await rpc('admin_ban_user', {
+          p_user_id: id,
+          p_duration_hours: banMode === 'timed' ? banHours : null,
+          p_reason: reason,
+        });
+      } else {
+        await rpc('admin_set_user_status', {
+          p_user_id: id,
+          p_status: statusTarget.value,
+          p_reason: reason,
+        });
+      }
       setStatusTarget(null);
-      setNotice('Hesap durumu güncellendi ve denetim kaydına yazıldı.');
+      setNotice(
+        banning
+          ? `Hesap ${banMode === 'timed' ? `${banDurationLabel(banHours)} süreyle` : 'kalıcı olarak'} yasaklandı; kullanıcıya bildirim gönderildi ve denetim kaydına yazıldı.`
+          : 'Hesap durumu güncellendi ve denetim kaydına yazıldı.',
+      );
       reload();
     } catch (caught) {
       setActionError(friendlyError(caught));
@@ -354,6 +478,12 @@ export function UserDetail() {
             title="Hesap işlemleri"
             subtitle="Tüm işlemler gerekçe ve denetim kaydı ile sunucuda doğrulanır."
           >
+            {data.suspended_until ? (
+              <div className="alert warn" style={{ marginBottom: 10 }}>
+                Bu hesap {formatDateTime(data.suspended_until)} tarihine kadar yasaklı.
+                {data.suspension_reason ? ` Gerekçe: ${data.suspension_reason}` : ''}
+              </div>
+            ) : null}
             {!canManage ? (
               <p className="muted">Hesap durumu değiştirme yetkiniz yok.</p>
             ) : (
@@ -364,6 +494,8 @@ export function UserDetail() {
                     className={`btn ${action.danger ? 'danger' : ''}`}
                     onClick={() => {
                       setActionError(null);
+                      setBanMode('timed');
+                      setBanHours(24);
                       setStatusTarget(action);
                     }}
                   >
@@ -424,6 +556,19 @@ export function UserDetail() {
               </div>
             )}
           </Card>
+
+          <UserRestrictionsCard
+            userId={data.user_id}
+            username={data.username}
+            canEdit={canManage}
+            editBlockedReason={
+              data.user_id === me?.user_id
+                ? 'Kendi hesabınıza kısıt uygulayamazsınız.'
+                : data.admin_member && !isSuperAdmin
+                  ? 'Yönetici hesaplarına yalnızca süper admin kısıt uygulayabilir.'
+                  : null
+            }
+          />
         </div>
 
         <div className="stack">
@@ -513,7 +658,6 @@ export function UserDetail() {
                 rows={[
                   ['Rol', roleLabel(data.admin_member.role)],
                   ['Aktif', data.admin_member.active ? 'Evet' : 'Hayır'],
-                  ['MFA zorunlu', data.admin_member.mfa_required ? 'Evet' : 'Hayır'],
                   ['Görünen ad', data.admin_member.display_name ?? '—'],
                   ['Atanma', formatDateTime(data.admin_member.created_at)],
                   ['Kendi hesabınız', data.user_id === me?.user_id ? 'Evet' : 'Hayır'],
@@ -529,12 +673,55 @@ export function UserDetail() {
         title={statusTarget?.label ?? ''}
         description={`@${data.username} hesabı için yeni durum: ${statusTarget?.label}. Gerekçe denetim kaydına yazılır.`}
         danger={statusTarget?.danger}
-        confirmLabel="Durumu uygula"
+        confirmLabel={statusTarget?.value === 'suspended' ? (banMode === 'timed' ? 'Süreli yasakla' : 'Kalıcı yasakla') : 'Durumu uygula'}
         busy={busy}
         error={actionError}
         onCancel={() => setStatusTarget(null)}
         onConfirm={changeStatus}
-      />
+      >
+        {statusTarget?.value === 'suspended' ? (
+          <div className="stack" style={{ gap: 10, marginBottom: 12 }}>
+            <div className="row gap">
+              <button
+                type="button"
+                className={`btn tiny ${banMode === 'timed' ? 'primary' : ''}`}
+                onClick={() => setBanMode('timed')}
+              >
+                Süreli
+              </button>
+              <button
+                type="button"
+                className={`btn tiny ${banMode === 'permanent' ? 'primary' : ''}`}
+                onClick={() => setBanMode('permanent')}
+              >
+                Kalıcı
+              </button>
+            </div>
+            {banMode === 'timed' ? (
+              <div className="row gap" style={{ flexWrap: 'wrap' }}>
+                {BAN_PRESETS.map((preset) => (
+                  <button
+                    key={preset.hours}
+                    type="button"
+                    className={`btn tiny ${banHours === preset.hours ? 'primary' : ''}`}
+                    onClick={() => setBanHours(preset.hours)}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="alert warn">
+                Kalıcı yasak, bir yönetici kaldırana kadar devam eder.
+              </div>
+            )}
+            <p className="muted small">
+              Kullanıcının oturumları kapatılır, uygulamadan düşer ve girdiğiniz süre ile gerekçe
+              kendi dilinde bildirim olarak gönderilir.
+            </p>
+          </div>
+        ) : null}
+      </ReasonModal>
 
       <ReasonModal
         open={Boolean(discoverTarget)}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { supabase } from '../lib/supabase';
+import { syncAdminGate } from '../lib/gate';
 import { useAuth } from './AuthProvider';
 import { FullScreenLoader } from './RequireAdmin';
 
@@ -15,6 +16,18 @@ interface EnrollResult {
   totp: { qr_code: string; secret: string; uri: string };
 }
 
+const FRIENDLY_BASE = 'Sigo Admin';
+
+function pickFriendlyName(factors: TotpFactor[]): string {
+  const names = new Set(factors.map((f) => f.friendly_name ?? ''));
+  if (!names.has(FRIENDLY_BASE)) return FRIENDLY_BASE;
+  for (let i = 2; i < 100; i += 1) {
+    const candidate = `${FRIENDLY_BASE} ${i}`;
+    if (!names.has(candidate)) return candidate;
+  }
+  return `${FRIENDLY_BASE} ${Date.now()}`;
+}
+
 function mfaMessage(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
   const lower = raw.toLowerCase();
@@ -22,6 +35,12 @@ function mfaMessage(error: unknown): string {
     return 'Kod hatalı. Authenticator uygulamasındaki güncel 6 haneli kodu girin.';
   }
   if (lower.includes('expired')) return 'Doğrulama süresi doldu. Tekrar deneyin.';
+  if (lower.includes('friendly name') && lower.includes('already exists')) {
+    return 'Önceki yarım kalan authenticator kaydıyla çakışma oluştu. Sayfayı yenileyip tekrar deneyin.';
+  }
+  if (lower.includes('maximum number') || lower.includes('too many')) {
+    return 'Çok fazla yarım kalmış doğrulama kaydı var. Lütfen sistem yöneticinize başvurun.';
+  }
   if (lower.includes('not enabled') || lower.includes('mfa')) {
     return `İki adımlı doğrulama başlatılamadı: ${raw}`;
   }
@@ -70,17 +89,20 @@ function MfaScreen({ onVerified }: { onVerified: () => void }) {
         const { data, error: listError } = await supabase.auth.mfa.listFactors();
         if (listError) throw listError;
         if (!alive) return;
-        const totp = (data?.totp ?? []) as unknown as TotpFactor[];
+        let totp = (data?.totp ?? []) as unknown as TotpFactor[];
         const verified = totp.find((f) => f.status === 'verified');
         if (verified) {
           setFactorId(verified.id);
           setMode('challenge');
           return;
         }
+        // Daha önce yarım kalmış (doğrulanmamış) TOTP kayıtlarını temizlemeyi dene.
+        // Bazı Supabase sürümleri AAL1 oturumunda silmeye izin vermez; silinemeyen
+        // eski kayıtlar yeni faktör doğrulandığında sunucuda otomatik temizlenir.
+        let triedCleanup = false;
         for (const factor of totp) {
           if (factor.status !== 'verified') {
-            // Supabase unenroll AAL2 isteyebilir; eski yarım kayıt kaldırılamazsa
-            // yeni faktör kaydı yine de denenir.
+            triedCleanup = true;
             try {
               await supabase.auth.mfa.unenroll({ factorId: factor.id });
             } catch {
@@ -88,9 +110,22 @@ function MfaScreen({ onVerified }: { onVerified: () => void }) {
             }
           }
         }
+        if (triedCleanup) {
+          const { data: refreshedList, error: refreshError } = await supabase.auth.mfa.listFactors();
+          if (!alive) return;
+          if (!refreshError) {
+            totp = (refreshedList?.totp ?? []) as unknown as TotpFactor[];
+            const verifiedNow = totp.find((f) => f.status === 'verified');
+            if (verifiedNow) {
+              setFactorId(verifiedNow.id);
+              setMode('challenge');
+              return;
+            }
+          }
+        }
         const { data: enrolled, error: enrollError } = await supabase.auth.mfa.enroll({
           factorType: 'totp',
-          friendlyName: 'Sigo Admin',
+          friendlyName: pickFriendlyName(totp),
         });
         if (enrollError) throw enrollError;
         if (!alive) return;
@@ -137,7 +172,8 @@ function MfaScreen({ onVerified }: { onVerified: () => void }) {
         });
         if (verifyError) throw verifyError;
       }
-      await supabase.auth.refreshSession();
+      const { data: refreshed } = await supabase.auth.refreshSession();
+      await syncAdminGate(refreshed.session ?? null);
       onVerified();
     } catch (err) {
       setError(mfaMessage(err));

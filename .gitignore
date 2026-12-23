@@ -40,3 +40,14 @@ app/credentials.dev.backup.json
 
 # Kişisel not dosyası
 user_msgs.txt
+
+# Yerel araç/artık çıktıları (commit edilmez)
+out.json
+apply_result.json
+tmp/
+admin/tsconfig.tsbuildinfo
+supabase/supabase/
+
+# Hassas şirket/kişisel belgeler — public depoya asla girmez
+stripe-gonderilen-belgeler/
+qoder-ambassador/

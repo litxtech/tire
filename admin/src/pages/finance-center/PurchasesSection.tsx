@@ -3,12 +3,13 @@ import { rpc } from '../../lib/rpc';
 import { useAsync } from '../../lib/hooks';
 import { initials } from '../../lib/format';
 import { useAuth } from '../../auth/AuthProvider';
-import { Card, ErrorBox, InfoBanner, KeyValue, Loading, Modal, Pager } from '../../components/ui';
+import { ActionMenu, Card, Chip, ErrorBox, IconButton, KeyValue, Loading, Modal, Note, Pager, Segmented } from '../../components/ui';
 import { useFinanceFilters } from './filters';
 import { DataTable, JsonPretty, StatusBadge, Tiles, downloadBlob, dt, exportTableCsv, exportTableXlsx, logFinanceAction, money, num, toneFor } from './shared';
 import type { Rec } from './shared';
 import type { SectionProps } from './OverviewSection';
 import { buildFinancePdfBlob, reportFilename, type FinanceReportDoc } from './financeCenterPdf';
+import { CoinRefundPanel } from './CoinRefundPanel';
 
 const LIMIT = 50;
 
@@ -24,7 +25,7 @@ function ReceiverCell({ row }: { row: Rec }) {
       )}
       <div style={{ minWidth: 0 }}>
         <strong>@{row.username ?? '—'}</strong>
-        <div className="muted" style={{ fontSize: 10.5 }}>{row.country_code ?? '—'} · {row.public_id ?? '—'}</div>
+        <span className="cell-sub">{row.country_code ?? '—'} · {row.public_id ?? '—'}</span>
       </div>
     </div>
   );
@@ -293,135 +294,138 @@ export function PurchasesSection({
     }
   };
 
+  const exportSalesCsv = () =>
+    exportTableCsv(
+      'sigo-coin-satislari.csv',
+      [
+        { label: 'Ödeme ID', value: (r) => r.payment_id },
+        { label: 'Kullanıcı ID', value: (r) => r.user_id },
+        { label: 'Kullanıcı adı', value: (r) => r.username },
+        { label: 'Ülke', value: (r) => r.country_code },
+        { label: 'Paket', value: (r) => r.package_name },
+        { label: 'Paket kodu', value: (r) => r.package_code },
+        { label: 'Sağlayıcı', value: (r) => r.provider },
+        { label: 'Platform', value: (r) => r.platform },
+        { label: 'Durum', value: (r) => r.payment_status },
+        { label: 'Tutar (minor)', value: (r) => r.amount_minor },
+        { label: 'Para birimi', value: (r) => r.currency },
+        { label: 'Temel coin', value: (r) => r.base_coins },
+        { label: 'Bonus coin', value: (r) => r.bonus_coins },
+        { label: 'Toplam coin', value: (r) => r.total_coins },
+        { label: 'Sağlayıcı ödeme ID', value: (r) => r.provider_payment_id },
+        { label: 'İade (minor)', value: (r) => r.refunds_minor },
+        { label: 'İade durumu', value: (r) => r.refund_status },
+        { label: 'Kesinti (minor)', value: (r) => r.fee_minor },
+        { label: 'Kesinti kaynağı', value: (r) => r.fee_source },
+        { label: 'Yüklenen coin', value: (r) => r.coin_credited_coins },
+        { label: 'Oluşturma', value: (r) => r.created_at },
+        { label: 'Ödeme', value: (r) => r.paid_at ?? '' },
+      ],
+      rows,
+      { report: 'coin_purchases' },
+    );
+
+  const exportSalesXlsx = () =>
+    exportTableXlsx(
+      'sigo-coin-satislari.xlsx',
+      'Coin Satışları',
+      [
+        ['Ödeme ID', 'Kullanıcı ID', 'Kullanıcı', 'Ülke', 'Paket', 'Kod', 'Sağlayıcı', 'Platform', 'Durum', 'Tutar (minor)', 'Para birimi', 'Temel coin', 'Bonus coin', 'Toplam coin', 'Sağlayıcı ödeme ID', 'İade (minor)', 'İade durumu', 'Kesinti (minor)', 'Kesinti kaynağı', 'Yüklenen coin', 'Oluşturma', 'Ödeme zamanı'],
+        ...rows.map((r) => [
+          r.payment_id,
+          r.user_id,
+          r.username,
+          r.country_code,
+          r.package_name,
+          r.package_code,
+          r.provider,
+          r.platform,
+          r.payment_status,
+          Number(r.amount_minor ?? 0),
+          r.currency,
+          Number(r.base_coins ?? 0),
+          Number(r.bonus_coins ?? 0),
+          Number(r.total_coins ?? 0),
+          r.provider_payment_id,
+          Number(r.refunds_minor ?? 0),
+          r.refund_status,
+          r.fee_minor === null || r.fee_minor === undefined ? '' : Number(r.fee_minor),
+          r.fee_source ?? '',
+          Number(r.coin_credited_coins ?? 0),
+          r.created_at,
+          r.paid_at ?? '',
+        ]),
+      ],
+      { report: 'coin_purchases' },
+    );
+
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
-      <InfoBanner title="Coin satışı ile coin harcaması ayrıdır" tone="info">
-        Bu bölüm yalnızca gerçek para karşılığı coin satın alma işlemlerini gösterir. Aynı coinlerin sonradan harcanması ayrı bir tüketim geliri ölçüsüdür ve burada gelir olarak ikinci kez sayılmaz. Coin yükleme (ödeme) ile coin harcama farklı bölümlerdedir.
-      </InfoBanner>
+    <div style={{ display: 'grid', gap: 14 }}>
+      <Note tone="info" icon="info" title="Coin satışı ile coin harcaması ayrıdır">
+        Bu bölüm yalnızca gerçek para karşılığı coin satın alma işlemlerini gösterir. Aynı coinlerin
+        sonradan harcanması ayrı bir tüketim geliri ölçüsüdür ve burada ikinci kez sayılmaz.
+      </Note>
 
       <Card
         title="Coin satışları ve ödeme işlemleri"
-        subtitle="Alıcı avatarları, paket, coin miktarı, ödenen tutar, sağlayıcı, platform, durum ve iade bilgisi. Temiz PDF seçili filtredeki tüm satırları içerir."
+        subtitle="Alıcı, paket, coin miktarı, ödenen tutar, sağlayıcı, durum ve iade. Satıra tıklayarak detayı açın."
         actions={
           <div className="row wrap gap" style={{ alignItems: 'center' }}>
-            <div className="row gap" style={{ alignItems: 'center' }}>
-              <button
-                className={`btn small ${view === 'sales' ? 'primary' : ''}`}
-                onClick={() => {
-                  setView('sales');
-                  setOffset(0);
-                }}
-              >
-                Satış işlemleri
-              </button>
-              <button
-                className={`btn small ${view === 'payers' ? 'primary' : ''}`}
-                onClick={() => {
-                  setView('payers');
-                  setPayerOffset(0);
-                }}
-              >
-                Ödeme yapanlar
-              </button>
-              <button
-                className={`btn small ${state.preset === 'today' && state.status === 'paid' ? 'primary' : ''}`}
-                onClick={() => {
-                  applyPreset('today');
-                  setField('status', 'paid');
-                  setField('userId', '');
-                  setField('txnId', '');
-                  setView('sales');
-                  setOffset(0);
-                }}
-              >
-                Bugün
-              </button>
-            </div>
-            <button
-              className="btn small primary"
-              disabled={pdfBusy || !canExport}
-              title={!canExport ? 'finance.center.export yetkisi gerekir' : undefined}
-              onClick={() => void exportPdf()}
+            <Segmented<'sales' | 'payers'>
+              ariaLabel="Görünüm"
+              value={view}
+              onChange={(next) => {
+                setView(next);
+                setOffset(0);
+                setPayerOffset(0);
+              }}
+              options={[
+                { id: 'sales', label: 'Satış işlemleri' },
+                { id: 'payers', label: 'Ödeme yapanlar' },
+              ]}
+            />
+            <Chip
+              active={state.preset === 'today' && state.status === 'paid'}
+              icon="today"
+              title="Bugünkü başarılı ödemeler"
+              onClick={() => {
+                applyPreset('today');
+                setField('status', 'paid');
+                setField('userId', '');
+                setField('txnId', '');
+                setView('sales');
+                setOffset(0);
+              }}
             >
-              {pdfBusy ? 'PDF hazırlanıyor…' : 'Temiz PDF indir'}
-            </button>
-            <button
-              className="btn small"
-              disabled={!list.data}
-              onClick={() =>
-                exportTableCsv(
-                  'sigo-coin-satislari.csv',
-                  [
-                    { label: 'Ödeme ID', value: (r) => r.payment_id },
-                    { label: 'Kullanıcı ID', value: (r) => r.user_id },
-                    { label: 'Kullanıcı adı', value: (r) => r.username },
-                    { label: 'Ülke', value: (r) => r.country_code },
-                    { label: 'Paket', value: (r) => r.package_name },
-                    { label: 'Paket kodu', value: (r) => r.package_code },
-                    { label: 'Sağlayıcı', value: (r) => r.provider },
-                    { label: 'Platform', value: (r) => r.platform },
-                    { label: 'Durum', value: (r) => r.payment_status },
-                    { label: 'Tutar (minor)', value: (r) => r.amount_minor },
-                    { label: 'Para birimi', value: (r) => r.currency },
-                    { label: 'Temel coin', value: (r) => r.base_coins },
-                    { label: 'Bonus coin', value: (r) => r.bonus_coins },
-                    { label: 'Toplam coin', value: (r) => r.total_coins },
-                    { label: 'Sağlayıcı ödeme ID', value: (r) => r.provider_payment_id },
-                    { label: 'İade (minor)', value: (r) => r.refunds_minor },
-                    { label: 'İade durumu', value: (r) => r.refund_status },
-                    { label: 'Kesinti (minor)', value: (r) => r.fee_minor },
-                    { label: 'Kesinti kaynağı', value: (r) => r.fee_source },
-                    { label: 'Yüklenen coin', value: (r) => r.coin_credited_coins },
-                    { label: 'Oluşturma', value: (r) => r.created_at },
-                    { label: 'Ödeme', value: (r) => r.paid_at ?? '' },
-                  ],
-                  rows,
-                  { report: 'coin_purchases' },
-                )
-              }
-            >
-              CSV indir
-            </button>
-            <button
-              className="btn small"
-              disabled={!list.data}
-              onClick={() =>
-                exportTableXlsx(
-                  'sigo-coin-satislari.xlsx',
-                  'Coin Satışları',
-                  [
-                    ['Ödeme ID', 'Kullanıcı ID', 'Kullanıcı', 'Ülke', 'Paket', 'Kod', 'Sağlayıcı', 'Platform', 'Durum', 'Tutar (minor)', 'Para birimi', 'Temel coin', 'Bonus coin', 'Toplam coin', 'Sağlayıcı ödeme ID', 'İade (minor)', 'İade durumu', 'Kesinti (minor)', 'Kesinti kaynağı', 'Yüklenen coin', 'Oluşturma', 'Ödeme zamanı'],
-                    ...rows.map((r) => [
-                      r.payment_id,
-                      r.user_id,
-                      r.username,
-                      r.country_code,
-                      r.package_name,
-                      r.package_code,
-                      r.provider,
-                      r.platform,
-                      r.payment_status,
-                      Number(r.amount_minor ?? 0),
-                      r.currency,
-                      Number(r.base_coins ?? 0),
-                      Number(r.bonus_coins ?? 0),
-                      Number(r.total_coins ?? 0),
-                      r.provider_payment_id,
-                      Number(r.refunds_minor ?? 0),
-                      r.refund_status,
-                      r.fee_minor === null || r.fee_minor === undefined ? '' : Number(r.fee_minor),
-                      r.fee_source ?? '',
-                      Number(r.coin_credited_coins ?? 0),
-                      r.created_at,
-                      r.paid_at ?? '',
-                    ]),
-                  ],
-                  { report: 'coin_purchases' },
-                )
-              }
-            >
-              Excel indir
-            </button>
+              Bugün
+            </Chip>
+            <ActionMenu
+              label={pdfBusy ? 'PDF hazırlanıyor…' : 'Dışa aktar'}
+              items={[
+                {
+                  id: 'pdf',
+                  label: 'Temiz PDF',
+                  hint: view === 'payers' ? 'Ödeme yapanlar' : 'Satış listesi',
+                  icon: 'reports',
+                  disabled: pdfBusy || !canExport,
+                  onSelect: () => void exportPdf(),
+                },
+                {
+                  id: 'csv',
+                  label: 'CSV',
+                  icon: 'download',
+                  disabled: !list.data,
+                  onSelect: exportSalesCsv,
+                },
+                {
+                  id: 'xlsx',
+                  label: 'Excel',
+                  icon: 'download',
+                  disabled: !list.data,
+                  onSelect: exportSalesXlsx,
+                },
+              ]}
+            />
           </div>
         }
       >
@@ -494,6 +498,26 @@ export function PurchasesSection({
                         <div>
                           <div>{r.providers ?? '—'}</div>
                           <div className="muted" style={{ fontSize: 10.5 }}>{r.platforms ?? '—'}</div>
+                        </div>
+                      ),
+                    },
+                    {
+                      key: 'action',
+                      label: '',
+                      align: 'right',
+                      render: (r) => (
+                        <div className="row-actions">
+                          <IconButton
+                            icon="filter"
+                            label="Bu kullanıcının satış işlemlerini listele"
+                            size="sm"
+                            tone="outline"
+                            onClick={() => {
+                              setField('userId', String(r.user_id));
+                              setView('sales');
+                              setOffset(0);
+                            }}
+                          />
                         </div>
                       ),
                     },
@@ -616,6 +640,22 @@ export function PurchasesSection({
                   label: 'İşlem kimliği',
                   render: (r) => <span className="muted" style={{ fontSize: 10.5 }}>{String(r.provider_payment_id ?? '—').slice(0, 24)}</span>,
                 },
+                {
+                  key: 'action',
+                  label: '',
+                  align: 'right',
+                  render: (r) => (
+                    <div className="row-actions">
+                      <IconButton
+                        icon="eye"
+                        label="Ödeme detayını aç"
+                        size="sm"
+                        tone="outline"
+                        onClick={() => openDetail(r)}
+                      />
+                    </div>
+                  ),
+                },
               ]}
             />
             <Pager total={Number(list.data.total_count ?? 0)} limit={LIMIT} offset={offset} onChange={setOffset} />
@@ -673,10 +713,15 @@ export function PurchasesSection({
               </Card>
             )}
             {!canManage && (
-              <InfoBanner title="Yönetim yetkisi gerekli" tone="warning">
+              <Note tone="warning" icon="lock" title="Yönetim yetkisi gerekli">
                 Ödeme kesintisi kaydetmek için finance.center.manage yetkisi gerekir.
-              </InfoBanner>
+              </Note>
             )}
+            <CoinRefundPanel
+              key={String(detail.payment_id ?? '')}
+              payment={detail}
+              onDone={() => list.reload()}
+            />
             <details>
               <summary className="muted" style={{ cursor: 'pointer' }}>Ham kayıt</summary>
               <JsonPretty value={detail} />

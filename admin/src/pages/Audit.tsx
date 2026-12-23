@@ -14,7 +14,7 @@ import {
   Pager,
   Tabs,
 } from '../components/ui';
-import { useAsync, useDebouncedValue } from '../lib/hooks';
+import { useAsync, useDebouncedValue, useTabParam } from '../lib/hooks';
 import { rpc } from '../lib/rpc';
 import {
   auditActionLabel,
@@ -61,7 +61,7 @@ const LIMIT = 50;
 export function Audit() {
   const [from, setFrom] = useState(dateInputValue(29));
   const [to, setTo] = useState(dateInputValue(0));
-  const [tab, setTab] = useState<'admin' | 'finance'>('admin');
+  const [tab, setTab] = useTabParam<'admin' | 'finance'>(['admin', 'finance'], 'admin');
   const [params] = useSearchParams();
   const entityId = params.get('entity_id') ?? '';
 

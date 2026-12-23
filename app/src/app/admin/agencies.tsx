@@ -4,6 +4,7 @@ import { useAdmin } from '@/features/admin/AdminContext';
 import { AdminHeader, AdminPage, TabsBar } from '@/features/admin/ui';
 import { OverviewTab } from '@/features/admin/agency/OverviewTab';
 import { ApplicationsTab, ApplicationSheet } from '@/features/admin/agency/ApplicationsTab';
+import { PartnerApplicationsTab, PartnerApplicationSheet } from '@/features/admin/agency/PartnerApplicationsTab';
 import { AgenciesTab } from '@/features/admin/agency/AgenciesTab';
 import { PlansTab } from '@/features/admin/agency/PlansTab';
 import { LedgerTab } from '@/features/admin/agency/LedgerTab';
@@ -23,6 +24,7 @@ interface AgencyTabDef {
 const TABS: readonly AgencyTabDef[] = [
   { key: 'overview', label: 'Genel Bakış', permissions: ['agencies.view'] },
   { key: 'applications', label: 'Başvurular', permissions: ['agencies.view'] },
+  { key: 'webApplications', label: 'Web Başvuruları', permissions: ['agencies.view'] },
   { key: 'agencies', label: 'Ajanslar', permissions: ['agencies.view'] },
   { key: 'plans', label: 'Komisyon Planları', permissions: ['agencies.view'] },
   { key: 'ledger', label: 'Komisyon Defteri', permissions: ['agencies.finance'] },
@@ -38,6 +40,7 @@ export default function AdminAgenciesScreen() {
   const { has } = useAdmin();
   const [tab, setTab] = useState('overview');
   const [openApplication, setOpenApplication] = useState<string | null>(null);
+  const [openWebApplication, setOpenWebApplication] = useState<string | null>(null);
 
   const tabs = useMemo(
     () =>
@@ -62,6 +65,9 @@ export default function AdminAgenciesScreen() {
         {active === 'applications' ? (
           <ApplicationsTab onChanged={noop} onOpenApplication={setOpenApplication} />
         ) : null}
+        {active === 'webApplications' ? (
+          <PartnerApplicationsTab onOpenApplication={setOpenWebApplication} />
+        ) : null}
         {active === 'agencies' ? <AgenciesTab onChanged={noop} /> : null}
         {active === 'plans' ? <PlansTab /> : null}
         {active === 'ledger' ? <LedgerTab /> : null}
@@ -76,6 +82,13 @@ export default function AdminAgenciesScreen() {
         <ApplicationSheet
           id={openApplication}
           onClose={() => setOpenApplication(null)}
+          onChanged={noop}
+        />
+      ) : null}
+      {openWebApplication ? (
+        <PartnerApplicationSheet
+          id={openWebApplication}
+          onClose={() => setOpenWebApplication(null)}
           onChanged={noop}
         />
       ) : null}

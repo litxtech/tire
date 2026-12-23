@@ -40,6 +40,7 @@ import {
   uploadFile,
 } from '@/lib/api';
 import { countryName, flagEmoji } from '@/lib/countries';
+import { GENDER_OPTIONS } from '@/lib/genders';
 import { supabase } from '@/lib/supabase';
 import {
   displayName,
@@ -639,14 +640,8 @@ function EditProfileModal({
           </Field>
 
           <Field label="Gender" optional>
-            <div className="segmented" role="group" aria-label="Gender">
-              {(
-                [
-                  ['female', 'Female'],
-                  ['male', 'Male'],
-                  ['other', 'Other'],
-                ] as const
-              ).map(([value, label]) => (
+            <div className="segmented segmented--wrap" role="group" aria-label="Gender">
+              {GENDER_OPTIONS.map(({ value, label }) => (
                 <button
                   key={value}
                   type="button"

@@ -9,6 +9,10 @@
 // non-binary categories are only generated for jurisdictions where such
 // identities are not criminalized (RESTRICTED_COUNTRY_CLUSTERS is skipped for
 // those categories; their global hub page still exists in every language).
+//
+// The city depth is scoped by identity-scope.mjs: leading cities per country
+// keep a page, the remaining city x identity combinations are not published and
+// answer with a 301 to the country page of the same category (see REDIRECTS).
 import { IDENTITY_COPY, IDENTITY_KEYS } from './identity-copy.mjs';
 import { IDENTITY_LOCAL_COPY } from './identity-local-copy.mjs';
 import { COUNTRIES } from './countries.mjs';
@@ -18,6 +22,7 @@ import { identityGuideMeta } from './landings-identity-guides.mjs';
 import { identityCountryGuideMeta, identityCountryGuidesForLanguage } from './landings-identity-countries.mjs';
 import { BLOG_POSTS, BLOG_INDEXES } from './blog.mjs';
 import { LANGUAGES } from './languages/index.mjs';
+import { identityCityPageIsLive } from './identity-scope.mjs';
 
 export { IDENTITY_KEYS, IDENTITY_COPY };
 
@@ -184,11 +189,91 @@ function chooseDescription(candidates) {
   return fallback;
 }
 
+/**
+ * SERP description that is both in range and unique.
+ *
+ * The old helper fell back to the language's generic `baseDesc` whenever a
+ * place-aware template was too long, which handed several hundred pages in the
+ * same language an identical description — one of the reasons Google kept the
+ * identity pages out of the index. Here the place-specific template is kept and
+ * shortened (sentence by sentence, then at a word boundary) so the city and
+ * country names survive, and a registry rejects any repeat.
+ */
+function fitWithinRange(text, min = 70, max = 190) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  if (displayLength(clean) <= max) return clean;
+  const sentences = clean.split(/(?<=[.。!?؟؛])\s+/).filter(Boolean);
+  if (sentences.length > 1) {
+    let joined = clean;
+    for (let take = sentences.length - 1; take >= 1; take -= 1) {
+      joined = sentences.slice(0, take).join(' ').trim();
+      const w = displayLength(joined);
+      if (w >= min && w <= max) return joined;
+      if (w > max) continue;
+      break;
+    }
+  }
+  let cut = truncateToWidth(clean, max - 1);
+  const lastSpace = cut.lastIndexOf(' ');
+  if (lastSpace > cut.length * 0.6) cut = cut.slice(0, lastSpace);
+  cut = `${cut.trimEnd()}…`;
+  if (displayLength(cut) < min) return clean;
+  return cut;
+}
+
+function chooseUniqueDescription(candidates, tags, registry) {
+  const cleaned = candidates
+    .map((text) => String(text || '').replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+  const shapes = [];
+  for (const text of cleaned) {
+    const fitted = fitWithinRange(text);
+    if (fitted) shapes.push(fitted);
+    if (fitted !== text && displayLength(text) >= 70 && displayLength(text) <= 190) shapes.push(text);
+  }
+  for (const shape of shapes) {
+    const suffixes = ['', ...tags.filter(Boolean).map((tag) => ` ${tag}`)];
+    for (const suffix of suffixes) {
+      const candidate = `${shape}${suffix}`.trim();
+      const w = displayLength(candidate);
+      if (w < 60 || w > 190) continue;
+      const key = candidate.toLowerCase();
+      if (registry.has(key)) continue;
+      registry.add(key);
+      return candidate;
+    }
+  }
+  const fallback = shapes[0] || cleaned[0] || '';
+  const padded = displayLength(fallback) < 70 ? `${fallback} Sigo 18+.`.trim() : fallback;
+  return truncateToWidth(padded, 190);
+}
+
+function existingDescriptionRegistry() {
+  const registry = new Set();
+  const add = (text) => {
+    if (text) registry.add(String(text).replace(/\s+/g, ' ').trim().toLowerCase());
+  };
+  for (const lang of LANGUAGES) {
+    add(lang.meta?.home?.description);
+    add(lang.meta?.features?.description);
+    add(lang.meta?.faq?.description);
+    add(lang.meta?.download?.description);
+  }
+  for (const item of LANDINGS) add(item.meta?.description);
+  for (const item of COUNTRIES) add(item.meta?.description);
+  for (const item of CITIES) add(item.meta?.description);
+  for (const item of BLOG_POSTS) add(item.description);
+  for (const key of Object.keys(BLOG_INDEXES)) add(BLOG_INDEXES[key].description);
+  return registry;
+}
+
 let cache = null;
 
 function ensureBuilt() {
   if (cache) return cache;
   const registry = existingTitleRegistry();
+  const descRegistry = existingDescriptionRegistry();
 
   const citiesByCountryKey = new Map();
   for (const city of CITIES) {
@@ -206,6 +291,8 @@ function ensureBuilt() {
 
   const pages = [];
   const byPath = new Map();
+  // Retired city x identity paths -> the strongest page that replaces them.
+  const redirects = new Map();
   const hubIndex = new Map(); // `${lang}|${key}` -> page
   const countryIndex = new Map(); // `${lang}|${key}|${country.key}` -> page
   const cityIndex = new Map(); // `${lang}|${key}|${city.key}` -> page
@@ -254,7 +341,11 @@ function ensureBuilt() {
         fallbackTitle,
         registry,
       );
-      const description = chooseDescription([fill(copy.hubDesc, vars), copy.baseDesc]);
+      const description = chooseUniqueDescription(
+        [fill(copy.hubDesc, vars), copy.baseDesc],
+        [`· ${idc.label}`],
+        descRegistry,
+      );
       const page = {
         key: `identity-hub-${lang.code}-${identityKey}`,
         kind: 'hub',
@@ -315,7 +406,11 @@ function ensureBuilt() {
         fallbackTitle,
         registry,
       );
-      const description = chooseDescription([fill(copy.countryDesc, vars), copy.baseDesc]);
+      const description = chooseUniqueDescription(
+        [fill(copy.countryDesc, vars), copy.baseDesc],
+        [`· ${country.name}`, `· ${idc.label}`],
+        descRegistry,
+      );
       const localCopy = IDENTITY_LOCAL_COPY[country.language] || IDENTITY_LOCAL_COPY.en;
       const page = {
         key: `identity-country-${country.key}-${identityKey}`,
@@ -370,6 +465,18 @@ function ensureBuilt() {
         continue;
       }
       const idc = copy.identities[identityKey];
+      // Scoped-out combinations answer with a 301 so their accumulated links
+      // and impressions consolidate onto the country page of the category.
+      if (!identityCityPageIsLive(city, identityKey)) {
+        const replacement = countryIndex.get(
+          `${city.language}|${identityKey}|${city.countryKey}`,
+        );
+        redirects.set(
+          `/${city.language}/${idc.slug}/${city.countrySlug}/${city.slug}/`,
+          replacement ? replacement.path : identityHubPath(city.language, identityKey),
+        );
+        continue;
+      }
       const vars = {
         phrase: idc.phrase,
         label: idc.label,
@@ -392,7 +499,11 @@ function ensureBuilt() {
         fallbackTitle,
         registry,
       );
-      const description = chooseDescription([fill(copy.cityDesc, vars), copy.baseDesc]);
+      const description = chooseUniqueDescription(
+        [fill(copy.cityDesc, vars), fill(copy.countryDesc, vars), copy.baseDesc],
+        [`· ${city.name}`, `· ${city.countryName}`, `· ${idc.label}`],
+        descRegistry,
+      );
       const localCopy = IDENTITY_LOCAL_COPY[city.language] || IDENTITY_LOCAL_COPY.en;
       const page = {
         key: `identity-city-${city.key}-${identityKey}`,
@@ -604,7 +715,7 @@ function ensureBuilt() {
     void copy;
   }
 
-  cache = { pages, byPath };
+  cache = { pages, byPath, redirects };
   return cache;
 }
 
@@ -614,6 +725,21 @@ export function getIdentityPages() {
 
 export function identityPageForPath(path) {
   return ensureBuilt().byPath.get(path) || null;
+}
+
+/**
+ * Permanent redirect for a retired identity URL. Accepts the path with or
+ * without the trailing slash so the Worker can resolve it before normalization.
+ */
+export function identityRedirectTarget(path) {
+  if (!path || !path.startsWith('/')) return null;
+  const withSlash = path.endsWith('/') ? path : `${path}/`;
+  const map = ensureBuilt().redirects;
+  return map.get(withSlash) || null;
+}
+
+export function identityRedirectCount() {
+  return ensureBuilt().redirects.size;
 }
 
 export function getIdentityCopy(langCode) {

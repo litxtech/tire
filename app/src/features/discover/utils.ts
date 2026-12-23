@@ -1,11 +1,45 @@
+// Intl.RelativeTimeFormat kurucusu Android'de pahalıdır; yerel ayar başına
+// bir kez oluşturulup önbellekten kullanılır (sohbet/kontak listeleri her
+// satırda çağırır).
+const relativeTimeFormatters = new Map<string, Intl.RelativeTimeFormat | null>();
+const fallbackDateFormatters = new Map<string, Intl.DateTimeFormat | null>();
+
+function getRelativeTimeFormatter(locale: string): Intl.RelativeTimeFormat | null {
+  if (relativeTimeFormatters.has(locale)) return relativeTimeFormatters.get(locale) ?? null;
+  let formatter: Intl.RelativeTimeFormat | null = null;
+  try {
+    formatter = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+  } catch {
+    formatter = null;
+  }
+  relativeTimeFormatters.set(locale, formatter);
+  return formatter;
+}
+
+function getFallbackDateFormatter(locale: string): Intl.DateTimeFormat | null {
+  if (fallbackDateFormatters.has(locale)) return fallbackDateFormatters.get(locale) ?? null;
+  let formatter: Intl.DateTimeFormat | null = null;
+  try {
+    formatter = new Intl.DateTimeFormat(locale);
+  } catch {
+    formatter = null;
+  }
+  fallbackDateFormatters.set(locale, formatter);
+  return formatter;
+}
+
 /** "5 dakika önce" benzeri göreli zaman; Intl desteklenmezse tarih döner. */
 export function formatLastSeen(iso: string | null, locale: string): string | null {
   if (!iso) return null;
-  const then = new Date(iso).getTime();
+  const date = new Date(iso);
+  const then = date.getTime();
   if (Number.isNaN(then)) return null;
   const seconds = Math.max(1, Math.floor((Date.now() - then) / 1000));
+  const formatter = getRelativeTimeFormatter(locale);
+  if (!formatter) {
+    return getFallbackDateFormatter(locale)?.format(date) ?? date.toLocaleDateString();
+  }
   try {
-    const formatter = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
     if (seconds < 60) return formatter.format(-seconds, 'second');
     const minutes = Math.floor(seconds / 60);
     if (minutes < 60) return formatter.format(-minutes, 'minute');
@@ -14,6 +48,6 @@ export function formatLastSeen(iso: string | null, locale: string): string | nul
     const days = Math.floor(hours / 24);
     return formatter.format(-days, 'day');
   } catch {
-    return new Date(iso).toLocaleDateString(locale);
+    return getFallbackDateFormatter(locale)?.format(date) ?? date.toLocaleDateString();
   }
 }

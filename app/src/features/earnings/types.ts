@@ -30,6 +30,21 @@ export interface EarningsWallet {
   updatedAt: string;
 }
 
+export interface EarningsReceivableEvent {
+  createdAt: string;
+  coins: number;
+  amountMinor: number;
+  currency: string;
+  callerId: string | null;
+}
+
+/** İade edilen coin yüklemelerinden doğan ve kazançlardan mahsup edilecek borç. */
+export interface EarningsReceivable {
+  receivableMinor: number;
+  currency: string;
+  events: EarningsReceivableEvent[];
+}
+
 export interface EarningsTransaction {
   id: string;
   entryType: EarningsEntryType;

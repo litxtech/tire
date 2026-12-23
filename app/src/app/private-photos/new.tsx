@@ -13,6 +13,7 @@ import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { colors, isDarkTheme, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import { acceptContentConsent } from '@/features/legal/api';
 import { createPrivatePhoto, toPrivatePhotoError } from '@/features/privatePhotos/api';
 import { uploadPrivatePhoto, pickPrivatePhoto, type PickedPrivatePhoto } from '@/features/privatePhotos/media';
 import {
@@ -56,6 +57,7 @@ function NewPrivatePhotoScreenInner() {
   const [caption, setCaption] = useState('');
   const [priceText, setPriceText] = useState('');
   const [accepted, setAccepted] = useState(false);
+  const [contentConsent, setContentConsent] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [busy, setBusy] = useState<'pick' | 'upload' | null>(null);
   const [progress, setProgress] = useState(0);
@@ -100,9 +102,20 @@ function NewPrivatePhotoScreenInner() {
       setError('privatePhotos.errors.termsRequired');
       return;
     }
+    if (!contentConsent) {
+      setError('legal.contentConsentError');
+      return;
+    }
     setBusy('upload');
     setProgress(0);
     try {
+      try {
+        await acceptContentConsent();
+      } catch {
+        setError('legal.contentConsentSaveError');
+        setBusy(null);
+        return;
+      }
       const uploaded = await uploadPrivatePhoto(user.id, picked, (ratio) => setProgress(ratio)).promise;
       await createPrivatePhoto({
         caption: caption.trim() || null,
@@ -383,6 +396,24 @@ function NewPrivatePhotoScreenInner() {
             </View>
           }
         />
+
+        <Checkbox
+          checked={contentConsent}
+          disabled={busy !== null}
+          onToggle={() => setContentConsent((value) => !value)}
+          label={
+            <View style={{ gap: 2 }}>
+              <AppText variant="small" color={colors.textSecondary}>
+                {t('legal.contentConsentLabel')}
+              </AppText>
+            </View>
+          }
+        />
+        <Pressable accessibilityRole="link" hitSlop={8} onPress={() => router.push('/legal/image-consent' as never)}>
+          <AppText variant="caption" color={PRIVATE_PINK} style={{ fontWeight: '600', textDecorationLine: 'underline' }}>
+            {t('legal.imageConsentTitle')}
+          </AppText>
+        </Pressable>
 
         {busy === 'upload' ? (
           <View style={{ gap: spacing.sm }}>

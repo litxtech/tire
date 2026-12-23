@@ -29,7 +29,6 @@ interface MemberForm {
   username: string;
   role: string;
   active: boolean;
-  mfa_required: boolean;
   display_name: string;
   permissions: string[];
 }
@@ -67,7 +66,6 @@ export default function AdminPermissionsScreen() {
       username: candidate.username,
       role: 'support',
       active: true,
-      mfa_required: true,
       display_name: '',
       permissions: [],
     });
@@ -82,7 +80,6 @@ export default function AdminPermissionsScreen() {
         p_user_id: form.user_id,
         p_role: form.role,
         p_active: form.active,
-        p_mfa_required: form.mfa_required,
         p_display_name: form.display_name.trim() || null,
         p_permissions: form.permissions,
         p_reason: reason.trim(),
@@ -155,7 +152,7 @@ export default function AdminPermissionsScreen() {
               right={<StatusBadge label={member.active ? meta.label : `${meta.label} (pasif)`} tone={member.active ? meta.tone : 'neutral'} />}
             >
               <AppText variant="small" color={colors.textSecondary}>
-                {member.display_name ?? '—'} · MFA {member.mfa_required ? 'zorunlu' : 'kapalı'} · {member.permissions.length} izin
+                {member.display_name ?? '—'} · {member.permissions.length} izin
               </AppText>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
                 <ActionPill
@@ -169,7 +166,6 @@ export default function AdminPermissionsScreen() {
                       username: member.username,
                       role: member.role,
                       active: member.active,
-                      mfa_required: member.mfa_required,
                       display_name: member.display_name ?? '',
                       permissions: member.permissions,
                     });
@@ -228,7 +224,6 @@ export default function AdminPermissionsScreen() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
               <ActionPill label={form.active ? 'Aktif ✓' : 'Aktif yap'} onPress={() => setForm({ ...form, active: true })} />
               <ActionPill label={form.active ? 'Pasif yap' : 'Pasif ✓'} tone={form.active ? 'danger' : 'neutral'} onPress={() => setForm({ ...form, active: false })} />
-              <ActionPill label={form.mfa_required ? 'MFA zorunlu ✓' : 'MFA zorunlu'} tone="neutral" onPress={() => setForm({ ...form, mfa_required: !form.mfa_required })} />
             </View>
             <AppText variant="caption" color={colors.textSecondary}>Görünen ad</AppText>
             <TextInput

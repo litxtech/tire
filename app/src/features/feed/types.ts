@@ -85,7 +85,7 @@ export interface FeedSettings {
   maxCaptionLength: number;
   maxCommentLength: number;
   previewSeconds: number;
-  /** İnceleme güvenli hesapta yalnızca onaylı pencereler ve özel koleksiyon kapalıdır. */
+  /** Güvenli (kısıtlı) hesapta pencere varsayılan olarak görünür; yalnızca gizlenen pencereler ve özel koleksiyon kapalıdır. */
   restrictedContent: boolean;
 }
 

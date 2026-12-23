@@ -3,34 +3,42 @@ import { useCallback, useEffect, useRef } from 'react';
 import { Alert, AppState } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchAccountState } from '@/features/account/api';
-import type { TranslationKey } from '@/i18n';
+import {
+  clearAccountNotice,
+  describeAccountNotice,
+  saveAccountNotice,
+  type AccountNotice,
+} from '@/features/account/notice';
 import { useI18n } from '@/i18n';
 import { supabase } from '@/services/supabase';
 
 /**
- * Oturum koruması: yalnızca yasaklı, askıya alınmış veya kapatılmış hesaplar
- * çıkışa zorlanır. Ağ hatalarında oturum asla sonlandırılmaz.
+ * Oturum koruması: yalnızca yasaklı, askıya alınmış, kapatılmış veya silinmiş
+ * hesaplar çıkışa zorlanır. Ağ hatalarında oturum asla sonlandırılmaz.
+ *
+ * Çıkışta bildirim cihazda saklanır ve kullanıcı lobiye yönlendirilir; böylece
+ * yönetici hangi süreyi girdiyse kullanıcı onu hem uyarıda hem de lobi ekranında
+ * görür (hesap silindiyse bildirim merkezi okunamadığı için tek kanal budur).
  */
 export function SessionGuard() {
   const { user, loading } = useAuth();
-  const { t } = useI18n();
+  const { t, formatDateTime } = useI18n();
   const router = useRouter();
   const checkingRef = useRef(false);
   const handledRef = useRef(false);
 
   const forceSignOut = useCallback(
-    async (titleKey: TranslationKey, bodyKey: TranslationKey) => {
+    async (notice: Omit<AccountNotice, 'createdAt'>) => {
       if (handledRef.current) return;
       handledRef.current = true;
+      await saveAccountNotice(notice);
       await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
-      Alert.alert(t(titleKey), t(bodyKey), [
-        {
-          text: t('common.close'),
-          onPress: () => router.replace('/login'),
-        },
-      ], { cancelable: false });
+      // Kullanıcı uyarıyı kapatmadan lobiye döner; bildirim lobide de görünür.
+      router.replace('/login');
+      const text = describeAccountNotice(notice, t, formatDateTime);
+      Alert.alert(text.title, text.body, [{ text: t('common.close') }], { cancelable: false });
     },
-    [router, t]
+    [formatDateTime, router, t]
   );
 
   const enforce = useCallback(async () => {
@@ -38,16 +46,29 @@ export function SessionGuard() {
     checkingRef.current = true;
     try {
       const state = await fetchAccountState();
-      if (!state) {
-        await forceSignOut('sessionGuard.closedTitle', 'sessionGuard.closedBody');
+      // Silinen hesapta profil satırı yoktur ve kabuk auth satırı kalıcı yasaklıdır;
+      // yalnızca bu iki koşum birlikte "silindi" sayılır (eksik profil satırı tek
+      // başına oturumu düşürmez).
+      if (!state || (!state.hasProfile && state.banned)) {
+        await forceSignOut({ kind: 'deleted', until: null, reason: null });
         return;
       }
+      const until = state.suspendedUntil;
+      const expired =
+        until !== null && !Number.isNaN(Date.parse(until)) && Date.parse(until) <= Date.now();
+      const notice = {
+        until,
+        reason: state.suspensionReason,
+      };
       if (state.banned) {
-        await forceSignOut('sessionGuard.bannedTitle', 'sessionGuard.bannedBody');
-      } else if (state.status === 'suspended') {
-        await forceSignOut('sessionGuard.suspendedTitle', 'sessionGuard.suspendedBody');
+        await forceSignOut({ kind: 'banned', ...notice });
+      } else if (state.status === 'suspended' && !expired) {
+        // Süresi dolmuş askı, cron çalışmasa bile kullanıcıyı dışarı atmaz.
+        await forceSignOut({ kind: 'suspended', ...notice });
       } else if (state.status === 'closed') {
-        await forceSignOut('sessionGuard.closedTitle', 'sessionGuard.closedBody');
+        await forceSignOut({ kind: 'closed', until: null, reason: null });
+      } else {
+        await clearAccountNotice();
       }
     } catch {
       // Ağ/sunucu hatası: oturum korunur, bir sonraki denetimde tekrar denenir.

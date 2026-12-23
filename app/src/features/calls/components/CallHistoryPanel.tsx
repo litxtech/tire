@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { TextButton } from '@/components/ui/TextButton';
 import { VipBadge } from '@/components/ui/VipBadge';
+import { useTabBarBottomInset } from '@/constants/tabBar';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { callErrorMessage, fetchCallHistory, hideCallsFromHistory } from '@/features/calls/api';
@@ -30,6 +31,7 @@ import { displayName } from '@/features/profile/utils';
 import { useVipFlags } from '@/features/vip/flagsCache';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
+import { getDateFormatter } from '@/i18n/formatting';
 
 const PAGE_SIZE = 30;
 // Çağrı geçmişi paneli tekrar açıldığında liste anında görünsün.
@@ -127,7 +129,7 @@ function formatDayLabel(iso: string, locale: string, t: (key: TranslationKey) =>
   yesterday.setDate(now.getDate() - 1);
   if (dayKey(iso) === dayKey(yesterday.toISOString())) return t('calls.yesterday');
   try {
-    return new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(date);
+    return getDateFormatter(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(date);
   } catch {
     return date.toLocaleDateString();
   }
@@ -288,6 +290,7 @@ function HistoryRow({
 
 export function CallHistoryPanel() {
   const { t, locale } = useI18n();
+  const tabBarBottom = useTabBarBottomInset(spacing.lg);
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const { startCall } = useCall();
@@ -583,7 +586,7 @@ export function CallHistoryPanel() {
           contentContainerStyle={{
             paddingHorizontal: spacing.xl,
             paddingTop: spacing.md,
-            paddingBottom: spacing.xxl,
+            paddingBottom: tabBarBottom,
             gap: spacing.sm,
             flexGrow: filteredEntries.length === 0 ? 1 : 0,
           }}

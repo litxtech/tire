@@ -1,6 +1,6 @@
 // Static SEO verification suite. Run with: node src/seo/test.mjs
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { APP_IMAGES, SHOWCASE_IMAGES, TURKIYE_PAGE_IMAGE } from './media.mjs';
 import { LANGUAGES, getLanguage } from './languages/index.mjs';
 import { LANDINGS, LANDING_TOPICS } from './landings.mjs';
@@ -21,9 +21,21 @@ import { WORLD_TIME_NAMES } from './world-time-names.mjs';
 import { WORLD_TIME_FACTS, WORLD_TIME_FACT_COPY } from './world-time-facts.mjs';
 import { renderPage, renderNotFound } from './render.mjs';
 import { SITEMAP_FILES, buildSitemapIndex, sitemapXml, robotsTxt } from './sitemaps.mjs';
-import { SITE } from './config.mjs';
+import { CTA_PILOT_PAGES, isCtaPilotPath } from './cta-pilot.mjs';
+import { SITE, escapeHtml } from './config.mjs';
 import { COIN_COPY, COIN_PACKAGES } from './coin-copy.mjs';
 import { REFUND_POLICY_COPY, refundPolicyPathFor } from './refund-policy-copy.mjs';
+import {
+  ABOUT_COPY,
+  ABOUT_LANGUAGES,
+  ABOUT_SLUGS,
+  BRAND_NAMES,
+  COMPANY,
+  aboutHasLanguage,
+  aboutPathFor,
+  aboutRedirectCount,
+  aboutRedirectTarget,
+} from './about.mjs';
 
 let checks = 0;
 function ok(condition, message) {
@@ -108,7 +120,7 @@ const th = getLanguage('th');
 ok(!/protect\s/.test(JSON.stringify(th)), 'Thai copy must not contain English "protect"');
 
 // ---------------------------------------------------------------- landings
-eq(LANDINGS.length, 2642, 'two thousand six hundred forty-two landing pages');
+eq(LANDINGS.length, 2670, 'two thousand six hundred seventy landing pages');
 const EXPECTED_LANDING_COUNTS = {
   onlineChat: 17,
   meet: 17,
@@ -223,6 +235,8 @@ const EXPECTED_LANDING_COUNTS = {
   // Gay / lesbian friends-worldwide editorial guides: one page per language.
   gayFriendsWorld: 17,
   lesbianFriendsWorld: 17,
+  // Bare-brand entity hub /{lang}/sigo/: one page per language.
+  sigoHub: 17,
 };
 for (const topic of [...LANGUAGE_PRACTICE_TOPICS, ...HOBBY_TOPICS, ...MISSING_ALTERNATIVE_TOPICS]) {
   EXPECTED_LANDING_COUNTS[topic] = 1;
@@ -350,26 +364,31 @@ for (const lang of LANGUAGES) {
 }
 
 // ---------------------------------------------------------------- routes
+// Surface budget: the identity city grid and the English-clone application
+// locales are pruned (identity-scope.mjs / apply.mjs) so the whole site stays
+// inside what a young domain can get crawled. Retired URLs answer 301, never 404.
 const pages = allPages();
-ok(pages.length === 11630, `expected 11630 indexable pages (got ${pages.length})`);
-eq(pages.filter((p) => p.type === 'identity').length, 6783, 'identity page count');
+ok(pages.length === 8421, `expected 8421 indexable pages (got ${pages.length})`);
+eq(pages.filter((p) => p.type === 'announcements').length, 17, 'seventeen announcement index pages');
+eq(pages.filter((p) => p.type === 'about').length, 3, 'company page count (en, tr, es)');
+eq(pages.filter((p) => p.type === 'identity').length, 3567, 'identity page count');
 eq(pages.filter((p) => p.type === 'identity' && p.data.kind === 'hub').length, 153, 'identity hub count');
 eq(pages.filter((p) => p.type === 'identity' && p.data.kind === 'country').length, 861, 'identity country count');
-eq(pages.filter((p) => p.type === 'identity' && p.data.kind === 'city').length, 5769, 'identity city count');
+eq(pages.filter((p) => p.type === 'identity' && p.data.kind === 'city').length, 2553, 'identity city count');
 eq(pages.filter((p) => p.type === 'countryTopic').length, 500, 'country topic page count');
 eq(pages.filter((p) => p.type === 'district').length, 0, 'no district pages');
 eq(pages.filter((p) => p.type === 'neighborhood').length, 0, 'no neighborhood pages');
 eq(pages.filter((p) => p.type === 'localIntent').length, 0, 'no local intent pages');
 eq(pages.filter((p) => p.type === 'worldCountry').length, 0, 'no world country clock pages');
-eq(pages.filter((p) => p.type === 'apply').length, 68, 'apply page count');
+eq(pages.filter((p) => p.type === 'apply').length, 12, 'apply page count (4 programs x 3 localized languages)');
+eq(pages.filter((p) => p.type === 'partner').length, 15, 'partner page count (hub + 4 tracks x 3 languages)');
 eq(pages.filter((p) => p.type === 'policy').length, 17, 'seventeen cancellation and refund policy pages');
 const worldHubs = pages.filter((page) => page.type === 'worldHub');
 const worldHubByLang = new Map(worldHubs.map((page) => [page.lang.code, page.path]));
 eq(worldHubs.length, 17, 'seventeen world clock hubs');
 eq(new Set(pages.map((p) => p.canonical)).size, pages.length, 'canonical URLs are unique');
-// Apply pages have duplicate titles across languages (known issue - they fall back to English)
-const nonApplyPages = pages.filter((p) => p.type !== 'apply');
-eq(new Set(nonApplyPages.map((p) => p.title)).size, nonApplyPages.length, 'page titles are unique (excluding apply pages)');
+eq(new Set(pages.map((p) => p.title)).size, pages.length, 'page titles are unique');
+eq(new Set(pages.map((p) => p.description)).size, pages.length, 'meta descriptions are unique');
 for (const page of worldHubs) {
   ok(
     page.description.includes('{country}') === false && page.title.includes('{country}') === false,
@@ -451,6 +470,30 @@ for (const item of IDENTITY_COUNTRY_LANDINGS) {
   ok(resolvePath(`/${item.language}/${item.slug}/`)?.type === 'landing', `identity country guide resolves: ${item.key}`);
 }
 ok(resolvePath('/fa/dustan-hamjensgara/')?.type === 'landing', 'Persian gay friends guide resolves');
+// Bare-brand hub: the same /{lang}/sigo/ URL must resolve in every locale, and
+// each locale needs its own hreflang cluster of 17 pages.
+for (const lang of LANGUAGES) {
+  const hub = pages.find((page) => page.path === `/${lang.code}/sigo/`);
+  ok(hub?.type === 'landing', `brand hub route resolves: /${lang.code}/sigo/`);
+  ok(hub?.topic === 'sigoHub', `brand hub topic: /${lang.code}/sigo/`);
+  ok(hub?.alternates?.length === 17, `brand hub has 17 hreflang alternates: /${lang.code}/sigo/`);
+}
+eq(pages.filter((page) => page.topic === 'sigoHub').length, 17, 'seventeen bare-brand hub pages');
+// Guessed brand addresses 301 to the local hub instead of answering 404, and
+// never shadow a page that actually exists in that locale.
+eq(legacyRedirectTarget('/tr/sigo-nedir/'), '/tr/sigo/', 'Turkish what-is-Sigo guess redirects to hub');
+eq(legacyRedirectTarget('/de/was-ist-sigo/'), '/de/sigo/', 'German what-is-Sigo guess redirects to hub');
+eq(legacyRedirectTarget('/ja/sigo-toha/'), '/ja/sigo/', 'Japanese what-is-Sigo guess redirects to hub');
+eq(legacyRedirectTarget('/es/que-es-sigo/'), '/es/sigo/', 'Spanish what-is-Sigo guess redirects to hub');
+eq(legacyRedirectTarget('/tr/sigo-app/'), '/tr/sigo/', 'English-style app slug redirects to Turkish hub');
+ok(legacyRedirectTarget('/en/what-is-sigo/') === '/en/sigo/', 'English what-is-Sigo guess redirects to hub');
+// A guessed slug that is a real page in that locale must never be redirected.
+ok(resolvePath('/hi/sigo-app/')?.type === 'landing', 'Hindi Sigo app page is real');
+eq(legacyRedirectTarget('/hi/sigo-app/'), null, 'real Hindi Sigo app slug is not shadowed');
+for (const lang of LANGUAGES) {
+  const body = renderPage(resolvePath(`/${lang.code}/sigo/`)).html;
+  ok(body.includes(`href="/${lang.code}/sigo/"`), `footer passes the bare brand anchor: /${lang.code}/sigo/`);
+}
 ok(!resolvePath('/tr/turkiye/sigo-unknown-topic/'), 'unknown country topic returns null');
 ok(!resolvePath('/tr/turkiye/trabzon/ortahisar/nowhere/'), 'unknown neighborhood route returns null');
 ok(!resolvePath('/en/philippines/manila/nowhere/'), 'unknown district route returns null');
@@ -510,15 +553,29 @@ const STATIC_PATHS = new Set([
   '/world-clock.js', '/site.webmanifest', '/llms.txt', '/feed.xml',
 ]);
 const linkCache = new Map();
+// The download-dock pilot runs on a fixed, measured shortlist. None of the new
+// Global Partner pages may join it: those pages carry their own application
+// form, so a bottom download bar would compete with the primary conversion goal.
+eq(CTA_PILOT_PAGES.length, 5, 'five cta pilot pages');
+ok(!pages.some((page) => page.type === 'partner' && isCtaPilotPath(page.path)), 'partner pages are not dock pilots');
+// Cached target path (null when the href does not address an SEO route) so the
+// render pass can also build the internal link graph without a second crawl.
+function internalTarget(path) {
+  if (!linkCache.has(path)) {
+    const page = resolvePath(path);
+    linkCache.set(path, page ? page.path : null);
+  }
+  return linkCache.get(path);
+}
 function linkIsValid(href) {
   if (!href.startsWith('/')) return true;
   const path = href.split('#')[0].split('?')[0];
   if (!path || path === '/') return true;
   if (STATIC_PATHS.has(path)) return true;
   if (path.startsWith('/assets/') || path.startsWith('/app/')) return true;
-  if (!linkCache.has(path)) linkCache.set(path, Boolean(resolvePath(path)));
-  return linkCache.get(path);
+  return Boolean(internalTarget(path));
 }
+const inbound = new Map();
 // Only a handful of pages are inspected again after the render pass; keeping
 // every rendered HTML string in memory would exhaust the heap at ~25k pages.
 const KEEP_HTML_TYPES = new Set(['home', 'landing', 'policy']);
@@ -531,6 +588,8 @@ for (const page of pages) {
     const href = match[1];
     if (href.startsWith('http') || href.startsWith('mailto:') || href.startsWith('#')) continue;
     ok(linkIsValid(href), `internal link resolves on ${page.path}: ${href}`);
+    const target = internalTarget(href.split('#')[0].split('?')[0]);
+    if (target) inbound.set(target, (inbound.get(target) || 0) + 1);
   }
   ok(html.startsWith('<!DOCTYPE html>'), `doctype: ${page.path}`);
   ok(html.includes(`<link rel="canonical" href="${page.canonical}">`), `canonical tag: ${page.path}`);
@@ -541,6 +600,11 @@ for (const page of pages) {
   ok(html.includes('application/ld+json'), `JSON-LD present: ${page.path}`);
   ok(html.includes('rel="manifest" href="/site.webmanifest"'), `manifest link: ${page.path}`);
   ok(!/undefined|\[object Object\]|NaN/.test(html), `no undefined output: ${page.path}`);
+  // One company is named across the whole site, and no individual is — not in prose,
+  // not in a URL slug a search engine can read.
+  ok(!html.includes('LITXTECH LLC') && !html.includes('LitxTech LLC'), `no LLC entity: ${page.path}`);
+  ok(!/soner/i.test(html), `no individual named: ${page.path}`);
+  ok(!/linkedin\.com\/in\//.test(html), `no personal profile link: ${page.path}`);
 
   let schema;
   try {
@@ -548,14 +612,40 @@ for (const page of pages) {
   } catch (error) {
     assert.fail(`invalid JSON-LD on ${page.path}: ${error.message}`);
   }
-  const types = schema['@graph'].map((node) => node['@type']);
+  // A node may carry several types, e.g. ["WebPage","AboutPage"] on the company page.
+  const types = schema['@graph'].flatMap((node) => node['@type']);
+  const webPageNodeOf = (graph) => graph.find((node) => [].concat(node['@type']).includes('WebPage'));
   for (const type of REQUIRED_SCHEMA) ok(types.includes(type), `${type} schema: ${page.path}`);
   ok(!jsonLd.includes('aggregateRating'), `no fake ratings: ${page.path}`);
   if (page.type === 'post') ok(types.includes('BlogPosting'), `BlogPosting: ${page.path}`);
+  if (page.type === 'about') {
+    ok(types.includes('AboutPage'), `AboutPage schema: ${page.path}`);
+    ok(types.includes('FAQPage'), `about FAQPage: ${page.path}`);
+  }
+  // Entity facts every page carries so a search engine can identify the publisher.
+  {
+    const org = schema['@graph'].find((node) => node['@type'] === 'Organization');
+    eq(org.foundingDate, COMPANY.incorporated, `organization foundingDate: ${page.path}`);
+    // No individual is named as the entity's founder/director.
+    ok(!org.founder, `organization has no founder person: ${page.path}`);
+    ok(!org.sameAs.some((url) => /linkedin\.com\/in\//.test(url)), `organization sameAs has no personal profile: ${page.path}`);
+    for (const name of BRAND_NAMES) ok(org.alternateName.includes(name), `brand name ${name}: ${page.path}`);
+    const subjectIds = org.subjectOf.map((node) => node['@id']);
+    ok(subjectIds.includes('https://sigochat.com/en/about/#webpage'), `organization subjectOf the company page: ${page.path}`);
+    ok(subjectIds.includes('https://sigochat.com/en/sigo/#webpage'), `organization subjectOf the brand hub: ${page.path}`);
+  }
   if (['home', 'faq', 'landing', 'country', 'city', 'countryTopic', 'worldHub', 'policy', 'identity'].includes(page.type)) {
     ok(types.includes('FAQPage'), `FAQPage: ${page.path}`);
   }
   if (page.type === 'apply' && page.data.faqs?.length) ok(types.includes('FAQPage'), `apply FAQPage: ${page.path}`);
+  if (page.type === 'partner') {
+    ok(types.includes('FAQPage'), `partner FAQPage: ${page.path}`);
+    ok(types.includes('BreadcrumbList'), `partner breadcrumb: ${page.path}`);
+    if (page.category !== 'hub') {
+      ok(html.includes('id=') && html.includes('apply-form'), `partner application form: ${page.path}`);
+      ok(html.includes(`name="program" value="${page.program}"`), `partner program field: ${page.path}`);
+    }
+  }
   const howtoNode = schema['@graph'].find((node) => node['@type'] === 'HowTo');
   if ((page.type === 'landing' || page.type === 'apply') && Array.isArray(page.data?.steps) && page.data.steps.length) {
     ok(howtoNode, `HowTo schema: ${page.path}`);
@@ -597,7 +687,13 @@ for (const page of pages) {
     if (page.data.kind === 'country') ok(html.includes('id="cities"'), `identity country city cards: ${page.path}`);
     if (page.data.kind !== 'hub') ok(html.includes('class="notice geo-notice"'), `identity geo notice: ${page.path}`);
   }
-  ok(html.includes('data-app-card'), `app download card present: ${page.path}`);
+  // The five CTA pilot pages swap the floating download card for the sticky
+  // bottom dock, so each variant is asserted against the widget it really ships.
+  if (isCtaPilotPath(page.path)) {
+    ok(html.includes('data-cta-dock'), `cta dock present: ${page.path}`);
+  } else {
+    ok(html.includes('data-app-card'), `app download card present: ${page.path}`);
+  }
   if (page.type !== 'home') ok(types.includes('BreadcrumbList'), `BreadcrumbList: ${page.path}`);
   if (['home', 'download'].includes(page.type)) {
     ok(types.includes('MobileApplication'), `MobileApplication: ${page.path}`);
@@ -610,7 +706,7 @@ for (const page of pages) {
   }
   ok(html.includes('property="og:image:alt"'), `og:image:alt: ${page.path}`);
   ok(html.includes('name="twitter:image:alt"'), `twitter:image:alt: ${page.path}`);
-  const webPageNode = schema['@graph'].find((node) => node['@type'] === 'WebPage');
+  const webPageNode = webPageNodeOf(schema['@graph']);
   eq(webPageNode.image.length, SHOWCASE_IMAGES.length, `webpage images: ${page.path}`);
   ok(webPageNode.primaryImageOfPage.url.startsWith('https://sigochat.com/assets/'), `primaryImageOfPage: ${page.path}`);
   if (page.type === 'post') {
@@ -632,12 +728,110 @@ for (const page of pages) {
   }
 }
 
+// ------------------------------------------------------------ link graph
+// Search Console reports "Crawled – currently not indexed" for sitemap URLs that
+// no rendered page links to: the crawler finds them in the XML, sees an island,
+// and stops trusting them. Every indexable URL must therefore be reachable from
+// another page, and thin pages must have more than the single link that got them
+// discovered in the first place.
+const orphans = pages.filter((p) => !inbound.has(p.path));
+eq(
+  orphans.length,
+  0,
+  `every sitemap URL has an internal link (orphans: ${orphans.slice(0, 6).map((p) => `${p.type} ${p.path}`).join(', ')})`,
+);
+const singleLinkPosts = pages.filter((p) => p.type === 'post' && (inbound.get(p.path) || 0) < 2);
+eq(
+  singleLinkPosts.length,
+  0,
+  `blog posts have at least two inbound links (${singleLinkPosts.slice(0, 6).map((p) => p.path).join(', ')})`,
+);
+const singleLinkApply = pages.filter((p) => p.type === 'apply' && (inbound.get(p.path) || 0) < 2);
+eq(singleLinkApply.length, 0, 'apply pages have at least two inbound links');
+const singleLinkPartner = pages.filter((p) => p.type === 'partner' && (inbound.get(p.path) || 0) < 2);
+eq(
+  singleLinkPartner.length,
+  0,
+  `partner pages have at least two inbound links (${singleLinkPartner.slice(0, 6).map((p) => p.path).join(', ')})`,
+);
+
+// Pruned layers answer with a permanent redirect to a live page, never a 404.
+const retiredApplyPaths = ['/fr/candidature/agency/', '/de/bewerbung/creator/', '/ja/apply/agency/', '/ar/apply/creator-agency/'];
+for (const path of retiredApplyPaths) {
+  eq(resolvePath(path), null, `retired apply page is not indexable: ${path}`);
+  ok(legacyRedirectTarget(path), `retired apply page redirects: ${path}`);
+  ok(resolvePath(legacyRedirectTarget(path)), `retired apply redirect is live: ${path}`);
+}
+const prunedIdentityPaths = ['/tr/kadinlarla-sohbet/turkiye/mersin/', '/en/chat-with-men/united-states/miami/'];
+for (const path of prunedIdentityPaths) {
+  eq(resolvePath(path), null, `pruned identity city page is not indexable: ${path}`);
+  const target = legacyRedirectTarget(path);
+  ok(target, `pruned identity city page redirects: ${path}`);
+  ok(resolvePath(target), `pruned identity redirect is live: ${path} -> ${target}`);
+}
+
 // Priority women, Africa and editorial pages are linked from the homepage,
 // world clock pages and local geo pages.
 ok(rendered.get('/en/').includes('href="/en/africa-women-private-chat/"'), 'homepage links Africa editorial page');
 ok(rendered.get('/en/world-clock/').includes('href="/en/africa-women-private-chat/"'), 'world hub links Africa editorial page');
 ok(rendered.get('/tr/turkiye/istanbul/').includes('href="/tr/turkiye-kadinlar-kazanc/"'), 'city page links women earning page');
 ok(rendered.get('/fr/').includes('href="/fr/afrique-femmes-chat-prive/"'), 'French homepage links Africa editorial page');
+
+// Venezuela women earning cluster: four handcrafted Spanish detail pages with
+// bank-transfer/crypto (USDC) payout copy, an interactive server-rendered
+// simulator, WhatsApp share, numbered steps and safety hub; every Venezuelan
+// city safety page links to its own city earning page.
+const veEarnDetailPages = [
+  '/es/ganar-dinero-desde-casa-venezuela-mujeres/',
+  '/es/trabajar-desde-casa-venezuela-mujeres/',
+  '/es/videollamadas-pagadas-venezuela-mujeres/',
+  '/es/retiro-ganancias-venezuela-mujeres/',
+];
+for (const path of veEarnDetailPages) {
+  const html = rendered.get(path);
+  ok(html, `Venezuela earning page rendered: ${path}`);
+  ok(html.includes('transferencia bancaria o cripto (USDC)'), `Venezuela payout methods: ${path}`);
+  ok(html.includes('data-share="whatsapp"'), `Venezuela WhatsApp share: ${path}`);
+  ok(/no hay ingresos garantizados|no están garantizados|sin ingresos garantizados/i.test(html), `Venezuela no income guarantee: ${path}`);
+  ok(html.includes('18+') || html.includes('mayores de 18'), `Venezuela adults-only note: ${path}`);
+}
+const veHubEarn = rendered.get('/es/ganar-dinero-desde-casa-venezuela-mujeres/');
+ok(veHubEarn.includes('data-earn-calc'), 'Venezuela hub renders earnings calculator');
+ok(veHubEarn.includes('data-calc-creator>$249.41</strong>'), 'Venezuela calculator server-renders starter example');
+ok(veHubEarn.includes('class="steps guide-steps"'), 'Venezuela hub renders steps');
+ok(veHubEarn.includes('href="/es/retiro-ganancias-venezuela-mujeres/"'), 'Venezuela hub links withdrawal guide');
+ok(rendered.get('/es/trabajar-desde-casa-venezuela-mujeres/').includes('data-earn-calc'), 'Venezuela work guide renders calculator');
+ok(rendered.get('/es/').includes('href="/es/ganar-dinero-desde-casa-venezuela-mujeres/"'), 'Spanish homepage links Venezuela earning hub');
+const veSafetyHub = rendered.get('/es/venezuela-mujeres/');
+ok(veSafetyHub.includes('data-earn-calc'), 'Venezuela women hub renders calculator');
+ok(veSafetyHub.includes('data-share="whatsapp"'), 'Venezuela women hub renders WhatsApp share');
+ok(veSafetyHub.includes('href="/es/ganar-dinero-desde-casa-venezuela-mujeres/"'), 'Venezuela women hub links earning hub');
+const veCityPairs = [
+  ['caracas-mujeres', 'caracas'],
+  ['maracaibo-mujeres', 'maracaibo'],
+  ['valencia-venezuela-mujeres', 'valencia'],
+  ['barquisimeto-mujeres', 'barquisimeto'],
+  ['maracay-mujeres', 'maracay'],
+  ['ciudad-guayana-mujeres', 'ciudad-guayana'],
+  ['san-cristobal-mujeres', 'san-cristobal'],
+  ['maturin-mujeres', 'maturin'],
+  ['puerto-la-cruz-mujeres', 'puerto-la-cruz'],
+  ['barinas-mujeres', 'barinas'],
+];
+for (const [safetySlug, earnKey] of veCityPairs) {
+  const html = rendered.get(`/es/${safetySlug}/`);
+  ok(html, `Venezuela city safety page rendered: ${safetySlug}`);
+  ok(html.includes('Ganar desde casa en '), `Venezuela city safety page has earning section: ${safetySlug}`);
+  ok(
+    html.includes(`href="/es/venezuela-${earnKey}-mujeres-ganancias/"`),
+    `Venezuela city safety page links city earning page: ${safetySlug}`,
+  );
+  const earnHtml = rendered.get(`/es/venezuela-${earnKey}-mujeres-ganancias/`);
+  ok(earnHtml && earnHtml.includes('data-earn-calc'), `Venezuela city earning page renders calculator: ${earnKey}`);
+  ok(earnHtml && earnHtml.includes('data-share="whatsapp"'), `Venezuela city earning page renders share: ${earnKey}`);
+  ok(earnHtml && earnHtml.includes('transferencia bancaria o cripto (USDC)'), `Venezuela city earning payout copy: ${earnKey}`);
+  ok(earnHtml && earnHtml.includes(`href="/es/${safetySlug}/"`), `Venezuela city earning page links safety page: ${earnKey}`);
+}
 
 // New language-practice, hobby and alternative landing pages render with
 // contextual internal links to their hub pages and sibling guides.
@@ -761,17 +955,27 @@ for (const item of helpLandings) {
 }
 
 // ---------------------------------------------------------------- sitemaps
-eq(SITEMAP_FILES.length, 10, 'ten child sitemaps');
+eq(SITEMAP_FILES.length, 12, 'twelve child sitemaps');
 ok(SITEMAP_FILES.some((file) => file.name === 'identities.xml'), 'identities sitemap exists');
 ok(SITEMAP_FILES.some((file) => file.name === 'country-topics.xml'), 'country topics sitemap exists');
 ok(SITEMAP_FILES.some((file) => file.name === 'world-time.xml'), 'world time sitemap exists');
+ok(SITEMAP_FILES.some((file) => file.name === 'global-partners.xml'), 'global partners sitemap exists');
 const indexXml = buildSitemapIndex();
 ok(indexXml.includes('<sitemapindex'), 'sitemap index root');
-for (const file of SITEMAP_FILES) {
+// announcements.xml is feed-driven: the Worker omits it while no published
+// announcement exists (locally the feed is empty, live it is not). Every other
+// child sitemap must always be referenced by the index.
+const listedFiles = SITEMAP_FILES.filter((file) => !file.listed || file.listed());
+const hiddenFiles = SITEMAP_FILES.filter((file) => file.listed && !file.listed());
+for (const file of listedFiles) {
   ok(indexXml.includes(`https://sigochat.com/sitemaps/${file.name}`), `index references ${file.name}`);
 }
+for (const file of hiddenFiles) {
+  ok(!indexXml.includes(`https://sigochat.com/sitemaps/${file.name}`), `empty feed sitemap is omitted: ${file.name}`);
+}
+const listedPaths = new Set(listedFiles.flatMap((file) => file.pages().map((item) => item.path)));
 let sitemapUrlCount = 0;
-for (const file of SITEMAP_FILES) {
+for (const file of listedFiles) {
   const xml = sitemapXml(file.name);
   ok(xml && xml.startsWith('<?xml'), `XML declaration: ${file.name}`);
   ok(xml.includes('xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'), `urlset namespace: ${file.name}`);
@@ -786,6 +990,8 @@ for (const file of SITEMAP_FILES) {
   ok(imageLocs.length <= locs.length * SHOWCASE_IMAGES.length, `image entries capped: ${file.name}`);
   if (file.name === 'countries.xml') {
     eq(imageLocs.length, 1, 'countries sitemap carries only the dedicated Türkiye image');
+  } else if (file.name === 'global-partners.xml') {
+    eq(imageLocs.length, 15, 'partner sitemap carries one banner image per page');
   } else if (file.name === 'cities.xml' || file.name === 'country-topics.xml' || file.name === 'identities.xml') {
     eq(imageLocs.length, 0, `no repeated images: ${file.name}`);
   } else {
@@ -965,13 +1171,138 @@ for (const image of SHOWCASE_IMAGES) {
 ok(existsSync(new URL('../../public/llms.txt', import.meta.url)), 'llms.txt exists');
 ok(existsSync(new URL('../../public/site.webmanifest', import.meta.url)), 'site.webmanifest exists');
 ok(existsSync(new URL('../../public/world-clock.js', import.meta.url)), 'world-clock.js exists');
+
+// --------------------------------------------------- static pages name one company
+// The hand-written static pages (legal documents, contact, refunds) must agree with
+// the Worker footer: LITXTECH LTD only, no US LLC, and no individual named or linked.
+{
+  const publicRoot = new URL('../../public/', import.meta.url);
+  const htmlIn = (sub) => {
+    const dir = new URL(sub, publicRoot);
+    if (!existsSync(dir)) return [];
+    return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      if (entry.isDirectory()) return htmlIn(`${sub}${entry.name}/`);
+      return entry.name.endsWith('.html') ? [`${sub}${entry.name}`] : [];
+    });
+  };
+  const staticPages = [...htmlIn(''), ...htmlIn('legal/')].sort();
+  ok(staticPages.length >= 30, `static html pages discovered: ${staticPages.length}`);
+  // Tooling shells (the embedded app, the redirect and unsubscribe helpers) carry no
+  // company identity copy, so the facts are only required on the pages that describe the business.
+  const shells = new Set(['app/index.html', 'open/index.html', 'unsubscribe/index.html']);
+  const companyPages = staticPages.filter((name) => !shells.has(name));
+  ok(companyPages.length >= 29, `company pages discovered: ${companyPages.length}`);
+  for (const name of staticPages) {
+    const text = readFileSync(new URL(`../../public/${name}`, import.meta.url), 'utf8');
+    ok(!text.includes('LLC'), `no LLC entity in ${name}`);
+    ok(!/soner/i.test(text), `no individual named in ${name}`);
+    ok(!/linkedin\.com\/in\//.test(text), `no personal profile link in ${name}`);
+  }
+  for (const name of companyPages) {
+    const text = readFileSync(new URL(`../../public/${name}`, import.meta.url), 'utf8');
+    ok(text.includes('LITXTECH LTD'), `LITXTECH LTD named in ${name}`);
+    ok(text.includes('16745093'), `company number in ${name}`);
+  }
+  const llms = readFileSync(new URL('../../public/llms.txt', import.meta.url), 'utf8');
+  ok(!llms.includes('LLC'), 'llms.txt names only LITXTECH LTD');
+  ok(!/soner/i.test(llms), 'llms.txt names no individual');
+  ok(!/founder|single director/i.test(llms), 'llms.txt describes no people or governance roles');
+  ok(llms.includes('## Company (entity facts)'), 'llms.txt has the company entity block');
+  ok(llms.includes('https://sigochat.com/en/about/'), 'llms.txt lists the company page');
+}
 const worldSitemap = sitemapXml('world-time.xml');
 ok(worldSitemap && worldSitemap.includes('https://sigochat.com/en/world-clock/'), 'world sitemap has English hub');
 ok(worldSitemap && worldSitemap.includes('https://sigochat.com/tr/dunya-saati/'), 'world sitemap has Turkish hub');
 ok(worldSitemap && worldSitemap.includes('https://sigochat.com/ar/waqt-al-alam/'), 'world sitemap has Arabic hub');
 eq([...worldSitemap.matchAll(/<loc>/g)].length, 17, 'world sitemap has 17 hub URLs');
-eq(sitemapUrlCount, pages.length, 'sitemaps cover every indexable page exactly once');
+// Pages outside the sitemaps are only ever the announcement index while the
+// local feed is empty; every indexable page of every other family is listed.
+const unlistedPages = pages.filter((page) => !listedPaths.has(page.path));
+ok(
+  unlistedPages.every((page) => page.type === 'announcements' || page.type === 'announcement'),
+  `unlisted pages are announcement-only: ${unlistedPages.slice(0, 4).map((page) => page.path).join(', ')}`,
+);
+eq(sitemapUrlCount, pages.length - unlistedPages.length, 'sitemaps cover every indexable page exactly once');
 ok(sitemapXml('missing.xml') === null, 'unknown sitemap returns null');
+
+// ------------------------------------------------------------- company / about
+// The company page is the entity source Google's AI answers read, so it must stay
+// a real prose page with facts, one per written locale, linked from everywhere.
+{
+  const built = pages.filter((p) => p.type === 'about');
+  eq(built.length, ABOUT_LANGUAGES.length, 'one company page per written locale');
+  eq(
+    built.map((p) => p.path).sort().join(' '),
+    ABOUT_LANGUAGES.map((c) => `/${c}/${ABOUT_SLUGS[c]}/`).sort().join(' '),
+    'company page paths',
+  );
+  eq(aboutRedirectCount(), 38, 'guessed about slugs redirect instead of 404ing');
+
+  // Every locale links to a company page that actually exists, and locales with no
+  // written copy fall back to the English one rather than a machine translation.
+  for (const code of LANGUAGES.map((l) => l.code)) {
+    const target = aboutPathFor(code);
+    ok(aboutHasLanguage(code) || target === '/en/about/', `about fallback for ${code}`);
+    ok(pages.some((p) => p.path === target), `about target built for ${code}: ${target}`);
+  }
+
+  for (const [path, target] of [
+    ['/de/ueber-sigo/', '/en/about/'],
+    ['/fr/a-propos/', '/en/about/'],
+    ['/ja/about/', '/en/about/'],
+    ['/pt/sobre/', '/en/about/'],
+  ]) {
+    eq(aboutRedirectTarget(path), target, `guessed about slug ${path}`);
+    eq(legacyRedirectTarget(path), target, `about slug ${path} answers 301`);
+    eq(resolvePath(path), null, `no page built for ${path}`);
+  }
+  eq(resolvePath('/tr/hakkimizda/').type, 'about', 'Turkish company page resolves');
+  eq(resolvePath('/es/sobre-sigo/').type, 'about', 'Spanish company page resolves');
+
+  for (const page of built) {
+    const { html } = renderPage(page);
+    const copy = page.data.copy;
+    for (const fact of copy.quickFacts) ok(html.includes(escapeHtml(fact)), `quick fact rendered: ${page.path}`);
+    eq([...html.matchAll(/class="about-fact"/g)].length, copy.facts.rows.length, `fact rows: ${page.path}`);
+    for (const section of copy.sections) {
+      ok(html.includes(`id="${section.id}"`), `section anchor ${section.id}: ${page.path}`);
+    }
+    ok(html.includes('mailto:support@litxtech.com'), `contact mail: ${page.path}`);
+    ok(html.includes('16745093'), `company number on the page: ${page.path}`);
+    ok(!/soner|linkedin\.com\/in\//i.test(html), `no individual named or linked: ${page.path}`);
+    ok(!/founder|single director|kurucu|yönetim kurulu|fundador|administrador/i.test(html),
+      `no person or governance wording: ${page.path}`);
+    eq([...html.matchAll(/<details>/g)].length, copy.faqs.length, `faq count: ${page.path}`);
+    const schema = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+    const aboutNode = schema['@graph'].find((node) => [].concat(node['@type']).includes('AboutPage'));
+    ok(aboutNode, `AboutPage node: ${page.path}`);
+    eq(aboutNode.mainEntity['@id'], 'https://sigochat.com/#organization', `AboutPage mainEntity: ${page.path}`);
+    eq(aboutNode.about['@id'], 'https://sigochat.com/#organization', `AboutPage about: ${page.path}`);
+    // The brand has to be spelled every way people search for it.
+    for (const name of ['Sigo', 'Sigo Chat', 'sigochat.com']) {
+      ok(html.includes(name), `brand name ${name}: ${page.path}`);
+    }
+  }
+
+  // Homepage entity teaser only where the company page exists, so no locale
+  // advertises a page it cannot show.
+  for (const code of LANGUAGES.map((l) => l.code)) {
+    const home = renderPage(resolvePath(homePath(getLanguage(code)))).html;
+    ok(home.includes(`href="${aboutPathFor(code)}"`), `footer about link: ${code}`);
+    if (ABOUT_LANGUAGES.includes(code)) {
+      ok(home.includes('id="company"'), `homepage about teaser: ${code}`);
+      ok((inbound.get(aboutPathFor(code)) || 0) >= 2, `about page inbound links: ${code}`);
+    } else {
+      ok(!home.includes('id="company"'), `no teaser for untranslated locale: ${code}`);
+    }
+  }
+
+  // The sitemap must publish the company pages with the other core product pages.
+  const productSitemap = sitemapXml('pages.xml');
+  for (const page of built) {
+    ok(productSitemap.includes(page.canonical), `company page in pages.xml: ${page.path}`);
+  }
+}
 
 // ---------------------------------------------------------------- robots
 const robots = robotsTxt();

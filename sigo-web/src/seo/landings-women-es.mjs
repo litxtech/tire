@@ -1,10 +1,14 @@
-// Women-first safety pages for Spain-speaking markets (Venezuela, Colombia).
-// These are written per city rather than machine-translated: every city has its
-// own neighbourhood references, privacy notes and first-message advice. The
-// pages never promise earnings, matches or outcomes; they explain controls that
-// the app actually provides.
+// Women-first safety and earning pages for Spain-speaking markets
+// (Venezuela, Colombia). These are written per city rather than
+// machine-translated: every city has its own neighbourhood references,
+// privacy notes, first-message advice and, in Venezuela, a realistic earning
+// path with the published payout terms. The pages never promise earnings,
+// matches or outcomes; they explain controls and terms the app actually
+// provides.
 
-const UPDATED = '2026-12-16';
+import { VE_EARN_CALCULATOR } from './landings-women-ve-earn.mjs';
+
+const UPDATED = '2026-12-20';
 
 const LEGAL_LINKS = [
   { href: '/legal/child-safety', label: 'Seguridad y menores' },
@@ -23,11 +27,26 @@ const HUB_LINKS = [
   { href: '/es/colombia-mujeres/', label: 'Mujeres en Colombia' },
 ];
 
+const VE_EARN_LINKS = [
+  { href: '/es/ganar-dinero-desde-casa-venezuela-mujeres/', label: 'Ganar dinero desde casa en Venezuela' },
+  { href: '/es/trabajar-desde-casa-venezuela-mujeres/', label: 'Trabajar desde casa paso a paso' },
+  { href: '/es/videollamadas-pagadas-venezuela-mujeres/', label: 'Videollamadas pagadas' },
+  { href: '/es/retiro-ganancias-venezuela-mujeres/', label: 'Retirar por transferencia o cripto (USDC)' },
+  { href: '/es/venezuela-mujeres-ganancias/', label: 'Mujeres en Venezuela: gana con llamadas' },
+];
+
 const CITY_LINKS = {
   ve: [
     { href: '/es/caracas-mujeres/', label: 'Caracas' },
     { href: '/es/maracaibo-mujeres/', label: 'Maracaibo' },
     { href: '/es/valencia-venezuela-mujeres/', label: 'Valencia' },
+    { href: '/es/barquisimeto-mujeres/', label: 'Barquisimeto' },
+    { href: '/es/maracay-mujeres/', label: 'Maracay' },
+    { href: '/es/ciudad-guayana-mujeres/', label: 'Ciudad Guayana' },
+    { href: '/es/san-cristobal-mujeres/', label: 'San Cristóbal' },
+    { href: '/es/maturin-mujeres/', label: 'Maturín' },
+    { href: '/es/puerto-la-cruz-mujeres/', label: 'Puerto La Cruz' },
+    { href: '/es/barinas-mujeres/', label: 'Barinas' },
   ],
   co: [
     { href: '/es/bogota-mujeres/', label: 'Bogotá' },
@@ -62,7 +81,22 @@ const COMMON_FAQS = [
   ],
 ];
 
-function cityPage({ topic, slug, city, areas, title, description, h1, intro, scene, privacy, first, faq, extraLinks = [] }) {
+function cityPage({ topic, slug, city, areas, title, description, h1, intro, scene, privacy, first, faq, earn = null, earnCity = null, extraLinks = [] }) {
+  const sections = [
+    { h: `Cómo se vive el chat en ${city}`, p: scene },
+    { h: `Privacidad y control en ${city}`, p: privacy },
+    { h: `Una primera conversación en ${city}`, p: first },
+  ];
+  if (earn) sections.push({ h: `Ganar desde casa en ${city}`, p: earn });
+  const veExtras = earn
+    ? [
+        {
+          href: `/es/venezuela-${earnCity || slug.replace(/-mujeres$/, '').replace(/-venezuela$/, '')}-mujeres-ganancias/`,
+          label: `Ganancias para mujeres en ${city}`,
+        },
+        ...VE_EARN_LINKS,
+      ]
+    : [];
   return {
     language: 'es',
     topic,
@@ -70,13 +104,9 @@ function cityPage({ topic, slug, city, areas, title, description, h1, intro, sce
     meta: { title, description },
     h1,
     intro,
-    sections: [
-      { h: `Cómo se vive el chat en ${city}`, p: scene },
-      { h: `Privacidad y control en ${city}`, p: privacy },
-      { h: `Una primera conversación en ${city}`, p: first },
-    ],
+    sections,
     faqs: [...COMMON_FAQS, faq].map(([q, a]) => ({ q, a })),
-    links: linksFor(`/es/${slug}/`, [...CITY_LINKS.ve, ...CITY_LINKS.co, ...extraLinks]),
+    links: linksFor(`/es/${slug}/`, [...veExtras, ...CITY_LINKS.ve, ...CITY_LINKS.co, ...extraLinks]),
     linksTitle: 'Más ciudades y guías de seguridad',
     updated: UPDATED,
   };
@@ -89,13 +119,25 @@ export const WOMEN_ES_LANDINGS = [
     topic: 'women-ve',
     slug: 'venezuela-mujeres',
     meta: {
-      title: 'Chat seguro para mujeres en Venezuela — Sigo',
+      title: 'Mujeres en Venezuela: chat privado y para ganar | Sigo',
       description:
-        'Sigo para mujeres en Venezuela: conversaciones privadas con adultos, sin feed público ni seguidores. Caracas, Maracaibo y Valencia con controles de seguridad.',
+        'Mujeres en Venezuela: chatea en privado sin feed público y gana con llamadas pagadas que aceptas. 60% para ti y pagos por transferencia o cripto (USDC). 18+.',
     },
-    h1: 'Un chat privado para mujeres en Venezuela.',
+    h1: 'Chat privado y ganancias para mujeres en Venezuela.',
     intro:
-      'Conocer gente en línea no tiene que significar exponerte. Sigo es una app para adultos 18+ que mantiene las conversaciones en privado, no llena tu perfil de números de popularidad y te da herramientas para bloquear, reportar y salir cuando quieras. Esta página reúne cómo funciona en Venezuela y qué puedes controlar antes de escribir el primer mensaje.',
+      'Conocer gente en línea no tiene que significar exponerte, y ganar desde casa tampoco tiene que ser una lotería. Sigo es una app para adultos 18+ con conversaciones privadas, sin feed público ni carrera de seguidores. En Venezuela puedes usar el chat gratis y, si quieres, activar llamadas pagadas que tú aceptas: el 60 % es para ti y los pagos se realizan por transferencia bancaria o cripto (USDC). Esta página reúne cómo funciona y qué puedes controlar antes de escribir el primer mensaje.',
+    quickFacts: [
+      'Chat privado sin feed público',
+      '60 % para ti en llamadas pagadas',
+      'Pago por transferencia bancaria o cripto (USDC)',
+      'Retiro desde 75 USD con KYC',
+      'Solo adultos 18+',
+    ],
+    calculator: VE_EARN_CALCULATOR,
+    share: {
+      label: 'Compartir esta oportunidad por WhatsApp',
+      text: 'Mira Sigo para mujeres en Venezuela: chat privado y llamadas pagadas que tú aceptas, con 60 % para ti y pagos por transferencia bancaria o cripto (USDC).',
+    },
     sections: [
       {
         h: 'Sin vitrina pública ni carrera de seguidores',
@@ -106,8 +148,12 @@ export const WOMEN_ES_LANDINGS = [
         p: 'La ubicación es opcional. Cuando la activas, el descubrimiento cercano usa una distancia aproximada y nunca muestra tu dirección ni tus coordenadas exactas. Puedes desactivarla cuando quieras, cambiar tu visibilidad y evitar compartir tu sector, tu edificio o tu rutina en los primeros mensajes.',
       },
       {
-        h: 'Caracas, Maracaibo y Valencia: cada ciudad tiene su ritmo',
-        p: 'En Caracas la charla salta de la música a los planes del fin de semana; en Maracaibo el saludo es cálido y directo; en Valencia predominan los cafés y las reuniones tranquilas. Las páginas de cada ciudad explican cómo empezar sin presión y qué precauciones locales tiene sentido tomar.',
+        h: 'Caracas, Maracaibo, Valencia y ocho ciudades más',
+        p: 'En Caracas la charla salta de la música a los planes del fin de semana; en Maracaibo el saludo es cálido y directo; en Valencia predominan los cafés y las reuniones tranquilas. También hay guías para Barquisimeto, Maracay, Ciudad Guayana, San Cristóbal, Maturín, Puerto La Cruz y Barinas. Cada ciudad explica cómo empezar sin presión, qué precauciones locales conviene tomar y cómo ganar desde casa si te interesa.',
+      },
+      {
+        h: 'Gana desde casa con llamadas que tú aceptas',
+        p: 'Si quieres ganar dinero desde tu teléfono, activa las llamadas pagadas y fija tu precio por minuto entre 20 y 70 coins. Ganas el 60 % de cada llamada que aceptas; Sigo retiene un 40 %. No te pagan por registrarte ni por horas conectada. El retiro mínimo es de 75 USD, requiere verificación KYC, tiene una retención de 72 horas y se procesa en el lote mensual del día 5. Los pagos se realizan por transferencia bancaria o cripto (USDC), según disponibilidad en tu país. Los ingresos dependen de llamadas reales y no están garantizados.',
       },
       {
         h: 'La llamada y la cita son decisiones, no exigencias',
@@ -121,8 +167,8 @@ export const WOMEN_ES_LANDINGS = [
         'Descargar Sigo y usar el chat es gratis. Los coins son opcionales y se compran dentro de la app para regalos virtuales y extras; existe una suscripción VIP opcional. Las compras se procesan a través de App Store o Google Play.',
       ],
     ].map(([q, a]) => ({ q, a })),
-    links: linksFor('/es/venezuela-mujeres/', CITY_LINKS.ve),
-    linksTitle: 'Ciudades de Venezuela y guías de seguridad',
+    links: linksFor('/es/venezuela-mujeres/', [...VE_EARN_LINKS, ...CITY_LINKS.ve]),
+    linksTitle: 'Ciudades de Venezuela, ganancias y guías de seguridad',
     updated: UPDATED,
   },
 
@@ -271,13 +317,14 @@ export const WOMEN_ES_LANDINGS = [
     topic: 'women-ve-caracas',
     slug: 'caracas-mujeres',
     city: 'Caracas',
+    earnCity: 'caracas',
     areas: 'Chacao, Altamira y Las Mercedes',
-    title: 'Chat seguro para mujeres en Caracas — Sigo',
+    title: 'Chat seguro y ganancias para mujeres en Caracas — Sigo',
     description:
-      'Conoce adultos en Caracas con chat privado, distancia aproximada y bloqueo inmediato. Sin feed público ni carrera de seguidores. Solo 18+.',
-    h1: 'Conversar en Caracas sin exponerte.',
+      'Mujeres en Caracas: chat privado sin feed público y llamadas pagadas que tú aceptas. 60% para ti, pagos por transferencia o cripto (USDC). 18+.',
+    h1: 'Conversa en Caracas sin exponerte y gana a tu ritmo.',
     intro:
-      'Caracas es una ciudad de conversaciones largas y planes que cambian de barrio en barrio. Sigo te deja conocer adultos de tu zona con mensajes privados, traducción dentro del chat y la opción de bloquear o salir cuando quieras. No hay un muro público donde alguien pueda exhibirte.',
+      'Caracas es una ciudad de conversaciones largas y planes que cambian de barrio en barrio. Sigo te deja conocer adultos de tu zona con mensajes privados, traducción dentro del chat y la opción de bloquear o salir cuando quieras. No hay un muro público donde alguien pueda exhibirte; y si quieres ganar desde casa, puedes activar llamadas pagadas que tú aceptas y cobrar el 60 % por transferencia bancaria o cripto (USDC).',
     scene:
       'De Chacao a Altamira o Las Mercedes, la charla suele empezar por música, café o planes del fin de semana. En Sigo no necesitas publicar nada para que te escriban: eliges un perfil, lees lo que tiene en común contigo y decides si quieres saludar. Si un barrio o un plan no te interesa, no hay obligación de responder.',
     privacy:
@@ -288,19 +335,22 @@ export const WOMEN_ES_LANDINGS = [
       '¿Cómo conozco gente en Caracas sin dar mi dirección?',
       'Sigo muestra solo una distancia aproximada. Tu dirección y tus coordenadas exactas no se comparten con otros usuarios; la ubicación es opcional y puedes desactivarla cuando quieras.',
     ],
+    earn:
+      'En Caracas también puedes ganar desde casa con Sigo: activa llamadas pagadas, fija tu precio entre 20 y 70 coins por minuto y recibe el 60 % de cada llamada que aceptes. Tú decides tu horario y si muestras la cámara. El retiro mínimo es de 75 USD con KYC, retención de 72 horas y pago mensual el día 5 por transferencia bancaria o cripto (USDC). Los ingresos dependen de llamadas reales y no están garantizados.',
   }),
 
   cityPage({
     topic: 'women-ve-maracaibo',
     slug: 'maracaibo-mujeres',
     city: 'Maracaibo',
+    earnCity: 'maracaibo',
     areas: 'Bella Vista, El Milagro y los alrededores del Sambil',
-    title: 'Chat seguro para mujeres en Maracaibo — Sigo',
+    title: 'Chat seguro y ganancias para mujeres en Maracaibo — Sigo',
     description:
-      'Chatea en privado con adultos de Maracaibo, sin feed público ni seguidores. Bloquea, reporta y decide cuándo pasar a una llamada. Solo 18+.',
-    h1: 'Conversar en Maracaibo a tu ritmo.',
+      'Chatea en privado en Maracaibo sin feed público y gana con llamadas pagadas que aceptas: 60% para ti y pagos por transferencia o cripto (USDC). Solo 18+.',
+    h1: 'Conversa en Maracaibo a tu ritmo y gana si quieres.',
     intro:
-      'En Maracaibo el saludo suele ser cálido y directo, pero eso no significa que tengas que compartir más de lo que quieres. Sigo mantiene la conversación en privado, con controles para bloquear, reportar y decidir cuándo una llamada tiene sentido.',
+      'En Maracaibo el saludo suele ser cálido y directo, pero eso no significa que tengas que compartir más de lo que quieres. Sigo mantiene la conversación en privado, con controles para bloquear, reportar y decidir cuándo una llamada tiene sentido. Además, puedes activar llamadas pagadas que solo aceptas si quieres y cobrar el 60 % por transferencia bancaria o cripto (USDC).',
     scene:
       'Entre Bella Vista, El Milagro y los alrededores del Sambil, la conversación aparece con un café o un comentario sobre el calor. Sigo no tiene un muro público donde tus mensajes queden a la vista: lo que hablas se queda en la conversación. Puedes mirar un perfil con calma antes de escribir y elegir el ritmo.',
     privacy:
@@ -311,19 +361,22 @@ export const WOMEN_ES_LANDINGS = [
       '¿Puedo usar Sigo solo para conversar y no para citas?',
       'Sí. Sigo es una app de descubrimiento y comunicación para adultos; tú decides el tipo de conversación y el ritmo. No estás obligada a aceptar una cita o una llamada.',
     ],
+    earn:
+      'Ganar desde casa en Maracaibo funciona igual que en el resto de Venezuela: activas llamadas pagadas, fijas tu precio entre 20 y 70 coins por minuto y recibes el 60 % de cada llamada que aceptas, con la cámara opcional. El retiro mínimo es de 75 USD con KYC, retención de 72 horas y pago mensual el día 5 por transferencia bancaria o cripto (USDC). No hay ingresos garantizados.',
   }),
 
   cityPage({
     topic: 'women-ve-valencia',
     slug: 'valencia-venezuela-mujeres',
     city: 'Valencia',
+    earnCity: 'valencia',
     areas: 'Naguanagua, San Diego y Prebo',
-    title: 'Chat seguro para mujeres en Valencia — Sigo',
+    title: 'Chat seguro y ganancias para mujeres en Valencia — Sigo',
     description:
-      'Conversaciones privadas con adultos de Valencia, Venezuela. Sin feed público, con bloqueo, reporte y videollamada solo si ambas personas quieren.',
-    h1: 'Conversar en Valencia sin presión.',
+      'Conversaciones privadas en Valencia, Venezuela, sin feed público. Gana con llamadas pagadas que aceptas: 60% para ti, pago por transferencia o cripto (USDC). 18+.',
+    h1: 'Conversa en Valencia sin presión y gana a tu ritmo.',
     intro:
-      'Valencia de Venezuela tiene un ritmo de cafés y reuniones tranquilas, y Sigo está pensado para eso: una conversación privada, sin vitrina pública ni contador de seguidores. Tú eliges a quién respondes y cuándo una llamada te apetece.',
+      'Valencia de Venezuela tiene un ritmo de cafés y reuniones tranquilas, y Sigo está pensado para eso: una conversación privada, sin vitrina pública ni contador de seguidores. Tú eliges a quién respondes y cuándo una llamada te apetece; si quieres, también puedes activar llamadas pagadas y cobrar el 60 % por transferencia bancaria o cripto (USDC).',
     scene:
       'En Naguanagua, San Diego o Prebo, la charla suele empezar por un café o un plan de fin de semana. Sigo te muestra perfiles cercanos con información suficiente para escribir algo real, no para competir por atención. Si alguien no encaja, puedes pasar al siguiente sin dejar un rastro público.',
     privacy:
@@ -334,6 +387,191 @@ export const WOMEN_ES_LANDINGS = [
       '¿La videollamada es obligatoria?',
       'No. La llamada se inicia desde el chat y solo si ambas personas están de acuerdo. Si prefieres seguir escribiendo, eso también es una conversación completa.',
     ],
+    earn:
+      'Desde Valencia puedes ganar dinero desde casa con llamadas pagadas en Sigo: tú fijas tu precio entre 20 y 70 coins por minuto y recibes el 60 % de las llamadas que aceptas. El retiro mínimo es de 75 USD con verificación KYC, retención de 72 horas y pago mensual el día 5 por transferencia bancaria o cripto (USDC). Los ingresos dependen de llamadas reales y no están garantizados.',
+  }),
+
+  // ------------------------------------------------------------------ Venezuela (otras ciudades)
+  cityPage({
+    topic: 'women-ve-barquisimeto',
+    slug: 'barquisimeto-mujeres',
+    city: 'Barquisimeto',
+    earnCity: 'barquisimeto',
+    areas: 'Cabudare, Este y Centro',
+    title: 'Chat seguro y ganancias para mujeres en Barquisimeto — Sigo',
+    description:
+      'Mujeres en Barquisimeto: chat privado sin feed público y llamadas pagadas que aceptas. 60% para ti, pago por transferencia o cripto (USDC). 18+.',
+    h1: 'Conversa y gana desde casa en Barquisimeto.',
+    intro:
+      'Barquisimeto, la ciudad del atardecer, tiene una vida cultural que se cruza entre Cabudare, el Este y el Centro. Sigo te permite conocer adultos de tu zona en privado, sin muro público ni contador de seguidores, y además te da la opción de ganar con llamadas pagadas que tú aceptas.',
+    scene:
+      'En Cabudare, el Este o el Centro, la conversación puede empezar por un concierto, una gaita o un café antes de que caiga la tarde. En Sigo eliges el perfil que te interesa y escribes cuando quieres; si alguien no encaja, pasas al siguiente sin dejar rastro público.',
+    privacy:
+      'Tu sector no se muestra: la distancia es aproximada y nunca se comparten tu dirección ni tus coordenadas. Puedes usar la app sin activar la ubicación, cambiar tu visibilidad y bloquear a cualquier persona desde el chat o desde su perfil.',
+    first:
+      'Prueba con algo local y concreto: una canción, un lugar del centro o un plan de fin de semana. Evita compartir tu dirección exacta o tu rutina en los primeros mensajes. Si decides ver a alguien, hazlo en un lugar público y cuéntaselo a una persona de confianza.',
+    faq: [
+      '¿Qué pasa si alguien me insiste para una videollamada?',
+      'No tienes que aceptar. La llamada solo se inicia desde el chat si ambas personas están de acuerdo; puedes ignorarla, seguir escribiendo, bloquear o reportar el perfil.',
+    ],
+    earn:
+      'En Barquisimeto puedes ganar desde casa sin depender de un horario fijo: activa llamadas pagadas, fija tu precio entre 20 y 70 coins por minuto y recibe el 60 % de cada llamada que aceptes, con la cámara opcional. El retiro mínimo es de 75 USD con KYC, retención de 72 horas y pago mensual el día 5 por transferencia bancaria o cripto (USDC). Los ingresos no están garantizados.',
+  }),
+
+  cityPage({
+    topic: 'women-ve-maracay',
+    slug: 'maracay-mujeres',
+    city: 'Maracay',
+    earnCity: 'maracay',
+    areas: 'Las Delicias, Centro y El Bosque',
+    title: 'Chat seguro y ganancias para mujeres en Maracay — Sigo',
+    description:
+      'Chatea en privado en Maracay sin feed público y gana con llamadas pagadas que aceptas. 60% para ti, retiro desde 75 USD por transferencia o cripto (USDC). 18+.',
+    h1: 'Conversa en Maracay sin exponerte y gana a tu ritmo.',
+    intro:
+      'Maracay mezcla jardines, aire cálido y conversaciones que aparecen entre Las Delicias, el Centro y El Bosque. Sigo es para adultos 18+ y mantiene tus conversaciones en privado; si quieres ganar desde casa, puedes activar llamadas pagadas que solo aceptas cuando te apetece.',
+    scene:
+      'Entre Las Delicias, el Centro y El Bosque, la charla se anima con música, planes cerca del lago o una salida a tomar algo. En Sigo no necesitas publicar nada para que te escriban: eliges un perfil cercano, lees lo que tienen en común y decides si quieres saludar.',
+    privacy:
+      'La ubicación es opcional y la distancia se muestra redondeada; nunca se revela tu dirección ni tu posición exacta. Puedes limitar quién te escribe, cambiar tu visibilidad o bloquear al instante. Si alguien te presiona, reportar está a un par de toques.',
+    first:
+      'Un primer mensaje funciona mejor con algo concreto: un café, una caminata por El Bosque o una canción. No compartas tu dirección ni tus datos personales en los primeros mensajes. Si decides quedar con alguien, elige un lugar público y llega con tu propio transporte.',
+    faq: [
+      '¿Sigo es gratis para mujeres en Maracay?',
+      'Sí. Descargar Sigo y usar el chat privado es gratis. Las llamadas pagadas, los coins y la suscripción VIP son opcionales; tú decides si quieres activar las llamadas para ganar.',
+    ],
+    earn:
+      'Ganar en Maracay funciona así: activas llamadas pagadas en tu perfil, eliges un precio por minuto de 20 a 70 coins y cobras el 60 % de cada llamada que aceptas. Para retirar necesitas 75 USD, verificación KYC y esperar 72 horas; los pagos se procesan el día 5 por transferencia bancaria o cripto (USDC). No hay ingresos garantizados.',
+  }),
+
+  cityPage({
+    topic: 'women-ve-ciudad-guayana',
+    slug: 'ciudad-guayana-mujeres',
+    city: 'Ciudad Guayana',
+    earnCity: 'ciudad-guayana',
+    areas: 'Alta Vista, Los Olivos y Puerto Ordaz',
+    title: 'Chat seguro y ganancias para mujeres en Ciudad Guayana — Sigo',
+    description:
+      'Mujeres en Ciudad Guayana: chat privado sin feed público y llamadas pagadas que aceptas. 60% para ti y pago por transferencia o cripto (USDC). Solo 18+.',
+    h1: 'Conversa en Ciudad Guayana y gana desde casa.',
+    intro:
+      'En Puerto Ordaz, Alta Vista y Los Olivos la vida corre cerca del Orinoco y del calor guayanés. Sigo te deja conocer adultos de la zona con mensajes privados, sin vitrina pública, y te da la opción de ganar con llamadas pagadas que tú aceptas.',
+    scene:
+      'Entre Alta Vista, Los Olivos y Puerto Ordaz, la charla puede empezar por el río, un café o un plan para escapar del calor. Sigo no tiene un muro público ni un contador de seguidores que alimentar: entras, ves perfiles cercanos y escribes cuando quieres.',
+    privacy:
+      'Tu ubicación exacta nunca se comparte. El descubrimiento cercano usa distancia aproximada y puedes desactivarla cuando quieras. Ajusta tu visibilidad, bloquea o reporta; el bloqueo corta el contacto y el reporte llega al equipo de moderación.',
+    first:
+      'Empieza con algo sencillo: una vista del río, una comida o un lugar fresco para conversar. No hace falta responder al instante ni demostrar nada. Si decides ver a alguien, elige un lugar público y cuéntale el plan a una persona de confianza.',
+    faq: [
+      '¿Puedo ganar desde casa en Ciudad Guayana?',
+      'Sí. Puedes activar llamadas pagadas en Sigo, fijar tu precio por minuto entre 20 y 70 coins y recibir el 60 % de cada llamada que aceptes. Los pagos se realizan por transferencia bancaria o cripto (USDC) tras KYC y retiro desde 75 USD.',
+    ],
+    earn:
+      'En Ciudad Guayana puedes aprovechar las llamadas pagadas de Sigo sin salir de casa: tú decides cuándo conectarte, fijas tu precio entre 20 y 70 coins por minuto y cobras el 60 % por llamadas que aceptes. El retiro mínimo es de 75 USD con KYC, retención de 72 horas y pago mensual el día 5 por transferencia bancaria o cripto (USDC). Los ingresos no están garantizados.',
+  }),
+
+  cityPage({
+    topic: 'women-ve-san-cristobal',
+    slug: 'san-cristobal-mujeres',
+    city: 'San Cristóbal',
+    earnCity: 'san-cristobal',
+    areas: 'Barrio Obrero, La Concordia y Pirineos',
+    title: 'Chat seguro y ganancias para mujeres en San Cristóbal — Sigo',
+    description:
+      'Chat privado en San Cristóbal sin feed público y llamadas pagadas que aceptas. 60% para ti, retiro por transferencia o cripto (USDC). Solo adultos 18+.',
+    h1: 'Conversa en San Cristóbal y gana desde casa.',
+    intro:
+      'San Cristóbal tiene ritmo andino, estudiantes y conversaciones que pasan de Barrio Obrero a La Concordia o Pirineos. Sigo mantiene tus charlas en privado, sin muro público ni contador de seguidores, y te permite ganar con llamadas pagadas que tú aceptas.',
+    scene:
+      'Entre Barrio Obrero, La Concordia y Pirineos, la conversación aparece con un café, la brisa de la montaña o un plan de fin de semana. En Sigo eliges a quién responder y a quién no; nadie ve tus mensajes en un feed público.',
+    privacy:
+      'Puedes usar Sigo sin compartir tu ubicación. Cuando la activas, la distancia es aproximada y nunca se muestra tu dirección ni tus coordenadas. Si alguien te incomoda, bloquea y reporta desde la misma conversación sin dar explicaciones.',
+    first:
+      'Prueba con algo cotidiano: una caminata, una canción o un lugar del centro. Evita compartir tu sector, tu horario o tus datos personales en los primeros mensajes. Si decides ver a alguien, elige un lugar público y avísale a una persona de confianza.',
+    faq: [
+      '¿La cámara es obligatoria en las llamadas?',
+      'No. Las llamadas son opcionales y empiezan solo cuando ambas personas quieren. Puedes mantener la cámara apagada, usar solo voz o rechazar la llamada.',
+    ],
+    earn:
+      'Desde San Cristóbal puedes ganar dinero desde casa con las llamadas pagadas de Sigo: fijas tu precio entre 20 y 70 coins por minuto y recibes el 60 % de cada llamada que aceptes, tú eliges tu horario y si muestras la cámara. Retiro mínimo de 75 USD con KYC, retención de 72 horas y pago el día 5 por transferencia bancaria o cripto (USDC). Sin ingresos garantizados.',
+  }),
+
+  cityPage({
+    topic: 'women-ve-maturin',
+    slug: 'maturin-mujeres',
+    city: 'Maturín',
+    earnCity: 'maturin',
+    areas: 'Centro, Monagas y Tipuro',
+    title: 'Chat seguro y ganancias para mujeres en Maturín — Sigo',
+    description:
+      'Mujeres en Maturín: chat privado sin feed público y llamadas pagadas que aceptas. 60% para ti, pago por transferencia o cripto (USDC), retiro desde 75 USD. 18+.',
+    h1: 'Conversa en Maturín sin presión y gana a tu ritmo.',
+    intro:
+      'Maturín es cálida y directa, con una vida que transcurre entre el Centro, Monagas y Tipuro. Sigo te permite conocer adultos de la zona en privado, sin vitrina pública, y activar llamadas pagadas cuando quieras ganar un dinero extra desde casa.',
+    scene:
+      'Entre el Centro, Monagas y Tipuro, la charla empieza con un café, un joropo o un comentario sobre el calor. Sigo no tiene feed público ni seguidores que alimentar: decides a quién escribes y cuándo, sin dejar rastro público.',
+    privacy:
+      'Tu dirección y tus coordenadas nunca se comparten; la distancia es aproximada y opcional. Puedes desactivar la ubicación, cambiar tu visibilidad y bloquear o reportar a cualquier persona en cualquier momento.',
+    first:
+      'Un mensaje sobre música, comida o planes cerca de ti suele funcionar mejor que una pregunta genérica. No compartas tu ubicación exacta ni datos bancarios en el chat. Si decides ver a alguien, elige un lugar público y cuéntaselo a una persona de confianza.',
+    faq: [
+      '¿Cómo puedo empezar a ganar en Maturín?',
+      'Descarga Sigo gratis, activa las llamadas pagadas y fija tu precio por minuto entre 20 y 70 coins. Ganas el 60 % de cada llamada que aceptes y cobras desde 75 USD con KYC por transferencia bancaria o cripto (USDC).',
+    ],
+    earn:
+      'En Maturín tienes la misma oportunidad: gana desde casa con llamadas pagadas en Sigo, a tu horario y con la cámara opcional. Recibes el 60 % de cada llamada que aceptes, con un precio de 20 a 70 coins por minuto. Retiro desde 75 USD con KYC, retención de 72 horas y pago el día 5 por transferencia bancaria o cripto (USDC). Los ingresos no están garantizados.',
+  }),
+
+  cityPage({
+    topic: 'women-ve-puerto-la-cruz',
+    slug: 'puerto-la-cruz-mujeres',
+    city: 'Puerto La Cruz',
+    earnCity: 'puerto-la-cruz',
+    areas: 'Paseo Colón, Lechería y El Morro',
+    title: 'Chat seguro y ganancias para mujeres en Puerto La Cruz — Sigo',
+    description:
+      'Mujeres en Puerto La Cruz: chat privado sin feed público y llamadas pagadas que aceptas. 60% para ti, pago por transferencia o cripto (USDC). Solo 18+.',
+    h1: 'Conversa en Puerto La Cruz y gana desde casa.',
+    intro:
+      'Puerto La Cruz y Lechería tienen aire de costa y conversaciones que se alargan entre el Paseo Colón y El Morro. Sigo mantiene tus charlas en privado, sin muro público ni contador de seguidores, y te deja activar llamadas pagadas si quieres ganar desde casa.',
+    scene:
+      'Entre el Paseo Colón, Lechería y El Morro, la conversación aparece con una vista al mar, un café o un plan de playa. En Sigo miras perfiles cercanos y escribes cuando quieres, sin vitrina pública ni carrera por seguidores.',
+    privacy:
+      'La ubicación es opcional y la distancia es aproximada; nunca se muestra tu dirección ni tus coordenadas exactas. Puedes ajustar tu visibilidad, bloquear y reportar desde el chat. Si alguien te presiona, no tienes que responder ni dar explicaciones.',
+    first:
+      'Prueba con algo de la zona: una tarde en Lechería, una comida o una caminata por El Morro. Evita compartir tu dirección exacta o tu rutina en los primeros mensajes. Si decides ver a alguien, elige un lugar público y llega con tu propio transporte.',
+    faq: [
+      '¿Puedo usar Sigo sin compartir mi ubicación?',
+      'Sí. La ubicación es opcional; puedes usar el chat, los mensajes privados y las llamadas sin activarla. El descubrimiento cercano mejora con la ubicación, pero no es obligatorio compartirla.',
+    ],
+    earn:
+      'Gana desde casa en Puerto La Cruz con Sigo: activa llamadas pagadas, fija tu precio entre 20 y 70 coins por minuto y recibe el 60 % de cada llamada que aceptes. El retiro mínimo es de 75 USD con verificación KYC, retención de 72 horas y pago mensual el día 5 por transferencia bancaria o cripto (USDC). Los ingresos dependen de llamadas reales y no están garantizados.',
+  }),
+
+  cityPage({
+    topic: 'women-ve-barinas',
+    slug: 'barinas-mujeres',
+    city: 'Barinas',
+    earnCity: 'barinas',
+    areas: 'Centro, Alto Barinas y La Federación',
+    title: 'Chat seguro y ganancias para mujeres en Barinas — Sigo',
+    description:
+      'Chat privado en Barinas sin feed público y llamadas pagadas que aceptas. 60% para ti, retiro desde 75 USD por transferencia o cripto (USDC). Adultos 18+.',
+    h1: 'Conversa en Barinas a tu ritmo y gana si quieres.',
+    intro:
+      'Barinas tiene el ritmo tranquilo de los llanos y una vida social que pasa por el Centro, Alto Barinas y La Federación. Sigo te permite conocer adultos de tu zona en privado, sin muro público, y ganar con llamadas pagadas que solo aceptas si quieres.',
+    scene:
+      'Entre el Centro, Alto Barinas y La Federación, la charla empieza con un café, una música llanera o un plan de fin de semana. Sigo no tiene feed público ni seguidores: eliges un perfil cercano, lees su información y decides si quieres saludar.',
+    privacy:
+      'Tu sector y tu dirección no se publican. La ubicación es opcional, la distancia es aproximada y puedes desactivarla cuando quieras. Bloquear y reportar están disponibles en cada conversación, sin que la otra persona reciba un aviso.',
+    first:
+      'Un primer mensaje sobre algo concreto de la zona funciona mejor que una pregunta genérica. No compartas tu dirección exacta ni tus datos personales en los primeros mensajes. Si decides quedar, elige un lugar público y avísale a una persona de confianza.',
+    faq: [
+      '¿Qué necesito para ganar con llamadas en Barinas?',
+      'Necesitas ser mayor de 18 años, crear tu perfil en Sigo y activar las llamadas pagadas con un precio de 20 a 70 coins por minuto. Ganas el 60 % de cada llamada que aceptes y retiras desde 75 USD con KYC.',
+    ],
+    earn:
+      'Desde Barinas puedes ganar un dinero extra desde casa con las llamadas pagadas de Sigo: tú eliges tu horario, fijas tu precio entre 20 y 70 coins por minuto y cobras el 60 % de cada llamada que aceptes, con la cámara opcional. Retiro desde 75 USD con KYC, retención de 72 horas y pago mensual el día 5 por transferencia bancaria o cripto (USDC). Sin ingresos garantizados.',
   }),
 
   // ------------------------------------------------------------------ Colombia

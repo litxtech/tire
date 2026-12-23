@@ -7,7 +7,7 @@ import { AppText } from '@/components/ui/AppText';
 import { colors, radius, spacing } from '@/constants/theme';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
-import { signInWithApple, signInWithGoogle, signInWithTwitch, signInWithX } from '../social';
+import { appleWebOAuthAvailable, signInWithApple, signInWithGoogle, signInWithTwitch, signInWithX } from '../social';
 
 type Provider = 'apple' | 'google' | 'x' | 'twitch';
 
@@ -77,7 +77,9 @@ function socialErrorKey(provider: Provider, error: unknown): TranslationKey {
   if (provider === 'x') return 'errors.xFailed';
   if (provider === 'twitch') return 'errors.twitchFailed';
 
-  if (message.includes('apple_unavailable')) return 'errors.appleUnavailable';
+  if (message.includes('apple_unavailable') || message.includes('apple_web_browser_missing')) {
+    return 'errors.appleUnavailable';
+  }
   return 'errors.appleFailed';
 }
 
@@ -205,10 +207,26 @@ export function SocialAuthButtons({ disabled = false, onError, variant = 'stacke
   const [appleAvailable, setAppleAvailable] = useState(false);
 
   useEffect(() => {
-    if (Platform.OS !== 'ios') return;
-    AppleAuthentication.isAvailableAsync()
-      .then(setAppleAvailable)
-      .catch(() => setAppleAvailable(false));
+    let cancelled = false;
+    if (Platform.OS === 'ios') {
+      AppleAuthentication.isAvailableAsync()
+        .then((available) => {
+          if (!cancelled) setAppleAvailable(available);
+        })
+        .catch(() => {
+          if (!cancelled) setAppleAvailable(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+    // Android: Apple yerel modülü yok; Supabase'in tarayıcı OAuth akışı kullanılır.
+    void appleWebOAuthAvailable().then((available) => {
+      if (!cancelled) setAppleAvailable(available);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function handle(provider: Provider) {

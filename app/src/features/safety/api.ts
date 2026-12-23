@@ -146,6 +146,9 @@ export const REPORT_REASON_KEYS: { value: ReportReason; labelKey: TranslationKey
   { value: 'harassment', labelKey: 'safety.reason.harassment' },
   { value: 'fake_account', labelKey: 'safety.reason.fake' },
   { value: 'minor_suspicion', labelKey: 'safety.reason.minor' },
+  { value: 'child_safety', labelKey: 'safety.reason.childSafety' },
+  { value: 'non_consensual', labelKey: 'safety.reason.nonConsensual' },
+  { value: 'threats', labelKey: 'safety.reason.threats' },
   { value: 'inappropriate_behavior', labelKey: 'safety.reason.inappropriate' },
   { value: 'fraud', labelKey: 'safety.reason.fraud' },
   { value: 'spam', labelKey: 'safety.reason.spam' },
@@ -154,5 +157,7 @@ export const REPORT_REASON_KEYS: { value: ReportReason; labelKey: TranslationKey
 
 export function reasonLabelKey(reason: ReportReason): TranslationKey {
   if (reason === 'child_safety') return 'safety.reason.childSafety';
+  if (reason === 'non_consensual') return 'safety.reason.nonConsensual';
+  if (reason === 'threats') return 'safety.reason.threats';
   return REPORT_REASON_KEYS.find((entry) => entry.value === reason)?.labelKey ?? 'safety.reason.other';
 }

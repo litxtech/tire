@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
-import { getThumbnailAsync } from 'expo-video-thumbnails';
 import { compressImage, compressVideo, mediaCompressionAvailable } from '@/features/media/compress';
+import { createVideoThumb } from '@/features/media/thumbs';
 import { uploadFileWithProgress } from '@/features/media/uploadFile';
 import type { FeedMediaInput } from '@/features/feed/types';
 import { DataError } from '@/services/dataErrors';
@@ -100,10 +100,13 @@ function assetFromPicker(asset: ImagePicker.ImagePickerAsset, index: number): Ca
     id: `${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}`,
     uri: asset.uri,
     kind,
-    width: asset.width || null,
-    height: asset.height || null,
-    durationMs: kind === 'video' ? asset.duration ?? null : null,
-    sizeBytes: asset.fileSize ?? webFileSize(asset.file) ?? null,
+    width: asset.width ? Math.round(asset.width) : null,
+    height: asset.height ? Math.round(asset.height) : null,
+    durationMs: kind === 'video' && asset.duration != null ? Math.round(asset.duration) : null,
+    sizeBytes: (() => {
+      const size = asset.fileSize ?? webFileSize(asset.file);
+      return size != null ? Math.round(size) : null;
+    })(),
     fileName: name,
     contentType: resolveContentType(kind, asset.mimeType, name),
     rawFile: asset.file,
@@ -235,12 +238,12 @@ export async function uploadCardAsset(
   let thumbHandle: ReturnType<typeof uploadFileWithProgress> | null = null;
   const thumbPromise: Promise<string | null> = (async () => {
     try {
-      const thumb = await getThumbnailAsync(prepared.uri, { time: 300, quality: 60 });
+      const thumb = await createVideoThumb(prepared.uri, 300);
       const handle = uploadFileWithProgress(
         {
           uri: thumb.uri,
           name: `thumb-${prepared.fileName.replace(/\.[^.]+$/, '')}.jpg`,
-          contentType: 'image/jpeg',
+          contentType: thumb.contentType,
           sizeBytes: null,
         },
         folder

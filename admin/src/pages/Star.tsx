@@ -15,7 +15,7 @@ import {
   Stat,
   Tabs,
 } from '../components/ui';
-import { useAsync } from '../lib/hooks';
+import { useAsync, useTabParam } from '../lib/hooks';
 import { friendlyError, rpc } from '../lib/rpc';
 import { formatDateTime, formatNumber, shortId } from '../lib/format';
 
@@ -261,6 +261,7 @@ interface StarBadgeRow {
 
 interface ContestForm {
   id: string | null;
+  status: ContestStatus;
   title: string;
   starts_at: string;
   ends_at: string;
@@ -331,6 +332,7 @@ function defaultEndLocal(): string {
 function emptyContestForm(): ContestForm {
   return {
     id: null,
+    status: 'draft',
     title: "Haftanın STAR'ı",
     starts_at: toLocalInput(new Date().toISOString()),
     ends_at: defaultEndLocal(),
@@ -350,6 +352,7 @@ function emptyContestForm(): ContestForm {
 function formFromContest(contest: StarContest): ContestForm {
   return {
     id: contest.id,
+    status: contest.status,
     title: contest.title,
     starts_at: toLocalInput(contest.starts_at),
     ends_at: toLocalInput(contest.ends_at),
@@ -398,7 +401,10 @@ function PostCell({ post }: { post: AdminPost | null }) {
 
 export function Star() {
   const { hasPermission } = useAuth();
-  const [tab, setTab] = useState<StarTab>('overview');
+  const [tab, setTab] = useTabParam<StarTab>(
+    ['overview', 'contests', 'featured', 'moderation', 'settings'],
+    'overview',
+  );
 
   return (
     <>
@@ -657,23 +663,31 @@ function ContestsPanel({ canManage }: { canManage: boolean }) {
     setActionError(null);
     try {
       if (form.id) {
+        const activeEdit = form.status === 'active';
         await rpc('admin_update_star_contest', {
           p_contest_id: form.id,
-          p_patch: {
-            title: form.title.trim(),
-            starts_at: starts,
-            ends_at: ends,
-            timezone: form.timezone.trim() || 'UTC',
-            minimum_ratings: Number(form.minimum_ratings),
-            minimum_account_age_days: Number(form.minimum_account_age_days),
-            minimum_content_age_hours: Number(form.minimum_content_age_hours),
-            winners_count: Number(form.winners_count),
-            gold_coins: Number(form.gold_coins),
-            silver_coins: Number(form.silver_coins),
-            bronze_coins: Number(form.bronze_coins),
-            featured_days: Number(form.featured_days),
-            first_place_credit_mode: form.first_place_credit_mode,
-          },
+          p_patch: activeEdit
+            ? {
+                gold_coins: Number(form.gold_coins),
+                silver_coins: Number(form.silver_coins),
+                bronze_coins: Number(form.bronze_coins),
+                first_place_credit_mode: form.first_place_credit_mode,
+              }
+            : {
+                title: form.title.trim(),
+                starts_at: starts,
+                ends_at: ends,
+                timezone: form.timezone.trim() || 'UTC',
+                minimum_ratings: Number(form.minimum_ratings),
+                minimum_account_age_days: Number(form.minimum_account_age_days),
+                minimum_content_age_hours: Number(form.minimum_content_age_hours),
+                winners_count: Number(form.winners_count),
+                gold_coins: Number(form.gold_coins),
+                silver_coins: Number(form.silver_coins),
+                bronze_coins: Number(form.bronze_coins),
+                featured_days: Number(form.featured_days),
+                first_place_credit_mode: form.first_place_credit_mode,
+              },
         });
       } else {
         await rpc('admin_create_star_contest', {
@@ -828,13 +842,18 @@ function ContestsPanel({ canManage }: { canManage: boolean }) {
                             </>
                           )}
                           {canManage && contest.status === 'active' && (
-                            <button
-                              className="btn tiny"
-                              disabled={busy}
-                              onClick={() => void changeStatus('pause', contest)}
-                            >
-                              Duraklat
-                            </button>
+                            <>
+                              <button className="btn tiny" onClick={() => setForm(formFromContest(contest))}>
+                                Düzenle
+                              </button>
+                              <button
+                                className="btn tiny"
+                                disabled={busy}
+                                onClick={() => void changeStatus('pause', contest)}
+                              >
+                                Duraklat
+                              </button>
+                            </>
                           )}
                           {canManage && (contest.status === 'active' || contest.status === 'paused') && (
                             <button
@@ -873,8 +892,18 @@ function ContestsPanel({ canManage }: { canManage: boolean }) {
 
       <Modal
         open={Boolean(form)}
-        title={form?.id ? 'Yarışmayı düzenle' : 'Yeni haftalık yarışma'}
-        subtitle="Yarışma taslak olarak oluşturulur; başlatmadan önce kuralları gözden geçirin."
+        title={
+          form?.id
+            ? form.status === 'active'
+              ? 'Aktif yarışmanın ödüllerini düzenle'
+              : 'Yarışmayı düzenle'
+            : 'Yeni haftalık yarışma'
+        }
+        subtitle={
+          form?.status === 'active'
+            ? 'Aktif yarışmada yalnızca 1./2./3. sıra coin ödülleri ve 1. sıra ödül modu değiştirilebilir; değişiklik finalde kazananlara yansır.'
+            : 'Yarışma taslak olarak oluşturulur; başlatmadan önce kuralları gözden geçirin.'
+        }
         onClose={() => {
           if (!busy) setForm(null);
         }}
@@ -898,6 +927,7 @@ function ContestsPanel({ canManage }: { canManage: boolean }) {
                 <input
                   className="input"
                   value={form.title}
+                  disabled={form.status === 'active'}
                   onChange={(event) => setForm({ ...form, title: event.target.value })}
                 />
               </Field>
@@ -905,6 +935,7 @@ function ContestsPanel({ canManage }: { canManage: boolean }) {
                 <input
                   className="input"
                   value={form.timezone}
+                  disabled={form.status === 'active'}
                   onChange={(event) => setForm({ ...form, timezone: event.target.value })}
                 />
               </Field>
@@ -913,6 +944,7 @@ function ContestsPanel({ canManage }: { canManage: boolean }) {
                   className="input"
                   type="datetime-local"
                   value={form.starts_at}
+                  disabled={form.status === 'active'}
                   onChange={(event) => setForm({ ...form, starts_at: event.target.value })}
                 />
               </Field>
@@ -921,6 +953,7 @@ function ContestsPanel({ canManage }: { canManage: boolean }) {
                   className="input"
                   type="datetime-local"
                   value={form.ends_at}
+                  disabled={form.status === 'active'}
                   onChange={(event) => setForm({ ...form, ends_at: event.target.value })}
                 />
               </Field>
@@ -930,6 +963,7 @@ function ContestsPanel({ canManage }: { canManage: boolean }) {
                   type="number"
                   min={1}
                   value={form.minimum_ratings}
+                  disabled={form.status === 'active'}
                   onChange={(event) => setForm({ ...form, minimum_ratings: event.target.value })}
                 />
               </Field>
@@ -940,6 +974,7 @@ function ContestsPanel({ canManage }: { canManage: boolean }) {
                   min={1}
                   max={10}
                   value={form.winners_count}
+                  disabled={form.status === 'active'}
                   onChange={(event) => setForm({ ...form, winners_count: event.target.value })}
                 />
               </Field>
@@ -949,6 +984,7 @@ function ContestsPanel({ canManage }: { canManage: boolean }) {
                   type="number"
                   min={0}
                   value={form.minimum_account_age_days}
+                  disabled={form.status === 'active'}
                   onChange={(event) => setForm({ ...form, minimum_account_age_days: event.target.value })}
                 />
               </Field>
@@ -958,6 +994,7 @@ function ContestsPanel({ canManage }: { canManage: boolean }) {
                   type="number"
                   min={0}
                   value={form.minimum_content_age_hours}
+                  disabled={form.status === 'active'}
                   onChange={(event) => setForm({ ...form, minimum_content_age_hours: event.target.value })}
                 />
               </Field>
@@ -995,6 +1032,7 @@ function ContestsPanel({ canManage }: { canManage: boolean }) {
                   min={0}
                   max={90}
                   value={form.featured_days}
+                  disabled={form.status === 'active'}
                   onChange={(event) => setForm({ ...form, featured_days: event.target.value })}
                 />
               </Field>
@@ -1077,6 +1115,8 @@ function ContestDetailModal({
   ]);
   const [distributing, setDistributing] = useState<string | null>(null);
   const [modeSaving, setModeSaving] = useState(false);
+  const [coinDraft, setCoinDraft] = useState<{ gold: string; silver: string; bronze: string } | null>(null);
+  const [coinSaving, setCoinSaving] = useState(false);
   const [disqualify, setDisqualify] = useState<{ post_id: string } | null>(null);
   const [removeFeatured, setRemoveFeatured] = useState(true);
   const [invalidateRatings, setInvalidateRatings] = useState(false);
@@ -1128,6 +1168,34 @@ function ContestDetailModal({
       setActionError(friendlyError(caught));
     } finally {
       setModeSaving(false);
+    }
+  }
+
+  async function saveCoins() {
+    if (!detail.data || !coinDraft || coinSaving) return;
+    const gold = Number(coinDraft.gold);
+    const silver = Number(coinDraft.silver);
+    const bronze = Number(coinDraft.bronze);
+    if (![gold, silver, bronze].every((value) => Number.isInteger(value) && value >= 0 && value <= 10000000)) {
+      setActionError('Coin ödülleri 0 ile 10.000.000 arasında tam sayı olmalıdır.');
+      return;
+    }
+    setCoinSaving(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      await rpc('admin_update_star_contest', {
+        p_contest_id: contestId,
+        p_patch: { gold_coins: gold, silver_coins: silver, bronze_coins: bronze },
+      });
+      setNotice('Ödül coinleri güncellendi; finalde kazananlara yeni tutarlar yüklenir.');
+      setCoinDraft(null);
+      detail.reload();
+      onChanged();
+    } catch (caught) {
+      setActionError(friendlyError(caught));
+    } finally {
+      setCoinSaving(false);
     }
   }
 
@@ -1231,6 +1299,77 @@ function ContestDetailModal({
                 </select>
                 {modeSaving && <span className="muted">Kaydediliyor…</span>}
               </div>
+            </Card>
+
+            <Card
+              title="Ödül coinleri (1./2./3. sıra)"
+              subtitle="Değişiklikler finalizasyonda kazananlara bu tutarlarla yüklenir. Haftalık varsayılanları Ayarlar sekmesinden değiştirmek bu hafta otomatik açılan yarışmayı da günceller."
+            >
+              <div className="form-grid two">
+                <Field label="1. sıra (altın) coin">
+                  <input
+                    className="input"
+                    type="number"
+                    min={0}
+                    max={10000000}
+                    disabled={!canEditMode || coinSaving}
+                    value={coinDraft ? coinDraft.gold : String(data.contest.gold_coins)}
+                    onChange={(event) =>
+                      setCoinDraft({
+                        gold: event.target.value,
+                        silver: coinDraft ? coinDraft.silver : String(data.contest.silver_coins),
+                        bronze: coinDraft ? coinDraft.bronze : String(data.contest.bronze_coins),
+                      })
+                    }
+                  />
+                </Field>
+                <Field label="2. sıra (gümüş) coin">
+                  <input
+                    className="input"
+                    type="number"
+                    min={0}
+                    max={10000000}
+                    disabled={!canEditMode || coinSaving}
+                    value={coinDraft ? coinDraft.silver : String(data.contest.silver_coins)}
+                    onChange={(event) =>
+                      setCoinDraft({
+                        gold: coinDraft ? coinDraft.gold : String(data.contest.gold_coins),
+                        silver: event.target.value,
+                        bronze: coinDraft ? coinDraft.bronze : String(data.contest.bronze_coins),
+                      })
+                    }
+                  />
+                </Field>
+                <Field label="3. sıra (bronz) coin">
+                  <input
+                    className="input"
+                    type="number"
+                    min={0}
+                    max={10000000}
+                    disabled={!canEditMode || coinSaving}
+                    value={coinDraft ? coinDraft.bronze : String(data.contest.bronze_coins)}
+                    onChange={(event) =>
+                      setCoinDraft({
+                        gold: coinDraft ? coinDraft.gold : String(data.contest.gold_coins),
+                        silver: coinDraft ? coinDraft.silver : String(data.contest.silver_coins),
+                        bronze: event.target.value,
+                      })
+                    }
+                  />
+                </Field>
+              </div>
+              {canEditMode && (
+                <div className="row gap" style={{ marginTop: 10, alignItems: 'center' }}>
+                  <button className="btn primary" disabled={coinSaving} onClick={() => void saveCoins()}>
+                    {coinSaving ? 'Kaydediliyor…' : 'Ödül coinlerini kaydet'}
+                  </button>
+                  {coinDraft && !coinSaving && (
+                    <button className="btn subtle" onClick={() => setCoinDraft(null)}>
+                      Sıfırla
+                    </button>
+                  )}
+                </div>
+              )}
             </Card>
 
             {isLiveContest ? (
@@ -2001,7 +2140,10 @@ function SettingsPanel({ canManage }: { canManage: boolean }) {
               <span>{settings.enabled ? 'Açık' : 'Kapalı'}</span>
             </label>
           </Field>
-          <Field label="1. sıra coin ödülü" hint="Haftalık ödül varsayılanı (0-10.000.000).">
+          <Field
+            label="1. sıra coin ödülü"
+            hint="Haftalık ödül (0-10.000.000). Değiştirince bu hafta otomatik açılan aktif yarışmanın ödülü de anında güncellenir."
+          >
             <input
               className="input"
               type="number"
@@ -2012,7 +2154,10 @@ function SettingsPanel({ canManage }: { canManage: boolean }) {
               onChange={(event) => update('weekly_gold_coins', Number(event.target.value))}
             />
           </Field>
-          <Field label="2. sıra coin ödülü" hint="Haftalık ödül varsayılanı (0-10.000.000).">
+          <Field
+            label="2. sıra coin ödülü"
+            hint="Haftalık ödül (0-10.000.000). Değiştirince bu hafta otomatik açılan aktif yarışmanın ödülü de anında güncellenir."
+          >
             <input
               className="input"
               type="number"
@@ -2023,7 +2168,10 @@ function SettingsPanel({ canManage }: { canManage: boolean }) {
               onChange={(event) => update('weekly_silver_coins', Number(event.target.value))}
             />
           </Field>
-          <Field label="3. sıra coin ödülü" hint="Haftalık ödül varsayılanı (0-10.000.000).">
+          <Field
+            label="3. sıra coin ödülü"
+            hint="Haftalık ödül (0-10.000.000). Değiştirince bu hafta otomatik açılan aktif yarışmanın ödülü de anında güncellenir."
+          >
             <input
               className="input"
               type="number"

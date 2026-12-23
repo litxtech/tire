@@ -26,10 +26,14 @@ import {
   updateNotificationSettings,
 } from '@/features/notifications/api';
 import { unregisterCurrentPushDevice } from '@/features/notifications/push';
+import { fetchRichBadgeState, setRichBadgeHidden, type RichBadgeState } from '@/features/profile/api';
+import { markProfileDirty } from '@/features/profile/refreshFlag';
 import { setFriendRequestPush } from '@/features/friends/api';
 import { fetchPushPreferences, setWeeklyWealthPush } from '@/features/wealth/api';
 import { LANGUAGES, useI18n } from '@/i18n';
 import { openWhatsAppSupport, SUPPORT_WHATSAPP_DISPLAY } from '@/features/support/whatsapp';
+import { openSupportLink, supportLinkDisplay } from '@/features/support/telegram';
+import { useSupportChannels } from '@/features/support/SupportChannelsProvider';
 import { mediaApiFetch } from '@/services/apiClient';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -100,6 +104,17 @@ function SettingsScreenInner() {
   const helpOn = useFeature('settings.help');
   const logoutOn = useFeature('settings.logout');
   const whatsappOn = useFeature('support.whatsapp');
+  const telegramOn = useFeature('support.telegram');
+  const blockedOn = useFeature('settings.blocked');
+  const reportsOn = useFeature('settings.reports');
+  const friendsOn = useFeature('settings.friends');
+  const richBadgeOn = useFeature('settings.rich_badge');
+  const legalOn = useFeature('settings.legal');
+  const complaintsOn = useFeature('settings.complaints');
+  const deleteAccountOn = useFeature('settings.delete_account');
+  const signInOn = useFeature('settings.sign_in');
+  const adminChecksOn = useFeature('settings.admin_checks');
+  const { telegramUrl } = useSupportChannels();
   const router = useRouter();
   const { user, session, isAdmin: isListedAdmin } = useAuth();
   const { prefs, update: updatePrefs } = useCallPreferences();
@@ -114,6 +129,9 @@ function SettingsScreenInner() {
   const [friendPush, setFriendPushState] = useState(true);
   const [callNotifications, setCallNotificationsState] = useState<boolean | null>(null);
   const [pushError, setPushError] = useState<string | null>(null);
+  const [richBadge, setRichBadgeState] = useState<RichBadgeState | null>(null);
+  const [richError, setRichError] = useState<string | null>(null);
+  const [richSaving, setRichSaving] = useState(false);
   // Sunucu değeri okunana kadar cihazdaki tercih gösterilir.
   const callNotificationsValue =
     user && callNotifications !== null ? callNotifications : prefs.incomingCalls;
@@ -151,6 +169,37 @@ function SettingsScreenInner() {
       active = false;
     };
   }, [updatePrefs, user]);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    fetchRichBadgeState()
+      .then((state) => {
+        if (active) setRichBadgeState(state);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  async function toggleRichBadge(value: boolean) {
+    if (!richBadge || richSaving) return;
+    const previous = richBadge;
+    setRichBadgeState({ ...richBadge, hidden: !value });
+    setRichError(null);
+    setRichSaving(true);
+    try {
+      const state = await setRichBadgeHidden(!value);
+      setRichBadgeState(state);
+      markProfileDirty();
+    } catch {
+      setRichBadgeState(previous);
+      setRichError(t('errors.saveFailed'));
+    } finally {
+      setRichSaving(false);
+    }
+  }
 
   async function toggleCallNotifications(value: boolean) {
     const previous = callNotificationsValue;
@@ -449,26 +498,28 @@ function SettingsScreenInner() {
       </View>
 
       <SectionLabel icon="notifications-outline" title={t('wealth.push.section')} />
-      <View style={settingsStyles.card}>
-        {pushWealthOn ? (
-        <ToggleRow
-          icon="trophy-outline"
-          title={t('wealth.push.toggle')}
-          hint={t('wealth.push.hint')}
-          value={weeklyWealthPush}
-          onChange={(value) => void toggleWeeklyWealth(value)}
-        />
-        ) : null}
-        {pushFriendsOn ? (
-        <ToggleRow
-          icon="people-outline"
-          title={t('feed.friendsPushToggle')}
-          hint={t('feed.friendsPushHint')}
-          value={friendPush}
-          onChange={(value) => void toggleFriendPush(value)}
-        />
-        ) : null}
-      </View>
+      {pushWealthOn || pushFriendsOn ? (
+        <View style={settingsStyles.card}>
+          {pushWealthOn ? (
+            <ToggleRow
+              icon="trophy-outline"
+              title={t('wealth.push.toggle')}
+              hint={t('wealth.push.hint')}
+              value={weeklyWealthPush}
+              onChange={(value) => void toggleWeeklyWealth(value)}
+            />
+          ) : null}
+          {pushFriendsOn ? (
+            <ToggleRow
+              icon="people-outline"
+              title={t('feed.friendsPushToggle')}
+              hint={t('feed.friendsPushHint')}
+              value={friendPush}
+              onChange={(value) => void toggleFriendPush(value)}
+            />
+          ) : null}
+        </View>
+      ) : null}
       {pushError ? (
         <View style={{ marginTop: spacing.sm }}>
           <Notice tone="error" message={pushError} />
@@ -492,27 +543,51 @@ function SettingsScreenInner() {
         </>
       ) : null}
 
-      <SectionLabel icon="shield-checkmark-outline" title={t('settings.privacy')} />
-      <View style={settingsStyles.card}>
-        <ListRow
-          icon="ban-outline"
-          title={t('settings.blocked')}
-          showChevron
-          onPress={() => router.push('/safety/blocked')}
-        />
-        <ListRow
-          icon="flag-outline"
-          title={t('settings.myReports')}
-          showChevron
-          onPress={() => router.push('/safety/reports')}
-        />
-        <ListRow
-          icon="people-outline"
-          title={t('friends.title')}
-          showChevron
-          onPress={() => router.push('/friends')}
-        />
-      </View>
+      {blockedOn || reportsOn || friendsOn || (richBadgeOn && richBadge?.active) ? (
+        <>
+          <SectionLabel icon="shield-checkmark-outline" title={t('settings.privacy')} />
+          <View style={settingsStyles.card}>
+            {blockedOn ? (
+              <ListRow
+                icon="ban-outline"
+                title={t('settings.blocked')}
+                showChevron
+                onPress={() => router.push('/safety/blocked')}
+              />
+            ) : null}
+            {reportsOn ? (
+              <ListRow
+                icon="flag-outline"
+                title={t('settings.myReports')}
+                showChevron
+                onPress={() => router.push('/safety/reports')}
+              />
+            ) : null}
+            {friendsOn ? (
+              <ListRow
+                icon="people-outline"
+                title={t('friends.title')}
+                showChevron
+                onPress={() => router.push('/friends')}
+              />
+            ) : null}
+            {richBadgeOn && richBadge?.active ? (
+              <ToggleRow
+                icon="cash-outline"
+                title={t('rich.toggleLabel')}
+                hint={t('rich.toggleHint')}
+                value={!richBadge.hidden}
+                onChange={(value) => void toggleRichBadge(value)}
+              />
+            ) : null}
+          </View>
+        </>
+      ) : null}
+      {richError ? (
+        <View style={{ marginTop: spacing.sm }}>
+          <Notice tone="error" message={richError} />
+        </View>
+      ) : null}
 
       {isAdmin ? (
         <>
@@ -527,13 +602,15 @@ function SettingsScreenInner() {
           <AppText variant="caption" color={colors.textSecondary} style={{ marginTop: spacing.sm }}>
             {t('settings.hint')}
           </AppText>
-          <Button
-            label={running ? t('settings.testing') : t('settings.testConnections')}
-            onPress={runChecks}
-            loading={running}
-            variant="secondary"
-            style={{ marginTop: spacing.md }}
-          />
+          {adminChecksOn ? (
+            <Button
+              label={running ? t('settings.testing') : t('settings.testConnections')}
+              onPress={runChecks}
+              loading={running}
+              variant="secondary"
+              style={{ marginTop: spacing.md }}
+            />
+          ) : null}
         </>
       ) : null}
 
@@ -588,7 +665,40 @@ function SettingsScreenInner() {
             onPress={() => openWhatsAppSupport(t('support.whatsappPrefill'))}
           />
         ) : null}
-        {user ? (
+        {telegramOn ? (
+          <ListRow
+            icon="paper-plane"
+            iconBackground="#E8F5FD"
+            iconColor="#1D8FD0"
+            title={t('support.telegramTitle')}
+            subtitle={supportLinkDisplay(telegramUrl)}
+            showChevron
+            onPress={() => openSupportLink(telegramUrl)}
+          />
+        ) : null}
+        {legalOn ? (
+          <ListRow
+            icon="shield-checkmark-outline"
+            iconBackground={colors.accentSoft}
+            iconColor={colors.accent}
+            title={t('legal.allPoliciesTitle')}
+            subtitle={t('legal.allPoliciesIntro')}
+            showChevron
+            onPress={() => router.push('/legal')}
+          />
+        ) : null}
+        {complaintsOn ? (
+          <ListRow
+            icon="document-text-outline"
+            iconBackground={colors.accentSoft}
+            iconColor={colors.accent}
+            title={t('legal.complaintsAppealsTitle')}
+            subtitle={t('legal.complaintsAppealsSummary')}
+            showChevron
+            onPress={() => router.push('/legal/complaints-appeals')}
+          />
+        ) : null}
+        {user && deleteAccountOn ? (
           <ListRow
             icon="trash-outline"
             title={t('settings.deleteAccount')}
@@ -610,13 +720,15 @@ function SettingsScreenInner() {
             />
           ) : null
         ) : (
-          <ListRow
-            icon="log-in-outline"
-            title={t('profile.signIn')}
-            iconColor={colors.accent}
-            iconBackground={colors.accentSoft}
-            onPress={() => router.push('/login')}
-          />
+          signInOn ? (
+            <ListRow
+              icon="log-in-outline"
+              title={t('profile.signIn')}
+              iconColor={colors.accent}
+              iconBackground={colors.accentSoft}
+              onPress={() => router.push('/login')}
+            />
+          ) : null
         )}
       </View>
 

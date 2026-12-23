@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { radius, spacing } from '@/constants/theme';
 import { useI18n } from '@/i18n';
@@ -45,9 +45,16 @@ export function OtpCodeField({
     onChange(text.replace(/\D/g, '').slice(0, length));
   }
 
+  function handlePress() {
+    if (editable) {
+      inputRef.current?.focus();
+    }
+  }
+
   return (
     <View style={styles.wrapper}>
-      <View
+      <Pressable
+        onPress={handlePress}
         style={[styles.row, { direction: 'ltr' }]}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
@@ -68,6 +75,7 @@ export function OtpCodeField({
                   backgroundColor: active
                     ? 'rgba(10,14,30,0.72)'
                     : 'rgba(10,12,24,0.5)',
+                  opacity: editable ? 1 : 0.5,
                 },
               ]}
             >
@@ -76,7 +84,7 @@ export function OtpCodeField({
             </View>
           );
         })}
-      </View>
+      </Pressable>
 
       <TextInput
         ref={inputRef}

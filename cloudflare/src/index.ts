@@ -1,4 +1,3 @@
-import { runAgencyMaintenance } from "./agency";
 import {
   handleAppActivityEnd,
   handleAppActivityStart,
@@ -17,6 +16,12 @@ import {
   handleStripeWebhook,
 } from "./payments";
 import {
+  handlePaymentOrderStatus,
+  handleProviderCheckout,
+  handleProviderConnectionTest,
+  handleUtopayWebhook,
+} from "./payment-providers";
+import {
   drainMediaPurgeQueue,
   finalizeAccountErasures,
   isBlockedPair,
@@ -27,10 +32,13 @@ import {
   handleAppleVipWebhook,
   handleGoogleVipVerify,
   handleGoogleVipWebhook,
-  processVipExpirations,
   verifyAppleJws,
   type AppleTransactionPayload,
 } from "./vip";
+import { handleHzuraWalletCallback } from "./hzura-wallet";
+
+// Durable Object sınıfı ana modülden dışa aktarılmalıdır (wrangler binding).
+export { HzuraSandboxWallet } from "./hzura-wallet";
 
 interface Env {
   BUCKET: R2Bucket;
@@ -80,6 +88,18 @@ interface Env {
   STRIPE_PAYMENT_METHOD_TYPES?: string;
   PUBLIC_SITE_URL?: string;
   STRIPE_API_BASE?: string;
+  /** Merkezi ödeme kuruluşları: UTOPAY test modu (canlı varsayılan kapalı). */
+  UTOPAY_SECRET_KEY?: string;
+  UTOPAY_LIVE_SECRET_KEY?: string;
+  UTOPAY_WEBHOOK_SECRET?: string;
+  UTOPAY_API_BASE?: string;
+  UTOPAY_LIVE_ENABLED?: string;
+  /** "utopay" seçilirse uygulama merkezi /payments/charge akışını kullanır. */
+  PAYMENTS_PRIMARY?: string;
+  /** HZURA Casino API seamless-wallet callback'i: imza sırrı + sandbox cüzdan DO. */
+  HZURA_WALLET_SIGNING_SECRET?: string;
+  HZURA_WALLET?: DurableObjectNamespace;
+  HZURA_SANDBOX_START_CENTS?: string;
   AI?: { run: (model: string, input: unknown) => Promise<unknown> };
 }
 
@@ -228,7 +248,12 @@ function publicUrl(key: string, origin: string): string {
   return `${origin}/media/${key.split("/").map(encodeURIComponent).join("/")}`;
 }
 
-async function handleMedia(req: Request, env: Env, rawKey: string): Promise<Response> {
+async function handleMedia(
+  req: Request,
+  env: Env,
+  rawKey: string,
+  ctx?: ExecutionContext
+): Promise<Response> {
   let key: string;
   try {
     key = decodeURIComponent(rawKey);
@@ -242,6 +267,35 @@ async function handleMedia(req: Request, env: Env, rawKey: string): Promise<Resp
     return json({ error: "not_found" }, 404);
   }
 
+  const rangeHeader = req.method === "HEAD" ? null : req.headers.get("range");
+  const match = rangeHeader ? /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim()) : null;
+  const wantsRange = Boolean(match && (match[1] !== "" || match[2] !== ""));
+
+  // Aralık istemeyen GET istekleri: R2'ye tek okuma (head + get yerine) ve
+  // kenar önbelleği. Görseller ve küçük resimler aynı URL ile tekrar tekrar
+  // istendiğinden ikinci ziyaret R2'ye hiç dokunmaz.
+  if (req.method === "GET" && !wantsRange) {
+    const cache = (caches as unknown as { default?: Cache }).default;
+    if (cache) {
+      const hit = await cache.match(req);
+      if (hit) return hit;
+    }
+    const object = await env.BUCKET.get(key);
+    if (!object) return json({ error: "not_found" }, 404);
+    const headers = new Headers();
+    object.writeHttpMetadata(headers);
+    headers.set("etag", object.httpEtag);
+    headers.set("accept-ranges", "bytes");
+    headers.set("cache-control", "public, max-age=31536000, immutable");
+    headers.set("access-control-allow-origin", "*");
+    headers.set("content-length", String(object.size));
+    const response = new Response(object.body, { status: 200, headers });
+    if (cache && ctx) {
+      ctx.waitUntil(cache.put(req, response.clone()).catch(() => undefined));
+    }
+    return response;
+  }
+
   const meta = await env.BUCKET.head(key);
   if (!meta) return json({ error: "not_found" }, 404);
 
@@ -253,10 +307,7 @@ async function handleMedia(req: Request, env: Env, rawKey: string): Promise<Resp
   headers.set("cache-control", "public, max-age=31536000, immutable");
   headers.set("access-control-allow-origin", "*");
 
-  const rangeHeader = req.method === "HEAD" ? null : req.headers.get("range");
-  const match = rangeHeader ? /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim()) : null;
-
-  if (match && (match[1] !== "" || match[2] !== "")) {
+  if (wantsRange && match) {
     let offset: number;
     let length: number;
     if (match[1] === "") {
@@ -441,7 +492,7 @@ async function handleReferralClick(req: Request, env: Env): Promise<Response> {
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     if (req.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
@@ -473,7 +524,7 @@ export default {
     }
 
     if (path.startsWith("/media/") && (req.method === "GET" || req.method === "HEAD")) {
-      return await handleMedia(req, env, path.slice("/media/".length));
+      return await handleMedia(req, env, path.slice("/media/".length), ctx);
     }
 
     // sigochat.com ziyaretçi beacon'ı (anonim; Telegram bildirimi yok, panelde görünür).
@@ -497,6 +548,11 @@ export default {
     if (path === "/payments/webhook" && req.method === "POST") {
       return await handleStripeWebhook(req, env);
     }
+    // UTOPAY imza doğrulamalı webhook; oturum gerekmez. sigochat.com üzerindeki
+    // /api/webhooks/utopay adresi ham gövde ve başlıkları buraya iletir.
+    if (path === "/payments/utopay/webhook" && req.method === "POST") {
+      return await handleUtopayWebhook(req, env);
+    }
     // Mağaza sunucu bildirimleri imza doğrulamasıyla işlenir; oturum gerekmez.
     if (path === "/payments/apple/webhook" && req.method === "POST") {
       return await handleAppleVipWebhook(req, env);
@@ -506,6 +562,11 @@ export default {
     }
     if (path === "/payouts/webhook" && req.method === "POST") {
       return json({ error: "payout_provider_not_configured" }, 503);
+    }
+    // HZURA Casino API seamless-wallet callback'i (BALANCE/DEBIT/CREDIT/ROLLBACK).
+    // Oturum gerekmez; HMAC-SHA256 imza doğrulaması hzura-wallet.ts içinde yapılır.
+    if (path === "/casino/hzura/wallet" && req.method === "POST") {
+      return await handleHzuraWalletCallback(req, env);
     }
 
     const user = await authenticate(req, env);
@@ -592,6 +653,13 @@ export default {
       if (path === "/payments/status" && req.method === "GET") {
         return await handlePaymentStatus(env);
       }
+      // Merkezi sağlayıcı yönlendirmesi (UTOPAY test). Stripe akışı ayrı kalır.
+      if (path === "/payments/charge" && req.method === "POST") {
+        return await handleProviderCheckout(req, env, user);
+      }
+      if (path === "/payments/order-status" && req.method === "GET") {
+        return await handlePaymentOrderStatus(env, user, url);
+      }
       if (path === "/payouts/status" && req.method === "GET") {
         return json({
           configured: false,
@@ -619,6 +687,9 @@ export default {
       }
       if (path === "/ai/translate" && req.method === "POST") {
         return await handleAiTranslate(req, env, user);
+      }
+      if (path === "/content/translate" && req.method === "POST") {
+        return await handleContentTranslate(req, env, user);
       }
       if (path === "/messages/translate" && req.method === "POST") {
         return await handleMessageTranslate(req, env, user);
@@ -654,6 +725,11 @@ export default {
       }
       if (path === "/admin/user-actions" && req.method === "POST") {
         return await handleAdminUserAction(req, env, user);
+      }
+      if (path === "/admin/payment-providers/test" && req.method === "POST") {
+        const admin = await requireAiAdmin(env, user, "payment_providers.manage");
+        if (admin instanceof Response) return admin;
+        return await handleProviderConnectionTest(req, env);
       }
       // Oturum açma / kapatma / yeni üye olayları Telegram'a iletilir.
       if (path === "/telegram/notify" && req.method === "POST") {
@@ -691,31 +767,29 @@ export default {
     env: Env,
     ctx: ExecutionContext
   ): Promise<void> {
-    // Haftalık servet işleri her dakika çalışmak zorunda değil; push dağıtımı
-    // her cron turunda önce çalışır, ağır işler 10 dakikada bir yapılır.
-    const runWeekly = new Date(controller.scheduledTime).getUTCMinutes() % 10 === 0;
-    const runHourly = new Date(controller.scheduledTime).getUTCMinutes() === 0;
-    // Push kuyruğu ve VIP süre sonu işleri birbirini beklemez.
+    // Free plandaki 10 bağlantılık PostgREST havuzunu ve sınırlı Disk IO bütçesini
+    // korumak için Worker artık yalnızca dış servis gerektiren işleri HTTP üzerinden
+    // koşar. Salt-veritabanı bakımları (VIP süresi, SIGO STAR, SIGO INVITE, ajans,
+    // haftalık zenginlik, yasak/e-posta taramaları) pg_cron içindedir
+    // (supabase/migrations/20270228280000_free_plan_load_tuning.sql).
+    // 2026-12-22: cron tetiği */5'e çekildi; push asıl olarak insert trigger'ının
+    // çağırdığı /push/wake ile olay-güdümlü dağıtılıyor, bu takvim sadece yedek.
+    const minute = new Date(controller.scheduledTime).getUTCMinutes();
     ctx.waitUntil(
       Promise.allSettled([
-        ...(runHourly ? [pruneVisitorActivity(env)] : []),
-        runScheduledPushJobs(env, { runWeekly }),
-        processVipExpirations(env),
-        // Hesap silme takvimi: süresi dolanların mali kayıtları silinir ve
-        // R2/Storage kuyruğu bu tikte boşaltılır.
-        finalizeAccountErasures(env),
-        drainMediaPurgeQueue(env),
-        // Silinen kullanıcı medyasını özel arşive taşı / geri yükle / temizle.
-        drainDeletedUserMedia(env),
-        // Engelleme yarış pencerelerinde kalan odaları kapat.
-        severBlockedCalls(env, (room) => deleteLivekitRoom(env, room)),
-        // SIGO STAR: süresi dolan yarışmaları sonuçlandır ve öne çıkarmaları kapat.
-        runStarMaintenance(env),
-        // SIGO INVITE: kilometre taşlarını doğrula, süreleri kapat, ödülleri yaz.
-        runReferralMaintenance(env),
-        // SIGO AJANS: bekleme süresi dolan komisyonları serbest bırak ve
-        // üretici performans özetlerini tazele.
-        runAgencyMaintenance(env),
+        runScheduledPushJobs(env),
+        // Engelleme yarış pencerelerinde kalan odaları kapat (10 dakikada bir).
+        ...(minute % 10 === 0
+          ? [severBlockedCalls(env, (room) => deleteLivekitRoom(env, room))]
+          : []),
+        // Hesap silme takvimi: mali kayıtlar silinir, R2/Storage kuyruğu dolar (15 dk).
+        ...(minute % 15 === 0 ? [finalizeAccountErasures(env)] : []),
+        // Medya temizleme kuyruğu: 20 dakikada bir, ayrı fazda.
+        ...(minute % 20 === 5 ? [drainMediaPurgeQueue(env)] : []),
+        // Silinen kullanıcı medyasını özel arşive taşı / geri yükle / temizle (30 dk).
+        ...(minute % 30 === 10 ? [drainDeletedUserMedia(env)] : []),
+        // Ziyaretçi analitiği süprüntüsü: saat başı.
+        ...(minute === 0 ? [pruneVisitorActivity(env)] : []),
       ])
     );
   },
@@ -1345,30 +1419,6 @@ async function supabaseRpcAsService(
     throw new Error(`rpc_${fn}_failed:${res.status}:${text.slice(0, 200)}`);
   }
   return res.json().catch(() => null);
-}
-
-async function runStarMaintenance(env: Env): Promise<void> {
-  if (!env.SUPABASE_SERVICE_ROLE_KEY) return;
-  try {
-    // star_run_jobs süresi dolan yarışmayı İstanbul saatine göre kapatır ve
-    // yeni haftanın yarışmasını açar; böylece hafta dönümü ilk ziyarete
-    // bırakılmaz.
-    await supabaseRpcAsService(env, "star_run_jobs", {});
-  } catch (err) {
-    // Tek bir bakım hatası diğer zamanlanmış işleri etkilemesin.
-    console.error("star_maintenance_failed", err);
-  }
-}
-
-async function runReferralMaintenance(env: Env): Promise<void> {
-  if (!env.SUPABASE_SERVICE_ROLE_KEY) return;
-  try {
-    // Süre dolan davetleri kapatır, yeni kilometre taşlarını doğrular ve
-    // bekleyen ödülleri cüzdana tek seferlik olarak yazar.
-    await supabaseRpcAsService(env, "run_referral_jobs", {});
-  } catch (err) {
-    console.error("referral_maintenance_failed", err);
-  }
 }
 
 async function findPackageByStoreProductId(
@@ -2217,9 +2267,6 @@ async function requireAiAdmin(
   const admin = await fetchAdminIdentity(env, user);
   if (!admin) return json({ error: "forbidden" }, 403);
   if (!hasAdminPermission(admin, permission)) return json({ error: "forbidden" }, 403);
-  if (admin.mfa_required && jwtAal(user.accessToken) !== "aal2") {
-    return json({ error: "mfa_required" }, 403);
-  }
   return admin;
 }
 
@@ -2906,6 +2953,306 @@ async function handleAiTranslate(req: Request, env: Env, user: AuthUser): Promis
     translations[key] = translated.trim().slice(0, 600);
   }
   return json({ translations, skipped: items.length - Object.keys(translations).length });
+}
+
+// ---------------------------------------------------------------------------
+// Web duyuruları: uzun içerik çevirisi (blok yapısını korur, parça parça çevirir)
+// ---------------------------------------------------------------------------
+const CONTENT_TRANSLATE_MAX_BLOCKS = 400;
+const CONTENT_TRANSLATE_MAX_CHARS = 200000;
+const CONTENT_TRANSLATE_CHUNK = 2800;
+const CONTENT_TRANSLATE_BATCH_CHARS = 4200;
+const CONTENT_TRANSLATE_BATCH_ITEMS = 16;
+const CONTENT_TRANSLATE_MAX_BATCHES = 60;
+
+function splitContentChunks(text: string, limit = CONTENT_TRANSLATE_CHUNK): string[] {
+  if (text.length <= limit) return [text];
+  const chunks: string[] = [];
+  let rest = text;
+  while (rest.length > limit) {
+    let cut = rest.lastIndexOf("\n", limit);
+    if (cut < limit * 0.4) {
+      const slice = rest.slice(0, limit);
+      const sentence = Math.max(
+        slice.lastIndexOf(". "),
+        slice.lastIndexOf("! "),
+        slice.lastIndexOf("? "),
+        slice.lastIndexOf("\u3002"),
+        slice.lastIndexOf("\u061f "),
+        slice.lastIndexOf("\u0964 ")
+      );
+      cut = sentence > limit * 0.3 ? sentence + 1 : -1;
+    }
+    if (cut < 0) cut = limit;
+    chunks.push(rest.slice(0, cut));
+    rest = rest.slice(cut);
+  }
+  if (rest) chunks.push(rest);
+  return chunks;
+}
+
+function joinTranslatedChunks(parts: string[], target: string): string {
+  const glue = target === "ja" || target === "zh" || target === "th" ? "" : " ";
+  let out = "";
+  for (const part of parts) {
+    const clean = part.trim();
+    if (!clean) continue;
+    if (out && glue) out += glue;
+    out += clean;
+  }
+  return out;
+}
+
+function buildContentTranslatePrompt(sourceLabel: string, targetLabel: string): string {
+  return [
+    `You translate website content for Sigo, a social discovery and chat app, from ${sourceLabel} into ${targetLabel}.`,
+    "The input is a JSON object mapping short ids to text strings (article title, excerpt, SEO fields, headings, paragraphs, list items, captions).",
+    "Translate every value naturally and professionally, keeping the original meaning, tone, formatting and line breaks.",
+    "Do not translate or alter URLs, numbers, emoji, or the brand name Sigo. Keep meta titles and meta descriptions concise.",
+    "Preserve any placeholders such as {name}. Do not add explanations.",
+    "Return only one valid JSON object with exactly the same keys and translated string values.",
+  ].join(" ");
+}
+
+async function handleContentTranslate(req: Request, env: Env, user: AuthUser): Promise<Response> {
+  const admin = await requireAiAdmin(env, user, "announcements.manage");
+  if (admin instanceof Response) return admin;
+
+  const config = await resolveAiConfig(env);
+  if (!config) return json({ error: "ai_not_configured" }, 503);
+
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body) return json({ error: "invalid_body" }, 400);
+
+  const target = typeof body.target === "string" ? body.target.trim().toLowerCase() : "";
+  const targetLabel = MESSAGE_TRANSLATION_LANGUAGES[target];
+  if (!targetLabel) return json({ error: "invalid_language" }, 400);
+  const source = typeof body.source === "string" ? body.source.trim().toLowerCase() : "";
+  const sourceLabel = MESSAGE_TRANSLATION_LANGUAGES[source] || "the source language";
+
+  const raw = body.content && typeof body.content === "object" && !Array.isArray(body.content)
+    ? (body.content as Record<string, unknown>)
+    : null;
+  if (!raw) return json({ error: "invalid_content" }, 400);
+  const rawBlocks = Array.isArray(raw.blocks) ? raw.blocks : [];
+  if (rawBlocks.length > CONTENT_TRANSLATE_MAX_BLOCKS) return json({ error: "content_too_large" }, 413);
+
+  type Slot = { id: string; text: string; apply: (value: string) => void };
+  const slots: Slot[] = [];
+  let totalChars = 0;
+  let rejected = false;
+
+  const str = (value: unknown, max: number): string =>
+    typeof value === "string" ? value.slice(0, max) : "";
+
+  const addField = (value: string, apply: (translated: string) => void): void => {
+    if (rejected || !value.trim()) {
+      apply("");
+      return;
+    }
+    totalChars += value.length;
+    if (totalChars > CONTENT_TRANSLATE_MAX_CHARS) {
+      rejected = true;
+      return;
+    }
+    const chunks = splitContentChunks(value);
+    if (chunks.length === 1) {
+      slots.push({ id: `s${slots.length}`, text: value, apply: (translated) => apply(translated.trim()) });
+      return;
+    }
+    const start = slots.length;
+    chunks.forEach((chunk, index) => {
+      slots.push({
+        id: `s${start}_${index}`,
+        text: chunk,
+        apply: () => undefined,
+      });
+    });
+    const collected = new Array<string>(chunks.length).fill("");
+    let filled = 0;
+    for (let index = 0; index < chunks.length; index += 1) {
+      slots[start + index].apply = (translated) => {
+        if (!collected[index]) filled += 1;
+        collected[index] = translated;
+        if (filled === chunks.length) {
+          apply(joinTranslatedChunks(collected, target));
+        }
+      };
+    }
+  };
+
+  const out: Record<string, unknown> = {
+    title: "",
+    excerpt: "",
+    meta_title: "",
+    meta_description: "",
+    blocks: [] as Record<string, unknown>[],
+  };
+  addField(str(raw.title, 200), (value) => {
+    out.title = value;
+  });
+  addField(str(raw.excerpt, 600), (value) => {
+    out.excerpt = value;
+  });
+  addField(str(raw.meta_title, 200), (value) => {
+    out.meta_title = value;
+  });
+  addField(str(raw.meta_description, 600), (value) => {
+    out.meta_description = value;
+  });
+
+  const outBlocks: Record<string, unknown>[] = [];
+  for (const entry of rawBlocks) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const block = entry as Record<string, unknown>;
+    switch (block.type) {
+      case "heading": {
+        const item: Record<string, unknown> = { type: "heading", level: Number(block.level) === 3 ? 3 : 2, text: "" };
+        addField(str(block.text, 400), (value) => {
+          item.text = value;
+        });
+        outBlocks.push(item);
+        break;
+      }
+      case "image": {
+        const item: Record<string, unknown> = { type: "image", url: str(block.url, 2000), alt: "", caption: "" };
+        if (Number(block.width) > 0) item.width = Math.round(Number(block.width));
+        if (Number(block.height) > 0) item.height = Math.round(Number(block.height));
+        addField(str(block.alt, 300), (value) => {
+          item.alt = value;
+        });
+        addField(str(block.caption, 400), (value) => {
+          item.caption = value;
+        });
+        outBlocks.push(item);
+        break;
+      }
+      case "video": {
+        const item: Record<string, unknown> = { type: "video", url: str(block.url, 2000), title: "", caption: "" };
+        if (block.autoplay === true) item.autoplay = true;
+        const poster = str(block.poster, 2000);
+        if (poster) item.poster = poster;
+        addField(str(block.title, 200), (value) => {
+          item.title = value;
+        });
+        addField(str(block.caption, 400), (value) => {
+          item.caption = value;
+        });
+        outBlocks.push(item);
+        break;
+      }
+      case "list": {
+        const rawItems = Array.isArray(block.items) ? block.items.slice(0, 60) : [];
+        const items: string[] = rawItems.map((value) => str(value, 600));
+        const item: Record<string, unknown> = { type: "list", ordered: Boolean(block.ordered), items };
+        items.forEach((value, index) => {
+          addField(value, (translated) => {
+            items[index] = translated;
+          });
+        });
+        outBlocks.push(item);
+        break;
+      }
+      case "quote": {
+        const item: Record<string, unknown> = { type: "quote", text: "", cite: "" };
+        addField(str(block.text, 2000), (value) => {
+          item.text = value;
+        });
+        addField(str(block.cite, 200), (value) => {
+          item.cite = value;
+        });
+        outBlocks.push(item);
+        break;
+      }
+      case "cta": {
+        const item: Record<string, unknown> = { type: "cta", title: "", text: "", button_label: "", button_url: str(block.button_url, 2000) };
+        addField(str(block.title, 200), (value) => {
+          item.title = value;
+        });
+        addField(str(block.text, 600), (value) => {
+          item.text = value;
+        });
+        addField(str(block.button_label, 120), (value) => {
+          item.button_label = value;
+        });
+        outBlocks.push(item);
+        break;
+      }
+      case "divider":
+        outBlocks.push({ type: "divider" });
+        break;
+      case "paragraph":
+      default: {
+        const item: Record<string, unknown> = { type: "paragraph", text: "" };
+        addField(str(block.text, 40000), (value) => {
+          item.text = value;
+        });
+        outBlocks.push(item);
+        break;
+      }
+    }
+  }
+  out.blocks = outBlocks;
+  if (rejected) return json({ error: "content_too_large" }, 413);
+
+  // Metin parçalarını AI çağrı limitlerine sığacak gruplara böl.
+  const batches: Slot[][] = [];
+  let current: Slot[] = [];
+  let currentChars = 0;
+  for (const slot of slots) {
+    if (!slot.text.trim()) continue;
+    const size = slot.text.length;
+    if (current.length && (current.length >= CONTENT_TRANSLATE_BATCH_ITEMS || currentChars + size > CONTENT_TRANSLATE_BATCH_CHARS)) {
+      batches.push(current);
+      current = [];
+      currentChars = 0;
+    }
+    current.push(slot);
+    currentChars += size;
+  }
+  if (current.length) batches.push(current);
+  if (batches.length > CONTENT_TRANSLATE_MAX_BATCHES) return json({ error: "content_too_large" }, 413);
+
+  const translated = new Map<string, string>();
+  let missing = 0;
+  for (const batch of batches) {
+    const payload: Record<string, string> = {};
+    for (const slot of batch) payload[slot.id] = slot.text;
+    let parsed: Record<string, unknown> | null = null;
+    try {
+      const content = await callAiJson(
+        config,
+        [
+          { role: "system", content: buildContentTranslatePrompt(sourceLabel, targetLabel) },
+          { role: "user", content: JSON.stringify(payload) },
+        ],
+        { maxTokens: 8000, temperature: 0.15, signalMs: 150000 }
+      );
+      parsed = parseAiObject(content);
+    } catch {
+      return json({ error: "ai_unavailable" }, 502);
+    }
+    if (!parsed) return json({ error: "ai_invalid_response" }, 502);
+    for (const slot of batch) {
+      const value = parsed[slot.id];
+      if (typeof value === "string" && value.trim()) {
+        translated.set(slot.id, value.trim());
+      } else {
+        missing += 1;
+        translated.set(slot.id, slot.text);
+      }
+    }
+  }
+
+  for (const slot of slots) {
+    const value = translated.get(slot.id);
+    if (value !== undefined) slot.apply(value);
+  }
+
+  return json({
+    translation: out,
+    stats: { segments: slots.length, batches: batches.length, missing },
+  });
 }
 
 const MESSAGE_TRANSLATION_LANGUAGES: Record<string, string> = {

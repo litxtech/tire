@@ -1,11 +1,22 @@
-// Partner application SEO pages: 4 programs × 17 languages
+// Partner application SEO pages: 4 programs × 3 localized languages.
 // Programs: agency, acquisition_agency, creator_agency, creator
+//
+// The application form itself (APPLY_FORM_COPY in render.mjs) and the program
+// copy exist in English, Turkish and Spanish. The other fourteen locales used to
+// publish an English form under a foreign URL with identical title, h1 and meta
+// description, which Search Console reported as duplicate content and never
+// crawled. Those URLs are now served once, in a language that matches the page,
+// and the old locale paths 301 to the English program page (applyRedirectTarget).
 
 import { getLanguage } from './languages/index.mjs';
 
-const PROGRAMS = ['agency', 'acquisition_agency', 'creator_agency', 'creator'];
+export const PROGRAMS = ['agency', 'acquisition_agency', 'creator_agency', 'creator'];
 
-// Localized slugs for /apply/ root path
+// Languages with a localized form and page copy.
+export const APPLY_LANGUAGES = ['en', 'tr', 'es'];
+
+// Localized slugs for the /apply/ root segment. Only APPLY_LANGUAGES publish
+// pages; the rest exist so historical links can be redirected.
 export const APPLY_SLUGS = {
   en: 'apply',
   tr: 'basvuru',
@@ -27,7 +38,7 @@ export const APPLY_SLUGS = {
 };
 
 // Program slugs (shared across languages for simplicity)
-const PROGRAM_SLUGS = {
+export const PROGRAM_SLUGS = {
   agency: 'agency',
   acquisition_agency: 'acquisition-agency',
   creator_agency: 'creator-agency',
@@ -233,25 +244,28 @@ function getProgramContent(lang, program) {
     acquisition_agency: {
       en: { title: 'Sigo User Acquisition Agency — Apply', h1: 'Earn from User Acquisition', intro: 'Promote Sigo with approved campaigns and earn commissions on verified conversions.', meta: 'Join as a User Acquisition Agency: approved codes, server-calculated commissions, verified payouts.' },
       tr: { title: 'Sigo Kullanıcı Kazanım Ajansı — Başvur', h1: 'Kullanıcı Kazanımdan Kazan', intro: 'Sigo\'yu onaylı kampanyalarla tanıt, doğrulanmış dönüşümlerden komisyon kazan.', meta: 'Kullanıcı Kazanım Ajansı olarak katıl: onaylı kodlar, sunucu hesaplı komisyonlar.' },
+      es: { title: 'Agencia de Adquisición de Usuarios Sigo — Solicitud', h1: 'Gana con la adquisición de usuarios', intro: 'Promociona Sigo con campañas aprobadas y gana comisiones por conversiones verificadas.', meta: 'Únete como agencia de adquisición de usuarios: códigos aprobados, comisiones del servidor y pagos verificados.' },
     },
     creator_agency: {
       en: { title: 'Sigo Creator Management Agency — Apply', h1: 'Manage Creators, Earn Revenue Share', intro: 'Invite adult creators to Sigo and share their eligible earnings according to an approved plan.', meta: 'Become a Creator Management Agency: invite creators, share revenue, verified payouts.' },
       tr: { title: 'Sigo İçerik Üretici Ajansı — Başvur', h1: 'Üreticileri Yönet, Gelir Paylaş', intro: 'Yetişkin içerik üreticilerini Sigo\'ya davet et, onaylı plana göre kazançlarından pay al.', meta: 'İçerik Üretici Ajansı ol: üretici davet et, gelir paylaş, doğrulanmış ödemeler.' },
+      es: { title: 'Agencia de Gestión de Creadores Sigo — Solicitud', h1: 'Gestiona creadores y gana participación', intro: 'Invita a creadores adultos a Sigo y comparte sus ganancias elegibles según un plan aprobado.', meta: 'Conviértete en agencia de gestión de creadores: invita creadores, comparte ingresos y cobra verificado.' },
     },
     creator: {
       en: { title: 'Become a Sigo Creator — Apply Now', h1: 'Earn from 1-on-1 Video Calls', intro: 'No followers needed. Set your price per minute, accept calls when you\'re ready, and withdraw earnings.', meta: 'Apply to become a Sigo Creator: paid video calls, no follower requirement, verified payouts.' },
       tr: { title: 'Sigo İçerik Üreticisi Ol — Başvur', h1: 'Birebir Görüntülü Aramalardan Kazan', intro: 'Takipçi gerekmez. Dakika başına fiyatını belirle, hazır olduğunda aramaları kabul et, kazançlarını çek.', meta: 'Sigo İçerik Üreticisi olarak başvur: ücretli görüntülü aramalar, takipçi şartı yok.' },
+      es: { title: 'Hazte Creador de Sigo — Solicita ahora', h1: 'Gana con videollamadas uno a uno', intro: 'No necesitas seguidores. Fija tu precio por minuto, acepta llamadas cuando quieras y retira tus ganancias.', meta: 'Solicita ser Creador de Sigo: videollamadas pagadas, sin requisito de seguidores y pagos verificados.' },
     },
   };
 
   const langLabels = labels[program]?.[lang] || labels[program]?.en || { title: 'Sigo Application', h1: 'Apply', intro: 'Apply now.', meta: 'Apply to Sigo.' };
-  return { ...langLabels, quickFacts: [], steps: [], sections: [], faqs: [] };
+  return { ...langLabels, updated: APPLY_UPDATED, quickFacts: [], steps: [], sections: [], faqs: [] };
 }
 
 export function applyPages() {
   const pages = [];
 
-  for (const langCode of Object.keys(APPLY_SLUGS)) {
+  for (const langCode of APPLY_LANGUAGES) {
     const lang = getLanguage(langCode);
     if (!lang) continue;
 
@@ -262,9 +276,9 @@ export function applyPages() {
       const path = `/${langCode}/${applySlug}/${programSlug}/`;
       const content = getProgramContent(langCode, program);
 
-      // Build hreflang cluster for this program across all languages
+      // Build hreflang cluster for this program across the localized languages
       const alternates = [];
-      for (const otherLangCode of Object.keys(APPLY_SLUGS)) {
+      for (const otherLangCode of APPLY_LANGUAGES) {
         const otherLang = getLanguage(otherLangCode);
         if (!otherLang) continue;
         const otherApplySlug = APPLY_SLUGS[otherLangCode];
@@ -313,4 +327,38 @@ export function applyPages() {
 export function applyPageForPath(pathname) {
   const pages = applyPages();
   return pages.find(p => p.path === pathname) || null;
+}
+
+// The funnel is published once per program in each localized language. When a
+// visitor arrives on a locale that used to carry an English clone, the page is
+// served from the English URL instead of duplicating it, so applyPathFor always
+// returns a live path for in-app links.
+export function applyPathFor(langCode, program = 'agency') {
+  const localized = APPLY_LANGUAGES.includes(langCode) ? langCode : 'en';
+  const programSlug = PROGRAM_SLUGS[program] || PROGRAM_SLUGS.agency;
+  return `/${localized}/${APPLY_SLUGS[localized]}/${programSlug}/`;
+}
+
+// "/{lang}/{applySlug}/{programSlug}/" for a non-localized locale -> English.
+let redirectIndex = null;
+function buildRedirectIndex() {
+  if (redirectIndex) return redirectIndex;
+  redirectIndex = new Map();
+  for (const [langCode, applySlug] of Object.entries(APPLY_SLUGS)) {
+    if (APPLY_LANGUAGES.includes(langCode)) continue;
+    for (const program of PROGRAMS) {
+      const programSlug = PROGRAM_SLUGS[program];
+      redirectIndex.set(`/${langCode}/${applySlug}/${programSlug}/`, applyPathFor('en', program));
+    }
+  }
+  return redirectIndex;
+}
+
+export function applyRedirectTarget(pathname) {
+  const path = pathname.endsWith('/') ? pathname : `${pathname}/`;
+  return buildRedirectIndex().get(path) || null;
+}
+
+export function applyRedirectCount() {
+  return buildRedirectIndex().size;
 }

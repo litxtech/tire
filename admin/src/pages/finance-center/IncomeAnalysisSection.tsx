@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { rpc } from '../../lib/rpc';
 import { useAsync } from '../../lib/hooks';
 import { useAuth } from '../../auth/AuthProvider';
-import { Card, ErrorBox, InfoBanner, Loading, Modal, Pager, Tabs } from '../../components/ui';
+import { ActionMenu, Card, ErrorBox, Loading, Modal, Note, Pager, Tabs } from '../../components/ui';
 import { formatTimeInTz, useFinanceFilters } from './filters';
 import {
   BarChart,
@@ -226,9 +226,9 @@ export function IncomeAnalysisSection({}: SectionProps) {
         {series.error && <ErrorBox error={series.error} onRetry={series.reload} />}
         {series.data && (
           <div style={{ marginTop: 12 }}>
-            <InfoBanner title={`${metricDef.label} · ${series.data.range?.from_date} – ${series.data.range?.to_date} · ${series.data.range?.timezone}`} tone="info">
+            <Note tone="info" icon="info" title={`${metricDef.label} · ${series.data.range?.from_date} – ${series.data.range?.to_date} · ${series.data.range?.timezone}`}>
               Para birimi USD ağırlıklıdır; farklı para birimleri karıştırılmaz. Platform net kazancı, maliyet verisi eksikse kesinleşmez ve boş görünebilir.
-            </InfoBanner>
+            </Note>
             <BarChart
               points={points}
               height={250}
@@ -257,63 +257,62 @@ export function IncomeAnalysisSection({}: SectionProps) {
         title="Günlük gelir raporu"
         subtitle="Tarih | Coin Satışı | Görüşme Geliri | Diğer Gelir | Net Platform Geliri — seçilen saat dilimine göre"
         actions={
-          <div className="row gap">
-            <button
-              className="btn small"
-              disabled={!daily.data}
-              onClick={() =>
-                exportTableCsv(
-                  `sigo-gunluk-gelir-${state.from}_${state.to}.csv`,
-                  [
-                    { label: 'Tarih', value: (r) => r.date },
-                    { label: 'Coin satışı (USD cent)', value: (r) => r.coin_sales_minor },
-                    { label: 'Görüşme geliri (USD cent)', value: (r) => r.call_commission_minor },
-                    { label: 'Diğer gelir (USD cent)', value: (r) => r.other_revenue_minor },
-                    { label: 'Platform coin tüketim geliri (USD cent)', value: (r) => r.platform_coin_revenue_minor },
-                    { label: 'İade (USD cent)', value: (r) => r.refunds_minor },
-                    { label: 'Net ödeme geliri (USD cent)', value: (r) => r.net_payment_revenue_minor ?? '' },
-                    { label: 'Platform net kazancı (USD cent)', value: (r) => r.platform_net_earnings_minor ?? '' },
-                    { label: 'Tahmini net (USD cent)', value: (r) => r.estimated_platform_net_earnings_minor },
-                    { label: 'Coin satın alınan', value: (r) => r.coins_purchased },
-                    { label: 'Coin harcanan', value: (r) => r.coins_spent },
-                  ],
-                  (daily.data?.rows ?? []) as Rec[],
-                  { report: 'daily' },
-                )
-              }
-            >
-              CSV indir
-            </button>
-            <button
-              className="btn small"
-              disabled={!daily.data}
-              onClick={() =>
-                exportTableXlsx(
-                  `sigo-gunluk-gelir-${state.from}_${state.to}.xlsx`,
-                  'Günlük Gelir',
-                  [
-                    ['Tarih', 'Coin Satışı (minor)', 'Görüşme Geliri (minor)', 'Diğer Gelir (minor)', 'Coin Tüketim Geliri (minor)', 'İade (minor)', 'Net Ödeme Geliri (minor)', 'Platform Net Kazanç (minor)', 'Tahmini Net (minor)', 'Coin Satın Alınan', 'Coin Harcanan'],
-                    ...((daily.data?.rows ?? []) as Rec[]).map((r) => [
-                      r.date,
-                      Number(r.coin_sales_minor ?? 0),
-                      Number(r.call_commission_minor ?? 0),
-                      Number(r.other_revenue_minor ?? 0),
-                      Number(r.platform_coin_revenue_minor ?? 0),
-                      Number(r.refunds_minor ?? 0),
-                      r.net_payment_revenue_minor === null || r.net_payment_revenue_minor === undefined ? 'Eksik maliyet' : Number(r.net_payment_revenue_minor),
-                      r.platform_net_earnings_minor === null || r.platform_net_earnings_minor === undefined ? 'Eksik maliyet' : Number(r.platform_net_earnings_minor),
-                      Number(r.estimated_platform_net_earnings_minor ?? 0),
-                      Number(r.coins_purchased ?? 0),
-                      Number(r.coins_spent ?? 0),
-                    ]),
-                  ],
-                  { report: 'daily' },
-                )
-              }
-            >
-              Excel indir
-            </button>
-          </div>
+          <ActionMenu
+            disabled={!daily.data}
+            items={[
+              {
+                id: 'csv',
+                label: 'CSV',
+                icon: 'download',
+                onSelect: () =>
+                  exportTableCsv(
+                    `sigo-gunluk-gelir-${state.from}_${state.to}.csv`,
+                    [
+                      { label: 'Tarih', value: (r) => r.date },
+                      { label: 'Coin satışı (USD cent)', value: (r) => r.coin_sales_minor },
+                      { label: 'Görüşme geliri (USD cent)', value: (r) => r.call_commission_minor },
+                      { label: 'Diğer gelir (USD cent)', value: (r) => r.other_revenue_minor },
+                      { label: 'Platform coin tüketim geliri (USD cent)', value: (r) => r.platform_coin_revenue_minor },
+                      { label: 'İade (USD cent)', value: (r) => r.refunds_minor },
+                      { label: 'Net ödeme geliri (USD cent)', value: (r) => r.net_payment_revenue_minor ?? '' },
+                      { label: 'Platform net kazancı (USD cent)', value: (r) => r.platform_net_earnings_minor ?? '' },
+                      { label: 'Tahmini net (USD cent)', value: (r) => r.estimated_platform_net_earnings_minor },
+                      { label: 'Coin satın alınan', value: (r) => r.coins_purchased },
+                      { label: 'Coin harcanan', value: (r) => r.coins_spent },
+                    ],
+                    (daily.data?.rows ?? []) as Rec[],
+                    { report: 'daily' },
+                  ),
+              },
+              {
+                id: 'xlsx',
+                label: 'Excel',
+                icon: 'download',
+                onSelect: () =>
+                  exportTableXlsx(
+                    `sigo-gunluk-gelir-${state.from}_${state.to}.xlsx`,
+                    'Günlük Gelir',
+                    [
+                      ['Tarih', 'Coin Satışı (minor)', 'Görüşme Geliri (minor)', 'Diğer Gelir (minor)', 'Coin Tüketim Geliri (minor)', 'İade (minor)', 'Net Ödeme Geliri (minor)', 'Platform Net Kazanç (minor)', 'Tahmini Net (minor)', 'Coin Satın Alınan', 'Coin Harcanan'],
+                      ...((daily.data?.rows ?? []) as Rec[]).map((r) => [
+                        r.date,
+                        Number(r.coin_sales_minor ?? 0),
+                        Number(r.call_commission_minor ?? 0),
+                        Number(r.other_revenue_minor ?? 0),
+                        Number(r.platform_coin_revenue_minor ?? 0),
+                        Number(r.refunds_minor ?? 0),
+                        r.net_payment_revenue_minor === null || r.net_payment_revenue_minor === undefined ? 'Eksik maliyet' : Number(r.net_payment_revenue_minor),
+                        r.platform_net_earnings_minor === null || r.platform_net_earnings_minor === undefined ? 'Eksik maliyet' : Number(r.platform_net_earnings_minor),
+                        Number(r.estimated_platform_net_earnings_minor ?? 0),
+                        Number(r.coins_purchased ?? 0),
+                        Number(r.coins_spent ?? 0),
+                      ]),
+                    ],
+                    { report: 'daily' },
+                  ),
+              },
+            ]}
+          />
         }
       >
         {daily.loading && !daily.data && <Loading label="Günlük rapor hazırlanıyor…" />}
@@ -482,7 +481,7 @@ export function IncomeAnalysisSection({}: SectionProps) {
                   <div><strong>Net durumu:</strong> {closures.data.notes.net_status}</div>
                 </div>
               )}
-              {!canManage && <InfoBanner tone="info">Kapanış oluşturma yalnızca finans yönetimi yetkisine sahip adminler tarafından yapılabilir.</InfoBanner>}
+              {!canManage && <Note tone="info" icon="lock">Kapanış oluşturma yalnızca finans yönetimi yetkisine sahip adminler tarafından yapılabilir.</Note>}
               {canManage && (
                 <div className="row wrap gap" style={{ alignItems: 'flex-end' }}>
                   <label className="inline-field">

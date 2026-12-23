@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
-import type { ComponentProps, PropsWithChildren, ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ComponentProps, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -250,6 +250,23 @@ export function ChipBar({
   scroll?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const positions = useRef<Record<string, number>>({});
+
+  const scrollToActive = useCallback(
+    (animated: boolean) => {
+      const x = positions.current[value];
+      if (typeof x !== 'number' || !scrollRef.current) return;
+      scrollRef.current.scrollTo({ x: Math.max(0, x - spacing.lg), animated });
+    },
+    [value],
+  );
+
+  useEffect(() => {
+    const handle = requestAnimationFrame(() => scrollToActive(true));
+    return () => cancelAnimationFrame(handle);
+  }, [scrollToActive]);
+
   const content = (
     <View style={{ flexDirection: 'row', flexWrap: scroll ? 'nowrap' : 'wrap', gap: spacing.sm }}>
       {options.map((option) => {
@@ -259,6 +276,10 @@ export function ChipBar({
             key={option.value || 'all'}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
+            onLayout={(event) => {
+              positions.current[option.value] = event.nativeEvent.layout.x;
+              if (active) requestAnimationFrame(() => scrollToActive(false));
+            }}
             onPress={() => onChange(option.value)}
             style={{
               minHeight: 40,
@@ -281,6 +302,7 @@ export function ChipBar({
   if (!scroll) return content;
   return (
     <ScrollView
+      ref={scrollRef}
       horizontal
       showsHorizontalScrollIndicator={false}
       style={[{ flexGrow: 0, flexShrink: 0 }, style]}
@@ -288,6 +310,62 @@ export function ChipBar({
     >
       {content}
     </ScrollView>
+  );
+}
+
+/** İki veya daha fazla alt görünümü tek satırda bölen segment denetimi. */
+export function SegmentedControl({
+  options,
+  value,
+  onChange,
+}: {
+  options: ChipOption[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        padding: 4,
+        borderRadius: radius.full,
+        backgroundColor: colors.surface,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: colors.border,
+      }}
+    >
+      {options.map((option) => {
+        const active = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            onPress={() => onChange(option.value)}
+            style={{
+              flex: 1,
+              minHeight: 38,
+              paddingHorizontal: spacing.md,
+              borderRadius: radius.full,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: active ? colors.text : 'transparent',
+            }}
+          >
+            <AppText
+              variant="caption"
+              color={active ? colors.background : colors.textSecondary}
+              style={{ fontWeight: active ? '700' : '500' }}
+              numberOfLines={1}
+            >
+              {option.label}
+            </AppText>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -705,13 +783,31 @@ export function TabsBar({
   value: string;
   onChange: (key: string) => void;
 }) {
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const positions = useRef<Record<string, number>>({});
+
+  const scrollToActive = useCallback(
+    (animated: boolean) => {
+      const x = positions.current[value];
+      if (typeof x !== 'number' || !scrollRef.current) return;
+      scrollRef.current.scrollTo({ x: Math.max(0, x - spacing.lg), animated });
+    },
+    [value],
+  );
+
+  useEffect(() => {
+    const handle = requestAnimationFrame(() => scrollToActive(true));
+    return () => cancelAnimationFrame(handle);
+  }, [scrollToActive]);
+
   return (
     <View style={{ marginBottom: spacing.sm }}>
       <ScrollView
+        ref={scrollRef}
         horizontal
         showsHorizontalScrollIndicator={false}
         style={{ flexGrow: 0, flexShrink: 0 }}
-        contentContainerStyle={{ alignItems: 'center' }}
+        contentContainerStyle={{ alignItems: 'center', paddingRight: spacing.lg }}
       >
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
           {tabs.map((tab) => {
@@ -721,17 +817,25 @@ export function TabsBar({
                 key={tab.key}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
+                onLayout={(event) => {
+                  positions.current[tab.key] = event.nativeEvent.layout.x;
+                  if (active) requestAnimationFrame(() => scrollToActive(false));
+                }}
                 onPress={() => onChange(tab.key)}
                 style={{
                   minHeight: 40,
                   paddingHorizontal: spacing.lg,
                   borderRadius: radius.full,
-                  backgroundColor: active ? colors.accentSoft : 'transparent',
+                  backgroundColor: active ? colors.accent : 'transparent',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <AppText variant="caption" color={active ? colors.accent : colors.textSecondary}>
+                <AppText
+                  variant="caption"
+                  color={active ? colors.onPrimary : colors.textSecondary}
+                  style={{ fontWeight: active ? '700' : '500' }}
+                >
                   {tab.label}
                 </AppText>
               </Pressable>

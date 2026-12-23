@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { rpc } from '../../lib/rpc';
 import { useAsync } from '../../lib/hooks';
 import { useAuth } from '../../auth/AuthProvider';
-import { Card, ErrorBox, InfoBanner, Loading, Pager, Tabs } from '../../components/ui';
+import { ActionMenu, Card, Chip, ErrorBox, IconButton, Loading, Note, Pager, Tabs } from '../../components/ui';
 import { useFinanceFilters } from './filters';
 import { DataTable, StatusBadge, Tiles, dt, exportTableCsv, exportTableXlsx, logFinanceAction, money, num } from './shared';
 import type { Rec } from './shared';
@@ -134,21 +134,56 @@ function WithdrawalsTab({ statusFilter, onStatusFilterChange }: { statusFilter: 
   const rows = (q.data?.rows ?? []) as Rec[];
   const totals = (q.data?.totals ?? {}) as Rec;
 
+  const exportCsv = () =>
+    exportTableCsv(
+      'sigo-para-cekme-talepleri.csv',
+      [
+        { label: 'Talep ID', value: (r) => r.withdrawal_id },
+        { label: 'Kullanıcı ID', value: (r) => r.user_id },
+        { label: 'Kullanıcı', value: (r) => r.username },
+        { label: 'Public ID', value: (r) => r.public_id },
+        { label: 'Ülke', value: (r) => r.country_code },
+        { label: 'Tutar (minor)', value: (r) => r.amount_minor },
+        { label: 'Para birimi', value: (r) => r.currency },
+        { label: 'Durum', value: (r) => r.status },
+        { label: 'Sağlayıcı', value: (r) => r.provider },
+        { label: 'Sağlayıcı referansı', value: (r) => r.provider_reference },
+        { label: 'Müşteri referansı', value: (r) => r.client_reference },
+        { label: 'Hata nedeni', value: (r) => r.failure_reason },
+        { label: 'Talep zamanı', value: (r) => r.requested_at },
+        { label: 'Çözüm zamanı', value: (r) => r.resolved_at },
+        { label: 'Güncelleme', value: (r) => r.updated_at },
+      ],
+      rows,
+      { report: 'withdrawals' },
+    );
+
+  const exportXlsx = () =>
+    exportTableXlsx(
+      'sigo-para-cekme-talepleri.xlsx',
+      'Para Çekme',
+      [
+        ['Talep ID', 'Kullanıcı', 'Ülke', 'Tutar (minor)', 'Para birimi', 'Durum', 'Sağlayıcı', 'Sağlayıcı referansı', 'Talep zamanı', 'Çözüm zamanı'],
+        ...rows.map((r) => [r.withdrawal_id, r.username, r.country_code, Number(r.amount_minor ?? 0), r.currency, r.status, r.provider, r.provider_reference, r.requested_at, r.resolved_at ?? '']),
+      ],
+      { report: 'withdrawals' },
+    );
+
   return (
-    <div style={{ display: 'grid', gap: 14 }}>
-      <InfoBanner title="Para çekme talepleri" tone="info">
-        Kullanıcı ve ajans para çekme taleplerinin gerçek kayıtları. Bekleyen, işlemde, tamamlanan ve başarısız talepler tarih aralığı ve birleşik filtrelerle listelenir.
-      </InfoBanner>
+    <div style={{ display: 'grid', gap: 12 }}>
+      <Note tone="info" icon="wallet" title="Para çekme talepleri">
+        Kullanıcı ve ajans para çekme taleplerinin gerçek kayıtları. Bekleyen, işlemde, tamamlanan ve
+        başarısız talepler tarih aralığı ve birleşik filtrelerle listelenir.
+      </Note>
       <div className="row wrap gap">
         {WITHDRAWAL_STATUSES.map((s) => (
-          <button
+          <Chip
             key={s.id || 'all'}
-            type="button"
-            className={`btn small ${statusFilter === s.id ? '' : 'subtle'}`}
+            active={statusFilter === s.id}
             onClick={() => onStatusFilterChange(s.id)}
           >
             {s.label}
-          </button>
+          </Chip>
         ))}
       </div>
       {q.loading && !q.data && <Loading label="Para çekme talepleri yükleniyor…" />}
@@ -157,55 +192,12 @@ function WithdrawalsTab({ statusFilter, onStatusFilterChange }: { statusFilter: 
         <Card
           title={`Para çekme talepleri (${num(q.data.total_count)})`}
           actions={
-            <div className="row wrap gap">
-              <button
-                className="btn small"
-                disabled={!rows.length}
-                onClick={() =>
-                  exportTableCsv(
-                    'sigo-para-cekme-talepleri.csv',
-                    [
-                      { label: 'Talep ID', value: (r) => r.withdrawal_id },
-                      { label: 'Kullanıcı ID', value: (r) => r.user_id },
-                      { label: 'Kullanıcı', value: (r) => r.username },
-                      { label: 'Public ID', value: (r) => r.public_id },
-                      { label: 'Ülke', value: (r) => r.country_code },
-                      { label: 'Tutar (minor)', value: (r) => r.amount_minor },
-                      { label: 'Para birimi', value: (r) => r.currency },
-                      { label: 'Durum', value: (r) => r.status },
-                      { label: 'Sağlayıcı', value: (r) => r.provider },
-                      { label: 'Sağlayıcı referansı', value: (r) => r.provider_reference },
-                      { label: 'Müşteri referansı', value: (r) => r.client_reference },
-                      { label: 'Hata nedeni', value: (r) => r.failure_reason },
-                      { label: 'Talep zamanı', value: (r) => r.requested_at },
-                      { label: 'Çözüm zamanı', value: (r) => r.resolved_at },
-                      { label: 'Güncelleme', value: (r) => r.updated_at },
-                    ],
-                    rows,
-                    { report: 'withdrawals' },
-                  )
-                }
-              >
-                CSV indir
-              </button>
-              <button
-                className="btn small"
-                disabled={!rows.length}
-                onClick={() =>
-                  exportTableXlsx(
-                    'sigo-para-cekme-talepleri.xlsx',
-                    'Para Çekme',
-                    [
-                      ['Talep ID', 'Kullanıcı', 'Ülke', 'Tutar (minor)', 'Para birimi', 'Durum', 'Sağlayıcı', 'Sağlayıcı referansı', 'Talep zamanı', 'Çözüm zamanı'],
-                      ...rows.map((r) => [r.withdrawal_id, r.username, r.country_code, Number(r.amount_minor ?? 0), r.currency, r.status, r.provider, r.provider_reference, r.requested_at, r.resolved_at ?? '']),
-                    ],
-                    { report: 'withdrawals' },
-                  )
-                }
-              >
-                Excel indir
-              </button>
-            </div>
+            <ActionMenu
+              items={[
+                { id: 'csv', label: 'CSV', icon: 'download', disabled: !rows.length, onSelect: exportCsv },
+                { id: 'xlsx', label: 'Excel', icon: 'download', disabled: !rows.length, onSelect: exportXlsx },
+              ]}
+            />
           }
         >
           <div style={{ display: 'grid', gap: 14 }}>
@@ -299,84 +291,77 @@ function RefundsTab() {
   const totals = (q.data?.totals ?? {}) as Rec;
   const ps = (q.data?.payments_summary ?? {}) as Rec;
 
+  const exportCsv = () =>
+    exportTableCsv(
+      'sigo-odeme-ve-iadeler.csv',
+      [
+        { label: 'İade ID', value: (r) => r.refund_id },
+        { label: 'Ödeme ID', value: (r) => r.payment_id },
+        { label: 'Kullanıcı', value: (r) => r.username },
+        { label: 'Kullanıcı ID', value: (r) => r.user_id },
+        { label: 'Ülke', value: (r) => r.country_code },
+        { label: 'Paket', value: (r) => r.package_name },
+        { label: 'Sağlayıcı', value: (r) => r.provider },
+        { label: 'Platform', value: (r) => r.platform },
+        { label: 'Ödeme durumu', value: (r) => r.payment_status },
+        { label: 'Para birimi', value: (r) => r.currency },
+        { label: 'Ödeme tutarı (minor)', value: (r) => r.payment_amount_minor },
+        { label: 'İade tutarı (minor)', value: (r) => r.refund_amount_minor },
+        { label: 'İade türü', value: (r) => r.refund_type },
+        { label: 'Sağlayıcı iade ID', value: (r) => r.provider_refund_id },
+        { label: 'Sağlayıcı ödeme ID', value: (r) => r.provider_payment_id },
+        { label: 'Ödeme zamanı', value: (r) => r.payment_paid_at ?? '' },
+        { label: 'İade zamanı', value: (r) => r.refunded_at ?? '' },
+        { label: 'Kesinti (minor)', value: (r) => r.fee_minor },
+        { label: 'Kesinti kaynağı', value: (r) => r.fee_source },
+      ],
+      rows,
+      { report: 'refunds_payments' },
+    );
+
+  const exportXlsx = () =>
+    exportTableXlsx(
+      'sigo-odeme-ve-iadeler.xlsx',
+      'Ödeme ve İadeler',
+      [
+        ['İade ID', 'Ödeme ID', 'Kullanıcı', 'Kullanıcı ID', 'Ülke', 'Paket', 'Sağlayıcı', 'Platform', 'Ödeme durumu', 'Para birimi', 'Ödeme tutarı (minor)', 'İade tutarı (minor)', 'İade türü', 'Sağlayıcı iade ID', 'Sağlayıcı ödeme ID', 'İade zamanı'],
+        ...rows.map((r) => [
+          r.refund_id,
+          r.payment_id,
+          r.username,
+          r.user_id,
+          r.country_code,
+          r.package_name,
+          r.provider,
+          r.platform,
+          r.payment_status,
+          r.currency,
+          Number(r.payment_amount_minor ?? 0),
+          Number(r.refund_amount_minor ?? 0),
+          r.refund_type,
+          r.provider_refund_id,
+          r.provider_payment_id,
+          r.refunded_at ?? '',
+        ]),
+      ],
+      { report: 'refunds_payments' },
+    );
+
   return (
-    <div style={{ display: 'grid', gap: 14 }}>
-      <InfoBanner title="İadeler ve iptaller" tone="info">
-        Ödeme sağlayıcısı kayıtlarındaki gerçek iadeler; başarılı, başarısız, bekleyen ve iade edilmiş ödemelerin özeti. İadeler brüt gelirden düşülür (B bileşeni) ve ayrı hareket olarak izlenir.
-      </InfoBanner>
+    <div style={{ display: 'grid', gap: 12 }}>
+      <Note tone="info" icon="info" title="İadeler ve iptaller">
+        Ödeme sağlayıcısı kayıtlarındaki gerçek iadeler; başarılı, başarısız, bekleyen ve iade edilmiş
+        ödemelerin özeti. İadeler brüt gelirden düşülür ve ayrı hareket olarak izlenir.
+      </Note>
       <Card
         title="Ödeme ve iade kayıtları"
         actions={
-          <div className="row wrap gap">
-            <button
-              className="btn small"
-              disabled={!q.data}
-              onClick={() =>
-                exportTableCsv(
-                  'sigo-odeme-ve-iadeler.csv',
-                  [
-                    { label: 'İade ID', value: (r) => r.refund_id },
-                    { label: 'Ödeme ID', value: (r) => r.payment_id },
-                    { label: 'Kullanıcı', value: (r) => r.username },
-                    { label: 'Kullanıcı ID', value: (r) => r.user_id },
-                    { label: 'Ülke', value: (r) => r.country_code },
-                    { label: 'Paket', value: (r) => r.package_name },
-                    { label: 'Sağlayıcı', value: (r) => r.provider },
-                    { label: 'Platform', value: (r) => r.platform },
-                    { label: 'Ödeme durumu', value: (r) => r.payment_status },
-                    { label: 'Para birimi', value: (r) => r.currency },
-                    { label: 'Ödeme tutarı (minor)', value: (r) => r.payment_amount_minor },
-                    { label: 'İade tutarı (minor)', value: (r) => r.refund_amount_minor },
-                    { label: 'İade türü', value: (r) => r.refund_type },
-                    { label: 'Sağlayıcı iade ID', value: (r) => r.provider_refund_id },
-                    { label: 'Sağlayıcı ödeme ID', value: (r) => r.provider_payment_id },
-                    { label: 'Ödeme zamanı', value: (r) => r.payment_paid_at ?? '' },
-                    { label: 'İade zamanı', value: (r) => r.refunded_at ?? '' },
-                    { label: 'Kesinti (minor)', value: (r) => r.fee_minor },
-                    { label: 'Kesinti kaynağı', value: (r) => r.fee_source },
-                  ],
-                  rows,
-                  { report: 'refunds_payments' },
-                )
-              }
-            >
-              CSV indir
-            </button>
-            <button
-              className="btn small"
-              disabled={!q.data}
-              onClick={() =>
-                exportTableXlsx(
-                  'sigo-odeme-ve-iadeler.xlsx',
-                  'Ödeme ve İadeler',
-                  [
-                    ['İade ID', 'Ödeme ID', 'Kullanıcı', 'Kullanıcı ID', 'Ülke', 'Paket', 'Sağlayıcı', 'Platform', 'Ödeme durumu', 'Para birimi', 'Ödeme tutarı (minor)', 'İade tutarı (minor)', 'İade türü', 'Sağlayıcı iade ID', 'Sağlayıcı ödeme ID', 'İade zamanı'],
-                    ...rows.map((r) => [
-                      r.refund_id,
-                      r.payment_id,
-                      r.username,
-                      r.user_id,
-                      r.country_code,
-                      r.package_name,
-                      r.provider,
-                      r.platform,
-                      r.payment_status,
-                      r.currency,
-                      Number(r.payment_amount_minor ?? 0),
-                      Number(r.refund_amount_minor ?? 0),
-                      r.refund_type,
-                      r.provider_refund_id,
-                      r.provider_payment_id,
-                      r.refunded_at ?? '',
-                    ]),
-                  ],
-                  { report: 'refunds_payments' },
-                )
-              }
-            >
-              Excel indir
-            </button>
-          </div>
+          <ActionMenu
+            items={[
+              { id: 'csv', label: 'CSV', icon: 'download', disabled: !q.data, onSelect: exportCsv },
+              { id: 'xlsx', label: 'Excel', icon: 'download', disabled: !q.data, onSelect: exportXlsx },
+            ]}
+          />
         }
       >
         {q.loading && !q.data && <Loading label="Ödeme ve iade kayıtları yükleniyor…" />}
@@ -476,9 +461,9 @@ function ReconciliationTab() {
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
-      <InfoBanner title={isClean ? 'Mutabakat temiz' : 'Mutabakat sorunları bulundu'} tone={isClean ? 'info' : 'warning'}>
+      <Note tone={isClean ? 'info' : 'warning'} icon={isClean ? 'check' : 'info'} title={isClean ? 'Mutabakat temiz' : 'Mutabakat sorunları bulundu'}>
         Sağlayıcı ödeme kayıtları ile SigoChat iç kayıtları (ödeme durumu, coin yüklemesi, iade, kesinti) karşılaştırılır. Eksik, fazla, eşleşmeyen veya başarısız işlemler aşağıda listelenir. {data.note}
-      </InfoBanner>
+      </Note>
       <Tiles
         items={[
           { label: 'Sağlayıcı grubu', value: num(counts.provider_groups), tone: 'accent' },
@@ -716,13 +701,13 @@ function FeesTab() {
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
-      <InfoBanner title="Ödeme sağlayıcı kesintileri" tone="info">
+      <Note tone="info" icon="info" title="Ödeme sağlayıcı kesintileri">
         Gerçek kesinti kayıtları (payment_fee_entries) değiştirilemez/silinemez; yalnızca yeni kayıt eklenir. Şema tanımları eksik ödemeler için tahmini kesinti hesaplanmasında kullanılır. {q.data.note}
-      </InfoBanner>
+      </Note>
       {!canManage && (
-        <InfoBanner title="Salt okunur" tone="warning">
+        <Note tone="warning" icon="lock" title="Salt okunur">
           Ücret şeması ve gerçek kesinti kaydı eklemek/silmek için finance.center.manage yetkisi gerekir.
-        </InfoBanner>
+        </Note>
       )}
       {msg && <div className="alert">{msg}</div>}
       {err && <div className="alert danger">{err}</div>}
@@ -826,8 +811,17 @@ function FeesTab() {
             {
               key: 'action',
               label: '',
+              align: 'right',
               render: (r) => canManage ? (
-                <button className="btn small danger" onClick={() => void removeSchedule(String(r.id))}>Sil</button>
+                <div className="row-actions">
+                  <IconButton
+                    icon="trash"
+                    label="Ücret şemasını sil"
+                    size="sm"
+                    tone="outline"
+                    onClick={() => void removeSchedule(String(r.id))}
+                  />
+                </div>
               ) : null,
             },
           ]}
@@ -917,9 +911,9 @@ function AnomaliesTab() {
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
-      <InfoBanner title="Finansal anomali uyarıları" tone="info">
+      <Note tone="info" icon="activity" title="Finansal anomali uyarıları">
         Büyük ödeme, başarısız ödeme artışı, gelir düşüşü, iade artışı, şüpheli coin hareketi, anormal işlem hızı, görüşme–coin tutarsızlığı, ödeme başarılı ama coin yüklenmemiş ve görüşme kaydı olmadan harcama gibi durumlar gerçek kayıtlardan türetilir. {q.data?.alert_count !== undefined ? `Seçilen aralıkta ${num(q.data.alert_count)} uyarı bulundu.` : ''}
-      </InfoBanner>
+      </Note>
 
       {q.loading && !q.data && <Loading label="Anomali taraması yapılıyor…" />}
       {q.error && <ErrorBox error={q.error} onRetry={q.reload} />}

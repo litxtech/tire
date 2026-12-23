@@ -1,6 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthProvider';
-import { MfaGate } from './auth/MfaGate';
+import { VerifyGate } from './auth/VerifyGate';
 import { RequireAdmin } from './auth/RequireAdmin';
 import { Guard } from './auth/Guard';
 import { Layout } from './components/Layout';
@@ -10,16 +10,21 @@ import { ResetPassword } from './pages/ResetPassword';
 import { Dashboard } from './pages/Dashboard';
 import { Activity } from './pages/Activity';
 import { Users } from './pages/Users';
+import { UserMails } from './pages/UserMails';
 import { UserDetail } from './pages/UserDetail';
+import { Leaders } from './pages/Leaders';
 import { DeletedUsers } from './pages/DeletedUsers';
+import { SelfDeletedUsers } from './pages/SelfDeletedUsers';
 import { ScreenshotAttempts } from './pages/ScreenshotAttempts';
 import { UserReport } from './pages/UserReport';
 import { CoinPackages } from './pages/CoinPackages';
+import { PaymentProviders } from './pages/PaymentProviders';
 import { AvatarFrames } from './pages/AvatarFrames';
 import { Wealth } from './pages/Wealth';
 import { Feed } from './pages/Feed';
 import { Star } from './pages/Star';
 import { Policies } from './pages/Policies';
+import { Announcements } from './pages/Announcements';
 import { Tasks } from './pages/Tasks';
 import { TaskEarn } from './pages/TaskEarn';
 import { Invite } from './pages/Invite';
@@ -34,6 +39,7 @@ import { Kyc } from './pages/Kyc';
 import { Calls } from './pages/Calls';
 import { LiveCalls } from './pages/LiveCalls';
 import { Reports } from './pages/Reports';
+import { Takedowns } from './pages/Takedowns';
 import { Support } from './pages/Support';
 import { Localization } from './pages/Localization';
 import { Settings } from './pages/Settings';
@@ -76,9 +82,9 @@ export function App() {
           <Route
             element={
               <RequireAdmin>
-                <MfaGate>
+                <VerifyGate>
                   <Layout />
-                </MfaGate>
+                </VerifyGate>
               </RequireAdmin>
             }
           >
@@ -131,6 +137,14 @@ export function App() {
               }
             />
             <Route
+              path="user-mails"
+              element={
+                <Guard any={['users.email.view']}>
+                  <UserMails />
+                </Guard>
+              }
+            />
+            <Route
               path="users/:id"
               element={
                 <Guard any={['users.view']}>
@@ -139,10 +153,26 @@ export function App() {
               }
             />
             <Route
+              path="leaders"
+              element={
+                <Guard any={['users.view']}>
+                  <Leaders />
+                </Guard>
+              }
+            />
+            <Route
               path="deleted-users"
               element={
                 <Guard any={['users.manage']}>
                   <DeletedUsers />
+                </Guard>
+              }
+            />
+            <Route
+              path="self-deleted-users"
+              element={
+                <Guard any={['self_deleted.view']}>
+                  <SelfDeletedUsers />
                 </Guard>
               }
             />
@@ -169,6 +199,14 @@ export function App() {
               element={
                 <Guard any={['coin_packages.view']}>
                   <CoinPackages />
+                </Guard>
+              }
+            />
+            <Route
+              path="payment-providers"
+              element={
+                <Guard any={['payment_providers.view', 'finance.view']}>
+                  <PaymentProviders />
                 </Guard>
               }
             />
@@ -217,6 +255,14 @@ export function App() {
               element={
                 <Guard any={['legal.view']}>
                   <Policies />
+                </Guard>
+              }
+            />
+            <Route
+              path="announcements"
+              element={
+                <Guard any={['announcements.view']}>
+                  <Announcements />
                 </Guard>
               }
             />
@@ -321,6 +367,14 @@ export function App() {
               element={
                 <Guard any={['reports.view']}>
                   <Reports />
+                </Guard>
+              }
+            />
+            <Route
+              path="takedowns"
+              element={
+                <Guard any={['reports.view']}>
+                  <Takedowns />
                 </Guard>
               }
             />

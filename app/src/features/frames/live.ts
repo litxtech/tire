@@ -218,6 +218,18 @@ export function markFrameSeen(userId: string, frameId: string): void {
 }
 
 /**
+ * Kullanıcı çerçeve vitrinini görüntülediğinde tüm "yeni çerçeve" uyarıları
+ * düşer; profil sekmesi rozeti ve seviye kartı sayacı sıfırlanır.
+ */
+export function markAllFramesSeen(userId: string): void {
+  const record = records.get(userId);
+  if (!record || record.unseen.size === 0) return;
+  record.unseen.clear();
+  persistRecord(userId, record);
+  publishSnapshot(userId, record);
+}
+
+/**
  * Satın alınan coin miktarı seviye toplamına anında yansısın diye iyimser
  * güncelleme; sunucudan gelen mağaza yanıtı kesin değerle değiştirir.
  */

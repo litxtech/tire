@@ -14,8 +14,11 @@ import {
   worldClockHubPages,
   applyPages,
   refundPolicyPages,
+  aboutPages,
   identityPages,
+  announcementSitemapPages,
 } from './routes.mjs';
+import { partnerPages } from './partners.mjs';
 
 // Cloudflare/Google limits: 50,000 URLs and 50 MB uncompressed per file.
 // Every current sitemap is far below that; the chunk helper keeps future
@@ -24,20 +27,22 @@ const MAX_URLS = 45000;
 
 export const SITEMAP_FILES = [
   { name: 'languages.xml', pages: () => homePages() },
-  { name: 'pages.xml', pages: () => [...featuresPages(), ...faqPages(), ...downloadPages(), ...refundPolicyPages()] },
+  { name: 'pages.xml', pages: () => [...featuresPages(), ...faqPages(), ...downloadPages(), ...refundPolicyPages(), ...aboutPages()] },
   { name: 'countries.xml', pages: () => countryPages() },
   { name: 'cities.xml', pages: () => cityPages() },
   { name: 'country-topics.xml', pages: () => countryTopicPages() },
   { name: 'landing-pages.xml', pages: () => landingPages() },
   { name: 'world-time.xml', pages: () => worldClockHubPages() },
   { name: 'blog.xml', pages: () => [...blogIndexPages(), ...blogPostPages()] },
+  { name: 'announcements.xml', pages: () => announcementSitemapPages(), listed: () => announcementSitemapPages().length > 0 },
   { name: 'apply.xml', pages: () => applyPages() },
+  { name: 'global-partners.xml', pages: () => partnerPages() },
   { name: 'identities.xml', pages: () => identityPages() },
 ];
 
 const ALL_IMAGES_PAGE_TYPES = new Set(['home', 'features', 'download']);
 const TWO_IMAGES_PAGE_TYPES = new Set(['landing']);
-const ONE_IMAGE_PAGE_TYPES = new Set(['blog', 'post', 'faq', 'worldHub', 'apply']);
+const ONE_IMAGE_PAGE_TYPES = new Set(['blog', 'post', 'faq', 'worldHub', 'apply', 'partner', 'about']);
 
 function sitemapImagesForPage(page) {
   const images = imageUrlsForPage();
@@ -47,6 +52,9 @@ function sitemapImagesForPage(page) {
   if (page.type === 'country') {
     const regionalImage = countryPageImage(page.data);
     return regionalImage ? [{ ...regionalImage, url: absolute(regionalImage.src) }] : [];
+  }
+  if (page.type === 'announcement' && page.data && page.data.cover_image_url) {
+    return [{ url: page.data.cover_image_url, title: page.data.title || SITE.brand, caption: page.data.cover_image_alt || page.data.title || SITE.brand }];
   }
   return [];
 }
@@ -108,7 +116,7 @@ function latestLastmod(pages) {
 }
 
 export function buildSitemapIndex() {
-  const entries = SITEMAP_FILES.map((file) => {
+  const entries = SITEMAP_FILES.filter((file) => !file.listed || file.listed()).map((file) => {
     const lastmod = latestLastmod(file.pages());
     return `  <sitemap>
     <loc>${escapeXml(absolute(`/sitemaps/${file.name}`))}</loc>
@@ -125,6 +133,7 @@ ${entries}
 export function sitemapXml(name) {
   const file = SITEMAP_FILES.find((entry) => entry.name === name);
   if (!file) return null;
+  if (file.listed && !file.listed()) return null;
   return buildUrlset(file.pages());
 }
 

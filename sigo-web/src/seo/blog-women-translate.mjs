@@ -159,7 +159,7 @@ export const WOMEN_TRANSLATE_POSTS = [
     [
       ['Un espacio privado, no un escaparate', 'No publicas para una audiencia. Exploras perfiles, abres chats privados y decides quién sigue en tu bandeja. La ubicación es aproximada y puedes bloquear o reportar a cualquier persona en cualquier momento.'],
       ['Chat escrito con traducción', 'La traducción en el chat te ayuda a leer y escribir mensajes de texto en otros idiomas sin costo, y el mensaje original sigue visible. Las notas de voz y las llamadas son opcionales y solo empiezan desde un chat existente con acuerdo de ambos adultos.'],
-      ['Lo básico gratis, extras opcionales y reglas honestas de ingresos', 'Descargar Sigo, explorar y chatear por escrito es gratis. Las monedas son créditos opcionales dentro de la app para regalos y extras, y VIP es una suscripción opcional. Las llamadas pagadas son opcionales: la creadora recibe 60 %, el retiro mínimo es de 75 USD tras 72 horas de retención, los pagos se procesan el día 5 de cada mes con KYC y los ingresos nunca están garantizados.'],
+      ['Lo básico gratis, extras opcionales y reglas honestas de ingresos', 'Descargar Sigo, explorar y chatear por escrito es gratis. Las monedas son créditos opcionales dentro de la app para regalos y extras, y VIP es una suscripción opcional. Las llamadas pagadas son opcionales: la creadora recibe 60 %, el retiro mínimo es de 75 USD tras 72 horas de retención, los pagos se procesan el día 5 de cada mes con KYC y se realizan por transferencia bancaria o cripto (USDC), según disponibilidad. Los ingresos nunca están garantizados.'],
     ],
     [
       'Sin feed público: tú decides quién te escribe.',

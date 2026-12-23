@@ -5,6 +5,7 @@ import {
   Card,
   Empty,
   ErrorBox,
+  Field,
   InfoBanner,
   Loading,
   PageHeader,
@@ -58,6 +59,15 @@ interface SuspiciousRow {
   flag: string;
 }
 
+interface OverrideRow {
+  week_start: string;
+  user_id: string;
+  username: string | null;
+  coins: number;
+  reason: string;
+  updated_at: string;
+}
+
 interface Overview {
   settings: {
     enabled: boolean;
@@ -69,6 +79,14 @@ interface Overview {
   weeks: { current_week: string; weeks: WeekRow[] };
   queue: { counts: Record<string, number>; oldest_due_at: string | null };
   suspicious: SuspiciousRow[];
+  overrides: OverrideRow[];
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_WEEKLY_COINS = 1_000_000_000_000;
+
+function isUuid(value: string | null | undefined): value is string {
+  return typeof value === 'string' && UUID_RE.test(value);
 }
 
 const FLAG_LABELS: Record<string, string> = {
@@ -98,6 +116,13 @@ export function Wealth() {
   const [selectedWeek, setSelectedWeek] = useState<string | null>(null);
   const [toggleOpen, setToggleOpen] = useState(false);
   const [runOpen, setRunOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<{ entry: WealthEntry; weekStart: string } | null>(null);
+  const [coinInput, setCoinInput] = useState('');
+  const [resetTarget, setResetTarget] = useState<{
+    weekStart: string;
+    userId: string;
+    username: string | null;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -112,7 +137,86 @@ export function Wealth() {
   const settings = overview.data?.settings;
   const counts = overview.data?.queue.counts ?? {};
   const weeks = overview.data?.weeks.weeks ?? [];
+  const overrides = overview.data?.overrides ?? [];
   const queueTotal = Object.values(counts).reduce((sum, value) => sum + Number(value), 0);
+
+  function overrideFor(weekStart: string, userId: string): OverrideRow | null {
+    return (
+      overrides.find(
+        (row) => row.week_start.slice(0, 10) === weekStart.slice(0, 10) && row.user_id === userId,
+      ) ?? null
+    );
+  }
+
+  function openEdit(entry: WealthEntry, weekStart: string) {
+    setActionError(null);
+    setCoinInput(String(entry.coins));
+    setEditTarget({ entry, weekStart });
+  }
+
+  function openReset(weekStart: string, userId: string, username: string | null) {
+    setActionError(null);
+    setResetTarget({ weekStart, userId, username });
+  }
+
+  async function saveCoins(reason: string) {
+    if (!editTarget) return;
+    const raw = coinInput.trim();
+    if (!/^\d+$/.test(raw)) {
+      setActionError('Haftalık coin 0 veya daha büyük bir tam sayı olmalıdır.');
+      return;
+    }
+    const parsed = Number(raw);
+    if (!Number.isSafeInteger(parsed) || parsed > MAX_WEEKLY_COINS) {
+      setActionError(`Haftalık coin en fazla ${formatNumber(MAX_WEEKLY_COINS)} olabilir.`);
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    try {
+      await rpc('admin_set_wealth_entry_coins', {
+        p_week: editTarget.weekStart,
+        p_user_id: editTarget.entry.user_id,
+        p_coins: parsed,
+        p_reason: reason,
+      });
+      setNotice(
+        `@${editTarget.entry.username} için haftalık coin ${formatNumber(parsed)} olarak güncellendi. Uygulamadaki Haftalık Zenginler listesine yansır.`,
+      );
+      setEditTarget(null);
+      overview.reload();
+      board.reload();
+    } catch (caught) {
+      setActionError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function clearCoins(reason: string) {
+    if (!resetTarget) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      const result = (await rpc('admin_clear_wealth_entry_coins', {
+        p_week: resetTarget.weekStart,
+        p_user_id: resetTarget.userId,
+        p_reason: reason,
+      })) as { removed?: boolean };
+      setNotice(
+        result?.removed
+          ? 'Manuel coin düzenlemesi kaldırıldı; gerçek (ledger) değer geri yüklendi.'
+          : 'Bu hafta için manuel coin düzenlemesi bulunamadı.',
+      );
+      setResetTarget(null);
+      overview.reload();
+      board.reload();
+    } catch (caught) {
+      setActionError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function toggleEnabled(reason: string) {
     if (!settings) return;
@@ -168,11 +272,11 @@ export function Wealth() {
         actions={
           canManage ? (
             <div className="row gap">
-              <button className="btn" onClick={() => setRunOpen(true)}>
+              <button className="btn small" onClick={() => setRunOpen(true)}>
                 Hesaplamayı çalıştır
               </button>
               <button
-                className={`btn ${settings?.enabled ? 'danger' : 'primary'}`}
+                className={`btn small ${settings?.enabled ? 'danger' : 'primary'}`}
                 onClick={() => {
                   setActionError(null);
                   setToggleOpen(true);
@@ -260,39 +364,73 @@ export function Wealth() {
                     <th>Kullanıcı</th>
                     <th>Seviye</th>
                     <th>Haftalık coin</th>
+                    {canManage && <th>İşlem</th>}
                   </tr>
                 </thead>
                 <tbody>
-                  {current.entries.slice(0, 10).map((entry) => (
-                    <tr key={entry.user_id}>
-                      <td>
-                        <strong>{entry.rank}</strong>
-                      </td>
-                      <td>
-                        <div className="row gap">
-                          {entry.avatar_url ? (
-                            <img
-                              src={entry.avatar_url}
-                              alt=""
-                              style={{ width: 26, height: 26, borderRadius: 13, objectFit: 'cover' }}
-                            />
-                          ) : (
-                            <span
-                              className="avatar"
-                              style={{ width: 26, height: 26, fontSize: 11 }}
-                            >
-                              {entry.username.slice(0, 1).toUpperCase()}
-                            </span>
-                          )}
-                          <span>@{entry.username}</span>
-                        </div>
-                      </td>
-                      <td>{levelLabel(entry)}</td>
-                      <td>
-                        <strong>{formatNumber(entry.coins)}</strong>
-                      </td>
-                    </tr>
-                  ))}
+                  {current.entries.slice(0, 10).map((entry) => {
+                    const canEdit = canManage && isUuid(entry.user_id);
+                    const overridden = overrideFor(current.week_start, entry.user_id);
+                    return (
+                      <tr key={entry.user_id ?? `${entry.rank}-${entry.username}`}>
+                        <td>
+                          <strong>{entry.rank}</strong>
+                        </td>
+                        <td>
+                          <div className="row gap">
+                            {entry.avatar_url ? (
+                              <img
+                                src={entry.avatar_url}
+                                alt=""
+                                style={{ width: 26, height: 26, borderRadius: 13, objectFit: 'cover' }}
+                              />
+                            ) : (
+                              <span
+                                className="avatar"
+                                style={{ width: 26, height: 26, fontSize: 11 }}
+                              >
+                                {entry.username.slice(0, 1).toUpperCase()}
+                              </span>
+                            )}
+                            <span>@{entry.username}</span>
+                          </div>
+                        </td>
+                        <td>{levelLabel(entry)}</td>
+                        <td>
+                          <div className="row gap">
+                            <strong>{formatNumber(entry.coins)}</strong>
+                            {overridden && <Badge tone="violet">Manuel</Badge>}
+                          </div>
+                        </td>
+                        {canManage && (
+                          <td>
+                            {canEdit ? (
+                              <div className="row gap">
+                                <button
+                                  className="btn tiny"
+                                  onClick={() => openEdit(entry, current.week_start)}
+                                >
+                                  Düzenle
+                                </button>
+                                {overridden && (
+                                  <button
+                                    className="btn tiny"
+                                    onClick={() =>
+                                      openReset(current.week_start, entry.user_id, entry.username)
+                                    }
+                                  >
+                                    Sıfırla
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="muted">—</span>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -300,6 +438,56 @@ export function Wealth() {
           {board.error && <ErrorBox error={board.error} onRetry={board.reload} />}
         </Card>
       )}
+
+      <Card
+        title="Manuel coin düzenlemeleri"
+        subtitle="Yönetici tarafından elle değiştirilen haftalık coin değerleri. Ledger ve ödemeler değişmez; sıfırlandığında gerçek değer geri döner."
+      >
+        {overrides.length === 0 ? (
+          <Empty
+            title="Manuel düzenleme yok"
+            hint="Yukarıdaki listede bir kullanıcının haftalık coin değerini düzenleyebilirsiniz."
+          />
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Hafta</th>
+                  <th>Kullanıcı</th>
+                  <th>Coin</th>
+                  <th>Gerekçe</th>
+                  <th>Güncelleme</th>
+                  {canManage && <th />}
+                </tr>
+              </thead>
+              <tbody>
+                {overrides.map((row) => (
+                  <tr key={`${row.week_start}:${row.user_id}`}>
+                    <td>{weekLabel(row.week_start.slice(0, 10))}</td>
+                    <td>{row.username ? `@${row.username}` : row.user_id.slice(0, 8)}</td>
+                    <td>
+                      <strong>{formatNumber(row.coins)}</strong>
+                    </td>
+                    <td>{row.reason}</td>
+                    <td>{formatDateTime(row.updated_at)}</td>
+                    {canManage && (
+                      <td>
+                        <button
+                          className="btn tiny"
+                          onClick={() => openReset(row.week_start, row.user_id, row.username)}
+                        >
+                          Sıfırla
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
 
       <Card title="Arşivlenen haftalar" subtitle="Hafta sonunda dondurulur; silinmez.">
         {weeks.filter((week) => !week.is_current).length === 0 ? (
@@ -414,6 +602,65 @@ export function Wealth() {
         error={actionError}
         onCancel={() => setRunOpen(false)}
         onConfirm={runJobs}
+      />
+
+      <ReasonModal
+        open={editTarget !== null}
+        title={
+          editTarget
+            ? `@${editTarget.entry.username} · Haftalık coin düzenle`
+            : 'Haftalık coin düzenle'
+        }
+        description={
+          editTarget
+            ? `${weekLabel(editTarget.weekStart.slice(0, 10))} haftasında görünen coin değerini değiştirir. Ledger, ödeme ve bakiye kayıtları değişmez.`
+            : undefined
+        }
+        confirmLabel="Kaydet"
+        busy={busy}
+        error={actionError}
+        onCancel={() => {
+          if (!busy) setEditTarget(null);
+        }}
+        onConfirm={saveCoins}
+      >
+        <InfoBanner title="Canlıya yansır" tone="warning">
+          Değer, uygulamadaki Haftalık Zenginler listesinde hemen görünür ve sıralama yeniden
+          hesaplanır. 0 girerseniz kullanıcı bu haftanın listesinden çıkarılır; dilediğinizde
+          sıfırlayabilirsiniz.
+        </InfoBanner>
+        <Field
+          label="Haftalık coin"
+          required
+          hint="0 veya daha büyük tam sayı. Gerçek değer: ledger kayıtlarından hesaplanır."
+        >
+          <input
+            type="number"
+            min={0}
+            step={1}
+            value={coinInput}
+            onChange={(event) => setCoinInput(event.target.value)}
+            placeholder="Örn. 25000"
+          />
+        </Field>
+      </ReasonModal>
+
+      <ReasonModal
+        open={resetTarget !== null}
+        title={
+          resetTarget?.username
+            ? `@${resetTarget.username} · Manuel değeri sıfırla`
+            : 'Manuel değeri sıfırla'
+        }
+        description="Bu hafta için elle girilen coin değeri kaldırılır ve ledger'dan hesaplanan gerçek değer gösterilir."
+        confirmLabel="Sıfırla"
+        danger
+        busy={busy}
+        error={actionError}
+        onCancel={() => {
+          if (!busy) setResetTarget(null);
+        }}
+        onConfirm={clearCoins}
       />
     </>
   );

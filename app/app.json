@@ -42,7 +42,7 @@
           "fa"
         ]
       },
-      "buildNumber": "7"
+      "buildNumber": "10"
     },
     "android": {
       "package": "com.sigo.litxtech",
@@ -84,7 +84,7 @@
       },
       "softwareKeyboardLayoutMode": "resize",
       "predictiveBackGestureEnabled": false,
-      "versionCode": 6
+      "versionCode": 9
     },
     "web": {
       "favicon": "./assets/favicon.png"

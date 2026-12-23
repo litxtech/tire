@@ -31,8 +31,8 @@ export function PriceStepper({ label, value, min, max, step = 5, suffix, onChang
         hitSlop={8}
         onPress={() => onChange(next)}
         style={({ pressed }) => ({
-          width: 36,
-          height: 36,
+          width: 32,
+          height: 32,
           borderRadius: radius.full,
           borderWidth: 1,
           borderColor: colors.border,
@@ -42,7 +42,7 @@ export function PriceStepper({ label, value, min, max, step = 5, suffix, onChang
           opacity: enabled ? 1 : 0.35,
         })}
       >
-        <Ionicons name={direction === 'down' ? 'remove' : 'add'} size={18} color={colors.text} />
+        <Ionicons name={direction === 'down' ? 'remove' : 'add'} size={16} color={colors.text} />
       </Pressable>
     );
   };
@@ -55,7 +55,7 @@ export function PriceStepper({ label, value, min, max, step = 5, suffix, onChang
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
         {button('down')}
         <View style={{ alignItems: 'center' }}>
-          <AppText variant="heading">{value}</AppText>
+          <AppText style={{ fontSize: 16, fontWeight: '800', lineHeight: 20 }}>{value}</AppText>
           {suffix ? (
             <AppText variant="small" color={colors.muted}>
               {suffix}

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { Icon } from './icons';
 import { dateInputValue, localInputDate } from '../lib/format';
 
@@ -65,14 +65,16 @@ export function Stat({
   value,
   hint,
   tone = 'default',
+  compact = false,
 }: {
   label: string;
   value: ReactNode;
   hint?: ReactNode;
   tone?: 'default' | 'accent' | 'positive' | 'warning' | 'danger';
+  compact?: boolean;
 }) {
   return (
-    <div className={`stat ${tone}`}>
+    <div className={`stat ${tone} ${compact ? 'compact' : ''}`}>
       <span className="stat-label">{label}</span>
       <span className="stat-value">{value}</span>
       {hint && <span className="stat-hint">{hint}</span>}
@@ -268,13 +270,15 @@ export function Tabs<T extends string>({
   tabs,
   active,
   onChange,
+  className = '',
 }: {
   tabs: { id: T; label: string; count?: number }[];
   active: T;
   onChange: (id: T) => void;
+  className?: string;
 }) {
   return (
-    <div className="tabs" role="tablist">
+    <div className={`tabs ${className}`.trim()} role="tablist">
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -352,16 +356,16 @@ export function DateRange({
           const range = preset.range();
           const active = range.from === from && range.to === to;
           return (
-            <button
+            <Chip
               key={preset.label}
-              className={`btn tiny ${active ? 'primary' : ''}`}
+              active={active}
               onClick={() => {
                 onFrom(range.from);
                 onTo(range.to);
               }}
             >
               {preset.label}
-            </button>
+            </Chip>
           );
         })}
       </div>
@@ -496,5 +500,204 @@ export function KeyValue({ rows }: { rows: [ReactNode, ReactNode][] }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/* ------------------------------------------------- compact controls (finance) */
+
+export function IconButton({
+  icon,
+  label,
+  onClick,
+  tone = 'default',
+  size = 'md',
+  disabled = false,
+  className = '',
+}: {
+  icon: string;
+  label: string;
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
+  tone?: 'default' | 'outline' | 'danger' | 'primary';
+  size?: 'md' | 'sm' | 'xs';
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      className={`icon-btn ${size !== 'md' ? size : ''} ${tone !== 'default' ? tone : ''} ${className}`.trim()}
+      onClick={onClick}
+      disabled={disabled}
+      title={label}
+      aria-label={label}
+    >
+      <Icon name={icon} size={size === 'xs' ? 14 : size === 'sm' ? 15 : 18} />
+    </button>
+  );
+}
+
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  ariaLabel,
+}: {
+  options: { id: T; label: string; count?: number; disabled?: boolean }[];
+  value: T;
+  onChange: (id: T) => void;
+  ariaLabel?: string;
+}) {
+  return (
+    <div className="seg" role="group" aria-label={ariaLabel}>
+      {options.map((option) => (
+        <button
+          key={option.id}
+          type="button"
+          className={`seg-item ${value === option.id ? 'active' : ''}`}
+          aria-pressed={value === option.id}
+          disabled={option.disabled}
+          onClick={() => onChange(option.id)}
+        >
+          {option.label}
+          {option.count !== undefined && <span className="seg-count">{option.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Chip({
+  active = false,
+  children,
+  onClick,
+  count,
+  title,
+  icon,
+  disabled = false,
+}: {
+  active?: boolean;
+  children: ReactNode;
+  onClick?: () => void;
+  count?: ReactNode;
+  title?: string;
+  icon?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className={`chip ${active ? 'active' : ''}`}
+      onClick={onClick}
+      title={title}
+      disabled={disabled}
+      aria-pressed={active}
+    >
+      {icon && <Icon name={icon} size={13} />}
+      {children}
+      {count !== undefined && <span className="chip-count">{count}</span>}
+    </button>
+  );
+}
+
+export interface MenuItem {
+  id?: string;
+  label: string;
+  hint?: string;
+  icon?: string;
+  disabled?: boolean;
+  danger?: boolean;
+  onSelect: () => void;
+}
+
+export function ActionMenu({
+  label = 'Dışa aktar',
+  items,
+  disabled = false,
+  icon = 'download',
+  align = 'right',
+}: {
+  label?: string;
+  items: MenuItem[];
+  disabled?: boolean;
+  icon?: string;
+  align?: 'left' | 'right';
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: globalThis.MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="menu-wrap" ref={wrapRef}>
+      <button
+        type="button"
+        className="btn xs"
+        disabled={disabled}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Icon name={icon} size={14} />
+        {label}
+        <Icon name="chevronDown" size={13} />
+      </button>
+      {open && (
+        <div className={`menu-panel ${align === 'left' ? 'left' : ''}`} role="menu">
+          {items.map((item, index) => (
+            <button
+              key={item.id ?? index}
+              type="button"
+              role="menuitem"
+              className={`menu-item ${item.danger ? 'danger' : ''}`}
+              disabled={item.disabled}
+              onClick={() => {
+                setOpen(false);
+                item.onSelect();
+              }}
+            >
+              {item.icon && <Icon name={item.icon} size={15} />}
+              <span className="menu-label">{item.label}</span>
+              {item.hint && <span className="menu-hint">{item.hint}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Note({
+  children,
+  tone = 'info',
+  icon = 'info',
+  title,
+}: {
+  children: ReactNode;
+  tone?: 'info' | 'warning' | 'danger';
+  icon?: string;
+  title?: string;
+}) {
+  return (
+    <div className={`note ${tone}`}>
+      <Icon name={icon} size={15} />
+      <div>
+        {title && <strong>{title}</strong>}
+        {children}
+      </div>
+    </div>
   );
 }

@@ -66,6 +66,81 @@ function deviceInfo(): {
   };
 }
 
+function platformCategory(): 'ios' | 'android' | 'web' | 'other' {
+  if (Platform.OS === 'ios') return 'ios';
+  if (Platform.OS === 'android') return 'android';
+  if (Platform.OS === 'web') return 'web';
+  return 'other';
+}
+
+function webClientInfo(): {
+  osName: string | null;
+  osVersion: string | null;
+  browser: string | null;
+} {
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  if (!ua) return { osName: null, osVersion: null, browser: null };
+  let osName: string | null = null;
+  let osVersion: string | null = null;
+  if (/iphone|ipad|ipod/i.test(ua)) {
+    osName = 'iOS';
+    const m = ua.match(/OS (\d+[_\d]*)/);
+    osVersion = m ? m[1].replace(/_/g, '.') : null;
+  } else if (/android/i.test(ua)) {
+    osName = 'Android';
+    const m = ua.match(/Android (\d+(?:\.\d+)?)/);
+    osVersion = m ? m[1] : null;
+  } else if (/windows/i.test(ua)) {
+    osName = 'Windows';
+    const m = ua.match(/Windows NT ([\d.]+)/);
+    osVersion = m ? m[1] : null;
+  } else if (/cros/i.test(ua)) {
+    osName = 'ChromeOS';
+  } else if (/mac os x/i.test(ua)) {
+    osName = 'macOS';
+    const m = ua.match(/Mac OS X (\d+[_\d]*)/);
+    osVersion = m ? m[1].replace(/_/g, '.') : null;
+  } else if (/linux/i.test(ua)) {
+    osName = 'Linux';
+  }
+  let browser: string | null = null;
+  if (/edg\//i.test(ua)) browser = 'Edge';
+  else if (/opr\//i.test(ua)) browser = 'Opera';
+  else if (/chrome|crios/i.test(ua)) browser = 'Chrome';
+  else if (/firefox|fxios/i.test(ua)) browser = 'Firefox';
+  else if (/safari/i.test(ua)) browser = 'Safari';
+  return { osName, osVersion, browser };
+}
+
+/** Kullanıcının güncel platform/OS/cihaz bilgisini admin paneline kaydeder. */
+export async function reportClientInfo(): Promise<void> {
+  try {
+    const platform = platformCategory();
+    const info = platform === 'web'
+      ? { ...webClientInfo(), deviceModel: null, appVersion: Constants.expoConfig?.version ?? null }
+      : (() => {
+          const base = deviceInfo();
+          return {
+            osName: base.osName || null,
+            osVersion: base.osVersion,
+            deviceModel: base.deviceModel,
+            appVersion: base.appVersion,
+            browser: null,
+          };
+        })();
+    await supabase.rpc('record_user_client_info', {
+      p_platform: platform,
+      p_os_name: info.osName,
+      p_os_version: info.osVersion,
+      p_device_model: info.deviceModel,
+      p_app_version: info.appVersion,
+      p_browser: info.browser,
+    });
+  } catch {
+    // istemci bilgisi kaydı kritik değil; sessizce yut
+  }
+}
+
 async function postActivity(path: string, body: unknown): Promise<Response | null> {
   try {
     const { data } = await supabase.auth.getSession();

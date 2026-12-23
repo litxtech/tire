@@ -13,7 +13,7 @@ import {
   ReasonModal,
   Tabs,
 } from '../components/ui';
-import { useAsync } from '../lib/hooks';
+import { useAsync, useTabParam } from '../lib/hooks';
 import { friendlyError, rpc } from '../lib/rpc';
 import { supabase } from '../lib/supabase';
 import { formatDateTime, formatNumber } from '../lib/format';
@@ -167,7 +167,7 @@ export function AvatarFrames() {
     () => rpc('admin_list_avatar_frames'),
     [],
   );
-  const [tab, setTab] = useState<'frames' | 'levels'>('frames');
+  const [tab, setTab] = useTabParam<'frames' | 'levels'>(['frames', 'levels'], 'frames');
   const [frameForm, setFrameForm] = useState<FrameForm | null>(null);
   const [levelForm, setLevelForm] = useState<LevelForm | null>(null);
   const [levelEditing, setLevelEditing] = useState(false);

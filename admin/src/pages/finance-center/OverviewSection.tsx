@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { rpc } from '../../lib/rpc';
 import { useAsync } from '../../lib/hooks';
-import { Card, ErrorBox, InfoBanner, Loading, Stat } from '../../components/ui';
+import { Card, ErrorBox, IconButton, Loading, Note, Stat } from '../../components/ui';
 import { addMonthKey, lastDaysRangeFrom, monthLabel, monthRangeFor, todayInTz, useFinanceFilters } from './filters';
 import type { FinanceSectionId } from './filters';
 import { money, num, pct, StatusBadge, DataTable, Tiles } from './shared';
@@ -143,40 +143,36 @@ export function OverviewSection({ drill }: SectionProps) {
   );
 
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
-      <InfoBanner title="Raporlama aralığı" tone="info">
+    <div style={{ display: 'grid', gap: 14 }}>
+      <Note tone="info" icon="info" title="Raporlama aralığı">
         {range.from_date} – {range.to_date} · Saat dilimi: <strong>{range.timezone}</strong>
         {range.hour_from !== null && range.hour_from !== undefined ? ` · Saat filtresi: ${range.hour_from}–${range.hour_to ?? 23}` : ''}
         {' · '}Önceki karşılaştırma: {range.prev_from_date} – {range.prev_to_date}.
         Kartlara tıklayarak ilgili işlem listesine geçebilirsiniz.
-      </InfoBanner>
+      </Note>
 
       <Card
         title="Dönem özeti"
         subtitle="Son 3 gün, son 7 gün ve seçili ay için brüt ödeme tutarı (nakit) ve işlem sayısı. Ay değişince güncel ay otomatik olarak sıfırdan başlar."
         actions={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn small subtle"
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <IconButton
+              icon="chevronLeft"
+              label="Önceki ay"
+              size="sm"
+              tone="outline"
               onClick={() => setSelectedMonth((prev) => addMonthKey(prev, -1))}
-              aria-label="Önceki ay"
-              title="Önceki ay"
-            >
-              ‹
-            </button>
-            <strong style={{ minWidth: 118, textAlign: 'center' }}>{monthLabel(selectedMonth)}</strong>
-            <button
-              type="button"
-              className="btn small subtle"
+            />
+            <strong style={{ minWidth: 104, textAlign: 'center', fontSize: 13 }}>{monthLabel(selectedMonth)}</strong>
+            <IconButton
+              icon="chevronRight"
+              label="Sonraki ay"
+              size="sm"
+              tone="outline"
               onClick={() => setSelectedMonth((prev) => addMonthKey(prev, 1))}
-              aria-label="Sonraki ay"
-              title="Sonraki ay"
-            >
-              ›
-            </button>
+            />
             {selectedMonth !== currentMonth && (
-              <button type="button" className="btn small" onClick={() => setSelectedMonth(currentMonth)}>
+              <button type="button" className="btn xs" onClick={() => setSelectedMonth(currentMonth)}>
                 Bu ay
               </button>
             )}
@@ -211,11 +207,11 @@ export function OverviewSection({ drill }: SectionProps) {
       </Card>
 
       {missingCost || estimatedCost ? (
-        <InfoBanner title={missingCost ? 'Eksik maliyet bilgisi' : 'Tahmini maliyet bilgisi'} tone="warning">
+        <Note tone="warning" icon="info" title={missingCost ? 'Eksik maliyet bilgisi' : 'Tahmini maliyet bilgisi'}>
           {missingCost
             ? <>Bazı başarılı ödemelerde sağlayıcı kesintisi kayıtlı değil ({num(breakdown.fees_missing_count)} işlem). Net ödeme geliri ve platform net kazancı bu nedenle <strong>eksik maliyet bilgisi</strong> olarak işaretlenir; tahmini tutarlar gerçekleşmiş net kazanç sayılmaz. Gerçek kesinti veya ücret şeması eklemek için 9 Ödeme/İade → Ücret Kayıtları bölümünü kullanın.</>
             : <>Ödeme maliyetleri ücret şemasından tahmin ediliyor. Net ödeme geliri ve platform net kazancı <strong>tahmini</strong> olarak işaretlenir; gerçekleşmiş net gelir/kazanç sayılmaz. Kesinleştirmek için gerçek sağlayıcı kesintilerini 9 Ödeme/İade → Ücret Kayıtları bölümünden girin.</>}
-        </InfoBanner>
+        </Note>
       ) : null}
 
       <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))' }}>
@@ -467,7 +463,8 @@ export function OverviewSection({ drill }: SectionProps) {
         </Card>
       </div>
 
-      <InfoBanner title="Değerleme ve muhasebe notları" tone="info">
+      <details className="disclosure">
+        <summary>Değerleme ve muhasebe notları</summary>
         <div style={{ display: 'grid', gap: 4 }}>
           {Object.entries((data.definitions ?? {}) as Record<string, string>).map(([key, text]) => (
             <div key={key}>
@@ -475,7 +472,7 @@ export function OverviewSection({ drill }: SectionProps) {
             </div>
           ))}
         </div>
-      </InfoBanner>
+      </details>
     </div>
   );
 }

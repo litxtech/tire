@@ -166,6 +166,11 @@ export default function PostViewerScreen() {
   const starOn = useFeature('post.star');
   const editOn = useFeature('post.edit');
   const deleteOn = useFeature('post.delete');
+  const menuOn = useFeature('post.menu');
+  const reportOn = useFeature('post.report');
+  const adminPostOn = useFeature('post.admin');
+  const coverPickerOn = useFeature('discover.cover_picker');
+  const friendOn = useFeature('card.friend');
   const params = useLocalSearchParams<{
     id: string;
     poster?: string;
@@ -575,7 +580,7 @@ export default function PostViewerScreen() {
           >
             <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
           </Pressable>
-          {adminAccess.available ? (
+          {adminAccess.available && adminPostOn ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Yönetici işlemleri"
@@ -614,7 +619,7 @@ export default function PostViewerScreen() {
           <AppText variant="caption" style={{ color: 'rgba(255,255,255,0.72)', textAlign: 'center' }}>
             {t('feed.reportStatus.removedBody')}
           </AppText>
-          {post.myReport ? (
+          {post.myReport && reportOn ? (
             <Button
               label={t('feed.reportStatus.title')}
               variant="secondary"
@@ -772,7 +777,7 @@ export default function PostViewerScreen() {
           ) : (
             <View style={{ flex: 1 }} />
           )}
-          {post?.isOwner ? (
+          {post?.isOwner && menuOn ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('feed.ownerMenu')}
@@ -783,7 +788,7 @@ export default function PostViewerScreen() {
               <Ionicons name="ellipsis-horizontal" size={20} color="#FFFFFF" />
             </Pressable>
           ) : null}
-          {post && adminAccess.available ? (
+          {post && adminAccess.available && adminPostOn ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Yönetici işlemleri"
@@ -834,7 +839,7 @@ export default function PostViewerScreen() {
             {shareOn ? (
             <RailAction icon="paper-plane-outline" label={t('feed.share')} onPress={() => void handleShare()} />
             ) : null}
-            {post.isOwner && media?.kind === 'photo' ? (
+            {post.isOwner && media?.kind === 'photo' && coverPickerOn ? (
               <RailAction
                 icon={selectedCoverId === media.id ? 'image' : 'image-outline'}
                 label={
@@ -846,8 +851,8 @@ export default function PostViewerScreen() {
                 onPress={() => void handleDiscoverCover()}
               />
             ) : null}
-            <FriendButton targetUserId={post.userId} variant="icon" />
-            {!post.isOwner ? (
+            {friendOn ? <FriendButton targetUserId={post.userId} variant="icon" /> : null}
+            {!post.isOwner && reportOn ? (
               <RailAction
                 icon="flag-outline"
                 label={post.myReport ? t('feed.reportStatus.short') : t('feed.report')}

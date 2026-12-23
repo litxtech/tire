@@ -92,6 +92,7 @@ export const VERIFICATION_STATUS_KEYS: Record<string, TranslationKey> = {
   pending: 'agency.verification.pending',
   verified: 'agency.verification.verified',
   rejected: 'agency.verification.rejected',
+  expired: 'agency.verification.expired',
 };
 
 export const VERIFICATION_STATUS_TONES: Record<string, BadgeTone> = {
@@ -99,6 +100,7 @@ export const VERIFICATION_STATUS_TONES: Record<string, BadgeTone> = {
   pending: 'warning',
   verified: 'success',
   rejected: 'danger',
+  expired: 'danger',
 };
 
 export const MEMBER_STATUS_KEYS: Record<string, TranslationKey> = {

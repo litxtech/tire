@@ -32,6 +32,10 @@ export function toAuthError(error: unknown): AuthError {
     key = 'errors.invalidCredentials';
   } else if (raw.includes('email not confirmed') || code === 'email_not_confirmed') {
     key = 'errors.emailNotConfirmed';
+  } else if (code === 'user_banned' || raw.includes('user is banned') || raw.includes('user_banned')) {
+    // Kalıcı/süreli yasak ve silinen hesap kabuğu (auth ban 100 yıl) aynı hatayı döndürür;
+    // süre ve gerekçe cihazda saklanan bildirimden lobide gösterilir.
+    key = 'errors.accountBanned';
   } else if (raw.includes('user already registered') || code === 'user_already_exists') {
     key = 'errors.emailExists';
   } else if (raw.includes('rate limit') || raw.includes('security purposes') || code.includes('rate_limit')) {

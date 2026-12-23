@@ -23,6 +23,7 @@ interface DiscoverRow {
   is_online: boolean;
   last_seen_at: string | null;
   is_vip?: boolean | null;
+  is_rich?: boolean | null;
 }
 
 interface DiscoverPageRow extends DiscoverRow {
@@ -60,6 +61,7 @@ function mapUser(row: DiscoverRow): DiscoverUser {
     lastSeenAt: row.last_seen_at,
     inCall: false,
     isVip: Boolean(row.is_vip),
+    isRich: Boolean(row.is_rich),
   };
 }
 

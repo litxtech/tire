@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { rpc } from '../../lib/rpc';
 import { useAsync } from '../../lib/hooks';
-import { Card, ErrorBox, InfoBanner, Loading, Modal, Pager, Tabs } from '../../components/ui';
+import { ActionMenu, Card, ErrorBox, Loading, Modal, Note, Pager, Tabs } from '../../components/ui';
 import { useFinanceFilters } from './filters';
 import { DataTable, JsonPretty, StatusBadge, Tiles, dt, exportTableCsv, exportTableXlsx, money, num } from './shared';
 import type { Rec } from './shared';
@@ -116,9 +116,10 @@ export function SpendingSection({}: SectionProps) {
   };
 
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
+    <div style={{ display: 'grid', gap: 14 }}>
       <div className="row wrap gap" style={{ alignItems: 'center', justifyContent: 'space-between' }}>
         <Tabs<SpendTab>
+          className="compact"
           tabs={[
             { id: 'spending', label: 'Coin harcamaları', count: spending.data ? Number(spending.data.total_count ?? 0) : undefined },
             { id: 'other', label: 'Diğer coin hareketleri (bakiye/ödül)', count: other.data ? Number(other.data.total_count ?? 0) : undefined },
@@ -126,20 +127,23 @@ export function SpendingSection({}: SectionProps) {
           active={tab}
           onChange={setTab}
         />
-        <div className="row wrap gap">
-          <button className="btn small" disabled={!data} onClick={() => exportCurrent('csv')}>CSV indir</button>
-          <button className="btn small" disabled={!data} onClick={() => exportCurrent('xlsx')}>Excel indir</button>
-        </div>
+        <ActionMenu
+          disabled={!data}
+          items={[
+            { id: 'csv', label: 'CSV', icon: 'download', onSelect: () => exportCurrent('csv') },
+            { id: 'xlsx', label: 'Excel', icon: 'download', onSelect: () => exportCurrent('xlsx') },
+          ]}
+        />
       </div>
 
       {tab === 'spending' ? (
-        <InfoBanner title="Coin harcamaları = tüketim geliri ölçüsü" tone="info">
+        <Note tone="info" icon="info" title="Coin harcamaları = tüketim geliri ölçüsü">
           Görüşme, hediye, çerçeve ve özel fotoğraf harcamaları; harcayan, kazanan, platform komisyonu, kullanıcı kazancı ve ajans komisyonu ile listelenir. Coin satın alma nakit geliriyle aynı gelir olarak toplanmaz; buradaki tutarlar coin tüketim değeridir.
-        </InfoBanner>
+        </Note>
       ) : (
-        <InfoBanner title="Ayrı coin kategorileri" tone="info">
+        <Note tone="info" icon="info" title="Ayrı coin kategorileri">
           Promosyon/bonus, görev ödülü, davet ödülü, kimlik doğrulama ödülü, yıldız ödülü, özel fotoğraf satışı, yönetici düzeltmesi ve iade gibi hareketler ayrı kategorilerde tutulur; nakit gelir veya harcama geliri olarak sayılmaz.
-        </InfoBanner>
+        </Note>
       )}
 
       {active.loading && !data && <Loading label="Coin hareketleri yükleniyor…" />}

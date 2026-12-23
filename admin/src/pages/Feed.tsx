@@ -19,6 +19,21 @@ import { useAsync, useDebouncedValue } from '../lib/hooks';
 import { friendlyError, rpc } from '../lib/rpc';
 import { formatDateTime, shortId } from '../lib/format';
 
+type BanMode = 'timed' | 'permanent';
+
+const BAN_PRESETS: Array<{ label: string; hours: number }> = [
+  { label: '1 saat', hours: 1 },
+  { label: '6 saat', hours: 6 },
+  { label: '24 saat', hours: 24 },
+  { label: '7 gün', hours: 168 },
+  { label: '30 gün', hours: 720 },
+];
+
+function banDurationLabel(hours: number): string {
+  if (hours % 24 === 0 && hours >= 24) return `${hours / 24} gün`;
+  return `${hours} saat`;
+}
+
 interface FeedSettings {
   enabled: boolean;
   max_photos: number;
@@ -171,6 +186,8 @@ export function Feed() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [banMode, setBanMode] = useState<BanMode>('timed');
+  const [banHours, setBanHours] = useState(24);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [draft, setDraft] = useState<SettingsDraft | null>(null);
@@ -286,14 +303,26 @@ export function Feed() {
     if (!userAction) return;
     setBusy(true);
     setActionError(null);
+    const banning = userAction.kind === 'suspend';
     try {
-      await rpc('admin_set_user_status', {
-        p_user_id: userAction.userId,
-        p_status: userAction.kind === 'suspend' ? 'suspended' : 'restricted',
-        p_reason: reason,
-      });
+      if (banning) {
+        // Yasak admin_ban_user ile uygulanır: süre, oturum iptali ve kullanıcıya bildirim.
+        await rpc('admin_ban_user', {
+          p_user_id: userAction.userId,
+          p_duration_hours: banMode === 'timed' ? banHours : null,
+          p_reason: reason,
+        });
+      } else {
+        await rpc('admin_set_user_status', {
+          p_user_id: userAction.userId,
+          p_status: 'restricted',
+          p_reason: reason,
+        });
+      }
       setNotice(
-        `@${userAction.username} hesabı ${userAction.kind === 'suspend' ? 'askıya alındı' : 'geçici olarak kısıtlandı'}.`
+        banning
+          ? `@${userAction.username} hesabı ${banMode === 'timed' ? `${banDurationLabel(banHours)} süreyle` : 'kalıcı olarak'} yasaklandı; kullanıcıya bildirim gönderildi.`
+          : `@${userAction.username} hesabı geçici olarak kısıtlandı.`
       );
       setUserAction(null);
       refreshAll();
@@ -763,10 +792,12 @@ export function Feed() {
                     className="btn danger"
                     onClick={() => {
                       setActionError(null);
+                      setBanMode('timed');
+                      setBanHours(24);
                       setUserAction({ kind: 'suspend', userId: detail.user_id, username: detail.username });
                     }}
                   >
-                    Hesabı askıya al
+                    Hesabı yasakla
                   </button>
                 </>
               )}
@@ -901,19 +932,66 @@ export function Feed() {
 
       <ReasonModal
         open={Boolean(userAction)}
-        title={userAction?.kind === 'suspend' ? 'Hesabı askıya al' : 'Hesabı geçici kısıtla'}
+        title={userAction?.kind === 'suspend' ? 'Hesabı yasakla' : 'Hesabı geçici kısıtla'}
         description={
           userAction
-            ? `@${userAction.username}. Askıya alınan hesap giriş yapamaz; kısıtlı hesap içerik paylaşamaz.`
+            ? userAction.kind === 'suspend'
+              ? `@${userAction.username}. Yasaklanan hesap giriş yapamaz; süre ve gerekçe kullanıcıya bildirilir.`
+              : `@${userAction.username}. Kısıtlı hesap içerik paylaşamaz.`
             : undefined
         }
-        confirmLabel="Uygula"
+        confirmLabel={
+          userAction?.kind === 'suspend'
+            ? banMode === 'timed'
+              ? 'Süreli yasakla'
+              : 'Kalıcı yasakla'
+            : 'Uygula'
+        }
         danger={userAction?.kind === 'suspend'}
         busy={busy}
         error={actionError}
         onCancel={() => setUserAction(null)}
         onConfirm={(reason) => void applyUserStatus(reason)}
-      />
+      >
+        {userAction?.kind === 'suspend' ? (
+          <div className="stack" style={{ gap: 10, marginBottom: 12 }}>
+            <div className="row gap">
+              <button
+                type="button"
+                className={`btn tiny ${banMode === 'timed' ? 'primary' : ''}`}
+                onClick={() => setBanMode('timed')}
+              >
+                Süreli
+              </button>
+              <button
+                type="button"
+                className={`btn tiny ${banMode === 'permanent' ? 'primary' : ''}`}
+                onClick={() => setBanMode('permanent')}
+              >
+                Kalıcı
+              </button>
+            </div>
+            {banMode === 'timed' ? (
+              <div className="row gap" style={{ flexWrap: 'wrap' }}>
+                {BAN_PRESETS.map((preset) => (
+                  <button
+                    key={preset.hours}
+                    type="button"
+                    className={`btn tiny ${banHours === preset.hours ? 'primary' : ''}`}
+                    onClick={() => setBanHours(preset.hours)}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="alert warn">
+                Kalıcı yasak, bir yönetici kaldırana kadar devam eder.
+              </div>
+            )}
+          </div>
+        ) : null}
+      </ReasonModal>
 
       <ReasonModal
         open={settingsOpen}

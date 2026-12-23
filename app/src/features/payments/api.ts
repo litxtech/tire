@@ -1,4 +1,10 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
+import {
+  LANGUAGE_MODE_STORAGE_KEY,
+  LANGUAGE_STORAGE_KEY,
+} from '@/i18n';
+import { detectDeviceLanguage } from '@/i18n/languages';
 import { mediaApiFetch } from '@/services/apiClient';
 import { DataError, toDataError } from '@/services/dataErrors';
 import { supabase } from '@/services/supabase';
@@ -7,6 +13,9 @@ export interface PaymentConfig {
   configured: boolean;
   provider: string | null;
   reason: string | null;
+  mode?: 'test' | 'live' | null;
+  methods?: string[];
+  providers?: Record<string, { configured: boolean; mode: 'test' | 'live' | null }>;
 }
 
 export type PaymentPlatform = 'ios' | 'android' | 'web';
@@ -37,6 +46,67 @@ export function startCoinPurchase(packageId: string): Promise<PurchaseStart> {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ packageId, platform: currentPaymentPlatform() }),
   });
+}
+
+/**
+ * Barındırılan ödeme sayfası uygulama diliyle açılsın. Elle seçilen dil
+ * AsyncStorage'da tutulur; yoksa cihaz dili kullanılır.
+ */
+async function currentCheckoutLocale(): Promise<string | undefined> {
+  try {
+    const [mode, stored] = await Promise.all([
+      AsyncStorage.getItem(LANGUAGE_MODE_STORAGE_KEY),
+      AsyncStorage.getItem(LANGUAGE_STORAGE_KEY),
+    ]);
+    if (mode === 'manual' && stored) return stored;
+  } catch {
+    // Depolama okunamazsa cihaz diline düşülür.
+  }
+  return detectDeviceLanguage();
+}
+
+/**
+ * Merkezi sağlayıcı akışı (UTOPAY test). Paket fiyatı sunucuda okunur;
+ * istemci tutar veya coin göndermez.
+ */
+export function startCoinCharge(packageId: string): Promise<PurchaseStart> {
+  return currentCheckoutLocale().then((locale) =>
+    mediaApiFetch<PurchaseStart>('/payments/charge', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ packageId, method: 'card', ...(locale ? { locale } : {}) }),
+    })
+  );
+}
+
+export interface PaymentOrderStatus {
+  paymentId: string;
+  status: 'pending' | 'requires_action' | 'paid' | 'failed' | 'cancelled' | 'refunded';
+  provider: string;
+  mode: 'test' | 'live';
+  test: boolean;
+  amountMinor: number;
+  currency: string;
+  coins: number;
+  testCreditedCoins: number;
+  creditMode: 'real' | 'test_simulated' | null;
+  checkoutUrl: string | null;
+  paidAt: string | null;
+  expiresAt: string | null;
+}
+
+/**
+ * Sunucudaki ödeme kaydını döner. `refresh=1` iken sağlayıcıdan da doğrular;
+ * başarı mesajı yalnızca bu yanıt `paid` olduğunda gösterilir.
+ */
+export function fetchPaymentOrderStatus(
+  paymentId: string,
+  refresh = true,
+): Promise<PaymentOrderStatus> {
+  const suffix = refresh ? '&refresh=1' : '';
+  return mediaApiFetch<PaymentOrderStatus>(
+    `/payments/order-status?id=${encodeURIComponent(paymentId)}${suffix}`,
+  );
 }
 
 export interface CoinPurchaseVerification {

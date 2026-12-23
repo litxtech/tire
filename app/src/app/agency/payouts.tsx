@@ -18,6 +18,7 @@ import {
   fetchAgencyPayoutProfiles,
   fetchAgencyPayouts,
   fetchAgencyWallet,
+  removeAgencyPayoutProfile,
   requestAgencyPayout,
   saveAgencyPayoutProfile,
 } from '@/features/agency/api';
@@ -83,6 +84,7 @@ export default function AgencyPayoutsScreen() {
 
   const [notice, setNotice] = useState<string | null>(null);
   const [busyPayout, setBusyPayout] = useState<string | null>(null);
+  const [retireBusy, setRetireBusy] = useState<string | null>(null);
 
   const profiles = data?.profiles ?? [];
   const verifiedProfiles = profiles.filter(
@@ -203,6 +205,27 @@ export default function AgencyPayoutsScreen() {
     ]);
   };
 
+  /** Yanlış/reddedilen hesabı emekliye ayırır; aynı referans sonra tekrar kaydedilebilir. */
+  const retireProfile = (profileId: string) => {
+    const run = async () => {
+      setRetireBusy(profileId);
+      setNotice(null);
+      try {
+        await removeAgencyPayoutProfile(profileId);
+        setNotice(t('agency.verification.retired'));
+        await reload();
+      } catch (err) {
+        setNotice(t((err as { messageKey?: TranslationKey }).messageKey ?? 'agency.errors.generic'));
+      } finally {
+        setRetireBusy(null);
+      }
+    };
+    Alert.alert(t('agency.verification.retireConfirmTitle'), t('agency.verification.retireConfirmBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('agency.verification.retireProfile'), style: 'destructive', onPress: () => void run() },
+    ]);
+  };
+
   if (meLoading && !membership) {
     return (
       <Screen scroll>
@@ -288,6 +311,15 @@ export default function AgencyPayoutsScreen() {
                       label={t('agency.payouts.request')}
                       variant="secondary"
                       onPress={() => openRequest(profile.id)}
+                    />
+                  ) : null}
+                  {capabilities.managePayouts ? (
+                    <Button
+                      label={t('agency.verification.retireProfile')}
+                      variant="ghost"
+                      labelColor={colors.danger}
+                      loading={retireBusy === profile.id}
+                      onPress={() => retireProfile(profile.id)}
                     />
                   ) : null}
                 </Card>

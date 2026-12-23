@@ -17,6 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
 import { colors, radius, spacing } from '@/constants/theme';
+import { AccountNoticeBanner } from '@/features/account/components/AccountNoticeBanner';
 import { useI18n } from '@/i18n';
 import { fetchPublicMemberCount } from '../api';
 import { LegalLinks } from './LegalLinks';
@@ -265,7 +266,11 @@ export function AuthHeroLobby({
                 end={{ x: 0.6, y: 1 }}
                 style={styles.card}
               >
-                <View style={{ gap: 12 }}>{children}</View>
+                <View style={{ gap: 12 }}>
+                  {/* Ban / askı / kapatma / silme bildirimi: cihazda saklanır, lobiye dönünce görünür. */}
+                  <AccountNoticeBanner />
+                  {children}
+                </View>
               </LinearGradient>
             </View>
 

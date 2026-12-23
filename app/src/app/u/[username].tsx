@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, Modal, Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { BackHeader } from '@/components/ui/BackHeader';
 import { Button } from '@/components/ui/Button';
@@ -9,12 +10,19 @@ import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
-import { callErrorMessage } from '@/features/calls/api';
 import { useCall } from '@/features/calls/CallContext';
+import { fetchCoinWallet } from '@/features/coins/api';
+import { useCoinPurchaseSheet } from '@/features/coins/components/useCoinPurchaseSheet';
+import type { CoinWallet } from '@/features/coins/types';
 import { CountryField } from '@/features/countries/CountryField';
 import { fetchProfilePresence } from '@/features/discover/api';
 import type { ProfilePresence } from '@/features/discover/types';
 import { formatLastSeen } from '@/features/discover/utils';
+import { useFeature } from '@/features/featureControls';
+import { GiftOverlay } from '@/features/gifts/GiftOverlay';
+import { GiftSheet } from '@/features/gifts/GiftSheet';
+import { sendProfileGiftWithRetry } from '@/features/gifts/api';
+import type { ProfileGiftEvent } from '@/features/gifts/types';
 import { fetchProfileStats } from '@/features/profile/api';
 import {
   fetchPublicProfileDeduped,
@@ -41,12 +49,15 @@ import { blockUser, isBlocked, unblockUser } from '@/features/safety/api';
 import { StarProfileSection } from '@/features/star/StarProfileSection';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
+import { runWithRetry } from '@/services/retry';
 
 export default function PublicProfileScreen() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const { user } = useAuth();
   const { startCall } = useCall();
+  const coins = useCoinPurchaseSheet(user?.id);
+  const giftOn = useFeature('profile.gift');
   const { username, id } = useLocalSearchParams<{ username: string; id?: string }>();
 
   const cacheKey = id?.trim() ? id.trim() : username ?? '';
@@ -60,6 +71,9 @@ export default function PublicProfileScreen() {
   const [busy, setBusy] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [messaging, setMessaging] = useState(false);
+  const [giftOpen, setGiftOpen] = useState(false);
+  const [giftWallet, setGiftWallet] = useState<CoinWallet | null>(null);
+  const [overlayGift, setOverlayGift] = useState<ProfileGiftEvent | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [notice, setNotice] = useState<TranslationKey | null>(null);
   const [posts, setPosts] = useState<FeedPost[]>(cached?.posts ?? []);
@@ -145,7 +159,12 @@ export default function PublicProfileScreen() {
         ];
         if (user) {
           tasks.push(
-            fetchFeedPage(null, profileId, 30)
+            runWithRetry(() => fetchFeedPage(null, profileId, 30), {
+              attempts: 2,
+              timeoutMs: 8_000,
+              delayMs: 500,
+              fallback: 'feed.errors.load',
+            })
               .then((page) => {
                 if (live()) setPosts(page.items);
               })
@@ -253,12 +272,39 @@ export default function PublicProfileScreen() {
     presence && !presence.isOnline && presence.lastSeenAt
       ? formatLastSeen(presence.lastSeenAt, locale)
       : null;
+  const giftContextKey = `${profile?.id ?? 'none'}:${blocked ? 'blocked' : 'visible'}`;
+  const [giftContext, setGiftContext] = useState(giftContextKey);
+  if (giftContext !== giftContextKey) {
+    setGiftContext(giftContextKey);
+    setGiftOpen(false);
+  }
+
+  function refreshGiftWallet() {
+    void fetchCoinWallet()
+      .then(setGiftWallet)
+      .catch(() => undefined);
+  }
+
+  function openGiftSheet() {
+    if (!profile || isSelf || blocked) return;
+    if (!user) {
+      router.push('/login');
+      return;
+    }
+    refreshGiftWallet();
+    setGiftOpen(true);
+  }
+
+  async function handleGiftSend(giftId: string, quantity: number) {
+    if (!profile) return;
+    const event = await sendProfileGiftWithRetry(profile.id, giftId, quantity);
+    setOverlayGift(event);
+    refreshGiftWallet();
+  }
 
   function handleCall() {
     if (!profile) return;
-    startCall(profile.id).catch((error) => {
-      Alert.alert(t('calls.errorTitle'), t(callErrorMessage(error)));
-    });
+    startCall(profile.id).catch(coins.alertCallError);
   }
 
   async function handleMessage() {
@@ -402,19 +448,32 @@ export default function PublicProfileScreen() {
                 online={presence ? presence.isOnline : false}
                 verified={profile.identityVerified}
                 badges={
-                  levelInfo?.level ? (
+                  levelInfo && (levelInfo.level || levelInfo.nextLevel) ? (
                     <ProfileLevelBar
                       level={levelInfo.level}
                       nextLevel={levelInfo.nextLevel}
                       isMaxLevel={levelInfo.isMaxLevel}
+                      totalCoins={levelInfo.totalPurchasedCoins}
                       onPress={() => router.push('/frames')}
                     />
                   ) : null
                 }
                 meta={
-                  <View style={{ alignItems: 'center', gap: 3 }}>
+                  <>
                     {presence ? (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 5,
+                          paddingHorizontal: 10,
+                          paddingVertical: 5,
+                          borderRadius: radius.full,
+                          backgroundColor: presence.isOnline ? colors.successSoft : colors.surface,
+                          borderWidth: 1,
+                          borderColor: presence.isOnline ? colors.successSoft : colors.border,
+                        }}
+                      >
                         <View
                           style={{
                             width: 7,
@@ -423,24 +482,69 @@ export default function PublicProfileScreen() {
                             backgroundColor: presence.isOnline ? colors.success : colors.muted,
                           }}
                         />
-                        <AppText variant="caption" color={presence.isOnline ? colors.success : colors.muted}>
+                        <AppText
+                          variant="small"
+                          color={presence.isOnline ? colors.success : colors.muted}
+                          style={{ fontWeight: '700' }}
+                        >
                           {presence.isOnline ? t('discover.online') : t('discover.offline')}
                         </AppText>
                       </View>
                     ) : null}
                     {lastSeenLabel ? (
-                      <AppText variant="small" color={colors.muted}>
-                        {t('discover.lastSeen', { time: lastSeenLabel })}
-                      </AppText>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 5,
+                          paddingHorizontal: 10,
+                          paddingVertical: 5,
+                          borderRadius: radius.full,
+                          backgroundColor: colors.surface,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                        }}
+                      >
+                        <Ionicons name="time-outline" size={12} color={colors.muted} />
+                        <AppText variant="small" color={colors.textSecondary} style={{ fontWeight: '600' }}>
+                          {t('discover.lastSeen', { time: lastSeenLabel })}
+                        </AppText>
+                      </View>
                     ) : null}
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: radius.full,
+                        backgroundColor: colors.surface,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                      }}
+                    >
                       <CountryField code={profile.countryCode} />
-                      <View style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: colors.muted }} />
-                      <AppText variant="small" color={colors.muted}>
+                    </View>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 5,
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: radius.full,
+                        backgroundColor: colors.surface,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                      }}
+                    >
+                      <Ionicons name="calendar-outline" size={12} color={colors.muted} />
+                      <AppText variant="small" color={colors.textSecondary} style={{ fontWeight: '600' }}>
                         {t('public.joined', { date: formatDate(profile.createdAt, locale) })}
                       </AppText>
                     </View>
-                  </View>
+                  </>
                 }
               >
                 {isSelf ? (
@@ -458,6 +562,37 @@ export default function PublicProfileScreen() {
                         style={{ flex: 1 }}
                       />
                     </View>
+                    {giftOn ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t('gifts.open')}
+                        onPress={openGiftSheet}
+                        style={({ pressed }) => ({
+                          height: 48,
+                          borderRadius: radius.md,
+                          overflow: 'hidden',
+                          opacity: pressed ? 0.86 : 1,
+                        })}
+                      >
+                        <LinearGradient
+                          colors={['#FF3DC8', '#A855F7']}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 1 }}
+                          style={{
+                            flex: 1,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: spacing.sm,
+                          }}
+                        >
+                          <Ionicons name="gift" size={19} color="#FFFFFF" />
+                          <AppText variant="heading" color="#FFFFFF">
+                            {t('gifts.open')}
+                          </AppText>
+                        </LinearGradient>
+                      </Pressable>
+                    ) : null}
                   </>
                 )}
               </ProfileHero>
@@ -491,11 +626,7 @@ export default function PublicProfileScreen() {
             </AppText>
           </View>
           {posts.length > 0 ? (
-            <ProfilePostGrid
-              items={posts}
-              previewSeconds={feedSettings?.previewSeconds ?? 3}
-              onPressPost={openPost}
-            />
+            <ProfilePostGrid items={posts} onPressPost={openPost} />
           ) : !postsReady ? (
             // Ön yüklenmiş profilde gönderiler gelene kadar "boş" mesajı gösterme.
             <View style={{ paddingHorizontal: spacing.xl, flexDirection: 'row', gap: 3 }}>
@@ -569,6 +700,39 @@ export default function PublicProfileScreen() {
           }}
         />
       </BottomSheet>
+
+      {profile && user && giftOn ? (
+        <Modal
+          visible={giftOpen}
+          transparent
+          animationType="none"
+          statusBarTranslucent
+          onRequestClose={() => setGiftOpen(false)}
+        >
+          <GiftSheet
+            visible={giftOpen}
+            wallet={giftWallet}
+            onClose={() => setGiftOpen(false)}
+            onSend={handleGiftSend}
+            onOpenCoinShop={() => {
+              setGiftOpen(false);
+              router.push({ pathname: '/wallet', params: { tab: 'packages' } });
+            }}
+            subtitleKey="gifts.sheet.subtitleProfile"
+          />
+        </Modal>
+      ) : null}
+      {overlayGift && user ? (
+        <Modal visible transparent animationType="none" statusBarTranslucent>
+          <GiftOverlay
+            key={overlayGift.eventId}
+            event={overlayGift}
+            selfId={user.id}
+            onDone={() => setOverlayGift(null)}
+          />
+        </Modal>
+      ) : null}
+      {coins.sheet}
     </Screen>
   );
 }

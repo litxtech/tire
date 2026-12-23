@@ -20,6 +20,16 @@ const LEGAL_REDIRECTS: Record<string, string> = {
   'refund-policy': '/legal/refund-policy',
   refunds: '/legal/refund-policy',
   'delete-account': '/settings/delete-account',
+  'adult-content': '/legal/adult-content',
+  'age-verification': '/legal/age-verification',
+  'image-consent': '/legal/image-consent',
+  'anti-trafficking': '/legal/anti-trafficking',
+  'moderation-enforcement': '/legal/moderation-enforcement',
+  'complaints-appeals': '/legal/complaints-appeals',
+  'virtual-coins': '/legal/virtual-coins',
+  'earnings-payout': '/legal/earnings-payout',
+  marketing: '/legal/marketing',
+  legal: '/legal',
 };
 
 export default function SigoUniversalLinkRedirect() {

@@ -1,6 +1,7 @@
 import type { ComponentProps, PropsWithChildren, RefObject } from 'react';
 import {
   KeyboardAvoidingView,
+  Platform,
   ScrollView,
   View,
   type ScrollViewInstance,
@@ -53,9 +54,11 @@ export function Screen({
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={edges}>
+      {/* Android'de pencere adjustResize ile kendisi küçülüyor; buradaki padding
+          davranışı klavyede içeriği iki kez kaydırıp titremeye yol açıyordu. */}
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior="padding"
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {scroll ? (
           <ScrollView

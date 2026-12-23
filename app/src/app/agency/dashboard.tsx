@@ -1,8 +1,10 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { BackHeader } from '@/components/ui/BackHeader';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Screen } from '@/components/ui/Screen';
 import { colors, spacing } from '@/constants/theme';
@@ -10,7 +12,7 @@ import { useI18n } from '@/i18n';
 import { fetchAgencyDashboard } from '@/features/agency/api';
 import { money, percentFromBps } from '@/features/agency/format';
 import { useAgencyContext, useAgencyResource } from '@/features/agency/hooks';
-import { AGENCY_ROLE_KEYS, CALC_METHOD_KEYS, PLAN_TYPE_KEYS } from '@/features/agency/labels';
+import { AGENCY_ROLE_KEYS, CALC_METHOD_KEYS, PLAN_TYPE_KEYS, VERIFICATION_STATUS_KEYS } from '@/features/agency/labels';
 import {
   EmptyState,
   ErrorBlock,
@@ -35,7 +37,7 @@ export default function AgencyDashboardScreen() {
   );
   const { data, loading, error, reload } = useAgencyResource(loader);
 
-  const open = (path: '/agency/team' | '/agency/creators' | '/agency/codes' | '/agency/campaigns' | '/agency/performance' | '/agency/earnings' | '/agency/wallet' | '/agency/payouts' | '/agency/settings' | '/agency/agreements' | '/agency/notifications') =>
+  const open = (path: '/agency/team' | '/agency/creators' | '/agency/codes' | '/agency/campaigns' | '/agency/performance' | '/agency/earnings' | '/agency/wallet' | '/agency/payouts' | '/agency/settings' | '/agency/agreements' | '/agency/notifications' | '/agency/verification') =>
     agencyId ? router.push({ pathname: path, params: { agencyId } }) : undefined;
 
   if (meLoading && !context.me) {
@@ -91,6 +93,25 @@ export default function AgencyDashboardScreen() {
 
         {error ? <ErrorBlock message={t(error)} onRetry={() => void reload()} /> : null}
         {loading && !data ? <LoadingBlock /> : null}
+
+        {data && data.agency.verification_status !== 'verified' ? (
+          <Card style={{ gap: spacing.sm }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <Ionicons name="documents-outline" size={18} color={colors.accent} />
+              <AppText variant="caption" style={{ flex: 1, fontWeight: '600' }}>
+                {t(VERIFICATION_STATUS_KEYS[data.agency.verification_status] ?? 'agency.verification.unverified')}
+              </AppText>
+            </View>
+            <AppText variant="small" color={colors.textSecondary}>
+              {t('agency.verification.subtitle')}
+            </AppText>
+            <Button
+              label={t('agency.verification.title')}
+              variant="secondary"
+              onPress={() => open('/agency/verification')}
+            />
+          </Card>
+        ) : null}
 
         {stats ? (
           <MetricsGrid>
@@ -255,6 +276,9 @@ export default function AgencyDashboardScreen() {
           ) : null}
           {capabilities.viewAgreements ? (
             <QuickLink icon="document-lock-outline" label={t('agency.dashboard.agreements')} onPress={() => open('/agency/agreements')} />
+          ) : null}
+          {capabilities.viewSettings ? (
+            <QuickLink icon="shield-checkmark-outline" label={t('agency.verification.title')} onPress={() => open('/agency/verification')} />
           ) : null}
           {capabilities.viewSettings ? (
             <QuickLink icon="settings-outline" label={t('agency.dashboard.settings')} onPress={() => open('/agency/settings')} />

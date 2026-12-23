@@ -45,6 +45,17 @@ function getSnapshot(): CountryNewPostsState {
   return snapshot;
 }
 
+const countSnapshotCache = new Map<string, () => number>();
+
+function countSnapshot(code: string): () => number {
+  let snapshotOf = countSnapshotCache.get(code);
+  if (!snapshotOf) {
+    snapshotOf = () => snapshot.counts[code] ?? 0;
+    countSnapshotCache.set(code, snapshotOf);
+  }
+  return snapshotOf;
+}
+
 function globalKey(userId: string): string {
   return `${GLOBAL_SEEN_PREFIX}${userId}`;
 }
@@ -222,4 +233,13 @@ export function useCountryNewPosts(userId: string | null) {
     markSeen,
     markCountryOpened,
   };
+}
+
+/**
+ * Ülke başına yeni gönderi sayısı; karolar tek tek abone olur. Bir ülkenin
+ * sayısı değiştiğinde yalnızca o ülkenin karosu yeniden çizilir, bütün ızgara
+ * `extraData` ile baştan çizilmez.
+ */
+export function useCountryNewCount(code: string): number {
+  return useSyncExternalStore(subscribe, countSnapshot(code), countSnapshot(code));
 }

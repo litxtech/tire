@@ -62,6 +62,11 @@ import {
   StatusBadge,
   TabsBar,
 } from '@/features/admin/ui';
+import {
+  UserRestrictionsSheet,
+  restrictionSummary,
+  type UserRestrictionsState,
+} from '@/features/admin/UserRestrictionsSheet';
 
 const TABS = [
   { key: 'overview', label: 'Genel Bakış' },
@@ -86,7 +91,8 @@ const STATUS_ACTIONS: Record<string, StatusAction> = {
   ban: {
     status: 'suspended',
     title: 'Hesabı banla',
-    description: 'Hesap askıya alınır; kullanıcı uygulamayı kullanamaz. Bu işlem denetim kaydına yazılır.',
+    description:
+      'Hesap yasaklanır ve tüm oturumları kapatılır; süre ve gerekçe kullanıcıya bildirilir. Bu işlem denetim kaydına yazılır.',
     requiresReason: true,
   },
   disable: {
@@ -108,6 +114,16 @@ const STATUS_ACTIONS: Record<string, StatusAction> = {
     requiresReason: false,
   },
 };
+
+type BanMode = 'timed' | 'permanent';
+
+const BAN_PRESETS = [
+  { label: '1 saat', hours: 1 },
+  { label: '6 saat', hours: 6 },
+  { label: '24 saat', hours: 24 },
+  { label: '7 gün', hours: 168 },
+  { label: '30 gün', hours: 720 },
+];
 
 type AuthSheetKind = 'email' | 'recovery';
 
@@ -131,8 +147,12 @@ export default function AdminUserDetailScreen() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [coinSheet, setCoinSheet] = useState(false);
   const [discoverSheet, setDiscoverSheet] = useState<'hide' | 'show' | null>(null);
+  const [restrictionsOpen, setRestrictionsOpen] = useState(false);
+  const [restrictionsReloadKey, setRestrictionsReloadKey] = useState(0);
   const [purchasedDelta, setPurchasedDelta] = useState('');
   const [bonusDelta, setBonusDelta] = useState('');
+  const [banMode, setBanMode] = useState<BanMode>('timed');
+  const [banHours, setBanHours] = useState(24);
 
   const load = useCallback(() => adminRpc<UserDetailData>('admin_get_user', { p_user_id: userId }), [userId]);
   const query = useAdminQuery(load);
@@ -148,6 +168,7 @@ export default function AdminUserDetailScreen() {
     setSessionsSheet(false);
     setCoinSheet(false);
     setDiscoverSheet(null);
+    setRestrictionsOpen(false);
     setReason('');
     setActionError(null);
     setEmailDraft('');
@@ -158,6 +179,8 @@ export default function AdminUserDetailScreen() {
   const openStatus = (key: keyof typeof STATUS_ACTIONS) => {
     setActionError(null);
     setReason('');
+    setBanMode('timed');
+    setBanHours(24);
     setStatusAction(STATUS_ACTIONS[key]);
   };
 
@@ -172,15 +195,29 @@ export default function AdminUserDetailScreen() {
     if (!statusAction || !user) return;
     setBusy(true);
     setActionError(null);
+    const banning = statusAction.status === 'suspended';
     try {
-      await adminRpc('admin_set_user_status', {
-        p_user_id: user.user_id,
-        p_status: statusAction.status,
-        p_reason: reason.trim() || null,
-      });
+      if (banning) {
+        // Yasak admin_ban_user ile uygulanır: süre, oturum iptali ve kullanıcıya bildirim.
+        await adminRpc('admin_ban_user', {
+          p_user_id: user.user_id,
+          p_duration_hours: banMode === 'timed' ? banHours : null,
+          p_reason: reason.trim(),
+        });
+      } else {
+        await adminRpc('admin_set_user_status', {
+          p_user_id: user.user_id,
+          p_status: statusAction.status,
+          p_reason: reason.trim() || null,
+        });
+      }
       setBusy(false);
       setStatusAction(null);
-      setNotice(`Hesap durumu güncellendi: ${accountStatus(statusAction.status).label}.`);
+      setNotice(
+        banning
+          ? `Hesap ${banMode === 'timed' ? `${banHours} saat süreyle` : 'kalıcı olarak'} yasaklandı; kullanıcıya bildirim gönderildi.`
+          : `Hesap durumu güncellendi: ${accountStatus(statusAction.status).label}.`
+      );
       query.reload();
     } catch (caught) {
       setBusy(false);
@@ -403,6 +440,15 @@ export default function AdminUserDetailScreen() {
             onDiscoverToggle={
               canToggleDiscover ? () => openDiscoverSheet(user.discoverable ? 'hide' : 'show') : undefined
             }
+            restrictionsReloadKey={restrictionsReloadKey}
+            onOpenRestrictions={
+              canManage && !isSelf && (!user.admin_member || isSuper)
+                ? () => {
+                    setNotice(null);
+                    setRestrictionsOpen(true);
+                  }
+                : undefined
+            }
           />
         ) : null}
         {tab === 'levels' ? <LevelTab userId={user.user_id} /> : null}
@@ -434,14 +480,49 @@ export default function AdminUserDetailScreen() {
         description={statusAction?.description}
         reason={reason}
         onChangeReason={setReason}
-        confirmLabel="Onayla"
+        confirmLabel={
+          statusAction?.status === 'suspended'
+            ? banMode === 'timed'
+              ? `${banHours} saat banla`
+              : 'Kalıcı banla'
+            : 'Onayla'
+        }
         danger={statusAction?.status !== 'active'}
         busy={busy}
         error={actionError}
         confirmDisabled={Boolean(statusAction?.requiresReason) && reason.trim().length < 3}
         onCancel={closeActionSheet}
         onConfirm={runStatus}
-      />
+      >
+        {statusAction?.status === 'suspended' ? (
+          <View style={{ gap: spacing.sm }}>
+            <ChipBar
+              options={[
+                { value: 'timed', label: 'Süreli' },
+                { value: 'permanent', label: 'Kalıcı' },
+              ]}
+              value={banMode}
+              onChange={(value) => setBanMode(value === 'permanent' ? 'permanent' : 'timed')}
+              scroll={false}
+            />
+            {banMode === 'timed' ? (
+              <ChipBar
+                options={BAN_PRESETS.map((preset) => ({
+                  value: String(preset.hours),
+                  label: preset.label,
+                }))}
+                value={String(banHours)}
+                onChange={(value) => setBanHours(Number(value))}
+                scroll={false}
+              />
+            ) : (
+              <AppText variant="caption" color={colors.warning}>
+                Kalıcı ban bir yönetici kaldırana kadar sürer; kullanıcının tüm oturumları kapatılır.
+              </AppText>
+            )}
+          </View>
+        ) : null}
+      </ReasonSheet>
 
       <ReasonSheet
         visible={authSheet === 'email'}
@@ -583,6 +664,19 @@ export default function AdminUserDetailScreen() {
           </View>
         </View>
       </ReasonSheet>
+
+      <UserRestrictionsSheet
+        visible={restrictionsOpen}
+        userId={user.user_id}
+        username={user.username}
+        onClose={() => setRestrictionsOpen(false)}
+        onSaved={(message) => {
+          setRestrictionsOpen(false);
+          setRestrictionsReloadKey((value) => value + 1);
+          setNotice(message);
+          query.reload();
+        }}
+      />
     </AdminPage>
   );
 }
@@ -612,6 +706,8 @@ function OverviewTab({
   onOpenProfile,
   onCoinAdjust,
   onDiscoverToggle,
+  restrictionsReloadKey,
+  onOpenRestrictions,
 }: {
   user: UserDetailData;
   canManage: boolean;
@@ -619,6 +715,8 @@ function OverviewTab({
   onOpenProfile: () => void;
   onCoinAdjust?: () => void;
   onDiscoverToggle?: () => void;
+  restrictionsReloadKey: number;
+  onOpenRestrictions?: () => void;
 }) {
   const status = user.status;
   const email = user.email;
@@ -699,7 +797,68 @@ function OverviewTab({
           </View>
         </>
       ) : null}
+
+      <RestrictionsSummaryCard
+        key={restrictionsReloadKey}
+        userId={user.user_id}
+        onEdit={onOpenRestrictions}
+      />
     </View>
+  );
+}
+
+function RestrictionsSummaryCard({
+  userId,
+  onEdit,
+}: {
+  userId: string;
+  onEdit?: () => void;
+}) {
+  const load = useCallback(
+    () => adminRpc<UserRestrictionsState>('admin_get_user_restrictions', { p_user_id: userId }),
+    [userId]
+  );
+  const query = useAdminQuery(load);
+  const summary = restrictionSummary(query.data);
+  return (
+    <SectionCard
+      title="Mesaj ve gönderi kısıtları"
+      subtitle="Günlük kota ve gönderi kısıtı Europe/Istanbul gününe göre sıfırlanır"
+      right={onEdit ? <ActionPill label="Düzenle" icon="create" onPress={onEdit} /> : undefined}
+    >
+      {query.loading && !query.data ? (
+        <AppText variant="caption" color={colors.textSecondary}>
+          Kısıtlamalar yükleniyor…
+        </AppText>
+      ) : query.error && !query.data ? (
+        <ErrorBlock message={query.error} onRetry={query.reload} />
+      ) : (
+        <KeyValueList
+          rows={[
+            { label: 'Mesaj kotası', value: summary.message },
+            { label: 'Gönderi kısıtı', value: summary.post },
+            {
+              label: 'Bugün kullanım',
+              value: query.data
+                ? `${fmtNumber(query.data.messages_today)} mesaj · ${fmtNumber(query.data.posts_today)} gönderi`
+                : '—',
+            },
+            {
+              label: 'Son kısıt güncellemesi',
+              value: query.data?.restrictions_updated_at
+                ? fmtDateTime(query.data.restrictions_updated_at)
+                : 'Henüz kısıt uygulanmamış',
+            },
+          ]}
+        />
+      )}
+      {!onEdit ? (
+        <AppText variant="caption" color={colors.muted}>
+          Kısıtlama düzenlemek için kullanıcı yönetimi yetkisi gerekir; kendi hesabınıza ve yönetici
+          hesaplarına yalnızca yetkili roller kısıt uygulayabilir.
+        </AppText>
+      ) : null}
+    </SectionCard>
   );
 }
 
@@ -1277,7 +1436,6 @@ function SecurityTab({
             rows={[
               { label: 'Rol', value: adminRole(user.admin_member.role).label },
               { label: 'Durum', value: user.admin_member.active ? 'Aktif' : 'Pasif' },
-              { label: 'MFA zorunlu', value: user.admin_member.mfa_required ? 'Evet' : 'Hayır' },
               { label: 'Atanma', value: fmtDateTime(user.admin_member.created_at) },
             ]}
           />

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { rpc } from '../../lib/rpc';
 import { supabase } from '../../lib/supabase';
-import { Card, ErrorBox, InfoBanner, Loading, Badge } from '../../components/ui';
+import { Card, ErrorBox, IconButton, Loading, Note, Badge } from '../../components/ui';
 import { formatTimeInTz, useFinanceFilters } from './filters';
 import { money, num, dt, DataTable, StatusBadge, Tiles, logFinanceAction } from './shared';
 import type { Rec } from './shared';
@@ -213,7 +213,7 @@ export function LiveSection({}: SectionProps) {
   };
 
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
+    <div style={{ display: 'grid', gap: 14 }}>
       <div className="row wrap gap" style={{ alignItems: 'center', justifyContent: 'space-between' }}>
         <div className="row gap" style={{ alignItems: 'center' }}>
           <Badge tone={statusMeta[status].tone}>{statusMeta[status].label}</Badge>
@@ -243,22 +243,23 @@ export function LiveSection({}: SectionProps) {
               <option value="critical">Kritik</option>
             </select>
           </label>
-          <button
-            className="btn small"
+          <IconButton
+            icon="refresh"
+            label="Yenile"
+            size="sm"
+            tone="outline"
             onClick={() => {
               void fetchSnapshot(null, 'replace').catch((err) => setError(err instanceof Error ? err : new Error(String(err))));
             }}
-          >
-            Yenile
-          </button>
+          />
         </div>
       </div>
 
-      <InfoBanner title="Canlı finansal akış" tone={status === 'live' ? 'info' : 'warning'}>
+      <Note tone={status === 'live' ? 'info' : 'warning'} icon="info" title="Canlı finansal akış">
         Ödeme, iade, coin yükleme/harcama, görüşme, komisyon, ajans ve ödeme olayları Supabase Realtime ile
         <strong> finance_events</strong> tablosundan dinlenir. Bağlantı koptuğunda otomatik yeniden bağlanılır ve
         kaçırılan olaylar son olay kimliğinden itibaren yakalanır. Canlı veri yoksa aşağıda olay gösterilmez.
-      </InfoBanner>
+      </Note>
 
       {error && <ErrorBox error={error} onRetry={() => void fetchSnapshot(null, 'replace').catch(() => undefined)} />}
       {initialLoading && !meta && <Loading label="Canlı akış hazırlanıyor…" />}

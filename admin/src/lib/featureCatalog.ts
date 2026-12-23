@@ -110,6 +110,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
     features: [
       { key: 'profile.edit', label: 'Profili düzenle', kind: 'button', route: '/profile/edit' },
       { key: 'profile.friends', label: 'Arkadaşlar', kind: 'button', route: '/friends' },
+      { key: 'profile.gift', label: 'Profilde hediye gönder', kind: 'button' },
       { key: 'profile.invite', label: 'Davet et', kind: 'button', route: '/invite' },
       { key: 'profile.support', label: 'Destek', kind: 'button', route: '/help' },
       { key: 'profile.admin', label: 'Yönetim paneli', kind: 'button', route: '/admin' },
@@ -291,6 +292,22 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
     ],
   },
   {
+    id: 'onboarding',
+    tab: 'other',
+    title: 'Kayıt Sonrası',
+    subtitle: 'Ödül vaat etmeden ilk etkileşime yönlendirme',
+    icon: 'mail',
+    features: [
+      {
+        key: 'onboarding.start_chat',
+        label: 'Tanışma bandı',
+        kind: 'segment',
+        description:
+          'İlk mesajını henüz göndermemiş yeni hesaplara Keşfet üstünde aktif kişilere mesaj yazma bandı gösterir',
+      },
+    ],
+  },
+  {
     id: 'more-screens',
     tab: 'other',
     title: 'Diğer Ekranlar',
@@ -304,6 +321,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       { key: 'agency.apply', label: 'Ajans başvurusu', kind: 'screen', route: '/agency/apply' },
       { key: 'help.screen', label: 'Yardım merkezi', kind: 'screen', route: '/help' },
       { key: 'support.whatsapp', label: 'WhatsApp destek butonu', kind: 'button', description: 'Yardım merkezi ve ayarlardaki WhatsApp destek hattı' },
+      { key: 'support.telegram', label: 'Telegram destek butonu', kind: 'button', description: 'Yardım merkezi ve ayarlardaki Telegram grup bağlantısı' },
     ],
   },
   {

@@ -11,7 +11,7 @@ export const HELP_TR = {
     stepsKicker: 'Hızlı başlangıç',
     stepsTitle: 'İndirmeden ilk özel sohbete',
     steps: [
-      { h: 'Sigo’yu indirin', p: 'iOS sürümünü App Store’dan alın, Android sürümünü Google Play’e geldiğinde yükleyin. Aynı hesapla Sigo web uygulamasını da açabilirsiniz.' },
+      { h: 'Sigo’yu indirin', p: 'iOS sürümünü App Store’dan, Android sürümünü Google Play’den indirin. Aynı hesapla Sigo web uygulamasını da açabilirsiniz.' },
       { h: 'Profilinizi oluşturun', p: 'Bir fotoğraf, kısa bir biyografi ve ilgi alanlarınızı ekleyin. Net bir profil, yakındaki yetişkinlerin size yanıt vermesini kolaylaştırır; ne paylaşacağınızı siz seçersiniz.' },
       { h: 'Yakındaki profillere göz atın', p: 'Keşif, yetişkinleri yalnızca yaklaşık mesafeyle gösterir; tam konumunuz asla görünmez. Herkese açık akış ve takipçi sayısı yoktur.' },
       { h: 'Özel mesaj gönderin', p: 'Bir profili açıp kısa ve nazik bir merhaba yazın. Sohbetiniz sizinle karşınızdaki kişi arasında özel kalır.' },
@@ -152,7 +152,7 @@ export const HELP_TR = {
     sections: [
       { h: 'Sigo ne değildir?', p: 'Sigo herkese açık bir akış, takipçi ağı, rastgele görüntülü rulet veya canlı yayın sahnesi değildir. 18 yaşından küçükler için de değildir; kuralları ihlal eden hesaplar kaldırılabilir.' },
       { h: 'Sigo’yu kim yayımlıyor?', p: 'Sigo, İngiltere ve Galler’de tescil edilmiş, şirket numarası 16745093 olan ve kayıtlı merkezi Londra’da bulunan LITXTECH LTD tarafından yayımlanır. Uygulama içi yardım veya web sitesi üzerinden desteğe ulaşabilirsiniz.' },
-      { h: 'Uygulamayı nereden edinebilirim?', p: 'Sigo şu anda App Store’da, Google Play’de yayın süreci tamamlandıkça ve aynı hesapla kullanılan bir web uygulaması olarak mevcuttur. Her zaman sigochat.com’da bağlantılı resmi mağaza sayfalarından indirin.' },
+      { h: 'Uygulamayı nereden edinebilirim?', p: 'Sigo şu anda App Store ve Google Play’de, ayrıca aynı hesapla kullanılan bir web uygulaması olarak mevcuttur. Her zaman sigochat.com’da bağlantılı resmi mağaza sayfalarından indirin.' },
     ],
     faqs: [
       { q: 'Sigo SUGO, BIGO Live veya Azar ile aynı mı?', a: 'Hayır. Sigo, LITXTECH LTD tarafından yayımlanan ayrı bir uygulamadır; SUGO, BIGO Live, Azar, OmeTV veya bu sitede adı geçen diğer markalarla bağlantılı değildir.' },

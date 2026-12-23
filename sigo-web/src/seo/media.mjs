@@ -3,9 +3,9 @@ import { absolute } from './config.mjs';
 export const LOGO_IMAGE = {
   key: 'logo',
   title: 'Sigo Chat logo — 18+ private chat and video call app',
-  src: '/assets/logo-mark.svg',
-  width: 64,
-  height: 64,
+  src: '/assets/sigo-logo-round.png',
+  width: 512,
+  height: 512,
 };
 
 export const APP_IMAGES = [

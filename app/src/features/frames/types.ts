@@ -42,6 +42,8 @@ export interface ProfileLevelInfo {
   level: ProfileLevelRef | null;
   nextLevel: ProfileLevelRef | null;
   isMaxLevel: boolean;
+  /** Seviye hesabına esas toplam yüklenen coin; henüz seviyesi olmayanlarda ilerleme için. */
+  totalPurchasedCoins: number;
 }
 
 export interface AvatarFrameStore {

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { Badge, Card, Empty, ErrorBox, InfoBanner, Loading, PageHeader, Tabs } from '../components/ui';
 import { Icon } from '../components/icons';
-import { useAsync, useDebouncedValue } from '../lib/hooks';
+import { PhonePreview } from '../components/PhonePreview';
+import { useAsync, useDebouncedValue, useTabParam } from '../lib/hooks';
 import { friendlyError, rpc } from '../lib/rpc';
 import { formatDateTime } from '../lib/format';
 import {
@@ -62,7 +63,7 @@ function matchesNeedle(feature: FeatureDef, needle: string, groupTitle?: string)
 export function Features() {
   const { hasPermission } = useAuth();
   const canManage = hasPermission('features.manage');
-  const [tab, setTab] = useState<TabId>('sim');
+  const [tab, setTab] = useTabParam<TabId>(['sim', 'on', 'off'], 'sim');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, 300);
   const needle = normalize(debouncedSearch.trim());
@@ -328,12 +329,8 @@ export function Features() {
       {data && tab === 'sim' && (
         <div className="feature-sim-grid">
           <Card
-            title="Uygulama Simülasyonu"
-            subtitle={
-              needle
-                ? `Arama sonuçları · ${simItems.length} özellik`
-                : `${selectedGroup.title}${selectedGroup.subtitle ? ` · ${selectedGroup.subtitle}` : ''}`
-            }
+            title="Canlı Uygulama Simülasyonu"
+            subtitle="Gerçek uygulama ekranları. Özellikleri tıklayarak açıp kapatabilirsiniz."
           >
             <div className="feature-sim-groups">
               {GROUPS.map((group) => (
@@ -354,67 +351,22 @@ export function Features() {
             </div>
 
             <div className="feature-phone-wrap">
-              <div className="feature-phone">
-                <div className="feature-phone-speaker" />
-                <div className="feature-phone-screen">
-                  <div className="feature-phone-head">
-                    <strong>Sigo</strong>
-                    <span>{needle ? 'Arama' : selectedGroup.title}</span>
-                  </div>
-                  <div className="feature-phone-body">
-                    {simItems.length === 0 ? (
-                      <div className="feature-phone-empty">Bu filtreyle eşleşen özellik yok.</div>
-                    ) : needle ? (
-                      simGroupsForItems.map((groupTitle) => (
-                        <div key={groupTitle} className="feature-phone-section">
-                          <small>{groupTitle}</small>
-                          <div className="feature-sim-items">
-                            {simItems
-                              .filter((item) => item.groupTitle === groupTitle)
-                              .map((item) => renderSimElement(item.feature))}
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="feature-sim-items">
-                        {simItems.map((item) => renderSimElement(item.feature))}
-                      </div>
-                    )}
-                  </div>
-                  <div className="feature-phone-nav">
-                    {enabledMainTabs.length === 0 ? (
-                      <span className="feature-phone-fallback">Görünür sekme yok · Keşfet'e düşülür</span>
-                    ) : (
-                      enabledMainTabs.map((mainTab) => {
-                        const tabKey = mainTab.key.replace('tab.', '') as keyof typeof ADMIN_TAB_BY_FEATURE_TAB;
-                        const active =
-                          !needle &&
-                          selectedGroup.tab !== 'other' &&
-                          selectedGroup.tab === (tabKey as FeatureTab);
-                        return (
-                          <button
-                            type="button"
-                            key={mainTab.key}
-                            className={`feature-phone-tab ${active ? 'active' : ''}`}
-                            onClick={() => pickMainTab(tabKey)}
-                          >
-                            <span className="feature-phone-tab-dot" />
-                            {mainTab.label}
-                          </button>
-                        );
-                      })
-                    )}
-                  </div>
-                </div>
-              </div>
+              <PhonePreview
+                features={Object.fromEntries(ALL_FEATURES.map((f) => [f.key, isEnabled(f.key)]))}
+                onToggle={(key) => {
+                  const feature = ALL_FEATURES.find((f) => f.key === key);
+                  if (feature) toggle(key, !isEnabled(key));
+                }}
+                currentTab={selectedGroup.tab === 'other' ? 'profile' : selectedGroup.tab}
+                onTabChange={(tab) => {
+                  const target = FEATURE_GROUPS.find((group) => group.tab === tab);
+                  if (target) setSimGroupId(target.id);
+                }}
+              />
               <div className="feature-phone-hint">
-                <strong>Canlı önizleme</strong>
-                <span>
-                  {needle
-                    ? 'Arama sonuçları tüm ekranlardan süzülür.'
-                    : 'Açık özellikler uygulamadaki gibi görünür; soluk kesikli öğeler uygulamada tamamen gizlenir.'}
-                </span>
-                <span>Bir öğeye tıklayarak doğrudan açıp kapatabilirsiniz.</span>
+                <strong>Gerçek uygulama önizlemesi</strong>
+                <span>Açık özellikler ekranda görünür, kapalı olanlar gizlenir.</span>
+                <span>Butonlara tıklayarak özellikleri açıp kapatabilirsiniz.</span>
               </div>
             </div>
           </Card>

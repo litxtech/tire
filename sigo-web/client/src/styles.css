@@ -590,6 +590,70 @@ ul {
   box-shadow: inset 0 0 0 1px rgba(255, 61, 154, 0.28);
 }
 
+/* Modern çip ızgarası: uzun cinsiyet listesi satır atlayarak sarar. */
+.segmented--wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.segmented--wrap button {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 9px 14px;
+  font-weight: 500;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.segmented--wrap button:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.segmented--wrap button.is-active {
+  background: var(--pink);
+  border-color: var(--pink);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+/* İsteğe bağlı cinsiyet alanı: seçim yapılmadan da devam edilebilir (teşvik var, zorlama yok). */
+.gender-nudge {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 61, 154, 0.28);
+  background: rgba(255, 61, 154, 0.08);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.gender-nudge svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--pink);
+}
+
+.gender-nudge strong {
+  display: block;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.gender-nudge p {
+  margin: 2px 0 0;
+}
+
 /* ---------- Country select ---------- */
 .country {
   position: relative;
@@ -948,6 +1012,78 @@ ul {
   border-color: rgba(34, 211, 238, 0.28);
   background: rgba(34, 211, 238, 0.08);
   color: #b6f3fb;
+}
+
+/* ---------- Social auth ---------- */
+.social-auth {
+  margin-top: 22px;
+}
+
+.social-auth__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.social-btn {
+  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.social-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.22);
+  transform: translateY(-1px);
+}
+
+.social-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.social-btn__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.auth-divider + .form {
+  margin-top: 16px;
 }
 
 /* ---------- App layout ---------- */
@@ -2497,48 +2633,105 @@ ul {
   border: 1px solid rgba(255, 173, 51, 0.22);
 }
 
+.coin-section-sub {
+  margin: 6px 0 0;
+  max-width: 560px;
+  color: var(--muted-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
 .coin-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  align-items: stretch;
 }
 
 .coin-card {
   position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 20px;
+  min-width: 0;
+  gap: 8px;
+  padding: 20px 18px 18px;
   border: 1px solid var(--border);
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.032);
-  transition: border-color 0.2s ease, transform 0.2s ease;
+  border-radius: 20px;
+  background:
+    radial-gradient(240px 150px at 85% -10%, rgba(139, 92, 246, 0.12), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.022));
+  box-shadow: 0 16px 40px -30px rgba(0, 0, 0, 0.9);
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.coin-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(260px 170px at 80% 0%, rgba(255, 61, 154, 0.16), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
 }
 
 .coin-card:hover {
-  border-color: rgba(255, 61, 154, 0.26);
-  transform: translateY(-2px);
+  border-color: rgba(255, 61, 154, 0.34);
+  transform: translateY(-3px);
+  box-shadow: 0 26px 50px -30px rgba(255, 61, 154, 0.55);
+}
+
+.coin-card:hover::before {
+  opacity: 1;
 }
 
 .coin-card--popular {
-  border-color: rgba(255, 212, 0, 0.32);
+  border-color: rgba(255, 212, 0, 0.42);
   background:
-    radial-gradient(220px 140px at 90% 0%, rgba(255, 212, 0, 0.1), transparent 70%),
-    rgba(255, 255, 255, 0.045);
+    radial-gradient(260px 180px at 85% -10%, rgba(255, 212, 0, 0.16), transparent 70%),
+    linear-gradient(180deg, rgba(255, 212, 0, 0.07), rgba(255, 255, 255, 0.025));
+  box-shadow: 0 22px 55px -32px rgba(255, 212, 0, 0.45);
+}
+
+.coin-card--popular::before {
+  background: radial-gradient(260px 170px at 80% 0%, rgba(255, 212, 0, 0.14), transparent 70%);
+}
+
+.coin-card--popular:hover {
+  border-color: rgba(255, 212, 0, 0.6);
+  box-shadow: 0 28px 60px -30px rgba(255, 212, 0, 0.55);
+}
+
+.coin-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 24px;
 }
 
 .coin-name {
-  color: var(--muted);
+  color: var(--text);
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-weight: 800;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
+.coin-card__tagline {
+  color: var(--muted-2);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
 .coin-price {
-  font-size: 26px;
+  font-size: 32px;
   font-weight: 800;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
 }
 
 .coin-price small {
@@ -2548,47 +2741,134 @@ ul {
   letter-spacing: 0;
 }
 
-.coin-amount {
+.coin-card__value {
   display: flex;
   align-items: center;
-  gap: 7px;
-  color: var(--gold);
-  font-size: 14px;
-  font-weight: 700;
+  gap: 10px;
+  margin-top: 2px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 212, 0, 0.16);
+  border-radius: 14px;
+  background: rgba(255, 212, 0, 0.055);
 }
 
-.coin-bonus {
-  min-height: 17px;
+.coin-card__icon {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(140deg, #ffd400, #ff9d00);
+  color: #3b2500;
+  box-shadow: 0 8px 18px -8px rgba(255, 212, 0, 0.6);
+}
+
+.coin-amount {
   display: flex;
+  align-items: baseline;
+  gap: 5px;
+  color: #ffe67a;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.coin-amount span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.coin-card__rate {
+  margin-top: 2px;
+  color: var(--muted-2);
+  font-size: 10.5px;
+}
+
+.coin-card__perks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 24px;
+}
+
+.bonus-pill {
+  display: inline-flex;
   align-items: center;
   gap: 5px;
+  padding: 4px 9px;
+  border: 1px solid rgba(70, 230, 165, 0.28);
+  border-radius: 999px;
+  background: rgba(70, 230, 165, 0.1);
   color: var(--green);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.bonus-pill--muted {
+  border-color: var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted-2);
+  font-weight: 600;
+}
+
+.coin-methods {
+  color: var(--muted-2);
   font-size: 11px;
+  line-height: 1.45;
 }
 
 .coin-card .btn {
-  margin-top: 12px;
+  margin-top: auto;
+  min-height: 42px;
+  border-radius: 12px;
+}
+
+.coin-card:not(.coin-card--popular) .btn:hover:not(:disabled) {
+  background: rgba(255, 61, 154, 0.16);
+  border-color: rgba(255, 61, 154, 0.4);
 }
 
 .popular-tag {
-  position: absolute;
-  top: 12px;
-  right: 12px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 4px 8px;
+  border: 1px solid rgba(255, 212, 0, 0.36);
   border-radius: 999px;
-  background: rgba(255, 212, 0, 0.14);
+  background: linear-gradient(135deg, rgba(255, 212, 0, 0.24), rgba(255, 157, 0, 0.16));
   color: #ffe67a;
   font-size: 9.5px;
   font-weight: 800;
   letter-spacing: 0.03em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .coin-card--skeleton {
   min-height: 220px;
+}
+
+.coin-methods-note {
+  display: flex;
+  gap: 9px;
+  margin-top: 14px;
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--muted-2);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.coin-methods-note svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
 }
 
 .coin-footnote {
@@ -5499,7 +5779,13 @@ select {
   .person-card:hover .person-card__media img {
     transform: none;
   }
-  .coin-card:hover,
+  .coin-card:hover {
+    border-color: var(--border);
+    box-shadow: 0 16px 40px -30px rgba(0, 0, 0, 0.9);
+  }
+  .coin-card:hover::before {
+    opacity: 0;
+  }
   .vip-card:hover {
     border-color: var(--border);
   }
@@ -6062,41 +6348,74 @@ select {
     gap: 10px;
   }
   .coin-card {
-    padding: 14px;
+    padding: 14px 10px 12px;
     border-radius: 16px;
-    gap: 4px;
-  }
-  .coin-card--popular .coin-name {
-    padding-right: 64px;
+    gap: 6px;
   }
   .coin-name {
     font-size: 10.5px;
     letter-spacing: 0.05em;
   }
+  .coin-card__tagline {
+    font-size: 10px;
+  }
   .coin-price {
-    font-size: 22px;
+    font-size: 24px;
+  }
+  .coin-card__value {
+    padding: 8px;
+    gap: 7px;
+    border-radius: 12px;
+  }
+  .coin-card__icon {
+    width: 28px;
+    height: 28px;
+  }
+  .coin-card__icon svg {
+    width: 15px;
+    height: 15px;
   }
   .coin-amount {
-    font-size: 12.5px;
-    gap: 5px;
+    font-size: 14px;
+    gap: 3px;
   }
-  .coin-bonus {
-    font-size: 10.5px;
-    min-height: 28px;
-    align-items: flex-start;
+  .coin-amount span {
+    font-size: 9.5px;
+  }
+  .coin-card__rate {
+    font-size: 9.5px;
+  }
+  .coin-card__perks {
+    min-height: 22px;
+  }
+  .bonus-pill {
+    font-size: 9px;
+    padding: 3px 6px;
+    gap: 4px;
+  }
+  .coin-methods {
+    font-size: 10px;
     line-height: 1.35;
   }
   .coin-card .btn {
     margin-top: auto;
     min-height: 40px;
-    padding: 10px 6px;
-    font-size: 12.5px;
+    padding: 9px 4px;
+    gap: 4px;
+    font-size: 11.5px;
+  }
+  .coin-card .btn svg {
+    width: 14px;
+    height: 14px;
   }
   .popular-tag {
-    top: 10px;
-    right: 10px;
-    font-size: 8.5px;
-    padding: 3px 6px;
+    font-size: 8px;
+    padding: 3px 5px;
+    gap: 3px;
+  }
+  .popular-tag svg {
+    width: 9px;
+    height: 9px;
   }
   .coin-footnote {
     font-size: 11px;

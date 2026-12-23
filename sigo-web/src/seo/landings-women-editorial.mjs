@@ -805,16 +805,16 @@ export const WOMEN_EDITORIAL_LANDINGS = [
     language: 'es',
     topic: 'women-editorial-venezuela',
     slug: 'venezuela-mujeres-chat-seguro',
-    updated: UPDATED,
+    updated: '2026-12-20',
     meta: {
-      title: 'Venezuela: conversar y traducir desde casa, con tus reglas | Sigo',
+      title: 'Venezuela: conversar y ganar desde casa, con tus reglas | Sigo',
       description:
-        'Para mujeres en Venezuela: chat privado entre adultos desde casa, sin feed público, con traducción escrita, llamadas opcionales y reglas honestas de ingresos.',
+        'Venezuela: gana dinero desde casa con llamadas pagadas que tú aceptas. 60% para ti, pagos por transferencia o cripto (USDC), chat privado sin feed público. 18+.',
     },
-    h1: 'Venezuela: conversar desde casa, sin exponerte.',
+    h1: 'Venezuela: conversa desde casa y gana a tu ritmo.',
     intro:
-      'Desde Caracas, Maracaibo o Valencia, Sigo ofrece un chat privado entre adultos para conversar con calma, entender mensajes escritos en otros idiomas y decidir si quieres una llamada o prefieres seguir escribiendo.',
-    quickFacts: ['Chat privado 18+', 'Sin feed público', 'Traducción de texto', 'Llamadas si tú quieres'],
+      'Desde Caracas, Maracaibo, Valencia o cualquier ciudad de Venezuela, Sigo ofrece un chat privado entre adultos para conversar con calma, entender mensajes escritos en otros idiomas y decidir si quieres una llamada pagada o prefieres seguir escribiendo. Si aceptas llamadas, ganas el 60 % y los pagos se realizan por transferencia bancaria o cripto (USDC), tras KYC y retiro desde 75 USD.',
+    quickFacts: ['Chat privado 18+', '60 % de llamadas para ti', 'Transferencia o cripto (USDC)', 'Sin feed público'],
     sections: [
       {
         h: 'Tu espacio, tu privacidad',
@@ -830,7 +830,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'Opciones claras y ganancias sin garantías',
-        p: 'Descargar, explorar y chatear por escrito es gratis; las monedas son créditos opcionales dentro de la app para regalos y extras, y VIP es una suscripción opcional. Si eliges llamadas pagadas como creadora: 60 % para ti, retiro mínimo de 75 USD tras 72 horas de retención, pagos mensuales el día 5 con KYC, sin ingresos garantizados.',
+        p: 'Descargar, explorar y chatear por escrito es gratis; las monedas son créditos opcionales dentro de la app para regalos y extras, y VIP es una suscripción opcional. Si eliges llamadas pagadas como creadora: 60 % para ti, retiro mínimo de 75 USD tras 72 horas de retención, pagos mensuales el día 5 con KYC y cobro por transferencia bancaria o cripto (USDC), según disponibilidad. Sin ingresos garantizados.',
       },
     ],
     faqs: [
@@ -853,6 +853,10 @@ export const WOMEN_EDITORIAL_LANDINGS = [
     ],
     linksTitle: 'Más guías para mujeres en Venezuela',
     links: [
+      link('/es/ganar-dinero-desde-casa-venezuela-mujeres/', 'Ganar dinero desde casa en Venezuela'),
+      link('/es/trabajar-desde-casa-venezuela-mujeres/', 'Trabajar desde casa paso a paso'),
+      link('/es/retiro-ganancias-venezuela-mujeres/', 'Retirar por transferencia o cripto (USDC)'),
+      link('/es/venezuela-mujeres/', 'Mujeres en Venezuela: chat seguro'),
       link('/es/venezuela/', 'Venezuela'),
       link('/es/venezuela/caracas/', 'Caracas'),
       link('/es/colombia-mujeres-chat-traducido/', 'Mujeres en Colombia'),

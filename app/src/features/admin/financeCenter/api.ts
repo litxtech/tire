@@ -16,6 +16,9 @@ export interface FinanceRange {
  * ilk substring eşleşmesi kullanılır (ör. invalid_report_kind, invalid_report'dan önce).
  */
 const FINANCE_ERRORS: Record<string, string> = {
+  invalid_refund: 'Sağlayıcı iade kimliği geçersiz.',
+  invalid_payment_state: 'Bu ödeme bu işlem için uygun durumda değil.',
+  not_admin: 'Bu işlem için yetkiniz yok.',
   invalid_report_kind: 'Geçersiz rapor türü.',
   invalid_report_format: 'Geçersiz rapor biçimi.',
   empty_report_content: 'Rapor içeriği boş olamaz.',

@@ -52,7 +52,12 @@ function resetFilters(search: string): DiscoverFilters {
   };
 }
 
-function FiltersSheet({ initialFilters, isVip = false, onApply, onClose }: Omit<DiscoverFiltersModalProps, 'visible'>) {
+function FiltersSheet({
+  initialFilters,
+  isVip = false,
+  onApply,
+  onClose,
+}: Omit<DiscoverFiltersModalProps, 'visible'>) {
   const { t, language, isRTL } = useI18n();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -494,34 +499,39 @@ function FiltersSheet({ initialFilters, isVip = false, onApply, onClose }: Omit<
 
           <View
             style={{
-              flexDirection: 'row',
-              gap: spacing.sm,
-              paddingHorizontal: spacing.lg,
-              paddingTop: spacing.md,
               borderTopWidth: 1,
               borderTopColor: colors.border,
             }}
           >
-            <Button
-              label={t('discover.clear')}
-              variant="secondary"
-              onPress={() => setDraft(resetFilters(initialFilters.search))}
-              style={{ flex: 1 }}
-            />
-            <Button
-              label={t('discover.apply')}
-              onPress={() =>
-                onApply({
-                  ...draft,
-                  search: initialFilters.search,
-                  languageCodes: isVip ? draft.languageCodes : [],
-                  minAge: isVip ? draft.minAge : null,
-                  maxAge: isVip ? draft.maxAge : null,
-                  videoReady: isVip ? draft.videoReady : false,
-                })
-              }
-              style={{ flex: 1.4 }}
-            />
+            <View
+              style={{
+                flexDirection: 'row',
+                gap: spacing.sm,
+                paddingHorizontal: spacing.lg,
+                paddingTop: spacing.md,
+              }}
+            >
+              <Button
+                label={t('discover.clear')}
+                variant="secondary"
+                onPress={() => setDraft(resetFilters(initialFilters.search))}
+                style={{ flex: 1 }}
+              />
+              <Button
+                label={t('discover.apply')}
+                onPress={() =>
+                  onApply({
+                    ...draft,
+                    search: initialFilters.search,
+                    languageCodes: isVip ? draft.languageCodes : [],
+                    minAge: isVip ? draft.minAge : null,
+                    maxAge: isVip ? draft.maxAge : null,
+                    videoReady: isVip ? draft.videoReady : false,
+                  })
+                }
+                style={{ flex: 1.4 }}
+              />
+            </View>
           </View>
         </View>
       </View>

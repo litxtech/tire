@@ -6,6 +6,10 @@ export interface AccountState {
   role: string;
   banned: boolean;
   hasProfile: boolean;
+  /** Süreli banın bitişi (ISO); kalıcı ban veya sunucu desteklemiyorsa null. */
+  suspendedUntil: string | null;
+  /** Yöneticinin girdiği ban gerekçesi; yoksa null. */
+  suspensionReason: string | null;
 }
 
 export interface AccountSession {
@@ -24,6 +28,9 @@ interface AccountStateRow {
   role: string;
   banned: boolean;
   has_profile: boolean;
+  /** Yeni sunucu sürümü döndürür; eski sürümde alan yoktur. */
+  suspended_until?: string | null;
+  suspension_reason?: string | null;
 }
 
 interface SessionRow {
@@ -47,6 +54,8 @@ export async function fetchAccountState(): Promise<AccountState | null> {
     role: row.role,
     banned: Boolean(row.banned),
     hasProfile: Boolean(row.has_profile),
+    suspendedUntil: row.suspended_until ?? null,
+    suspensionReason: row.suspension_reason ?? null,
   };
 }
 

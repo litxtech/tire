@@ -137,15 +137,21 @@ export interface AddCardMediaInput {
   placeFirst?: boolean;
 }
 
+/** RPC tamsayı parametreleri: ondalıklı değerler (örn. iOS video süresi) 400 verir. */
+function toIntParam(value: number | null | undefined): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  return Math.round(value);
+}
+
 export async function addProfileCardMedia(input: AddCardMediaInput): Promise<CardMediaItem> {
   const { data, error } = await supabase.rpc('profile_card_media_add', {
     p_kind: input.kind,
     p_url: input.url,
     p_thumb_url: input.thumbUrl ?? null,
-    p_width: input.width ?? null,
-    p_height: input.height ?? null,
-    p_duration_ms: input.durationMs ?? null,
-    p_size_bytes: input.sizeBytes ?? null,
+    p_width: toIntParam(input.width),
+    p_height: toIntParam(input.height),
+    p_duration_ms: toIntParam(input.durationMs),
+    p_size_bytes: input.sizeBytes == null ? null : toIntParam(input.sizeBytes),
     p_place_first: Boolean(input.placeFirst),
   });
   if (error) throw toCardMediaError(error);

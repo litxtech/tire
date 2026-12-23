@@ -1,7 +1,16 @@
-import { createContext, useCallback, useContext, useMemo, useState, type PropsWithChildren } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PropsWithChildren,
+} from 'react';
 import { UserPreviewCard } from './components/UserPreviewCard';
 import type { UserPreviewTarget } from './preview';
-import { prefetchPublicProfile } from './publicProfileCache';
+import { fetchPublicProfileDeduped, prefetchPublicProfile } from './publicProfileCache';
 
 interface UserPreviewContextValue {
   openUserPreview: (target: UserPreviewTarget) => void;
@@ -9,6 +18,10 @@ interface UserPreviewContextValue {
 }
 
 const UserPreviewContext = createContext<UserPreviewContextValue | null>(null);
+
+/** Seyrek hedeflerde (gönderi yazarı) profil satırının gelmesi için beklenen
+ * üst sınır; ağ yavaşsa kart bu süre sonunda yine de açılır. */
+const SPARSE_OPEN_WAIT_MS = 240;
 
 export function useUserPreview(): UserPreviewContextValue {
   const value = useContext(UserPreviewContext);
@@ -25,14 +38,55 @@ export function useUserPreview(): UserPreviewContextValue {
  */
 export function UserPreviewProvider({ children }: PropsWithChildren) {
   const [target, setTarget] = useState<UserPreviewTarget | null>(null);
+  const openTokenRef = useRef(0);
+  const waitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const openUserPreview = useCallback((next: UserPreviewTarget) => {
-    if (!next.id || !next.username) return;
-    prefetchPublicProfile({ id: next.id, username: next.username });
-    setTarget(next);
+  const clearWaitTimer = useCallback(() => {
+    if (waitTimerRef.current) {
+      clearTimeout(waitTimerRef.current);
+      waitTimerRef.current = null;
+    }
   }, []);
 
-  const closeUserPreview = useCallback(() => setTarget(null), []);
+  useEffect(() => clearWaitTimer, [clearWaitTimer]);
+
+  const openUserPreview = useCallback(
+    (next: UserPreviewTarget) => {
+      if (!next.id || !next.username) return;
+      clearWaitTimer();
+      const token = ++openTokenRef.current;
+      prefetchPublicProfile({ id: next.id, username: next.username });
+
+      // Keşfet satırı gibi tüm alanları hazır hedefler anında açılır. Gönderi
+      // yazarı gibi yalnızca kimlik/avatar taşıyan hedeflerde kartın ilk karesi
+      // yarım görünmesin diye profil satırı çok kısa süre beklenir; gecikirse
+      // kart yine açılır.
+      const sparse = typeof next.pricePerMinute !== 'number';
+      if (!sparse) {
+        setTarget(next);
+        return;
+      }
+
+      let opened = false;
+      const reveal = () => {
+        if (opened || token !== openTokenRef.current) return;
+        opened = true;
+        clearWaitTimer();
+        setTarget(next);
+      };
+      waitTimerRef.current = setTimeout(reveal, SPARSE_OPEN_WAIT_MS);
+      void fetchPublicProfileDeduped({ id: next.id, username: next.username })
+        .catch(() => null)
+        .finally(reveal);
+    },
+    [clearWaitTimer]
+  );
+
+  const closeUserPreview = useCallback(() => {
+    openTokenRef.current += 1;
+    clearWaitTimer();
+    setTarget(null);
+  }, [clearWaitTimer]);
 
   const value = useMemo(
     () => ({ openUserPreview, closeUserPreview }),

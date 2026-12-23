@@ -11,8 +11,9 @@ import { CITIES } from './cities.mjs';
 import { getLanguage } from './languages/index.mjs';
 import { HELP_LANDINGS } from './landings-help.mjs';
 import { WOMEN_EARN_LANDINGS } from './landings-women-earn.mjs';
+import { VE_EARN_CALCULATOR } from './landings-women-ve-earn.mjs';
 
-const UPDATED = '2026-12-17';
+const UPDATED = '2026-12-20';
 
 const COPY = {
   // ------------------------------------------------------------------ English
@@ -64,7 +65,7 @@ const COPY = {
       },
       {
         q: 'How can I withdraw my earnings?',
-        a: 'You can request a withdrawal once you reach $75, verify your identity (KYC) and add a supported payout method. Funds are held for 72 hours, reviewed and paid in a monthly batch on day 5 when the transfer is made.',
+        a: 'You can request a withdrawal once you reach $75, verify your identity (KYC) and choose bank transfer or crypto (USDC) as your payout method (availability may vary by country). Funds are held for 72 hours, reviewed and paid in a monthly batch on day 5 when the payout is made.',
       },
       {
         q: 'Is Sigo safe and only for adults?',
@@ -95,14 +96,20 @@ const COPY = {
     titleCity: 'Mujeres en {place}: chat privado y ganancias | Sigo',
     shortTitleCountry: 'Mujeres en {place} — Sigo',
     shortTitleCity: 'Mujeres en {place} — Sigo',
-    descCountry: 'Mujeres en {place}: chatea en privado sin feed público y gana con llamadas pagadas que aceptes. 60% para ti, retiro mínimo de 75 USD con KYC. Sigo 18+.',
-    shortDescCountry: 'Mujeres en {place}: chat privado 18+ sin feed público y ganancias por llamadas que tú decides aceptar. Ubicación aproximada y bloqueo inmediato.',
-    descCity: 'Mujeres en {city}, {country}: conoce adultos cerca en privado y gana con las llamadas que aceptes. 60% para ti, retiro desde 75 USD con KYC. 18+.',
-    shortDescCity: 'Mujeres en {city}: chat privado 18+ con adultos cercanos y ganancias por llamadas. Sin feed público, distancia aproximada y bloqueo inmediato.',
-    h1Country: 'Conversa con seguridad y gana a tu ritmo en {country}.',
-    h1City: 'Chat privado y ganancias por llamadas para mujeres en {city}.',
-    introCountry: 'Sigo es una app para adultos 18+ pensada para conversar en privado, no para actuar ante una audiencia. En {country}, incluidas ciudades como {cities}, las mujeres pueden conocer adultos cercanos sin feed público, mantener su ubicación exacta en privado y decidir si aceptan llamadas pagadas con las que pueden ganar dinero real. Tú marcas los límites, el ritmo y tu precio; ninguna página promete ingresos.',
-    introCity: 'En {city}, especialmente por {areas}, Sigo ofrece a las mujeres un espacio privado para conocer adultos cercanos sin feed público ni carrera de seguidores. {note} Tú controlas tu visibilidad y ubicación, y puedes ganar por llamadas que decidas aceptar cuando completes la verificación requerida.',
+    descCountry:
+      'Mujeres en {place}: chatea en privado sin feed público y gana en llamadas pagadas que aceptes. 60% para ti y pagos por transferencia o cripto (USDC). Sigo 18+.',
+    shortDescCountry:
+      'Mujeres en {place}: chat privado 18+ sin feed público y ganancias por llamadas que tú decides aceptar. Pagos por transferencia o cripto (USDC).',
+    descCity:
+      'Mujeres en {city}, {country}: chat privado sin feed y gana en llamadas que aceptes. 60% para ti y pagos por transferencia o cripto (USDC). 18+.',
+    shortDescCity:
+      'Mujeres en {city}: chat privado 18+ con adultos cercanos y ganancias por llamadas. Sin feed público y pagos por transferencia o cripto (USDC).',
+    h1Country: 'Conversa, gana dinero y decide a tu ritmo en {country}.',
+    h1City: 'Gana dinero desde casa con llamadas pagadas en {city}.',
+    introCountry:
+      'Sigo es una app para adultos 18+ pensada para conversar en privado, no para actuar ante una audiencia. En {country}, incluidas ciudades como {cities}, las mujeres pueden conocer adultos cercanos sin feed público, mantener su ubicación exacta en privado y decidir si aceptan llamadas pagadas con las que pueden ganar dinero real. Ganas el 60 % de cada llamada que aceptas y los pagos se realizan por transferencia bancaria o cripto (USDC), tras KYC y retiro desde 75 USD. Tú marcas los límites, el ritmo y tu precio; ninguna página promete ingresos.',
+    introCity:
+      'En {city}, especialmente por {areas}, Sigo ofrece a las mujeres un espacio privado para conocer adultos cercanos sin feed público ni carrera de seguidores. {note} Activa las llamadas pagadas cuando quieras ganar dinero desde casa: tú fijas tu precio, ganas el 60 % y cobras por transferencia bancaria o cripto (USDC) con KYC. Los ingresos no están garantizados.',
     sections: [
       {
         h: 'Un espacio privado, no una vitrina pública',
@@ -114,7 +121,7 @@ const COPY = {
       },
       {
         h: 'Condiciones de retiro que debes conocer',
-        p: 'El retiro mínimo es de 75 USD. Debes completar la verificación de identidad (KYC) y añadir un método de pago admitido en {country}; los métodos y su disponibilidad varían por país. Las ganancias quedan retenidas 72 horas antes de poder solicitarse, los pagos se procesan en un lote mensual el día 5 y la solicitud se marca como pagada solo cuando la transferencia se realiza de verdad. No hay ingresos garantizados.',
+        p: 'El retiro mínimo es de 75 USD. Debes completar la verificación de identidad (KYC) y elegir transferencia bancaria o cripto (USDC) como método de cobro; la disponibilidad puede variar según el país. Las ganancias quedan retenidas 72 horas antes de poder solicitarse, los pagos se procesan en un lote mensual el día 5 y la solicitud se marca como pagada solo cuando el pago se realiza de verdad. No hay ingresos garantizados.',
       },
       {
         h: 'Empieza con límites claros',
@@ -136,7 +143,7 @@ const COPY = {
       },
       {
         q: '¿Cómo puedo retirar mis ganancias?',
-        a: 'Puedes solicitar un retiro al llegar a 75 USD, verificar tu identidad (KYC) y añadir un método de pago admitido. Los fondos se retienen 72 horas, se revisan y se pagan en el lote mensual del día 5 cuando se efectúa la transferencia.',
+        a: 'Puedes solicitar un retiro al llegar a 75 USD, verificar tu identidad (KYC) y elegir transferencia bancaria o cripto (USDC) como método de cobro. Los fondos se retienen 72 horas, se revisan y se pagan en el lote mensual del día 5; la solicitud se marca pagada solo cuando el pago se realiza de verdad.',
       },
       {
         q: '¿Es seguro y solo para adultos?',
@@ -1481,6 +1488,48 @@ function sectionVars(group, city) {
   };
 }
 
+const VE_SAFETY_CITY_SLUGS = {
+  caracas: 'caracas-mujeres',
+  maracaibo: 'maracaibo-mujeres',
+  valencia: 'valencia-venezuela-mujeres',
+};
+
+const VE_COUNTRY_EXTRAS = [
+  { href: '/es/venezuela-mujeres/', label: 'Mujeres en Venezuela: chat privado y ganancias' },
+  { href: '/es/ganar-dinero-desde-casa-venezuela-mujeres/', label: 'Ganar dinero desde casa en Venezuela' },
+  { href: '/es/trabajar-desde-casa-venezuela-mujeres/', label: 'Trabajar desde casa paso a paso' },
+  { href: '/es/videollamadas-pagadas-venezuela-mujeres/', label: 'Videollamadas pagadas' },
+  { href: '/es/retiro-ganancias-venezuela-mujeres/', label: 'Retirar por transferencia o cripto (USDC)' },
+  { href: '/es/venezuela-mujeres-ganancias/', label: 'Ganancias para mujeres en Venezuela' },
+];
+
+const VE_QUICK_FACTS = [
+  '60 % para ti',
+  'Pago por transferencia o cripto (USDC)',
+  'Retiro desde 75 USD con KYC',
+  'Sin feed público',
+  'Solo adultos 18+',
+];
+
+const VE_STEPS = [
+  {
+    h: 'Descarga Sigo gratis',
+    p: 'Instálala desde App Store o Google Play, o abre la versión web. Crear tu perfil no cuesta nada y las monedas para regalos son opcionales.',
+  },
+  {
+    h: 'Activa llamadas pagadas y pon tu precio',
+    p: 'Fija tu tarifa por minuto entre 20 y 70 coins. Tú decides cuándo conectarte y qué llamadas aceptas; la cámara es opcional.',
+  },
+  {
+    h: 'Verifica tu identidad y solicita el retiro',
+    p: 'Al llegar a 75 USD completa el KYC y elige transferencia bancaria o cripto (USDC). Las ganancias se retienen 72 horas.',
+  },
+  {
+    h: 'Cobra en el lote mensual del día 5',
+    p: 'Los pagos se procesan el día 5 y solo se marcan como pagados cuando se realizan de verdad. Los ingresos no están garantizados.',
+  },
+];
+
 function buildLandingCards() {
   const usedTitles = new Set();
   const pages = [];
@@ -1507,6 +1556,7 @@ function buildLandingCards() {
     const earnPath = `/${group.language}/${lang.slugs.earn}/`;
     const earnWomenPath = womenEarnPathFor(group.language);
     const safetyPath = safetyPathFor(group.language);
+    const isVe = group.language === 'es' && group.cluster === 'venezuela';
     const legalLinks = [
       cfg.labels.safety && safetyPath ? { href: safetyPath, label: cfg.labels.safety } : null,
       { href: '/legal/privacy', label: cfg.labels.privacy },
@@ -1542,10 +1592,14 @@ function buildLandingCards() {
           : group.existingHubPath
             ? { href: group.existingHubPath, label: cfg.labels.existingHub }
             : null,
-        ...group.cities.slice(0, 12).map((city) => ({
+        // Every city in the group is listed: the country page doubles as the
+        // index of its province guides, so none of them is an orphan URL in the
+        // sitemap (Turkey alone has 81 provinces).
+        ...group.cities.map((city) => ({
           href: `/${group.language}/${group.countrySlug}-${city.key}-${cfg.suffix}/`,
           label: city.name,
         })),
+        ...(isVe ? VE_COUNTRY_EXTRAS : []),
         earnWomenPath ? { href: earnWomenPath, label: cfg.labels.earn } : { href: earnPath, label: cfg.labels.earn },
         ...legalLinks,
       ],
@@ -1569,6 +1623,19 @@ function buildLandingCards() {
       })),
       links: countryLinks,
       linksTitle: fill(cfg.linksTitleCountry, countryVars),
+      ...(isVe
+        ? {
+            quickFacts: VE_QUICK_FACTS,
+            calculator: VE_EARN_CALCULATOR,
+            share: {
+              label: 'Compartir esta oportunidad por WhatsApp',
+              text: 'Mujeres en Venezuela: chat privado y llamadas pagadas que tú aceptas en Sigo. 60 % para ti y pagos por transferencia bancaria o cripto (USDC).',
+            },
+            stepsKicker: 'Empieza hoy',
+            stepsTitle: 'Cómo ganar dinero desde casa en Venezuela',
+            steps: VE_STEPS,
+          }
+        : {}),
       updated: UPDATED,
     });
 
@@ -1596,7 +1663,18 @@ function buildLandingCards() {
         ],
         descSuffix,
       );
-      const siblingCities = group.cities.filter((item) => item.key !== city.key).slice(0, 5);
+      // Sibling cities are a rotating window instead of the first N of the
+      // country: taking a fixed prefix left every province outside the top ten
+      // with a single inbound link, which is how the Turkish earn pages ended up
+      // "Crawled – currently not indexed". Ten neighbours keeps the cluster
+      // inside one country while every page both sends and receives links.
+      const others = group.cities.filter((item) => item.key !== city.key);
+      const ownIndex = group.cities.findIndex((item) => item.key === city.key);
+      const siblingCities = [];
+      for (let step = 0; step < Math.min(10, others.length); step += 1) {
+        const candidate = others[(ownIndex + step) % others.length];
+        if (candidate && !siblingCities.some((item) => item.key === candidate.key)) siblingCities.push(candidate);
+      }
       const cityLinks = dedupeLinks(
         [
           {
@@ -1612,6 +1690,17 @@ function buildLandingCards() {
             href: `/${group.language}/${group.countrySlug}-${item.key}-${cfg.suffix}/`,
             label: item.name,
           })),
+          ...(isVe
+            ? [
+                {
+                  href: `/es/${VE_SAFETY_CITY_SLUGS[city.key] || `${city.key}-mujeres`}/`,
+                  label: `Guía de seguridad en ${city.name}`,
+                },
+                { href: '/es/venezuela-mujeres/', label: 'Mujeres en Venezuela: chat privado y ganancias' },
+                { href: '/es/ganar-dinero-desde-casa-venezuela-mujeres/', label: 'Ganar dinero desde casa en Venezuela' },
+                { href: '/es/retiro-ganancias-venezuela-mujeres/', label: 'Retirar por transferencia o cripto (USDC)' },
+              ]
+            : []),
           earnWomenPath ? { href: earnWomenPath, label: cfg.labels.earn } : { href: earnPath, label: cfg.labels.earn },
           ...legalLinks,
         ],
@@ -1635,6 +1724,16 @@ function buildLandingCards() {
         })),
         links: cityLinks,
         linksTitle: fill(cfg.linksTitleCity, cityVars),
+        ...(isVe
+          ? {
+              quickFacts: VE_QUICK_FACTS,
+              calculator: VE_EARN_CALCULATOR,
+              share: {
+                label: 'Compartir esta oportunidad por WhatsApp',
+                text: `Mujeres en ${city.name}: chat privado y llamadas pagadas que tú aceptas en Sigo. 60 % para ti y pagos por transferencia bancaria o cripto (USDC).`,
+              },
+            }
+          : {}),
         updated: UPDATED,
       });
     }

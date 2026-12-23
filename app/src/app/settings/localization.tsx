@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { BackHeader } from '@/components/ui/BackHeader';
@@ -12,8 +12,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { CountryPicker } from '@/features/countries/CountryPicker';
 import { countryName, flagEmoji, getCountry } from '@/features/countries/helpers';
 import {
+  getPreferredCountryCode,
   readPreferredCountryCode,
   savePreferredCountryCode,
+  subscribePreferredCountryCode,
 } from '@/features/localization/countryPreference';
 import { TimeZonePicker } from '@/features/localization/TimeZonePicker';
 import { fetchMyProfile, updateCountry } from '@/features/profile/api';
@@ -46,8 +48,17 @@ export default function LocalizationSettingsScreen() {
     formatNumber,
   } = useI18n();
   const { user } = useAuth();
-  const [countryCode, setCountryCode] = useState<string | null>(null);
+  const [countryCode, setCountryCode] = useState<string | null>(() => getPreferredCountryCode());
   const [countryPickerOpen, setCountryPickerOpen] = useState(false);
+
+  // Otomatik konum algılaması veya hesap senkronu ülkeyi güncellerse ekran
+  // anında yansıtır; kullanıcının açık seçimi zaten tercih deposuna yazılır.
+  useEffect(() => {
+    return subscribePreferredCountryCode(() => {
+      const next = getPreferredCountryCode();
+      if (next) setCountryCode(next);
+    });
+  }, []);
   const [regionPickerOpen, setRegionPickerOpen] = useState(false);
   const [timeZonePickerOpen, setTimeZonePickerOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);

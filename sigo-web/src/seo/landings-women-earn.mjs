@@ -3,7 +3,7 @@
 // (finance_settings.payout_provider and earnings_hold_hours set). Flip the
 // WOMEN_EARN_LIVE flag in landings.mjs when that happens, not before.
 
-const UPDATED = '2026-12-17';
+const UPDATED = '2026-12-20';
 
 const TERMS = {
   commissionPct: 40,
@@ -21,7 +21,12 @@ const TERMS = {
 
 const linksEs = (self) =>
   [
+    { href: '/es/ganar-dinero-desde-casa-venezuela-mujeres/', label: 'Ganar dinero desde casa en Venezuela' },
+    { href: '/es/trabajar-desde-casa-venezuela-mujeres/', label: 'Trabajar desde casa paso a paso' },
+    { href: '/es/videollamadas-pagadas-venezuela-mujeres/', label: 'Videollamadas pagadas' },
+    { href: '/es/retiro-ganancias-venezuela-mujeres/', label: 'Cobrar por transferencia o cripto (USDC)' },
     { href: '/es/venezuela-mujeres/', label: 'Mujeres en Venezuela' },
+    { href: '/es/venezuela-mujeres-ganancias/', label: 'Ganancias para mujeres en Venezuela' },
     { href: '/es/colombia-mujeres/', label: 'Mujeres en Colombia' },
     { href: '/es/amistad-en-linea-segura-para-mujeres/', label: 'Amistad en línea segura' },
     { href: '/es/chat-y-videollamada-sin-acoso/', label: 'Chat sin acoso' },
@@ -80,13 +85,24 @@ export const WOMEN_EARN_LANDINGS = [
     topic: 'women-earn',
     slug: 'ganar-coins-en-sigo-mujeres',
     meta: {
-      title: 'Cómo ganar coins en Sigo con llamadas — condiciones reales',
+      title: 'Ganar dinero con Sigo en llamadas — condiciones reales',
       description:
-        'Gana con llamadas pagadas en Sigo: 60% para ti, 40% de comisión, retiro mínimo de 75 USD con KYC, retención 72 h y pago mensual el día 5. Sin garantía de ingresos; coins no son dinero.',
+        'Gana en Sigo con llamadas pagadas: 60% para ti, pagos por transferencia o cripto (USDC), retiro desde 75 USD con KYC, retención de 72 h y pago el día 5. Sin ingresos garantizados.',
     },
-    h1: 'Ganar coins en Sigo: las condiciones reales.',
+    h1: 'Gana dinero desde casa con Sigo: las condiciones reales.',
     intro:
-      'En Sigo puedes cobrar por las llamadas que decidas aceptar. No hay cuota de inscripción ni un botón que genere ingresos: ganas cuando otra persona gasta coins en una llamada contigo y tú completas la verificación necesaria. Esta página explica cuánto se queda la plataforma, cuándo puedes retirar y qué no te promete la app.',
+      'En Sigo puedes cobrar por las llamadas que decidas aceptar. No hay cuota de inscripción ni un botón que genere ingresos: ganas cuando otra persona gasta coins en una llamada contigo y tú completas la verificación necesaria. Esta página explica cuánto se queda la plataforma, cómo cobras por transferencia bancaria o cripto (USDC) y qué no te promete la app.',
+    quickFacts: [
+      '60 % para ti',
+      'Pago por transferencia bancaria o cripto (USDC)',
+      'Retiro desde 75 USD con KYC',
+      'Retención de 72 horas',
+      'Sin ingresos garantizados',
+    ],
+    share: {
+      label: 'Compartir por WhatsApp',
+      text: 'En Sigo ganas el 60 % de las llamadas pagadas que aceptas, con pagos por transferencia bancaria o cripto (USDC). Mira las condiciones reales.',
+    },
     sections: [
       {
         h: 'De dónde salen exactamente las ganancias',
@@ -98,7 +114,7 @@ export const WOMEN_EARN_LANDINGS = [
       },
       {
         h: 'Cuándo puedes retirar',
-        p: `El retiro mínimo es de ${TERMS.minWithdrawalUsd} USD. Antes de solicitar un pago debes completar la verificación de identidad (KYC) y añadir un método de pago admitido en tu país. Tus ganancias se retienen ${TERMS.holdHours} horas antes de poder solicitarse y los pagos se procesan en un lote mensual el día ${TERMS.payoutDay}. Las solicitudes se revisan y solo se marcan como pagadas cuando la transferencia se realiza de verdad. La disponibilidad de métodos y de proveedores de pago depende del país; si el tuyo aún no está habilitado, tus ganancias quedan registradas pero no se pueden cobrar todavía.`,
+        p: `El retiro mínimo es de ${TERMS.minWithdrawalUsd} USD. Antes de solicitar un pago debes completar la verificación de identidad (KYC) y elegir transferencia bancaria o cripto (USDC) como método de cobro; la disponibilidad puede variar según el país. Tus ganancias se retienen ${TERMS.holdHours} horas antes de poder solicitarse y los pagos se procesan en un lote mensual el día ${TERMS.payoutDay}. Las solicitudes se revisan y solo se marcan como pagadas cuando el pago se realiza de verdad. Si tu método aún no está habilitado, tus ganancias quedan registradas pero no se pueden cobrar todavía.`,
       },
       {
         h: 'Lo que esta página no promete',
@@ -116,11 +132,11 @@ export const WOMEN_EARN_LANDINGS = [
       },
       {
         q: '¿Los coins que gano son dinero?',
-        a: 'No. Los coins son créditos dentro de la app. Las ganancias se registran aparte, en dólares, y solo se pueden cobrar mediante una solicitud de retiro aprobada y transferida.',
+        a: 'No. Los coins son créditos dentro de la app. Las ganancias se registran aparte, en dólares, y solo se pueden cobrar mediante una solicitud de retiro aprobada y pagada por transferencia bancaria o cripto (USDC).',
       },
       {
         q: '¿Por qué todavía no puedo retirar?',
-        a: 'El retiro requiere identidad verificada, un método de pago admitido y que el pago esté habilitado para tu país. Hasta que esas condiciones se cumplan, tus ganancias siguen registradas pero no se pueden transferir. Las ganancias se retienen 72 horas, se procesan en un lote mensual el día 5 y solo se marcan como pagadas cuando la transferencia se realiza de verdad; después, los plazos dependen de tu banco.',
+        a: 'El retiro requiere identidad verificada, un método de cobro habilitado (transferencia bancaria o cripto USDC), 75 USD acumulados y cumplir la retención de 72 horas. Las ganancias se procesan en el lote mensual del día 5 y solo se marcan como pagadas cuando el pago se realiza de verdad; después, los tiempos de acreditación dependen de tu banco o de la red de cripto.',
       },
       {
         q: '¿Sigo garantiza que voy a ganar?',
@@ -157,7 +173,7 @@ export const WOMEN_EARN_LANDINGS = [
       },
       {
         h: 'When you can withdraw',
-        p: `The minimum withdrawal is $${TERMS.minWithdrawalUsd}. Before requesting a payout you must complete identity verification (KYC) and add a payout method supported in your country. Requests are reviewed and only marked paid when the transfer is actually made. Payout methods and providers depend on the country; if yours is not enabled yet, your earnings stay recorded but cannot be cashed out. Earnings are held for 72 hours, processed in a monthly batch on day 5 and marked paid only when the transfer is actually made; bank transfer times after that depend on your bank.`,
+        p: `The minimum withdrawal is $${TERMS.minWithdrawalUsd}. Before requesting a payout you must complete identity verification (KYC) and choose bank transfer or crypto (USDC) as your payout method; availability may vary by country. Earnings are held for ${TERMS.holdHours} hours, processed in a monthly batch on day ${TERMS.payoutDay} and marked paid only when the payout is actually made; bank transfer or crypto network times after that depend on your bank or network. If your method is not enabled yet, your earnings stay recorded but cannot be cashed out.`,
       },
       {
         h: 'What this page does not promise',
@@ -179,7 +195,7 @@ export const WOMEN_EARN_LANDINGS = [
       },
       {
         q: 'Why can I not withdraw yet?',
-        a: 'Withdrawal requires verified identity, a supported payout method and payouts being enabled for your country. Until those conditions are met, your earnings remain recorded but cannot be transferred.',
+        a: 'Withdrawal requires a verified identity, an enabled payout method (bank transfer or crypto USDC), $75 in earned balance and the 72-hour hold. Earnings are processed in the monthly batch on day 5 and marked paid only when the payout is actually made.',
       },
       {
         q: 'Does Sigo guarantee I will earn?',

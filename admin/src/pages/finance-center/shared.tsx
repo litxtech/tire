@@ -113,6 +113,7 @@ export function DataTable<T = Rec>({
   emptyTitle,
   emptyHint,
   maxHeight,
+  dense = true,
 }: {
   columns: Column<T>[];
   rows: T[];
@@ -122,6 +123,7 @@ export function DataTable<T = Rec>({
   emptyTitle?: string;
   emptyHint?: ReactNode;
   maxHeight?: number;
+  dense?: boolean;
 }) {
   if (loading && rows.length === 0) {
     return (
@@ -135,7 +137,10 @@ export function DataTable<T = Rec>({
     return <Empty title={emptyTitle ?? 'Kayıt bulunamadı'} hint={emptyHint} />;
   }
   return (
-    <div className="table-wrap" style={maxHeight ? { maxHeight, overflowY: 'auto' } : undefined}>
+    <div
+      className={`table-wrap ${dense ? 'compact' : ''}`}
+      style={maxHeight ? { maxHeight, overflowY: 'auto' } : undefined}
+    >
       <table>
         <thead>
           <tr>
@@ -150,8 +155,8 @@ export function DataTable<T = Rec>({
           {rows.map((row, index) => (
             <tr
               key={rowKey ? rowKey(row, index) : index}
+              className={onRowClick ? 'clickable' : undefined}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
-              style={onRowClick ? { cursor: 'pointer' } : undefined}
             >
               {columns.map((col) => (
                 <td key={col.key} style={{ textAlign: col.align ?? 'left' }}>
@@ -168,13 +173,18 @@ export function DataTable<T = Rec>({
 
 export function Tiles({
   items,
+  compact = true,
 }: {
   items: { label: string; value: ReactNode; hint?: ReactNode; tone?: 'default' | 'accent' | 'positive' | 'warning' | 'danger' }[];
+  compact?: boolean;
 }) {
   return (
-    <div className="stats-grid tight">
+    <div className={`stats-grid ${compact ? 'compact' : 'tight'}`}>
       {items.map((item, index) => (
-        <div key={index} className={`stat ${item.tone && item.tone !== 'default' ? item.tone : ''}`}>
+        <div
+          key={index}
+          className={`stat ${item.tone && item.tone !== 'default' ? item.tone : ''} ${compact ? 'compact' : ''}`.trim()}
+        >
           <span className="stat-label">{item.label}</span>
           <span className="stat-value">{item.value}</span>
           {item.hint && <span className="stat-hint">{item.hint}</span>}

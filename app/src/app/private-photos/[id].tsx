@@ -19,6 +19,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Notice } from '@/components/ui/Notice';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { colors, isDarkTheme, radius, spacing } from '@/constants/theme';
+import { trackAction } from '@/features/activity/tracker';
 import { fetchCoinWallet } from '@/features/coins/api';
 import { publishCoinWallet } from '@/features/coins/walletStore';
 import { markFeedDirty } from '@/features/feed/refreshFlag';
@@ -176,7 +177,16 @@ export default function PrivatePhotoDetailScreen() {
           { text: t('common.cancel'), style: 'cancel' },
           {
             text: t('privatePhotos.purchase.buyCoins'),
-            onPress: () => router.push({ pathname: '/wallet', params: { tab: 'packages' } }),
+            onPress: () => {
+              trackAction('topup_cta_tapped', {
+                surface: 'private_photos',
+                need: photo.priceCoins,
+              });
+              router.push({
+                pathname: '/wallet',
+                params: { tab: 'packages', need: String(photo.priceCoins) },
+              });
+            },
           },
         ]);
       } else if (mapped.messageKey === 'privatePhotos.errors.alreadySold') {

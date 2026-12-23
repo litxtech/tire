@@ -14,7 +14,6 @@ export function resolveBadgeGender(
   identityGender?: string | null
 ): BadgeGender {
   if (gender === 'female' || gender === 'male') return gender;
-  if (gender === 'other') return null;
   return identityGender === 'female' || identityGender === 'male' ? identityGender : null;
 }
 

@@ -2,7 +2,7 @@ import { mediaApiFetch } from '@/services/apiClient';
 import { DataError, toDataError } from '@/services/dataErrors';
 import type { TranslationKey } from '@/i18n';
 import { isAppLanguage } from '@/i18n/languages';
-import { getPreferredCountryCode, savePreferredCountryCode } from '@/features/localization/countryPreference';
+import { syncPreferredCountryFromProfile } from '@/features/localization/countryPreference';
 import { supabase } from '@/services/supabase';
 import { publishMyAvatar } from './avatarStore';
 import type {
@@ -14,7 +14,7 @@ import type {
   ProfileUpdateInput,
 } from './types';
 
-const PUBLIC_COLUMNS = 'id, public_id, username, first_name, last_name, bio, avatar_url, country_code, gender, identity_verified, identity_gender, price_per_minute, created_at';
+const PUBLIC_COLUMNS = 'id, public_id, username, first_name, last_name, bio, avatar_url, country_code, gender, identity_verified, identity_gender, price_per_minute, created_at, rich_badge_expires_at, rich_badge_hidden';
 
 /**
  * Oturum bu ekranlarda yerel olarak doğrulanmış olur; RLS reddi (42501) yanlışlıkla
@@ -42,6 +42,17 @@ interface PublicProfileRow {
   identity_gender?: string | null;
   price_per_minute: number;
   created_at: string;
+  rich_badge_expires_at?: string | null;
+  rich_badge_hidden?: boolean | null;
+}
+
+export function isRichBadgeActive(
+  expiresAt: string | null | undefined,
+  hidden: boolean | null | undefined
+): boolean {
+  if (hidden || !expiresAt) return false;
+  const expiry = new Date(expiresAt).getTime();
+  return Number.isFinite(expiry) && expiry > Date.now();
 }
 
 interface PrivateProfileRow {
@@ -76,6 +87,7 @@ export function mapPublicProfile(row: PublicProfileRow): PublicProfile {
         : null,
     pricePerMinute: row.price_per_minute,
     createdAt: row.created_at,
+    isRich: isRichBadgeActive(row.rich_badge_expires_at, row.rich_badge_hidden),
   };
 }
 
@@ -110,14 +122,17 @@ export async function fetchMyProfile(userId?: string): Promise<MyProfile> {
 
   const profile = profileRes.data as PublicProfileRow & { avatar_key: string | null; discoverable: boolean };
   const priv = privateRes.data as PrivateProfileRow;
-  if (profile.country_code && getPreferredCountryCode() !== profile.country_code.toUpperCase()) {
-    void savePreferredCountryCode(profile.country_code).catch(() => undefined);
+  if (profile.country_code) {
+    void syncPreferredCountryFromProfile(profile.country_code).catch(() => undefined);
   }
 
   return {
     ...mapPublicProfile(profile),
     avatarKey: profile.avatar_key,
     discoverable: profile.discoverable,
+    richBadgeExpiresAt: profile.rich_badge_expires_at ?? null,
+    richBadgeActive: isRichBadgeActive(profile.rich_badge_expires_at, false),
+    richBadgeHidden: Boolean(profile.rich_badge_hidden),
     birthDate: priv.birth_date,
     language: priv.language,
     role: priv.role,
@@ -125,6 +140,45 @@ export async function fetchMyProfile(userId?: string): Promise<MyProfile> {
     showLastSeen: priv.show_last_seen,
     verificationStatus: (verificationRes.data as VerificationRow | null)?.status ?? 'declared',
     updatedAt: priv.updated_at,
+  };
+}
+
+export interface RichBadgeState {
+  hidden: boolean;
+  active: boolean;
+  expiresAt: string | null;
+}
+
+/** Zengin etiketini kullanıcı için açar/kapatır; süre ve hak sunucuda korunur. */
+export async function setRichBadgeHidden(hidden: boolean): Promise<RichBadgeState> {
+  const { data, error } = await supabase.rpc('set_rich_badge_hidden', { p_hidden: hidden });
+  if (error) throw profileError(error, 'errors.saveFailed');
+  const raw = (data ?? {}) as { hidden?: boolean; active?: boolean; expires_at?: string | null };
+  return {
+    hidden: Boolean(raw.hidden),
+    active: Boolean(raw.active),
+    expiresAt: raw.expires_at ?? null,
+  };
+}
+
+/** Oturumdaki kullanıcının Zengin etiketi süresi ve gizlilik durumunu getirir. */
+export async function fetchRichBadgeState(): Promise<RichBadgeState | null> {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  const id = session?.user?.id ?? null;
+  if (!id) return null;
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('rich_badge_expires_at, rich_badge_hidden')
+    .eq('id', id)
+    .single();
+  if (error) throw toDataError(error, 'errors.loadFailed');
+  const row = (data ?? {}) as { rich_badge_expires_at?: string | null; rich_badge_hidden?: boolean | null };
+  return {
+    hidden: Boolean(row.rich_badge_hidden),
+    active: isRichBadgeActive(row.rich_badge_expires_at, false),
+    expiresAt: row.rich_badge_expires_at ?? null,
   };
 }
 

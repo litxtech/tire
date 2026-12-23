@@ -116,3 +116,27 @@ export const COMMISSION_TYPE: Record<string, string> = {
   campaign: 'Kampanya',
   adjustment: 'Düzeltme',
 };
+
+export const DOC_KIND: Record<string, string> = {
+  business_registration: 'Ticaret sicili / şirket kaydı',
+  tax_document: 'Vergi belgesi',
+  id_document: 'Kimlik belgesi',
+  proof_of_address: 'Adres kanıtı',
+  website_screenshot: 'Web sitesi ekran görüntüsü',
+  contract: 'İmzalı sözleşme',
+  other: 'Diğer belge',
+};
+
+export const DOC_STATUS: Record<string, StatusMeta> = {
+  submitted: { label: 'İnceleme bekliyor', tone: 'warning' },
+  accepted: { label: 'Kabul edildi', tone: 'success' },
+  rejected: { label: 'Reddedildi', tone: 'danger' },
+  removed: { label: 'Geri alındı', tone: 'neutral' },
+};
+
+export const CHECKLIST_LABEL: Record<string, string> = {
+  documents: 'Zorunlu belgeler',
+  payout_profile: 'Doğrulanmış ödeme hesabı',
+  agreement: 'Sözleşme onayı',
+  contact: 'Ünvan ve iletişim',
+};

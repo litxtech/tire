@@ -119,7 +119,7 @@ export default function LoginScreen() {
   }
 
   return (
-    <AuthHeroLobby>
+    <AuthHeroLobby showMembers={false}>
       {savedAccounts.length > 0 ? (
         <>
           <SavedAccountsLobby

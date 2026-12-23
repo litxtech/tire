@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { rpc } from '../../lib/rpc';
 import { useAsync } from '../../lib/hooks';
-import { Card, ErrorBox, InfoBanner, KeyValue, Loading, Modal, Pager } from '../../components/ui';
+import { ActionMenu, Card, ErrorBox, KeyValue, Loading, Modal, Note, Pager } from '../../components/ui';
 import { useFinanceFilters } from './filters';
 import { BarChart, DataTable, StatusBadge, Tiles, dt, exportTableCsv, exportTableXlsx, money, num } from './shared';
 import type { Rec } from './shared';
@@ -48,82 +48,75 @@ export function AgenciesSection({}: SectionProps) {
   const rows = (list.data?.rows ?? []) as Rec[];
   const totals = (list.data?.totals ?? {}) as Rec;
 
+  const exportCsv = () =>
+    exportTableCsv(
+      'sigo-ajans-gelirleri.csv',
+      [
+        { label: 'Ajans ID', value: (r) => r.agency_id },
+        { label: 'Ajans', value: (r) => r.name },
+        { label: 'Durum', value: (r) => r.status },
+        { label: 'Ülke', value: (r) => r.country_code },
+        { label: 'Seviye', value: (r) => r.agency_level },
+        { label: 'Üye (aktif / toplam)', value: (r) => `${r.active_members ?? 0} / ${r.total_members ?? 0}` },
+        { label: 'Defter brüt (minor)', value: (r) => r.ledger_gross_minor },
+        { label: 'Uygun taban (minor)', value: (r) => r.eligible_base_minor },
+        { label: 'Tahakkuk (minor)', value: (r) => r.accrued_commission_minor },
+        { label: 'Bekleyen (minor)', value: (r) => r.pending_commission_minor },
+        { label: 'Ödenen (minor)', value: (r) => r.paid_commission_minor },
+        { label: 'İptal (minor)', value: (r) => r.reversed_commission_minor },
+        { label: 'Ödenen payout (minor)', value: (r) => r.paid_payouts_minor },
+        { label: 'Bekleyen payout (minor)', value: (r) => r.pending_payouts_minor },
+        { label: 'Cüzdan kullanılabilir (minor)', value: (r) => r.wallet_available_minor },
+      ],
+      rows,
+      { report: 'agency_commissions' },
+    );
+
+  const exportXlsx = () =>
+    exportTableXlsx(
+      'sigo-ajans-gelirleri.xlsx',
+      'Ajans Gelirleri',
+      [
+        ['Ajans ID', 'Ajans', 'Durum', 'Ülke', 'Seviye', 'Aktif üye', 'Toplam üye', 'Defter brüt (minor)', 'Uygun taban (minor)', 'Tahakkuk (minor)', 'Bekleyen (minor)', 'Ödenen (minor)', 'İptal (minor)', 'Ödenen payout (minor)', 'Bekleyen payout (minor)', 'Cüzdan kullanılabilir (minor)'],
+        ...rows.map((r) => [
+          r.agency_id,
+          r.name,
+          r.status,
+          r.country_code,
+          r.agency_level,
+          Number(r.active_members ?? 0),
+          Number(r.total_members ?? 0),
+          Number(r.ledger_gross_minor ?? 0),
+          Number(r.eligible_base_minor ?? 0),
+          Number(r.accrued_commission_minor ?? 0),
+          Number(r.pending_commission_minor ?? 0),
+          Number(r.paid_commission_minor ?? 0),
+          Number(r.reversed_commission_minor ?? 0),
+          Number(r.paid_payouts_minor ?? 0),
+          Number(r.pending_payouts_minor ?? 0),
+          Number(r.wallet_available_minor ?? 0),
+        ]),
+      ],
+      { report: 'agency_commissions' },
+    );
+
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
-      <InfoBanner title="Ajans gelirleri" tone="info">
+    <div style={{ display: 'grid', gap: 14 }}>
+      <Note tone="info" icon="info" title="Ajans gelirleri">
         Ajanslar yalnızca kendi yetkileri kapsamındaki gelirlerini görür. Bu ekranda yalnızca ulaşılan gerçekleşmiş/tahakkuk etmiş ajans komisyonları, ödenen ve bekleyen ödemeler ve cüzdan bakiyeleri raporlanır. Ajans satırına tıklayarak detay, üye listesi ve son defter/ödeme kayıtlarını inceleyin.
-      </InfoBanner>
+      </Note>
 
       <Card
         title="Ajans geliri ve performansı"
         subtitle="Ajans bazında tahakkuk eden, bekleyen, ödenen ve iptal edilen komisyonlar ile cüzdan bakiyeleri."
         actions={
-          <div className="row wrap gap">
-            <button
-              className="btn small"
-              disabled={!list.data}
-              onClick={() =>
-                exportTableCsv(
-                  'sigo-ajans-gelirleri.csv',
-                  [
-                    { label: 'Ajans ID', value: (r) => r.agency_id },
-                    { label: 'Ajans', value: (r) => r.name },
-                    { label: 'Durum', value: (r) => r.status },
-                    { label: 'Ülke', value: (r) => r.country_code },
-                    { label: 'Seviye', value: (r) => r.agency_level },
-                    { label: 'Üye (aktif / toplam)', value: (r) => `${r.active_members ?? 0} / ${r.total_members ?? 0}` },
-                    { label: 'Defter brüt (minor)', value: (r) => r.ledger_gross_minor },
-                    { label: 'Uygun taban (minor)', value: (r) => r.eligible_base_minor },
-                    { label: 'Tahakkuk (minor)', value: (r) => r.accrued_commission_minor },
-                    { label: 'Bekleyen (minor)', value: (r) => r.pending_commission_minor },
-                    { label: 'Ödenen (minor)', value: (r) => r.paid_commission_minor },
-                    { label: 'İptal (minor)', value: (r) => r.reversed_commission_minor },
-                    { label: 'Ödenen payout (minor)', value: (r) => r.paid_payouts_minor },
-                    { label: 'Bekleyen payout (minor)', value: (r) => r.pending_payouts_minor },
-                    { label: 'Cüzdan kullanılabilir (minor)', value: (r) => r.wallet_available_minor },
-                  ],
-                  rows,
-                  { report: 'agency_commissions' },
-                )
-              }
-            >
-              CSV indir
-            </button>
-            <button
-              className="btn small"
-              disabled={!list.data}
-              onClick={() =>
-                exportTableXlsx(
-                  'sigo-ajans-gelirleri.xlsx',
-                  'Ajans Gelirleri',
-                  [
-                    ['Ajans ID', 'Ajans', 'Durum', 'Ülke', 'Seviye', 'Aktif üye', 'Toplam üye', 'Defter brüt (minor)', 'Uygun taban (minor)', 'Tahakkuk (minor)', 'Bekleyen (minor)', 'Ödenen (minor)', 'İptal (minor)', 'Ödenen payout (minor)', 'Bekleyen payout (minor)', 'Cüzdan kullanılabilir (minor)'],
-                    ...rows.map((r) => [
-                      r.agency_id,
-                      r.name,
-                      r.status,
-                      r.country_code,
-                      r.agency_level,
-                      Number(r.active_members ?? 0),
-                      Number(r.total_members ?? 0),
-                      Number(r.ledger_gross_minor ?? 0),
-                      Number(r.eligible_base_minor ?? 0),
-                      Number(r.accrued_commission_minor ?? 0),
-                      Number(r.pending_commission_minor ?? 0),
-                      Number(r.paid_commission_minor ?? 0),
-                      Number(r.reversed_commission_minor ?? 0),
-                      Number(r.paid_payouts_minor ?? 0),
-                      Number(r.pending_payouts_minor ?? 0),
-                      Number(r.wallet_available_minor ?? 0),
-                    ]),
-                  ],
-                  { report: 'agency_commissions' },
-                )
-              }
-            >
-              Excel indir
-            </button>
-          </div>
+          <ActionMenu
+            disabled={!list.data}
+            items={[
+              { id: 'csv', label: 'CSV', icon: 'download', onSelect: exportCsv },
+              { id: 'xlsx', label: 'Excel', icon: 'download', onSelect: exportXlsx },
+            ]}
+          />
         }
       >
         {list.loading && !list.data && <Loading label="Ajans gelirleri yükleniyor…" />}

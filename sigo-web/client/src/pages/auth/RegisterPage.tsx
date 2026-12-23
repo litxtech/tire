@@ -2,12 +2,14 @@ import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CheckCircle2, Eye, EyeOff, UserPlus } from 'lucide-react';
 import { Button, CountrySelect, Field, TextInput } from '@/components/ui';
+import { SocialAuthButtons } from '@/components/SocialAuthButtons';
 import {
   friendlyError,
   isUsernameAvailable,
   signUpWithEmail,
 } from '@/lib/api';
 import { COUNTRIES } from '@/lib/countries';
+import { GENDER_OPTIONS } from '@/lib/genders';
 import type { AppLanguage, Gender } from '@/lib/types';
 import { LANGUAGES } from '@/lib/types';
 import {
@@ -16,6 +18,7 @@ import {
   isStrongPassword,
   isValidEmail,
   isValidUsername,
+  clampBirthDate,
   maxBirthDate,
   minBirthDate,
   normalizeUsername,
@@ -171,6 +174,12 @@ export function RegisterPage() {
     >
       {formError ? <FormNotice>{formError}</FormNotice> : null}
 
+      <SocialAuthButtons disabled={submitting} onError={setFormError} />
+
+      <div className="auth-divider" role="separator">
+        <span>or sign up with email</span>
+      </div>
+
       <form className="form" onSubmit={onSubmit} noValidate>
         <div className="form-grid">
           <Field label="Email" htmlFor={`${formId}-email`} error={errors.email}>
@@ -243,7 +252,7 @@ export function RegisterPage() {
               value={birthDate}
               min={minBirthDate()}
               max={maxBirthDate()}
-              onChange={(event) => setBirthDate(event.target.value)}
+              onChange={(event) => setBirthDate(clampBirthDate(event.target.value))}
             />
           </Field>
 
@@ -267,14 +276,8 @@ export function RegisterPage() {
           </Field>
 
           <Field label="I am" optional>
-            <div className="segmented" role="group" aria-label="Gender">
-              {(
-                [
-                  ['female', 'Female'],
-                  ['male', 'Male'],
-                  ['other', 'Other'],
-                ] as const
-              ).map(([value, label]) => (
+            <div className="segmented segmented--wrap" role="group" aria-label="Gender">
+              {GENDER_OPTIONS.map(({ value, label }) => (
                 <button
                   key={value}
                   type="button"

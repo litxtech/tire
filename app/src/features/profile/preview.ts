@@ -32,6 +32,7 @@ export interface UserPreviewTarget {
   identityGender?: 'male' | 'female' | null;
   pricePerMinute?: number;
   isVip?: boolean;
+  isRich?: boolean;
   isOnline?: boolean;
   lastSeenAt?: string | null;
   inCall?: boolean;

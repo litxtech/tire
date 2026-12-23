@@ -16,7 +16,7 @@ import {
   Stat,
   Tabs,
 } from '../components/ui';
-import { useAsync, useDebouncedValue } from '../lib/hooks';
+import { useAsync, useDebouncedValue, useTabParam } from '../lib/hooks';
 import { friendlyError, rpc } from '../lib/rpc';
 import { supabase } from '../lib/supabase';
 import {
@@ -406,7 +406,10 @@ function toIsoOrNull(value: string): string | null {
 }
 
 export function TaskEarn() {
-  const [tab, setTab] = useState<Tab>('review');
+  const [tab, setTab] = useTabParam<Tab>(
+    ['review', 'tasks', 'campaigns', 'appeals', 'risk', 'referrals', 'report'],
+    'review',
+  );
   const [from, setFrom] = useState(dateInputValue(29));
   const [to, setTo] = useState(dateInputValue(0));
 

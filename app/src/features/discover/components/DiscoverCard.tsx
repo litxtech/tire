@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFeature } from '@/features/featureControls';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { PulseDot } from '@/components/ui/PulseDot';
@@ -10,25 +10,21 @@ import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { countryName, flagEmoji, getCountry } from '@/features/countries/helpers';
 import type { DiscoverUser } from '@/features/discover/types';
+import { fetchProfileAge } from '@/features/profile/preview';
 import { useI18n } from '@/i18n';
 
-const SCRIM_COLORS = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.82)'] as const;
-// Kart üzerindeki fiyat rozeti, başlıktaki coin çiğiyle aynı altın dili konuşur.
-const GOLD_PILL = ['#FFF4C7', '#FFD34D', '#F2A400'] as const;
-const GOLD_INK = '#3A2200';
+// Alt okunabilirlik için koyu perde biraz yumuşatıldı; görselin üstüne ince
+// bir ışık katmanı eklenerek kart fotoğrafları daha canlı durur.
+const SCRIM_COLORS = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.6)'] as const;
+const SHEEN_COLORS = [
+  'rgba(255,255,255,0.13)',
+  'rgba(255,255,255,0.04)',
+  'rgba(255,255,255,0)',
+] as const;
 
-const MINI_AVATAR_SIZE = 24;
 const NAME_ROW_GAP = 5;
-/** Kart görsel oranı 4:5; dikey fotoğraflar aşırı büyütülmeden kartı doldurur. */
-export const DISCOVER_CARD_ASPECT = 4 / 5;
-
-function initialsOf(name: string): string {
-  const clean = name.trim().replace(/^@+/, '');
-  if (!clean) return '?';
-  const parts = clean.split(/\s+/).filter(Boolean);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
+/** Kart görsel oranı 3:4; dikey fotoğraflar aşırı büyütülmeden kartı doldurur. */
+export const DISCOVER_CARD_ASPECT = 3 / 4;
 
 interface DiscoverCardProps {
   user: DiscoverUser;
@@ -41,7 +37,7 @@ interface DiscoverCardProps {
   preview?: boolean;
 }
 
-export function DiscoverCard({
+export const DiscoverCard = memo(function DiscoverCard({
   user,
   onPress,
   onCall,
@@ -50,16 +46,32 @@ export function DiscoverCard({
   preview = false,
 }: DiscoverCardProps) {
   const callEnabled = useFeature('discover.card_call');
+  const reportEnabled = useFeature('discover.card_report');
+  const adminCardOn = useFeature('discover.card_admin');
   const { t, language } = useI18n();
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+  // Referans kartta isim yaşla birlikte ("Rojita, 25") görünür; yaş payload'da
+  // olmadığı için önbellekli get_profile_age RPC'sinden gelir.
+  const [age, setAge] = useState<number | null>(null);
   const country = getCountry(user.countryCode);
   const displayName = user.firstName?.trim() || `@${user.username}`;
   const avatarUri =
     user.avatarUrl && failedAvatarUrl !== user.avatarUrl ? user.avatarUrl : null;
   const coverUri = user.coverUrl && failedCoverUrl !== user.coverUrl ? user.coverUrl : null;
   const mainUri = coverUri ?? avatarUri;
-  const initials = initialsOf(displayName);
+
+  useEffect(() => {
+    let active = true;
+    fetchProfileAge(user.id)
+      .then((value) => {
+        if (active) setAge(value);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [user.id]);
 
   return (
     <Pressable
@@ -75,8 +87,6 @@ export function DiscoverCard({
             style={StyleSheet.absoluteFill}
             contentFit="cover"
             cachePolicy="memory-disk"
-            transition={150}
-            recyclingKey={`${user.id}:${mainUri}`}
             onError={() => {
               if (coverUri) setFailedCoverUrl(coverUri);
               else if (avatarUri) setFailedAvatarUrl(avatarUri);
@@ -85,35 +95,37 @@ export function DiscoverCard({
         ) : null}
 
         <LinearGradient
+          colors={SHEEN_COLORS}
+          locations={[0, 0.42, 1]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0.45, y: 1 }}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+
+        <LinearGradient
           colors={SCRIM_COLORS}
-          locations={[0.22, 1]}
+          locations={[0.32, 1]}
           style={styles.scrim}
           pointerEvents="none"
         />
 
-        <View style={styles.statusPill}>
-          {user.inCall ? (
-            <PulseDot size={5} color={colors.warning} />
-          ) : (
-            <View
-              style={[
-                styles.statusDot,
-                { backgroundColor: user.isOnline ? colors.success : 'rgba(255,255,255,0.55)' },
-              ]}
-            />
-          )}
-          <AppText variant="small" style={styles.statusText}>
-            {user.inCall
-              ? t('discover.inCall')
-              : user.isOnline
-                ? t('discover.online')
-                : t('discover.offline')}
-          </AppText>
-        </View>
+        {user.inCall || user.isOnline ? (
+          <View style={styles.statusPill}>
+            {user.inCall ? (
+              <PulseDot size={6} color={colors.danger} />
+            ) : (
+              <View style={[styles.statusDot, { backgroundColor: colors.success }]} />
+            )}
+            <AppText variant="small" style={styles.statusText}>
+              {user.inCall ? t('discover.inCall') : t('discover.online')}
+            </AppText>
+          </View>
+        ) : null}
 
         {preview ? null : (
           <View style={styles.topRightActions}>
-            {onAdmin ? (
+            {onAdmin && adminCardOn ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Yönetici moderasyonu"
@@ -127,81 +139,49 @@ export function DiscoverCard({
                 <Ionicons name="shield-half-outline" size={14} color="#FFD34D" />
               </Pressable>
             ) : null}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('safety.reportAction')}
-              hitSlop={6}
-              onPress={(event) => {
-                event.stopPropagation();
-                onReport();
-              }}
-              style={({ pressed }) => [styles.reportButton, pressed ? { opacity: 0.75 } : null]}
-            >
-              <Ionicons name="ellipsis-horizontal" size={15} color="#FFFFFF" />
-            </Pressable>
+            {reportEnabled ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('safety.reportAction')}
+                hitSlop={6}
+                onPress={(event) => {
+                  event.stopPropagation();
+                  onReport();
+                }}
+                style={({ pressed }) => [styles.reportButton, pressed ? { opacity: 0.75 } : null]}
+              >
+                <Ionicons name="ellipsis-horizontal" size={15} color="#FFFFFF" />
+              </Pressable>
+            ) : null}
           </View>
         )}
 
         <View style={styles.overlay}>
           <View style={styles.bottomRow}>
             <View style={styles.infoColumn}>
+              <View style={styles.nameRow}>
+                <AppText variant="body" numberOfLines={1} style={styles.nameText}>
+                  {age === null ? displayName : `${displayName}, ${age}`}
+                </AppText>
+                {user.identityVerified ? (
+                  <VerifiedBadge size={13} gender={user.identityGender} />
+                ) : null}
+              </View>
               <View style={styles.countryRow}>
                 {country ? (
-                  <View style={styles.flagChip}>
-                    <AppText style={styles.flag}>{flagEmoji(country.code)}</AppText>
-                  </View>
+                  <AppText style={styles.flag}>{flagEmoji(country.code)}</AppText>
                 ) : (
                   <Ionicons name="earth-outline" size={12} color="rgba(255,255,255,0.82)" />
                 )}
                 <AppText
                   variant="small"
                   color="rgba(255,255,255,0.92)"
-                  numberOfLines={2}
+                  numberOfLines={1}
                   style={styles.countryText}
                 >
                   {country ? countryName(country, language) : '—'}
                 </AppText>
               </View>
-            </View>
-            <View style={styles.pricePill}>
-              <LinearGradient
-                colors={GOLD_PILL}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={StyleSheet.absoluteFill}
-                pointerEvents="none"
-              />
-              <Ionicons name="logo-bitcoin" size={10} color={GOLD_INK} />
-              <AppText style={styles.priceText} numberOfLines={1}>
-                {t('discover.priceShort', { price: user.pricePerMinute })}
-              </AppText>
-            </View>
-          </View>
-          <View style={styles.nameRow}>
-            <View style={styles.miniAvatar}>
-              {avatarUri ? (
-                <Image
-                  source={{ uri: avatarUri }}
-                  style={styles.miniAvatarImage}
-                  contentFit="cover"
-                  cachePolicy="memory-disk"
-                  transition={100}
-                  recyclingKey={`${user.id}:mini`}
-                  onError={() => setFailedAvatarUrl(user.avatarUrl ?? null)}
-                />
-              ) : (
-                <AppText style={styles.miniAvatarInitials} numberOfLines={1}>
-                  {initials}
-                </AppText>
-              )}
-            </View>
-            <View style={styles.nameBlock}>
-              <AppText variant="body" numberOfLines={1} style={styles.nameText}>
-                {displayName}
-              </AppText>
-              {user.identityVerified ? (
-                <VerifiedBadge size={14} gender={user.identityGender} />
-              ) : null}
             </View>
             {callEnabled ? (
               <Pressable
@@ -214,7 +194,7 @@ export function DiscoverCard({
                 }}
                 style={({ pressed }) => [styles.callButton, pressed ? { opacity: 0.8 } : null]}
               >
-                <Ionicons name="videocam" size={14} color={colors.onPrimary} />
+                <Ionicons name="videocam" size={16} color="#FFFFFF" />
               </Pressable>
             ) : null}
           </View>
@@ -222,7 +202,7 @@ export function DiscoverCard({
       </View>
     </Pressable>
   );
-}
+});
 
 const styles = themedStyles(() =>
   StyleSheet.create({
@@ -251,21 +231,21 @@ const styles = themedStyles(() =>
       start: spacing.sm,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 3,
-      paddingHorizontal: 6,
-      paddingVertical: 2,
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
       borderRadius: radius.full,
       backgroundColor: 'rgba(0,0,0,0.55)',
     },
     statusDot: {
-      width: 5,
-      height: 5,
-      borderRadius: 2.5,
+      width: 6,
+      height: 6,
+      borderRadius: 3,
     },
     statusText: {
       color: '#FFFFFF',
-      fontSize: 9,
-      lineHeight: 11,
+      fontSize: 10.5,
+      lineHeight: 13,
       fontWeight: '600',
     },
     topRightActions: {
@@ -299,7 +279,6 @@ const styles = themedStyles(() =>
       start: 10,
       end: 10,
       bottom: 10,
-      gap: 4,
     },
     bottomRow: {
       flexDirection: 'row',
@@ -309,6 +288,7 @@ const styles = themedStyles(() =>
     infoColumn: {
       flex: 1,
       flexShrink: 1,
+      gap: 1,
       paddingEnd: 2,
     },
     nameRow: {
@@ -316,41 +296,12 @@ const styles = themedStyles(() =>
       alignItems: 'center',
       gap: NAME_ROW_GAP,
     },
-    miniAvatar: {
-      width: MINI_AVATAR_SIZE,
-      height: MINI_AVATAR_SIZE,
-      borderRadius: MINI_AVATAR_SIZE / 2,
-      overflow: 'hidden',
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: 'rgba(255,255,255,0.22)',
-      borderWidth: 1,
-      borderColor: 'rgba(255,255,255,0.5)',
-      flexShrink: 0,
-    },
-    miniAvatarImage: {
-      width: '100%',
-      height: '100%',
-    },
-    miniAvatarInitials: {
-      color: '#FFFFFF',
-      fontSize: 10,
-      lineHeight: 12,
-      fontWeight: '700',
-    },
-    nameBlock: {
-      flex: 1,
-      minWidth: 0,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: NAME_ROW_GAP,
-    },
     nameText: {
       flexShrink: 1,
       color: '#FFFFFF',
-      fontSize: 14,
-      lineHeight: 18,
-      fontWeight: '600',
+      fontSize: 15.5,
+      lineHeight: 19,
+      fontWeight: '700',
       textShadowColor: 'rgba(0,0,0,0.55)',
       textShadowOffset: { width: 0, height: 1 },
       textShadowRadius: 3,
@@ -358,61 +309,33 @@ const styles = themedStyles(() =>
     countryRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 5,
-    },
-    flagChip: {
-      height: 18,
-      minWidth: 22,
-      paddingHorizontal: 3,
-      borderRadius: 9,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: 'rgba(255,255,255,0.18)',
-      borderWidth: 1,
-      borderColor: 'rgba(255,255,255,0.42)',
+      gap: 4,
     },
     flag: {
-      fontSize: 13,
+      fontSize: 12,
       lineHeight: 15,
     },
     countryText: {
       flexShrink: 1,
-      fontSize: 10.5,
-      lineHeight: 13,
+      fontSize: 11.5,
+      lineHeight: 15,
       fontWeight: '600',
-    },
-    pricePill: {
-      flexShrink: 0,
-      height: 21,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 3,
-      paddingHorizontal: 6,
-      borderRadius: radius.full,
-      borderWidth: 1,
-      borderColor: 'rgba(255,255,255,0.7)',
-      overflow: 'hidden',
-      shadowColor: '#FFB300',
-      shadowOpacity: 0.55,
-      shadowRadius: 6,
-      shadowOffset: { width: 0, height: 2 },
-      elevation: 4,
-    },
-    priceText: {
-      fontSize: 10,
-      fontWeight: '800',
-      color: GOLD_INK,
-      fontVariant: ['tabular-nums'],
-      letterSpacing: -0.2,
     },
     callButton: {
       flexShrink: 0,
-      width: 28,
-      height: 28,
+      width: 32,
+      height: 32,
       borderRadius: radius.full,
       backgroundColor: colors.accent,
       alignItems: 'center',
       justifyContent: 'center',
+      borderWidth: 1.5,
+      borderColor: 'rgba(255,255,255,0.85)',
+      shadowColor: '#000000',
+      shadowOpacity: 0.3,
+      shadowRadius: 4,
+      shadowOffset: { width: 0, height: 2 },
+      elevation: 4,
     },
   })
 );

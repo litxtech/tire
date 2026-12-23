@@ -13,7 +13,7 @@ import {
   ReasonModal,
   Tabs,
 } from '../components/ui';
-import { useAsync, useDebouncedValue } from '../lib/hooks';
+import { useAsync, useDebouncedValue, useTabParam } from '../lib/hooks';
 import { friendlyError, rpc } from '../lib/rpc';
 import { formatDateTime, formatNumber } from '../lib/format';
 
@@ -70,7 +70,10 @@ interface LanguageForm {
 export function Localization() {
   const { hasPermission } = useAuth();
   const canManage = hasPermission('localization.manage');
-  const [tab, setTab] = useState<'countries' | 'languages'>('countries');
+  const [tab, setTab] = useTabParam<'countries' | 'languages'>(
+    ['countries', 'languages'],
+    'countries',
+  );
 
   return (
     <>

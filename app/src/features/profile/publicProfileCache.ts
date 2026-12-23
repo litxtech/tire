@@ -1,6 +1,7 @@
 import type { ProfilePresence } from '@/features/discover/types';
 import type { FeedPost, FeedSettings } from '@/features/feed/types';
 import type { ProfileLevelInfo } from '@/features/frames/types';
+import { runWithRetry } from '@/services/retry';
 import { fetchPublicProfile, fetchPublicProfileById } from './api';
 import type { ProfileStats, PublicProfile } from './types';
 
@@ -74,11 +75,12 @@ export function fetchPublicProfileDeduped(target: {
   if (!key) return Promise.resolve(null);
   const existing = pending.get(key);
   if (existing) return existing;
-  const request = (id ? fetchPublicProfileById(id) : fetchPublicProfile(username ?? '')).finally(
-    () => {
-      if (pending.get(key) === request) pending.delete(key);
-    }
-  );
+  const request = runWithRetry(
+    () => (id ? fetchPublicProfileById(id) : fetchPublicProfile(username ?? '')),
+    { attempts: 2, timeoutMs: 8_000, delayMs: 500, fallback: 'errors.loadFailed' }
+  ).finally(() => {
+    if (pending.get(key) === request) pending.delete(key);
+  });
   pending.set(key, request);
   return request;
 }

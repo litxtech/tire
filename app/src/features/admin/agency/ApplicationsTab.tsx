@@ -11,6 +11,7 @@ import {
   ChipBar,
   EmptyBlock,
   ErrorBlock,
+  InfoBanner,
   KeyValueList,
   LoadingBlock,
   Pager,
@@ -20,6 +21,7 @@ import {
 } from '../ui';
 import { APP_STATUS, statusMeta } from './labels';
 import { RowCard, TextBox } from './common';
+import { DocumentList, flattenApplicationDocuments } from './VerificationSection';
 import type { AgencyApplicationDetail, AgencyApplicationRow, Paged } from './types';
 
 const LIMIT = 20;
@@ -120,6 +122,15 @@ export function ApplicationSheet({
 
   const data = query.data;
   const pending = data?.status === 'submitted' || data?.status === 'under_review';
+  const appDocuments = flattenApplicationDocuments(data?.business_documents);
+  const otherDocumentFields = (() => {
+    // Başvurunun elle doldurulmuş eski belgeleri (dosya yolu taşımayanlar).
+    const raw = data?.business_documents as Record<string, unknown> | null | undefined;
+    if (!raw || typeof raw !== 'object') return null;
+    const rest: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(raw)) if (key !== 'documents' && value) rest[key] = value;
+    return Object.keys(rest).length ? JSON.stringify(rest) : null;
+  })();
 
   const review = async (action: 'approve' | 'reject' | 'request_info') => {
     if (action === 'reject' && note.trim().length < 3) {
@@ -194,7 +205,14 @@ export function ApplicationSheet({
                   value: data.contact_details ? JSON.stringify(data.contact_details) : '—',
                 },
                 { label: 'Sosyal bağlantılar', value: data.social_links ? JSON.stringify(data.social_links) : '—' },
-                { label: 'Belgeler', value: data.business_documents ? JSON.stringify(data.business_documents) : '—' },
+                {
+                  label: 'Belgeler',
+                  value: appDocuments.length
+                    ? `${appDocuments.length} yüklü dosya`
+                    : otherDocumentFields
+                      ? 'Eski kayıt'
+                      : '—',
+                },
                 { label: 'Şartlar kabul', value: fmtDateTime(data.terms_accepted_at) },
                 { label: 'Gönderim', value: fmtDateTime(data.submitted_at) },
                 { label: 'İnceleme notu', value: data.review_note || '—' },
@@ -202,6 +220,26 @@ export function ApplicationSheet({
               ]}
             />
           </SectionCard>
+
+          {(appDocuments.length > 0 || otherDocumentFields) ? (
+            <SectionCard
+              title="Başvuru belgeleri"
+              subtitle="Dosyalar özel kovadadır; bağlantı 10 dakika geçerli imzalı olarak üretilir."
+            >
+              <DocumentList documents={appDocuments} emptyHint="Kayıtlı dosya yok." />
+              {otherDocumentFields ? (
+                <AppText variant="small" color={colors.muted}>
+                  Ek alanlar: {otherDocumentFields}
+                </AppText>
+              ) : null}
+              {appDocuments.length > 0 ? (
+                <InfoBanner>
+                  Belgeler onay sonrası ajansa devrolur; kabul/ret kararı Ajanslar sekmesindeki
+                  doğrulama kartından verilir.
+                </InfoBanner>
+              ) : null}
+            </SectionCard>
+          ) : null}
 
           {pending && canReview ? (
             <SectionCard

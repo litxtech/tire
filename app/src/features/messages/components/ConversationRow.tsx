@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { memo } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
@@ -13,8 +14,8 @@ import { peerName } from '../utils';
 
 interface ConversationRowProps {
   conversation: ConversationSummary;
-  onPress: () => void;
-  onLongPress: () => void;
+  onPress: (conversation: ConversationSummary) => void;
+  onLongPress: (conversation: ConversationSummary) => void;
   selectable?: boolean;
   selected?: boolean;
 }
@@ -43,7 +44,7 @@ function previewFor(
   }
 }
 
-export function ConversationRow({
+export const ConversationRow = memo(function ConversationRow({
   conversation,
   onPress,
   onLongPress,
@@ -66,8 +67,8 @@ export function ConversationRow({
     <Pressable
       accessibilityRole="button"
       accessibilityState={selectable ? { selected } : undefined}
-      onPress={onPress}
-      onLongPress={onLongPress}
+      onPress={() => onPress(conversation)}
+      onLongPress={() => onLongPress(conversation)}
       delayLongPress={300}
       style={({ pressed }) => ({
         flexDirection: 'row',
@@ -171,4 +172,4 @@ export function ConversationRow({
       </View>
     </Pressable>
   );
-}
+});

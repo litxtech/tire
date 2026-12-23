@@ -18,9 +18,11 @@ import {
   Tabs,
 } from '../components/ui';
 import type { BadgeTone } from '../components/ui';
-import { useAsync, useDebouncedValue } from '../lib/hooks';
+import { useAsync, useDebouncedValue, useTabParam } from '../lib/hooks';
 import { friendlyError, rpc } from '../lib/rpc';
+import { supabase } from '../lib/supabase';
 import { formatDateTime, formatMoneyMinor, formatNumber, formatPercentBps } from '../lib/format';
+import { PartnerApplicationsTab } from './PartnerApplications';
 
 /* ------------------------------------------------------------------ */
 /* Types                                                              */
@@ -89,6 +91,63 @@ interface ApplicationDetail extends ApplicationRow {
     created_at: string | null;
   };
   agency_id: string | null;
+}
+
+/** agency_documents satırınınRPC görünümü (tablo doğrudan okunamaz). */
+interface AgencyDocumentRow {
+  id: string;
+  kind: string;
+  storage_path: string;
+  original_name: string | null;
+  mime_type: string | null;
+  size_bytes: number | null;
+  document_status: string;
+  review_note: string | null;
+  created_at: string;
+}
+
+interface AgencyPayoutProfileRow {
+  id: string;
+  payout_method: string;
+  currency_code: string;
+  country_code: string | null;
+  account_holder_name: string;
+  provider_reference_masked: string | null;
+  verification_status: string;
+  active: boolean;
+  is_default: boolean;
+  review_note: string | null;
+  created_at: string;
+}
+
+/** agency_verification_overview RPC'sinin döndürdüğü sözleşme. */
+interface AgencyVerificationOverview {
+  agency_id: string;
+  agency_status: string;
+  verification_status: string;
+  required_kinds: string[];
+  present_kinds: string[];
+  missing_kinds: string[];
+  documents: AgencyDocumentRow[];
+  document_count: number;
+  payout_profiles: AgencyPayoutProfileRow[];
+  payout_ready: boolean;
+  agreement_accepted: boolean;
+  contact_ready: boolean;
+  can_submit: boolean;
+  checklist: { key: string; done: boolean }[];
+}
+
+/** İki kaynaktan (ajans kaydı / başvuru jsonb aynası) gelen tek liste biçimi. */
+interface FlatDocument {
+  id: string | null;
+  kind: string;
+  path: string;
+  mime_type: string | null;
+  size_bytes: number | null;
+  status: string | null;
+  note: string | null;
+  created_at: string | null;
 }
 
 interface AgencyRow {
@@ -309,6 +368,7 @@ interface AgencySettings {
 type AgencyTab =
   | 'overview'
   | 'applications'
+  | 'webApplications'
   | 'agencies'
   | 'plans'
   | 'ledger'
@@ -352,6 +412,30 @@ const VERIFICATION: Record<string, { label: string; tone: BadgeTone }> = {
   verified: { label: 'Doğrulandı', tone: 'green' },
   rejected: { label: 'Reddedildi', tone: 'red' },
   expired: { label: 'Süresi doldu', tone: 'slate' },
+};
+
+const DOC_KIND: Record<string, string> = {
+  business_registration: 'Ticaret sicili / şirket kaydı',
+  tax_document: 'Vergi belgesi',
+  id_document: 'Kimlik belgesi',
+  proof_of_address: 'Adres kanıtı',
+  website_screenshot: 'Web sitesi ekran görüntüsü',
+  contract: 'İmzalı sözleşme',
+  other: 'Diğer belge',
+};
+
+const DOC_STATUS: Record<string, { label: string; tone: BadgeTone }> = {
+  submitted: { label: 'İnceleme bekliyor', tone: 'amber' },
+  accepted: { label: 'Kabul edildi', tone: 'green' },
+  rejected: { label: 'Reddedildi', tone: 'red' },
+  removed: { label: 'Geri alındı', tone: 'gray' },
+};
+
+const CHECKLIST_LABEL: Record<string, string> = {
+  documents: 'Zorunlu belgeler yüklendi',
+  payout_profile: 'Doğrulanmış ödeme hesabı',
+  agreement: 'Ajans sözleşmesi onayı',
+  contact: 'Ünvan ve iletişim bilgisi',
 };
 
 const PLAN_STATUS: Record<string, { label: string; tone: BadgeTone }> = {
@@ -633,6 +717,15 @@ function ApplicationModal({
   const [notice, setNotice] = useState<string | null>(null);
 
   const pending = data?.status === 'submitted' || data?.status === 'under_review';
+  const appDocuments = useMemo(() => flattenApplicationDocuments(data?.business_documents), [data]);
+  const otherApplicationDocuments = useMemo(() => {
+    // Elle doldurulmuş eski başvurular: yol taşımayan girdiler dökümanda kalsın.
+    const raw = data?.business_documents as Record<string, unknown> | null;
+    if (!raw || typeof raw !== 'object') return null;
+    const rest: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(raw)) if (key !== 'documents' && value) rest[key] = value;
+    return Object.keys(rest).length ? JSON.stringify(rest) : null;
+  }, [data]);
 
   async function review(action: 'approve' | 'reject' | 'request_info') {
     if (action === 'reject' && note.trim().length < 3) {
@@ -684,13 +777,31 @@ function ApplicationModal({
               ['Web sitesi', data.website_url || '—'],
               ['İletişim', data.contact_details ? JSON.stringify(data.contact_details) : '—'],
               ['Sosyal bağlantılar', data.social_links ? JSON.stringify(data.social_links) : '—'],
-              ['Belgeler', data.business_documents ? JSON.stringify(data.business_documents) : '—'],
+              ['Belgeler', appDocuments.length ? `${appDocuments.length} yüklü dosya` : otherApplicationDocuments ? 'Eski kayıt' : '—'],
               ['Şartlar kabul', formatDateTime(data.terms_accepted_at)],
               ['Gönderim', formatDateTime(data.submitted_at)],
               ['İnceleme notu', data.review_note || '—'],
               ['Ajans kaydı', data.agency_id ? <CopyText value={data.agency_id} /> : '—'],
             ]}
           />
+
+          {(appDocuments.length > 0 || otherApplicationDocuments) && (
+            <Card
+              title="Başvuru belgeleri"
+              subtitle="Dosyalar özel kovadadır; bağlantı 5 dakika geçerli imzalı olarak üretilir."
+            >
+              <DocumentList documents={appDocuments} emptyHint="Kayıtlı dosya yok." canReview={false} />
+              {otherApplicationDocuments && (
+                <p className="muted small">Ek alanlar: {otherApplicationDocuments}</p>
+              )}
+              {appDocuments.length > 0 && (
+                <InfoBanner title="Belge kararları" tone="info">
+                  Onay sonrası belgeler ajansa devrolur; kabul/ret kararı
+                  <strong> Ajanslar → Doğrulama ve belgeler</strong> kartından verilir.
+                </InfoBanner>
+              )}
+            </Card>
+          )}
 
           {pending && (
             <Card title="Başvuru kararı" subtitle="Karar sunucuda yetki kontrolünden geçer ve denetim kaydına yazılır.">
@@ -805,6 +916,305 @@ function ApplicationsTab({ onChanged }: { onChanged: () => void }) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Documents / verification                                             */
+/* ------------------------------------------------------------------ */
+
+const DOCUMENT_BUCKET = 'agency-documents';
+
+function docKindLabel(kind: string) {
+  return DOC_KIND[kind] ?? kind;
+}
+
+function documentSize(bytes: number | null | undefined) {
+  if (!bytes) return '—';
+  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
+}
+
+/**
+ * Başvuru jsonb aynasındaki kayıtlar (yol + tür) ile ajans kayıt satırlarını
+ * tek listede göstermek için düzleştirir. Elle doldurulmuş eski kayıtlar
+ * yol taşımadığı için sessizce atlanır; ham değer zaten dökümanda korunur.
+ */
+function flattenApplicationDocuments(raw: unknown): FlatDocument[] {
+  const list = (raw as { documents?: unknown } | null)?.documents;
+  if (!Array.isArray(list)) return [];
+  const out: FlatDocument[] = [];
+  for (const entry of list) {
+    if (!entry || typeof entry !== 'object') continue;
+    const row = entry as Record<string, unknown>;
+    const path = typeof row.path === 'string' ? row.path : typeof row.storage_path === 'string' ? row.storage_path : null;
+    if (!path) continue;
+    out.push({
+      id: typeof row.document_id === 'string' ? row.document_id : null,
+      kind: typeof row.kind === 'string' ? row.kind : 'other',
+      path,
+      mime_type: typeof row.mime_type === 'string' ? row.mime_type : null,
+      size_bytes: typeof row.size_bytes === 'number' ? row.size_bytes : null,
+      status: typeof row.document_status === 'string' ? row.document_status : null,
+      note: typeof row.review_note === 'string' ? row.review_note : null,
+      created_at: typeof row.created_at === 'string' ? row.created_at : null,
+    });
+  }
+  return out;
+}
+
+function flattenAgencyDocuments(rows: AgencyDocumentRow[] | undefined): FlatDocument[] {
+  return (rows ?? []).map((row) => ({
+    id: row.id,
+    kind: row.kind,
+    path: row.storage_path,
+    mime_type: row.mime_type,
+    size_bytes: row.size_bytes,
+    status: row.document_status,
+    note: row.review_note,
+    created_at: row.created_at,
+  }));
+}
+
+/**
+ * Belgeler özel kovada durur; yönetici yalnızca kısa ömürlü imzalı bağlantıyla
+ * görür. Bağlantı, depolama politikasının yönetici okuma dalından geçer.
+ */
+function DocumentList({
+  documents,
+  emptyHint,
+  canReview,
+  busyId,
+  onReview,
+}: {
+  documents: FlatDocument[];
+  emptyHint: string;
+  canReview: boolean;
+  busyId?: string | null;
+  onReview?: (doc: FlatDocument, status: 'accepted' | 'rejected') => void;
+}) {
+  const [linkError, setLinkError] = useState<string | null>(null);
+
+  async function open(path: string) {
+    setLinkError(null);
+    const { data, error } = await supabase.storage.from(DOCUMENT_BUCKET).createSignedUrl(path, 300);
+    if (error || !data) {
+      setLinkError(error?.message ?? 'İmzalı bağlantı oluşturulamadı. Belge kaydı yönetici okuma yetkisine takılmış olabilir.');
+      return;
+    }
+    window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+  }
+
+  if (documents.length === 0) return <p className="muted small">{emptyHint}</p>;
+
+  return (
+    <div className="stack">
+      {linkError && <div className="alert error">{linkError}</div>}
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Belge</th>
+              <th>Tür</th>
+              <th>Dosya</th>
+              <th>Durum</th>
+              <th>İnceleme notu</th>
+              <th>Yükleme</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {documents.map((doc, index) => (
+              <tr key={doc.id ?? `${doc.path}-${index}`}>
+                <td>{docKindLabel(doc.kind)}</td>
+                <td>{doc.mime_type ?? '—'}</td>
+                <td>
+                  <div>{documentSize(doc.size_bytes)}</div>
+                  <div className="mono small muted">{doc.path}</div>
+                </td>
+                <td>{doc.status ? <Status map={DOC_STATUS} value={doc.status} /> : <span className="muted">—</span>}</td>
+                <td className="small">{doc.note || '—'}</td>
+                <td>{doc.created_at ? formatDateTime(doc.created_at) : '—'}</td>
+                <td>
+                  <div className="inline-actions">
+                    <button className="btn small" onClick={() => void open(doc.path)}>Belgeyi aç</button>
+                    {canReview && onReview && doc.id && doc.status !== 'accepted' && (
+                      <button
+                        className="btn small primary"
+                        disabled={busyId === doc.id}
+                        onClick={() => onReview(doc, 'accepted')}
+                      >
+                        Kabul
+                      </button>
+                    )}
+                    {canReview && onReview && doc.id && doc.status !== 'rejected' && (
+                      <button
+                        className="btn small danger"
+                        disabled={busyId === doc.id}
+                        onClick={() => onReview(doc, 'rejected')}
+                      >
+                        Reddet
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Ajans doğrulama kartı: eksik belgeler, belge kararları ve ödeme hesabı
+ * durumu. Veri, ajans paneliyle aynı RPC'den (agency_verification_overview)
+ * gelir; kabul/ret kararı denetim kaydına ve ajans bildirimine yazılır.
+ */
+function VerificationCard({
+  agencyId,
+  canReview,
+  onChanged,
+}: {
+  agencyId: string;
+  canReview: boolean;
+  onChanged: () => void;
+}) {
+  const { data, loading, error, reload } = useAsync<AgencyVerificationOverview>(
+    () => rpc<AgencyVerificationOverview>('agency_verification_overview', { p_agency_id: agencyId }),
+    [agencyId],
+  );
+  const [target, setTarget] = useState<{ doc: FlatDocument; status: 'accepted' | 'rejected' } | null>(null);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function decide() {
+    if (!target?.doc.id) return;
+    if (target.status === 'rejected' && reason.trim().length < 3) {
+      setActionError('Ret için en az 3 karakterlik gerekçe yazın.');
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    try {
+      await rpc('admin_review_agency_document', {
+        p_document_id: target.doc.id,
+        p_status: target.status,
+        p_note: reason.trim() || null,
+      });
+      setNotice(target.status === 'accepted' ? 'Belge kabul edildi, ajansa bildirildi.' : 'Belge reddedildi, gerekçe ajansa bildirildi.');
+      setTarget(null);
+      setReason('');
+      reload();
+      onChanged();
+    } catch (caught) {
+      setActionError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card
+      title="Doğrulama ve belgeler"
+      subtitle="Ajans paneliyle aynı kaynak: agency_verification_overview. Dosyalar özel kovadadır."
+    >
+      {loading && !data && <Loading />}
+      {error && <ErrorBox error={error} onRetry={reload} />}
+      {notice && <div className="alert success">{notice}</div>}
+      {data && (
+        <div className="stack">
+          <div className="row gap" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+            <Status map={VERIFICATION} value={data.verification_status} />
+            <Status map={AGENCY_STATUS} value={data.agency_status} />
+            {(data.checklist ?? []).map((item) => (
+              <Badge key={item.key} tone={item.done ? 'green' : 'amber'}>
+                {item.done ? '✓' : '•'} {CHECKLIST_LABEL[item.key] ?? item.key}
+              </Badge>
+            ))}
+          </div>
+
+          {data.missing_kinds.length > 0 && (
+            <InfoBanner title="Eksik belge" tone="warning">
+              Ajans şu türleri henüz yüklememiş: {data.missing_kinds.map(docKindLabel).join(', ')}.
+            </InfoBanner>
+          )}
+
+          <DocumentList
+            documents={flattenAgencyDocuments(data.documents)}
+            emptyHint="Bu ajans için kayıtlı belge yok."
+            canReview={canReview}
+            busyId={target?.doc.id ?? null}
+            onReview={(doc, status) => { setActionError(null); setTarget({ doc, status }); setReason(''); }}
+          />
+
+          <div>
+            <h3>Ödeme hesapları</h3>
+            {data.payout_profiles.length === 0 ? (
+              <p className="muted small">Ajans ödeme hesabı tanımlamamış; ödeme talebi oluşturamaz.</p>
+            ) : (
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Yöntem</th>
+                      <th>Hesap sahibi</th>
+                      <th>Referans</th>
+                      <th>Ülke / para birimi</th>
+                      <th>Durum</th>
+                      <th>Varsayılan</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.payout_profiles.map((profile) => (
+                      <tr key={profile.id}>
+                        <td>{profile.payout_method}</td>
+                        <td>{profile.account_holder_name}</td>
+                        <td className="mono small">{profile.provider_reference_masked ?? '—'}</td>
+                        <td>{[profile.country_code, profile.currency_code].filter(Boolean).join(' / ') || '—'}</td>
+                        <td>
+                          <Status map={PROFILE_STATUS} value={profile.verification_status} />
+                          {!profile.active && <span className="muted small"> · pasif</span>}
+                        </td>
+                        <td>{profile.is_default ? 'Varsayılan' : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      <Modal
+        open={target !== null}
+        title={target?.status === 'accepted' ? 'Belgeyi kabul et' : 'Belgeyi reddet'}
+        subtitle={target ? docKindLabel(target.doc.kind) : undefined}
+        onClose={() => setTarget(null)}
+      >
+        <Field
+          label="Gerekçe / not"
+          required={target?.status === 'rejected'}
+          hint="Kullanıcıya bildirilir ve denetim kaydına yazılır."
+        >
+          <textarea rows={3} value={reason} onChange={(event) => setReason(event.target.value)} />
+        </Field>
+        {actionError && <div className="alert error">{actionError}</div>}
+        <div className="btn-row">
+          <button className="btn" onClick={() => setTarget(null)}>Vazgeç</button>
+          <button
+            className={target?.status === 'rejected' ? 'btn danger' : 'btn primary'}
+            disabled={busy}
+            onClick={() => void decide()}
+          >
+            {busy ? 'Kaydediliyor…' : 'Onayla'}
+          </button>
+        </div>
+      </Modal>
+    </Card>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Agencies                                                           */
 /* ------------------------------------------------------------------ */
 
@@ -897,6 +1307,8 @@ function AgencyModal({ id, onClose, onChanged }: { id: string; onClose: () => vo
               ['Onay', formatDateTime(agency.approved_at)],
             ]}
           />
+
+          <VerificationCard agencyId={id} canReview={canManage} onChanged={reload} />
 
           <Card title="Cüzdanlar" subtitle="Komisyon defterinden türetilir; doğrudan yazılamaz.">
             {wallets.length === 0 ? (
@@ -2696,6 +3108,7 @@ export function Agencies() {
     const list: { id: AgencyTab; label: string; allowed: boolean }[] = [
       { id: 'overview', label: 'Genel Bakış', allowed: hasPermission('agencies.view') },
       { id: 'applications', label: 'Başvurular', allowed: hasPermission('agencies.view') },
+      { id: 'webApplications', label: 'Web Başvuruları', allowed: hasPermission('agencies.view') },
       { id: 'agencies', label: 'Ajanslar', allowed: hasPermission('agencies.view') },
       { id: 'plans', label: 'Komisyon Planları', allowed: hasPermission('agencies.view') },
       { id: 'ledger', label: 'Komisyon Defteri', allowed: hasPermission('agencies.finance') },
@@ -2708,10 +3121,11 @@ export function Agencies() {
     ];
     return list.filter((item) => item.allowed);
   }, [hasPermission]);
-  const [tab, setTab] = useState<AgencyTab | null>(null);
+  const tabIds = useMemo(() => tabs.map((item) => item.id), [tabs]);
+  const defaultTab: AgencyTab = tabs[0]?.id ?? 'overview';
+  const [active, setTab] = useTabParam<AgencyTab>(tabIds, defaultTab);
   const [refreshKey, setRefreshKey] = useState(0);
   const [openApplication, setOpenApplication] = useState<string | null>(null);
-  const active = tabs.find((item) => item.id === tab)?.id ?? tabs[0]?.id ?? 'overview';
   const changed = () => setRefreshKey((value) => value + 1);
 
   return (
@@ -2728,6 +3142,7 @@ export function Agencies() {
       <div key={`${active}-${refreshKey}`}>
         {active === 'overview' && <OverviewTab onOpenApplication={setOpenApplication} />}
         {active === 'applications' && <ApplicationsTab onChanged={changed} />}
+        {active === 'webApplications' && <PartnerApplicationsTab />}
         {active === 'agencies' && <AgenciesTab onChanged={changed} />}
         {active === 'plans' && <PlansTab />}
         {active === 'ledger' && <LedgerTab />}

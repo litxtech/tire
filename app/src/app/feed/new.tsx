@@ -6,7 +6,6 @@ import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { getThumbnailAsync } from 'expo-video-thumbnails';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -28,9 +27,11 @@ import { countryName, flagEmoji, getCountry } from '@/features/countries/helpers
 import { formatClockDate, formatClockTime } from '@/features/worldClock/clock';
 import { COUNTRY_TIMEZONES } from '@/features/worldClock/timezones';
 import { useClockNow } from '@/features/worldClock/useClockNow';
+import { acceptContentConsent } from '@/features/legal/api';
 import { fetchFeedSettings } from '@/features/feed/api';
 import { markFeedDirty } from '@/features/feed/refreshFlag';
 import { mediaCompressionAvailable } from '@/features/media/compress';
+import { createVideoThumb } from '@/features/media/thumbs';
 import type { FeedSettings } from '@/features/feed/types';
 import {
   cancelUploadJob,
@@ -157,7 +158,7 @@ function DraftVideoPreview({ uri }: { uri: string }) {
   // göster; kart hiçbir zaman siyah beklemez.
   useEffect(() => {
     let active = true;
-    void getThumbnailAsync(uri, { time: 250, quality: 55 })
+    void createVideoThumb(uri, 250)
       .then((result) => {
         if (active && result?.uri) setPoster(result.uri);
       })
@@ -241,6 +242,9 @@ function NewPostScreenInner() {
   const [privateCaption, setPrivateCaption] = useState('');
   const [priceText, setPriceText] = useState('');
   const [accepted, setAccepted] = useState(false);
+  // Yükleme öncesi hak/rıza beyanı (public feed + özel fotoğraf için ortak).
+  const [contentConsent, setContentConsent] = useState(false);
+  const [consentBusy, setConsentBusy] = useState(false);
   const [privateBusy, setPrivateBusy] = useState<'pick' | 'upload' | null>(null);
   const [privateProgress, setPrivateProgress] = useState(0);
 
@@ -355,7 +359,8 @@ function NewPostScreenInner() {
     return null;
   }
 
-  function publish() {
+  async function publish() {
+    if (consentBusy) return;
     const validation = validate();
     if (validation) {
       setError(validation);
@@ -365,6 +370,20 @@ function NewPostScreenInner() {
       router.push('/login');
       return;
     }
+    if (!contentConsent) {
+      setError('legal.contentConsentError');
+      return;
+    }
+    setConsentBusy(true);
+    setError(null);
+    try {
+      await acceptContentConsent();
+    } catch {
+      setError('legal.contentConsentSaveError');
+      setConsentBusy(false);
+      return;
+    }
+    setConsentBusy(false);
     const queueAssets: QueueAsset[] = assets.map((asset) => ({ ...asset }));
     enqueueFeedPost({
       userId: user.id,
@@ -414,9 +433,14 @@ function NewPostScreenInner() {
       setError('privatePhotos.errors.termsRequired');
       return;
     }
+    if (!contentConsent) {
+      setError('legal.contentConsentError');
+      return;
+    }
     setPrivateBusy('upload');
     setPrivateProgress(0);
     try {
+      await acceptContentConsent();
       const uploaded = await uploadPrivatePhoto(user.id, privatePicked, (ratio) => setPrivateProgress(ratio)).promise;
       await createPrivatePhoto({
         caption: privateCaption.trim() || null,
@@ -456,14 +480,14 @@ function NewPostScreenInner() {
   function scrollFieldIntoView() {
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 250);
   }
-  const canPublish = hasAssets && limits.enabled && activeMode === 'public';
+  const canPublish = hasAssets && limits.enabled && activeMode === 'public' && !consentBusy;
   const limitsHint = mediaCompressionAvailable()
     ? t('feed.limits', { photos: limits.maxPhotos })
     : t('feed.limitsNoCompress', { photos: limits.maxPhotos });
   const counterColor =
     caption.length > limits.maxCaptionLength * 0.9 ? colors.warning : colors.muted;
   const privateCanPublish =
-    Boolean(privatePicked) && validPrice && accepted && privateBusy === null && privateEnabled;
+    Boolean(privatePicked) && validPrice && accepted && contentConsent && privateBusy === null && privateEnabled;
   const switchLocked = privateBusy === 'upload';
 
   function selectMode(next: 'public' | 'private') {
@@ -774,11 +798,49 @@ function NewPostScreenInner() {
             />
           </View>
 
+          <View style={[styles.card, { marginTop: spacing.md, gap: spacing.sm }]}>
+            <Checkbox
+              checked={contentConsent}
+              disabled={consentBusy}
+              onToggle={() => setContentConsent((value) => !value)}
+              label={
+                <View style={{ gap: 4 }}>
+                  <AppText variant="caption" color={colors.text} style={{ fontWeight: '700' }}>
+                    {t('legal.contentConsentLinks')}
+                  </AppText>
+                  <AppText variant="small" color={colors.textSecondary}>
+                    {t('legal.contentConsentLabel')}
+                  </AppText>
+                </View>
+              }
+            />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, paddingStart: 30 }}>
+              {(['image-consent', 'adult-content', 'complaints-appeals'] as const).map((slug) => (
+                <Pressable
+                  key={slug}
+                  accessibilityRole="link"
+                  hitSlop={8}
+                  onPress={() => router.push(`/legal/${slug}` as never)}
+                >
+                  <AppText variant="caption" color={colors.accent} style={{ fontWeight: '600', textDecorationLine: 'underline' }}>
+                    {t(
+                      slug === 'image-consent'
+                        ? 'legal.imageConsentTitle'
+                        : slug === 'adult-content'
+                          ? 'legal.adultContentTitle'
+                          : 'legal.complaintsAppealsTitle'
+                    )}
+                  </AppText>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+
           <View style={{ gap: spacing.sm, marginTop: spacing.lg, paddingBottom: spacing.xxl }}>
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ disabled: !canPublish }}
-              onPress={canPublish ? publish : undefined}
+              onPress={canPublish ? () => void publish() : undefined}
               style={({ pressed }) => [{ opacity: !canPublish ? 0.45 : pressed ? 0.88 : 1 }]}
             >
               <LinearGradient
@@ -1050,6 +1112,27 @@ function NewPostScreenInner() {
                 </View>
               }
             />
+            <Checkbox
+              checked={contentConsent}
+              disabled={privateBusy !== null}
+              onToggle={() => setContentConsent((value) => !value)}
+              label={
+                <View style={{ gap: 2 }}>
+                  <AppText variant="small" color={colors.textSecondary}>
+                    {t('legal.contentConsentLabel')}
+                  </AppText>
+                </View>
+              }
+            />
+            <Pressable
+              accessibilityRole="link"
+              hitSlop={8}
+              onPress={() => router.push('/legal/image-consent' as never)}
+            >
+              <AppText variant="caption" color={colors.accent} style={{ fontWeight: '600', textDecorationLine: 'underline' }}>
+                {t('legal.imageConsentTitle')}
+              </AppText>
+            </Pressable>
           </View>
 
           {privateBusy === 'upload' ? (

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, type ComponentProps } from 'react';
+import { useCallback, useState, type ComponentProps } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
@@ -12,8 +12,9 @@ import { AdminAlertsStrip } from '@/features/admin/AdminAlertsStrip';
 import { fmtMoney, fmtNumber, isoDaysAgo } from '@/features/admin/format';
 import { useAdminQuery } from '@/features/admin/hooks';
 import { adminRole } from '@/features/admin/labels';
-import { AdminPage, StatGrid, StatTile } from '@/features/admin/ui';
-import { useRouter } from 'expo-router';
+import { rankAdminSearch, type AdminSearchSource } from '@/features/admin/search';
+import { AdminPage, SearchField, StatGrid, StatTile } from '@/features/admin/ui';
+import { useRouter, type Href } from 'expo-router';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -25,7 +26,33 @@ interface AdminModule {
   href: string;
   permissions: string[];
   roles?: string[];
+  keywords: string;
 }
+
+interface AdminSearchItem extends AdminSearchSource {
+  icon: IconName;
+  href: Href;
+}
+
+/** Mobil Finansal Kontrol Merkezi'nin `?section=` ile açılabilen sekmeleri. */
+const FINANCE_SECTION_SUGGESTIONS: readonly {
+  key: string;
+  label: string;
+  keywords: string;
+}[] = [
+  { key: 'overview', label: 'Genel Bakış', keywords: 'özet overview dashboard' },
+  { key: 'live', label: 'Canlı İşlemler', keywords: 'canlı live akış' },
+  { key: 'income', label: 'Gelir Analizi', keywords: 'gelir income analiz' },
+  { key: 'users', label: 'Kullanıcı Finansları', keywords: 'kullanıcı users finans bakiye' },
+  { key: 'calls', label: 'Görüşme İşlemleri', keywords: 'görüşme arama calls' },
+  { key: 'purchases', label: 'Coin Satışları', keywords: 'coin satış purchases satın alma' },
+  { key: 'spending', label: 'Coin Harcamaları', keywords: 'harcama spending gider' },
+  { key: 'agencies', label: 'Ajans Gelirleri', keywords: 'ajans agencies gelir' },
+  { key: 'payments', label: 'Ödeme ve İadeler', keywords: 'ödeme iade payments refunds mahsup' },
+  { key: 'ledger', label: 'Finansal İşlem Defteri', keywords: 'defter ledger işlem' },
+  { key: 'reports', label: 'PDF Raporları', keywords: 'pdf rapor reports export dışa aktar' },
+  { key: 'audit', label: 'Denetim Kayıtları', keywords: 'denetim audit log' },
+];
 
 const MODULES: readonly AdminModule[] = [
   {
@@ -35,6 +62,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'today-outline',
     href: '/admin/finance-center?section=purchases&preset=today',
     permissions: ['finance.center.view'],
+    keywords: 'today günlük bugünkü satış satın alma canlı liste',
   },
   {
     key: 'dashboard',
@@ -43,6 +71,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'speedometer-outline',
     href: '/admin/dashboard',
     permissions: ['dashboard.view'],
+    keywords: 'dashboard panel ana sayfa istatistik özet kpi rapor',
   },
   {
     key: 'purchases',
@@ -51,6 +80,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'cart-outline',
     href: '/admin/finance-center?section=purchases',
     permissions: ['finance.center.view'],
+    keywords: 'purchases satın alım satış ödeme payment coin paketi pdf fatura işlem',
   },
   {
     key: 'users',
@@ -59,6 +89,25 @@ const MODULES: readonly AdminModule[] = [
     icon: 'people-outline',
     href: '/admin/users',
     permissions: ['users.view'],
+    keywords: 'users kullanıcı üye hesap profil arama kullanıcı detayı raporu coin raporu',
+  },
+  {
+    key: 'user-mails',
+    title: "Kullanıcı Mail'leri",
+    description: 'E-posta ve telefon rehberi, tekli veya toplu mail gönderimi',
+    icon: 'mail-outline',
+    href: '/admin/user-mails',
+    permissions: ['users.email.view'],
+    keywords: 'kullanıcı mail mailler email e-posta telefon rehber toplu tekli gönder gönderim giriş sayısı son giriş',
+  },
+  {
+    key: 'activity-leaders',
+    title: 'Aktivite Liderleri',
+    description: 'En çok mesaj atan, arama yapan ve paylaşan hesaplar',
+    icon: 'stats-chart-outline',
+    href: '/admin/activity-leaders',
+    permissions: ['users.view'],
+    keywords: 'aktivite liderleri sıralama en çok mesaj arama gönderi kısıtlama kota leaderboard',
   },
   {
     key: 'screenshot-attempts',
@@ -67,6 +116,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'camera-outline',
     href: '/admin/screenshot-attempts',
     permissions: ['users.view'],
+    keywords: 'screenshot ekran görüntüsü capture ss deneme attempts',
   },
   {
     key: 'agencies',
@@ -75,6 +125,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'briefcase-outline',
     href: '/admin/agencies',
     permissions: ['agencies.view'],
+    keywords: 'ajans agencies başvuru komisyon plan ödeme payout partner',
   },
   {
     key: 'kyc',
@@ -83,6 +134,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'id-card-outline',
     href: '/admin/kyc',
     permissions: ['kyc.view'],
+    keywords: 'kyc kimlik doğrulama identity belge verification onay',
   },
   {
     key: 'finance',
@@ -91,6 +143,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'trending-up-outline',
     href: '/admin/finance',
     permissions: ['finance.view'],
+    keywords: 'finans finance satış ödemeler coin hareketleri iade gelir komisyon',
   },
   {
     key: 'earnings',
@@ -99,6 +152,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'wallet-outline',
     href: '/admin/earnings',
     permissions: ['withdrawals.view'],
+    keywords: 'kazanç kazançlar çekim çekimler earnings withdrawals bakiye yaratıcı para çekme',
   },
   {
     key: 'finance-center',
@@ -107,6 +161,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'pie-chart-outline',
     href: '/admin/finance-center',
     permissions: ['finance.center.view'],
+    keywords: 'finansal kontrol merkezi finance center muhasebe gelir gider defter ledger rapor pdf',
   },
   {
     key: 'coins',
@@ -115,6 +170,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'cash-outline',
     href: '/admin/coins',
     permissions: ['coin_packages.view', 'finance.view'],
+    keywords: 'coin paketleri cüzdan coin hareketleri ledger promo kampanya',
   },
   {
     key: 'levels',
@@ -123,6 +179,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'diamond-outline',
     href: '/admin/levels',
     permissions: ['frames.view'],
+    keywords: 'seviye seviyeler çerçeve çerçeveler frames levels eşik katalog',
   },
   {
     key: 'vip',
@@ -131,6 +188,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'sparkles-outline',
     href: '/admin/vip',
     permissions: ['vip.view', 'vip.manage'],
+    keywords: 'vip abonelik ürünler ayrıcalıklar premium üyelik',
   },
   {
     key: 'calls',
@@ -139,6 +197,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'videocam-outline',
     href: '/admin/calls',
     permissions: ['calls.view'],
+    keywords: 'calls görüşme görüşmeler arama çağrı call süre faturalama',
   },
   {
     key: 'live-calls',
@@ -148,6 +207,7 @@ const MODULES: readonly AdminModule[] = [
     href: '/admin/live-calls',
     permissions: ['calls.view'],
     roles: ['super_admin', 'admin', 'moderator'],
+    keywords: 'live calls canlı görüntülü izleme monitor yayın',
   },
   {
     key: 'feed',
@@ -156,6 +216,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'images-outline',
     href: '/admin/feed',
     permissions: ['feed.view'],
+    keywords: 'feed keşfet gönderi gönderiler post akış moderasyon içerik',
   },
   {
     key: 'star',
@@ -164,6 +225,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'star-outline',
     href: '/admin/star',
     permissions: ['star.view'],
+    keywords: 'star yıldız puanlama puan yarışma contests öne çıkanlar bütünlük rozet',
   },
   {
     key: 'friends',
@@ -172,6 +234,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'people-circle-outline',
     href: '/admin/friends',
     permissions: ['friends.view'],
+    keywords: 'friends arkadaşlık istekler arkadaş kayıtları',
   },
   {
     key: 'moderation',
@@ -180,6 +243,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'shield-outline',
     href: '/admin/moderation',
     permissions: ['reports.view', 'feed.view'],
+    keywords: 'moderasyon şikayet şikâyet bildirim reports içerik karar',
   },
   {
     key: 'task-earn',
@@ -188,6 +252,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'checkmark-done-outline',
     href: '/admin/task-earn',
     permissions: ['tasks.view'],
+    keywords: 'task earn görev kazan kanıt inceleme onay itiraz risk rapor',
   },
   {
     key: 'tasks',
@@ -196,6 +261,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'ribbon-outline',
     href: '/admin/tasks',
     permissions: ['tasks.view'],
+    keywords: 'tasks görev görevler ödül reward şüpheli davet tamamlama',
   },
   {
     key: 'invite',
@@ -204,6 +270,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'gift-outline',
     href: '/admin/invite',
     permissions: ['invite.view'],
+    keywords: 'invite davet referans referral kampanya ödül risk',
   },
   {
     key: 'leaderboard',
@@ -212,6 +279,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'trophy-outline',
     href: '/admin/leaderboard',
     permissions: ['wealth.view'],
+    keywords: 'wealth zenginler liderlik sıralama leaderboard haftalık top arşiv',
   },
   {
     key: 'notifications',
@@ -220,6 +288,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'notifications-outline',
     href: '/admin/notifications',
     permissions: ['notifications.view'],
+    keywords: 'bildirim bildirimler notifications push cihaz gönderim kuyruğu',
   },
   {
     key: 'reports',
@@ -228,6 +297,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'stats-chart-outline',
     href: '/admin/reports',
     permissions: ['dashboard.view'],
+    keywords: 'rapor raporlar reports dönemsel platform istatistik',
   },
   {
     key: 'permissions',
@@ -236,6 +306,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'key-outline',
     href: '/admin/permissions',
     permissions: ['admins.manage'],
+    keywords: 'admin yetkileri permissions yönetici roller izinler izin yetki',
   },
   {
     key: 'audit',
@@ -244,6 +315,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'receipt-outline',
     href: '/admin/audit',
     permissions: ['audit.view'],
+    keywords: 'denetim denetim kayıtları audit log işlem geçmişi kayıt',
   },
   {
     key: 'features',
@@ -252,6 +324,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'options-outline',
     href: '/admin/features',
     permissions: ['settings.view'],
+    keywords: 'özellik özellikler features toggle feature flags aç kapat',
   },
   {
     key: 'settings',
@@ -260,6 +333,7 @@ const MODULES: readonly AdminModule[] = [
     icon: 'settings-outline',
     href: '/admin/settings',
     permissions: ['settings.view'],
+    keywords: 'ayarlar sistem ayarları settings platform finans limit fiyat',
   },
 ];
 
@@ -299,15 +373,87 @@ function QuickStats() {
   );
 }
 
+function SearchResultRow({ item, onPress }: { item: AdminSearchItem; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={item.title}
+      onPress={onPress}
+      style={({ pressed }) => [
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.md,
+          backgroundColor: colors.surface,
+          borderRadius: radius.md,
+          padding: spacing.md,
+        },
+        pressed ? { opacity: 0.8 } : null,
+      ]}
+    >
+      <View
+        style={{
+          width: 38,
+          height: 38,
+          borderRadius: radius.sm,
+          backgroundColor: colors.accentSoft,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Ionicons name={item.icon} size={20} color={colors.accent} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <AppText variant="heading" numberOfLines={1}>
+          {item.title}
+        </AppText>
+        <AppText variant="small" color={colors.textSecondary} numberOfLines={1}>
+          {item.description}
+        </AppText>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+    </Pressable>
+  );
+}
+
 export default function AdminHomeScreen() {
   const { me, has } = useAdmin();
   const router = useRouter();
+  const [query, setQuery] = useState('');
 
   const visibleModules = MODULES.filter(
     (module) =>
       module.permissions.some((permission) => has(permission)) &&
       (!module.roles || module.roles.includes(me?.role ?? ''))
   );
+  const canViewFinanceCenter = has('finance.center.view');
+  const searchItems: AdminSearchItem[] = [
+    ...visibleModules.map((module) => ({
+      id: `page-${module.key}`,
+      kind: 'page' as const,
+      title: module.title,
+      description: module.description,
+      keywords: module.keywords,
+      icon: module.icon,
+      href: module.href as Href,
+    })),
+    ...(canViewFinanceCenter
+      ? FINANCE_SECTION_SUGGESTIONS.map((section) => ({
+          id: `tab-finance-center-${section.key}`,
+          kind: 'tab' as const,
+          title: section.label,
+          description: 'Finansal Kontrol Merkezi',
+          keywords: section.keywords,
+          icon: 'pie-chart-outline' as IconName,
+          href: `/admin/finance-center?section=${section.key}` as Href,
+        }))
+      : []),
+  ];
+  const trimmedQuery = query.trim();
+  const searching = trimmedQuery.length > 0;
+  const ranked = searching ? rankAdminSearch(searchItems, trimmedQuery) : [];
+  const pageResults = ranked.filter((item) => item.kind === 'page');
+  const tabResults = ranked.filter((item) => item.kind === 'tab');
   const role = adminRole(me?.role);
   const pendingTaskLoad = useCallback(
     () =>
@@ -323,115 +469,175 @@ export default function AdminHomeScreen() {
 
   return (
     <AdminPage>
-      <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingBottom: spacing.xxl }}
+        showsVerticalScrollIndicator={false}
+      >
         <PageHeader title="Yönetim Merkezi" subtitle="Sigo platformunu tek ekrandan yönetin." />
 
-        <View
-          style={{
-            backgroundColor: colors.surface,
-            borderRadius: radius.lg,
-            padding: spacing.lg,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: spacing.md,
-          }}
-        >
-          <Avatar uri={me?.avatar_url} name={me?.username} userId={me?.user_id} size={44} />
-          <View style={{ flex: 1 }}>
-            <AppText variant="heading" numberOfLines={1}>
-              @{me?.username ?? '—'}
-            </AppText>
-            <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
-              {me?.email ?? me?.display_name ?? me?.user_id}
-            </AppText>
-          </View>
-          <Badge label={role.label} tone={role.tone} />
-        </View>
+        <SearchField
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Sayfa veya sekme ara…"
+        />
 
-        {me?.mfa_required ? (
-          <View style={{ marginTop: spacing.sm }}>
-            <AppText variant="small" color={colors.warning}>
-              Bu hesap için iki adımlı doğrulama zorunlu. Yönetim işlemleri MFA oturumu olmadan reddedilir.
-            </AppText>
-          </View>
-        ) : null}
-
-        <View style={{ marginTop: spacing.lg, gap: spacing.md }}>
-          <AdminAlertsStrip />
-          {has('dashboard.view') ? <QuickStats /> : null}
-        </View>
-
-        <View style={{ marginTop: spacing.xl, marginBottom: spacing.sm }}>
-          <AppText variant="heading">Modüller</AppText>
-        </View>
-
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
-          {visibleModules.map((module) => (
-            <Pressable
-              key={module.key}
-              accessibilityRole="button"
-              onPress={() => router.push(module.href)}
-              style={({ pressed }) => [
-                {
-                  flexGrow: 1,
-                  flexBasis: '45%',
-                  minHeight: 132,
+        {searching ? (
+          <View style={{ marginTop: spacing.lg, gap: spacing.md }}>
+            {ranked.length === 0 ? (
+              <View
+                style={{
                   backgroundColor: colors.surface,
                   borderRadius: radius.lg,
                   padding: spacing.lg,
-                  gap: spacing.sm,
-                  position: 'relative',
-                },
-                pressed ? { opacity: 0.8 } : null,
-              ]}
-            >
-              {module.key === 'task-earn' && pendingTaskCount > 0 ? (
-                <View
-                  style={{
-                    position: 'absolute',
-                    top: spacing.md,
-                    end: spacing.md,
-                    minWidth: 22,
-                    height: 22,
-                    paddingHorizontal: 6,
-                    borderRadius: 11,
-                    backgroundColor: colors.danger,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <AppText variant="small" color={colors.onPrimary} style={{ fontSize: 11, fontWeight: '700' }}>
-                    {pendingTaskCount > 99 ? '99+' : pendingTaskCount}
-                  </AppText>
-                </View>
-              ) : null}
-              <View
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: radius.sm,
-                  backgroundColor: colors.accentSoft,
                   alignItems: 'center',
-                  justifyContent: 'center',
+                  gap: spacing.xs,
                 }}
               >
-                <Ionicons name={module.icon} size={20} color={colors.accent} />
+                <Ionicons name="search-outline" size={22} color={colors.muted} />
+                <AppText variant="heading">Sonuç bulunamadı</AppText>
+                <AppText variant="small" color={colors.textSecondary} style={{ textAlign: 'center' }}>
+                  “{trimmedQuery}” ile eşleşen sayfa veya sekme yok.
+                </AppText>
               </View>
-              <AppText variant="heading" numberOfLines={2}>
-                {module.title}
-              </AppText>
-              <AppText variant="small" color={colors.textSecondary} numberOfLines={2}>
-                {module.description}
-              </AppText>
-            </Pressable>
-          ))}
-        </View>
+            ) : (
+              <>
+                <AppText variant="small" color={colors.textSecondary}>
+                  {ranked.length} sonuç · {pageResults.length} sayfa · {tabResults.length} sekme
+                </AppText>
+                {pageResults.length > 0 ? (
+                  <View style={{ gap: spacing.sm }}>
+                    <AppText variant="small" color={colors.textSecondary} style={{ fontWeight: '700' }}>
+                      SAYFALAR
+                    </AppText>
+                    {pageResults.map((item) => (
+                      <SearchResultRow
+                        key={item.id}
+                        item={item}
+                        onPress={() => router.push(item.href)}
+                      />
+                    ))}
+                  </View>
+                ) : null}
+                {tabResults.length > 0 ? (
+                  <View style={{ gap: spacing.sm }}>
+                    <AppText variant="small" color={colors.textSecondary} style={{ fontWeight: '700' }}>
+                      SEKMELER
+                    </AppText>
+                    {tabResults.map((item) => (
+                      <SearchResultRow
+                        key={item.id}
+                        item={item}
+                        onPress={() => router.push(item.href)}
+                      />
+                    ))}
+                  </View>
+                ) : null}
+              </>
+            )}
+          </View>
+        ) : (
+          <>
+            <View
+              style={{
+                backgroundColor: colors.surface,
+                borderRadius: radius.lg,
+                padding: spacing.lg,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: spacing.md,
+              }}
+            >
+              <Avatar uri={me?.avatar_url} name={me?.username} userId={me?.user_id} size={44} />
+              <View style={{ flex: 1 }}>
+                <AppText variant="heading" numberOfLines={1}>
+                  @{me?.username ?? '—'}
+                </AppText>
+                <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
+                  {me?.email ?? me?.display_name ?? me?.user_id}
+                </AppText>
+              </View>
+              <Badge label={role.label} tone={role.tone} />
+            </View>
 
-        {visibleModules.length === 0 ? (
-          <AppText variant="caption" color={colors.textSecondary} style={{ marginTop: spacing.lg }}>
-            Rolünüze atanmış bir yönetim modülü yok.
-          </AppText>
-        ) : null}
+            <View style={{ marginTop: spacing.lg, gap: spacing.md }}>
+              <AdminAlertsStrip />
+              {has('dashboard.view') ? <QuickStats /> : null}
+            </View>
+
+            <View style={{ marginTop: spacing.xl, marginBottom: spacing.sm }}>
+              <AppText variant="heading">Modüller</AppText>
+            </View>
+
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
+              {visibleModules.map((module) => (
+                <Pressable
+                  key={module.key}
+                  accessibilityRole="button"
+                  onPress={() => router.push(module.href)}
+                  style={({ pressed }) => [
+                    {
+                      flexGrow: 1,
+                      flexBasis: '45%',
+                      minHeight: 132,
+                      backgroundColor: colors.surface,
+                      borderRadius: radius.lg,
+                      padding: spacing.lg,
+                      gap: spacing.sm,
+                      position: 'relative',
+                    },
+                    pressed ? { opacity: 0.8 } : null,
+                  ]}
+                >
+                  {module.key === 'task-earn' && pendingTaskCount > 0 ? (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: spacing.md,
+                        end: spacing.md,
+                        minWidth: 22,
+                        height: 22,
+                        paddingHorizontal: 6,
+                        borderRadius: 11,
+                        backgroundColor: colors.danger,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <AppText variant="small" color={colors.onPrimary} style={{ fontSize: 11, fontWeight: '700' }}>
+                        {pendingTaskCount > 99 ? '99+' : pendingTaskCount}
+                      </AppText>
+                    </View>
+                  ) : null}
+                  <View
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: radius.sm,
+                      backgroundColor: colors.accentSoft,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Ionicons name={module.icon} size={20} color={colors.accent} />
+                  </View>
+                  <AppText variant="heading" numberOfLines={2}>
+                    {module.title}
+                  </AppText>
+                  <AppText variant="small" color={colors.textSecondary} numberOfLines={2}>
+                    {module.description}
+                  </AppText>
+                </Pressable>
+              ))}
+            </View>
+
+            {visibleModules.length === 0 ? (
+              <AppText variant="caption" color={colors.textSecondary} style={{ marginTop: spacing.lg }}>
+                Rolünüze atanmış bir yönetim modülü yok.
+              </AppText>
+            ) : null}
+          </>
+        )}
       </ScrollView>
     </AdminPage>
   );

@@ -138,7 +138,9 @@ async function signInWithGoogleNative(): Promise<boolean> {
 }
 
 /** Uygulama içi tarayıcı (Custom Tabs / ASWebAuthenticationSession) ile OAuth. */
-async function signInWithBrowserOAuth(provider: 'google' | 'x' | 'twitch'): Promise<boolean> {
+async function signInWithBrowserOAuth(
+  provider: 'google' | 'apple' | 'x' | 'twitch'
+): Promise<boolean> {
   const browser = webBrowser();
   if (!browser) throw new Error(`${provider}_web_browser_missing`);
   // Android'de Custom Tab'ı önceden ısıt; ilk açılış gecikmesini azaltır.
@@ -190,7 +192,43 @@ export function signInWithTwitch(): Promise<boolean> {
   return signInWithExternalProvider('twitch');
 }
 
+/**
+ * Apple OAuth akışının sunucu tarafında hazır olup olmadığı (Android için).
+ * Supabase'de Apple sağlayıcısının "OAuth secret" alanı boşsa authorize isteği
+ * 400 döner; bu durumda buton gösterilmez. Sonuç uygulama çalıştığı sürece
+ * önbellekte tutulur (giriş ekranına her gelişte tek istek).
+ */
+let appleWebProbe: Promise<boolean> | null = null;
+
+export function appleWebOAuthAvailable(): Promise<boolean> {
+  if (appleWebProbe) return appleWebProbe;
+  appleWebProbe = (async () => {
+    const url = `${env.supabaseUrl}/auth/v1/authorize?provider=apple&redirect_to=${encodeURIComponent(
+      authRedirectUrl('/auth/callback')
+    )}`;
+    let timeout: ReturnType<typeof setTimeout> | null = null;
+    try {
+      const response = await Promise.race([
+        fetch(url, { headers: { apikey: env.supabaseKey }, redirect: 'manual' }),
+        new Promise<never>((_resolve, reject) => {
+          timeout = setTimeout(() => reject(new Error('apple_probe_timeout')), 6000);
+        }),
+      ]);
+      // Yönlendirme izlenmediğinde RN status 0 döndürür; ikisinde de sağlayıcı hazırdır.
+      return response.status === 0 || (response.status >= 200 && response.status < 400);
+    } catch {
+      return false;
+    } finally {
+      if (timeout) clearTimeout(timeout);
+    }
+  })();
+  return appleWebProbe;
+}
+
+/** iOS'ta yerel Sheet, Android'de (veya yerel modül yoksa) tarayıcı OAuth akışı. */
 export async function signInWithApple(): Promise<boolean> {
+  if (Platform.OS !== 'ios') return signInWithBrowserOAuth('apple');
+
   const available = await AppleAuthentication.isAvailableAsync();
   if (!available) throw new Error('apple_unavailable');
 

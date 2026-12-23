@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as WebBrowser from 'expo-web-browser';
 import { useFeature, useFeatureControls } from '@/features/featureControls';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -10,6 +11,7 @@ import {
 } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -24,6 +26,7 @@ import { Screen } from '@/components/ui/Screen';
 import { SIGO_BRAND } from '@/constants/brand';
 import { radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import { trackAction } from '@/features/activity/tracker';
 import {
   fetchCoinCallCharges,
   fetchCoinPackages,
@@ -58,6 +61,8 @@ import type {
 } from '@/features/earnings/types';
 import {
   fetchPaymentConfig,
+  fetchPaymentOrderStatus,
+  startCoinCharge,
   startCoinPurchase,
   type PaymentConfig,
 } from '@/features/payments/api';
@@ -78,6 +83,10 @@ import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 
 type PurchaseNotice = { tone: 'info' | 'success' | 'error'; message: TranslationKey };
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 interface WalletSnapshot {
   packages: CoinPackage[];
@@ -117,12 +126,19 @@ export default function WalletScreen() {
   const router = useRouter();
   const screenOn = useFeature('wallet.screen');
   const { isEnabled, disabled } = useFeatureControls();
-  const params = useLocalSearchParams<{ tab?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; need?: string }>();
   const { user, loading: authLoading } = useAuth();
   const { mode } = useTheme();
   const v = walletVisuals(mode);
 
   const [tab, setTab] = useState<WalletTab>(() => parseTab(params.tab) ?? 'overview');
+
+  // Diğer ekranlardan "bu işlem N coin" bilgisiyle gelindiğinde pakete açık
+  // bir yönlendirme gösterilir; bakiye yetiyorsa uyarı hiç görünmez.
+  const needCoins = (() => {
+    const raw = Number.parseInt(String(params.need ?? ''), 10);
+    return Number.isFinite(raw) && raw > 0 ? raw : null;
+  })();
 
   useEffect(() => {
     if (isEnabled(`wallet.tab_${tab}`)) return;
@@ -166,7 +182,14 @@ export default function WalletScreen() {
   const [error, setError] = useState<TranslationKey | null>(null);
   const [buyingId, setBuyingId] = useState<string | null>(null);
   const [markingRead, setMarkingRead] = useState(false);
-  const [purchaseNotice, setPurchaseNotice] = useState<PurchaseNotice | null>(null);
+  const [purchaseNotice, setPurchaseNotice] = useState<PurchaseNotice | null>(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    const checkout = params.get('checkout');
+    if (checkout === 'cancelled') return { tone: 'error', message: 'wallet.paymentFailed' };
+    if (checkout === 'success') return { tone: 'info', message: 'wallet.paymentStartedBody' };
+    return null;
+  });
   const [selectedEntry, setSelectedEntry] = useState<CoinTransaction | null>(null);
 
   const requestRef = useRef(0);
@@ -467,6 +490,65 @@ export default function WalletScreen() {
     [coinTransactions, earningsTransactions, withdrawals]
   );
 
+  const pollPaymentStatus = useCallback(async (
+    paymentId: string,
+    meta: { packageCode?: string | null; coins?: number | null } = {}
+  ) => {
+    // Huni sonucunun tek kaynağı sunucu onayıdır: başarı, iptal ve zaman aşımı
+    // ayrı olaylar olarak ölçülür, ekrandaki mesaj hepsinde aynı kalır.
+    const funnel = (name: string, extra: Record<string, string | number | boolean | null> = {}) =>
+      trackAction(name, {
+        paymentId,
+        packageCode: meta.packageCode ?? null,
+        coins: meta.coins ?? null,
+        channel: 'web',
+        ...extra,
+      });
+    for (let attempt = 0; attempt < 120; attempt += 1) {
+      await sleep(2500);
+      try {
+        // Sağlayıcı API'sini her turda değil, yaklaşık 10 saniyede bir sorgula.
+        const status = await fetchPaymentOrderStatus(paymentId, attempt % 4 === 0);
+        if (status.status === 'paid') {
+          setPurchaseNotice({
+            tone: 'success',
+            message: status.test ? 'wallet.testPaymentSimulated' : 'wallet.purchaseSuccess',
+          });
+          funnel('checkout_succeeded', { test: Boolean(status.test) });
+          if (!status.test) void loadRef.current('quiet');
+          return;
+        }
+        if (status.status === 'cancelled') {
+          setPurchaseNotice({ tone: 'error', message: 'wallet.paymentFailed' });
+          funnel('checkout_cancelled', { reason: 'provider_cancelled' });
+          return;
+        }
+        if (status.status === 'failed' || status.status === 'refunded') {
+          setPurchaseNotice({ tone: 'error', message: 'wallet.paymentFailed' });
+          funnel('checkout_failed', { reason: status.status });
+          return;
+        }
+      } catch {
+        // Ağ hatasında polling devam eder; başarı yalnızca sunucu onayıyla gösterilir.
+      }
+    }
+    // Beş dakika boyunca onay gelmedi: ödeme yarıda kaldı, kullanıcı döndü mü
+    // bilinmiyor — bu yüzden "iptal" değil "onaysız" olarak kaydedilir.
+    funnel('checkout_unconfirmed', { reason: 'timeout_5min' });
+  }, []);
+
+  // Web'de ödeme sağlayıcısı başarı sayfasına döndüğünde sunucu onayını bekle.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const paymentId = params.get('payment_id');
+    if (!paymentId || params.get('checkout') !== 'success') return;
+    const timer = setTimeout(() => {
+      void pollPaymentStatus(paymentId);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [pollPaymentStatus]);
+
   const handleBuy = useCallback(
     async (pkg: CoinPackage) => {
       if (play.available) {
@@ -476,20 +558,63 @@ export default function WalletScreen() {
       }
       if (!paymentConfig?.configured) {
         setPurchaseNotice({ tone: 'info', message: 'wallet.paymentUnavailableTitle' });
+        trackAction('checkout_unavailable', {
+          packageCode: pkg.code,
+          coins: pkg.totalCoins,
+          channel: 'web',
+          reason: 'not_configured',
+        });
         return;
       }
       setPurchaseNotice(null);
       setBuyingId(pkg.id);
+      trackAction('purchase_tapped', {
+        packageCode: pkg.code,
+        coins: pkg.totalCoins,
+        channel: 'web',
+        provider: paymentConfig.provider ?? null,
+      });
       try {
-        await startCoinPurchase(pkg.id);
+        // UTOPAY test modunda merkezi sağlayıcı akışı; Stripe'ta mevcut akış korunur.
+        const result =
+          paymentConfig.provider === 'utopay'
+            ? await startCoinCharge(pkg.id)
+            : await startCoinPurchase(pkg.id);
         setPurchaseNotice({ tone: 'info', message: 'wallet.paymentStartedBody' });
-      } catch {
+        trackAction('checkout_started', {
+          packageCode: pkg.code,
+          coins: pkg.totalCoins,
+          channel: 'web',
+          provider: paymentConfig.provider ?? null,
+          redirect: Boolean(result.redirectUrl),
+        });
+        if (result.redirectUrl) {
+          if (Platform.OS === 'web' && typeof window !== 'undefined') {
+            window.location.assign(result.redirectUrl);
+          } else {
+            void WebBrowser.openBrowserAsync(result.redirectUrl, {
+              dismissButtonStyle: 'close',
+              enableBarCollapsing: true,
+            });
+          }
+        }
+        void pollPaymentStatus(result.paymentId, {
+          packageCode: pkg.code,
+          coins: pkg.totalCoins,
+        });
+      } catch (error) {
         setPurchaseNotice({ tone: 'error', message: 'wallet.paymentFailed' });
+        trackAction('checkout_failed', {
+          packageCode: pkg.code,
+          coins: pkg.totalCoins,
+          channel: 'web',
+          reason: error instanceof DataError ? error.messageKey : 'request_failed',
+        });
       } finally {
         setBuyingId(null);
       }
     },
-    [paymentConfig, play]
+    [paymentConfig, play, pollPaymentStatus]
   );
 
   async function handleMarkRead() {
@@ -612,6 +737,7 @@ export default function WalletScreen() {
             priceByCode={play.priceByCode}
             pricing={pricing}
             purchaseNotice={purchaseNotice}
+            needCoins={needCoins}
             onBuy={(pkg) => void handleBuy(pkg)}
           />
         );

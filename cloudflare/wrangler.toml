@@ -9,6 +9,9 @@ custom_domain = true
 
 [vars]
 PUBLIC_BASE_URL = "https://pub-ab30e13cc8d94cd3a71c6fa64895d808.r2.dev"
+# Web ödemelerinde UTOPAY birincil; Stripe anahtarları eklenirse bile
+# kazara Stripe'a düşüp ikinci kez tahsilat yapılmaz.
+PAYMENTS_PRIMARY = "utopay"
 SUPABASE_URL = "https://jcgrzizdcnelaitenczl.supabase.co"
 SUPABASE_ANON_KEY = "sb_publishable_ARcrTds2wWG8iW3xpcXA_g_sTR6DqJx"
 LIVEKIT_URL = "wss://tire-986d04vg.livekit.cloud"
@@ -83,5 +86,29 @@ binding = "AI"
 # boş bırakılabilir. Sabit liste için örn. "card,link,alipay" (hesabınızda
 # etkin olmayan yöntem Checkout'ta gösterilmez / hata verebilir).
 # STRIPE_PAYMENT_METHOD_TYPES = ""
+# UTOPAY test modu (canlı ödeme kapalı):
+# UTOPAY paneli > API anahtarları > Test gizli anahtarı (utopay_sk_test_…)
+# wrangler secret put UTOPAY_SECRET_KEY
+# UTOPAY paneli > Webhook'lar > endpoint > whsec_… imza anahtarı
+# wrangler secret put UTOPAY_WEBHOOK_SECRET
+# Panelde kayıtlı endpoint: https://www.sigochat.com/api/webhooks/utopay
+# Test akışını uygulamada öne almak için (isteğe bağlı):
+# PAYMENTS_PRIMARY = "utopay"
+# Canlı UTOPAY varsayılan olarak kapalıdır. Açmak için ayrıca
+# UTOPAY_LIVE_SECRET_KEY ve UTOPAY_LIVE_ENABLED="true" gerekir; sağlayıcı
+# ayrıca Süper Admin canlı onayı olmadan live moda alınamaz.
+# HZURA Casino API seamless-wallet callback'i için sandbox USD cüzdanı.
+# HZURA'nın verdiği imza sırrı yalnızca secret olarak tutulur:
+# wrangler secret put HZURA_WALLET_SIGNING_SECRET
+[[durable_objects.bindings]]
+name = "HZURA_WALLET"
+class_name = "HzuraSandboxWallet"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["HzuraSandboxWallet"]
+
+# Disk IO bütçesi (Free plan) 2026-12-22'de tükendiği için tetik */5'e çekildi.
+# Push dağıtımı asıl olarak insert trigger'ının çağırdığı /push/wake ile olur.
 [triggers]
-crons = ["* * * * *"]
+crons = ["*/5 * * * *"]

@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
-import { colors, spacing } from '@/constants/theme';
+import { Button } from '@/components/ui/Button';
+import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
 import { adminRpc } from '@/features/admin/api';
 import { fmtDateTime, fmtNumber } from '@/features/admin/format';
@@ -17,6 +18,7 @@ import {
   LoadingBlock,
   ReasonSheet,
   SectionCard,
+  Sheet,
   StatGrid,
   StatTile,
   StatusBadge,
@@ -146,6 +148,61 @@ function Overview() {
   const [toggling, setToggling] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [rewardDraft, setRewardDraft] = useState<{
+    gold: string;
+    silver: string;
+    bronze: string;
+    mode: 'auto' | 'manual';
+  } | null>(null);
+  const [savingRewards, setSavingRewards] = useState(false);
+
+  const rewardDraftValues =
+    rewardDraft ??
+    {
+      gold: String(data?.settings.weekly_gold_coins ?? 0),
+      silver: String(data?.settings.weekly_silver_coins ?? 0),
+      bronze: String(data?.settings.weekly_bronze_coins ?? 0),
+      mode: data?.settings.first_place_credit_mode === 'manual' ? ('manual' as const) : ('auto' as const),
+    };
+
+  const saveRewards = async () => {
+    if (savingRewards || !data) return;
+    const g = Number(rewardDraftValues.gold.trim());
+    const s = Number(rewardDraftValues.silver.trim());
+    const b = Number(rewardDraftValues.bronze.trim());
+    if (
+      rewardDraftValues.gold.trim() === '' ||
+      rewardDraftValues.silver.trim() === '' ||
+      rewardDraftValues.bronze.trim() === '' ||
+      ![g, s, b].every((value) => Number.isInteger(value) && value >= 0 && value <= 10000000)
+    ) {
+      setNotice(null);
+      setActionError('Coin ödülleri 0 ile 10.000.000 arasında tam sayı olmalıdır.');
+      return;
+    }
+    setSavingRewards(true);
+    setNotice(null);
+    setActionError(null);
+    try {
+      await adminRpc('admin_update_star_settings', {
+        p_patch: {
+          weekly_gold_coins: g,
+          weekly_silver_coins: s,
+          weekly_bronze_coins: b,
+          first_place_credit_mode: rewardDraftValues.mode,
+        },
+      });
+      setRewardDraft(null);
+      setNotice(
+        'Ödül coinleri kaydedildi; bu hafta otomatik açılan aktif yarışmanın 1./2./3. sıra ödülleri de güncellendi.'
+      );
+      query.reload();
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : 'İşlem tamamlanamadı.');
+    } finally {
+      setSavingRewards(false);
+    }
+  };
 
   const toggleEnabled = async () => {
     if (!data || toggling) return;
@@ -215,6 +272,12 @@ function Overview() {
                     value: `${fmtDateTime(data.active_contest.starts_at)} → ${fmtDateTime(data.active_contest.ends_at)}`,
                   },
                   { label: 'Saat dilimi', value: data.active_contest.timezone },
+                  {
+                    label: 'Ödül (1/2/3)',
+                    value: `${fmtNumber(data.active_contest.gold_coins)} / ${fmtNumber(
+                      data.active_contest.silver_coins
+                    )} / ${fmtNumber(data.active_contest.bronze_coins)}`,
+                  },
                   { label: 'Sonuç', value: fmtNumber(data.active_contest.results_count) },
                   { label: 'Bekleyen ödül', value: fmtNumber(data.active_contest.pending_rewards) },
                 ]}
@@ -222,6 +285,59 @@ function Overview() {
             ) : (
               <EmptyBlock title="Aktif yarışma yok" hint="Yarışmalar sekmesinden taslağı başlatın." />
             )}
+          </SectionCard>
+
+          <SectionCard
+            title="Haftalık ödül coinleri"
+            subtitle="Değiştirdiğinizde bu hafta otomatik açılan aktif yarışmanın 1./2./3. sıra coin ödülleri de anında güncellenir; finalde kazananlara bu tutarlar yüklenir."
+          >
+            <RewardField
+              label="1. sıra (altın) coin"
+              value={rewardDraftValues.gold}
+              onChangeText={(value) => setRewardDraft({ ...rewardDraftValues, gold: value })}
+              editable={canManage && !savingRewards}
+            />
+            <RewardField
+              label="2. sıra (gümüş) coin"
+              value={rewardDraftValues.silver}
+              onChangeText={(value) => setRewardDraft({ ...rewardDraftValues, silver: value })}
+              editable={canManage && !savingRewards}
+            />
+            <RewardField
+              label="3. sıra (bronz) coin"
+              value={rewardDraftValues.bronze}
+              onChangeText={(value) => setRewardDraft({ ...rewardDraftValues, bronze: value })}
+              editable={canManage && !savingRewards}
+            />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+              <ActionPill
+                label={rewardDraftValues.mode === 'auto' ? '1. sıra: Otomatik yükleme ✓' : '1. sıra: Otomatik yükleme'}
+                icon="flash"
+                tone={rewardDraftValues.mode === 'auto' ? 'accent' : 'neutral'}
+                disabled={!canManage || savingRewards}
+                onPress={() => setRewardDraft({ ...rewardDraftValues, mode: 'auto' })}
+              />
+              <ActionPill
+                label={rewardDraftValues.mode === 'manual' ? '1. sıra: Manuel dağıtım ✓' : '1. sıra: Manuel dağıtım'}
+                icon="hand-left"
+                tone={rewardDraftValues.mode === 'manual' ? 'accent' : 'neutral'}
+                disabled={!canManage || savingRewards}
+                onPress={() => setRewardDraft({ ...rewardDraftValues, mode: 'manual' })}
+              />
+            </View>
+            {canManage ? (
+              <View style={{ flexDirection: 'row' }}>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    label={savingRewards ? 'Kaydediliyor…' : 'Ödül coinlerini kaydet'}
+                    variant="primary"
+                    loading={savingRewards}
+                    disabled={savingRewards}
+                    onPress={() => void saveRewards()}
+                  />
+                </View>
+              </View>
+            ) : null}
           </SectionCard>
 
           <SectionCard title="Puanlama ayarları">
@@ -274,8 +390,9 @@ function Overview() {
             ) : null}
             <InfoBanner>
               STAR gizliyken uygulamadaki tüm STAR butonları, profil bölümü ve STAR ekranı görünmez.
-              Açtığınızda hepsi geri gelir. Haftalık coin hediyeleri ve 1. sıra dağıtım modu web
-              yönetim panelindeki SIGO STAR ayarlarından değiştirilir.
+              Açtığınızda hepsi geri gelir. Haftalık coin ödülleri ve 1. sıra dağıtım modu yukarıdaki
+              alandan değiştirilir; kaydettiğinizde bu haftanın aktif yarışması ve sonraki otomatik
+              haftalar aynı tutarları kullanır.
             </InfoBanner>
           </SectionCard>
 
@@ -342,6 +459,52 @@ function Contests() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [coinEdit, setCoinEdit] = useState<{
+    contest: StarContest;
+    gold: string;
+    silver: string;
+    bronze: string;
+    mode: 'auto' | 'manual';
+  } | null>(null);
+  const [coinSaving, setCoinSaving] = useState(false);
+  const [coinError, setCoinError] = useState<string | null>(null);
+
+  const saveContestCoins = async () => {
+    if (!coinEdit || coinSaving) return;
+    const g = Number(coinEdit.gold.trim());
+    const s = Number(coinEdit.silver.trim());
+    const b = Number(coinEdit.bronze.trim());
+    if (
+      coinEdit.gold.trim() === '' ||
+      coinEdit.silver.trim() === '' ||
+      coinEdit.bronze.trim() === '' ||
+      ![g, s, b].every((value) => Number.isInteger(value) && value >= 0 && value <= 10000000)
+    ) {
+      setCoinError('Coin ödülleri 0 ile 10.000.000 arasında tam sayı olmalıdır.');
+      return;
+    }
+    setCoinSaving(true);
+    setCoinError(null);
+    setNotice(null);
+    try {
+      await adminRpc('admin_update_star_contest', {
+        p_contest_id: coinEdit.contest.id,
+        p_patch: {
+          gold_coins: g,
+          silver_coins: s,
+          bronze_coins: b,
+          first_place_credit_mode: coinEdit.mode,
+        },
+      });
+      setNotice('Yarışma coin ödülleri güncellendi; finalde kazananlara yeni tutarlar yüklenir.');
+      setCoinEdit(null);
+      query.reload();
+    } catch (caught) {
+      setCoinError(caught instanceof Error ? caught.message : 'İşlem tamamlanamadı.');
+    } finally {
+      setCoinSaving(false);
+    }
+  };
 
   const runStatus = async (contest: StarContest, kind: 'start' | 'resume' | 'pause' | 'distribute') => {
     setBusy(true);
@@ -443,6 +606,25 @@ function Contests() {
           />
           {canManage ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+              {contest.status === 'active' || contest.status === 'draft' || contest.status === 'paused' ? (
+                <ActionPill
+                  label="Ödülleri düzenle"
+                  icon="cash"
+                  tone="neutral"
+                  disabled={busy}
+                  onPress={() => {
+                    setCoinError(null);
+                    setNotice(null);
+                    setCoinEdit({
+                      contest,
+                      gold: String(contest.gold_coins),
+                      silver: String(contest.silver_coins),
+                      bronze: String(contest.bronze_coins),
+                      mode: contest.first_place_credit_mode === 'manual' ? 'manual' : 'auto',
+                    });
+                  }}
+                />
+              ) : null}
               {contest.status === 'draft' ? (
                 <ActionPill label="Başlat" icon="play" disabled={busy} onPress={() => void runStatus(contest, 'start')} />
               ) : null}
@@ -498,7 +680,97 @@ function Contests() {
 
       {query.data && query.data.items.length === 0 ? <EmptyBlock title="Henüz yarışma yok" /> : null}
 
-      <InfoBanner>Yeni yarışma oluşturma ve düzenleme web yönetim panelindeki SIGO STAR sayfasındadır.</InfoBanner>
+      <InfoBanner>
+        Yeni yarışma oluşturma ve diğer alanların düzenlenmesi web yönetim panelindeki SIGO STAR
+        sayfasındadır. Aktif yarışmada buradan 1./2./3. sıra coin ödülleri ve 1. sıra ödül modu
+        değiştirilebilir.
+      </InfoBanner>
+
+      <Sheet
+        visible={Boolean(coinEdit)}
+        title="Yarışma coin ödüllerini düzenle"
+        subtitle={coinEdit ? coinEdit.contest.title : undefined}
+        onClose={() => {
+          if (!coinSaving) {
+            setCoinEdit(null);
+            setCoinError(null);
+          }
+        }}
+        footer={
+          <View style={{ gap: spacing.sm }}>
+            {coinError ? (
+              <AppText variant="caption" color={colors.danger}>
+                {coinError}
+              </AppText>
+            ) : null}
+            <Button
+              label={coinSaving ? 'Kaydediliyor…' : 'Kaydet'}
+              variant="primary"
+              loading={coinSaving}
+              disabled={coinSaving}
+              onPress={() => void saveContestCoins()}
+            />
+            <Button
+              label="Vazgeç"
+              variant="secondary"
+              disabled={coinSaving}
+              onPress={() => {
+                setCoinEdit(null);
+                setCoinError(null);
+              }}
+            />
+          </View>
+        }
+      >
+        {coinEdit ? (
+          <>
+            <RewardField
+              label="1. sıra (altın) coin"
+              value={coinEdit.gold}
+              onChangeText={(value) => setCoinEdit({ ...coinEdit, gold: value })}
+              editable={!coinSaving}
+            />
+            <RewardField
+              label="2. sıra (gümüş) coin"
+              value={coinEdit.silver}
+              onChangeText={(value) => setCoinEdit({ ...coinEdit, silver: value })}
+              editable={!coinSaving}
+            />
+            <RewardField
+              label="3. sıra (bronz) coin"
+              value={coinEdit.bronze}
+              onChangeText={(value) => setCoinEdit({ ...coinEdit, bronze: value })}
+              editable={!coinSaving}
+            />
+            <View style={{ gap: spacing.xs }}>
+              <AppText variant="caption" color={colors.textSecondary}>
+                1. sıra ödülü nasıl yüklensin?
+              </AppText>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                <ActionPill
+                  label={coinEdit.mode === 'auto' ? 'Otomatik yükleme ✓' : 'Otomatik yükleme'}
+                  icon="flash"
+                  tone={coinEdit.mode === 'auto' ? 'accent' : 'neutral'}
+                  disabled={coinSaving}
+                  onPress={() => setCoinEdit({ ...coinEdit, mode: 'auto' })}
+                />
+                <ActionPill
+                  label={coinEdit.mode === 'manual' ? 'Manuel dağıtım ✓' : 'Manuel dağıtım'}
+                  icon="hand-left"
+                  tone={coinEdit.mode === 'manual' ? 'accent' : 'neutral'}
+                  disabled={coinSaving}
+                  onPress={() => setCoinEdit({ ...coinEdit, mode: 'manual' })}
+                />
+              </View>
+            </View>
+            <InfoBanner>
+              Değişiklikler yarışma finalinde kazananlara bu tutarlarla yüklenir; henüz sonuçlanmamış
+              her durumda (aktif, duraklatılmış, taslak) geçerlidir. Manuel modda 1. sıra ödülü elle
+              dağıtılana kadar bekler.
+            </InfoBanner>
+          </>
+        ) : null}
+      </Sheet>
 
       <ReasonSheet
         visible={Boolean(action)}
@@ -667,3 +939,45 @@ function Moderation() {
     </ScrollView>
   );
 }
+
+function RewardField({
+  label,
+  value,
+  onChangeText,
+  editable,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  editable: boolean;
+}) {
+  return (
+    <View style={{ gap: spacing.xs }}>
+      <AppText variant="caption" color={colors.textSecondary}>
+        {label}
+      </AppText>
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        editable={editable}
+        keyboardType="number-pad"
+        placeholder="0"
+        placeholderTextColor={colors.muted}
+        style={[styles.field, editable ? null : { opacity: 0.6 }]}
+      />
+    </View>
+  );
+}
+
+const styles = themedStyles(() => ({
+  field: {
+    height: 46,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.md,
+    color: colors.text,
+    fontSize: 15,
+  },
+}));

@@ -22,6 +22,7 @@ import {
 } from '../ui';
 import { AGENCY_ROLE, AGENCY_STATUS, CALC_METHOD, LEDGER_STATUS, PAYOUT_STATUS, VERIFICATION, statusMeta } from './labels';
 import { Field, RowCard, TextBox, money } from './common';
+import { AgencyVerificationSection } from './VerificationSection';
 import type { AgencyDetail, AgencyRow, CommissionPlan, Paged } from './types';
 
 const LIMIT = 20;
@@ -232,6 +233,8 @@ function AgencySheet({ id, onClose, onChanged }: { id: string; onClose: () => vo
               ]}
             />
           </SectionCard>
+
+          <AgencyVerificationSection agencyId={id} canReview={canManage} onChanged={query.reload} />
 
           <SectionCard title="Cüzdanlar" subtitle="Komisyon defterinden türetilir; doğrudan yazılamaz.">
             {wallets.length === 0 ? (

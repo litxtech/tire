@@ -31,6 +31,7 @@ import { WOMEN_MA_LANDINGS } from './landings-women-ma.mjs';
 import { WOMEN_EARN_LANDINGS } from './landings-women-earn.mjs';
 import { WOMEN_WORLD_LANDINGS } from './landings-women-world.mjs';
 import { WOMEN_EDITORIAL_LANDINGS } from './landings-women-editorial.mjs';
+import { WOMEN_VE_EARN_LANDINGS } from './landings-women-ve-earn.mjs';
 import { WORLD_HEART_LANDINGS, WORLD_HEART_TOPICS } from './landings-world-heart.mjs';
 import { SEARCH_VARIANTS_LANDINGS, SEARCH_VARIANT_TOPICS } from './landings-search-variants.mjs';
 import { NIGHT_VIDEO_LANDINGS, NIGHT_VIDEO_TOPICS } from './landings-night-video.mjs';
@@ -45,6 +46,13 @@ import { DATING_ALT_LANDINGS, DATING_ALT_TOPICS, RELATIONSHIP_LANDINGS, RELATION
 import { MESSAGING_ALT_LANDINGS, MESSAGING_ALT_TOPICS, SOCIAL_ALT_LANDINGS, SOCIAL_ALT_TOPICS, PRIVACY_LANDINGS, PRIVACY_TOPICS } from './landings-messaging.mjs';
 import { IDENTITY_GUIDE_LANDINGS, IDENTITY_GUIDE_TOPICS } from './landings-identity-guides.mjs';
 import { IDENTITY_COUNTRY_LANDINGS, IDENTITY_COUNTRY_TOPICS, identityCountryGuidesForLanguage } from './landings-identity-countries.mjs';
+import {
+  SIGO_HUB_LANDINGS,
+  SIGO_HUB_LINK_LABELS,
+  SIGO_HUB_LINK_TOPICS,
+  SIGO_HUB_NAV,
+  SIGO_HUB_TOPIC,
+} from './landings-sigo-hub.mjs';
 
 // Earn pages stay out of routes and the sitemap until payouts are actually
 // configured (finance_settings.payout_provider and earnings_hold_hours set).
@@ -64,6 +72,7 @@ export const LANDING_TOPICS = [
   'flirtChat',
   'intimateChat',
   'brand',
+  SIGO_HUB_TOPIC,
   'vsSugo',
   'sugoAlt',
   'omegleAlt',
@@ -1721,6 +1730,7 @@ export const LANDINGS = [
   ...ALTERNATIVE_LANDINGS,
   ...FLIRT_CHAT_LANDINGS,
   ...INTIMATE_CHAT_LANDINGS,
+  ...SIGO_HUB_LANDINGS,
   ...BRAND_LANDINGS,
   ...WORLD_LANDINGS,
   ...EARN_LANDINGS,
@@ -1750,6 +1760,7 @@ export const LANDINGS = [
   ...(WOMEN_EARN_LIVE ? WOMEN_EARN_LANDINGS : []),
   ...WOMEN_WORLD_LANDINGS,
   ...WOMEN_EDITORIAL_LANDINGS,
+  ...WOMEN_VE_EARN_LANDINGS,
   ...LANGUAGE_PRACTICE_LANDINGS,
   ...HOBBY_LANDINGS,
   ...MISSING_ALTERNATIVE_LANDINGS,
@@ -1766,6 +1777,59 @@ export const LANDINGS = [
 for (const page of LANDINGS) {
   const lang = getLanguage(page.language);
   if (!page.slug) page.slug = lang?.slugs?.[page.topic] ?? page.topic;
+}
+
+// ---------------------------------------------------------------------------
+// Brand hub wiring (/{language}/sigo/)
+//
+// The hub is the entity page for the bare word "Sigo". It links out to the
+// brand-intent pages that answer the follow-up questions in the same language,
+// and each of those pages hands an anchor back to the hub so the cluster is
+// reciprocal rather than a one-way fan. Brand pages pass the bare "Sigo"
+// anchor, the how-to guides pass the local "what is Sigo" question.
+// ---------------------------------------------------------------------------
+const HUB_RETURN_LABEL = {
+  brand: 'brand',
+  sigoBrand: 'brand',
+  sigoChat: 'brand',
+  whySigo: 'brand',
+  sigoTrust: 'brand',
+  sigoFree: 'brand',
+  sigoWiki: 'brand',
+  vsSugo: 'brand',
+  sugoAlt: 'brand',
+  webChat: 'brand',
+  videoCallSigo: 'brand',
+  howToUseSigo: 'what',
+  howToCallSigo: 'what',
+  howToTranslateSigo: 'what',
+  howToBuyCoins: 'what',
+  safetyCenter: 'what',
+};
+
+const landingByTopic = (language, topic) =>
+  LANDINGS.find((page) => page.language === language && page.topic === topic) || null;
+
+for (const hub of LANDINGS) {
+  if (hub.topic !== SIGO_HUB_TOPIC) continue;
+  const labels = SIGO_HUB_LINK_LABELS[hub.language] || {};
+  hub.links = SIGO_HUB_LINK_TOPICS.map(([topic, labelKey]) => {
+    const target = landingByTopic(hub.language, topic);
+    if (!target || !labels[labelKey]) return null;
+    return { href: `/${hub.language}/${target.slug}/`, label: labels[labelKey] };
+  }).filter(Boolean);
+}
+
+for (const page of LANDINGS) {
+  const labelKey = HUB_RETURN_LABEL[page.topic];
+  if (!labelKey) continue;
+  const hub = landingByTopic(page.language, SIGO_HUB_TOPIC);
+  const label = SIGO_HUB_NAV[page.language]?.[labelKey];
+  if (!hub || !label) continue;
+  const href = `/${page.language}/${hub.slug}/`;
+  page.links = Array.isArray(page.links) ? page.links : [];
+  if (page.links.some((link) => link.href === href)) continue;
+  page.links.unshift({ href, label });
 }
 
 // Link the worldwide gay/lesbian friend guides to the country-specific guides

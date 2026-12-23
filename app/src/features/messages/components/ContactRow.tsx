@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { memo } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
@@ -12,14 +13,14 @@ import type { MessageContact } from '../contacts';
 interface ContactRowProps {
   contact: MessageContact;
   starting?: boolean;
-  onPress: () => void;
+  onPress: (contact: MessageContact) => void;
 }
 
 /**
  * "Yeni mesaj" listesindeki kişi satırı. Yalnızca sunucudan gelen herkese açık
  * alanlar gösterilir; çevrimiçi bilgisi iki dakikalık varlık penceresine dayanır.
  */
-export function ContactRow({ contact, starting = false, onPress }: ContactRowProps) {
+export const ContactRow = memo(function ContactRow({ contact, starting = false, onPress }: ContactRowProps) {
   const { t, locale } = useI18n();
   const name = peerName(contact);
   const lastSeen = !contact.isOnline ? formatLastSeen(contact.lastSeenAt, locale) : null;
@@ -30,7 +31,7 @@ export function ContactRow({ contact, starting = false, onPress }: ContactRowPro
       accessibilityLabel={name}
       accessibilityState={{ disabled: starting }}
       disabled={starting}
-      onPress={onPress}
+      onPress={() => onPress(contact)}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
@@ -88,4 +89,4 @@ export function ContactRow({ contact, starting = false, onPress }: ContactRowPro
       )}
     </Pressable>
   );
-}
+});

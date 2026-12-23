@@ -336,6 +336,52 @@ export interface AgencyPayoutProfile {
   created_at: string;
 }
 
+/** Kurumsal doğrulama panelinin belge türleri (sunucu sözlüğüyle birebir). */
+export type AgencyDocumentKind =
+  | 'business_registration'
+  | 'tax_document'
+  | 'id_document'
+  | 'proof_of_address'
+  | 'website_screenshot'
+  | 'contract'
+  | 'other';
+
+export type AgencyDocumentStatus = 'submitted' | 'accepted' | 'rejected' | 'removed';
+
+export interface AgencyDocumentRow {
+  id: string;
+  kind: AgencyDocumentKind;
+  storage_path: string;
+  original_name: string | null;
+  mime_type: string;
+  size_bytes: number;
+  document_status: AgencyDocumentStatus;
+  review_note: string | null;
+  created_at: string;
+}
+
+export interface AgencyVerificationPayoutProfile extends AgencyPayoutProfile {
+  is_default: boolean;
+  review_note: string | null;
+}
+
+export interface AgencyVerificationOverview {
+  agency_id: string;
+  agency_status: string;
+  verification_status: string;
+  required_kinds: AgencyDocumentKind[];
+  present_kinds: AgencyDocumentKind[];
+  missing_kinds: AgencyDocumentKind[];
+  documents: AgencyDocumentRow[];
+  document_count: number;
+  payout_profiles: AgencyVerificationPayoutProfile[];
+  payout_ready: boolean;
+  agreement_accepted: boolean;
+  contact_ready: boolean;
+  can_submit: boolean;
+  checklist: { key: string; done: boolean }[];
+}
+
 export interface AgencyPayout {
   id: string;
   amount_minor: number;

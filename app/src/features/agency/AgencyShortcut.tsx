@@ -55,7 +55,11 @@ export function AgencyShortcut() {
     <Pressable
       accessibilityRole="button"
       onPress={() => router.push('/agency')}
-      style={({ pressed }) => ({ marginTop: spacing.lg, opacity: pressed ? 0.88 : 1 })}
+      style={({ pressed }) => ({
+        marginTop: spacing.md,
+        opacity: pressed ? 0.9 : 1,
+        transform: [{ scale: pressed ? 0.985 : 1 }],
+      })}
     >
       <LinearGradient
         colors={dark ? ['#16121F', '#0E0C14'] : ['#FFFFFF', '#F7F5FF']}
@@ -64,29 +68,30 @@ export function AgencyShortcut() {
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          gap: spacing.md,
-          padding: spacing.md,
-          borderRadius: radius.lg,
+          gap: 10,
+          paddingHorizontal: 11,
+          paddingVertical: 10,
+          borderRadius: radius.lg - 2,
           borderWidth: 1,
           borderColor: dark ? 'rgba(124,92,255,0.3)' : '#E6E0FF',
           overflow: 'hidden',
           shadowColor: '#4F35E0',
-          shadowOpacity: dark ? 0 : 0.08,
-          shadowRadius: 12,
+          shadowOpacity: dark ? 0 : 0.1,
+          shadowRadius: 10,
           shadowOffset: { width: 0, height: 4 },
-          elevation: dark ? 0 : 2,
+          elevation: 2,
         }}
       >
         <View
           pointerEvents="none"
           style={{
             position: 'absolute',
-            end: -22,
-            top: -30,
-            width: 92,
-            height: 92,
-            borderRadius: 46,
-            backgroundColor: dark ? 'rgba(124,92,255,0.08)' : 'rgba(124,92,255,0.06)',
+            end: -18,
+            top: -24,
+            width: 76,
+            height: 76,
+            borderRadius: 38,
+            backgroundColor: dark ? 'rgba(124,92,255,0.08)' : 'rgba(124,92,255,0.07)',
           }}
         />
         <LinearGradient
@@ -94,20 +99,25 @@ export function AgencyShortcut() {
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={{
-            width: 42,
-            height: 42,
-            borderRadius: 21,
+            width: 36,
+            height: 36,
+            borderRadius: 12,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <Ionicons name="shield-checkmark" size={20} color="#FFFFFF" />
+          <Ionicons name="shield-checkmark" size={18} color="#FFFFFF" />
         </LinearGradient>
         <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-          <AppText style={{ fontSize: 14.5, fontWeight: '800' }} numberOfLines={1}>
+          <AppText style={{ fontSize: 14, fontWeight: '800' }} numberOfLines={1}>
             {t('agency.title')}
           </AppText>
-          <AppText variant="small" color={colors.textSecondary} numberOfLines={1}>
+          <AppText
+            variant="small"
+            color={colors.textSecondary}
+            numberOfLines={1}
+            style={{ fontSize: 11.5, lineHeight: 15 }}
+          >
             {subtitle}
           </AppText>
         </View>
@@ -127,7 +137,7 @@ export function AgencyShortcut() {
         >
           <Ionicons
             name={isRTL ? 'chevron-back' : 'chevron-forward'}
-            size={15}
+            size={14}
             color={arrowColor}
           />
         </View>

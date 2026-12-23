@@ -24,8 +24,11 @@ import { SheetAction } from '@/features/messages/components/SheetAction';
 import {
   deleteNotifications,
   listNotifications,
+  markNotificationsRead,
 } from '@/features/notifications/api';
 import { NotificationRow } from '@/features/notifications/components/NotificationRow';
+import { rememberNotificationEntry } from '@/features/notifications/detailCache';
+import { adminAlertLink, notificationTarget } from '@/features/notifications/describe';
 import { useNotifications } from '@/features/notifications/NotificationsProvider';
 import { prefetchPublicProfile } from '@/features/profile/publicProfileCache';
 import type {
@@ -178,6 +181,12 @@ function NotificationsScreenInner() {
         if (requestRef.current === requestId) {
           setLoading(false);
           setRefreshing(false);
+        } else {
+          // Daha yeni bir istek (ör. realtime tetikli sessiz tazeleme) bu
+          // isteği geçersiz kıldıysa yükleme göstergesi sonsuza dek açık
+          // kalmasın; sessiz tazeleme yükleme bayraklarını yönetmez.
+          if (mode === 'initial') setLoading(false);
+          if (mode === 'refresh') setRefreshing(false);
         }
       }
     },
@@ -218,9 +227,12 @@ function NotificationsScreenInner() {
       }
       // Önbellekteki liste anında görünür; yalnızca bayat veri arkada tazelenir.
       if (Date.now() - cachedNow.loadedAt > NOTIFICATIONS_REVALIDATE_MS) {
-        void load('quiet');
+        void load('quiet').then(() => void markVisibleRead());
+      } else if (cachedNow.items.some((item) => !item.readAt)) {
+        // Önbellekten açılan listede okunmamış satır varsa da okundu işaretlenir.
+        void markVisibleRead();
       }
-    }, [load, userId])
+    }, [load, markVisibleRead, userId])
   );
 
   // Sayfa açıkken gelen bildirim anında listeye ve rozete yansır.
@@ -320,71 +332,61 @@ function NotificationsScreenInner() {
 
   const openEntry = useCallback(
     (entry: NotificationEntry) => {
-      switch (entry.kind) {
-        case 'like':
-        case 'comment':
-        case 'gift': {
-          const postId = dataString(entry.data, 'post_id');
-          if (postId) router.push({ pathname: '/post/[id]', params: { id: postId } });
-          break;
+      const detailHref = {
+        pathname: '/notification/[id]',
+        params: { id: entry.items[0]?.id ?? entry.key },
+      } as const;
+      if (entry.kind === 'system') {
+        // Yönetici olay bildirimleri (ör. "kullanıcı kayıt oldu") doğrudan
+        // hedef ekranını açar; detay kartında ekstra "Aç" adımı yok.
+        const adminLink = adminAlertLink(entry);
+        if (adminLink) {
+          router.push(adminLink as Href);
+          return;
         }
-        case 'friend_request':
-          router.push('/friends?tab=incoming' as Href);
-          break;
-        case 'friend_accept':
-        case 'profile_view':
-          if (entry.actor) {
-            prefetchPublicProfile({ id: entry.actor.id, username: entry.actor.username });
-            router.push({
-              pathname: '/u/[username]',
-              params: { username: entry.actor.username, id: entry.actor.id },
-            });
-          }
-          break;
-        case 'message': {
-          const conversationId = dataString(entry.data, 'conversation_id');
-          if (conversationId) {
-            router.push({ pathname: '/chat/[id]', params: { id: conversationId } });
-          }
-          break;
-        }
-        case 'missed_call':
-          router.push('/calls');
-          break;
-        case 'private_photo_sale':
-          router.push('/private-photos/sales');
-          break;
-        case 'task': {
-          const taskKind = dataString(entry.data, 'task_kind') ?? '';
-          const deepLink = dataString(entry.data, 'deep_link');
-          if (deepLink && deepLink.startsWith('/task/')) {
-            router.push(deepLink as Href);
-          } else {
-            router.push(taskKind.startsWith('referral_') ? '/invite' : '/tasks');
-          }
-          break;
-        }
-        case 'finance': {
-          const financeKind = dataString(entry.data, 'finance_kind') ?? '';
-          if (financeKind.startsWith('withdrawal_')) router.push('/earnings/withdrawals');
-          else if (financeKind.startsWith('kyc_')) router.push('/earnings/kyc');
-          else router.push('/wallet');
-          break;
-        }
-        case 'system': {
-          let deepLink = dataString(entry.data, 'deep_link');
-          // Destek bildirimleri tarihsel olarak /support/<id> yazıyor; ekran /help/<id>.
-          if (deepLink && deepLink.startsWith('/support/')) {
-            deepLink = `/help/${deepLink.slice('/support/'.length)}`;
-          }
-          if (deepLink && deepLink.startsWith('/') && deepLink !== '/notifications') {
-            router.push(deepLink as Href);
-          }
-          break;
-        }
+        rememberNotificationEntry(entry);
+        router.push(detailHref);
+        return;
       }
+      if (
+        (entry.kind === 'friend_accept' ||
+          entry.kind === 'profile_view' ||
+          (entry.kind === 'gift' && !dataString(entry.data, 'post_id'))) &&
+        entry.actor
+      ) {
+        prefetchPublicProfile({ id: entry.actor.id, username: entry.actor.username });
+      }
+      const target = notificationTarget(entry);
+      if (target) {
+        router.push(target);
+        return;
+      }
+      // Hedefi olmayan bildirim (ör. uzun metinli duyuru) detay sayfasında açılır.
+      rememberNotificationEntry(entry);
+      router.push(detailHref);
     },
     [router]
+  );
+
+  /** Tıklanan bildirim anında okundu görünür; sayaç sunucu yanıtıyla eşitlenir. */
+  const markEntryRead = useCallback(
+    (entry: NotificationEntry) => {
+      const unreadIds = entry.items
+        .filter((item) => !item.readAt)
+        .map((item) => item.id);
+      if (unreadIds.length === 0) return;
+      const stamp = new Date().toISOString();
+      const idSet = new Set(unreadIds);
+      setItems((prev) =>
+        prev.map((item) =>
+          idSet.has(item.id) && !item.readAt ? { ...item, readAt: stamp } : item
+        )
+      );
+      void markNotificationsRead(unreadIds)
+        .then((remaining) => setUnread(remaining))
+        .catch(() => undefined);
+    },
+    [setUnread]
   );
 
   const onPressEntry = useCallback(
@@ -393,9 +395,10 @@ function NotificationsScreenInner() {
         toggleEntry(entry.key);
         return;
       }
+      markEntryRead(entry);
       openEntry(entry);
     },
-    [openEntry, selecting, toggleEntry]
+    [markEntryRead, openEntry, selecting, toggleEntry]
   );
 
   const onLongPressEntry = useCallback(
@@ -531,6 +534,7 @@ function NotificationsScreenInner() {
       ) : (
         <FlatList
           data={entries}
+          extraData={selecting ? selected : false}
           keyExtractor={(entry) => entry.key}
           contentContainerStyle={{
             paddingHorizontal: spacing.md,
@@ -548,7 +552,7 @@ function NotificationsScreenInner() {
           onEndReachedThreshold={0.4}
           initialNumToRender={10}
           maxToRenderPerBatch={8}
-          windowSize={7}
+          windowSize={5}
           removeClippedSubviews={Platform.OS === 'android'}
           updateCellsBatchingPeriod={40}
           renderItem={({ item }) => (
@@ -556,8 +560,8 @@ function NotificationsScreenInner() {
               entry={item}
               selecting={selecting}
               selected={selected.has(item.key)}
-              onPress={() => onPressEntry(item)}
-              onLongPress={() => onLongPressEntry(item)}
+              onPress={onPressEntry}
+              onLongPress={onLongPressEntry}
             />
           )}
           ListFooterComponent={

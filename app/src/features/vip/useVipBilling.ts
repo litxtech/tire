@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
+import { trackAction } from '@/features/activity/tracker';
 import { ApiError } from '@/services/errors';
 import { verifyAppleVipPurchase, verifyGoogleVipPurchase } from './api';
 import { getVipSnapshot, loadVipStatus, refreshVipStatus } from './statusStore';
@@ -177,6 +178,7 @@ export function useVipBilling({ products, onVerified }: UseVipBillingOptions) {
       if (!token || !code) {
         setBuyingCode(null);
         setError('failed');
+        trackAction('vip_purchase_failed', { reason: 'unknown_product', productId });
         return;
       }
       // Aynı işlemin tekrar dinlenmesi çift doğrulama çağrısı üretmesin;
@@ -205,6 +207,10 @@ export function useVipBilling({ products, onVerified }: UseVipBillingOptions) {
       } catch (err) {
         // Doğrulanamayan işlem kapatılmaz; mağaza otomatik iade eder.
         setError(isNotConfigured(err) ? 'notConfigured' : 'verify');
+        trackAction('vip_purchase_failed', {
+          planCode: code,
+          reason: isNotConfigured(err) ? 'not_configured' : 'server_verify',
+        });
       } finally {
         verifyingRef.current.delete(key);
         setVerifyingCode(null);
@@ -212,6 +218,7 @@ export function useVipBilling({ products, onVerified }: UseVipBillingOptions) {
       if (!verified) return;
       // Sunucu VIP'i açtı; ekran durumu mağaza kapanışını beklemeden tazelenir.
       setError(null);
+      trackAction('vip_purchase_completed', { planCode: code, platform: Platform.OS });
       onVerifiedRef.current?.();
       try {
         // Yalnızca sunucu 2xx döndükten sonra işlem tamamlanır. Kapanış
@@ -232,10 +239,16 @@ export function useVipBilling({ products, onVerified }: UseVipBillingOptions) {
       setBuyingCode(null);
       if (purchaseError?.code === ErrorCode.UserCancelled) {
         setError('cancelled');
+        trackAction('vip_purchase_cancelled', { platform: Platform.OS });
         return;
       }
       if (purchaseError?.code === ErrorCode.PurchaseInProgress) return;
       setError('failed');
+      trackAction('vip_purchase_failed', {
+        reason: 'store_error',
+        code: typeof purchaseError?.code === 'string' ? purchaseError.code : null,
+        platform: Platform.OS,
+      });
     },
   });
 
@@ -266,9 +279,14 @@ export function useVipBilling({ products, onVerified }: UseVipBillingOptions) {
   }, [subscriptions, supported, isAndroid, productIdToCode]);
 
   const buy = useCallback(
-    (code: string) => {
+    (code: string, source?: string) => {
       if (!supported) {
         setError('storeUnavailable');
+        trackAction('vip_checkout_unavailable', {
+          planCode: code,
+          reason: 'store_unavailable',
+          source: source ?? null,
+        });
         return;
       }
       const entry = priceByCode[code];
@@ -276,11 +294,22 @@ export function useVipBilling({ products, onVerified }: UseVipBillingOptions) {
       const productId = entry?.productId ?? (isIOS ? product?.appleProductId : product?.googleProductId);
       if (!productId) {
         setError('storeUnavailable');
+        trackAction('vip_checkout_unavailable', {
+          planCode: code,
+          reason: 'product_not_listed',
+          source: source ?? null,
+        });
         return;
       }
       setError(null);
       setLastRestoreCount(null);
       setBuyingCode(code);
+      trackAction('vip_purchase_tapped', {
+        planCode: code,
+        platform: Platform.OS,
+        price: entry?.displayPrice ?? null,
+        source: source ?? null,
+      });
 
       const request = isIOS
         ? { apple: { sku: productId, ...(accountId ? { appAccountToken: accountId } : {}) } }
@@ -297,6 +326,11 @@ export function useVipBilling({ products, onVerified }: UseVipBillingOptions) {
       void requestPurchase({ request, type: 'subs' }).catch(() => {
         setError('failed');
         setBuyingCode(null);
+        trackAction('vip_purchase_failed', {
+          planCode: code,
+          reason: 'request_rejected',
+          platform: Platform.OS,
+        });
       });
     },
     [supported, priceByCode, products, isIOS, requestPurchase, accountId, obfuscatedAccountId]

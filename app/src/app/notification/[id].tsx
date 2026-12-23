@@ -1,0 +1,241 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppText } from '@/components/ui/AppText';
+import { Avatar } from '@/components/ui/Avatar';
+import { BackHeader } from '@/components/ui/BackHeader';
+import { Button } from '@/components/ui/Button';
+import { VipBadge } from '@/components/ui/VipBadge';
+import { colors, radius, spacing } from '@/constants/theme';
+import { useAuth } from '@/contexts/AuthContext';
+import { FeatureGuard } from '@/features/featureControls';
+import {
+  listNotifications,
+  markNotificationsRead,
+} from '@/features/notifications/api';
+import {
+  recallNotificationEntry,
+  rememberNotificationEntry,
+} from '@/features/notifications/detailCache';
+import {
+  describeNotification,
+  NOTIFICATION_BADGES,
+  notificationTarget,
+  systemActionLink,
+} from '@/features/notifications/describe';
+import { useNotifications } from '@/features/notifications/NotificationsProvider';
+import type { NotificationEntry } from '@/features/notifications/types';
+import { actorName, dataString, groupNotifications } from '@/features/notifications/utils';
+import { useScreenProtection } from '@/features/security/useScreenProtection';
+import { useI18n } from '@/i18n';
+
+export default function NotificationDetailScreen() {
+  return (
+    <FeatureGuard feature="tab.notifications">
+      <NotificationDetailInner />
+    </FeatureGuard>
+  );
+}
+
+function NotificationDetailInner() {
+  const params = useLocalSearchParams<{ id?: string }>();
+  const notificationId = typeof params.id === 'string' && params.id ? params.id : null;
+  const router = useRouter();
+  const { t, locale, formatNumber, formatDateTime } = useI18n();
+  const { user, loading: authLoading } = useAuth();
+  const { setUnread } = useNotifications();
+  const [entry, setEntry] = useState<NotificationEntry | null>(() =>
+    notificationId ? recallNotificationEntry(notificationId) : null
+  );
+  const [loading, setLoading] = useState(!entry && Boolean(notificationId));
+
+  useScreenProtection(`notification:${notificationId ?? 'unknown'}`, Boolean(user) && !authLoading, {
+    surface: 'notifications',
+  });
+
+  // Derin bağlantı ya da soğuk açılışta bellekte kayıt yoksa bildirim listeden bulunur.
+  useEffect(() => {
+    if (entry || !notificationId || !user) return;
+    let active = true;
+    listNotifications(null, 100)
+      .then(({ items }) => {
+        if (!active) return;
+        const found =
+          groupNotifications(items).find((candidate) =>
+            candidate.items.some((item) => item.id === notificationId)
+          ) ?? null;
+        if (found) rememberNotificationEntry(found);
+        setEntry(found);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [entry, notificationId, user]);
+
+  // Detay açıldığında bildirim okundu sayılır; satır rozeti ve sayaç güncellenir.
+  useEffect(() => {
+    if (!entry) return;
+    const unreadIds = entry.items
+      .filter((item) => !item.readAt)
+      .map((item) => item.id);
+    if (unreadIds.length === 0) return;
+    void markNotificationsRead(unreadIds)
+      .then((remaining) => setUnread(remaining))
+      .catch(() => undefined);
+  }, [entry, setUnread]);
+
+  const description = useMemo(
+    () => (entry ? describeNotification(entry, t, locale, formatNumber) : null),
+    [entry, formatNumber, locale, t]
+  );
+
+  const action = useMemo<Href | null>(() => {
+    if (!entry) return null;
+    const systemLink = systemActionLink(entry);
+    if (systemLink) return systemLink as Href;
+    return notificationTarget(entry);
+  }, [entry]);
+
+  const badge = entry ? NOTIFICATION_BADGES[entry.kind] ?? NOTIFICATION_BADGES.system : NOTIFICATION_BADGES.system;
+  const actor = entry?.actor ?? null;
+  const actorDisplay = actor ? actorName(actor, t('common.user')) : null;
+  const vipSource = dataString(entry?.data, 'source') === 'vip';
+  const heading = description
+    ? description.title ?? [actorDisplay, description.rest].filter(Boolean).join(' ').trim()
+    : '';
+  const detail = description?.detail ?? null;
+  const isLoading =
+    !entry && Boolean(notificationId) && (authLoading || (Boolean(user) && loading));
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top']}>
+      <View style={{ paddingHorizontal: spacing.xl }}>
+        <BackHeader
+          title={t('notifications.detailTitle')}
+          fallbackHref="/notifications"
+        />
+      </View>
+
+      {isLoading ? (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color={colors.accent} />
+        </View>
+      ) : !entry || !description ? (
+        <View
+          style={{
+            flex: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: spacing.sm,
+            paddingHorizontal: spacing.xl,
+            paddingBottom: spacing.xxl,
+          }}
+        >
+          <View
+            style={{
+              width: 72,
+              height: 72,
+              borderRadius: radius.full,
+              backgroundColor: colors.surface,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons name="notifications-off-outline" size={30} color={colors.muted} />
+          </View>
+          <AppText variant="heading" style={{ textAlign: 'center' }}>
+            {t('notifications.detailMissingTitle')}
+          </AppText>
+          <AppText
+            variant="caption"
+            color={colors.textSecondary}
+            style={{ textAlign: 'center', maxWidth: 280 }}
+          >
+            {t('notifications.detailMissingBody')}
+          </AppText>
+        </View>
+      ) : (
+        <ScrollView
+          contentContainerStyle={{
+            paddingHorizontal: spacing.xl,
+            paddingBottom: spacing.xxl,
+            gap: spacing.lg,
+          }}
+          showsVerticalScrollIndicator={false}
+        >
+          <View
+            style={{
+              backgroundColor: colors.surface,
+              borderRadius: radius.xl,
+              borderWidth: 1,
+              borderColor: colors.border,
+              padding: spacing.lg,
+              gap: spacing.md,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+              {actor ? (
+                <Avatar
+                  uri={actor.avatarUrl}
+                  name={actorDisplay}
+                  userId={actor.id}
+                  size={48}
+                />
+              ) : (
+                <View
+                  style={{
+                    width: 48,
+                    height: 48,
+                    borderRadius: radius.full,
+                    backgroundColor: colors.surfaceStrong,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons name={badge.icon} size={22} color={colors.accent} />
+                </View>
+              )}
+              <View style={{ flex: 1, gap: 2 }}>
+                {actorDisplay ? (
+                  <AppText variant="caption" color={colors.textSecondary}>
+                    {actorDisplay}
+                  </AppText>
+                ) : null}
+                <AppText variant="small" color={colors.muted}>
+                  {Number.isNaN(new Date(entry.createdAt).getTime())
+                    ? ''
+                    : formatDateTime(entry.createdAt)}
+                </AppText>
+              </View>
+              {vipSource ? <VipBadge size="xs" /> : null}
+            </View>
+
+            <View style={{ gap: spacing.sm }}>
+              <AppText variant="heading" style={{ fontWeight: '700' }}>
+                {heading}
+              </AppText>
+              {detail ? (
+                <AppText variant="body" color={colors.textSecondary}>
+                  {detail}
+                </AppText>
+              ) : null}
+            </View>
+          </View>
+
+          {action ? (
+            <Button
+              label={t('notifications.detailOpen')}
+              onPress={() => router.push(action)}
+            />
+          ) : null}
+        </ScrollView>
+      )}
+    </SafeAreaView>
+  );
+}

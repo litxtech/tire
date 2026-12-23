@@ -13,6 +13,112 @@
     channel: 1, post: 1, tg: 1, entry: 1, placement: 1, creative: 1
   };
 
+  // ---- İlk temas (attribution) kaydı -------------------------------------
+  // Kayıt formu (SPA) bu anahtarı okuyup Supabase signUp metadata'sına yazar;
+  // sosyal girişte ise kayıt sonrası record_user_acquisition RPC'si kullanılır.
+  // Anahtar ve alan adları client/src/lib/attribution.ts ile birebir aynı olmalı.
+  var ACQ_KEY = "sigo_attr_v1";
+  var ACQ_COOKIE = "sigo_attr";
+  var ACQ_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+  var ACQ_MAP = {
+    utm_source: ["utm_source", "src", "source", "via", "channel", "from"],
+    utm_medium: ["utm_medium", "medium", "entry"],
+    utm_campaign: ["utm_campaign", "campaign", "post"],
+    utm_content: ["utm_content", "content", "link", "creative", "placement"],
+    utm_term: ["utm_term", "term"],
+    agency_code: ["agency_code", "agency", "ag"],
+    invite_code: ["invite_code", "invite", "refcode", "ref", "tg"]
+  };
+
+  function clean(value, max) {
+    var text = String(value == null ? "" : value).trim();
+    if (!text) return "";
+    return text.slice(0, max);
+  }
+
+  function readAcquisition() {
+    var raw = "";
+    try { raw = window.localStorage.getItem(ACQ_KEY) || ""; } catch (e) { raw = readCookie(ACQ_KEY) || ""; }
+    if (!raw) raw = readCookie(ACQ_COOKIE) || "";
+    if (!raw) return {};
+    try {
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return {};
+      if (parsed.expires_at && Date.now() > Number(parsed.expires_at)) return {};
+      return parsed;
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function writeAcquisition(snapshot) {
+    var value = JSON.stringify(snapshot);
+    try { window.localStorage.setItem(ACQ_KEY, value); } catch (e) {}
+    try { window.sessionStorage.setItem(ACQ_KEY, value); } catch (e) {}
+    writeCookie(ACQ_COOKIE, value);
+  }
+
+  function captureAcquisition() {
+    var stored = readAcquisition();
+    var params;
+    try {
+      params = new URLSearchParams(window.location.search || "");
+    } catch (e) {
+      params = null;
+    }
+    var changed = false;
+    var snapshot = {
+      landing_path: stored.landing_path || "",
+      referrer: stored.referrer || "",
+      utm_source: stored.utm_source || "",
+      utm_medium: stored.utm_medium || "",
+      utm_campaign: stored.utm_campaign || "",
+      utm_content: stored.utm_content || "",
+      utm_term: stored.utm_term || "",
+      agency_code: stored.agency_code || "",
+      invite_code: stored.invite_code || "",
+      platform: "web",
+      first_seen_at: stored.first_seen_at || Date.now(),
+      expires_at: stored.expires_at || Date.now() + ACQ_TTL_MS
+    };
+    if (!snapshot.landing_path) {
+      snapshot.landing_path = clean(window.location.pathname + window.location.search, 200);
+      changed = true;
+    }
+    if (!snapshot.referrer) {
+      var fromQuery = params ? clean(params.get("referrer") || params.get("ref_url"), 500) : "";
+      var docRef = clean(document.referrer, 500);
+      // Kendi sitemizden gelen referrer yapışkan sayılmaz.
+      var self = /\/\/(sigochat\.com|litxtech\.com)(\/|$|:)/i.test(docRef);
+      var value = fromQuery || (self ? "" : docRef);
+      if (value) {
+        snapshot.referrer = value;
+        changed = true;
+      }
+    }
+    if (params) {
+      for (var field in ACQ_MAP) {
+        if (!Object.prototype.hasOwnProperty.call(ACQ_MAP, field)) continue;
+        if (snapshot[field]) continue;
+        var aliases = ACQ_MAP[field];
+        for (var i = 0; i < aliases.length; i += 1) {
+          var raw = params.get(aliases[i]);
+          var value2 = clean(raw, field === "referrer" ? 500 : 120);
+          if (value2) {
+            snapshot[field] = field.indexOf("code") > -1 ? value2.toUpperCase().slice(0, 24) : value2;
+            changed = true;
+            break;
+          }
+        }
+      }
+    }
+    if (changed) writeAcquisition(snapshot);
+    try {
+      window.SIGO_ACQUISITION = snapshot;
+    } catch (e) {}
+    return snapshot;
+  }
+
   function validId(value) {
     return typeof value === "string" && /^[a-zA-Z0-9_-]{6,80}$/.test(value);
   }
@@ -312,5 +418,6 @@
     }
   }, 15000);
 
+  captureAcquisition();
   view(pathNow(), document.referrer || "");
 })();

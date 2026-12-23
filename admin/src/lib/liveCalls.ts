@@ -61,7 +61,7 @@ export async function fetchAdminLiveToken(callId: string): Promise<AdminLiveToke
 const ERROR_MESSAGES: Record<string, string> = {
   not_authenticated: 'Oturumunuz sona erdi. Yeniden giriş yapın.',
   forbidden: 'Canlı görüşme izleme yetkiniz yok.',
-  mfa_required: 'İki adımlı doğrulama oturumu gerekli. Yeniden giriş yapın.',
+  mfa_required: 'Kapı kodu doğrulaması gerekli. Yönetim paneline yeniden giriş yapın.',
   network_error: 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.',
   call_not_found: 'Görüşme kaydı bulunamadı.',
   call_not_active: 'Görüşme artık aktif değil.',

@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
@@ -7,16 +8,22 @@ import { Screen } from '@/components/ui/Screen';
 import { colors, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { AdminProvider, useAdmin } from '@/features/admin/AdminContext';
+import { AdminVerifyGate } from '@/features/admin/AdminMfaGate';
 import { useI18n } from '@/i18n';
 
 /**
- * Admin alanı koruması iki katmanlıdır: bu ekran yalnızca UX kilididir,
+ * Admin alanı koruması: bu ekran yalnızca UX kilididir,
  * gerçek yetki her RPC'de admin_require + RLS ile sunucuda doğrulanır.
  */
 function AdminGate() {
   const { me, loading, error, reload } = useAdmin();
   const { t } = useI18n();
   const router = useRouter();
+  const [verified, setVerified] = useState(false);
+
+  useEffect(() => {
+    setVerified(false);
+  }, [me?.user_id]);
 
   if (loading && !me && !error) {
     return (
@@ -48,6 +55,15 @@ function AdminGate() {
           />
         </View>
       </Screen>
+    );
+  }
+
+  if (!verified) {
+    return (
+      <AdminVerifyGate
+        userId={me.user_id}
+        onVerified={() => setVerified(true)}
+      />
     );
   }
 

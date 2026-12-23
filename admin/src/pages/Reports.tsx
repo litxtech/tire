@@ -44,6 +44,24 @@ interface ReportRow {
   content_id: string | null;
   content_status: string | null;
   content_preview: string | null;
+  priority: string | null;
+  due_at: string | null;
+  first_response_at: string | null;
+}
+
+interface ReportSlaOverview {
+  open_total: number;
+  overdue: number;
+  due_soon: number;
+  critical_open: number;
+  due_rows: {
+    report_id: string;
+    status: string;
+    reason: string;
+    priority: string;
+    due_at: string | null;
+    overdue: boolean;
+  }[];
 }
 
 interface ReportContent {
@@ -103,13 +121,55 @@ export function Reports() {
     [status, reason, debounced, offset],
   );
   const [selected, setSelected] = useState<string | null>(null);
+  const sla = useAsync<ReportSlaOverview>(() => rpc('admin_report_sla_overview', {}), []);
 
   return (
     <>
       <PageHeader
         title="Şikayetler"
-        subtitle="Kullanıcı bildirimlerini inceleyin, sonucu ve notu kayıt altına alın."
+        subtitle="Kullanıcı bildirimlerini inceleyin, sonucu ve notu kayıt altına alın. Standart yanıt hedefi 24 saat; kritik kategoriler önceliklidir."
       />
+
+      {sla.data ? (
+        <Card>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
+            <div>
+              <div className="muted small">Açık / incelemede</div>
+              <strong>{sla.data.open_total}</strong>
+            </div>
+            <div>
+              <div className="muted small">Geciken</div>
+              <strong style={{ color: sla.data.overdue > 0 ? 'var(--danger, #c62828)' : undefined }}>{sla.data.overdue}</strong>
+            </div>
+            <div>
+              <div className="muted small">4 saat içinde termini dolacak</div>
+              <strong>{sla.data.due_soon}</strong>
+            </div>
+            <div>
+              <div className="muted small">Kritik açık</div>
+              <strong>{sla.data.critical_open}</strong>
+            </div>
+            <div className="muted small">Kaldırma talepleri için soldaki “Kaldırma Talepleri” menüsünü kullanın (24 saat / kritik 4 saat hedefi).</div>
+          </div>
+          {sla.data.due_rows.length > 0 ? (
+            <div className="muted small" style={{ marginTop: 8 }}>
+              Termini yaklaşanlar:{' '}
+              {sla.data.due_rows.slice(0, 6).map((row) => (
+                <button
+                  key={row.report_id}
+                  className="btn tiny"
+                  style={{ marginInlineEnd: 6 }}
+                  onClick={() => setSelected(row.report_id)}
+                >
+                  {shortId(row.report_id)} · {reportReason(row.reason).label}
+                  {row.priority === 'critical' ? ' · kritik' : row.priority === 'high' ? ' · yüksek' : ''}
+                  {row.overdue ? ' · GECİKTİ' : row.due_at ? ` · ${formatDateTime(row.due_at)}` : ''}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </Card>
+      ) : null}
 
       <Card padded={false}>
         <div className="toolbar">
@@ -172,6 +232,7 @@ export function Reports() {
                     <th>Bildiren</th>
                     <th>Hakkında</th>
                     <th>Durum</th>
+                    <th>Öncelik / SLA</th>
                     <th>Tarih</th>
                     <th>İnceleyen</th>
                     <th />
@@ -207,6 +268,21 @@ export function Reports() {
                         </td>
                         <td>
                           <Badge tone={st.tone}>{st.label}</Badge>
+                        </td>
+                        <td>
+                          {row.priority ? (
+                            <Badge tone={row.priority === 'critical' ? 'red' : row.priority === 'high' ? 'amber' : 'gray'}>
+                              {row.priority === 'critical' ? 'Kritik' : row.priority === 'high' ? 'Yüksek' : 'Normal'}
+                            </Badge>
+                          ) : (
+                            '—'
+                          )}
+                          {row.due_at ? (
+                            <div className="muted small">
+                              {formatDateTime(row.due_at)}
+                              {!row.first_response_at && new Date(row.due_at).getTime() < Date.now() ? ' · GECİKTİ' : ''}
+                            </div>
+                          ) : null}
                         </td>
                         <td>{formatDateTime(row.created_at)}</td>
                         <td>{row.handled_by_username ? `@${row.handled_by_username}` : '—'}</td>

@@ -12,9 +12,12 @@ export class AdminApiError extends Error {
 
 const ERROR_MESSAGES: Record<string, string> = {
   forbidden: 'Bu işlem için yetkiniz yok.',
-  mfa_required: 'İki adımlı doğrulama oturumu gerekli. Yeniden giriş yapın.',
+  mfa_required: 'Kapı kodu doğrulaması gerekli. Yönetim paneline yeniden giriş yapın.',
   not_authenticated: 'Oturum bulunamadı. Yeniden giriş yapın.',
   reason_required: 'İşlem nedeni en az 3 karakter olmalı.',
+  wealth_week_required: 'Hafta seçilmedi.',
+  wealth_coins_invalid: 'Haftalık coin 0 ile 1.000.000.000.000 arasında tam sayı olmalıdır.',
+  wealth_entry_not_found: 'Kullanıcı seçilen haftanın sıralamasında bulunamadı.',
   user_not_found: 'Kullanıcı bulunamadı.',
   post_not_found: 'Gönderi bulunamadı.',
   report_not_found: 'Şikâyet bulunamadı.',
@@ -55,10 +58,23 @@ const ERROR_MESSAGES: Record<string, string> = {
   deletion_in_progress: 'Bu hesap için silme işlemi zaten devam ediyor.',
   delete_conflict: 'Hesap başka kayıtlarla ilişkili olduğu için silinemedi.',
   invalid_user: 'Geçersiz kullanıcı seçimi.',
+  invalid_recipients: 'Geçerli alıcı seçilmedi.',
+  no_recipients: 'Seçilen kullanıcıların geçerli bir e-posta adresi yok.',
+  invalid_subject: 'Konu 1-200 karakter arasında olmalıdır.',
+  invalid_email_body: 'Mesaj 1-20.000 karakter arasında olmalıdır.',
+  invalid_schedule_time: 'Zamanlanmış gönderim en az 1 dakika ve en fazla 1 yıl sonrası için olmalıdır.',
+  email_not_found: 'E-posta kaydı bulunamadı.',
   withdrawal_pending: 'Çözüm bekleyen para çekme talebi nedeniyle hesap silinemedi.',
   invalid_user_status: 'Bu kullanıcının durumu bu işleme uygun değil.',
   invalid_ban_duration: 'Ban süresi 1 saat ile 10 yıl arasında olmalı.',
   invalid_user_id: 'Geçersiz kullanıcı kimliği.',
+  invalid_message_limit: 'Günlük mesaj kotası 0 ile 10000 arasında bir tam sayı olmalıdır.',
+  invalid_post_limit: 'Günlük gönderi kotası 0 ile 1000 arasında bir tam sayı olmalıdır.',
+  invalid_metric: 'Geçersiz sıralama ölçütü.',
+  invalid_telegram_url:
+    'Telegram bağlantısı https://t.me/+davet veya https://t.me/kullanici biçiminde olmalıdır.',
+  invalid_support_url: 'Destek bağlantısı https:// ile başlayan geçerli bir adres olmalıdır.',
+  invalid_support_channel: 'Geçersiz destek kanalı.',
   invalid_email: 'Geçerli bir e-posta adresi girin.',
   email_exists: 'Bu e-posta adresi başka bir hesapta kullanılıyor.',
   user_has_no_email: 'Kullanıcının kayıtlı e-posta adresi yok.',
@@ -136,6 +152,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   range_too_large_for_weekly: 'Bu aralık haftalık toplama için çok geniş.',
   too_many_buckets: 'Çok fazla zaman dilimi istendi; aralığı daraltın.',
   immutable_financial_record: 'Finansal kayıtlar değiştirilemez veya silinemez.',
+  document_not_found: 'Belge kaydı bulunamadı.',
+  document_not_attached: 'Belge henüz bir ajansa bağlı değil; başvuru belgeleri onay sonrası ajansa devrolur.',
+  rejection_reason_required: 'Ret kararı için gerekçe zorunludur.',
 };
 
 function rawMessage(error: unknown): string {
@@ -528,13 +547,14 @@ export interface FeedPost {
   caption: string | null;
   status: string;
   review_safe: boolean;
+  feed_hidden: boolean;
+  feed_hidden_at: string | null;
+  feed_hidden_by: string | null;
+  feed_hidden_reason: string | null;
   report_count: number;
   created_at: string;
   removed_at: string | null;
   removal_reason: string | null;
-  feed_hidden: boolean;
-  feed_hidden_at: string | null;
-  feed_hidden_reason: string | null;
   like_count: number;
   comment_count: number;
   media_count: number;
@@ -673,6 +693,14 @@ export interface WealthOverview {
     }>;
   };
   queue: { counts: Record<string, number>; oldest_due_at: string | null };
+  overrides?: Array<{
+    week_start: string;
+    user_id: string;
+    username: string | null;
+    coins: number;
+    reason: string;
+    updated_at: string;
+  }>;
   suspicious: Array<{
     id: string;
     user_id: string;
@@ -911,13 +939,14 @@ export interface FeedPostDetail {
   caption: string | null;
   status: string;
   review_safe: boolean;
+  feed_hidden: boolean;
+  feed_hidden_at: string | null;
+  feed_hidden_by: string | null;
+  feed_hidden_reason: string | null;
   report_count: number;
   created_at: string;
   removed_at: string | null;
   removal_reason: string | null;
-  feed_hidden: boolean;
-  feed_hidden_at: string | null;
-  feed_hidden_reason: string | null;
   account_status: string;
   like_count: number;
   comment_count: number;

@@ -98,14 +98,14 @@ function FinanceCenterInner() {
         subtitle="SigoChat merkezi finansal raporlama: gerçek işlem kayıtları, canlı akış, kullanıcı/görüşme/coin/ajans analizleri, defter, PDF raporları ve denetim. Yetkisiz erişim engellenir; tüm hassas görüntüleme ve dışa aktarmalar denetim kaydına yazılır."
         actions={
           <div className="row wrap gap">
-            <button className="btn small" onClick={() => goToSection('reports')}>PDF Raporları</button>
-            <button className="btn small" onClick={() => goToSection('live')}>Canlı Akış</button>
-            <button className="btn small" onClick={() => goToSection('audit')}>Denetim Kayıtları</button>
+            <button className="btn xs" onClick={() => goToSection('reports')}>PDF Raporları</button>
+            <button className="btn xs" onClick={() => goToSection('live')}>Canlı Akış</button>
+            <button className="btn xs" onClick={() => goToSection('audit')}>Denetim Kayıtları</button>
           </div>
         }
       />
 
-      <div className="tabs finance-center-nav" role="tablist" style={{ flexWrap: 'wrap', gap: 4 }}>
+      <div className="tabs compact finance-center-nav" role="tablist" style={{ flexWrap: 'wrap', gap: 4 }}>
         {FINANCE_SECTIONS.map((s) => (
           <button
             key={s.id}
@@ -134,9 +134,12 @@ function FinanceCenterInner() {
       {section === 'reports' && <ReportsSection {...props} />}
       {section === 'audit' && <AuditSection {...props} />}
 
-      <div className="muted" style={{ fontSize: 11 }}>
-        Finansal Kontrol Merkezi · Gizlilik: görüşme ses/görüntü/mesaj içerikleri bu raporlama katmanında tutulmaz ve gösterilmez. Ölçü ayrımı: nakit tahsilat (coin satışı), coin tüketim geliri ve coin bakiyeleri farklı finansal ölçülerdir; tahmini/eksik maliyetli tutarlar gerçekleşmiş net kazanç olarak sunulmaz.
-      </div>
+      <details className="disclosure">
+        <summary>Ölçü ayrımı ve gizlilik notu</summary>
+        <p className="muted" style={{ fontSize: 11.5, margin: 0 }}>
+          Finansal Kontrol Merkezi · Gizlilik: görüşme ses/görüntü/mesaj içerikleri bu raporlama katmanında tutulmaz ve gösterilmez. Ölçü ayrımı: nakit tahsilat (coin satışı), coin tüketim geliri ve coin bakiyeleri farklı finansal ölçülerdir; tahmini/eksik maliyetli tutarlar gerçekleşmiş net kazanç olarak sunulmaz.
+        </p>
+      </details>
     </div>
   );
 }

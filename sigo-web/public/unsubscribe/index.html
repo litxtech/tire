@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#FF1685">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="color-scheme" content="light only">
+    <title>Sigo — Email preferences</title>
+    <link rel="icon" type="image/png" href="/assets/apple-touch-icon.png">
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: #FFF7FB;
+        color: #5B2439;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        -webkit-text-size-adjust: 100%;
+        min-height: 100vh;
+      }
+      .wrap { max-width: 600px; margin: 0 auto; padding: 30px 14px 36px; }
+      .card {
+        background: #FFFFFF;
+        border: 1px solid #FFD3E3;
+        border-radius: 24px;
+        box-shadow: 0 18px 44px rgba(255, 22, 133, 0.10);
+        overflow: hidden;
+      }
+      .head {
+        background-color: #FF1685;
+        background-image: linear-gradient(135deg, #FF4FA0 0%, #FF1685 55%, #D90F6F 100%);
+        padding: 26px 30px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .head img { width: 56px; height: 56px; border-radius: 50%; background: #FFFFFF; display: block; flex: none; box-shadow: 0 8px 20px rgba(42, 10, 24, 0.18); }
+      .brand { color: #FFFFFF; font-size: 23px; line-height: 1.1; font-weight: 800; letter-spacing: -0.4px; }
+      .badge { margin-top: 4px; font-size: 10px; line-height: 1.2; font-weight: 700; letter-spacing: 1.8px; text-transform: uppercase; color: #FFE3F0; }
+      .body { padding: 32px 30px 12px; }
+      h1 { margin: 0 0 16px; font-size: 28px; line-height: 1.2; font-weight: 800; letter-spacing: -0.6px; color: #2A0A18; }
+      p { margin: 0 0 14px; font-size: 15px; line-height: 1.75; color: #5B2439; }
+      .btn {
+        display: inline-block;
+        margin-top: 10px;
+        padding: 15px 30px;
+        border: 0;
+        border-radius: 999px;
+        background-color: #FF1685;
+        background-image: linear-gradient(135deg, #FF4FA0 0%, #FF1685 55%, #D90F6F 100%);
+        color: #FFFFFF;
+        font: inherit;
+        font-size: 15px;
+        line-height: 1.2;
+        font-weight: 800;
+        cursor: pointer;
+        box-shadow: 0 10px 24px rgba(255, 22, 133, 0.24);
+        text-decoration: none;
+      }
+      .btn:hover { filter: brightness(1.04); }
+      .btn:disabled { opacity: 0.65; cursor: default; filter: none; }
+      .note {
+        margin: 22px 0 0;
+        padding: 13px 16px;
+        background: #FFF7FB;
+        border: 1px solid #FFD3E3;
+        border-radius: 14px;
+        font-size: 13px;
+        line-height: 1.6;
+        color: #5B2439;
+      }
+      .foot { padding: 24px 30px 26px; }
+      .line { height: 1px; background: #FFE6F1; margin-bottom: 16px; }
+      .foot p { margin: 0 0 8px; font-size: 12px; line-height: 1.6; color: #9A6179; }
+      .foot a, .outside a { color: #FF1685; font-weight: 700; text-decoration: underline; }
+      .copy { margin: 14px 0 0; font-size: 11px; line-height: 1.5; color: #B47A90; }
+      .outside { margin-top: 14px; text-align: center; font-size: 11px; line-height: 1.5; color: #B47A90; }
+      .spinner {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        margin-right: 8px;
+        vertical-align: -2px;
+        border: 2px solid rgba(255, 255, 255, 0.45);
+        border-top-color: #FFFFFF;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (max-width: 480px) {
+        .wrap { padding: 12px 8px 24px; }
+        .head { padding: 22px 20px; }
+        .body { padding: 26px 20px 8px; }
+        .foot { padding: 20px 20px 22px; }
+        h1 { font-size: 24px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="card">
+        <div class="head">
+          <img src="/assets/sigo-logo-round.png" width="56" height="56" alt="Sigo">
+          <div>
+            <div class="brand">Sigo</div>
+            <div class="badge" id="badge">EMAIL PREFERENCES</div>
+          </div>
+        </div>
+        <div class="body">
+          <h1 id="title">Want to mute these emails?</h1>
+          <div id="intro">
+            <p>If you no longer want to receive automatic promotional and informational emails from Sigo, you can mute them using the button below.</p>
+            <p>Security and verification emails related to your account are not affected by this preference.</p>
+          </div>
+          <div id="actions">
+            <button type="button" class="btn" id="unsubscribe-btn">Mute emails</button>
+          </div>
+          <div class="note" id="note">This action mutes Sigo promotional and informational emails for this email address.</div>
+        </div>
+        <div class="foot">
+          <div class="line"></div>
+          <p id="footer-note">This page is provided so you can manage your Sigo email preferences.</p>
+          <p><span id="support-label">Need help?</span> <a href="/contact">Sigo Support</a></p>
+          <p class="copy">© 2026 LITXTECH LTD · Sigo</p>
+        </div>
+      </div>
+      <div class="outside">This page is hosted on <a href="https://sigochat.com">sigochat.com</a>.</div>
+    </div>
+    <noscript>
+      <div class="wrap"><div class="note">Please enable JavaScript in your browser to mute these emails, or contact Sigo Support.</div></div>
+    </noscript>
+    <script src="/unsubscribe.js" defer></script>
+  </body>
+</html>

@@ -181,6 +181,58 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
     close: <path d="M6 6l12 12M18 6 6 18" />,
     chevronLeft: <path d="m15 5-7 7 7 7" />,
     chevronRight: <path d="m9 5 7 7-7 7" />,
+    chevronDown: <path d="m5 9 7 7 7-7" />,
+    download: (
+      <>
+        <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5" />
+        <path d="M5 19h14" />
+      </>
+    ),
+    print: (
+      <>
+        <path d="M7 8V4h10v4" />
+        <path d="M6 17H4.5A1.5 1.5 0 0 1 3 15.5v-5A2.5 2.5 0 0 1 5.5 8h13A2.5 2.5 0 0 1 21 10.5v5a1.5 1.5 0 0 1-1.5 1.5H18" />
+        <path d="M7 14h10v6H7z" />
+      </>
+    ),
+    edit: (
+      <>
+        <path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3Z" />
+        <path d="M14.5 6.5l3 3" />
+      </>
+    ),
+    share: (
+      <>
+        <path d="M12 15V4M8 7.5 12 4l4 3.5" />
+        <path d="M5 12v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
+      </>
+    ),
+    refresh: (
+      <>
+        <path d="M20 12a8 8 0 1 1-2.4-5.7" />
+        <path d="M20 4v5h-5" />
+      </>
+    ),
+    filter: <path d="M4 6h16l-6.2 7.2V19l-3.6-1.8v-4L4 6Z" />,
+    check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+    clock: (
+      <>
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M12 7.5V12l3 2" />
+      </>
+    ),
+    info: (
+      <>
+        <circle cx="12" cy="12" r="8.5" />
+        <path d="M12 11v5.5M12 7.6v.4" />
+      </>
+    ),
+    wallet: (
+      <>
+        <rect x="3.5" y="6" width="17" height="13" rx="2.5" />
+        <path d="M3.5 9.5h17M16 14.5h2" />
+      </>
+    ),
     menu: <path d="M3 6h18M3 12h18M3 18h18" />,
     logout: (
       <>
@@ -256,6 +308,64 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
         <path d="M3 4h2.2l2.1 10.4a1.5 1.5 0 0 0 1.5 1.2h8.7a1.5 1.5 0 0 0 1.5-1.2L20.5 8H6" />
       </>
     ),
+    announcement: (
+      <>
+        <path d="M4 10v4a1.5 1.5 0 0 0 1.5 1.5H8l5.5 3.5V5L8 8.5H5.5A1.5 1.5 0 0 0 4 10Z" />
+        <path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11" />
+      </>
+    ),
+    plus: <path d="M12 5v14M5 12h14" />,
+    chevronUp: <path d="m5 15 7-7 7 7" />,
+    drag: (
+      <>
+        <circle cx="9" cy="6" r="1.2" fill="currentColor" stroke="none" />
+        <circle cx="15" cy="6" r="1.2" fill="currentColor" stroke="none" />
+        <circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none" />
+        <circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none" />
+        <circle cx="9" cy="18" r="1.2" fill="currentColor" stroke="none" />
+        <circle cx="15" cy="18" r="1.2" fill="currentColor" stroke="none" />
+      </>
+    ),
+    text: <path d="M5 6h14M5 11h14M5 16h9" />,
+    heading: (
+      <>
+        <path d="M6 5v14M18 5v14M6 12h12" />
+      </>
+    ),
+    image: (
+      <>
+        <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
+        <circle cx="8.5" cy="9.5" r="1.5" />
+        <path d="m4 17 5-4.5 4.5 4 2.5-2.2L20 18" />
+      </>
+    ),
+    video: (
+      <>
+        <rect x="3" y="5" width="18" height="14" rx="2.5" />
+        <path d="m10 9.5 5 2.5-5 2.5v-5Z" />
+      </>
+    ),
+    list: (
+      <>
+        <path d="M9 6h11M9 12h11M9 18h11" />
+        <circle cx="4.5" cy="6" r="1.1" fill="currentColor" stroke="none" />
+        <circle cx="4.5" cy="12" r="1.1" fill="currentColor" stroke="none" />
+        <circle cx="4.5" cy="18" r="1.1" fill="currentColor" stroke="none" />
+      </>
+    ),
+    quote: (
+      <>
+        <path d="M9.5 7c-2.8 1-4.5 3.3-4.5 6.3 0 1.9 1.3 3.2 3 3.2 1.6 0 2.8-1.1 2.8-2.7 0-1.5-1-2.5-2.4-2.6.3-1.1 1-1.9 2.2-2.5L9.5 7Z" />
+        <path d="M18 7c-2.8 1-4.5 3.3-4.5 6.3 0 1.9 1.3 3.2 3 3.2 1.6 0 2.8-1.1 2.8-2.7 0-1.5-1-2.5-2.4-2.6.3-1.1 1-1.9 2.2-2.5L18 7Z" />
+      </>
+    ),
+    cta: (
+      <>
+        <rect x="3" y="8" width="18" height="8" rx="4" />
+        <path d="M9 12h6M13 10l2 2-2 2" />
+      </>
+    ),
+    divider: <path d="M3 12h18M7 7h10M7 17h10" strokeDasharray="2 3" />,
   };
 
   return (

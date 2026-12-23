@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import {
   Badge,
@@ -8,17 +8,18 @@ import {
   Empty,
   ErrorBox,
   Field,
-  InfoBanner,
+  IconButton,
   JsonBlock,
   KeyValue,
   Loading,
   Modal,
+  Note,
   PageHeader,
   Pager,
   Stat,
   Tabs,
 } from '../components/ui';
-import { useAsync, useDebouncedValue } from '../lib/hooks';
+import { useAsync, useDebouncedValue, useTabParam } from '../lib/hooks';
 import { friendlyError, rpc } from '../lib/rpc';
 import { supabase } from '../lib/supabase';
 import {
@@ -27,6 +28,7 @@ import {
   formatDateTime,
   formatMoneyMinor,
   formatNumber,
+  initials,
   shortId,
   toIsoEnd,
   toIsoStart,
@@ -154,19 +156,25 @@ export function Earnings() {
   const focusUserId = searchParams.get('user_id');
   const [from, setFrom] = useState(dateInputValue(29));
   const [to, setTo] = useState(dateInputValue(0));
-  const [tab, setTab] = useState<'earnings' | 'withdrawals' | 'live'>(
-    focusUserId && canWithdrawals ? 'live' : canWithdrawals ? 'withdrawals' : 'earnings',
-  );
+  const availableTabs = [
+    ...(canWithdrawals ? (['live'] as const) : []),
+    ...(canEarnings ? (['earnings'] as const) : []),
+    ...(canWithdrawals ? (['withdrawals'] as const) : []),
+  ];
+  const defaultTab: 'earnings' | 'withdrawals' | 'live' =
+    focusUserId && canWithdrawals ? 'live' : canWithdrawals ? 'withdrawals' : 'earnings';
+  const [tab, setTab] = useTabParam<'earnings' | 'withdrawals' | 'live'>(availableTabs, defaultTab);
 
   return (
     <>
       <PageHeader
         title="Kazanç ve Çekimler"
-        subtitle="Kazanç kayıtları, canlı yaratıcı bakiyeleri ve para çekme talepleri. Ödeme yalnızca sağlayıcı sonucuyla tamamlanır."
+        subtitle="Yaratıcı bakiyeleri, kazanç kayıtları ve para çekme talepleri. Ödeme yalnızca sağlayıcı sonucuyla tamamlanır."
         actions={<DateRange from={from} to={to} onFrom={setFrom} onTo={setTo} />}
       />
 
       <Tabs
+        className="compact"
         tabs={[
           ...(canWithdrawals ? [{ id: 'live' as const, label: 'Canlı Kazançlar' }] : []),
           ...(canEarnings ? [{ id: 'earnings' as const, label: 'Kazanç Kayıtları' }] : []),
@@ -200,7 +208,7 @@ function EarningsTab({ from, to }: { from: string; to: string }) {
 
   return (
     <Card padded={false}>
-      <div className="toolbar">
+      <div className="toolbar compact">
         <select
           className="input"
           value={status}
@@ -216,6 +224,9 @@ function EarningsTab({ from, to }: { from: string; to: string }) {
             </option>
           ))}
         </select>
+        {data && <span className="toolbar-note">{formatNumber(data.total)} kayıt</span>}
+        <span className="toolbar-spacer" />
+        <IconButton icon="refresh" label="Listeyi yenile" size="sm" tone="outline" onClick={reload} />
       </div>
       {error && (
         <div className="pad">
@@ -225,16 +236,16 @@ function EarningsTab({ from, to }: { from: string; to: string }) {
       {loading && !data && <Loading />}
       {data && (
         <>
-          <div className="table-wrap">
+          <div className="table-wrap compact">
             <table>
               <thead>
                 <tr>
                   <th>Tarih</th>
                   <th>Kullanıcı</th>
-                  <th>Brüt</th>
-                  <th>Komisyon</th>
-                  <th>Net</th>
-                  <th>Net (USD)</th>
+                  <th className="right">Brüt</th>
+                  <th className="right">Komisyon</th>
+                  <th className="right">Net</th>
+                  <th className="right">Net (USD)</th>
                   <th>Durum</th>
                 </tr>
               </thead>
@@ -243,16 +254,21 @@ function EarningsTab({ from, to }: { from: string; to: string }) {
                   const meta = earningsStatus(row.status);
                   return (
                     <tr key={row.id}>
-                      <td>{formatDateTime(row.created_at)}</td>
+                      <td>
+                        {formatDateTime(row.created_at)}
+                        {row.commission_rate_bps !== null && (
+                          <span className="cell-sub">%{(row.commission_rate_bps / 100).toFixed(0)} komisyon</span>
+                        )}
+                      </td>
                       <td>
                         {row.username ? <Link to={`/users/${row.user_id}`}>@{row.username}</Link> : '—'}
                       </td>
-                      <td>{formatCoins(row.gross_coins)}</td>
-                      <td>{formatCoins(row.commission_coins)}</td>
-                      <td>
+                      <td className="right num">{formatCoins(row.gross_coins)}</td>
+                      <td className="right num muted">{formatCoins(row.commission_coins)}</td>
+                      <td className="right num">
                         <strong>{formatCoins(row.net_coins)}</strong>
                       </td>
-                      <td>{formatMoneyMinor(row.net_minor)}</td>
+                      <td className="right num">{formatMoneyMinor(row.net_minor)}</td>
                       <td>
                         <Badge tone={meta.tone}>{meta.label}</Badge>
                       </td>
@@ -294,16 +310,30 @@ function WithdrawalsTab({ from, to }: { from: string; to: string }) {
   );
   const [detailId, setDetailId] = useState<string | null>(null);
 
+  // Ödeme kuralındaki tutar ve gün, sabit metin yerine canlı ayardan okunur.
+  const payout = useAsync(
+    () =>
+      rpc<CreatorEarningsPage>('admin_list_creator_earnings', {
+        p_search: null,
+        p_filter: 'all',
+        p_limit: 1,
+        p_offset: 0,
+      }).then((res) => res.summary),
+    [],
+  );
+
   return (
     <>
-      <InfoBanner title="Ödeme kuralı" tone="warning">
-        “Tamamlandı” durumu yalnızca gerçek ödeme sağlayıcısının doğrulanmış referansıyla girilebilir.
-        Yönetici butonuna basmak tek başına ödeme sonucu sayılmaz. Minimum çekim 20 USD, üst limit
-        tanımsızdır.
-      </InfoBanner>
+      <Note tone="warning" icon="info" title="Ödeme kuralı">
+        “Tamamlandı” yalnızca doğrulanmış sağlayıcı referansıyla girilebilir; butona basmak tek
+        başına ödeme sonucu sayılmaz.
+        {payout.data
+          ? ` Minimum çekim ${formatMoneyMinor(payout.data.min_withdrawal_minor)}; ödemeler her ayın ${payout.data.payout_batch_day}. günü toplanır.`
+          : ''}
+      </Note>
 
       <Card padded={false}>
-        <div className="toolbar">
+        <div className="toolbar compact">
           <label className="search-box">
             <input
               placeholder="Talep ID, kullanıcı, sağlayıcı referansı…"
@@ -329,6 +359,9 @@ function WithdrawalsTab({ from, to }: { from: string; to: string }) {
               </option>
             ))}
           </select>
+          {data && <span className="toolbar-note">{formatNumber(data.total)} talep</span>}
+          <span className="toolbar-spacer" />
+          <IconButton icon="refresh" label="Listeyi yenile" size="sm" tone="outline" onClick={reload} />
         </div>
         {error && (
           <div className="pad">
@@ -338,17 +371,17 @@ function WithdrawalsTab({ from, to }: { from: string; to: string }) {
         {loading && !data && <Loading />}
         {data && (
           <>
-            <div className="table-wrap">
+            <div className="table-wrap compact">
               <table>
                 <thead>
                   <tr>
                     <th>Talep</th>
                     <th>Kullanıcı</th>
-                    <th>Tutar</th>
+                    <th className="right">Tutar</th>
                     <th>KYC</th>
                     <th>Sağlayıcı</th>
                     <th>Durum</th>
-                    <th>Talep</th>
+                    <th>Talep zamanı</th>
                     <th />
                   </tr>
                 </thead>
@@ -361,23 +394,33 @@ function WithdrawalsTab({ from, to }: { from: string; to: string }) {
                         <td className="mono">{shortId(row.id)}</td>
                         <td>
                           <Link to={`/users/${row.user_id}`}>@{row.username}</Link>
-                          {row.email && <small className="block muted">{row.email}</small>}
+                          {row.email && <span className="cell-sub">{row.email}</span>}
                         </td>
-                        <td>
+                        <td className="right num">
                           <strong>{formatMoneyMinor(row.amount_minor, row.currency)}</strong>
                         </td>
                         <td>
                           <Badge tone={kyc.tone}>{kyc.label}</Badge>
                         </td>
-                        <td>{row.provider ?? '—'}</td>
+                        <td>
+                          {row.provider ?? '—'}
+                          {row.provider_reference && <span className="cell-sub">{row.provider_reference}</span>}
+                        </td>
                         <td>
                           <Badge tone={meta.tone}>{meta.label}</Badge>
+                          {row.failure_reason && <span className="cell-sub">{row.failure_reason}</span>}
                         </td>
                         <td>{formatDateTime(row.requested_at)}</td>
                         <td className="right">
-                          <button className="btn tiny" onClick={() => setDetailId(row.id)}>
-                            Detay
-                          </button>
+                          <div className="row-actions">
+                            <IconButton
+                              icon="eye"
+                              label="Talep detayı"
+                              size="sm"
+                              tone="outline"
+                              onClick={() => setDetailId(row.id)}
+                            />
+                          </div>
                         </td>
                       </tr>
                     );
@@ -483,7 +526,7 @@ function WithdrawalModal({
       onClose={onClose}
       footer={
         <div className="row gap end">
-          <button className="btn subtle" onClick={onClose}>
+          <button className="btn small subtle" onClick={onClose}>
             Kapat
           </button>
         </div>
@@ -494,47 +537,51 @@ function WithdrawalModal({
       {data && req && (
         <div className="stack">
           {notice && <div className="alert success">{notice}</div>}
-          <KeyValue
-            rows={[
-              ['Talep ID', <span className="mono">{req.id}</span>],
-              [
-                'Kullanıcı',
-                <Link to={`/users/${req.user_id}`} onClick={onClose}>
-                  @{req.username}
-                </Link>,
-              ],
-              ['Durum', current ? <Badge tone={current.tone}>{current.label}</Badge> : '—'],
-              ['KYC', <Badge tone={kycStatus(req.kyc_status).tone}>{kycStatus(req.kyc_status).label}</Badge>],
-              ['KYC notu', req.kyc_reason ?? '—'],
-              ['Ödeme sağlayıcısı', req.provider ?? <span className="muted">tanımsız</span>],
-              ['Sağlayıcı referansı', req.provider_reference ?? '—'],
-              ['Hata nedeni', req.failure_reason ?? '—'],
-              ['Talep', formatDateTime(req.requested_at)],
-              ['Sonuçlanma', formatDateTime(req.resolved_at)],
-            ]}
-          />
-          <div className="mini-stats">
-            <div>
-              <span>Çekilebilir</span>
-              <strong>{formatMoneyMinor(req.available_minor)}</strong>
-            </div>
-            <div>
-              <span>Beklemede</span>
-              <strong>{formatMoneyMinor(req.pending_minor)}</strong>
-            </div>
-            <div>
-              <span>İşlemde</span>
-              <strong>{formatMoneyMinor(req.in_transaction_minor)}</strong>
-            </div>
-            <div>
-              <span>Çekilen</span>
-              <strong>{formatMoneyMinor(req.withdrawn_minor)}</strong>
-            </div>
-          </div>
 
-          <div>
-            <h3>Ödeme bilgisi (maskeli)</h3>
-            <JsonBlock value={req.payout_snapshot} />
+          <div className="split-grid">
+            <KeyValue
+              rows={[
+                ['Talep ID', <span className="mono">{req.id}</span>],
+                [
+                  'Kullanıcı',
+                  <Link to={`/users/${req.user_id}`} onClick={onClose}>
+                    @{req.username}
+                  </Link>,
+                ],
+                ['Durum', current ? <Badge tone={current.tone}>{current.label}</Badge> : '—'],
+                ['KYC', <Badge tone={kycStatus(req.kyc_status).tone}>{kycStatus(req.kyc_status).label}</Badge>],
+                ['KYC notu', req.kyc_reason ?? '—'],
+                ['Ödeme sağlayıcısı', req.provider ?? <span className="muted">tanımsız</span>],
+                ['Sağlayıcı referansı', req.provider_reference ?? '—'],
+                ['Hata nedeni', req.failure_reason ?? '—'],
+                ['Talep', formatDateTime(req.requested_at)],
+                ['Sonuçlanma', formatDateTime(req.resolved_at)],
+              ]}
+            />
+            <div className="stack">
+              <div className="mini-stats">
+                <div>
+                  <span>Çekilebilir</span>
+                  <strong>{formatMoneyMinor(req.available_minor)}</strong>
+                </div>
+                <div>
+                  <span>Beklemede</span>
+                  <strong>{formatMoneyMinor(req.pending_minor)}</strong>
+                </div>
+                <div>
+                  <span>İşlemde</span>
+                  <strong>{formatMoneyMinor(req.in_transaction_minor)}</strong>
+                </div>
+                <div>
+                  <span>Çekilen</span>
+                  <strong>{formatMoneyMinor(req.withdrawn_minor)}</strong>
+                </div>
+              </div>
+              <details className="disclosure">
+                <summary>Ödeme bilgisi (maskeli)</summary>
+                <JsonBlock value={req.payout_snapshot} />
+              </details>
+            </div>
           </div>
 
           <div>
@@ -587,19 +634,21 @@ function WithdrawalModal({
                 </Field>
               </div>
               {nextStatus === 'completed' && schedule.data && !schedule.data.is_batch_day ? (
-                <InfoBanner title="Aylık ödeme günü" tone="warning">
+                <Note tone="warning" icon="clock" title="Aylık ödeme günü">
                   Toplu ödeme günü ayın {schedule.data.batch_day}. Bugün o gün değil; erken gönderimde
                   kullanıcıya yine “Ödemen gönderildi” bildirimi gider ve havale süreleri bankasına
                   ait olarak iletilir.
-                </InfoBanner>
+                </Note>
               ) : null}
               <Field label="Gerekçe / not" hint="Red veya başarısızlık için zorunlu.">
                 <textarea rows={2} value={reason} onChange={(event) => setReason(event.target.value)} />
               </Field>
               {actionError && <div className="alert error">{actionError}</div>}
-              <button className="btn primary" onClick={transition} disabled={busy}>
-                {busy ? 'Uygulanıyor…' : 'Durumu uygula'}
-              </button>
+              <div className="row gap end">
+                <button className="btn small primary" onClick={transition} disabled={busy}>
+                  {busy ? 'Uygulanıyor…' : 'Durumu uygula'}
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -621,6 +670,7 @@ function creatorState(
 }
 
 function LiveEarningsTab({ focusUserId }: { focusUserId: string | null }) {
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [offset, setOffset] = useState(0);
@@ -736,79 +786,66 @@ function LiveEarningsTab({ focusUserId }: { focusUserId: string | null }) {
 
   return (
     <>
-      <div className="toolbar">
-        <Badge tone={conn === 'live' ? 'green' : 'amber'}>
-          {conn === 'live'
-            ? 'Canlı bağlantı aktif'
-            : conn === 'connecting'
-              ? 'Bağlanıyor…'
-              : 'Yeniden bağlanıyor…'}
-        </Badge>
-        <span className="muted">
-          {lastSignalAt
-            ? `Son sinyal: ${formatDateTime(lastSignalAt)} · ${signalCount} olay`
-            : 'Sinyal bekleniyor'}
-        </span>
-      </div>
-
-      <InfoBanner title="Otomatik yönetici bildirimi">
-        Çekilebilir kazancı ${(thresholdMinor / 100).toFixed(0)} eşiğine ulaşan her yaratıcı için
-        çekim yetkili yöneticilere bir kez uygulama içi bildirim ve push gider. Bu sekme Supabase
-        Realtime ile güncellenir; bağlantı koparsa 30 saniyede bir yenilenir. Minimum çekim{' '}
-        {formatMoneyMinor(minMinor)}; ödemeler her ayın {summary?.payout_batch_day ?? 5}. günü
-        toplanır.
-      </InfoBanner>
+      <Note tone="info" icon="info" title="Otomatik bildirim">
+        Çekilebilir kazancı {formatMoneyMinor(thresholdMinor)} eşiğine ulaşan her yaratıcı için çekim
+        yetkililerine bir kez bildirim gider. Liste canlı güncellenir; bağlantı koparsa 30 saniyede bir
+        yenilenir.
+        {summary
+          ? ` Minimum çekim ${formatMoneyMinor(minMinor)}; ödemeler her ayın ${summary.payout_batch_day}. günü toplanır.`
+          : ''}
+      </Note>
 
       {focusUserId && (
-        <InfoBanner title="Bildirimden açıldı">
+        <Note tone="info" icon="users" title="Bildirimden açıldı">
           İlgili kullanıcı listede işaretlenmediyse doğrudan açabilirsiniz:{' '}
           <Link to={`/users/${focusUserId}`}>Kullanıcı detayı</Link>
-        </InfoBanner>
+        </Note>
       )}
 
       {summary && (
-        <div className="stats-grid">
+        <div className="stats-grid compact" style={{ marginBottom: 14 }}>
           <Stat
+            compact
             label="Çekilebilir toplam"
             value={formatMoneyMinor(summary.available_minor)}
             hint={`${formatNumber(summary.creators)} yaratıcı`}
             tone="accent"
           />
           <Stat
+            compact
             label="Bekleyen kazanç"
             value={formatMoneyMinor(summary.pending_minor)}
             hint={`${formatNumber(summary.pending_count)} yaratıcıda`}
           />
           <Stat
+            compact
             label="Çekimde"
             value={formatMoneyMinor(summary.in_transaction_minor)}
             hint={`${formatNumber(summary.open_requests)} açık talep`}
             tone={summary.open_requests > 0 ? 'warning' : 'default'}
           />
-          <Stat label="Şimdiye kadar ödenen" value={formatMoneyMinor(summary.withdrawn_minor)} />
+          <Stat compact label="Şimdiye kadar ödenen" value={formatMoneyMinor(summary.withdrawn_minor)} />
           <Stat
+            compact
             label="Ödeme hazır"
             value={formatNumber(summary.ready_count)}
             hint={`≥ ${formatMoneyMinor(summary.min_withdrawal_minor)}`}
             tone={summary.ready_count > 0 ? 'positive' : 'default'}
           />
           <Stat
+            compact
             label="$50 eşiğinde"
             value={formatNumber(summary.near_count)}
             hint={`Sonraki ödeme: ${summary.next_payout_date}`}
             tone={summary.near_count > 0 ? 'accent' : 'default'}
           />
-          <Stat label="Açık talep tutarı" value={formatMoneyMinor(summary.open_request_minor)} />
-          <Stat
-            label="Ödeme günü"
-            value={`${summary.payout_batch_day}. gün`}
-            hint="Europe/Istanbul"
-          />
+          <Stat compact label="Açık talep tutarı" value={formatMoneyMinor(summary.open_request_minor)} />
+          <Stat compact label="Ödeme günü" value={`${summary.payout_batch_day}. gün`} hint="Europe/Istanbul" />
         </div>
       )}
 
       <Card padded={false}>
-        <div className="toolbar">
+        <div className="toolbar compact">
           <label className="search-box">
             <input
               placeholder="Kullanıcı adı ara…"
@@ -833,6 +870,20 @@ function LiveEarningsTab({ focusUserId }: { focusUserId: string | null }) {
             <option value="pending">Bekleyen</option>
             <option value="request">Açık talep</option>
           </select>
+          <span className="toolbar-spacer" />
+          <Badge tone={conn === 'live' ? 'green' : 'amber'}>
+            {conn === 'live'
+              ? 'Canlı'
+              : conn === 'connecting'
+                ? 'Bağlanıyor…'
+                : 'Yeniden bağlanıyor…'}
+          </Badge>
+          <span className="toolbar-note">
+            {lastSignalAt
+              ? `Son sinyal ${formatDateTime(lastSignalAt)} · ${signalCount} olay`
+              : 'Sinyal bekleniyor'}
+          </span>
+          <IconButton icon="refresh" label="Listeyi yenile" size="sm" tone="outline" onClick={reload} />
         </div>
         {error && (
           <div className="pad">
@@ -842,18 +893,19 @@ function LiveEarningsTab({ focusUserId }: { focusUserId: string | null }) {
         {loading && !data && <Loading label="Kazançlar yükleniyor…" />}
         {data && (
           <>
-            <div className="table-wrap">
+            <div className="table-wrap compact">
               <table>
                 <thead>
                   <tr>
                     <th>Yaratıcı</th>
-                    <th>Çekilebilir</th>
-                    <th>Bekleyen</th>
-                    <th>Çekimde</th>
-                    <th>Toplam net</th>
+                    <th className="right">Çekilebilir</th>
+                    <th className="right">Bekleyen</th>
+                    <th className="right">Çekimde</th>
+                    <th className="right">Toplam net</th>
                     <th>KYC</th>
                     <th>Durum</th>
                     <th>Güncelleme</th>
+                    <th />
                   </tr>
                 </thead>
                 <tbody>
@@ -861,32 +913,40 @@ function LiveEarningsTab({ focusUserId }: { focusUserId: string | null }) {
                     const state = creatorState(row, minMinor, thresholdMinor);
                     const kyc = kycStatus(row.kyc_status);
                     const focused = focusUserId === row.user_id;
+                    const label = row.username ?? shortId(row.user_id);
                     return (
                       <tr
                         key={row.user_id}
                         style={focused ? { background: 'var(--accent-soft)' } : undefined}
                       >
                         <td>
-                          <Link to={`/users/${row.user_id}`}>
-                            @{row.username ?? shortId(row.user_id)}
-                          </Link>
-                          {focused && <small className="block muted">Bildirimdeki kullanıcı</small>}
+                          <div className="user-cell">
+                            {row.avatar_url ? (
+                              <img src={row.avatar_url} alt="" className="avatar small" />
+                            ) : (
+                              <span className="avatar small placeholder">{initials(label)}</span>
+                            )}
+                            <div>
+                              <Link to={`/users/${row.user_id}`}>@{label}</Link>
+                              <span className="cell-sub">
+                                {focused ? 'Bildirimdeki kullanıcı' : row.country_code ?? '—'}
+                              </span>
+                            </div>
+                          </div>
                         </td>
-                        <td>
+                        <td className="right num">
                           <strong>{formatMoneyMinor(row.available_minor)}</strong>
                           {row.available_minor < minMinor && (
-                            <small className="block muted">
+                            <span className="cell-sub">
                               minimuma {formatMoneyMinor(minMinor - row.available_minor)} kaldı
-                            </small>
+                            </span>
                           )}
                         </td>
-                        <td>{formatMoneyMinor(row.pending_minor)}</td>
-                        <td>{formatMoneyMinor(row.in_transaction_minor)}</td>
-                        <td>
+                        <td className="right num">{formatMoneyMinor(row.pending_minor)}</td>
+                        <td className="right num">{formatMoneyMinor(row.in_transaction_minor)}</td>
+                        <td className="right num">
                           {formatMoneyMinor(row.lifetime_net_minor)}
-                          <small className="block muted">
-                            {formatNumber(row.lifetime_entries)} kayıt
-                          </small>
+                          <span className="cell-sub">{formatNumber(row.lifetime_entries)} kayıt</span>
                         </td>
                         <td>
                           <Badge tone={kyc.tone}>{kyc.label}</Badge>
@@ -894,13 +954,24 @@ function LiveEarningsTab({ focusUserId }: { focusUserId: string | null }) {
                         <td>
                           <Badge tone={state.tone}>{state.label}</Badge>
                           {row.open_withdrawal && (
-                            <small className="block muted">
+                            <span className="cell-sub">
                               {formatMoneyMinor(row.open_withdrawal.amount_minor)} ·{' '}
-                              {row.open_withdrawal.status}
-                            </small>
+                              {withdrawalStatus(row.open_withdrawal.status).label}
+                            </span>
                           )}
                         </td>
                         <td>{formatDateTime(row.updated_at)}</td>
+                        <td className="right">
+                          <div className="row-actions">
+                            <IconButton
+                              icon="external"
+                              label="Kullanıcı detayını aç"
+                              size="sm"
+                              tone="outline"
+                              onClick={() => navigate(`/users/${row.user_id}`)}
+                            />
+                          </div>
+                        </td>
                       </tr>
                     );
                   })}

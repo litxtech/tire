@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { Icon } from './icons';
 import { AdminAlertBell } from './AdminAlertBell';
+import { GlobalSearch } from './GlobalSearch';
 import { ROLE_LABELS } from '../lib/types';
 import { initials } from '../lib/format';
 import { rpc } from '../lib/rpc';
@@ -71,6 +72,18 @@ export function Layout() {
     },
     { to: '/users', label: 'Kullanıcılar', icon: 'users', visible: hasPermission('users.view') },
     {
+      to: '/user-mails',
+      label: "Kullanıcı Mail'leri",
+      icon: 'mail',
+      visible: hasPermission('users.email.view'),
+    },
+    {
+      to: '/leaders',
+      label: 'Aktivite Liderleri',
+      icon: 'trophy',
+      visible: hasPermission('users.view'),
+    },
+    {
       to: '/screenshot-attempts',
       label: 'Ekran Görüntüsü Denemeleri',
       icon: 'camera',
@@ -81,6 +94,12 @@ export function Layout() {
       label: 'Silinen Kullanıcılar',
       icon: 'trash',
       visible: hasPermission('users.manage') && me?.role === 'super_admin',
+    },
+    {
+      to: '/self-deleted-users',
+      label: 'Hesabını Kendi Silenler',
+      icon: 'logout',
+      visible: hasPermission('self_deleted.view'),
     },
     {
       to: '/official',
@@ -105,6 +124,12 @@ export function Layout() {
       label: 'Coin Paketleri',
       icon: 'package',
       visible: hasPermission('coin_packages.view'),
+    },
+    {
+      to: '/payment-providers',
+      label: 'Ödeme Kuruluşları',
+      icon: 'cart',
+      visible: hasPermission('payment_providers.view') || hasPermission('finance.view'),
     },
     {
       to: '/frames',
@@ -149,6 +174,12 @@ export function Layout() {
       visible: hasPermission('legal.view'),
     },
     {
+      to: '/announcements',
+      label: 'Web Duyuruları',
+      icon: 'announcement',
+      visible: hasPermission('announcements.view'),
+    },
+    {
       to: '/pricing',
       label: 'Fiyat Limitleri',
       icon: 'pricing',
@@ -184,6 +215,12 @@ export function Layout() {
         ['super_admin', 'admin', 'moderator'].includes(me?.role ?? ''),
     },
     { to: '/reports', label: 'Şikayetler', icon: 'reports', visible: hasPermission('reports.view') },
+    {
+      to: '/takedowns',
+      label: 'Kaldırma Talepleri',
+      icon: 'reports',
+      visible: hasPermission('reports.view'),
+    },
     { to: '/support', label: 'Destek', icon: 'support', visible: hasPermission('support.view') },
     {
       to: '/localization',
@@ -258,8 +295,7 @@ export function Layout() {
             </button>
           </div>
           <p className="sidebar-note">
-            {me.mfa_required ? 'İki adımlı doğrulama zorunlu' : 'MFA isteğe bağlı'} ·{' '}
-            {me.email || me.username}
+            Kapı koruması aktif · {me.email || me.username}
           </p>
         </div>
       </aside>
@@ -277,6 +313,7 @@ export function Layout() {
               {new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long' }).format(new Date())}
             </small>
           </div>
+          <GlobalSearch />
           <div className="topbar-right">
             <AdminAlertBell />
             <span className="role-pill">{ROLE_LABELS[me.role]}</span>

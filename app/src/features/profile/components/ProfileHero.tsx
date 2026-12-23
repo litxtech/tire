@@ -10,6 +10,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { FullscreenImageModal } from '@/components/ui/FullscreenImageModal';
 import { resolveBadgeGender, VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { VipBadge } from '@/components/ui/VipBadge';
+import { RichBadge } from '@/components/ui/RichBadge';
 import { SIGO_BRAND } from '@/constants/brand';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useVipFlags } from '@/features/vip/flagsCache';
@@ -18,6 +19,7 @@ import { VIP_PROFILE_PALETTES } from '@/features/vip/vipTheme';
 import { useTheme } from '@/features/theme/ThemeProvider';
 import { useI18n, type TranslationKey } from '@/i18n';
 import { profileVisuals } from '../profileVisuals';
+import { genderOption } from '../genders';
 import type { ProfileStats, PublicProfile } from '../types';
 import { displayName } from '../utils';
 
@@ -55,18 +57,37 @@ function Stat({
   icon,
   value,
   label,
+  iconBg,
 }: {
   icon: 'videocam' | 'eye' | 'call';
   value: string;
   label: string;
+  iconBg: string;
 }) {
   return (
-    <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
-      <Ionicons name={icon} size={17} color={SIGO_BRAND.primary} />
-      <AppText style={{ fontSize: 17, fontWeight: '800' }} numberOfLines={1}>
+    <View style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+      <View
+        style={{
+          width: 30,
+          height: 30,
+          borderRadius: 15,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: iconBg,
+        }}
+      >
+        <Ionicons name={icon} size={15} color={SIGO_BRAND.primary} />
+      </View>
+      <AppText
+        style={{ fontSize: 18, lineHeight: 22, fontWeight: '800', letterSpacing: -0.3 }}
+        numberOfLines={1}
+      >
         {value}
       </AppText>
-      <AppText variant="small" color={colors.muted} numberOfLines={1}>
+      <AppText
+        style={{ fontSize: 10.5, lineHeight: 14, fontWeight: '600', color: colors.muted }}
+        numberOfLines={1}
+      >
         {label}
       </AppText>
     </View>
@@ -89,6 +110,7 @@ export function ProfileHero({
 }: ProfileHeroProps) {
   const { t } = useI18n();
   const { mode } = useTheme();
+  const profileGenderMeta = genderOption(profile.gender);
   const visual = profileVisuals(mode);
   const flags = useVipFlags(profile.id);
   const equippedFrame = useAvatarFrame(profile.id);
@@ -98,6 +120,7 @@ export function ProfileHero({
   const [photoOpen, setPhotoOpen] = useState(false);
   const [coverOpen, setCoverOpen] = useState(false);
   const coverUri = flags.isVip && flags.coverUrl ? flags.coverUrl : null;
+  const statIconBg = mode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.78)';
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -178,8 +201,18 @@ export function ProfileHero({
         ) : null}
       </View>
 
-      <View style={{ alignItems: 'center', marginTop: -(RING_SIZE / 2 + 4), paddingHorizontal: spacing.xl }}>
-        <View style={{ width: RING_SIZE, height: RING_SIZE }}>
+      <View style={{ alignItems: 'center', marginTop: -(RING_SIZE / 2 + 4), paddingHorizontal: spacing.lg }}>
+        <View
+          style={{
+            width: RING_SIZE,
+            height: RING_SIZE,
+            shadowColor: '#FF1685',
+            shadowOpacity: 0.24,
+            shadowRadius: 14,
+            shadowOffset: { width: 0, height: 6 },
+            elevation: 8,
+          }}
+        >
           {equippedFrame ? (
             <Avatar
               uri={profile.avatarUrl}
@@ -262,12 +295,15 @@ export function ProfileHero({
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: 5,
-            marginTop: spacing.sm,
+            gap: 6,
+            marginTop: 10,
             alignSelf: 'stretch',
           }}
         >
-          <AppText numberOfLines={1} style={{ fontSize: 24, fontWeight: '800', flexShrink: 1 }}>
+          <AppText
+            numberOfLines={1}
+            style={{ fontSize: 25, fontWeight: '800', letterSpacing: -0.4, flexShrink: 1 }}
+          >
             {displayName(profile)}
           </AppText>
           {verified ? (
@@ -279,51 +315,104 @@ export function ProfileHero({
           {flags.showBadge ? <VipBadge size="sm" animated /> : null}
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 1 }}>
-          <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            alignItems: 'center',
+            gap: 6,
+            marginTop: 6,
+          }}
+        >
+          <AppText
+            variant="caption"
+            color={colors.textSecondary}
+            numberOfLines={1}
+            style={{ fontSize: 13.5, fontWeight: '600' }}
+          >
             @{profile.username}
           </AppText>
-          <View style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: colors.muted }} />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('profile.copyId')}
             hitSlop={8}
             onPress={() => void handleCopyId()}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              paddingHorizontal: 9,
+              paddingVertical: 4,
+              borderRadius: radius.full,
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.border,
+            }}
           >
-            <AppText variant="caption" color={colors.muted}>
+            <AppText
+              variant="small"
+              color={colors.textSecondary}
+              style={{ fontSize: 11, fontWeight: '700' }}
+            >
               {t('profile.idLabel')} {profile.publicId}
             </AppText>
             <Ionicons
               name={copied ? 'checkmark-circle' : 'copy-outline'}
-              size={13}
+              size={12}
               color={copied ? colors.success : colors.muted}
             />
           </Pressable>
         </View>
 
-        {profile.gender ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 }}>
-            <Ionicons
-              name={
-                profile.gender === 'female' ? 'female' : profile.gender === 'male' ? 'male' : 'male-female'
-              }
-              size={12}
-              color={colors.muted}
-            />
-            <AppText variant="small" color={colors.muted}>
-              {t(`gender.${profile.gender}`)}
-            </AppText>
+        {profileGenderMeta || meta ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              justifyContent: 'center',
+              alignItems: 'center',
+              gap: 6,
+              marginTop: 8,
+            }}
+          >
+            {profileGenderMeta ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: radius.full,
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                }}
+              >
+                <Ionicons name={profileGenderMeta.icon} size={12} color={colors.muted} />
+                <AppText
+                  variant="small"
+                  color={colors.textSecondary}
+                  style={{ fontWeight: '600' }}
+                >
+                  {t(profileGenderMeta.labelKey)}
+                </AppText>
+              </View>
+            ) : null}
+            {meta}
           </View>
         ) : null}
 
-        {meta ? <View style={{ marginTop: 4, alignItems: 'center' }}>{meta}</View> : null}
-
         {profile.bio ? (
           <AppText
-            variant="caption"
-            color={colors.textSecondary}
-            style={{ marginTop: spacing.sm, textAlign: 'center' }}
+            style={{
+              marginTop: 10,
+              textAlign: 'center',
+              fontSize: 13.5,
+              lineHeight: 19,
+              color: colors.textSecondary,
+            }}
             numberOfLines={3}
           >
             {profile.bio}
@@ -336,18 +425,18 @@ export function ProfileHero({
             flexWrap: 'wrap',
             justifyContent: 'center',
             alignItems: 'center',
-            gap: 6,
+            gap: 7,
             marginTop: spacing.md,
           }}
         >
           {vipPalette && flags.profileTheme ? (
             <View
               style={{
+                height: 30,
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 4,
-                paddingHorizontal: 10,
-                paddingVertical: 5,
+                paddingHorizontal: 11,
                 borderRadius: radius.full,
                 backgroundColor: vipPalette.accentSoft,
                 borderWidth: 1,
@@ -360,36 +449,52 @@ export function ProfileHero({
               </AppText>
             </View>
           ) : null}
-          <View
+          <LinearGradient
+            colors={['#FFF4C7', '#FFD34D', '#F2A400']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
             style={{
+              height: 30,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: 5,
-              paddingHorizontal: 10,
-              paddingVertical: 5,
+              gap: 4,
+              paddingHorizontal: 11,
               borderRadius: radius.full,
-              backgroundColor: colors.coinSoft,
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.7)',
+              shadowColor: '#FFB300',
+              shadowOpacity: 0.45,
+              shadowRadius: 6,
+              shadowOffset: { width: 0, height: 2 },
+              elevation: 3,
             }}
           >
-            <Ionicons name="logo-bitcoin" size={13} color={colors.coin} />
-            <AppText variant="small" color={colors.coin} style={{ fontWeight: '700' }}>
+            <Ionicons name="logo-bitcoin" size={12} color="#3A2200" />
+            <AppText
+              style={{ fontSize: 11.5, fontWeight: '800', color: '#3A2200' }}
+            >
               {profile.pricePerMinute} {t('profile.statsPrice')}
             </AppText>
-          </View>
+          </LinearGradient>
+          {profile.isRich ? <RichBadge size="sm" /> : null}
           {completion !== null && completion !== undefined ? (
             <View
               style={{
+                height: 30,
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 5,
-                paddingHorizontal: 10,
-                paddingVertical: 5,
+                gap: 4,
+                paddingHorizontal: 11,
                 borderRadius: radius.full,
                 backgroundColor: visual.brandSoft,
+                borderWidth: 1,
+                borderColor: visual.brandBorder,
               }}
             >
               <Ionicons name="flash" size={12} color={SIGO_BRAND.primary} />
-              <AppText variant="small" color={SIGO_BRAND.primary} style={{ fontWeight: '700' }}>
+              <AppText
+                style={{ fontSize: 11.5, fontWeight: '800', color: SIGO_BRAND.primary }}
+              >
                 {completion}%
               </AppText>
             </View>
@@ -403,7 +508,8 @@ export function ProfileHero({
             flexDirection: 'row',
             alignItems: 'center',
             marginTop: spacing.md,
-            paddingVertical: spacing.sm,
+            paddingVertical: 11,
+            paddingHorizontal: 4,
             borderRadius: radius.lg,
             backgroundColor: vipPalette ? vipPalette.accentSoft : visual.statSurface,
             borderWidth: 1,
@@ -414,9 +520,36 @@ export function ProfileHero({
             icon="videocam"
             value={postCount === null || postCount === undefined ? '—' : compact(postCount)}
             label={t('feed.posts')}
+            iconBg={statIconBg}
           />
-          <Stat icon="eye" value={stats ? compact(stats.views) : '—'} label={t('profile.statsViews')} />
-          <Stat icon="call" value={stats ? compact(stats.calls) : '—'} label={t('profile.statsCalls')} />
+          <View
+            style={{
+              width: 1,
+              alignSelf: 'stretch',
+              marginVertical: 6,
+              backgroundColor: vipPalette ? vipPalette.accentBorder : visual.statBorder,
+            }}
+          />
+          <Stat
+            icon="eye"
+            value={stats ? compact(stats.views) : '—'}
+            label={t('profile.statsViews')}
+            iconBg={statIconBg}
+          />
+          <View
+            style={{
+              width: 1,
+              alignSelf: 'stretch',
+              marginVertical: 6,
+              backgroundColor: vipPalette ? vipPalette.accentBorder : visual.statBorder,
+            }}
+          />
+          <Stat
+            icon="call"
+            value={stats ? compact(stats.calls) : '—'}
+            label={t('profile.statsCalls')}
+            iconBg={statIconBg}
+          />
         </View>
 
         {children ? (

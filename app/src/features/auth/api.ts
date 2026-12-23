@@ -1,4 +1,5 @@
 import { supabase } from '@/services/supabase';
+import { acquisitionSignupMetadata } from '@/features/attribution/capture';
 import { markPresenceOffline } from '@/features/presence/api';
 import type { AppLanguage } from '@/i18n/languages';
 import type { Gender } from '@/features/profile/types';
@@ -34,6 +35,9 @@ export async function isUsernameAvailable(username: string): Promise<boolean> {
 }
 
 export async function signUpWithEmail(input: SignUpInput): Promise<SignUpResult> {
+  // Kayıt kaynağı metadata'sı: DB'deki on_insert_capture_acquisition tetikleyicisi
+  // bu alanları okuyup public.user_acquisition satırını yazar.
+  const attribution = await acquisitionSignupMetadata().catch(() => ({}) as Record<string, string>);
   const { data, error } = await supabase.auth.signUp({
     email: input.email.trim().toLowerCase(),
     password: input.password,
@@ -45,6 +49,7 @@ export async function signUpWithEmail(input: SignUpInput): Promise<SignUpResult>
         country_code: input.countryCode,
         gender: input.gender ?? undefined,
         language: input.language,
+        ...attribution,
       },
     },
   });

@@ -2,9 +2,10 @@ import { useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
+import { Input } from '@/components/ui/Input';
 import { colors, spacing } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
-import { adminRpc, type WealthOverview } from '@/features/admin/api';
+import { adminRpc, type WealthEntry, type WealthOverview } from '@/features/admin/api';
 import { fmtCoins, fmtDateTime, fmtNumber } from '@/features/admin/format';
 import { useAdminQuery } from '@/features/admin/hooks';
 import {
@@ -24,28 +25,67 @@ import {
   StatusBadge,
 } from '@/features/admin/ui';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_WEEKLY_COINS = 1_000_000_000_000;
+
+function isUuid(value: string | null | undefined): value is string {
+  return typeof value === 'string' && UUID_RE.test(value);
+}
+
 export default function AdminLeaderboardScreen() {
   const { has } = useAdmin();
   const query = useAdminQuery(useCallback(() => adminRpc<WealthOverview>('admin_wealth_overview'), []));
-  const [sheet, setSheet] = useState<'toggle' | 'run' | null>(null);
+  const [sheet, setSheet] = useState<'toggle' | 'run' | 'edit' | 'reset' | null>(null);
+  const [target, setTarget] = useState<{ weekStart: string; userId: string; username: string } | null>(null);
+  const [coinsText, setCoinsText] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const data = query.data;
 
+  const resetSheetState = () => {
+    setSheet(null);
+    setReason('');
+    setTarget(null);
+    setCoinsText('');
+  };
+
   const run = async () => {
     if (!sheet) return;
+    let coins: number | null = null;
+    if (sheet === 'edit') {
+      const raw = coinsText.trim();
+      const parsed = /^\d+$/.test(raw) ? Number(raw) : NaN;
+      if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > MAX_WEEKLY_COINS) {
+        setError('Haftalık coin 0 ile 1.000.000.000.000 arasında tam sayı olmalıdır.');
+        return;
+      }
+      coins = parsed;
+    }
+    if (sheet !== 'toggle' && sheet !== 'run' && !target) return;
     setBusy(true);
     setError(null);
     try {
       if (sheet === 'toggle') {
         await adminRpc('admin_set_wealth_enabled', { p_enabled: !data?.settings.enabled, p_reason: reason.trim() });
-      } else {
+      } else if (sheet === 'run') {
         await adminRpc('admin_run_wealth_jobs', { p_reason: reason.trim() });
+      } else if (sheet === 'edit' && target) {
+        await adminRpc('admin_set_wealth_entry_coins', {
+          p_week: target.weekStart,
+          p_user_id: target.userId,
+          p_coins: coins,
+          p_reason: reason.trim(),
+        });
+      } else if (sheet === 'reset' && target) {
+        await adminRpc('admin_clear_wealth_entry_coins', {
+          p_week: target.weekStart,
+          p_user_id: target.userId,
+          p_reason: reason.trim(),
+        });
       }
       setBusy(false);
-      setSheet(null);
-      setReason('');
+      resetSheetState();
       query.reload();
     } catch (caught) {
       setBusy(false);
@@ -59,6 +99,27 @@ export default function AdminLeaderboardScreen() {
   if (!data) return null;
 
   const board = data.current;
+  const canManage = has('wealth.manage');
+  const overrides = data.overrides ?? [];
+  const boardWeek = board.week_start.slice(0, 10);
+  const overrideFor = (userId: string) =>
+    overrides.find((o) => o.week_start.slice(0, 10) === boardWeek && o.user_id === userId);
+
+  const openEdit = (entry: WealthEntry) => {
+    if (!isUuid(entry.user_id)) return;
+    setError(null);
+    setReason('');
+    setCoinsText(String(entry.coins));
+    setTarget({ weekStart: boardWeek, userId: entry.user_id, username: entry.username });
+    setSheet('edit');
+  };
+
+  const openReset = (weekStart: string, userId: string, username: string | null) => {
+    setError(null);
+    setReason('');
+    setTarget({ weekStart: weekStart.slice(0, 10), userId, username: username ?? userId.slice(0, 8) });
+    setSheet('reset');
+  };
 
   return (
     <AdminPage>
@@ -71,7 +132,7 @@ export default function AdminLeaderboardScreen() {
           <StatTile label="Finalize" value={board.is_finalized ? 'Evet' : 'Hayır'} hint={board.is_current ? 'güncel hafta' : ''} />
         </StatGrid>
 
-        {has('wealth.manage') ? (
+        {canManage ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
             <ActionPill
               label={data.settings.enabled ? 'Liderliği kapat' : 'Liderliği aç'}
@@ -87,22 +148,63 @@ export default function AdminLeaderboardScreen() {
         {board.entries.length === 0 ? (
           <EmptyBlock title="Bu hafta katılımcı yok" />
         ) : (
-          board.entries.map((entry) => (
-            <SectionCard
-              key={entry.user_id}
-              title={`${entry.rank}. @${entry.username}`}
-              subtitle={entry.level_name?.tr ?? entry.level_code ?? '—'}
-              right={<AppText variant="title" color={colors.accent}>{fmtCoins(entry.coins)}</AppText>}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                <Avatar uri={entry.avatar_url} name={entry.username} size={36} />
-                <AppText variant="small" color={colors.textSecondary}>
-                  sıra {entry.rank}
-                </AppText>
-              </View>
-            </SectionCard>
-          ))
+          board.entries.map((entry) => {
+            const overridden = overrideFor(entry.user_id);
+            const editable = canManage && isUuid(entry.user_id);
+            return (
+              <SectionCard
+                key={entry.user_id ?? `${entry.rank}-${entry.username}`}
+                title={`${entry.rank}. @${entry.username}`}
+                subtitle={entry.level_name?.tr ?? entry.level_code ?? '—'}
+                right={<AppText variant="title" color={colors.accent}>{fmtCoins(entry.coins)}</AppText>}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm }}>
+                  <Avatar uri={entry.avatar_url} name={entry.username} size={36} />
+                  <AppText variant="small" color={colors.textSecondary}>
+                    sıra {entry.rank}
+                  </AppText>
+                  {overridden ? <StatusBadge label="Manuel" tone="accent" /> : null}
+                  {editable ? (
+                    <>
+                      <ActionPill label="Coin düzenle" icon="create-outline" tone="neutral" onPress={() => openEdit(entry)} />
+                      {overridden ? (
+                        <ActionPill
+                          label="Sıfırla"
+                          icon="refresh"
+                          tone="danger"
+                          onPress={() => openReset(boardWeek, entry.user_id, entry.username)}
+                        />
+                      ) : null}
+                    </>
+                  ) : null}
+                </View>
+              </SectionCard>
+            );
+          })
         )}
+
+        {overrides.length > 0 ? (
+          <>
+            <SectionTitle>Manuel coin düzenlemeleri</SectionTitle>
+            {overrides.map((row) => (
+              <SectionCard
+                key={`${row.week_start}:${row.user_id}`}
+                title={`@${row.username ?? row.user_id.slice(0, 8)} · ${fmtCoins(row.coins)} coin`}
+                subtitle={`${row.week_start.slice(0, 10)} · ${row.reason}`}
+                right={
+                  canManage ? (
+                    <ActionPill
+                      label="Sıfırla"
+                      icon="refresh"
+                      tone="danger"
+                      onPress={() => openReset(row.week_start, row.user_id, row.username)}
+                    />
+                  ) : undefined
+                }
+              />
+            ))}
+          </>
+        ) : null}
 
         <SectionCard title="Ayarlar ve işler">
           <KeyValueList
@@ -141,22 +243,48 @@ export default function AdminLeaderboardScreen() {
 
       <ReasonSheet
         visible={sheet !== null}
-        title={sheet === 'toggle' ? (data.settings.enabled ? 'Liderliği kapat' : 'Liderliği aç') : 'İşleri çalıştır'}
-        description={sheet === 'toggle' ? 'Kapatıldığında kullanıcılar tabloyu görmez.' : 'Bekleyen haftalık hesaplama ve senkron işleri tetiklenir.'}
+        title={
+          sheet === 'toggle'
+            ? data.settings.enabled
+              ? 'Liderliği kapat'
+              : 'Liderliği aç'
+            : sheet === 'run'
+              ? 'İşleri çalıştır'
+              : sheet === 'edit'
+                ? `@${target?.username ?? ''} · Coin düzenle`
+                : `@${target?.username ?? ''} · Manuel değeri sıfırla`
+        }
+        description={
+          sheet === 'toggle'
+            ? 'Kapatıldığında kullanıcılar tabloyu görmez.'
+            : sheet === 'run'
+              ? 'Bekleyen haftalık hesaplama ve senkron işleri tetiklenir.'
+              : sheet === 'edit'
+                ? 'Görünen haftalık coin değeri değiştirilir; ledger ve bakiyeler değişmez. 0 girilirse kullanıcı listeden çıkar.'
+                : 'Elle girilen değer kaldırılır ve ledger değeri geri yüklenir.'
+        }
         reason={reason}
         onChangeReason={setReason}
-        confirmLabel="Uygula"
+        confirmLabel={sheet === 'edit' ? 'Kaydet' : sheet === 'reset' ? 'Sıfırla' : 'Uygula'}
+        danger={sheet === 'reset'}
         busy={busy}
         error={error}
-        confirmDisabled={reason.trim().length < 3}
+        confirmDisabled={reason.trim().length < 3 || (sheet === 'edit' && coinsText.trim().length === 0)}
         onCancel={() => {
-          if (!busy) {
-            setSheet(null);
-            setReason('');
-          }
+          if (!busy) resetSheetState();
         }}
         onConfirm={run}
-      />
+      >
+        {sheet === 'edit' ? (
+          <Input
+            label="Haftalık coin"
+            value={coinsText}
+            onChangeText={setCoinsText}
+            keyboardType="number-pad"
+            placeholder="Örn. 25000"
+          />
+        ) : null}
+      </ReasonSheet>
     </AdminPage>
   );
 }

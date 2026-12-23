@@ -20,6 +20,7 @@ import type {
 } from '@/features/star/types';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
+import { getDateFormatter } from '@/i18n/formatting';
 
 const BADGE_COLORS: Record<StarBadgeType, string> = {
   gold: '#F5B301',
@@ -79,7 +80,7 @@ function formatScore(value: number): string {
 }
 
 function formatRange(contest: StarContestSummary, locale: string): string {
-  const fmt = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' });
+  const fmt = getDateFormatter(locale, { day: 'numeric', month: 'short' });
   const start = new Date(contest.startsAt);
   const end = new Date(contest.endsAt);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return '';
@@ -103,13 +104,13 @@ function formatExact(value: string, locale: string, timeZone: string | undefined
     minute: '2-digit',
   };
   try {
-    return new Intl.DateTimeFormat(locale, {
+    return getDateFormatter(locale, {
       ...options,
       timeZone: timeZone || undefined,
       timeZoneName: 'short',
     }).format(date);
   } catch {
-    return new Intl.DateTimeFormat(locale, options).format(date);
+    return getDateFormatter(locale, options).format(date);
   }
 }
 

@@ -80,6 +80,7 @@ interface FeedAdminSheetProps {
   onClose: () => void;
   onPostPatched: (postId: string, patch: Partial<FeedPost>) => void;
   onPostRemoved: (postId: string) => void;
+  onPostFeedHidden?: (postId: string) => void;
   onUserBanned: (userId: string) => void;
   onHideWindow: (post: FeedPost) => void;
   onHideUserWindows?: (post: FeedPost) => void;
@@ -146,6 +147,7 @@ function FeedAdminSheetInner({
   onClose,
   onPostPatched,
   onPostRemoved,
+  onPostFeedHidden,
   onUserBanned,
   onHideWindow,
   onHideUserWindows,
@@ -216,6 +218,7 @@ function FeedAdminSheetInner({
           p_reason: trimmed || null,
         });
         markFeedDirty();
+        if (step === 'feed_hide' && onPostFeedHidden) onPostFeedHidden(post.id);
         onClose();
         return;
       }

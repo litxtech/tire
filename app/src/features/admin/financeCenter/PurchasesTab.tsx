@@ -1,17 +1,17 @@
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { Avatar } from '@/components/ui/Avatar';
-import { Button } from '@/components/ui/Button';
 import { spacing } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
 import { useAdminQuery } from '@/features/admin/hooks';
 import { fcRpc, logFinanceAction, type Rec } from './api';
-import { fCoins, fDate, fMin, fNum, fText, JsonText, ListRow, RefreshPill, rpcRange, type FinanceTabProps } from './common';
+import { CoinRefundPanel } from './CoinRefundPanel';
+import { fCoins, fDate, fMin, fNum, fText, JsonText, ListRow, rpcRange, type FinanceTabProps } from './common';
 import { filterSummaryText } from './filters';
 import { generateReportPdf, sharePdfFile } from './media';
 import { reportFilename, type MobileReportDoc } from './pdf';
 import {
-  ChipBar,
+  ActionPill,
   EmptyBlock,
   ErrorBlock,
   InfoBanner,
@@ -20,6 +20,7 @@ import {
   Pager,
   SectionCard,
   SectionTitle,
+  SegmentedControl,
   Sheet,
   StatGrid,
   StatTile,
@@ -227,13 +228,12 @@ export function PurchasesTab({ state, update, adminName }: FinanceTabProps) {
     }
   };
 
+  const activeList = view === 'payers' ? payers : list;
+  const todayPaidActive = state.preset === 'today' && state.status === 'paid';
+
   return (
     <View style={{ gap: spacing.md }}>
-      <InfoBanner>
-        Bu bölüm yalnızca gerçek para karşılığı coin satın alma işlemlerini gösterir. Aynı coinlerin sonradan harcanması ayrı bir tüketim geliri ölçüsüdür ve burada gelir olarak ikinci kez sayılmaz.
-      </InfoBanner>
-
-      <ChipBar
+      <SegmentedControl
         options={[
           { value: 'sales', label: 'Satış işlemleri' },
           { value: 'payers', label: 'Ödeme yapanlar' },
@@ -246,24 +246,37 @@ export function PurchasesTab({ state, update, adminName }: FinanceTabProps) {
         }}
       />
 
-      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' }}>
-        <Button
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, flexWrap: 'wrap' }}>
+        <ActionPill
           label="Bugün"
-          variant={state.preset === 'today' && state.status === 'paid' ? 'primary' : 'secondary'}
+          icon="today-outline"
+          tone={todayPaidActive ? 'accent' : 'neutral'}
           onPress={() => {
             update({ preset: 'today', status: 'paid', userId: '', txnId: '' });
             setView('sales');
             setOffset(0);
           }}
         />
-        <Button
-          label={pdfBusy ? 'PDF hazırlanıyor…' : 'Temiz PDF'}
-          variant="secondary"
-          onPress={() => void exportPdf()}
-          disabled={pdfBusy || !canExport}
-        />
-        <RefreshPill onPress={view === 'payers' ? payers.reload : list.reload} loading={view === 'payers' ? payers.loading : list.loading} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginLeft: 'auto' }}>
+          <ActionPill
+            label={activeList.loading ? 'Yükleniyor…' : 'Yenile'}
+            icon="refresh-outline"
+            tone="neutral"
+            onPress={activeList.reload}
+          />
+          <ActionPill
+            label={pdfBusy ? 'PDF hazırlanıyor…' : 'Temiz PDF'}
+            icon="document-text-outline"
+            tone="accent"
+            onPress={() => void exportPdf()}
+            disabled={pdfBusy || !canExport}
+          />
+        </View>
       </View>
+
+      <InfoBanner>
+        Bu bölüm yalnızca gerçek para karşılığı coin satın alma işlemlerini gösterir. Aynı coinlerin sonradan harcanması ayrı bir tüketim geliri ölçüsüdür ve burada gelir olarak ikinci kez sayılmaz.
+      </InfoBanner>
 
       {!canExport ? (
         <InfoBanner>Temiz PDF dışa aktarmak için finance.center.export yetkisi gerekir.</InfoBanner>
@@ -385,6 +398,11 @@ export function PurchasesTab({ state, update, adminName }: FinanceTabProps) {
               <InfoBanner>
                 Gerçek ödeme kesintisi kaydı ve ücret şeması yönetimi yetkili yönetici tarafından 9 Ödeme/İade → Ücret Kayıtları bölümünden yapılır; kayıtlar değiştirilemez/silinemez.
               </InfoBanner>
+              <CoinRefundPanel
+                key={String(detail.payment_id ?? '')}
+                payment={detail}
+                onDone={() => { list.reload(); }}
+              />
               <SectionCard title="Ham kayıt">
                 <JsonText value={detail} />
               </SectionCard>

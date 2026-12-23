@@ -1,4 +1,5 @@
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
+import { acquisitionSignupMetadata } from './attribution';
 import { env } from './env';
 import { supabase } from './supabase';
 import type {
@@ -124,6 +125,7 @@ export async function signUpWithEmail(input: SignUpInput): Promise<{ needsVerifi
         country_code: input.countryCode,
         gender: input.gender ?? undefined,
         language: input.language,
+        ...acquisitionSignupMetadata(),
       },
     },
   });
@@ -135,6 +137,22 @@ export async function signInWithEmail(email: string, password: string): Promise<
   const { error } = await supabase.auth.signInWithPassword({
     email: email.trim().toLowerCase(),
     password,
+  });
+  if (error) throw new ApiError(friendlyError(error), 0, error.code ?? null);
+}
+
+export type SocialProvider = 'google' | 'apple' | 'x' | 'twitch';
+
+/**
+ * Web sitesindeki sosyal giriş. Kullanıcı sağlayıcı sayfasına yönlendirilir,
+ * dönüşte `/app/auth/callback` sayfası oturumu alır. Bu adresin Supabase
+ * Auth "Redirect URLs" listesinde bulunması gerekir.
+ */
+export async function signInWithSocial(provider: SocialProvider): Promise<void> {
+  const redirectTo = `${window.location.origin}/app/auth/callback`;
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider,
+    options: { redirectTo },
   });
   if (error) throw new ApiError(friendlyError(error), 0, error.code ?? null);
 }
@@ -193,15 +211,22 @@ export async function completeOnboarding(input: {
   countryCode: string;
   language: AppLanguage;
   gender: Gender | null;
+  firstName?: string | null;
+  lastName?: string | null;
   userId: string;
 }): Promise<void> {
-  if (input.gender) {
-    const { error: genderError } = await supabase
-      .from('profiles')
-      .update({ gender: input.gender })
-      .eq('id', input.userId);
-    if (genderError) throw new ApiError(friendlyError(genderError));
-  }
+  // Ad, soyad ve cinsiyet `profiles` tablosuna doğrudan yazılır; kayıt
+  // RPC'sinden önce yapılır ki yazma başarısız olursa akış yeniden denenebilir.
+  const profilePatch: { gender?: Gender; first_name?: string | null; last_name?: string | null } = {
+    first_name: (input.firstName ?? '').trim() || null,
+    last_name: (input.lastName ?? '').trim() || null,
+  };
+  if (input.gender) profilePatch.gender = input.gender;
+  const { error: profileError } = await supabase
+    .from('profiles')
+    .update(profilePatch)
+    .eq('id', input.userId);
+  if (profileError) throw new ApiError(friendlyError(profileError));
   const { error } = await supabase.rpc('complete_onboarding', {
     p_username: input.username.trim().toLowerCase(),
     p_birth_date: input.birthDate,
@@ -844,9 +869,10 @@ export async function fetchCoinPackages(): Promise<CoinPackage[]> {
   const { data, error } = await supabase
     .from('coin_packages')
     .select(
-      'id, code, name, price_minor, currency, base_coins, bonus_coins, total_coins, active, sort_order, highlighted',
+      'id, code, name, price_minor, web_price_minor, currency, base_coins, bonus_coins, web_base_coins, web_bonus_coins, total_coins, active, web_visible, web_only, sort_order, highlighted',
     )
-    .eq('active', true)
+    .eq('web_visible', true)
+    .or('active.eq.true,web_only.eq.true')
     .order('sort_order', { ascending: true });
   if (error) throw new ApiError(friendlyError(error));
   return ((data ?? []) as {
@@ -854,9 +880,12 @@ export async function fetchCoinPackages(): Promise<CoinPackage[]> {
     code: string;
     name: string;
     price_minor: number;
+    web_price_minor: number | null;
     currency: 'USD';
     base_coins: number;
     bonus_coins: number;
+    web_base_coins: number | null;
+    web_bonus_coins: number | null;
     total_coins: number;
     active: boolean;
     sort_order: number;
@@ -865,11 +894,11 @@ export async function fetchCoinPackages(): Promise<CoinPackage[]> {
     id: row.id,
     code: row.code,
     name: row.name,
-    priceMinor: row.price_minor,
+    priceMinor: row.web_price_minor ?? row.price_minor,
     currency: row.currency,
-    baseCoins: row.base_coins,
-    bonusCoins: row.bonus_coins,
-    totalCoins: row.total_coins,
+    baseCoins: row.web_base_coins ?? row.base_coins,
+    bonusCoins: row.web_bonus_coins ?? row.bonus_coins,
+    totalCoins: (row.web_base_coins ?? row.base_coins) + (row.web_bonus_coins ?? row.bonus_coins),
     active: row.active,
     sortOrder: row.sort_order,
     highlighted: row.highlighted,
@@ -996,6 +1025,37 @@ export async function startCoinPurchase(packageId: string): Promise<PurchaseStar
   return await postCheckout({ packageId }, 'Checkout is unavailable right now.');
 }
 
+/**
+ * Merkezi sağlayıcı akışı (UTOPAY test). Paket fiyatı sunucuda okunur;
+ * tarayıcı tutar veya coin göndermez.
+ */
+export async function startCoinCharge(packageId: string): Promise<PurchaseStart> {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session?.access_token) throw new ApiError('Sign in again.', 401);
+  const locale = typeof navigator !== 'undefined' ? navigator.language : undefined;
+  const res = await fetch(`${env.mediaApiUrl}/payments/charge`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${session.access_token}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ packageId, method: 'card', ...(locale ? { locale } : {}) }),
+  });
+  if (!res.ok) {
+    let code = '';
+    try {
+      const payload = (await res.json()) as { error?: string };
+      if (payload?.error) code = payload.error;
+    } catch {
+      // keep fallback
+    }
+    throw new ApiError(code || 'Checkout is unavailable right now.', res.status, code || undefined);
+  }
+  return (await res.json()) as PurchaseStart;
+}
+
 export async function startVipCheckout(productCode: string): Promise<PurchaseStart> {
   return await postCheckout({ productCode }, 'VIP checkout is unavailable right now.');
 }
@@ -1030,30 +1090,51 @@ export interface CoinPaymentState {
   totalCoins: number;
   amountMinor: number;
   currency: string;
+  provider: string | null;
+  mode: 'test' | 'live' | null;
+  test: boolean;
+  testCreditedCoins: number;
 }
 
-/** Webhook sonrası coin yüklemesinin gerçekleştiğini doğrulamak için ödeme satırını okur. */
-export async function fetchCoinPaymentState(paymentId: string): Promise<CoinPaymentState | null> {
-  const { data, error } = await supabase
-    .from('payments')
-    .select('id, status, total_coins, amount_minor, currency')
-    .eq('id', paymentId)
-    .maybeSingle();
-  if (error) return null;
-  if (!data) return null;
-  const row = data as {
-    id: string;
+/**
+ * Sunucudaki ödeme kaydını okur. `refresh` yalnızca aralıklı olarak açılır;
+ * sağlayıcıya her saniye istek atılmaz.
+ */
+export async function fetchCoinPaymentState(
+  paymentId: string,
+  refresh = false,
+): Promise<CoinPaymentState | null> {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session?.access_token) return null;
+  const suffix = refresh ? '&refresh=1' : '';
+  const res = await fetch(
+    `${env.mediaApiUrl}/payments/order-status?id=${encodeURIComponent(paymentId)}${suffix}`,
+    { headers: { authorization: `Bearer ${session.access_token}` } },
+  );
+  if (!res.ok) return null;
+  const payload = (await res.json()) as {
+    paymentId: string;
     status: CoinPaymentState['status'];
-    total_coins: number | null;
-    amount_minor: number;
+    provider?: string | null;
+    mode?: 'test' | 'live' | null;
+    test?: boolean;
+    amountMinor: number;
     currency: string;
+    coins: number;
+    testCreditedCoins?: number;
   };
   return {
-    id: row.id,
-    status: row.status,
-    totalCoins: Number(row.total_coins ?? 0),
-    amountMinor: row.amount_minor,
-    currency: row.currency,
+    id: payload.paymentId,
+    status: payload.status,
+    totalCoins: Number(payload.coins ?? 0),
+    amountMinor: payload.amountMinor,
+    currency: payload.currency,
+    provider: payload.provider ?? null,
+    mode: payload.mode ?? null,
+    test: payload.test === true || payload.mode === 'test',
+    testCreditedCoins: Number(payload.testCreditedCoins ?? 0),
   };
 }
 

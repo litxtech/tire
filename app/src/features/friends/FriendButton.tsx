@@ -21,9 +21,25 @@ interface FriendButtonProps {
   /** Görüntüleyici kenar çubuğu için yalnızca simge. */
   variant?: 'full' | 'icon';
   onChange?: (state: FriendState) => void;
+  /** Özel konteyner stili (örn. profil önizleme kartı). */
+  containerStyle?: object;
+  /** Önizleme kartı gibi sabit yükseklik gereken yerlerde gelen isteği
+   * açıklama satırı olmadan iki butonla tek satırda gösterir. */
+  compact?: boolean;
 }
 
-export function FriendButton({ targetUserId, variant = 'full', onChange }: FriendButtonProps) {
+const PILL_BUTTON_STYLE = {
+  height: 50,
+  borderRadius: 25,
+};
+
+export function FriendButton({
+  targetUserId,
+  variant = 'full',
+  onChange,
+  containerStyle,
+  compact = false,
+}: FriendButtonProps) {
   const { t } = useI18n();
   const [state, setState] = useState<FriendState | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
@@ -117,7 +133,9 @@ export function FriendButton({ targetUserId, variant = 'full', onChange }: Frien
         <ActivityIndicator size="small" color={colors.muted} />
       </View>
     ) : (
-      <Button label={t('common.loading')} loading disabled />
+      <View style={containerStyle}>
+        <Button label={t('common.loading')} loading disabled style={PILL_BUTTON_STYLE} />
+      </View>
     );
   }
 
@@ -159,8 +177,27 @@ export function FriendButton({ targetUserId, variant = 'full', onChange }: Frien
   }
 
   if (state === 'incoming') {
+    if (compact) {
+      return (
+        <View style={[{ flexDirection: 'row', gap: 8 }, containerStyle]}>
+          <Button
+            label={t('friends.accept')}
+            loading={busy}
+            onPress={() => void handleAccept(true)}
+            style={{ flex: 1, ...PILL_BUTTON_STYLE }}
+          />
+          <Button
+            label={t('friends.decline')}
+            variant="secondary"
+            disabled={busy}
+            onPress={() => void handleAccept(false)}
+            style={{ flex: 1, ...PILL_BUTTON_STYLE }}
+          />
+        </View>
+      );
+    }
     return (
-      <View style={{ gap: 6 }}>
+      <View style={[{ gap: 6 }, containerStyle]}>
         <AppText variant="caption" color={colors.textSecondary} style={{ textAlign: 'center' }}>
           {t('friends.wantsToAddYou')}
         </AppText>
@@ -169,14 +206,14 @@ export function FriendButton({ targetUserId, variant = 'full', onChange }: Frien
             label={t('friends.accept')}
             loading={busy}
             onPress={() => void handleAccept(true)}
-            style={{ flex: 1 }}
+            style={{ flex: 1, ...PILL_BUTTON_STYLE }}
           />
           <Button
             label={t('friends.decline')}
             variant="secondary"
             disabled={busy}
             onPress={() => void handleAccept(false)}
-            style={{ flex: 1 }}
+            style={{ flex: 1, ...PILL_BUTTON_STYLE }}
           />
         </View>
       </View>
@@ -185,12 +222,12 @@ export function FriendButton({ targetUserId, variant = 'full', onChange }: Frien
 
   if (state === 'friends') {
     return (
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={[{ flexDirection: 'row', gap: 8 }, containerStyle]}>
         <View
           style={{
             flex: 1,
-            height: 48,
-            borderRadius: radius.md,
+            height: 50,
+            borderRadius: 25,
             backgroundColor: colors.successSoft,
             alignItems: 'center',
             justifyContent: 'center',
@@ -208,7 +245,7 @@ export function FriendButton({ targetUserId, variant = 'full', onChange }: Frien
           variant="secondary"
           disabled={busy}
           onPress={handleRemoveOrCancel}
-          style={{ flex: 1 }}
+          style={{ flex: 1, ...PILL_BUTTON_STYLE }}
         />
       </View>
     );
@@ -216,14 +253,21 @@ export function FriendButton({ targetUserId, variant = 'full', onChange }: Frien
 
   if (state === 'outgoing') {
     return (
-      <Button
-        label={t('friends.requestSent')}
-        variant="secondary"
-        loading={busy}
-        onPress={handleRemoveOrCancel}
-      />
+      <View style={containerStyle}>
+        <Button
+          label={t('friends.requestSent')}
+          variant="secondary"
+          loading={busy}
+          onPress={handleRemoveOrCancel}
+          style={PILL_BUTTON_STYLE}
+        />
+      </View>
     );
   }
 
-  return <Button label={t('friends.add')} loading={busy} onPress={() => void handleAdd()} />;
+  return (
+    <View style={containerStyle}>
+      <Button label={t('friends.add')} loading={busy} onPress={() => void handleAdd()} style={PILL_BUTTON_STYLE} />
+    </View>
+  );
 }

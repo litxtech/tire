@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import type { ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { clearAdminGate, syncAdminGate } from '../lib/gate';
 import { friendlyError, rpc } from '../lib/rpc';
 import type { AdminMe } from '../lib/types';
 
@@ -35,6 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const data = await rpc<AdminMe>('admin_me');
       setMe(data);
       setAccessError(null);
+      void syncAdminGate(activeSession);
     } catch (error) {
       setMe(null);
       setAccessError(friendlyError(error));
@@ -78,7 +80,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const reset = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
-        void supabase.auth.signOut();
+        void clearAdminGate().finally(() => {
+          void supabase.auth.signOut();
+        });
       }, IDLE_MS);
     };
     const events: (keyof WindowEventMap)[] = ['mousemove', 'keydown', 'click', 'touchstart', 'scroll'];
@@ -97,6 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     accessError,
     refreshMe: () => loadMe(session),
     signOut: async () => {
+      await clearAdminGate();
       await supabase.auth.signOut();
     },
     hasPermission: (permission) =>

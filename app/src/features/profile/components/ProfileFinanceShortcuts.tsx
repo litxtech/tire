@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
-import { colors, isDarkTheme, radius, spacing } from '@/constants/theme';
+import { colors, isDarkTheme, radius } from '@/constants/theme';
 import { useTheme } from '@/features/theme/ThemeProvider';
 import { useI18n } from '@/i18n';
 import { profileVisuals } from '../profileVisuals';
@@ -30,7 +30,7 @@ function QuickTile({
   iconBorder,
   dark,
   onPress,
-  rightIndicator,
+  indicator,
   accessibilityLabel,
 }: {
   label: string;
@@ -40,9 +40,9 @@ function QuickTile({
   textColor: string;
   iconBg: string;
   iconBorder?: string;
-  dark: boolean;
+  dark?: boolean;
   onPress: () => void;
-  rightIndicator: ReactNode;
+  indicator?: ReactNode;
   accessibilityLabel?: string;
 }) {
   return (
@@ -50,75 +50,68 @@ function QuickTile({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       onPress={onPress}
-      style={({ pressed }) => ({ flex: 1, minWidth: 0, opacity: pressed ? 0.86 : 1 })}
+      style={({ pressed }) => ({
+        flex: 1,
+        minWidth: 0,
+        transform: [{ scale: pressed ? 0.97 : 1 }],
+        opacity: pressed ? 0.9 : 1,
+      })}
     >
       <LinearGradient
         colors={gradient}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{
-          height: 90,
-          borderRadius: radius.lg,
+          height: 60,
+          borderRadius: radius.lg - 2,
           borderWidth: 1,
           borderColor,
-          padding: 10,
-          justifyContent: 'space-between',
+          paddingHorizontal: 10,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
           overflow: 'hidden',
+          shadowColor: '#000000',
+          shadowOpacity: 0.06,
+          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 3 },
+          elevation: 2,
         }}
       >
         <View
           pointerEvents="none"
           style={{
             position: 'absolute',
-            end: -18,
-            bottom: -24,
-            width: 68,
-            height: 68,
-            borderRadius: 34,
-            backgroundColor: dark ? 'rgba(255,255,255,0.045)' : 'rgba(255,255,255,0.36)',
+            end: -12,
+            bottom: -18,
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            backgroundColor: dark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.34)',
           }}
         />
         <View
           style={{
-            flexDirection: 'row',
+            width: 32,
+            height: 32,
+            borderRadius: 10,
+            backgroundColor: iconBg,
+            borderWidth: iconBorder ? 1 : 0,
+            borderColor: iconBorder,
             alignItems: 'center',
-            justifyContent: 'space-between',
+            justifyContent: 'center',
           }}
         >
-          <View
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: 15,
-              backgroundColor: iconBg,
-              borderWidth: iconBorder ? 1 : 0,
-              borderColor: iconBorder,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            {icon}
-          </View>
-          <View
-            style={{
-              width: 22,
-              height: 22,
-              borderRadius: 11,
-              backgroundColor: dark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.55)',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            {rightIndicator}
-          </View>
+          {icon}
         </View>
         <AppText
           color={textColor}
-          numberOfLines={2}
-          style={{ fontSize: 13, lineHeight: 15, fontWeight: '800' }}
+          numberOfLines={1}
+          style={{ flex: 1, fontSize: 12.5, lineHeight: 16, fontWeight: '800' }}
         >
           {label}
         </AppText>
+        {indicator ? <View style={{ marginStart: 'auto' }}>{indicator}</View> : null}
       </LinearGradient>
     </Pressable>
   );
@@ -138,7 +131,7 @@ export function ProfileFinanceShortcuts({
   onWallet: () => void;
   onVip: () => void;
 }) {
-  const { t, isRTL } = useI18n();
+  const { t } = useI18n();
   const { mode } = useTheme();
   const visual = profileVisuals(mode);
   const dark = isDarkTheme(mode);
@@ -151,8 +144,7 @@ export function ProfileFinanceShortcuts({
     ? ['#33260D', '#1B1206']
     : ['#FFF4D5', '#FFE4A6'];
   const tasksBorder = dark ? 'rgba(245,197,66,0.3)' : '#F3D184';
-  const iconBg = dark ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.78)';
-  const arrowColor = dark ? 'rgba(255,255,255,0.62)' : 'rgba(17,20,24,0.45)';
+  const iconBg = dark ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.8)';
   const walletIconColor = dark ? '#FF5EA8' : '#FF1685';
   const buyCoinsOn = useFeature('profile.buy_coins');
   const walletOn = useFeature('profile.wallet');
@@ -161,145 +153,137 @@ export function ProfileFinanceShortcuts({
   if (!buyCoinsOn && !walletOn && !tasksOn && !vipOn) return null;
 
   return (
-    <View style={{ marginTop: spacing.lg, gap: spacing.sm }}>
+    <View style={{ gap: 8 }}>
       {buyCoinsOn ? (
-      <Pressable
-        accessibilityRole="button"
-        onPress={onBuyCoins}
-        style={({ pressed }) => ({ opacity: pressed ? 0.9 : 1 })}
-      >
-        <LinearGradient
-          colors={visual.brandGradient}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{
-            height: 62,
-            borderRadius: 22,
-            paddingHorizontal: 14,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 10,
-            overflow: 'hidden',
-            shadowColor: '#FF1685',
-            shadowOpacity: 0.3,
-            shadowRadius: 14,
-            shadowOffset: { width: 0, height: 6 },
-            elevation: 4,
-          }}
+        <Pressable
+          accessibilityRole="button"
+          onPress={onBuyCoins}
+          style={({ pressed }) => ({
+            opacity: pressed ? 0.92 : 1,
+            transform: [{ scale: pressed ? 0.985 : 1 }],
+          })}
         >
-          <View
-            pointerEvents="none"
+          <LinearGradient
+            colors={visual.brandGradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
             style={{
-              position: 'absolute',
-              ...(isRTL ? { left: -16 } : { right: -16 }),
-              top: -28,
-              width: 110,
-              height: 110,
-              borderRadius: 55,
-              backgroundColor: 'rgba(255,255,255,0.1)',
-            }}
-          />
-          <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              ...(isRTL ? { left: 42 } : { right: 42 }),
-              bottom: -38,
-              width: 82,
-              height: 82,
-              borderRadius: 41,
-              backgroundColor: 'rgba(255,255,255,0.08)',
-            }}
-          />
-          <View
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 20,
-              backgroundColor: 'rgba(255,255,255,0.18)',
-              borderWidth: 1,
-              borderColor: 'rgba(255,255,255,0.26)',
+              height: 58,
+              borderRadius: radius.lg - 2,
+              paddingHorizontal: 12,
+              flexDirection: 'row',
               alignItems: 'center',
-              justifyContent: 'center',
+              gap: 10,
+              overflow: 'hidden',
+              shadowColor: '#FF1685',
+              shadowOpacity: 0.32,
+              shadowRadius: 12,
+              shadowOffset: { width: 0, height: 5 },
+              elevation: 5,
             }}
           >
-            <MaterialCommunityIcons name="hand-coin" size={22} color="#FFE08A" />
-          </View>
-          <AppText
-            color="#FFFFFF"
-            numberOfLines={1}
-            style={{ flex: 1, fontSize: 16, fontWeight: '800' }}
-          >
-            {t('wallet.buyCoins')}
-          </AppText>
-          <View
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: 15,
-              backgroundColor: 'rgba(255,255,255,0.18)',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Chevron color="#FFFFFF" size={17} />
-          </View>
-        </LinearGradient>
-      </Pressable>
+            <LinearGradient
+              colors={['rgba(255,255,255,0.22)', 'rgba(255,255,255,0)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 0.45, y: 1 }}
+              pointerEvents="none"
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '65%' }}
+            />
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                end: -18,
+                top: -34,
+                width: 92,
+                height: 92,
+                borderRadius: 46,
+                backgroundColor: 'rgba(255,255,255,0.12)',
+              }}
+            />
+            <View
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 12,
+                backgroundColor: 'rgba(255,255,255,0.2)',
+                borderWidth: 1,
+                borderColor: 'rgba(255,255,255,0.32)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <MaterialCommunityIcons name="hand-coin" size={20} color="#FFE08A" />
+            </View>
+            <AppText
+              color="#FFFFFF"
+              numberOfLines={1}
+              style={{ flex: 1, fontSize: 15.5, fontWeight: '800', letterSpacing: 0.1 }}
+            >
+              {t('wallet.buyCoins')}
+            </AppText>
+            <View
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 14,
+                backgroundColor: 'rgba(255,255,255,0.22)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Chevron color="#FFFFFF" size={15} />
+            </View>
+          </LinearGradient>
+        </Pressable>
       ) : null}
 
       {walletOn || tasksOn || vipOn ? (
-      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        {walletOn ? (
-        <QuickTile
-          label={t('profile.walletCardTitle')}
-          icon={<Ionicons name="wallet" size={15} color={walletIconColor} />}
-          gradient={walletGradient}
-          borderColor={walletBorder}
-          textColor={colors.text}
-          iconBg={iconBg}
-          dark={dark}
-          onPress={onWallet}
-          rightIndicator={<Chevron color={arrowColor} size={14} />}
-        />
-        ) : null}
-        {tasksOn ? (
-        <QuickTile
-          label={t('tabs.tasks')}
-          icon={<Ionicons name="trophy" size={15} color={colors.coin} />}
-          gradient={tasksGradient}
-          borderColor={tasksBorder}
-          textColor={colors.text}
-          iconBg={iconBg}
-          dark={dark}
-          onPress={onTasks}
-          rightIndicator={<Chevron color={arrowColor} size={14} />}
-        />
-        ) : null}
-        {vipOn ? (
-        <QuickTile
-          label={t('vip.entry.title')}
-          accessibilityLabel={
-            isVip ? `${t('vip.entry.title')} · ${t('vip.entry.active')}` : t('vip.entry.title')
-          }
-          icon={<MaterialCommunityIcons name="crown" size={16} color="#FFD36E" />}
-          gradient={visual.vipGradient}
-          borderColor="rgba(255,214,110,0.3)"
-          textColor="#FFFFFF"
-          iconBg="rgba(255,214,110,0.18)"
-          iconBorder="rgba(255,214,110,0.25)"
-          dark
-          onPress={onVip}
-          rightIndicator={
-            isVip ? (
-              <Ionicons name="checkmark" size={14} color="#FFE08A" />
-            ) : (
-              <Chevron color="rgba(255,255,255,0.78)" size={14} />
-            )
-          }
-        />
-        ) : null}
-      </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {walletOn ? (
+            <QuickTile
+              label={t('profile.walletCardTitle')}
+              icon={<Ionicons name="wallet" size={15} color={walletIconColor} />}
+              gradient={walletGradient}
+              borderColor={walletBorder}
+              textColor={colors.text}
+              iconBg={iconBg}
+              dark={dark}
+              onPress={onWallet}
+            />
+          ) : null}
+          {tasksOn ? (
+            <QuickTile
+              label={t('tabs.tasks')}
+              icon={<Ionicons name="trophy" size={15} color={colors.coin} />}
+              gradient={tasksGradient}
+              borderColor={tasksBorder}
+              textColor={colors.text}
+              iconBg={iconBg}
+              dark={dark}
+              onPress={onTasks}
+            />
+          ) : null}
+          {vipOn ? (
+            <QuickTile
+              label={t('vip.entry.title')}
+              accessibilityLabel={
+                isVip ? `${t('vip.entry.title')} · ${t('vip.entry.active')}` : t('vip.entry.title')
+              }
+              icon={<MaterialCommunityIcons name="crown" size={16} color="#FFD36E" />}
+              gradient={visual.vipGradient}
+              borderColor="rgba(255,214,110,0.3)"
+              textColor="#FFFFFF"
+              iconBg="rgba(255,214,110,0.18)"
+              iconBorder="rgba(255,214,110,0.28)"
+              dark
+              onPress={onVip}
+              indicator={
+                isVip ? <Ionicons name="checkmark-circle" size={15} color="#FFE08A" /> : undefined
+              }
+            />
+          ) : null}
+        </View>
       ) : null}
     </View>
   );

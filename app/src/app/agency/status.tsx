@@ -124,7 +124,19 @@ export default function AgencyStatusScreen() {
             <Button label={t('agency.hub.continueApplication')} onPress={() => router.push('/agency/apply')} />
           ) : null}
           {application.application_status === 'approved' ? (
-            <Button label={t('agency.hub.openAgency')} onPress={() => router.replace('/agency')} />
+            <View style={{ gap: spacing.sm }}>
+              <Button label={t('agency.hub.openAgency')} onPress={() => router.replace('/agency')} />
+              <Button
+                label={t('agency.verification.title')}
+                variant="secondary"
+                onPress={() =>
+                  router.push({
+                    pathname: '/agency/verification',
+                    params: application.agency_id ? { agencyId: application.agency_id } : {},
+                  })
+                }
+              />
+            </View>
           ) : null}
           {['rejected', 'withdrawn'].includes(application.application_status) ? (
             <Button label={t('agency.hub.becomeAgency')} variant="secondary" onPress={() => router.push('/agency/apply')} />

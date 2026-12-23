@@ -23,8 +23,15 @@ export function toDataError(error: unknown, fallback: TranslationKey): DataError
   if (error instanceof DataError) return error;
   const e = error as PostgrestLike | undefined;
   const message = (e?.message ?? (error instanceof Error ? error.message : '')).toLowerCase();
+  // AbortController ile kesilen istekler (süre sınırı) tarayıcıya göre
+  // "Aborted", "The operation was aborted" veya name=AbortError üretir.
+  const aborted =
+    (error as { name?: string } | null | undefined)?.name === 'AbortError' ||
+    e?.code === 'ABORT_ERR' ||
+    /\babort(ed)?\b/.test(message);
 
   if (
+    aborted ||
     /network request failed|failed to fetch|networkerror|load failed|timed out|timeout|network connection was lost|internet connection appears to be offline/.test(
       message
     )

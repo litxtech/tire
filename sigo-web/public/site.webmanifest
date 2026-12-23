@@ -13,14 +13,14 @@
   "icons": [
     {
       "src": "/assets/apple-touch-icon.png",
-      "sizes": "1024x1024",
+      "sizes": "180x180",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/assets/logo-mark.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/assets/sigo-logo-round.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any"
     }
   ]

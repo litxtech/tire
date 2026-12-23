@@ -27,15 +27,25 @@ interface QueueRow {
     body?: string;
     data?: Record<string, unknown>;
   };
+  /**
+   * Hesabı silinen kullanıcının cihazları `push_devices` ile birlikte silindiği
+   * için tek seferlik gönderimde kullanılan açık cihaz listesi. Satır terminal
+   * duruma geçtiğinde temizlenir.
+   */
+  direct_devices?: DirectDevice[] | null;
   attempts: number;
   created_at: string;
 }
 
-interface DeviceRow {
-  id: string;
+interface DirectDevice {
   token: string;
   platform: "ios" | "android";
   environment: "production" | "sandbox";
+}
+
+interface DeviceRow extends DirectDevice {
+  /** Silinen hesapta cihaz satırı yoktur; yalnızca gönderim için kullanılır. */
+  id: string | null;
 }
 
 type SendResult =
@@ -412,22 +422,30 @@ interface QueueUpdate {
   next_attempt_at?: string;
   last_error?: string | null;
   sent_at?: string;
+  /** Terminal durumda tek seferlik cihaz token'ları temizlenir. */
+  direct_devices?: null;
 }
 
 async function patchQueue(
   env: PushEnv,
   id: string,
   update: QueueUpdate,
-  expectedStatus?: string
+  expectedStatus?: string,
+  supportsDirectDevices = true
 ): Promise<boolean> {
   const key = env.SUPABASE_SERVICE_ROLE_KEY as string;
   const filter = expectedStatus
     ? `?id=eq.${id}&status=eq.${expectedStatus}`
     : `?id=eq.${id}`;
+  // `direct_devices` kolonu henüz yoksa (migration uygulanmadan önce) gövdeden
+  // çıkarılır; aksi halde PostgREST bilinmeyen kolon hatası verir, satır terminal
+  // duruma geçemez ve kuyruk aynı bildirimi tekrar tekrar gönderir.
+  const body: QueueUpdate = { ...update };
+  if (!supportsDirectDevices) delete body.direct_devices;
   const res = await fetch(`${env.SUPABASE_URL}/rest/v1/push_queue${filter}`, {
     method: "PATCH",
     headers: { ...serviceHeaders(key), prefer: "return=representation" },
-    body: JSON.stringify(update),
+    body: JSON.stringify(body),
   });
   if (!res.ok) {
     console.error("push_queue_update_failed", res.status, (await res.text()).slice(0, 200));
@@ -470,6 +488,25 @@ async function loadDevices(env: PushEnv, userId: string): Promise<DeviceRow[]> {
   return (await res.json()) as DeviceRow[];
 }
 
+function directDevices(row: QueueRow): DeviceRow[] {
+  const list = row.direct_devices;
+  if (!Array.isArray(list)) return [];
+  const devices: DeviceRow[] = [];
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const token = typeof item.token === "string" ? item.token.trim() : "";
+    const platform = item.platform === "ios" || item.platform === "android" ? item.platform : null;
+    if (!token || !platform) continue;
+    devices.push({
+      id: null,
+      token,
+      platform,
+      environment: item.environment === "sandbox" ? "sandbox" : "production",
+    });
+  }
+  return devices;
+}
+
 /**
  * Okunmamış toplam: bildirim merkezi + sohbet mesajları. APNs `badge` ve FCM
  * `notification_count` için kullanılır. Mesajlar bildirim merkezine
@@ -495,59 +532,34 @@ async function loadUnreadBadge(env: PushEnv, userId: string): Promise<number | n
   }
 }
 
-async function loadDueQueue(
+/**
+ * Kuyruğun tek kapısı: `push_tick` RPC'si bayat claim'leri kurtarır, 20 dakikadan
+ * eski bekleyen bildirimleri düşürür ve işlenecek satırları atomik olarak
+ * "sending" durumuna alır. Böylece dakikada 3-4 REST isteği (ikisi tam tablo
+ * taraması yapıyordu) tek isteğe iner; Free plandaki 10 bağlantılık PostgREST
+ * havuzu uygulama isteklerine kalır.
+ */
+async function claimDueQueue(
   env: PushEnv,
-  options?: { dedupeKey?: string; limit?: number }
+  options?: { dedupeKey?: string }
 ): Promise<QueueRow[]> {
   const key = env.SUPABASE_SERVICE_ROLE_KEY as string;
-  const now = encodeURIComponent(new Date().toISOString());
-  const filter = options?.dedupeKey
-    ? `&dedupe_key=eq.${encodeURIComponent(options.dedupeKey)}`
-    : "";
   // Cloudflare, tek bir Worker çağrısında sınırlı sayıda alt isteğe izin verir.
-  // Her satır en az 5 istek harcadığı için parti boyutu küçük tutulur; aksi
+  // Her satır en az 4 istek harcadığı için parti boyutu küçük tutulur; aksi
   // halde "Too many subrequests" hatası kuyruğun tamamını durdurur.
   const rawLimit = Number(env.PUSH_BATCH_LIMIT);
   const limit =
     Number.isFinite(rawLimit) && rawLimit >= 1
       ? Math.min(Math.trunc(rawLimit), 12)
       : 6;
-  const res = await fetch(
-    `${env.SUPABASE_URL}/rest/v1/push_queue?status=eq.queued&next_attempt_at=lte.${now}` +
-      `${filter}&select=id,user_id,dedupe_key,payload,attempts,created_at&order=created_at.asc&limit=${limit}`,
-    { headers: serviceHeaders(key) }
-  );
-  if (!res.ok) throw new Error(`push_queue_${res.status}`);
-  return (await res.json()) as QueueRow[];
-}
-
-async function recoverStaleClaims(env: PushEnv): Promise<void> {
-  const key = env.SUPABASE_SERVICE_ROLE_KEY as string;
-  const now = new Date().toISOString();
-  await fetch(
-    `${env.SUPABASE_URL}/rest/v1/push_queue?status=eq.sending&next_attempt_at=lte.${encodeURIComponent(now)}`,
-    {
-      method: "PATCH",
-      headers: serviceHeaders(key),
-      body: JSON.stringify({ status: "queued", last_error: "stale_claim_recovered" }),
-    }
-  ).catch(() => undefined);
-}
-
-// Sağlayıcı kesintisi boyunca biriken bildirimler saatler sonra toplu halde
-// gelirse bildirim spam'i gibi düşer. 20 dakikadan eski bekleyen satırları tek
-// istekte "skipped" işaretle ki yeni bildirimler kuyruğun arkasında beklemesin.
-async function expireStaleQueue(env: PushEnv): Promise<void> {
-  const key = env.SUPABASE_SERVICE_ROLE_KEY as string;
-  const cutoff = encodeURIComponent(new Date(Date.now() - 20 * 60_000).toISOString());
-  await fetch(
-    `${env.SUPABASE_URL}/rest/v1/push_queue?status=eq.queued&created_at=lt.${cutoff}`,
-    {
-      method: "PATCH",
-      headers: serviceHeaders(key),
-      body: JSON.stringify({ status: "skipped", last_error: "expired" }),
-    }
-  ).catch(() => undefined);
+  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/push_tick`, {
+    method: "POST",
+    headers: serviceHeaders(key),
+    body: JSON.stringify({ p_limit: limit, p_dedupe_key: options?.dedupeKey ?? null }),
+  });
+  if (!res.ok) throw new Error(`push_tick_${res.status}`);
+  const data = (await res.json().catch(() => null)) as { rows?: QueueRow[] } | null;
+  return Array.isArray(data?.rows) ? data.rows : [];
 }
 
 export async function dispatchPushQueue(
@@ -559,31 +571,36 @@ export async function dispatchPushQueue(
   }
 
   const stats = { processed: 0, sent: 0, failed: 0, skipped: 0 };
-  await recoverStaleClaims(env);
-  if (!options?.dedupeKey) await expireStaleQueue(env);
-  const rows = await loadDueQueue(env, options);
+  const rows = await claimDueQueue(env, options);
 
   for (const row of rows) {
     try {
-    const claimed = await patchQueue(
-      env,
-      row.id,
-      { status: "sending", next_attempt_at: new Date(Date.now() + 10 * 60_000).toISOString() },
-      "queued"
-    );
-    if (!claimed) continue;
+    // Satır `push_tick` içinde zaten "sending" durumuna alındı; burada yalnızca
+    // alanın varlığına göre temizleme gövdesi kurulur.
+    const hasDirectDevices = "direct_devices" in row;
 
-    const devices = await loadDevices(env, row.user_id).catch(() => []);
+    const devices =
+      directDevices(row).length > 0
+        ? directDevices(row)
+        : await loadDevices(env, row.user_id).catch(() => []);
     if (devices.length === 0) {
-      await patchQueue(env, row.id, {
-        status: "skipped",
-        last_error: "no_devices",
-      });
+      await patchQueue(
+        env,
+        row.id,
+        {
+          status: "skipped",
+          last_error: "no_devices",
+          direct_devices: null,
+        },
+        undefined,
+        hasDirectDevices
+      );
       stats.skipped += 1;
       continue;
     }
 
-    const badge = await loadUnreadBadge(env, row.user_id);
+    // Silinen hesapta bildirim sayacı okunamaz; rozet gönderilmez.
+    const badge = devices[0]?.id === null ? null : await loadUnreadBadge(env, row.user_id);
 
     let success = 0;
     let configMissing = 0;
@@ -607,7 +624,7 @@ export async function dispatchPushQueue(
         const alternate = device.environment === "sandbox" ? "production" : "sandbox";
         const retry = await sendApns(env, device, row.payload, badge, alternate);
         if (retry.ok) {
-          await updateDeviceEnvironment(env, device.id, alternate);
+          if (device.id) await updateDeviceEnvironment(env, device.id, alternate);
           result = retry;
         } else if (retry.wrongEnvironment && !retry.configMissing) {
           // Her iki ortam da BadDeviceToken verdi: token gerçekten geçersiz.
@@ -620,7 +637,7 @@ export async function dispatchPushQueue(
       if (result.ok) {
         success += 1;
       } else {
-        if (result.invalid) await disableDevice(env, device.id);
+        if (result.invalid && device.id) await disableDevice(env, device.id);
         if (result.configMissing) configMissing += 1;
         errors.push(`${device.platform}:${result.error}`);
       }
@@ -628,12 +645,19 @@ export async function dispatchPushQueue(
 
     if (success > 0 || (configMissing > 0 && errors.length === configMissing)) {
       if (success > 0) {
-        await patchQueue(env, row.id, {
-          status: "sent",
-          sent_at: new Date().toISOString(),
-          attempts: row.attempts + 1,
-          last_error: errors.length > 0 ? errors.join(" | ").slice(0, 500) : null,
-        });
+        await patchQueue(
+          env,
+          row.id,
+          {
+            status: "sent",
+            sent_at: new Date().toISOString(),
+            attempts: row.attempts + 1,
+            last_error: errors.length > 0 ? errors.join(" | ").slice(0, 500) : null,
+            direct_devices: null,
+          },
+          undefined,
+          hasDirectDevices
+        );
         stats.sent += 1;
       } else {
         // Sağlayıcı anahtarları yok/geçersiz: denemeyi tüketmeden kuyrukta
@@ -648,12 +672,20 @@ export async function dispatchPushQueue(
       const attempts = row.attempts + 1;
       const terminal = attempts >= MAX_ATTEMPTS;
       const delayMinutes = Math.min(60, 2 ** attempts);
-      await patchQueue(env, row.id, {
-        status: terminal ? "failed" : "queued",
-        attempts,
-        next_attempt_at: new Date(Date.now() + delayMinutes * 60_000).toISOString(),
-        last_error: errors.join(" | ").slice(0, 500),
-      });
+      await patchQueue(
+        env,
+        row.id,
+        {
+          status: terminal ? "failed" : "queued",
+          attempts,
+          next_attempt_at: new Date(Date.now() + delayMinutes * 60_000).toISOString(),
+          last_error: errors.join(" | ").slice(0, 500),
+          // Terminal durumda açık cihaz token'ları saklanmaz.
+          ...(terminal ? { direct_devices: null } : {}),
+        },
+        undefined,
+        hasDirectDevices
+      );
       stats.failed += 1;
     }
 
@@ -889,8 +921,11 @@ export async function runScheduledPushJobs(
     dispatch = { error: "dispatch_failed" };
   }
 
+  // Haftalık zenginlik işleri artık pg_cron içinde (job "wealth_jobs", */15)
+  // koşuyor; Worker ancak açıkça istenirse dener, böylece dakikalık tikte DB'ye
+  // fazladan bir HTTP+RPC yükü gitmez.
   let jobs: unknown = null;
-  if (options?.runWeekly !== false) {
+  if (options?.runWeekly === true) {
     try {
       jobs = await runWeeklyWealthJobs(env);
     } catch (error) {

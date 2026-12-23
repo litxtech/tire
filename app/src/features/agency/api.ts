@@ -18,6 +18,7 @@ import type {
   AgencyReport,
   AgencySettings,
   AgencyTeamMember,
+  AgencyVerificationOverview,
   AgencyWalletData,
   CommissionPlan,
   CreatorDashboard,
@@ -74,6 +75,22 @@ const RPC_ERROR_KEYS: Record<string, TranslationKey> = {
   plan_requires_approval: 'agency.errors.planApproval',
   self_referral_not_allowed: 'agency.errors.selfReferral',
   payout_currency_mismatch: 'agency.errors.currencyMismatch',
+  invalid_document_kind: 'agency.verification.invalidKind',
+  invalid_mime_type: 'agency.verification.invalidMime',
+  invalid_file_size: 'agency.verification.invalidSize',
+  invalid_document_path: 'agency.verification.invalidPath',
+  document_not_uploaded: 'agency.verification.notUploadedRecord',
+  document_target_required: 'agency.verification.targetRequired',
+  document_already_registered: 'agency.verification.duplicate',
+  document_limit_reached: 'agency.verification.limitReached',
+  document_locked: 'agency.verification.lockedDoc',
+  application_closed: 'agency.errors.invalidState',
+  owner_only: 'agency.verification.ownerOnly',
+  missing_documents: 'agency.verification.missingDocs',
+  verification_already_submitted: 'agency.verification.alreadySubmitted',
+  verification_already_approved: 'agency.verification.alreadyApproved',
+  verification_expired: 'agency.verification.expiredSubmit',
+  payout_profile_in_use: 'agency.verification.payoutInUse',
 };
 
 function agencyError(error: { message?: string; code?: string } | null, fallback: TranslationKey): DataError {
@@ -319,6 +336,50 @@ export function saveAgencyPayoutProfile(
   input: PayoutProfileInput
 ): Promise<{ id: string; verification_status: string }> {
   return rpc('agency_save_payout_profile', { p_agency_id: agencyId, p_data: input }, 'agency.errors.generic');
+}
+
+/**
+ * Yanlış/reddedilen ödeme profilini emekliye ayırır. Aktif ödemeye referans
+ * veren profil sunucu tarafında kilitlidir (payout_profile_in_use).
+ */
+export function removeAgencyPayoutProfile(
+  profileId: string
+): Promise<{ id: string; active: boolean }> {
+  return rpc('agency_remove_payout_profile', { p_profile_id: profileId }, 'agency.errors.generic');
+}
+
+/** Doğrulama panosu: eksik belgeler, ödeme profili durumu, gönderim kapısı. */
+export function fetchAgencyVerificationOverview(agencyId: string): Promise<AgencyVerificationOverview> {
+  return rpc<AgencyVerificationOverview>(
+    'agency_verification_overview',
+    { p_agency_id: agencyId },
+    'agency.verification.loadError'
+  ).then((data) => ({
+    ...data,
+    required_kinds: data.required_kinds ?? [],
+    present_kinds: data.present_kinds ?? [],
+    missing_kinds: data.missing_kinds ?? [],
+    documents: data.documents ?? [],
+    payout_profiles: data.payout_profiles ?? [],
+    checklist: data.checklist ?? [],
+    document_count: Number(data.document_count ?? 0),
+  }));
+}
+
+export function submitAgencyVerification(
+  agencyId: string,
+  declaration: Record<string, string>,
+  note?: string
+): Promise<{ verification_status: string; documents: number }> {
+  return rpc(
+    'agency_submit_verification',
+    {
+      p_agency_id: agencyId,
+      p_declaration: declaration ?? {},
+      p_note: note && note.trim() ? note.trim() : null,
+    },
+    'agency.errors.generic'
+  );
 }
 
 export function requestAgencyPayout(

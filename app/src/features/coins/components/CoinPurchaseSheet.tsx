@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { memo, useCallback, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Linking,
   Modal,
   Platform,
@@ -15,7 +14,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
 import { Notice } from '@/components/ui/Notice';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
+import { trackAction } from '@/features/activity/tracker';
 import { fetchCoinPackages, fetchCoinWallet } from '@/features/coins/api';
+import { CoinHeroPackage } from '@/features/coins/components/CoinHeroPackage';
+import {
+  CoinPackageCard,
+  type CoinPackageCardPalette,
+} from '@/features/coins/components/CoinPackageCard';
+import { coinValuePercentByCode } from '@/features/coins/packageValue';
 import type { CoinPackage } from '@/features/coins/packages';
 import type { CoinWallet } from '@/features/coins/types';
 import { useCoinPackagePricing } from '@/features/coins/useCoinPackagePricing';
@@ -27,7 +33,11 @@ import {
   getIosStorefrontCode,
   WEB_COIN_STORE_URL,
 } from '@/features/payments/webStore';
-import { PACKAGE_NAME_KEYS } from '@/features/wallet/ui';
+import { useTheme } from '@/features/theme/ThemeProvider';
+import { useFeature } from '@/features/featureControls';
+import { useSupportChannels } from '@/features/support/SupportChannelsProvider';
+import { openSupportLink } from '@/features/support/telegram';
+import { walletVisuals } from '@/features/wallet/walletVisuals';
 import { DataError } from '@/services/dataErrors';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
@@ -72,6 +82,9 @@ function SheetContent({
   onWalletChange,
 }: CoinPurchaseSheetProps) {
   const { t, locale } = useI18n();
+  const { mode } = useTheme();
+  const telegramOn = useFeature('support.telegram');
+  const { telegramUrl } = useSupportChannels();
   const pricing = useCoinPackagePricing();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -84,6 +97,23 @@ function SheetContent({
   const [buyingId, setBuyingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<PurchaseNotice | null>(null);
   const [storefront, setStorefront] = useState<string | null>(null);
+
+  // Paket kartları aktif temanın vurgu rengini kullanır; kart zemini cüzdan
+  // görsel dilinden gelir (açık temalarda beyaz, koyu temada koyu).
+  const palette: CoinPackageCardPalette = {
+    card: walletVisuals(mode).card,
+    border: colors.border,
+    ink: colors.text,
+    inkSecondary: colors.textSecondary,
+    muted: colors.muted,
+    accent: colors.accent,
+    onAccent: colors.onPrimary,
+    coin: colors.coin,
+    coinSoft: colors.coinSoft,
+    bonusBg: colors.successSoft,
+    bonusText: colors.success,
+    shadow: colors.accent,
+  };
 
   const refreshWallet = useCallback(async () => {
     try {
@@ -102,6 +132,12 @@ function SheetContent({
       void refreshWallet();
     },
     onError: (error) => {
+      // Huninin düşen adımı: iptal mi, doğrulama hatası mı, mağaza mı kapalı.
+      trackAction('checkout_failed', {
+        reason: error,
+        channel: Platform.OS === 'ios' || Platform.OS === 'android' ? 'store' : 'web',
+        surface: 'discover_sheet',
+      });
       if (error === 'verify') {
         setNotice({ tone: 'error', message: 'wallet.purchaseVerifyFailed' });
       } else if (error === 'pending') {
@@ -169,6 +205,18 @@ function SheetContent({
     (pricing.displayCurrency !== 'USD' && Boolean(pricing.fxRate)) ||
     (Boolean(storeCurrency) && storeCurrency !== pricing.displayCurrency);
 
+  // Vitrin düzeni: öne çıkan paket tam genişlikte hero, kalanlar ızgara.
+  // Hero seçimi DB'deki `highlighted` bayrağından geldiği için hangi paketin
+  // öne çıkacağı build gerektirmeden değiştirilebilir.
+  const valueByCode = useMemo(() => coinValuePercentByCode(packages), [packages]);
+  const hero = useMemo(() => packages.find((pkg) => pkg.highlighted) ?? packages[0] ?? null, [
+    packages,
+  ]);
+  const gridPackages = useMemo(
+    () => (hero ? packages.filter((pkg) => pkg.id !== hero.id) : packages),
+    [hero, packages]
+  );
+
   useEffect(() => {
     if (!visible || Platform.OS !== 'ios') return;
     let active = true;
@@ -188,11 +236,13 @@ function SheetContent({
 
   const handleOpenWebStore = useCallback(async () => {
     setNotice(null);
+    trackAction('web_store_opened', { platform: Platform.OS });
     try {
       await Linking.openURL(WEB_COIN_STORE_URL);
       setNotice({ tone: 'info', message: 'wallet.paymentStartedBody' });
     } catch {
       setNotice({ tone: 'error', message: 'wallet.paymentFailed' });
+      trackAction('web_store_failed', { platform: Platform.OS });
     }
   }, []);
 
@@ -200,21 +250,55 @@ function SheetContent({
     async (pkg: CoinPackage) => {
       setNotice(null);
       if (play.available) {
+        // Mağaza yolu da huniye yazılır: hangi paketin tıklandığı, satın alma
+        // tamamlanmadığında nerede düşüldüğünü görmek için tek kaynak.
+        trackAction('purchase_tapped', {
+          packageCode: pkg.code,
+          coins: pkg.totalCoins,
+          channel: 'store',
+          provider: Platform.OS === 'ios' ? 'apple' : 'google',
+          surface: 'discover_sheet',
+        });
         play.buy(pkg);
         return;
       }
       if (!paymentConfig?.configured) {
         setNotice({ tone: 'info', message: 'wallet.paymentUnavailableTitle' });
+        trackAction('checkout_unavailable', {
+          packageCode: pkg.code,
+          coins: pkg.totalCoins,
+          channel: 'web',
+          reason: 'not_configured',
+        });
         return;
       }
       setBuyingId(pkg.id);
+      trackAction('purchase_tapped', {
+        packageCode: pkg.code,
+        coins: pkg.totalCoins,
+        channel: 'web',
+        provider: paymentConfig.provider ?? null,
+        surface: 'discover_sheet',
+      });
       try {
         await startCoinPurchase(pkg.id);
         setNotice({ tone: 'info', message: 'wallet.paymentStartedBody' });
+        trackAction('checkout_started', {
+          packageCode: pkg.code,
+          coins: pkg.totalCoins,
+          channel: 'web',
+          surface: 'discover_sheet',
+        });
       } catch (error) {
         setNotice({
           tone: 'error',
           message: error instanceof DataError ? error.messageKey : 'wallet.paymentFailed',
+        });
+        trackAction('checkout_failed', {
+          packageCode: pkg.code,
+          coins: pkg.totalCoins,
+          channel: 'web',
+          reason: error instanceof DataError ? error.messageKey : 'request_failed',
         });
       } finally {
         setBuyingId(null);
@@ -295,10 +379,13 @@ function SheetContent({
           ) : null}
 
           {loading ? (
-            <View style={styles.skeletonGrid}>
-              {[0, 1, 2, 3].map((key) => (
-                <View key={key} style={styles.skeletonCard} />
-              ))}
+            <View style={styles.skeletonWrap}>
+              <View style={styles.skeletonHero} />
+              <View style={styles.skeletonGrid}>
+                {[0, 1, 2, 3].map((key) => (
+                  <View key={key} style={styles.skeletonCard} />
+                ))}
+              </View>
             </View>
           ) : packages.length === 0 ? (
             <View style={styles.emptyBox}>
@@ -313,20 +400,44 @@ function SheetContent({
               contentContainerStyle={{ paddingBottom: spacing.sm }}
               showsVerticalScrollIndicator={false}
             >
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-                {packages.map((pkg) => (
-                  <PackageCard
-                    key={pkg.id}
-                    pkg={pkg}
-                    configured={configured}
-                    buying={buyingId === pkg.id || play.buyingCode === pkg.code}
-                    displayPrice={
-                      pricing.formatPrice(pkg, play.priceByCode[pkg.code] ?? null).primary
-                    }
-                    onBuy={() => void handleBuy(pkg)}
-                  />
-                ))}
-              </View>
+              {hero ? (
+                <CoinHeroPackage
+                  pkg={hero}
+                  configured={configured}
+                  buying={buyingId === hero.id || play.buyingCode === hero.code}
+                  displayPrice={
+                    pricing.formatPrice(hero, play.priceByCode[hero.code] ?? null).primary
+                  }
+                  onBuy={() => void handleBuy(hero)}
+                  palette={palette}
+                  valuePercent={valueByCode[hero.code] ?? null}
+                  mode={mode}
+                />
+              ) : null}
+
+              {gridPackages.length > 0 ? (
+                <>
+                  <AppText variant="small" color={colors.textSecondary} style={styles.gridTitle}>
+                    {t('wallet.otherPackages')}
+                  </AppText>
+                  <View style={styles.grid}>
+                    {gridPackages.map((pkg) => (
+                      <CoinPackageCard
+                        key={pkg.id}
+                        pkg={pkg}
+                        configured={configured}
+                        buying={buyingId === pkg.id || play.buyingCode === pkg.code}
+                        displayPrice={
+                          pricing.formatPrice(pkg, play.priceByCode[pkg.code] ?? null).primary
+                        }
+                        onBuy={() => void handleBuy(pkg)}
+                        palette={palette}
+                        valuePercent={valueByCode[pkg.code] ?? null}
+                      />
+                    ))}
+                  </View>
+                </>
+              ) : null}
               {showPriceNote ? (
                 <AppText variant="small" color={colors.muted} style={{ marginTop: spacing.sm }}>
                   {t('wallet.displayedPriceNote', { currency: storeCurrency ?? 'USD' })}
@@ -360,123 +471,27 @@ function SheetContent({
               ) : null}
             </ScrollView>
           )}
+
+          {telegramOn ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={`${t('wallet.coinSupportPrompt')} ${t('support.telegramTitle')}`}
+              hitSlop={8}
+              onPress={() => openSupportLink(telegramUrl)}
+              style={({ pressed }) => [styles.supportLink, pressed ? { opacity: 0.65 } : null]}
+            >
+              <Ionicons name="paper-plane-outline" size={12} color="#229ED9" />
+              <AppText variant="small" color={colors.textSecondary} style={styles.supportText}>
+                {t('wallet.coinSupportPrompt')}{' '}
+                <AppText variant="small" color={colors.accent} style={styles.supportLinkLabel}>
+                  {t('support.telegramTitle')}
+                </AppText>
+              </AppText>
+            </Pressable>
+          ) : null}
         </View>
       </View>
     </Modal>
-  );
-}
-
-function PackageCard({
-  pkg,
-  configured,
-  buying,
-  displayPrice,
-  onBuy,
-}: {
-  pkg: CoinPackage;
-  configured: boolean;
-  buying: boolean;
-  displayPrice: string;
-  onBuy: () => void;
-}) {
-  const { t, locale } = useI18n();
-  const highlighted = pkg.highlighted;
-  const title = PACKAGE_NAME_KEYS[pkg.code] ? t(PACKAGE_NAME_KEYS[pkg.code]) : pkg.name;
-  const titleColor = highlighted ? colors.onPrimary : colors.text;
-  const secondaryColor = highlighted ? 'rgba(255,255,255,0.78)' : colors.textSecondary;
-
-  return (
-    <View style={[styles.card, highlighted ? styles.cardHighlighted : null]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <AppText
-          variant="heading"
-          color={titleColor}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.8}
-          style={{ flex: 1, fontSize: 15 }}
-        >
-          {title}
-        </AppText>
-        {highlighted ? (
-          <View style={styles.popularPill}>
-            <AppText variant="small" color={colors.onPrimary} style={{ fontWeight: '700' }}>
-              {t('wallet.popular')}
-            </AppText>
-          </View>
-        ) : null}
-      </View>
-
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-        <Ionicons
-          name="disc"
-          size={13}
-          color={highlighted ? colors.onPrimary : colors.coin}
-        />
-        <AppText
-          variant="title"
-          color={titleColor}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.7}
-          style={{ flexShrink: 1, fontSize: 19 }}
-        >
-          {formatNumberValue(pkg.totalCoins, locale)}
-        </AppText>
-        <AppText variant="small" color={secondaryColor}>
-          {t('wallet.coinUnit')}
-        </AppText>
-      </View>
-
-      <AppText variant="small" color={secondaryColor} numberOfLines={1}>
-        {t('wallet.baseCoins', { count: formatNumberValue(pkg.baseCoins, locale) })}
-        {pkg.bonusCoins > 0
-          ? ` · ${t('wallet.plusBonus', { count: formatNumberValue(pkg.bonusCoins, locale) })}`
-          : ` · ${t('wallet.noBonus')}`}
-      </AppText>
-
-      <View style={{ flex: 1 }} />
-
-      <AppText variant="heading" color={titleColor} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-        {displayPrice}
-      </AppText>
-
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${t('wallet.buy')} · ${title}`}
-        accessibilityState={{ disabled: !configured || buying }}
-        onPress={configured && !buying ? onBuy : undefined}
-        style={({ pressed }) => [
-          styles.buyButton,
-          highlighted ? styles.buyButtonHighlighted : styles.buyButtonDefault,
-          pressed ? { opacity: 0.82 } : null,
-          !configured ? { opacity: 0.5 } : null,
-        ]}
-      >
-        {buying ? (
-          <ActivityIndicator
-            size="small"
-            color={highlighted ? colors.accent : colors.onPrimary}
-          />
-        ) : (
-          <AppText
-            variant="small"
-            color={highlighted ? colors.accent : colors.onPrimary}
-            style={{ fontWeight: '700' }}
-          >
-            {t('wallet.buy')}
-          </AppText>
-        )}
-      </Pressable>
-      {!configured ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <Ionicons name="lock-closed" size={10} color={secondaryColor} />
-          <AppText variant="small" color={secondaryColor} numberOfLines={1}>
-            {t('wallet.paymentPending')}
-          </AppText>
-        </View>
-      ) : null}
-    </View>
   );
 }
 
@@ -531,6 +546,26 @@ const styles = themedStyles(() => StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.surface,
   },
+  skeletonWrap: {
+    gap: spacing.sm,
+  },
+  skeletonHero: {
+    height: 178,
+    borderRadius: radius.xl,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  gridTitle: {
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
+    fontWeight: '700',
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
   skeletonGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -539,7 +574,7 @@ const styles = themedStyles(() => StyleSheet.create({
   skeletonCard: {
     flexBasis: '47%',
     flexGrow: 1,
-    minHeight: 158,
+    minHeight: 164,
     borderRadius: radius.lg,
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -551,33 +586,6 @@ const styles = themedStyles(() => StyleSheet.create({
     paddingVertical: spacing.xl,
     borderRadius: radius.lg,
     backgroundColor: colors.surface,
-  },
-  card: {
-    flexBasis: '47%',
-    flexGrow: 1,
-    minHeight: 158,
-    gap: 6,
-    padding: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  cardHighlighted: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
-  },
-  popularPill: {
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 1,
-  },
-  buyButton: {
-    height: 36,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   webStoreBox: {
     marginTop: spacing.md,
@@ -599,10 +607,18 @@ const styles = themedStyles(() => StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.borderStrong,
   },
-  buyButtonDefault: {
-    backgroundColor: colors.accent,
+  supportLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingTop: 2,
   },
-  buyButtonHighlighted: {
-    backgroundColor: colors.onPrimary,
+  supportText: {
+    flexShrink: 1,
+    textAlign: 'center',
+  },
+  supportLinkLabel: {
+    fontWeight: '700',
   },
 }));

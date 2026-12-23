@@ -15,6 +15,8 @@ const LINKS = [
   { key: 'legal.privacyTitle', href: '/legal/privacy' },
   { key: 'legal.refundPolicyTitle', href: '/legal/refund-policy' },
   { key: 'legal.childSafetyTitle', href: '/legal/child-safety' },
+  { key: 'legal.adultContentTitle', href: '/legal/adult-content' },
+  { key: 'legal.complaintsAppealsTitle', href: '/legal/complaints-appeals' },
 ] as const;
 
 export function LegalLinks({ tone = 'light', align = 'flex-start', excludeHref }: LegalLinksProps) {
@@ -22,7 +24,10 @@ export function LegalLinks({ tone = 'light', align = 'flex-start', excludeHref }
   const router = useRouter();
   const linkColor = tone === 'dark' ? colors.lobbyTextSecondary : colors.accent;
   const separatorColor = tone === 'dark' ? colors.lobbyTextMuted : colors.muted;
-  const links = LINKS.filter((link) => link.href !== excludeHref);
+  const links = [
+    ...LINKS.filter((link) => link.href !== excludeHref).map((link) => ({ href: link.href as string, label: t(link.key) })),
+    ...(excludeHref === '/legal' ? [] : [{ href: '/legal', label: t('legal.allPoliciesTitle') }]),
+  ];
 
   return (
     <View
@@ -44,16 +49,16 @@ export function LegalLinks({ tone = 'light', align = 'flex-start', excludeHref }
           ) : null}
           <Pressable
             accessibilityRole="link"
-            accessibilityLabel={t(link.key)}
+            accessibilityLabel={link.label}
             hitSlop={8}
-            onPress={() => router.push(link.href)}
+            onPress={() => router.push(link.href as never)}
           >
             <AppText
               variant="caption"
               color={linkColor}
               style={{ fontWeight: '600', textDecorationLine: 'underline' }}
             >
-              {t(link.key)}
+              {link.label}
             </AppText>
           </Pressable>
         </View>

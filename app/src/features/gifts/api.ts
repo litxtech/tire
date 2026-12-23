@@ -3,7 +3,13 @@ import { trackAction } from '@/features/activity/tracker';
 import type { TranslationKey } from '@/i18n';
 import { DataError } from '@/services/dataErrors';
 import { supabase } from '@/services/supabase';
-import type { CallGiftEvent, GiftDisplayEvent, GiftRarity, PostGiftEvent } from './types';
+import type {
+  CallGiftEvent,
+  GiftDisplayEvent,
+  GiftRarity,
+  PostGiftEvent,
+  ProfileGiftEvent,
+} from './types';
 
 export const GIFT_DATA_TOPIC = 'sigo.gift';
 
@@ -13,6 +19,7 @@ const GIFT_ERROR_KEYS: { needle: string; key: TranslationKey }[] = [
   { needle: 'invalid_gift', key: 'gifts.error.invalid' },
   { needle: 'invalid_quantity', key: 'gifts.error.invalid' },
   { needle: 'invalid_post', key: 'gifts.error.invalid' },
+  { needle: 'invalid_recipient', key: 'gifts.error.invalid' },
   { needle: 'forbidden', key: 'gifts.error.invalid' },
   { needle: 'not_authenticated', key: 'errors.sessionRequired' },
   { needle: 'idempotency_conflict', key: 'gifts.error.failed' },
@@ -128,6 +135,14 @@ export function mapPostGiftEvent(row: unknown): PostGiftEvent | null {
   const postId = asString(raw.post_id);
   if (!postId) return null;
   return { ...base, postId };
+}
+
+export function mapProfileGiftEvent(row: unknown): ProfileGiftEvent | null {
+  const base = mapDisplayEvent(row);
+  if (!base) return null;
+  const raw = row as GiftEventRow;
+  if (asString(raw.post_id) || asString(raw.call_id)) return null;
+  return { ...base };
 }
 
 /**
@@ -254,5 +269,43 @@ export async function sendPostGiftWithRetry(
   } catch {
     await new Promise((resolve) => setTimeout(resolve, 650));
     return sendPostGift(postId, giftId, quantity, idempotencyKey);
+  }
+}
+
+/**
+ * Profil sahibine doğrudan hediye gönderir. Alıcı, engel durumu, fiyat ve
+ * bakiye sunucuda doğrulanır; yanıt doğrulanmış makbuzdur.
+ */
+export async function sendProfileGift(
+  recipientId: string,
+  giftId: string,
+  quantity: number,
+  idempotencyKey: string = Crypto.randomUUID()
+): Promise<ProfileGiftEvent> {
+  const { data, error } = await supabase.rpc('send_profile_gift', {
+    p_recipient_id: recipientId,
+    p_gift_id: giftId,
+    p_quantity: quantity,
+    p_idempotency_key: idempotencyKey,
+  });
+  if (error) throw toGiftError(error);
+  const event = mapProfileGiftEvent(data);
+  if (!event) throw new DataError('gifts.error.failed');
+  trackAction('gift_sent', { surface: 'profile', quantity });
+  return event;
+}
+
+/** Ağ hatasında aynı anahtarla tekrar dener; ikinci kez coin düşmez. */
+export async function sendProfileGiftWithRetry(
+  recipientId: string,
+  giftId: string,
+  quantity: number
+): Promise<ProfileGiftEvent> {
+  const idempotencyKey = Crypto.randomUUID();
+  try {
+    return await sendProfileGift(recipientId, giftId, quantity, idempotencyKey);
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, 650));
+    return sendProfileGift(recipientId, giftId, quantity, idempotencyKey);
   }
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { rpc } from '../../lib/rpc';
 import { useAsync } from '../../lib/hooks';
-import { Card, ErrorBox, InfoBanner, KeyValue, Loading, Modal, Pager } from '../../components/ui';
+import { ActionMenu, Card, ErrorBox, KeyValue, Loading, Modal, Note, Pager } from '../../components/ui';
 import { useFinanceFilters } from './filters';
 import { DataTable, JsonPretty, StatusBadge, Tiles, dt, exportTableCsv, exportTableXlsx, money, num } from './shared';
 import type { Rec } from './shared';
@@ -82,99 +82,92 @@ export function LedgerSection({ drillExtra }: SectionProps) {
   const totals = (q.data?.totals ?? {}) as Rec;
   const byGroup = (totals.by_group ?? {}) as Record<string, Record<string, number>>;
 
+  const exportCsv = () =>
+    exportTableCsv(
+      'sigo-finansal-islem-defteri.csv',
+      [
+        { label: 'Kayıt ID', value: (r) => r.entry_id },
+        { label: 'Grup', value: (r) => r.entry_group },
+        { label: 'Zaman', value: (r) => r.occurred_at },
+        { label: 'Kullanıcı ID', value: (r) => r.user_id ?? '' },
+        { label: 'Kullanıcı', value: (r) => r.user_name ?? '' },
+        { label: 'Ülke', value: (r) => r.country_code ?? '' },
+        { label: 'Tür', value: (r) => r.txn_type },
+        { label: 'Kaynak', value: (r) => r.source },
+        { label: 'Tutar (minor)', value: (r) => r.amount_minor ?? '' },
+        { label: 'Yüz tutar (minor)', value: (r) => r.face_amount_minor ?? '' },
+        { label: 'Para birimi', value: (r) => r.currency ?? '' },
+        { label: 'Coin', value: (r) => r.coin_amount ?? '' },
+        { label: 'Komisyon (minor)', value: (r) => r.commission_minor ?? '' },
+        { label: 'İade (minor)', value: (r) => r.refund_minor ?? '' },
+        { label: 'Kesinti (minor)', value: (r) => r.fee_minor ?? '' },
+        { label: 'Durum', value: (r) => r.status },
+        { label: 'Platform', value: (r) => r.platform ?? '' },
+        { label: 'Sağlayıcı', value: (r) => r.provider ?? '' },
+        { label: 'İlgili görüşme', value: (r) => r.related_call_id ?? '' },
+        { label: 'İlgili ödeme', value: (r) => r.related_payment_id ?? '' },
+        { label: 'Açıklama', value: (r) => r.description ?? '' },
+        { label: 'Referans türü', value: (r) => r.reference_type ?? '' },
+        { label: 'Referans ID', value: (r) => r.reference_id ?? '' },
+        { label: 'Ajans', value: (r) => r.agency_name ?? '' },
+      ],
+      rows,
+      { report: 'ledger', group, txn_type: txnType },
+    );
+
+  const exportXlsx = () =>
+    exportTableXlsx(
+      'sigo-finansal-islem-defteri.xlsx',
+      'Finansal Defter',
+      [
+        ['Kayıt ID', 'Grup', 'Zaman', 'Kullanıcı ID', 'Kullanıcı', 'Ülke', 'Tür', 'Kaynak', 'Tutar (minor)', 'Yüz tutar (minor)', 'Para birimi', 'Coin', 'Komisyon (minor)', 'İade (minor)', 'Kesinti (minor)', 'Durum', 'Platform', 'Sağlayıcı', 'İlgili görüşme', 'İlgili ödeme', 'Açıklama', 'Referans türü', 'Referans ID', 'Ajans'],
+        ...rows.map((r) => [
+          r.entry_id,
+          r.entry_group,
+          r.occurred_at,
+          r.user_id ?? '',
+          r.user_name ?? '',
+          r.country_code ?? '',
+          r.txn_type,
+          r.source,
+          r.amount_minor === null || r.amount_minor === undefined ? '' : Number(r.amount_minor),
+          r.face_amount_minor === null || r.face_amount_minor === undefined ? '' : Number(r.face_amount_minor),
+          r.currency ?? '',
+          r.coin_amount === null || r.coin_amount === undefined ? '' : Number(r.coin_amount),
+          r.commission_minor === null || r.commission_minor === undefined ? '' : Number(r.commission_minor),
+          r.refund_minor === null || r.refund_minor === undefined ? '' : Number(r.refund_minor),
+          r.fee_minor === null || r.fee_minor === undefined ? '' : Number(r.fee_minor),
+          r.status,
+          r.platform ?? '',
+          r.provider ?? '',
+          r.related_call_id ?? '',
+          r.related_payment_id ?? '',
+          r.description ?? '',
+          r.reference_type ?? '',
+          r.reference_id ?? '',
+          r.agency_name ?? '',
+        ]),
+      ],
+      { report: 'ledger', group, txn_type: txnType },
+    );
+
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
-      <InfoBanner title="Merkezi finansal işlem defteri" tone="info">
+    <div style={{ display: 'grid', gap: 14 }}>
+      <Note tone="info" icon="info" title="Merkezi finansal işlem defteri">
         Tüm gerçek finansal hareketler (ödeme, iade, coin hareketi, görüşme ücreti, platform komisyonu, üretici kazancı, çekim, ajans komisyonu/ödeme, hediye, özel fotoğraf, abonelik) tek defter görünümünde birleşir. Kayıtlar değiştirilemez/silinemez; düzeltmeler yeni ters kayıt hareketleriyle yapılır. Bu ekranın her görüntülenmesi denetim kaydına yazılır.
-      </InfoBanner>
+      </Note>
 
       <Card
         title="Finansal İşlem Defteri"
         subtitle="Benzersiz kayıt kimliği, kullanıcı, tür, kaynak, tarih/saat, tutar, para birimi, coin, durum, ilgili görüşme/ödeme, komisyon ve iade bilgisi."
         actions={
-          <div className="row wrap gap">
-            <button
-              className="btn small"
-              disabled={!q.data}
-              onClick={() =>
-                exportTableCsv(
-                  'sigo-finansal-islem-defteri.csv',
-                  [
-                    { label: 'Kayıt ID', value: (r) => r.entry_id },
-                    { label: 'Grup', value: (r) => r.entry_group },
-                    { label: 'Zaman', value: (r) => r.occurred_at },
-                    { label: 'Kullanıcı ID', value: (r) => r.user_id ?? '' },
-                    { label: 'Kullanıcı', value: (r) => r.user_name ?? '' },
-                    { label: 'Ülke', value: (r) => r.country_code ?? '' },
-                    { label: 'Tür', value: (r) => r.txn_type },
-                    { label: 'Kaynak', value: (r) => r.source },
-                    { label: 'Tutar (minor)', value: (r) => r.amount_minor ?? '' },
-                    { label: 'Yüz tutar (minor)', value: (r) => r.face_amount_minor ?? '' },
-                    { label: 'Para birimi', value: (r) => r.currency ?? '' },
-                    { label: 'Coin', value: (r) => r.coin_amount ?? '' },
-                    { label: 'Komisyon (minor)', value: (r) => r.commission_minor ?? '' },
-                    { label: 'İade (minor)', value: (r) => r.refund_minor ?? '' },
-                    { label: 'Kesinti (minor)', value: (r) => r.fee_minor ?? '' },
-                    { label: 'Durum', value: (r) => r.status },
-                    { label: 'Platform', value: (r) => r.platform ?? '' },
-                    { label: 'Sağlayıcı', value: (r) => r.provider ?? '' },
-                    { label: 'İlgili görüşme', value: (r) => r.related_call_id ?? '' },
-                    { label: 'İlgili ödeme', value: (r) => r.related_payment_id ?? '' },
-                    { label: 'Açıklama', value: (r) => r.description ?? '' },
-                    { label: 'Referans türü', value: (r) => r.reference_type ?? '' },
-                    { label: 'Referans ID', value: (r) => r.reference_id ?? '' },
-                    { label: 'Ajans', value: (r) => r.agency_name ?? '' },
-                  ],
-                  rows,
-                  { report: 'ledger', group, txn_type: txnType },
-                )
-              }
-            >
-              CSV indir
-            </button>
-            <button
-              className="btn small"
-              disabled={!q.data}
-              onClick={() =>
-                exportTableXlsx(
-                  'sigo-finansal-islem-defteri.xlsx',
-                  'Finansal Defter',
-                  [
-                    ['Kayıt ID', 'Grup', 'Zaman', 'Kullanıcı ID', 'Kullanıcı', 'Ülke', 'Tür', 'Kaynak', 'Tutar (minor)', 'Yüz tutar (minor)', 'Para birimi', 'Coin', 'Komisyon (minor)', 'İade (minor)', 'Kesinti (minor)', 'Durum', 'Platform', 'Sağlayıcı', 'İlgili görüşme', 'İlgili ödeme', 'Açıklama', 'Referans türü', 'Referans ID', 'Ajans'],
-                    ...rows.map((r) => [
-                      r.entry_id,
-                      r.entry_group,
-                      r.occurred_at,
-                      r.user_id ?? '',
-                      r.user_name ?? '',
-                      r.country_code ?? '',
-                      r.txn_type,
-                      r.source,
-                      r.amount_minor === null || r.amount_minor === undefined ? '' : Number(r.amount_minor),
-                      r.face_amount_minor === null || r.face_amount_minor === undefined ? '' : Number(r.face_amount_minor),
-                      r.currency ?? '',
-                      r.coin_amount === null || r.coin_amount === undefined ? '' : Number(r.coin_amount),
-                      r.commission_minor === null || r.commission_minor === undefined ? '' : Number(r.commission_minor),
-                      r.refund_minor === null || r.refund_minor === undefined ? '' : Number(r.refund_minor),
-                      r.fee_minor === null || r.fee_minor === undefined ? '' : Number(r.fee_minor),
-                      r.status,
-                      r.platform ?? '',
-                      r.provider ?? '',
-                      r.related_call_id ?? '',
-                      r.related_payment_id ?? '',
-                      r.description ?? '',
-                      r.reference_type ?? '',
-                      r.reference_id ?? '',
-                      r.agency_name ?? '',
-                    ]),
-                  ],
-                  { report: 'ledger', group, txn_type: txnType },
-                )
-              }
-            >
-              Excel indir
-            </button>
-          </div>
+          <ActionMenu
+            disabled={!q.data}
+            items={[
+              { id: 'csv', label: 'CSV', icon: 'download', onSelect: exportCsv },
+              { id: 'xlsx', label: 'Excel', icon: 'download', onSelect: exportXlsx },
+            ]}
+          />
         }
       >
         <div className="table-wrap" style={{ marginBottom: 14 }}>

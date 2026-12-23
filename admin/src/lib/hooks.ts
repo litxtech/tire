@@ -1,4 +1,37 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+
+/**
+ * Sekme durumunu URL'deki `?tab=` parametresiyle eşler.
+ * Böylece global arama sonuçlarından sayfanın ilgili sekmesine doğrudan gidilebilir.
+ */
+export function useTabParam<T extends string>(
+  allowed: readonly T[],
+  fallback: T,
+  param = 'tab',
+): [T, (next: T) => void] {
+  const [params, setParams] = useSearchParams();
+  const raw = params.get(param);
+  const active =
+    raw && (allowed as readonly string[]).includes(raw) ? (raw as T) : fallback;
+
+  const setActive = useCallback(
+    (next: T) => {
+      setParams(
+        (prev) => {
+          const nextParams = new URLSearchParams(prev);
+          if (next === fallback) nextParams.delete(param);
+          else nextParams.set(param, next);
+          return nextParams;
+        },
+        { replace: true },
+      );
+    },
+    [setParams, param, fallback],
+  );
+
+  return [active, setActive];
+}
 
 export function useAsync<T>(loader: () => Promise<T>, deps: unknown[]) {
   const [data, setData] = useState<T | null>(null);

@@ -1,12 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { spacing } from '@/constants/theme';
 import { isUsernameAvailable, signUpWithEmail } from '@/features/auth/api';
+import { BirthDateField } from '@/features/auth/components/BirthDateField';
 import {
-  AuthChoiceChips,
   AuthGlassCheckbox,
   AuthGlassDivider,
   AuthGlassNotice,
@@ -20,22 +20,25 @@ import { LegalLinks } from '@/features/auth/components/LegalLinks';
 import { SocialAuthButtons } from '@/features/auth/components/SocialAuthButtons';
 import { AuthError, toAuthError } from '@/features/auth/errors';
 import {
-  birthDateToISO,
   isAtLeast18,
   isStrongPassword,
   isValidEmail,
   isValidUsername,
   normalizeUsername,
 } from '@/features/auth/validation';
+import { useBirthDateFields } from '@/features/auth/useBirthDateFields';
 import { CountryPicker } from '@/features/countries/CountryPicker';
 import { countryName, detectDeviceCountry, flagEmoji, getCountry } from '@/features/countries/helpers';
 import {
-  readPreferredCountryCode,
   savePreferredCountryCode,
+  usePreferredCountryCode,
 } from '@/features/localization/countryPreference';
 import { fetchReferralPublicConfig } from '@/features/referrals/api';
-import { applyPendingInvite, savePendingInvite } from '@/features/referrals/pendingInvite';
+import { savePendingInvite, applyPendingInvite } from '@/features/referrals/pendingInvite';
+import { readAcquisition, savePendingAgencyCode } from '@/features/attribution/capture';
+import { bindPendingAgencyCode } from '@/features/agency/bindReferral';
 import type { Gender } from '@/features/profile/types';
+import { GenderSelector } from '@/features/profile/components/GenderSelector';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 
@@ -47,6 +50,7 @@ type Field =
   | 'birthDate'
   | 'country'
   | 'inviteCode'
+  | 'agencyCode'
   | 'legal'
   | 'age';
 type Availability = 'idle' | 'checking' | 'available' | 'taken';
@@ -61,12 +65,11 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [username, setUsername] = useState('');
-  const [day, setDay] = useState('');
-  const [month, setMonth] = useState('');
-  const [year, setYear] = useState('');
+  const birth = useBirthDateFields();
   const [countryCode, setCountryCode] = useState<string | null>(() => detectDeviceCountry()?.code ?? null);
   const [gender, setGender] = useState<Gender | null>(null);
   const [inviteCode, setInviteCode] = useState('');
+  const [agencyCode, setAgencyCode] = useState('');
   const countryTouchedRef = useRef(false);
   const [acceptLegal, setAcceptLegal] = useState(false);
   const [acceptAge, setAcceptAge] = useState(false);
@@ -90,20 +93,25 @@ export default function RegisterScreen() {
         ? 'idle'
         : availabilityResult.state;
 
-  const birthISO = useMemo(() => birthDateToISO(day, month, year), [day, month, year]);
+  const birthISO = birth.iso;
   const country = getCountry(countryCode);
+  const preferredCountryCode = usePreferredCountryCode();
 
+  // Tercih deposundan (veya konum algılamasından) gelen ülke kullanıcı elle
+  // seçim yapana kadar formu otomatik doldurur; manuel seçim korunur.
+  useEffect(() => {
+    if (preferredCountryCode && !countryTouchedRef.current) {
+      setCountryCode(preferredCountryCode);
+    }
+  }, [preferredCountryCode]);
+
+  // Ajans bağlantısıyla gelindiyse kod alanı önceden doldurulur; bağlama
+  // oturum açıldıktan sonra sunucuda yapılır (features/agency/bindReferral).
   useEffect(() => {
     let active = true;
-    readPreferredCountryCode()
-      .then((preferred) => {
-        if (active && preferred && !countryTouchedRef.current) {
-          setCountryCode(preferred);
-        }
-      })
-      .catch(() => {
-        // Cihaz bölgesi varsayılanı korunur.
-      });
+    void readAcquisition().then((snapshot) => {
+      if (active && snapshot.agency_code) setAgencyCode(snapshot.agency_code);
+    });
     return () => {
       active = false;
     };
@@ -150,14 +158,16 @@ export default function RegisterScreen() {
     else if (!isValidUsername(normalized)) next.username = 'validation.username';
     else if (availability === 'taken') next.username = 'validation.usernameTaken';
 
-    if (!day.trim() || !month.trim() || !year.trim()) next.birthDate = 'validation.required';
-    else if (!birthISO) next.birthDate = 'validation.birthDate';
+    if (!birthISO) next.birthDate = 'validation.required';
     else if (!isAtLeast18(birthISO)) next.birthDate = 'validation.underage';
 
     if (!countryCode) next.country = 'validation.country';
 
     const invite = inviteCode.trim().toUpperCase();
     if (invite && !/^[A-Z0-9]{6,12}$/.test(invite)) next.inviteCode = 'referral.error.invalidCode';
+
+    const agency = agencyCode.trim().toUpperCase();
+    if (agency && !/^[A-Z0-9]{6,16}$/.test(agency)) next.agencyCode = 'auth.register.agencyCodeError';
 
     if (!acceptAge) next.age = 'validation.ageConfirm';
     if (!acceptLegal) next.legal = 'validation.legalConfirm';
@@ -180,6 +190,7 @@ export default function RegisterScreen() {
       }
 
       const invite = inviteCode.trim().toUpperCase();
+      const agency = agencyCode.trim().toUpperCase();
       if (invite) {
         try {
           const config = await fetchReferralPublicConfig(invite);
@@ -191,6 +202,12 @@ export default function RegisterScreen() {
         } catch {
           // Doğrulama isteği başarısızsa kayıt engellenmez; kod kayıt sonrası tekrar denenir.
         }
+      }
+
+      // Ajans kodu imzadan Önce snapshot'a yazılır: signUp metadata'sı
+      // user_acquisition'a, oturum açınca agency_apply_code ile komisyon atfına gider.
+      if (agency) {
+        await savePendingAgencyCode(agency, 'code');
       }
 
       const result = await signUpWithEmail({
@@ -210,6 +227,14 @@ export default function RegisterScreen() {
         // Oturum hemen açıldıysa AttributionGate'in yarışına girmeden uygula.
         if (!result.needsEmailVerification) {
           await applyPendingInvite({ force: true });
+        }
+      }
+
+      // Ajans kodu: komisyon atfı sunucuda oturumla yapılır (agency_apply_code).
+      if (agency) {
+        await savePendingAgencyCode(agency, 'code');
+        if (!result.needsEmailVerification) {
+          await bindPendingAgencyCode({ force: true });
         }
       }
 
@@ -335,48 +360,11 @@ export default function RegisterScreen() {
         ) : null}
       </View>
 
-      <View style={{ gap: 6 }}>
-        <AppText variant="caption" color="rgba(255,255,255,0.62)">
-          {t('auth.register.birthDate')}
-        </AppText>
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <GlassField
-            containerStyle={{ flex: 1 }}
-            value={day}
-            onChangeText={setDay}
-            placeholder={t('auth.register.day')}
-            keyboardType="number-pad"
-            maxLength={2}
-            fieldStyle={{ paddingHorizontal: 0 }}
-            style={{ textAlign: 'center' }}
-          />
-          <GlassField
-            containerStyle={{ flex: 1 }}
-            value={month}
-            onChangeText={setMonth}
-            placeholder={t('auth.register.month')}
-            keyboardType="number-pad"
-            maxLength={2}
-            fieldStyle={{ paddingHorizontal: 0 }}
-            style={{ textAlign: 'center' }}
-          />
-          <GlassField
-            containerStyle={{ flex: 1.4 }}
-            value={year}
-            onChangeText={setYear}
-            placeholder={t('auth.register.year')}
-            keyboardType="number-pad"
-            maxLength={4}
-            fieldStyle={{ paddingHorizontal: 0 }}
-            style={{ textAlign: 'center' }}
-          />
-        </View>
-        {errors.birthDate ? (
-          <AppText variant="caption" color="#FCA5A5" style={{ marginLeft: 4 }}>
-            {t(errors.birthDate)}
-          </AppText>
-        ) : null}
-      </View>
+      <BirthDateField
+        valueISO={birthISO}
+        onChange={(iso) => birth.setISO(iso)}
+        error={errors.birthDate ? t(errors.birthDate) : undefined}
+      />
 
       <View style={{ gap: 6 }}>
         <AppText variant="caption" color="rgba(255,255,255,0.62)">
@@ -408,20 +396,7 @@ export default function RegisterScreen() {
         ) : null}
       </View>
 
-      <View style={{ gap: 6 }}>
-        <AppText variant="caption" color="rgba(255,255,255,0.62)">
-          {t('gender.label')} · {t('gender.optional')}
-        </AppText>
-        <AuthChoiceChips
-          value={gender}
-          onChange={setGender}
-          options={[
-            { value: 'female', label: t('gender.female') },
-            { value: 'male', label: t('gender.male') },
-            { value: 'other', label: t('gender.other') },
-          ]}
-        />
-      </View>
+      <GenderSelector value={gender} onChange={setGender} variant="glass" />
 
       <View style={{ gap: 4 }}>
         <AppText variant="caption" color="rgba(255,255,255,0.62)">
@@ -447,6 +422,34 @@ export default function RegisterScreen() {
         {!errors.inviteCode ? (
           <AppText variant="caption" color="rgba(255,255,255,0.55)" style={{ marginLeft: 4 }}>
             {t('auth.register.inviteCodeHint')}
+          </AppText>
+        ) : null}
+      </View>
+
+      <View style={{ gap: 4 }}>
+        <AppText variant="caption" color="rgba(255,255,255,0.62)">
+          {t('auth.register.agencyCode')}
+        </AppText>
+        <GlassField
+          icon="briefcase-outline"
+          value={agencyCode}
+          onChangeText={(value) =>
+            setAgencyCode(
+              value
+                .toUpperCase()
+                .replace(/[^A-Z0-9]/g, '')
+                .slice(0, 16)
+            )
+          }
+          autoCapitalize="characters"
+          autoCorrect={false}
+          placeholder={t('auth.register.agencyCodePlaceholder')}
+          maxLength={16}
+          error={errors.agencyCode ? t(errors.agencyCode) : undefined}
+        />
+        {!errors.agencyCode ? (
+          <AppText variant="caption" color="rgba(255,255,255,0.55)" style={{ marginLeft: 4 }}>
+            {t('auth.register.agencyCodeHint')}
           </AppText>
         ) : null}
       </View>

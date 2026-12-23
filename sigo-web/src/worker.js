@@ -4,6 +4,12 @@ import { resolvePath, isSeoRoute, legacyRedirectTarget } from "./seo/routes.mjs"
 import { renderPage, renderNotFound } from "./seo/render.mjs";
 import { buildSitemapIndex, sitemapXml, robotsTxt } from "./seo/sitemaps.mjs";
 import { feedXml } from "./seo/feed.mjs";
+import {
+  ANNOUNCEMENT_LANG_CODES,
+  announcementRouteLocale,
+  setAnnouncementIndex,
+  setAnnouncements,
+} from "./seo/announcements.mjs";
 
 const CANONICAL_HOST = "sigochat.com";
 const LEGACY_HOSTS = new Set(["sigo.litxtech.com", "www.sigochat.com"]);
@@ -25,6 +31,15 @@ const ACTIVITY_PROXY_PATH = "/activity/web";
 const ACTIVITY_API_URL = "https://tire.litxtech.com/activity/web";
 const ACTIVITY_SCRIPT_TAG = `<script src="${ACTIVITY_SCRIPT_PATH}?v=${ASSET_VERSION}" defer></script>`;
 const LEGACY_SITEMAPS = new Set(["districts.xml", "neighborhoods.xml", "local-intents.xml"]);
+
+// Web duyuruları: yayınlanmış içerik Supabase'ten izole başına 5 dk önbellekle
+// çekilir; hata halinde eski veri korunur ve 30 sn sonra yeniden denenir.
+const MEDIA_ORIGIN = "https://jcgrzizdcnelaitenczl.supabase.co";
+const ANNOUNCEMENTS_TTL_MS = 5 * 60 * 1000;
+const ANNOUNCEMENTS_RETRY_MS = 30 * 1000;
+const GEO_ANNOUNCEMENT_TYPES = new Set(["country", "city", "countryTopic"]);
+const announcementCache = { indexAt: 0, indexOk: false, locales: new Map() };
+const announcementPending = { index: null, locales: new Map() };
 
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
@@ -55,13 +70,17 @@ function analyticsDirectives() {
   ].join("");
   const connect = [
     SITE.analytics.ga4 || SITE.analytics.gtm
-      ? " https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com"
+      ? // GA4 (gtag.js) posts hits to four hosts. `*.analytics.google.com` does not
+        // match the bare `analytics.google.com`, and the newer tag also uses
+        // www.google.com/g|ccm/collect plus stats.g.doubleclick.net, so all four
+        // must be listed or every page_view is silently blocked by this CSP.
+        " https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://analytics.google.com https://www.google.com https://stats.g.doubleclick.net https://www.googletagmanager.com"
       : "",
     SITE.analytics.metrica ? " https://mc.yandex.ru https://mc.yandex.com" : "",
   ].join("");
   const img = [
     SITE.analytics.ga4 || SITE.analytics.gtm
-      ? " https://www.google-analytics.com https://www.googletagmanager.com"
+      ? " https://www.google-analytics.com https://www.googletagmanager.com https://www.google.com https://stats.g.doubleclick.net"
       : "",
     SITE.analytics.metrica ? " https://mc.yandex.ru https://mc.yandex.com" : "",
   ].join("");
@@ -81,12 +100,13 @@ function cspFor(hashes = [], styleHash = null) {
   const styleSources = styleHash ? `'self' 'sha256-${styleHash}'` : "'self'";
   return [
     "default-src 'self'",
-    `img-src 'self' data: blob:${analytics.img}`,
+    `img-src 'self' data: blob: ${MEDIA_ORIGIN}${analytics.img}`,
     `style-src ${styleSources}`,
     `script-src ${scriptSources}${edgeScript}`,
     `connect-src 'self'${analytics.connect}${edgeConnect}`,
     "font-src 'self'",
-    "media-src 'self' blob:",
+    `media-src 'self' blob: ${MEDIA_ORIGIN}`,
+    "frame-src https://www.youtube-nocookie.com https://player.vimeo.com",
     "manifest-src 'self'",
     "worker-src 'self' blob:",
     "base-uri 'self'",
@@ -104,10 +124,10 @@ function injectActivity(html) {
   return `${html}\n${ACTIVITY_SCRIPT_TAG}`;
 }
 
-function htmlResponse(html, { status = 200, hashes = [], styleHash = null, noindex = false, lang } = {}) {
+function htmlResponse(html, { status = 200, hashes = [], styleHash = null, noindex = false, lang, sMaxAge = 3600 } = {}) {
   const headers = new Headers(SECURITY_HEADERS);
   headers.set("Content-Type", "text/html; charset=utf-8");
-  headers.set("Cache-Control", status >= 400 ? "no-store" : "public, max-age=300, s-maxage=3600");
+  headers.set("Cache-Control", status >= 400 ? "no-store" : `public, max-age=300, s-maxage=${sMaxAge}`);
   headers.set("Content-Security-Policy", cspFor(hashes, styleHash));
   if (noindex) headers.set("X-Robots-Tag", "noindex, follow");
   if (lang) headers.set("Content-Language", lang);
@@ -129,8 +149,57 @@ async function injectActivityIntoResponse(response) {
 }
 
 /** Same-origin beacon proxy: tarayıcıdan gelen sınırlı alanları coğrafi bilgiyle iletir. */
-async function proxyActivity(request, ctx) {
+/**
+ * UTOPAY webhook'u ham gövde ve imza başlıklarıyla tire Worker'ına iletilir.
+ * Gövde yeniden serileştirilmez; HMAC doğrulaması bozulmaz.
+ */
+const UTOPAY_WEBHOOK_PATH = "/api/webhooks/utopay";
+const UTOPAY_WEBHOOK_TARGET = "https://tire.litxtech.com/payments/utopay/webhook";
+
+async function proxyUtopayWebhook(request) {
   const headers = new Headers(SECURITY_HEADERS);
+  headers.set("Cache-Control", "no-store");
+  if (request.method !== "POST") {
+    headers.set("Allow", "POST");
+    headers.set("Content-Type", "application/json; charset=utf-8");
+    return new Response(JSON.stringify({ error: "method_not_allowed" }), { status: 405, headers });
+  }
+
+  const body = await request.arrayBuffer();
+  if (body.byteLength === 0 || body.byteLength > 262144) {
+    headers.set("Content-Type", "application/json; charset=utf-8");
+    return new Response(JSON.stringify({ error: "invalid_body" }), { status: 400, headers });
+  }
+
+  const forwardHeaders = new Headers();
+  for (const name of ["content-type", "x-utopay-signature", "x-utopay-event", "user-agent"]) {
+    const value = request.headers.get(name);
+    if (value) forwardHeaders.set(name, value);
+  }
+  forwardHeaders.set("content-type", "application/json");
+
+  let upstream;
+  try {
+    upstream = await fetch(UTOPAY_WEBHOOK_TARGET, {
+      method: "POST",
+      headers: forwardHeaders,
+      body,
+    });
+  } catch {
+    headers.set("Content-Type", "application/json; charset=utf-8");
+    return new Response(JSON.stringify({ error: "upstream_unreachable" }), { status: 502, headers });
+  }
+
+  const responseHeaders = new Headers(SECURITY_HEADERS);
+  responseHeaders.set("Cache-Control", "no-store");
+  responseHeaders.set(
+    "Content-Type",
+    upstream.headers.get("content-type") ?? "application/json; charset=utf-8"
+  );
+  return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
+}
+
+async function proxyActivity(request, ctx) {  const headers = new Headers(SECURITY_HEADERS);
   if (request.method !== "POST") {
     return new Response("Method not allowed", { status: 405, headers });
   }
@@ -177,7 +246,79 @@ async function proxyActivity(request, ctx) {
 async function renderSeoPage(page) {
   const { html, jsonLd } = renderPage(page);
   const hashes = jsonLd ? [await sha256(jsonLd)] : [];
-  return htmlResponse(html, { status: 200, hashes, styleHash: INLINE_HEAD_CSS_HASH, lang: page.htmlLang });
+  // Duyuru sayfaları yayından hemen sonra tazelensin; geo sayfalarındaki
+  // "Yeni duyurular" modülü de kısa sürede güncellensin.
+  const sMaxAge =
+    page.type === "announcements" || page.type === "announcement"
+      ? 300
+      : GEO_ANNOUNCEMENT_TYPES.has(page.type)
+        ? 600
+        : 3600;
+  return htmlResponse(html, { status: 200, hashes, styleHash: INLINE_HEAD_CSS_HASH, lang: page.htmlLang, sMaxAge });
+}
+
+async function supabaseRpc(env, fn, body) {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!env.SUPABASE_URL || !key) throw new Error("Supabase service not configured");
+  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: key, Authorization: `Bearer ${key}` },
+    body: JSON.stringify(body || {}),
+  });
+  if (!res.ok) throw new Error(`RPC ${fn} failed: ${res.status}`);
+  return res.json();
+}
+
+function refreshAnnouncementIndex(env) {
+  const now = Date.now();
+  const wait = announcementCache.indexOk ? ANNOUNCEMENTS_TTL_MS : ANNOUNCEMENTS_RETRY_MS;
+  if (announcementCache.indexAt && now - announcementCache.indexAt < wait) return Promise.resolve();
+  if (announcementPending.index) return announcementPending.index;
+  const job = (async () => {
+    try {
+      const list = await supabaseRpc(env, "get_public_site_announcement_index", {});
+      setAnnouncementIndex(Array.isArray(list) ? list : []);
+      announcementCache.indexOk = true;
+    } catch (err) {
+      announcementCache.indexOk = false;
+      console.error("announcement index sync failed", err && err.message ? err.message : err);
+    } finally {
+      announcementCache.indexAt = Date.now();
+      announcementPending.index = null;
+    }
+  })();
+  announcementPending.index = job;
+  return job;
+}
+
+function refreshAnnouncementLocale(env, locale) {
+  if (!ANNOUNCEMENT_LANG_CODES.includes(locale)) return Promise.resolve();
+  const now = Date.now();
+  const entry = announcementCache.locales.get(locale);
+  const wait = entry && entry.ok ? ANNOUNCEMENTS_TTL_MS : ANNOUNCEMENTS_RETRY_MS;
+  if (entry && now - entry.at < wait) return Promise.resolve();
+  const pending = announcementPending.locales.get(locale);
+  if (pending) return pending;
+  const job = (async () => {
+    let ok = false;
+    try {
+      const list = await supabaseRpc(env, "get_public_site_announcements", { p_locale: locale });
+      setAnnouncements(locale, Array.isArray(list) ? list : []);
+      ok = true;
+    } catch (err) {
+      console.error("announcement locale sync failed", locale, err && err.message ? err.message : err);
+    } finally {
+      announcementCache.locales.set(locale, { at: Date.now(), ok });
+      announcementPending.locales.delete(locale);
+    }
+  })();
+  announcementPending.locales.set(locale, job);
+  return job;
+}
+
+async function syncAllAnnouncements(env) {
+  await refreshAnnouncementIndex(env);
+  await Promise.all(ANNOUNCEMENT_LANG_CODES.map((code) => refreshAnnouncementLocale(env, code)));
 }
 
 function xmlResponse(xml, { cache = "public, max-age=3600, s-maxage=86400" } = {}) {
@@ -382,6 +523,12 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
+    // UTOPAY panelinde kayıtlı adres www.sigochat.com'dur. Bu yol kanonik
+    // host yönlendirmesinden önce işlenir; POST gövdesi korunur.
+    if (url.pathname === UTOPAY_WEBHOOK_PATH || url.pathname === `${UTOPAY_WEBHOOK_PATH}/`) {
+      return proxyUtopayWebhook(request);
+    }
+
     if (LEGACY_HOSTS.has(url.hostname)) {
       return redirect(`https://${CANONICAL_HOST}${url.pathname}${url.search}`);
     }
@@ -428,6 +575,7 @@ export default {
     }
 
     if (isRead && (url.pathname === "/sitemap.xml" || url.pathname === "/sitemap_index.xml")) {
+      await syncAllAnnouncements(env);
       return xmlResponse(buildSitemapIndex());
     }
 
@@ -437,10 +585,18 @@ export default {
         return redirect(`https://${url.hostname}/sitemap.xml`);
       }
       if (/^[a-z-]+\.xml$/.test(name)) {
+        if (name === "announcements.xml") await syncAllAnnouncements(env);
         const xml = sitemapXml(name);
         if (xml) return xmlResponse(xml);
       }
       return new Response("Not found", { status: 404, headers: SECURITY_HEADERS });
+    }
+
+    // Duyuru bölümü yolları için veriyi sayfa çözümlemesinden önce yükle.
+    const announcementLocale = isRead ? announcementRouteLocale(url.pathname) : null;
+    if (announcementLocale) {
+      await refreshAnnouncementIndex(env);
+      await refreshAnnouncementLocale(env, announcementLocale);
     }
 
     if (isRead && isSeoRoute(url.pathname)) {
@@ -448,7 +604,12 @@ export default {
         return redirect(`https://${url.hostname}${url.pathname}/${url.search}`);
       }
       const page = resolvePath(url.pathname);
-      if (page) return renderSeoPage(page);
+      if (page) {
+        if (GEO_ANNOUNCEMENT_TYPES.has(page.type)) {
+          await refreshAnnouncementLocale(env, page.lang.code);
+        }
+        return renderSeoPage(page);
+      }
     }
 
     if (isRead) {

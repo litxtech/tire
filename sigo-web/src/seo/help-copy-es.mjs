@@ -11,7 +11,7 @@ export const HELP_ES = {
     stepsKicker: 'Inicio rápido',
     stepsTitle: 'De la descarga a tu primer chat privado',
     steps: [
-      { h: 'Descarga Sigo', p: 'Consigue la app de iOS en la App Store o instala la de Android desde Google Play cuando esté disponible. También puedes abrir la app web de Sigo con la misma cuenta.' },
+      { h: 'Descarga Sigo', p: 'Consigue la app de iOS en la App Store o instala la de Android desde Google Play. También puedes abrir la app web de Sigo con la misma cuenta.' },
       { h: 'Prepara tu perfil', p: 'Añade una foto, una biografía breve y tus intereses. Un perfil claro ayuda a que otros adultos cercanos se animen a responder, y tú decides qué compartir.' },
       { h: 'Explora perfiles cercanos', p: 'El descubrimiento muestra adultos con una distancia aproximada, nunca tu ubicación exacta. No hay feed público ni recuento de seguidores.' },
       { h: 'Envía un mensaje privado', p: 'Abre un perfil y escribe un saludo breve y amable. La conversación queda privada entre tú y la otra persona.' },
@@ -152,7 +152,7 @@ export const HELP_ES = {
     sections: [
       { h: 'Qué no es Sigo', p: 'Sigo no es un feed público, una red de seguidores, una ruleta de vídeo aleatoria ni un escenario de transmisión en vivo. Tampoco es para menores de 18 años, y las cuentas que incumplen las normas pueden retirarse.' },
       { h: 'Quién publica Sigo', p: 'Sigo la publica LITXTECH LTD, sociedad limitada registrada en Inglaterra y Gales con número de compañía 16745093 y domicilio social en Londres. Contacta con soporte desde la ayuda de la app o la web.' },
-      { h: 'Dónde conseguir la app', p: 'Sigo está disponible en la App Store, en Google Play a medida que avanza el despliegue y como app web con la misma cuenta. Descárgala siempre desde las listas oficiales de las tiendas enlazadas en sigochat.com.' },
+      { h: 'Dónde conseguir la app', p: 'Sigo ya está disponible en la App Store y en Google Play, y como app web con la misma cuenta. Descárgala siempre desde las listas oficiales de las tiendas enlazadas en sigochat.com.' },
     ],
     faqs: [
       { q: '¿Sigo es lo mismo que SUGO, BIGO Live o Azar?', a: 'No. Sigo es una app independiente publicada por LITXTECH LTD y no está afiliada a SUGO, BIGO Live, Azar, OmeTV ni a ninguna otra marca mencionada en este sitio.' },

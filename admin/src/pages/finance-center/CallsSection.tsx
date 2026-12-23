@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { rpc } from '../../lib/rpc';
 import { useAsync } from '../../lib/hooks';
-import { Card, ErrorBox, InfoBanner, KeyValue, Loading, Modal, Pager } from '../../components/ui';
+import { ActionMenu, Card, ErrorBox, KeyValue, Loading, Modal, Note, Pager } from '../../components/ui';
 import { useFinanceFilters } from './filters';
 import { DataTable, JsonPretty, StatusBadge, Tiles, dt, duration, exportTableCsv, exportTableXlsx, money, num } from './shared';
 import type { Rec } from './shared';
@@ -72,96 +72,89 @@ export function CallsSection({}: SectionProps) {
     list.reload();
   };
 
+  const exportCsv = () =>
+    exportTableCsv(
+      'sigo-gorusme-islemleri.csv',
+      [
+        { label: 'Görüşme ID', value: (r) => r.call_id },
+        { label: 'Oda', value: (r) => r.room_name },
+        { label: 'Durum', value: (r) => r.call_status },
+        { label: 'Bitirme nedeni', value: (r) => r.end_reason },
+        { label: 'Oluşturma', value: (r) => r.created_at },
+        { label: 'Cevaplama', value: (r) => r.answered_at ?? '' },
+        { label: 'Bitiş', value: (r) => r.ended_at ?? '' },
+        { label: 'Süre (sn)', value: (r) => r.duration_seconds },
+        { label: 'Faturalanan süre (sn)', value: (r) => r.billed_seconds },
+        { label: 'Dakika ücreti (coin)', value: (r) => r.price_per_minute },
+        { label: 'Arayan ID', value: (r) => r.caller_id },
+        { label: 'Arayan', value: (r) => r.caller_username },
+        { label: 'Aranan ID', value: (r) => r.callee_id },
+        { label: 'Aranan', value: (r) => r.callee_username },
+        { label: 'Hesaplanan coin', value: (r) => r.computed_coins },
+        { label: 'Tahsil edilen coin', value: (r) => r.charged_coins },
+        { label: 'Eksik coin', value: (r) => r.shortfall_coins },
+        { label: 'Brüt tutar (minor)', value: (r) => r.gross_minor },
+        { label: 'Platform komisyonu (minor)', value: (r) => r.commission_minor },
+        { label: 'Üretici net (minor)', value: (r) => r.creator_net_minor },
+        { label: 'Ajans komisyonu (minor)', value: (r) => r.agency_commission_minor },
+        { label: 'Para birimi', value: (r) => r.currency },
+        { label: 'Faturalama durumu', value: (r) => r.billing_status },
+        { label: 'Kazanç durumu', value: (r) => r.earnings_status },
+      ],
+      rows,
+      { report: 'calls' },
+    );
+
+  const exportXlsx = () =>
+    exportTableXlsx(
+      'sigo-gorusme-islemleri.xlsx',
+      'Görüşme İşlemleri',
+      [
+        ['Görüşme ID', 'Oda', 'Durum', 'Bitirme nedeni', 'Oluşturma', 'Süre (sn)', 'Faturalanan (sn)', 'Arayan ID', 'Arayan', 'Aranan ID', 'Aranan', 'Hesaplanan coin', 'Tahsil edilen coin', 'Eksik coin', 'Brüt (minor)', 'Platform kom. (minor)', 'Üretici net (minor)', 'Ajans kom. (minor)', 'Para birimi', 'Faturalama', 'Kazanç durumu'],
+        ...rows.map((r) => [
+          r.call_id,
+          r.room_name,
+          r.call_status,
+          r.end_reason,
+          r.created_at,
+          Number(r.duration_seconds ?? 0),
+          Number(r.billed_seconds ?? 0),
+          r.caller_id,
+          r.caller_username,
+          r.callee_id,
+          r.callee_username,
+          Number(r.computed_coins ?? 0),
+          Number(r.charged_coins ?? 0),
+          Number(r.shortfall_coins ?? 0),
+          Number(r.gross_minor ?? 0),
+          Number(r.commission_minor ?? 0),
+          Number(r.creator_net_minor ?? 0),
+          Number(r.agency_commission_minor ?? 0),
+          r.currency,
+          r.billing_status,
+          r.earnings_status,
+        ]),
+      ],
+      { report: 'calls' },
+    );
+
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
-      <InfoBanner title="Gizlilik kuralı" tone="info">
-        Görüşmelerin sesi, görüntüsü veya özel mesaj içerikleri bu finansal raporlama sisteminde tutulmaz ve gösterilmez. Yalnızca görüşme metadata’sı (taraflar, zaman, süre, durum) ve finansal hareketler (coin, komisyon, kazanç, ajans) listelenir. Görüşme çifti (iki kullanıcı arasındaki tüm görüşmeler) sorgusu denetim kaydına yazılır.
-      </InfoBanner>
+    <div style={{ display: 'grid', gap: 14 }}>
+      <Note tone="info" icon="info" title="Gizlilik kuralı">
+        Görüşmelerin sesi, görüntüsü veya özel mesaj içerikleri bu finansal raporlama sisteminde tutulmaz ve gösterilmez. Yalnızca görüşme metadata’sı (taraflar, zaman, süre, durum) ve finansal hareketler (coin, komisyon, kazanç, ajans) listelenir. Görüşme çifti sorgusu denetim kaydına yazılır.
+      </Note>
 
       <Card
         title="Kim kiminle görüşmüş? Görüşme işlem merkezi"
         subtitle="Başlatan, diğer katılımcı, süre, harcanan/yüklenen coin, platform komisyonu, üretici net kazancı ve varsa ajans komisyonu."
         actions={
-          <div className="row wrap gap" style={{ alignItems: 'center' }}>
-            <button
-              className="btn small"
-              disabled={!list.data}
-              onClick={() =>
-                exportTableCsv(
-                  'sigo-gorusme-islemleri.csv',
-                  [
-                    { label: 'Görüşme ID', value: (r) => r.call_id },
-                    { label: 'Oda', value: (r) => r.room_name },
-                    { label: 'Durum', value: (r) => r.call_status },
-                    { label: 'Bitirme nedeni', value: (r) => r.end_reason },
-                    { label: 'Oluşturma', value: (r) => r.created_at },
-                    { label: 'Cevaplama', value: (r) => r.answered_at ?? '' },
-                    { label: 'Bitiş', value: (r) => r.ended_at ?? '' },
-                    { label: 'Süre (sn)', value: (r) => r.duration_seconds },
-                    { label: 'Faturalanan süre (sn)', value: (r) => r.billed_seconds },
-                    { label: 'Dakika ücreti (coin)', value: (r) => r.price_per_minute },
-                    { label: 'Arayan ID', value: (r) => r.caller_id },
-                    { label: 'Arayan', value: (r) => r.caller_username },
-                    { label: 'Aranan ID', value: (r) => r.callee_id },
-                    { label: 'Aranan', value: (r) => r.callee_username },
-                    { label: 'Hesaplanan coin', value: (r) => r.computed_coins },
-                    { label: 'Tahsil edilen coin', value: (r) => r.charged_coins },
-                    { label: 'Eksik coin', value: (r) => r.shortfall_coins },
-                    { label: 'Brüt tutar (minor)', value: (r) => r.gross_minor },
-                    { label: 'Platform komisyonu (minor)', value: (r) => r.commission_minor },
-                    { label: 'Üretici net (minor)', value: (r) => r.creator_net_minor },
-                    { label: 'Ajans komisyonu (minor)', value: (r) => r.agency_commission_minor },
-                    { label: 'Para birimi', value: (r) => r.currency },
-                    { label: 'Faturalama durumu', value: (r) => r.billing_status },
-                    { label: 'Kazanç durumu', value: (r) => r.earnings_status },
-                  ],
-                  rows,
-                  { report: 'calls' },
-                )
-              }
-            >
-              CSV indir
-            </button>
-            <button
-              className="btn small"
-              disabled={!list.data}
-              onClick={() =>
-                exportTableXlsx(
-                  'sigo-gorusme-islemleri.xlsx',
-                  'Görüşme İşlemleri',
-                  [
-                    ['Görüşme ID', 'Oda', 'Durum', 'Bitirme nedeni', 'Oluşturma', 'Süre (sn)', 'Faturalanan (sn)', 'Arayan ID', 'Arayan', 'Aranan ID', 'Aranan', 'Hesaplanan coin', 'Tahsil edilen coin', 'Eksik coin', 'Brüt (minor)', 'Platform kom. (minor)', 'Üretici net (minor)', 'Ajans kom. (minor)', 'Para birimi', 'Faturalama', 'Kazanç durumu'],
-                    ...rows.map((r) => [
-                      r.call_id,
-                      r.room_name,
-                      r.call_status,
-                      r.end_reason,
-                      r.created_at,
-                      Number(r.duration_seconds ?? 0),
-                      Number(r.billed_seconds ?? 0),
-                      r.caller_id,
-                      r.caller_username,
-                      r.callee_id,
-                      r.callee_username,
-                      Number(r.computed_coins ?? 0),
-                      Number(r.charged_coins ?? 0),
-                      Number(r.shortfall_coins ?? 0),
-                      Number(r.gross_minor ?? 0),
-                      Number(r.commission_minor ?? 0),
-                      Number(r.creator_net_minor ?? 0),
-                      Number(r.agency_commission_minor ?? 0),
-                      r.currency,
-                      r.billing_status,
-                      r.earnings_status,
-                    ]),
-                  ],
-                  { report: 'calls' },
-                )
-              }
-            >
-              Excel indir
-            </button>
-          </div>
+          <ActionMenu
+            disabled={!list.data}
+            items={[
+              { id: 'csv', label: 'CSV', icon: 'download', onSelect: exportCsv },
+              { id: 'xlsx', label: 'Excel', icon: 'download', onSelect: exportXlsx },
+            ]}
+          />
         }
       >
         <div className="table-wrap" style={{ marginBottom: 14 }}>
@@ -323,7 +316,7 @@ export function CallsSection({}: SectionProps) {
           const events = (detail.data.events ?? []) as Rec[];
           return (
             <div style={{ display: 'grid', gap: 16 }}>
-              <InfoBanner title="Gizlilik" tone="info">{detail.data.privacy_note ?? 'Ses, görüntü ve mesaj içeriği raporlanmaz.'}</InfoBanner>
+              <Note tone="info" icon="info" title="Gizlilik">{detail.data.privacy_note ?? 'Ses, görüntü ve mesaj içeriği raporlanmaz.'}</Note>
               <KeyValue
                 rows={[
                   ['Görüşme ID', c.call_id ?? detailCallId],

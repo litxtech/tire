@@ -3,7 +3,6 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  Check,
   CheckCircle2,
   Clock,
   Coins,
@@ -26,6 +25,7 @@ import {
   fetchCoinTransactions,
   fetchPaymentConfig,
   friendlyError,
+  startCoinCharge,
   startCoinPurchase,
   type CoinPaymentState,
   type PaymentConfig,
@@ -35,6 +35,7 @@ import type { CoinPackage, CoinTransaction } from '@/lib/types';
 
 const APP_STORE_URL = 'https://apps.apple.com/app/sigo-video-call/id6845802520';
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.sigo.litxtech';
+const PENDING_PAYMENT_KEY = 'sigo:pendingCoinPayment';
 
 type CheckoutBanner = {
   tone: 'success' | 'info' | 'error';
@@ -47,10 +48,18 @@ export function CoinsPage() {
   const { wallet, loading: walletLoading, refresh: refreshWallet } = useWallet();
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [checkoutIntent] = useState(() => ({
-    outcome: searchParams.get('checkout'),
-    paymentId: searchParams.get('payment_id'),
-  }));
+  const [checkoutIntent] = useState(() => {
+    let storedPaymentId: string | null = null;
+    try {
+      storedPaymentId = window.sessionStorage.getItem(PENDING_PAYMENT_KEY);
+    } catch {
+      // ignore storage restrictions
+    }
+    return {
+      outcome: searchParams.get('checkout'),
+      paymentId: searchParams.get('payment_id') ?? storedPaymentId,
+    };
+  });
   const [packages, setPackages] = useState<CoinPackage[]>([]);
   const [transactions, setTransactions] = useState<CoinTransaction[]>([]);
   const [config, setConfig] = useState<PaymentConfig | null>(null);
@@ -89,6 +98,11 @@ export function CoinsPage() {
     const { outcome, paymentId } = checkoutIntent;
     if (!outcome) return;
     let active = true;
+    try {
+      window.sessionStorage.removeItem(PENDING_PAYMENT_KEY);
+    } catch {
+      // ignore storage restrictions
+    }
     if (outcome === 'cancelled') {
       setBanner({
         tone: 'info',
@@ -114,19 +128,24 @@ export function CoinsPage() {
     setBanner({
       tone: 'info',
       title: 'Confirming your coin purchase…',
-      body: 'Stripe is confirming the payment. Coins are added only after the server verifies it.',
+      body: 'The payment provider is confirming the payment. Coins are added only after the server verifies it.',
     });
 
     void (async () => {
       let confirmed = false;
       let latestStatus: CoinPaymentState['status'] | null = null;
+      let testPayment = false;
       for (let attempt = 0; attempt < 12; attempt += 1) {
         if (!active) return;
-        const next = await fetchCoinPaymentState(paymentId).catch(() => null);
+        const next = await fetchCoinPaymentState(
+          paymentId,
+          attempt === 0 || attempt % 4 === 0,
+        ).catch(() => null);
         if (next) {
           latestStatus = next.status;
           if (next.status === 'paid') {
             confirmed = true;
+            testPayment = next.test;
             break;
           }
           if (next.status === 'failed' || next.status === 'cancelled' || next.status === 'refunded') {
@@ -137,7 +156,13 @@ export function CoinsPage() {
       }
       if (!active) return;
       setVerifying(false);
-      if (confirmed) {
+      if (confirmed && testPayment) {
+        setBanner({
+          tone: 'info',
+          title: 'Test payment approved',
+          body: 'UTOPAY test mode confirmed this checkout. No real charge was made and no coins were added to your balance.',
+        });
+      } else if (confirmed) {
         await refreshWallet();
         if (user?.id) {
           const rows = await fetchCoinTransactions(user.id, 12).catch(() => null);
@@ -180,8 +205,16 @@ export function CoinsPage() {
     }
     setPayingId(pkg.id);
     try {
-      const purchase = await startCoinPurchase(pkg.id);
+      const purchase =
+        config?.provider === 'utopay'
+          ? await startCoinCharge(pkg.id)
+          : await startCoinPurchase(pkg.id);
       if (purchase.redirectUrl) {
+        try {
+          window.sessionStorage.setItem(PENDING_PAYMENT_KEY, purchase.paymentId);
+        } catch {
+          // ignore storage restrictions
+        }
         window.location.assign(purchase.redirectUrl);
         return;
       }
@@ -203,6 +236,17 @@ export function CoinsPage() {
       setPayingId(null);
     }
   }
+
+  // Canlı UTOPAY'de 2 USD'lik pakette yalnızca Coinbase Pay çıkıyor; Türkiye'den
+  // Coinbase'e bağlantı kesildiği için bu paket web'de tamamlanamıyor. Kart
+  // (Stix) minimumu 6 USD olduğundan canlı web'de 6 USD altını göstermiyoruz.
+  // 1.99 USD'lik mini paket uygulama içi satışta kalır.
+  const MIN_LIVE_WEB_PRICE_MINOR = 600;
+  const visiblePackages = [
+    ...(config?.provider === 'utopay' && config.mode === 'live'
+      ? packages.filter((pkg) => pkg.priceMinor >= MIN_LIVE_WEB_PRICE_MINOR)
+      : packages),
+  ].sort((a, b) => a.priceMinor - b.priceMinor);
 
   return (
     <div className="page">
@@ -264,11 +308,15 @@ export function CoinsPage() {
       <div className="section-heading section-heading--tight">
         <div>
           <p className="page-kicker">Coin packs</p>
-          <h2>Top up when you need to</h2>
+          <h2>Choose your coin pack</h2>
+          <p className="coin-section-sub">
+            Every pack includes bonus coins — your balance works across the web and the Sigo app.
+          </p>
         </div>
         {config?.configured ? (
           <span className="status-pill status-pill--warm">
-            <CreditCard size={14} /> Secure checkout on the web
+            <CreditCard size={14} />
+            {config.mode === 'test' ? ' Test checkout (UTOPAY)' : ' Secure checkout on the web'}
           </span>
         ) : (
           <span className="status-pill status-pill--warm">
@@ -288,7 +336,7 @@ export function CoinsPage() {
             </div>
           ))}
         </div>
-      ) : packages.length === 0 ? (
+      ) : visiblePackages.length === 0 ? (
         <EmptyState
           icon={<Coins size={26} />}
           title="Coin packs are unavailable"
@@ -296,57 +344,104 @@ export function CoinsPage() {
         />
       ) : (
         <div className="coin-grid">
-          {packages.map((pkg) => (
-            <article key={pkg.id} className={`coin-card${pkg.highlighted ? ' coin-card--popular' : ''}`}>
-              {pkg.highlighted ? (
-                <span className="popular-tag">
-                  <Star size={12} /> Most popular
-                </span>
-              ) : null}
-              <p className="coin-name">{pkg.name}</p>
-              <p className="coin-price">
-                {formatUsd(pkg.priceMinor)} <small>USD</small>
-              </p>
-              <p className="coin-amount">
-                <Coins size={17} /> {formatCoins(pkg.totalCoins)} coins
-              </p>
-              <p className="coin-bonus">
-                {pkg.bonusCoins > 0 ? (
-                  <>
-                    <Check size={13} /> Includes {formatCoins(pkg.bonusCoins)} bonus coins
-                  </>
-                ) : (
-                  'One-time purchase'
-                )}
-              </p>
-              <Button
-                variant={pkg.highlighted ? 'primary' : 'secondary'}
-                block
-                disabled={payingId === pkg.id}
-                onClick={() => void buyCoins(pkg)}
+          {visiblePackages.map((pkg) => {
+            const copy = packageCopy(pkg);
+            const extraPercent =
+              pkg.baseCoins > 0 ? Math.round((pkg.bonusCoins / pkg.baseCoins) * 100) : 0;
+            const coinsPerDollar =
+              pkg.priceMinor > 0 ? Math.round(pkg.totalCoins / (pkg.priceMinor / 100)) : 0;
+            return (
+              <article
+                key={pkg.id}
+                className={`coin-card${pkg.highlighted ? ' coin-card--popular' : ''}`}
               >
-                {config?.configured ? <CreditCard size={16} /> : <Smartphone size={16} />}
-                {payingId === pkg.id
-                  ? 'Redirecting to checkout…'
-                  : config?.configured
-                    ? 'Buy coins securely'
-                    : 'Buy coins'}
-              </Button>
-            </article>
-          ))}
+                <div className="coin-card__head">
+                  <span className="coin-name">{copy.label}</span>
+                  {pkg.highlighted ? (
+                    <span className="popular-tag">
+                      <Star size={11} /> Most popular
+                    </span>
+                  ) : null}
+                </div>
+                <p className="coin-card__tagline">{copy.tagline}</p>
+                <p className="coin-price">
+                  {formatUsd(pkg.priceMinor)} <small>USD</small>
+                </p>
+                <div className="coin-card__value">
+                  <span className="coin-card__icon">
+                    <Coins size={19} />
+                  </span>
+                  <div>
+                    <p className="coin-amount">
+                      {formatCoins(pkg.totalCoins)} <span>coins</span>
+                    </p>
+                    <p className="coin-card__rate">{coinsPerDollar} coins per $1</p>
+                  </div>
+                </div>
+                <div className="coin-card__perks">
+                  {pkg.bonusCoins > 0 ? (
+                    <span className="bonus-pill">
+                      <Sparkles size={12} /> +{formatCoins(pkg.bonusCoins)} bonus
+                      {extraPercent > 0 ? ` · ${extraPercent}% extra` : ''}
+                    </span>
+                  ) : (
+                    <span className="bonus-pill bonus-pill--muted">One-time purchase</span>
+                  )}
+                </div>
+                <p className="coin-methods">{paymentMethodsFor(pkg.priceMinor)}</p>
+                <Button
+                  variant={pkg.highlighted ? 'primary' : 'secondary'}
+                  block
+                  disabled={payingId === pkg.id}
+                  onClick={() => void buyCoins(pkg)}
+                >
+                  {config?.configured ? <CreditCard size={16} /> : <Smartphone size={16} />}
+                  {payingId === pkg.id
+                    ? 'Redirecting to checkout…'
+                    : config?.configured
+                      ? config.mode === 'test'
+                        ? 'Test checkout'
+                        : 'Buy coins securely'
+                      : 'Buy coins'}
+                </Button>
+              </article>
+            );
+          })}
         </div>
       )}
+
+      {!loading && visiblePackages.length > 0 ? (
+        <div className="coin-methods-note">
+          <Info size={15} />
+          <p>
+            Card payments accept Visa and Mastercard debit or credit cards. Web checkout starts at
+            $6.00 because lower amounts only offer crypto providers that may not be reachable in
+            every country; the $1.99 mini pack remains available in the Sigo app. Apple Pay
+            appears from $10.00. Google Pay is available only through UTOPAY&apos;s Stripe provider
+            (US/EU). Coinbase Pay availability depends on your country and network; if it does not
+            open, choose a card pack.
+          </p>
+        </div>
+      ) : null}
 
       <div className="coin-footnote">
         <Info size={15} />
         <p>
           {config?.configured ? (
-            <>
-              Prices are shown in USD. Pay securely on the web with your Sigo account; local taxes
-              or currency conversion may apply. Coin packs are also sold in the Sigo mobile app on
-              the App Store or Google Play. Your coin balance stays in sync between the web and the
-              app. Coins never expire and there is no coin subscription. Read the{' '}
-            </>
+            config.mode === 'test' ? (
+              <>
+                Test mode: checkout runs through the UTOPAY sandbox. No real charge is made and no
+                real coins are added to your balance. Live web payments stay disabled until they are
+                approved. Read the{' '}
+              </>
+            ) : (
+              <>
+                Prices are shown in USD. Pay securely on the web with your Sigo account; local taxes
+                or currency conversion may apply. Coin packs are also sold in the Sigo mobile app on
+                the App Store or Google Play. Your coin balance stays in sync between the web and the
+                app. Coins never expire and there is no coin subscription. Read the{' '}
+              </>
+            )
           ) : (
             <>
               Prices are shown in USD. Coin packs are sold only through the Sigo mobile app on the App
@@ -448,14 +543,13 @@ export function CoinsPage() {
                 <path d="m16.3 8.7 3.5 2c1 .6 1 1.9 0 2.5l-3.5 2.1L14 12l2.3-3.3Z" fill="#ffd400" />
               </svg>
               <span>
-                <small>Launching in a few days</small>
+                <small>Get it on</small>
                 <strong>Google Play</strong>
               </span>
             </a>
           </div>
           <p className="app-store-status">
-            <Info size={14} /> App Store: available to download now. Google Play: launching in a few
-            days — the link will go live here.
+            <Info size={14} /> App Store and Google Play: available to download now.
           </p>
           <p className="app-download-card__fine">
             There is no coin subscription. Refunds follow the{' '}
@@ -473,6 +567,26 @@ export function CoinsPage() {
       </Modal>
     </div>
   );
+}
+
+const PACKAGE_COPY: Record<string, { label: string; tagline: string }> = {
+  starter: { label: 'Starter', tagline: 'A quick top-up' },
+  standard: { label: 'Standard', tagline: 'Everyday calls & gifts' },
+  web_value: { label: 'Value', tagline: 'More coins, better rate' },
+  popular: { label: 'Popular', tagline: 'Great all-round value' },
+  premium: { label: 'Premium', tagline: 'For regular callers' },
+  vip: { label: 'VIP', tagline: 'Best value per coin' },
+  mini: { label: 'Mini', tagline: 'Small top-up' },
+};
+
+function packageCopy(pkg: CoinPackage): { label: string; tagline: string } {
+  return PACKAGE_COPY[pkg.code] ?? { label: pkg.name, tagline: 'Coin pack' };
+}
+
+function paymentMethodsFor(priceMinor: number): string {
+  if (priceMinor < 600) return 'Coinbase Pay';
+  if (priceMinor < 1000) return 'Visa/Mastercard · Coinbase Pay';
+  return 'Visa/Mastercard · Apple Pay · Coinbase Pay';
 }
 
 function labelForEntry(type: string): string {

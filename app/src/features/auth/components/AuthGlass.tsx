@@ -368,55 +368,6 @@ export function AuthGlassCheckbox({
   );
 }
 
-interface AuthChoiceOption<T extends string> {
-  value: T;
-  label: string;
-}
-
-export function AuthChoiceChips<T extends string>({
-  options,
-  value,
-  onChange,
-}: {
-  options: AuthChoiceOption<T>[];
-  value: T | null;
-  onChange: (value: T | null) => void;
-}) {
-  return (
-    <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-      {options.map((option) => {
-        const selected = value === option.value;
-        return (
-          <Pressable
-            key={option.value}
-            accessibilityRole="button"
-            accessibilityState={{ selected }}
-            onPress={() => onChange(selected ? null : option.value)}
-            style={{
-              flex: 1,
-              height: 44,
-              borderRadius: 14,
-              borderWidth: 1,
-              borderColor: selected ? '#A78BFA' : borderIdle,
-              backgroundColor: selected ? 'rgba(139,92,246,0.22)' : 'rgba(255,255,255,0.05)',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <AppText
-              variant="body"
-              color={selected ? '#EDE9FE' : 'rgba(255,255,255,0.75)'}
-              style={{ fontWeight: selected ? '700' : '400' }}
-            >
-              {option.label}
-            </AppText>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
 export function AuthGlassDivider({ label }: { label: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>

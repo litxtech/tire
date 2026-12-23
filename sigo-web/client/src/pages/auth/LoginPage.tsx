@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff, LogIn } from 'lucide-react';
 import { Button, Field, TextInput } from '@/components/ui';
+import { SocialAuthButtons } from '@/components/SocialAuthButtons';
 import { friendlyError, signInWithEmail } from '@/lib/api';
 import { isValidEmail } from '@/lib/validation';
 import { AuthLayout, FormNotice } from './AuthLayout';
@@ -49,6 +50,12 @@ export function LoginPage() {
         <FormNotice tone="success">Password updated. Sign in with your new password.</FormNotice>
       ) : null}
       {error ? <FormNotice>{error}</FormNotice> : null}
+
+      <SocialAuthButtons disabled={submitting} onError={setError} />
+
+      <div className="auth-divider" role="separator">
+        <span>or continue with email</span>
+      </div>
 
       <form className="form" onSubmit={onSubmit} noValidate>
         <Field label="Email" htmlFor="login-email">

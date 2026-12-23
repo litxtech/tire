@@ -17,6 +17,7 @@ import {
   type EarningsLedgerRow,
   type EarningsOverview,
   type EarningsOverviewRow,
+  type EarningsReceivable,
   type EarningsTransaction,
   type EarningsWallet,
   type EarningsWalletRow,
@@ -43,6 +44,7 @@ const RPC_ERROR_KEYS: Record<string, TranslationKey> = {
   below_minimum_withdrawal: 'earnings.errors.belowMinimum',
   above_maximum_withdrawal: 'earnings.errors.aboveMaximum',
   insufficient_earnings: 'earnings.errors.insufficient',
+  earnings_receivable: 'earnings.errors.receivable',
   withdrawal_already_open: 'earnings.errors.withdrawalOpen',
   payout_method_not_found: 'earnings.errors.methodNotFound',
   invalid_iban: 'earnings.errors.invalidIban',
@@ -98,6 +100,37 @@ export async function fetchEarningsOverview(): Promise<EarningsOverview> {
   if (error) throw rpcError(error, 'errors.loadFailed');
   if (!data) throw new DataError('errors.loadFailed');
   return mapEarningsOverview(data as EarningsOverviewRow);
+}
+
+interface EarningsReceivableRow {
+  receivable_minor?: number | string | null;
+  currency?: string | null;
+  events?: {
+    created_at?: string | null;
+    coins?: number | string | null;
+    amount_minor?: number | string | null;
+    currency?: string | null;
+    caller_id?: string | null;
+  }[] | null;
+}
+
+/** İade edilen coin yüklemelerinden doğan borç; çekim bu borç kapanmadan engellenir. */
+export async function fetchEarningsReceivable(): Promise<EarningsReceivable> {
+  await requireUserId();
+  const { data, error } = await supabase.rpc('my_earnings_receivable');
+  if (error) throw rpcError(error, 'errors.loadFailed');
+  const row = (data ?? {}) as EarningsReceivableRow;
+  return {
+    receivableMinor: Number(row.receivable_minor ?? 0) || 0,
+    currency: row.currency ?? 'USD',
+    events: (row.events ?? []).map((event) => ({
+      createdAt: event.created_at ?? '',
+      coins: Number(event.coins ?? 0) || 0,
+      amountMinor: Number(event.amount_minor ?? 0) || 0,
+      currency: event.currency ?? 'USD',
+      callerId: event.caller_id ?? null,
+    })),
+  };
 }
 
 export async function fetchEarningsTransactions(limit = 30): Promise<EarningsTransaction[]> {

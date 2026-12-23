@@ -19,6 +19,7 @@ import {
   updateAgencyCode,
 } from '@/features/agency/api';
 import { dateLabel } from '@/features/agency/format';
+import { agencyReferralLink } from '@/features/agency/links';
 import { useAgencyContext, useAgencyResource } from '@/features/agency/hooks';
 import { CODE_STATUS_KEYS, CODE_STATUS_TONES } from '@/features/agency/labels';
 import type { AgencyCampaign, AgencyCode, AgencyTeamMember } from '@/features/agency/types';
@@ -280,12 +281,33 @@ export default function AgencyCodesScreen() {
                 </AppText>
               ) : null}
             </View>
+            <View style={{ gap: spacing.xs }}>
+              <AppText variant="caption" color={colors.textSecondary}>
+                {t('agency.codes.link')}
+              </AppText>
+              <AppText selectable variant="caption" style={{ opacity: 0.85 }}>
+                {agencyReferralLink(row.code, { campaign: row.campaign_name })}
+              </AppText>
+              {row.status !== 'active' ? (
+                <AppText variant="caption" color={colors.warning}>
+                  {t('agency.codes.linkInactiveHint')}
+                </AppText>
+              ) : null}
+            </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+              <Button
+                label={t('agency.codes.copyLink')}
+                onPress={() => void copyCode(agencyReferralLink(row.code, { campaign: row.campaign_name }))}
+              />
               <Button label={t('agency.codes.copy')} variant="secondary" onPress={() => void copyCode(row.code)} />
               <Button
                 label={t('agency.codes.share')}
                 variant="secondary"
-                onPress={() => void Share.share({ message: row.code })}
+                onPress={() =>
+                  void Share.share({
+                    message: `${row.code}\n${agencyReferralLink(row.code, { campaign: row.campaign_name })}`,
+                  })
+                }
               />
               {capabilities.manageCodes && row.status !== 'active' ? (
                 <Button

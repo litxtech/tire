@@ -50,6 +50,13 @@ function jsonLdOf(html) {
     ['/fr/senegal/dakar/chat-nocturne/', '/fr/senegal/dakar/'],
     ['/pt/brasil/belo-horizonte/pampulha/videochamada/', '/pt/brasil/belo-horizonte/'],
     ['/tr/turkiye/trabzon/ortahisar/degirmendere/', '/tr/turkiye/trabzon/'],
+    // Pruned identity city pages (crawl-budget scope) and the retired English
+    // clone application locales must answer 301 to a live page, never 404.
+    ['/tr/kadinlarla-sohbet/turkiye/mersin/', '/tr/kadinlarla-sohbet/turkiye/'],
+    ['/en/chat-with-men/united-states/miami/', '/en/chat-with-men/united-states/'],
+    ['/fr/candidature/agency/', '/en/apply/agency/'],
+    ['/de/bewerbung/creator/', '/en/apply/creator/'],
+    ['/ja/apply/creator-agency/', '/en/apply/creator-agency/'],
   ]) {
     const legacy = await get(path);
     ok(legacy.status === 301, `${path} legacy redirect 301 (${legacy.status})`);
@@ -99,13 +106,24 @@ for (const [path, code, dir] of HOME_PAGES) {
   ok(text.includes('https://play.google.com/store/apps/details?id=com.sigo.litxtech'), `${path} Play link`);
   ok((headers.get('content-language') || '').startsWith(code), `${path} Content-Language`);
   ok((headers.get('content-security-policy') || '').includes("default-src 'self'"), `${path} CSP`);
+  // GA4 posts hits to analytics.google.com, www.google.com and doubleclick; if a
+  // host drops out of connect-src every page_view is silently blocked by the CSP.
+  for (const host of [
+    'https://www.google-analytics.com',
+    'https://analytics.google.com',
+    'https://*.analytics.google.com',
+    'https://www.google.com',
+    'https://stats.g.doubleclick.net',
+  ]) {
+    ok((headers.get('content-security-policy') || '').includes(host), `${path} CSP allows ${host}`);
+  }
   ok(!/aggregateRating/.test(text), `${path} no fake ratings`);
   ok(text.includes('id="coins"'), `${path} coin packages section present`);
   ok((text.match(/class="coin-card/g) || []).length === 6, `${path} six coin package cards`);
   ok(text.includes('class="coin-note"'), `${path} coin note present`);
   ok(text.includes(`href="${refundPolicyPathFor(code)}"`), `${path} coin note refund link`);
   const schema = jsonLdOf(text);
-  const types = schema['@graph'].map((node) => node['@type']);
+  const types = schema['@graph'].flatMap((node) => node['@type']);
   for (const type of ['Organization', 'WebSite', 'WebPage', 'FAQPage']) {
     ok(types.includes(type), `${path} ${type} schema`);
   }
@@ -183,6 +201,10 @@ const contentPages = [
   ['/en/philippines/cagayan-de-oro/', 'WebPage', 'FAQPage'],
   ['/ar/uae/fujairah/', 'WebPage', 'FAQPage'],
   ['/en/sigo-chat/', 'WebPage', 'FAQPage'],
+  // Bare-brand hub and the two footer anchors that feed it.
+  ['/en/sigo/', 'WebPage', 'FAQPage'],
+  ['/tr/sigo/', 'WebPage', 'FAQPage'],
+  ['/ja/sigo/', 'WebPage', 'FAQPage'],
   ['/tr/sigo-mu-sugo-mu/', 'WebPage', 'FAQPage'],
   ['/es/alternativa-a-sugo/', 'WebPage', 'FAQPage'],
   ['/ar/badil-sugo/', 'WebPage', 'FAQPage'],
@@ -449,6 +471,22 @@ const contentPages = [
   ['/en/gay-lesbian-chat-netherlands/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
   ['/en/gay-lesbian-chat-ireland/', 'WebPage', 'FAQPage', 'BreadcrumbList', 'HowTo'],
   ['/en/gay-lesbian-chat-new-zealand/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  // Global Agency & Partner Ecosystem (hub + four tracks × en/tr/es).
+  ['/en/global-partners/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/en/global-partners/become-a-host/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/en/global-partners/become-an-agency/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/en/global-partners/country-manager/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/en/global-partners/business-partners/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/tr/kuresel-partnerler/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/tr/kuresel-partnerler/yayinci-ol/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/tr/kuresel-partnerler/ajans-ol/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/tr/kuresel-partnerler/ulke-muduru/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/tr/kuresel-partnerler/yatirimci-ortaklar/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/es/socios-globales/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/es/socios-globales/hazte-anfitrion/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/es/socios-globales/hazte-agencia/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/es/socios-globales/director-de-pais/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
+  ['/es/socios-globales/socios-inversores/', 'WebPage', 'FAQPage', 'BreadcrumbList'],
 ];
 // Gay and lesbian worldwide friend guides expose quick facts, four prose
 // blocks, FAQs and contextual links to the identity hub and sibling guide.
@@ -514,7 +552,8 @@ for (const [path, ...types] of contentPages) {
   const { status, text } = await get(path);
   ok(status === 200, `${path} returns 200 (${status})`);
   const schema = jsonLdOf(text);
-  const found = schema['@graph'].map((node) => node['@type']);
+  // `@type` may be a string or an array (the partner hub is WebPage + CollectionPage).
+  const found = schema['@graph'].flatMap((node) => node['@type']);
   for (const type of types) ok(found.includes(type), `${path} ${type} schema`);
   ok(!/undefined|\[object Object\]|NaN/.test(text), `${path} renders no undefined`);
   ok(text.includes('class="section section--tight app-showcase"'), `${path} shows app showcase`);
@@ -621,6 +660,50 @@ for (const [path, ...types] of contentPages) {
   ok(applySitemap.text.includes('<lastmod>2026-12-20</lastmod>'), 'apply sitemap lastmod updated');
 }
 
+// ---------------------------------------------------------------- global partners
+// SigoChat Global Agency & Partner Ecosystem: hub + four application tracks.
+{
+  const trHub = await get('/tr/kuresel-partnerler/');
+  ok(trHub.status === 200, `/tr/kuresel-partnerler/ 200 (${trHub.status})`);
+  ok(trHub.text.includes('<h1>SigoChat Küresel Ajans ve Partner Ekosistemi</h1>'), 'TR partner hub h1');
+  ok((trHub.text.match(/class="partner-card"/g) || []).length === 4, 'TR hub lists four partner tracks');
+  ok(trHub.text.includes('<a href="/tr/kuresel-partnerler/">Küresel Partnerler</a>'), 'TR header menu links the hub');
+  ok(!trHub.text.includes('kazanç garantisi'), 'TR hub promises no earnings');
+
+  const trAgency = await get('/tr/kuresel-partnerler/ajans-ol/');
+  ok(trAgency.status === 200, `/tr/kuresel-partnerler/ajans-ol/ 200 (${trAgency.status})`);
+  ok(trAgency.text.includes('id="apply-form"') || trAgency.text.includes('class="apply-form partner-form"'), 'TR agency form renders');
+  ok(trAgency.text.includes('name="program" value="agency"'), 'TR agency form submits the agency program');
+  ok(trAgency.text.includes('name="consent_terms" required'), 'TR agency form requires terms consent');
+  ok(trAgency.text.includes('hreflang="tr"' ), 'TR agency form has Turkish hreflang');
+
+  const enCountry = await get('/en/global-partners/country-manager/');
+  ok(enCountry.status === 200, `/en/global-partners/country-manager/ 200 (${enCountry.status})`);
+  ok(enCountry.text.includes('name="program" value="country_manager"'), 'EN country manager program value');
+  const enInvestor = await get('/en/global-partners/business-partners/');
+  ok(enInvestor.status === 200, `/en/global-partners/business-partners/ 200 (${enInvestor.status})`);
+  ok(enInvestor.text.includes('name="program" value="investor"'), 'EN investor program value');
+  const esHost = await get('/es/socios-globales/hazte-anfitrion/');
+  ok(esHost.status === 200, `/es/socios-globales/hazte-anfitrion/ 200 (${esHost.status})`);
+  ok(esHost.text.includes('name="program" value="creator"'), 'ES host program value');
+
+  // Locales without localized partner copy must not get an untranslated clone.
+  const deHub = await get('/de/global-partners/');
+  ok(deHub.status === 404, `/de/global-partners/ stays 404 (${deHub.status})`);
+
+  const partnerSitemap = await get('/sitemaps/global-partners.xml');
+  ok(partnerSitemap.status === 200, `global-partners.xml 200 (${partnerSitemap.status})`);
+  ok(
+    partnerSitemap.text.includes('<loc>https://sigochat.com/tr/kuresel-partnerler/ajans-ol/</loc>'),
+    'partner sitemap lists the TR agency track',
+  );
+  ok(partnerSitemap.text.includes('<lastmod>2026-12-23</lastmod>'), 'partner sitemap lastmod');
+  ok(
+    [...partnerSitemap.text.matchAll(/<url>/g)].length === 15,
+    `partner sitemap has 15 URLs (${[...partnerSitemap.text.matchAll(/<url>/g)].length})`,
+  );
+}
+
 // Footer world-clock link must be present on every page.
 {
   const samples = [
@@ -705,7 +788,7 @@ let sitemapImageLocs = 0;
   ok(index.status === 200, 'sitemap index 200');
   ok(index.text.includes('<sitemapindex'), 'sitemap index root');
   ok((index.headers.get('content-type') || '').includes('xml'), 'sitemap content type');
-  for (const name of ['languages.xml', 'pages.xml', 'countries.xml', 'cities.xml', 'country-topics.xml', 'landing-pages.xml', 'world-time.xml', 'blog.xml', 'apply.xml', 'identities.xml']) {
+  for (const name of ['languages.xml', 'pages.xml', 'countries.xml', 'cities.xml', 'country-topics.xml', 'landing-pages.xml', 'world-time.xml', 'blog.xml', 'apply.xml', 'global-partners.xml', 'identities.xml']) {
     const child = await get(`/sitemaps/${name}`);
     ok(child.status === 200, `${name} 200`);
     ok(child.text.includes('<urlset'), `${name} urlset`);
@@ -716,8 +799,12 @@ let sitemapImageLocs = 0;
     ok(!/&(?!amp;|lt;|gt;|quot;|apos;)/.test(child.text), `${name} XML escaping`);
     for (const match of child.text.matchAll(/<loc>([^<]+)<\/loc>/g)) sitemapLocs.push(match[1]);
   }
-  ok(sitemapLocs.length === 11630, `sitemap lists 11630 URLs (${sitemapLocs.length})`);
-  ok(sitemapImageLocs === 6272, `sitemap lists 6272 selective image entries (${sitemapImageLocs})`);
+  // Published announcements come from the CMS, so the live sitemap can only grow
+  // past the static page budget; assert the floor instead of an exact number.
+  // 8,387 = every indexable page except the 17 feed-driven announcement pages,
+  // which only appear once the CMS publishes them.
+  ok(sitemapLocs.length >= 8387, `sitemap lists at least 8387 URLs (${sitemapLocs.length})`);
+  ok(sitemapImageLocs >= 6256, `sitemap lists at least 6256 selective image entries (${sitemapImageLocs})`);
   const countriesSitemap = await get('/sitemaps/countries.xml');
   ok(countriesSitemap.text.includes('<loc>https://sigochat.com/tr/turkiye/</loc>'), 'countries sitemap lists Türkiye URL');
   ok(
@@ -839,7 +926,7 @@ let sitemapImageLocs = 0;
 // ---------------------------------------------------------------- assets
 for (const path of [
   '/styles.css', '/styles.min.css', '/seo.css', '/seo.min.css', '/seo.js', '/world-clock.js', '/favicon.svg',
-  '/assets/logo-mark.svg', '/assets/og-sigo.jpg', '/assets/apple-touch-icon.png',
+  '/assets/sigo-logo-round.png', '/assets/og-sigo.jpg', '/assets/apple-touch-icon.png',
   '/assets/sigo-app-discover.webp', '/assets/sigo-app-messages.webp',
   '/assets/phone-chat.webp', '/assets/phone-discover.webp',
   '/assets/phone-chat-300.webp', '/assets/phone-chat-400.webp', '/assets/phone-chat-640.webp',
@@ -894,8 +981,12 @@ for (const path of [
   ok(llmsWorld.text.includes('https://sigochat.com/en/1v1-video-call/'), 'llms.txt lists 1v1 video call page');
   ok(llmsWorld.text.includes('https://sigochat.com/en/voice-chat/'), 'llms.txt lists voice chat page');
   ok(llmsWorld.text.includes('https://sigochat.com/en/sigo-coins/'), 'llms.txt lists coins page');
-      ok(llmsWorld.text.includes('11,630'), 'llms.txt reports 11,630 pages');
-  ok(llmsWorld.text.includes('6,783'), 'llms.txt reports 6,783 identity pages');
+  ok(llmsWorld.text.includes('8,404'), 'llms.txt reports 8,404 pages');
+  ok(llmsWorld.text.includes('3,567'), 'llms.txt reports 3,567 identity pages');
+  ok(llmsWorld.text.includes('https://sigochat.com/en/about/'), 'llms.txt lists the company page');
+  ok(llmsWorld.text.includes('16745093'), 'llms.txt states the company number');
+  ok(!/Soner|Toprak/.test(llmsWorld.text), 'llms.txt names no individual');
+  ok(!llmsWorld.text.includes('LLC'), 'llms.txt names only LITXTECH LTD');
   ok(llmsWorld.text.includes('https://sigochat.com/sitemaps/identities.xml'), 'llms.txt lists identities sitemap');
   ok(llmsWorld.text.includes('https://sigochat.com/tr/erkeklerle-sohbet/'), 'llms.txt lists Turkish men identity hub');
   ok(llmsWorld.text.includes('https://sigochat.com/en/gay-chat/'), 'llms.txt lists English gay identity hub');
@@ -905,7 +996,19 @@ for (const path of [
   ok(llmsWorld.text.includes('https://sigochat.com/th/chat-gay-lesbian-thailand/'), 'llms.txt lists Thailand gay/lesbian guide');
   ok(llmsWorld.text.includes('https://sigochat.com/es/chat-gay-lesbico-argentina/'), 'llms.txt lists Argentina gay/lesbian guide');
   ok(llmsWorld.text.includes('https://sigochat.com/en/gay-lesbian-chat-new-zealand/'), 'llms.txt lists New Zealand gay/lesbian guide');
-  ok(llmsWorld.text.includes('2,642'), 'llms.txt reports 2,642 landing pages');
+  ok(llmsWorld.text.includes('2,653'), 'llms.txt reports 2,653 landing pages');
+  ok(llmsWorld.text.includes('https://sigochat.com/es/ganar-dinero-desde-casa-venezuela-mujeres/'), 'llms.txt lists Venezuela earning hub');
+  ok(llmsWorld.text.includes('https://sigochat.com/es/retiro-ganancias-venezuela-mujeres/'), 'llms.txt lists Venezuela withdrawal guide');
+  ok(seoJs.text.includes('data-earn-calc'), 'seo.js initialises the earnings calculator');
+  ok(seoJs.text.includes("data-share"), 'seo.js tracks WhatsApp share clicks');
+  const veEarnLive = await get('/es/ganar-dinero-desde-casa-venezuela-mujeres/');
+  ok(veEarnLive.status === 200, '/es/ganar-dinero-desde-casa-venezuela-mujeres/ live');
+  ok(veEarnLive.text.includes('data-earn-calc'), 'Venezuela hub live calculator markup');
+  ok(veEarnLive.text.includes('transferencia bancaria o cripto (USDC)'), 'Venezuela hub live payout copy');
+  ok(veEarnLive.text.includes('data-calc-creator>$249.41</strong>'), 'Venezuela hub live server-rendered example');
+  const veSafetyLive = await get('/es/barquisimeto-mujeres/');
+  ok(veSafetyLive.status === 200, '/es/barquisimeto-mujeres/ live');
+  ok(veSafetyLive.text.includes('href="/es/venezuela-barquisimeto-mujeres-ganancias/"'), 'Barquisimeto safety page links city earning page');
   ok(llmsWorld.text.includes('https://sigochat.com/en/cancellation-refund-policy/'), 'llms.txt lists cancellation and refund policy');
   ok(llmsWorld.text.includes('https://sigochat.com/en/how-to-use-sigo/'), 'llms.txt lists how-to-use-Sigo guide');
   ok(llmsWorld.text.includes('https://sigochat.com/en/safety-center/'), 'llms.txt lists safety center');

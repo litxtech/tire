@@ -115,26 +115,41 @@
       submitBtn.textContent = formMsg('msgSubmitting', 'Submitting…');
       
       const formData = new FormData(applyForm);
-      const payload = {
-        program: formData.get('program'),
-        full_name: formData.get('full_name'),
-        email: formData.get('email'),
-        phone: formData.get('phone'),
-        preferred_language: formData.get('preferred_language'),
-        country_code: formData.get('country_code'),
-        city: formData.get('city'),
-        company_name: formData.get('company_name') || null,
-        legal_name: formData.get('legal_name') || null,
-        business_type: formData.get('business_type') || null,
-        website_url: formData.get('website_url') || null,
-        agency_model: formData.get('agency_model') || null,
-        experience: formData.get('experience') || null,
-        motivation: formData.get('motivation') || null,
-        consent_terms: formData.get('consent_terms') === 'on',
-        consent_privacy: formData.get('consent_privacy') === 'on',
-        consent_marketing: formData.get('consent_marketing') === 'on',
-        source_page: window.location.pathname,
-      };
+      // Only keys the intake RPC actually stores are forwarded. social_* inputs
+      // are gathered into the social_links object, and the honeypot + UTM
+      // values now reach the server (previously they were dropped).
+      const ALLOWED = [
+        'program', 'full_name', 'email', 'phone', 'preferred_language', 'country_code', 'city',
+        'address_line', 'company_name', 'legal_name', 'business_type', 'registration_number',
+        'tax_id', 'website_url', 'agency_model', 'experience', 'creator_count', 'audience_size',
+        'motivation', 'payout_method', 'payout_country', 'bank_name',
+      ];
+      const SOCIAL = [
+        'instagram', 'facebook', 'tiktok', 'youtube', 'linkedin', 'x', 'other',
+      ];
+      const payload = {};
+      for (const key of ALLOWED) {
+        const value = formData.get(key);
+        if (value !== null && String(value).trim() !== '') payload[key] = String(value).trim();
+      }
+      const socialLinks = {};
+      for (const key of SOCIAL) {
+        const value = formData.get(`social_${key}`);
+        if (value !== null && String(value).trim() !== '') socialLinks[key] = String(value).trim();
+      }
+      if (Object.keys(socialLinks).length) payload.social_links = socialLinks;
+      payload.website = String(formData.get('website') || '');
+      payload.consent_terms = formData.get('consent_terms') === 'on';
+      payload.consent_privacy = formData.get('consent_privacy') === 'on';
+      payload.consent_marketing = formData.get('consent_marketing') === 'on';
+      payload.source_page = window.location.pathname;
+      const params = new URLSearchParams(window.location.search);
+      const utm = {};
+      for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'ref', 'irclickid']) {
+        const value = params.get(key);
+        if (value) utm[key.replace(/^utm_/, '')] = value.slice(0, 120);
+      }
+      if (Object.keys(utm).length) payload.utm = utm;
       
       try {
         const res = await fetch('/apply/submit', {
@@ -184,6 +199,8 @@
     lastConsentHeight = height;
     const card = document.querySelector('[data-app-card]');
     if (card) card.style.setProperty('--consent-offset', `${height}px`);
+    const dock = document.querySelector('[data-cta-dock]');
+    if (dock) dock.style.setProperty('--consent-offset', `${height}px`);
   };
   const syncConsentOffset = (entries) => {
     try {
@@ -364,12 +381,61 @@
     }
   }
 
+  // CTA pilotu: 5 sayfadaki sabit indirme çubuğu. Yalnızca kullanıcı içeriğe
+  // inmeye başlayınca çıkar, bir kez kapatılınca tüm sitede susar.
+  const DOCK_KEY = 'sigo-cta-dock-dismissed';
+  const dock = document.querySelector('[data-cta-dock]');
+  if (dock) {
+    let dockDismissed = false;
+    try {
+      dockDismissed = localStorage.getItem(DOCK_KEY) === '1';
+    } catch {
+      dockDismissed = false;
+    }
+    if (!dockDismissed) {
+      if (platform) dock.classList.add(platform === 'ios' ? 'is-ios' : 'is-android');
+      let dockShown = false;
+      const showDock = () => {
+        if (dockShown) return;
+        dockShown = true;
+        dock.hidden = false;
+        window.requestAnimationFrame(() => dock.classList.add('is-visible'));
+        document.body.classList.add('cta-dock-open');
+      };
+      const hideDock = () => {
+        dock.classList.remove('is-visible');
+        dock.hidden = true;
+        document.body.classList.remove('cta-dock-open');
+        try {
+          localStorage.setItem(DOCK_KEY, '1');
+        } catch {
+          /* storage yoksa bu sayfa görüntülemesi için gizlenir */
+        }
+        track('cta_dock_dismiss', { page_language: lang, page_location: window.location.pathname });
+      };
+      const onScroll = () => {
+        if (window.scrollY > Math.min(420, window.innerHeight * 0.55)) showDock();
+      };
+      window.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+      const dockClose = dock.querySelector('[data-cta-dock-close]');
+      if (dockClose) dockClose.addEventListener('click', hideDock);
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !dock.hidden) hideDock();
+      });
+    }
+  }
+
   // Download and outbound click measurement (post-consent only).
   document.addEventListener('click', (event) => {
     const store = event.target.closest('[data-track-store]');
     if (store) {
+      const slot = store.getAttribute('data-cta-slot') || 'body';
+      const tagged = store.closest('[data-utm-content]');
       track('download_click', {
         store: store.getAttribute('data-track-store'),
+        cta_slot: slot,
+        utm_content: tagged ? tagged.getAttribute('data-utm-content') : '',
         page_language: lang,
         page_location: window.location.pathname,
       });
@@ -384,9 +450,49 @@
       });
       return;
     }
+    const share = event.target.closest('[data-share]');
+    if (share) {
+      track(`share_${share.getAttribute('data-share') || 'link'}`, {
+        page_language: lang,
+        page_location: window.location.pathname,
+      });
+      return;
+    }
     const webApp = event.target.closest('a[href="/app/"]');
     if (webApp) {
       track('web_app_open', { page_language: lang, page_location: window.location.pathname });
     }
+  });
+
+  // Paid-call simulator on earning landings. Outputs are derived only from
+  // the inputs and the published terms stored in data attributes.
+  document.querySelectorAll('[data-earn-calc]').forEach((calc) => {
+    const minutesInput = calc.querySelector('[data-calc-minutes]');
+    const daysInput = calc.querySelector('[data-calc-days]');
+    const priceInput = calc.querySelector('[data-calc-price]');
+    const grossOut = calc.querySelector('[data-calc-gross]');
+    const creatorOut = calc.querySelector('[data-calc-creator]');
+    if (!minutesInput || !daysInput || !priceInput || !grossOut || !creatorOut) return;
+    const coinUsd = Number(calc.dataset.coinUsd) || 0.01;
+    const share = Number.isFinite(Number(calc.dataset.creatorShare)) ? Number(calc.dataset.creatorShare) : 0.6;
+    const minutesOut = calc.querySelector('[data-calc-minutes-out]');
+    const daysOut = calc.querySelector('[data-calc-days-out]');
+    const priceOut = calc.querySelector('[data-calc-price-out]');
+    const usd = (value) => `$${(Math.round((value + Number.EPSILON) * 100) / 100).toFixed(2)}`;
+    const update = () => {
+      const minutes = Number(minutesInput.value) || 0;
+      const days = Number(daysInput.value) || 0;
+      const price = Number(priceInput.value) || 0;
+      const gross = minutes * days * 4.33 * price * coinUsd;
+      if (minutesOut) minutesOut.textContent = `${minutes} min`;
+      if (daysOut) daysOut.textContent = `${days} ${days === 1 ? 'día' : 'días'}`;
+      if (priceOut) priceOut.textContent = `${price} coins`;
+      grossOut.textContent = usd(gross);
+      creatorOut.textContent = usd(gross * share);
+    };
+    minutesInput.addEventListener('input', update);
+    daysInput.addEventListener('input', update);
+    priceInput.addEventListener('input', update);
+    update();
   });
 })();

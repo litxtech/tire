@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
-import { getThumbnailAsync } from 'expo-video-thumbnails';
 import type { TranslationKey } from '@/i18n';
 import { DataError } from '@/services/dataErrors';
 import { createFeedPost, toFeedError } from './api';
 import { compressImage, compressVideo } from '@/features/media/compress';
+import { createImageThumb, createVideoThumb } from '@/features/media/thumbs';
 import { markFeedDirty } from './refreshFlag';
 import type { FeedMediaInput } from './types';
 import { uploadFileWithProgress } from '@/features/media/uploadFile';
@@ -347,10 +347,39 @@ async function runPhotoJob(job: UploadJob, runner: Runner, folder: string): Prom
           if (cancelled()) return;
           uploadRatios[index] = 1;
           reportProgress(true);
+          // Izgara kartları tam boy fotoğrafı değil bu küçük kopyayı indirir.
+          let thumbUrl: string | null = null;
+          try {
+            const thumb = await createImageThumb(asset.uri);
+            if (cancelled()) return;
+            const thumbHandle = uploadFileWithProgress(
+              {
+                uri: thumb.uri,
+                name: `thumb-${asset.fileName.replace(/\.[^.]+$/, '')}.jpg`,
+                contentType: thumb.contentType,
+                sizeBytes: null,
+              },
+              folder
+            );
+            activeUploads.add(thumbHandle);
+            if (cancelled()) {
+              thumbHandle.abort();
+              activeUploads.delete(thumbHandle);
+              return;
+            }
+            try {
+              thumbUrl = (await thumbHandle.promise).url;
+            } finally {
+              activeUploads.delete(thumbHandle);
+            }
+          } catch {
+            thumbUrl = null;
+          }
+          if (cancelled()) return;
           uploaded[index] = {
             kind: 'photo',
             url: media.url,
-            thumbUrl: null,
+            thumbUrl,
             width: asset.width,
             height: asset.height,
             durationMs: asset.durationMs,
@@ -426,13 +455,13 @@ async function runVideoJob(job: UploadJob, runner: Runner, folder: string): Prom
     let thumbHandle: ReturnType<typeof uploadFileWithProgress> | null = null;
     const thumbPromise: Promise<string | null> | null = (async () => {
       try {
-        const thumb = await getThumbnailAsync(asset.uri, { time: 300, quality: 60 });
+        const thumb = await createVideoThumb(asset.uri, 300);
         if (cancelled()) return null;
         const handle = uploadFileWithProgress(
           {
             uri: thumb.uri,
             name: `thumb-${asset.fileName.replace(/\.[^.]+$/, '')}.jpg`,
-            contentType: 'image/jpeg',
+            contentType: thumb.contentType,
             sizeBytes: null,
           },
           folder

@@ -3,7 +3,17 @@ import type { AppLanguage } from '@/i18n/languages';
 export type AccountRole = 'user' | 'admin' | 'superadmin';
 export type AccountStatus = 'active' | 'restricted' | 'suspended';
 export type AgeVerificationStatus = 'declared' | 'pending' | 'verified' | 'failed' | 'restricted';
-export type Gender = 'female' | 'male' | 'other';
+export type Gender =
+  | 'female'
+  | 'male'
+  | 'gay'
+  | 'lesbian'
+  | 'bisexual'
+  | 'trans_woman'
+  | 'trans_man'
+  | 'non_binary'
+  | 'other'
+  | 'prefer_not_to_say';
 
 export type { AppLanguage };
 
@@ -25,6 +35,8 @@ export interface PublicProfile {
   identityGender?: 'male' | 'female' | null;
   pricePerMinute: number;
   createdAt: string;
+  /** 2.800+ coin paketi alınca 3 gün geçerli, gizlenmemiş animasyonlu Zengin etiketi. */
+  isRich?: boolean;
 }
 
 export interface ProfileStats {
@@ -49,6 +61,12 @@ export interface MyProfile extends PublicProfile {
   verificationStatus: AgeVerificationStatus;
   discoverable: boolean;
   showLastSeen: boolean;
+  /** Zengin etiketinin sunucudaki bitiş zamanı (ISO); yoksa null. */
+  richBadgeExpiresAt: string | null;
+  /** Etiketin süresi hâlâ geçerli mi (gizlenmiş olsa bile)? */
+  richBadgeActive?: boolean;
+  /** Kullanıcı Zengin etiketini geçici olarak gizledi mi? */
+  richBadgeHidden: boolean;
   updatedAt: string;
 }
 
@@ -77,6 +95,8 @@ export type ReportReason =
   | 'fraud'
   | 'spam'
   | 'child_safety'
+  | 'non_consensual'
+  | 'threats'
   | 'other';
 
 export type ReportStatus = 'open' | 'reviewing' | 'resolved' | 'dismissed';

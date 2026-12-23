@@ -6,9 +6,34 @@ import { CITIES, cityPath } from './cities.mjs';
 import { BLOG_INDEXES, BLOG_POSTS, getBlogIndex, postsForLanguage } from './blog.mjs';
 import { WORLD_TIME_I18N } from './world-time-i18n.mjs';
 import { getCountryTopicPages } from './country-topics.mjs';
-import { applyPages, applyPageForPath } from './apply.mjs';
+import { applyPages, applyPageForPath, applyRedirectTarget, applyPathFor } from './apply.mjs';
+import { partnerPages, partnerPageForPath, partnerPathFor } from './partners.mjs';
 import { REFUND_POLICY_COPY, REFUND_POLICY_UPDATED, refundPolicyPathFor } from './refund-policy-copy.mjs';
-import { getIdentityPages, hasIdentitySlug, identityHubPath } from './identities.mjs';
+import { getIdentityPages, hasIdentitySlug, identityHubPath, identityRedirectTarget } from './identities.mjs';
+import { ABOUT_COPY, ABOUT_LANGUAGES, ABOUT_SLUGS, ABOUT_UPDATED, aboutPathFor, aboutRedirectTarget } from './about.mjs';
+import { SIGO_HUB_GUESS_SLUGS, SIGO_HUB_TOPIC } from './landings-sigo-hub.mjs';
+
+// Guessed "what is Sigo" addresses (sigo-nedir, was-ist-sigo, ...) in a locale
+// that has no such page answer 301 to that locale's brand hub instead of a 404.
+// Never shadows a real page: callers resolve routes first.
+function brandHubRedirectTarget(code, slug) {
+  const guesses = SIGO_HUB_GUESS_SLUGS[code];
+  if (!guesses || !guesses.includes(slug)) return null;
+  if (LANDINGS.some((page) => page.language === code && page.slug === slug)) return null;
+  const hub = LANDINGS.find((page) => page.language === code && page.topic === SIGO_HUB_TOPIC);
+  return hub ? `/${hub.language}/${hub.slug}/` : null;
+}
+import {
+  ANNOUNCEMENT_LANG_CODES,
+  announcementUi,
+  announcementSlug,
+  announcementIndexPath,
+  announcementPath,
+  announcementLocalesFor,
+  getAnnouncements,
+  latestAnnouncementDate,
+  announcementDay,
+} from './announcements.mjs';
 
 const TRAILING = /\/$/;
 
@@ -36,6 +61,9 @@ export const PAGE_SLUGS = {
   worldHub: 'worldHub',
   policy: 'policy',
   identity: 'identity',
+  about: 'about',
+  announcements: 'announcements',
+  announcement: 'announcement',
 };
 
 function worldHubPathFor(lang) {
@@ -354,6 +382,83 @@ export function blogPostPages() {
   });
 }
 
+export function announcementIndexPages() {
+  const alternates = alternatesFor(
+    'announcements',
+    LANGUAGES.map((l) => ({ hreflang: l.hreflang, path: announcementIndexPath(l), language: l.code })),
+  );
+  const xDefault = announcementIndexPath(DEFAULT_LANGUAGE);
+  return LANGUAGES.map((lang) => {
+    const ui = announcementUi(lang.code);
+    return {
+      ...common(lang),
+      type: PAGE_SLUGS.announcements,
+      path: announcementIndexPath(lang),
+      canonical: absolute(announcementIndexPath(lang)),
+      title: ui.metaTitle,
+      description: ui.metaDesc,
+      h1: ui.h1,
+      data: { lang, ui },
+      alternates,
+      xDefault,
+      lastmod: latestAnnouncementDate(lang.code) || SITE.lastmod,
+      priority: '0.8',
+      changefreq: 'daily',
+    };
+  });
+}
+
+export function announcementPages() {
+  const pages = [];
+  for (const lang of LANGUAGES) {
+    const list = getAnnouncements(lang.code);
+    for (const item of list) {
+      if (!item || !item.slug) continue;
+      const path = announcementPath(lang, item.slug);
+      const codes = announcementLocalesFor(item.slug);
+      const cluster = codes.includes(lang.code) || !codes.length ? codes : [...codes, lang.code];
+      const usable = cluster.length ? cluster : [lang.code];
+      const alternates = alternatesFor(
+        'announcement',
+        usable
+          .map((code) => getLanguage(code))
+          .filter(Boolean)
+          .map((l) => ({ hreflang: l.hreflang, path: announcementPath(l, item.slug), language: l.code })),
+      );
+      const en = usable.includes('en') ? getLanguage('en') : null;
+      const published = announcementDay(item.published_at) || SITE.lastmod;
+      const updated = announcementDay(item.updated_at) || published;
+      const categoryLabel = announcementUi(lang.code).categories[item.category] || announcementUi(lang.code).label;
+      pages.push({
+        ...common(lang),
+        type: PAGE_SLUGS.announcement,
+        category: item.category,
+        categoryLabel,
+        path,
+        canonical: absolute(path),
+        title: item.meta_title || `${item.title} — Sigo`,
+        description: item.meta_description || item.excerpt || item.title,
+        h1: item.title,
+        data: item,
+        alternates,
+        xDefault: en ? announcementPath(en, item.slug) : null,
+        lastmod: updated,
+        priority: '0.7',
+        changefreq: 'weekly',
+        published,
+        updated,
+      });
+    }
+  }
+  return pages;
+}
+
+export function announcementSitemapPages() {
+  const posts = announcementPages();
+  if (!posts.length) return [];
+  return [...announcementIndexPages(), ...posts];
+}
+
 export function worldClockHubPages() {
   return LANGUAGES.map((lang) => {
     const copy = WORLD_TIME_I18N[lang.code];
@@ -416,6 +521,40 @@ export function refundPolicyPages() {
 
 export { applyPages };
 
+// Company / about pages. Written copy exists for ABOUT_LANGUAGES only; the other
+// locales link straight here, so there is never a machine-translated company page.
+export function aboutPages() {
+  const alternates = alternatesFor(
+    'about',
+    ABOUT_LANGUAGES.map((code) => ({
+      hreflang: getLanguage(code).hreflang,
+      path: aboutPathFor(code),
+      language: code,
+    })),
+  );
+  const xDefault = aboutPathFor('en');
+  return ABOUT_LANGUAGES.map((code) => {
+    const lang = getLanguage(code);
+    const copy = ABOUT_COPY[code];
+    const path = aboutPathFor(code);
+    return {
+      ...common(lang),
+      type: PAGE_SLUGS.about,
+      path,
+      canonical: absolute(path),
+      title: copy.meta.title,
+      description: copy.meta.description,
+      h1: copy.h1,
+      data: { copy },
+      alternates,
+      xDefault,
+      lastmod: ABOUT_UPDATED,
+      priority: '0.7',
+      changefreq: 'yearly',
+    };
+  });
+}
+
 export function identityPages() {
   return getIdentityPages().map((entry) => {
     const lang = getLanguage(entry.language);
@@ -457,8 +596,12 @@ export function allPages() {
     ...blogIndexPages(),
     ...blogPostPages(),
     ...applyPages(),
+    ...partnerPages(),
     ...refundPolicyPages(),
+    ...aboutPages(),
     ...identityPages(),
+    ...announcementIndexPages(),
+    ...announcementPages(),
   ];
 }
 
@@ -481,11 +624,17 @@ export function resolvePath(pathname) {
   }
 
   if (segments.length === 2) {
+    // Global Partner hub: /en/global-partners/, /tr/kuresel-partnerler/, /es/socios-globales/
+    const partnerHub = partnerPageForPath(`/${segments.join('/')}/`);
+    if (partnerHub) return partnerHub;
     if (second === lang.slugs.features) return featuresPages().find((p) => p.lang.code === lang.code) || null;
     if (second === lang.slugs.faq) return faqPages().find((p) => p.lang.code === lang.code) || null;
     if (second === lang.slugs.download) return downloadPages().find((p) => p.lang.code === lang.code) || null;
     if (second === lang.slugs.blog && BLOG_INDEXES[lang.code]) {
       return blogIndexPages().find((p) => p.lang.code === lang.code) || null;
+    }
+    if (second === announcementSlug(lang.code)) {
+      return announcementIndexPages().find((p) => p.lang.code === lang.code) || null;
     }
     if (second === WORLD_TIME_I18N[lang.code].hubSlug) {
       return worldClockHubPages().find((p) => p.lang.code === lang.code) || null;
@@ -494,6 +643,9 @@ export function resolvePath(pathname) {
     if (landing) return landing;
     if (REFUND_POLICY_COPY[lang.code] && REFUND_POLICY_COPY[lang.code].slug === second) {
       return refundPolicyPages().find((p) => p.lang.code === lang.code) || null;
+    }
+    if (ABOUT_SLUGS[lang.code] && second === ABOUT_SLUGS[lang.code]) {
+      return aboutPages().find((p) => p.lang.code === lang.code) || null;
     }
     const country = countryPages().find((p) => p.lang.code === lang.code && p.data.slug === second);
     if (country) return country;
@@ -504,11 +656,20 @@ export function resolvePath(pathname) {
     // Apply pages: /{lang}/apply/{program}/
     const applyPage = applyPageForPath(`/${segments.join('/')}/`);
     if (applyPage) return applyPage;
+
+    // Global Partner category pages: /{lang}/{root}/{category}/
+    const partnerPage = partnerPageForPath(`/${segments.join('/')}/`);
+    if (partnerPage) return partnerPage;
     
     if (second === lang.slugs.blog) {
       const post = BLOG_POSTS.find((item) => item.language === lang.code && item.slug === segments[2]);
       if (!post) return null;
       return blogPostPages().find((p) => p.data.key === post.key) || null;
+    }
+    if (second === announcementSlug(lang.code)) {
+      const item = getAnnouncements(lang.code).find((entry) => entry && entry.slug === segments[2]);
+      if (!item) return null;
+      return announcementPages().find((p) => p.lang.code === lang.code && p.data.slug === item.slug) || null;
     }
     const countryTopic = countryTopicMap().get(`/${segments.join('/')}/`);
     if (countryTopic) return countryTopic;
@@ -539,14 +700,32 @@ function cityPathSet() {
 }
 
 // Removed thin layers keep their strongest parent as a permanent redirect:
-// world-clock country pages -> hub, district/neighbourhood/local-intent pages -> city.
+// world-clock country pages -> hub, district/neighbourhood/local-intent pages ->
+// city, scoped-out identity city pages -> the country page of that category.
 export function legacyRedirectTarget(pathname) {
   if (!pathname || pathname === '/') return null;
   const clean = pathname.length > 1 ? pathname.replace(TRAILING, '') : pathname;
   const segments = clean.split('/').filter(Boolean);
-  if (segments.length < 3 || segments.length > 6) return null;
   const lang = getLanguage(segments[0]);
   if (!lang) return null;
+  if (segments.length === 2) {
+    // Locales without a written company page fall back to the English one.
+    const aboutTarget = aboutRedirectTarget(`/${segments.join('/')}/`);
+    if (aboutTarget) return aboutTarget;
+    const hubTarget = brandHubRedirectTarget(segments[0], segments[1]);
+    if (hubTarget) return hubTarget;
+  }
+  if (segments.length < 3 || segments.length > 6) return null;
+  if (segments.length === 4 && hasIdentitySlug(lang.code, segments[1])) {
+    const identityTarget = identityRedirectTarget(`/${segments.join('/')}/`);
+    if (identityTarget) return identityTarget;
+  }
+  if (segments.length === 3) {
+    // Retired English-clone application pages (14 locales x 4 programs) point at
+    // the single English program page instead of serving duplicate content.
+    const applyTarget = applyRedirectTarget(`/${segments.join('/')}/`);
+    if (applyTarget) return applyTarget;
+  }
   if (segments.length === 3 && segments[1] === WORLD_TIME_I18N[lang.code]?.hubSlug) {
     return worldHubPathFor(lang);
   }
@@ -566,6 +745,7 @@ export function languageSwitchPath(page, targetLangCode) {
   if (page.type === PAGE_SLUGS.faq) return join(target.code, target.slugs.faq);
   if (page.type === PAGE_SLUGS.download) return join(target.code, target.slugs.download);
   if (page.type === PAGE_SLUGS.policy) return refundPolicyPathFor(target.code);
+  if (page.type === PAGE_SLUGS.about) return aboutPathFor(target.code);
 
   if (page.type === PAGE_SLUGS.identity) {
     return identityHubPath(target.code, page.data.identityKey);
@@ -619,6 +799,27 @@ export function languageSwitchPath(page, targetLangCode) {
       (item) => item.language === target.code && item.key.split('-').slice(1).join('-') === topicKey,
     );
     return match ? `${join(target.code, target.slugs.blog)}${match.slug}/` : join(target.code, target.slugs.blog);
+  }
+
+  if (page.type === PAGE_SLUGS.announcements) {
+    return announcementIndexPath(target);
+  }
+
+  if (page.type === PAGE_SLUGS.announcement) {
+    const slug = page.data?.slug;
+    const locales = slug ? announcementLocalesFor(slug) : [];
+    if (slug && locales.includes(target.code)) return announcementPath(target, slug);
+    return announcementIndexPath(target);
+  }
+
+  if (page.type === 'apply') {
+    return applyPathFor(target.code, page.program);
+  }
+
+  // Partner pages publish in en/tr/es; other locales resolve to the English hub
+  // rather than an untranslated clone.
+  if (page.type === 'partner') {
+    return partnerPathFor(target.code, page.category);
   }
 
   return homePath(target);

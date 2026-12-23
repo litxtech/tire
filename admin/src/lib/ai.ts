@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import type { AnnouncementBlock } from './announcements';
 
 const configuredUrl = import.meta.env.VITE_AI_API_URL?.trim().replace(/\/+$/, '');
 export const AI_API_URL = configuredUrl || 'https://tire.litxtech.com';
@@ -154,6 +155,29 @@ export function saveTranslationDraft(
   });
 }
 
+export interface ContentTranslationPayload {
+  title: string;
+  excerpt: string;
+  meta_title: string;
+  meta_description: string;
+  blocks: AnnouncementBlock[];
+}
+
+/** Web duyurusu içeriğini (blok yapısını koruyarak) hedef dile çevirir. */
+export function translateAnnouncementContent(input: {
+  source: string;
+  target: string;
+  content: ContentTranslationPayload;
+}): Promise<{
+  translation: ContentTranslationPayload;
+  stats: { segments: number; batches: number; missing: number };
+}> {
+  return aiRequest('/content/translate', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
 const ERROR_MESSAGES: Record<string, string> = {
   ai_not_configured:
     'Yapay zekâ bağlantısı yapılandırılmadı. Bağlantı sekmesinden anahtar ekleyin.',
@@ -162,7 +186,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   ai_unavailable: 'Yapay zekâ servisine ulaşılamadı. Bağlantıyı test edin ve tekrar deneyin.',
   ai_invalid_response: 'Yapay zekâ geçerli bir yanıt üretemedi. Tekrar deneyin.',
   forbidden: 'Bu işlem için yetkiniz yok.',
-  mfa_required: 'İki adımlı doğrulama oturumu gerekli. Yeniden giriş yapın.',
+  mfa_required: 'Kapı kodu doğrulaması gerekli. Yönetim paneline yeniden giriş yapın.',
   network_error: 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.',
   not_authenticated: 'Oturumunuz sona erdi. Yeniden giriş yapın.',
   invalid_api_key: 'API anahtarı geçersiz.',
@@ -172,6 +196,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   invalid_items: 'Çeviri verisi geçersiz.',
   items_too_large: 'Çeviri partisi çok büyük.',
   invalid_entries: 'Çeviri taslağı geçersiz.',
+  content_too_large: 'İçerik çeviri için çok büyük. Metni kısaltıp tekrar deneyin.',
+  invalid_content: 'Çeviri içeriği geçersiz.',
 };
 
 export function aiErrorMessage(error: unknown): string {

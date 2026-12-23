@@ -127,6 +127,12 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
   const connectingRef = useRef<Promise<boolean> | null>(null);
 
   const publishError = useCallback((code: CoinPurchaseError) => {
+    // Satın alma hunisi: mağaza bağlantısı, kullanıcı iptali ve doğrulama
+    // adımları ayrı ayrı ölçülür; hangi paketin yarıda kaldığı pendingPackageRef'ten gelir.
+    trackAction(`purchase_${code}`, {
+      packageCode: pendingPackageRef.current?.code ?? null,
+      platform: Platform.OS,
+    });
     errorVersionRef.current += 1;
     setErrorEvent({ version: errorVersionRef.current, code });
   }, []);
@@ -372,6 +378,13 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
 
       pendingPackageRef.current = pkg;
       setBuyingCode(pkg.code);
+      trackAction('purchase_tapped', {
+        packageCode: pkg.code,
+        coins: pkg.totalCoins,
+        channel: 'store',
+        platform: Platform.OS,
+        connected: connectedRef.current,
+      });
 
       void (async () => {
         try {

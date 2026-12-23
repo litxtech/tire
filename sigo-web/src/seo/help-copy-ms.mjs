@@ -11,7 +11,7 @@ export const HELP_MS = {
     stepsKicker: 'Mula pantas',
     stepsTitle: 'Dari muat turun ke sembang peribadi pertama',
     steps: [
-      { h: 'Muat turun Sigo', p: 'Dapatkan aplikasi iOS di App Store, atau pasang aplikasi Android dari Google Play apabila dilancarkan. Anda juga boleh membuka aplikasi web Sigo dengan akaun yang sama.' },
+      { h: 'Muat turun Sigo', p: 'Dapatkan aplikasi iOS di App Store, atau pasang aplikasi Android dari Google Play. Anda juga boleh membuka aplikasi web Sigo dengan akaun yang sama.' },
       { h: 'Lengkapkan profil', p: 'Tambah foto, bio ringkas dan minat anda. Profil yang jelas membantu dewasa berdekatan untuk membalas, dan anda memilih apa yang dikongsi.' },
       { h: 'Lihat profil berdekatan', p: 'Penemuan menunjukkan dewasa dengan jarak anggaran sahaja, tidak pernah lokasi tepat anda. Tiada suapan awam dan tiada bilangan pengikut.' },
       { h: 'Hantar mesej peribadi', p: 'Buka profil dan tulis sapaan ringkas yang mesra. Perbualan kekal peribadi antara anda dan orang lain.' },
@@ -152,7 +152,7 @@ export const HELP_MS = {
     sections: [
       { h: 'Apa yang Sigo bukan', p: 'Sigo bukan suapan awam, rangkaian pengikut, rolet video rawak atau pentas siaran langsung. Ia juga bukan untuk bawah 18 tahun, dan akaun yang melanggar peraturan boleh dibuang.' },
       { h: 'Siapa menerbitkan Sigo', p: 'Sigo diterbitkan oleh LITXTECH LTD, syarikat liabiliti terhad yang berdaftar di England dan Wales, nombor syarikat 16745093, dengan pejabat berdaftar di London. Hubungi sokongan melalui bantuan aplikasi atau laman web.' },
-      { h: 'Di mana mendapatkan aplikasi', p: 'Sigo tersedia di App Store sekarang, di Google Play seiring pelancaran berjalan dan sebagai aplikasi web dengan akaun yang sama. Sentiasa muat turun dari penyenaraian kedai rasmi yang dipautkan di sigochat.com.' },
+      { h: 'Di mana mendapatkan aplikasi', p: 'Sigo kini tersedia di App Store dan Google Play, serta sebagai aplikasi web dengan akaun yang sama. Sentiasa muat turun dari penyenaraian kedai rasmi yang dipautkan di sigochat.com.' },
     ],
     faqs: [
       { q: 'Adakah Sigo sama seperti SUGO, BIGO Live atau Azar?', a: 'Tidak. Sigo ialah aplikasi berasingan yang diterbitkan oleh LITXTECH LTD dan tidak bergabung dengan SUGO, BIGO Live, Azar, OmeTV atau mana-mana jenama lain yang disebut di laman ini.' },

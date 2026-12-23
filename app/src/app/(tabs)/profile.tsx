@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFeature } from '@/features/featureControls';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -19,12 +20,14 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Screen } from '@/components/ui/Screen';
 import { TextButton } from '@/components/ui/TextButton';
-import { SIGO_BRAND } from '@/constants/brand';
+import { useTabBarBottomInset } from '@/constants/tabBar';
 import { colors, isDarkTheme, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { adminRpc, type AdminMe } from '@/features/admin/api';
 import { useAdminQuery } from '@/features/admin/hooks';
 import { AgencyShortcut } from '@/features/agency/AgencyShortcut';
+import { fetchCoinWallet } from '@/features/coins/api';
+import { publishCoinWallet } from '@/features/coins/walletStore';
 import { CountryField } from '@/features/countries/CountryField';
 import {
   deleteFeedPost,
@@ -57,6 +60,7 @@ import { ProfileFinanceShortcuts } from '@/features/profile/components/ProfileFi
 import { PrivateCollectionShortcuts } from '@/features/privatePhotos/components/PrivateCollectionShortcuts';
 import { ProfileHero } from '@/features/profile/components/ProfileHero';
 import { ProfileHeroActions } from '@/features/profile/components/ProfileHeroActions';
+import { profileVisuals } from '@/features/profile/profileVisuals';
 import { useUserPreview } from '@/features/profile/UserPreviewProvider';
 import type { MyProfile, ProfileStats } from '@/features/profile/types';
 import { formatDate, profileCompletion } from '@/features/profile/utils';
@@ -66,6 +70,7 @@ import { useSupportUnread } from '@/features/support/unread';
 import { useTheme } from '@/features/theme/ThemeProvider';
 import { loadVipStatus, useVipStatusState } from '@/features/vip/statusStore';
 import { DataError } from '@/services/dataErrors';
+import { runWithRetry } from '@/services/retry';
 import { useI18n, type TranslationKey } from '@/i18n';
 
 type ProfileTab = 'posts' | FeedProfileTab;
@@ -118,45 +123,75 @@ function sortPostsNewestFirst(items: FeedPost[]): FeedPost[] {
   });
 }
 
+const HEADER_GLASS = 'rgba(10,8,16,0.42)';
+const HEADER_GLASS_BORDER = 'rgba(255,255,255,0.32)';
+
+/** Kapak üzerindeki tüm üst düğmeler aynı buzlu cam dilini paylaşır. */
 function HeaderButton({
   icon,
   label,
   onPress,
+  hint,
+  unread = false,
+  size = 38,
+  iconSize,
 }: {
   icon:
     | 'add'
     | 'eye-outline'
     | 'settings-outline'
     | 'shield-checkmark-outline'
-    | 'gift-outline';
+    | 'gift-outline'
+    | 'headset-outline';
   label: string;
   onPress: () => void;
+  hint?: string;
+  unread?: boolean;
+  size?: number;
+  iconSize?: number;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityHint={hint}
       hitSlop={8}
       onPress={onPress}
       style={({ pressed }) => ({
-        width: 36,
-        height: 36,
-        borderRadius: 18,
+        width: size,
+        height: size,
+        borderRadius: size / 2,
         alignItems: 'center',
         justifyContent: 'center',
         // Açık kapak fotoğraflarında beyaz ikonlar kaybolmasın diye koyu cam zemin.
-        backgroundColor: 'rgba(10,8,16,0.42)',
+        backgroundColor: HEADER_GLASS,
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.38)',
+        borderColor: HEADER_GLASS_BORDER,
         shadowColor: '#000000',
-        shadowOpacity: 0.22,
-        shadowRadius: 6,
+        shadowOpacity: 0.24,
+        shadowRadius: 7,
         shadowOffset: { width: 0, height: 2 },
-        elevation: 2,
+        elevation: 3,
         opacity: pressed ? 0.78 : 1,
+        transform: [{ scale: pressed ? 0.94 : 1 }],
       })}
     >
-      <Ionicons name={icon} size={icon === 'add' ? 21 : 18} color="#FFFFFF" />
+      <Ionicons name={icon} size={iconSize ?? (icon === 'add' ? 21 : 18)} color="#FFFFFF" />
+      {unread ? (
+        <View
+          style={{
+            position: 'absolute',
+            top: 4,
+            end: 4,
+            width: 10,
+            height: 10,
+            borderRadius: 5,
+            backgroundColor: '#FF4FA0',
+            borderWidth: 1.5,
+            borderColor: '#FFFFFF',
+          }}
+        />
+      ) : null}
     </Pressable>
   );
 }
@@ -183,53 +218,69 @@ function ProfileHeader({
   const supportOn = useFeature('profile.support');
   const adminOn = useFeature('profile.admin');
   const settingsOn = useFeature('profile.settings');
+  const previewOn = useFeature('profile.preview_card');
   return (
     <View
       style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        paddingHorizontal: spacing.xl,
+        gap: 8,
+        paddingHorizontal: spacing.lg,
         paddingTop: spacing.sm,
         paddingBottom: spacing.sm,
       }}
     >
-      <AppText
-        color="#FFFFFF"
-        numberOfLines={1}
-        style={{
-          flex: 1,
-          fontSize: 24,
-          fontWeight: '800',
-          textShadowColor: 'rgba(0,0,0,0.28)',
-          textShadowRadius: 8,
-          textShadowOffset: { width: 0, height: 1 },
-        }}
-      >
-        {t('profile.title')}
-      </AppText>
-      {inviteOn ? <InviteHeaderButton onPress={onInvite} /> : null}
-      {supportOn ? <SupportHeaderButton onPress={onSupport} unread={supportUnread} /> : null}
-      {isAdmin && adminOn ? (
-        <HeaderButton
-          icon="shield-checkmark-outline"
-          label={t('profile.adminPanel')}
-          onPress={onAdmin}
-        />
-      ) : null}
-      <HeaderButton icon="eye-outline" label={t('profile.previewCard')} onPress={onPreview} />
-      {settingsOn ? (
-        <HeaderButton icon="settings-outline" label={t('settings.title')} onPress={onSettings} />
-      ) : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <AppText
+          color="#FFFFFF"
+          numberOfLines={1}
+          style={{
+            flex: 1,
+            fontSize: 26,
+            fontWeight: '900',
+            letterSpacing: -0.4,
+            textShadowColor: 'rgba(0,0,0,0.32)',
+            textShadowRadius: 10,
+            textShadowOffset: { width: 0, height: 1 },
+          }}
+        >
+          {t('profile.title')}
+        </AppText>
+        {inviteOn ? (
+          <HeaderButton
+            icon="gift-outline"
+            label={t('referral.card.title')}
+            onPress={onInvite}
+            iconSize={19}
+          />
+        ) : null}
+        {supportOn ? (
+          <HeaderButton
+            icon="headset-outline"
+            label={t('support.title')}
+            hint={supportUnread > 0 ? t('support.newReplies', { count: supportUnread }) : undefined}
+            onPress={onSupport}
+            unread={supportUnread > 0}
+            iconSize={19}
+          />
+        ) : null}
+        {isAdmin && adminOn ? (
+          <HeaderButton
+            icon="shield-checkmark-outline"
+            label={t('profile.adminPanel')}
+            onPress={onAdmin}
+          />
+        ) : null}
+        {previewOn ? (
+          <HeaderButton icon="eye-outline" label={t('profile.previewCard')} onPress={onPreview} />
+        ) : null}
+        {settingsOn ? (
+          <HeaderButton icon="settings-outline" label={t('settings.title')} onPress={onSettings} />
+        ) : null}
+      </View>
     </View>
   );
 }
 
-/**
- * Destek Merkezi kısayolu. Kapak fotoğrafının üzerinde okunabilmesi için
- * markanın açık pembe yüzeyi ve fuşya simgesi kullanılır; okunmamış yanıt
- * varsa küçük bir nokta gösterilir (animasyonsuz).
- */
+/** Profilsiz yedek görünümdeki üst kısayol düğmeleri. */
 function SupportHeaderButton({
   onPress,
   unread,
@@ -239,79 +290,36 @@ function SupportHeaderButton({
 }) {
   const { t } = useI18n();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t('support.title')}
-      accessibilityHint={
-        unread > 0 ? t('support.newReplies', { count: unread }) : undefined
-      }
-      hitSlop={8}
+    <HeaderButton
+      icon="headset-outline"
+      label={t('support.title')}
+      hint={unread > 0 ? t('support.newReplies', { count: unread }) : undefined}
       onPress={onPress}
-      style={({ pressed }) => ({
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: SIGO_BRAND.soft,
-        borderWidth: 1,
-        borderColor: SIGO_BRAND.border,
-        opacity: pressed ? 0.8 : 1,
-      })}
-    >
-      <Ionicons name="headset-outline" size={19} color={SIGO_BRAND.primary} />
-      {unread > 0 ? (
-        <View
-          style={{
-            position: 'absolute',
-            top: 5,
-            right: 5,
-            width: 9,
-            height: 9,
-            borderRadius: 4.5,
-            backgroundColor: SIGO_BRAND.primary,
-            borderWidth: 1.5,
-            borderColor: SIGO_BRAND.white,
-          }}
-        />
-      ) : null}
-    </Pressable>
+      unread={unread > 0}
+      iconSize={19}
+    />
   );
 }
 
-/**
- * Arkadaş daveti kısayolu. Profildeki büyük davet kartı başlığa taşındığı için
- * kısayol kartın pembe marka kimliğini korur ve doğrudan davet sayfasını açar.
- */
+/** Profilsiz yedek görünümdeki davet kısayolu. */
 function InviteHeaderButton({ onPress }: { onPress: () => void }) {
   const { t } = useI18n();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t('referral.card.title')}
-      hitSlop={8}
+    <HeaderButton
+      icon="gift-outline"
+      label={t('referral.card.title')}
       onPress={onPress}
-      style={({ pressed }) => ({
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: SIGO_BRAND.soft,
-        borderWidth: 1,
-        borderColor: SIGO_BRAND.border,
-        opacity: pressed ? 0.8 : 1,
-      })}
-    >
-      <Ionicons name="gift-outline" size={19} color={SIGO_BRAND.primary} />
-    </Pressable>
+      iconSize={19}
+    />
   );
 }
 
 export default function ProfileScreen() {
-  const { t, locale } = useI18n();
+  const { t, locale, isRTL } = useI18n();
+  const tabBarBottom = useTabBarBottomInset(spacing.lg);
   const router = useRouter();
   const { mode } = useTheme();
+  const visual = profileVisuals(mode);
   const { user, loading, isAdmin: isListedAdmin } = useAuth();
   const { openUserPreview } = useUserPreview();
   const editOn = useFeature('profile.edit');
@@ -323,12 +331,20 @@ export default function ProfileScreen() {
   const walletOn = useFeature('profile.wallet');
   const tasksOn = useFeature('profile.tasks');
   const vipOn = useFeature('profile.vip');
+  const framesOn = useFeature('frames.screen');
   const agencyOn = useFeature('profile.agency');
   const privatePhotosOn = useFeature('profile.private_photos');
   const levelCardOn = useFeature('profile.level_card');
   const starSectionOn = useFeature('profile.star_section');
   const postsOn = useFeature('profile.posts');
   const deleteOn = useFeature('post.delete');
+  const hidePostOn = useFeature('post.hide_profile');
+  const archivePostOn = useFeature('post.archive');
+  const avatarCtaOn = useFeature('profile.avatar_cta');
+  const verifyEmailOn = useFeature('profile.verify_email');
+  const tabPostsOn = useFeature('profile.tab_posts');
+  const tabHiddenOn = useFeature('profile.tab_hidden');
+  const tabArchivedOn = useFeature('profile.tab_archived');
   const avatarRewardOn = useFeature(AVATAR_REWARD_FEATURE);
 
   const { snapshot: vipStatus } = useVipStatusState();
@@ -382,6 +398,7 @@ export default function ProfileScreen() {
   const currentUserId = user?.id ?? null;
   const framesLive = useFramesLiveState(currentUserId);
   const liveFrameStore = framesLive.store ?? frameStore;
+
   const [cacheUserId, setCacheUserId] = useState<string | null>(currentUserId);
   if (cacheUserId !== currentUserId) {
     const next = currentUserId ? profileCache.get(currentUserId) ?? null : null;
@@ -493,6 +510,13 @@ export default function ProfileScreen() {
     useCallback(() => {
       if (!user) return;
       void loadVipStatus();
+      fetchCoinWallet()
+        .then((next) => {
+          if (next.userId === user.id) publishCoinWallet(next);
+        })
+        .catch(() => {
+          // Bakiye okunamazsa çip son değeriyle kalır.
+        });
       const cachedNow = profileCache.get(user.id) ?? null;
       const externallyRequested = refreshNonce !== lastHandledNonceRef.current;
       lastHandledNonceRef.current = refreshNonce;
@@ -556,7 +580,12 @@ export default function ProfileScreen() {
             setArchivedLoaded(false);
           }
           tasks.push(
-            withTimeout(fetchFeedPage(null, user.id, 30))
+            runWithRetry(() => withTimeout(fetchFeedPage(null, user.id, 30)), {
+              attempts: 2,
+              timeoutMs: 8_000,
+              delayMs: 500,
+              fallback: 'feed.errors.load',
+            })
               .then((page) => {
                 if (live()) {
                   setPosts(page.items);
@@ -624,11 +653,16 @@ export default function ProfileScreen() {
         });
       };
 
-      if (cachedNow) startSecondary();
+      // Yardımcı bloklar profil satırını beklemez; soğuk açılışta da hepsi
+      // eşzamanlı başlar, her blok kendi yanıtıyla ekrana gelir.
+      startSecondary();
 
-      // Her blok kendi yanıtıyla çizilir: profil satırı bekletilmeden görünür,
-      // gönderi/istatistik/çerçeve verileri soğuk açılışta ondan sonra istenir.
-      withTimeout(fetchMyProfile(user.id))
+      runWithRetry(() => withTimeout(fetchMyProfile(user.id)), {
+        attempts: 2,
+        timeoutMs: 8_000,
+        delayMs: 500,
+        fallback: 'errors.loadFailed',
+      })
         .then((value) => {
           if (!live()) return;
           setProfile(value);
@@ -645,16 +679,6 @@ export default function ProfileScreen() {
           if (!live()) return;
           profileSettled = true;
           setProfileLoading(false);
-          if (!cachedNow) {
-            if (profileFailed) {
-              // Profil satırı alınamadıysa ağ zaten sorunlu; yardımcı istekleri
-              // başlatmadan yükleme durumunu kapat, kullanıcı tekrar denesin.
-              setPostsLoading(false);
-              secondarySettled = true;
-            } else {
-              startSecondary();
-            }
-          }
           finishIfReady();
         });
 
@@ -664,23 +688,35 @@ export default function ProfileScreen() {
     }, [refreshNonce, user])
   );
 
+  const visibleProfileTabs = [
+    tabPostsOn ? { key: 'posts' as const, label: t('feed.profileTab.posts'), count: postCount } : null,
+    tabHiddenOn ? { key: 'hidden' as const, label: t('feed.profileTab.hidden'), count: hiddenCount } : null,
+    tabArchivedOn
+      ? { key: 'archived' as const, label: t('feed.profileTab.archived'), count: archivedCount }
+      : null,
+  ].filter((item): item is { key: ProfileTab; label: string; count: number | null } => item !== null);
+  const activeTab: ProfileTab = visibleProfileTabs.some((item) => item.key === profileTab)
+    ? profileTab
+    : visibleProfileTabs[0]?.key ?? 'posts';
+  const showPostsSection = postsOn && visibleProfileTabs.length > 0;
+
   const activeItems =
-    profileTab === 'posts' ? posts : profileTab === 'hidden' ? hiddenPosts : archivedPosts;
+    activeTab === 'posts' ? posts : activeTab === 'hidden' ? hiddenPosts : archivedPosts;
   const activeLoading =
-    profileTab === 'posts'
+    activeTab === 'posts'
       ? postsLoading
-      : profileTab === 'hidden'
+      : activeTab === 'hidden'
         ? !hiddenLoaded
         : !archivedLoaded;
 
   useEffect(() => {
-    if (!user || !postsOn || profileTab === 'posts') return;
-    if (profileTab === 'hidden' ? hiddenLoaded : archivedLoaded) return;
+    if (!user || !postsOn || activeTab === 'posts') return;
+    if (activeTab === 'hidden' ? hiddenLoaded : archivedLoaded) return;
     let active = true;
-    fetchFeedProfileTabList(profileTab, null, 30)
+    fetchFeedProfileTabList(activeTab, null, 30)
       .then((page) => {
         if (!active) return;
-        if (profileTab === 'hidden') {
+        if (activeTab === 'hidden') {
           setHiddenPosts(page.items);
           setHiddenLoaded(true);
         } else {
@@ -690,7 +726,7 @@ export default function ProfileScreen() {
       })
       .catch((caught) => {
         if (!active) return;
-        if (profileTab === 'hidden') setHiddenLoaded(true);
+        if (activeTab === 'hidden') setHiddenLoaded(true);
         else setArchivedLoaded(true);
         Alert.alert(
           t('feed.errorTitle'),
@@ -700,7 +736,7 @@ export default function ProfileScreen() {
     return () => {
       active = false;
     };
-  }, [archivedLoaded, hiddenLoaded, postsOn, profileTab, t, user]);
+  }, [activeTab, archivedLoaded, hiddenLoaded, postsOn, t, user]);
 
   async function applyPostState(
     post: FeedPost,
@@ -836,6 +872,7 @@ export default function ProfileScreen() {
       identityGender: profile.identityGender ?? null,
       pricePerMinute: profile.pricePerMinute,
       isVip: Boolean(vipStatus?.isVip),
+      isRich: profile.isRich === true,
       isOnline: true,
       lastSeenAt: new Date().toISOString(),
       inCall: false,
@@ -857,7 +894,6 @@ export default function ProfileScreen() {
 
   const completion = profile ? profileCompletion(profile) : 0;
   const emailVerified = Boolean(user.email_confirmed_at);
-  const previewSeconds = feedSettings?.previewSeconds ?? 3;
 
   return (
     <Screen scroll padded={false} edges={[]} onScroll={handleScroll}>
@@ -914,13 +950,41 @@ export default function ProfileScreen() {
               />
             }
             meta={
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <CountryField code={profile.countryCode} />
-                <View style={{ width: 3, height: 3, borderRadius: 2, backgroundColor: colors.muted }} />
-                <AppText variant="small" color={colors.muted}>
-                  {t('public.joined', { date: formatDate(profile.createdAt, locale) })}
-                </AppText>
-              </View>
+              <>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 4,
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                    borderRadius: radius.full,
+                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                  }}
+                >
+                  <CountryField code={profile.countryCode} />
+                </View>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 5,
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                    borderRadius: radius.full,
+                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                  }}
+                >
+                  <Ionicons name="calendar-outline" size={12} color={colors.muted} />
+                  <AppText variant="small" color={colors.textSecondary} style={{ fontWeight: '600' }}>
+                    {t('public.joined', { date: formatDate(profile.createdAt, locale) })}
+                  </AppText>
+                </View>
+              </>
             }
             badges={
               profile.status !== 'active' ? (
@@ -935,49 +999,169 @@ export default function ProfileScreen() {
               onEdit={() => router.push('/profile/edit')}
               onFriends={() => router.push('/friends')}
             />
+            {framesOn && framesLive.newFrameIds.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${t('frames.newReward')} (${framesLive.newFrameIds.length})`}
+                onPress={() => router.push('/frames')}
+                style={({ pressed }) => ({ opacity: pressed ? 0.88 : 1 })}
+              >
+                <LinearGradient
+                  colors={
+                    isDarkTheme(mode) ? ['#3A2A08', '#1E1503'] : ['#FFF3CF', '#FFE3A1']
+                  }
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    paddingHorizontal: 10,
+                    paddingVertical: 7,
+                    borderRadius: radius.full,
+                    borderWidth: 1,
+                    borderColor: isDarkTheme(mode)
+                      ? 'rgba(243,196,107,0.45)'
+                      : '#F0C86A',
+                  }}
+                >
+                  <LinearGradient
+                    colors={['#FFE08A', '#D19A2A']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={{
+                      width: 26,
+                      height: 26,
+                      borderRadius: 13,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Ionicons name="gift" size={13} color="#5C3A00" />
+                  </LinearGradient>
+                  <AppText
+                    numberOfLines={1}
+                    color={isDarkTheme(mode) ? '#FDE68A' : '#7A4A00'}
+                    style={{ flex: 1, fontSize: 12.5, fontWeight: '800' }}
+                  >
+                    {t('frames.newReward')}
+                  </AppText>
+                  <View
+                    style={{
+                      minWidth: 20,
+                      paddingHorizontal: 6,
+                      paddingVertical: 2,
+                      borderRadius: radius.full,
+                      backgroundColor: isDarkTheme(mode)
+                        ? 'rgba(255,224,138,0.2)'
+                        : 'rgba(255,255,255,0.75)',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <AppText
+                      color={isDarkTheme(mode) ? '#FFE08A' : '#7A4A00'}
+                      style={{ fontSize: 11, fontWeight: '800' }}
+                    >
+                      {framesLive.newFrameIds.length}
+                    </AppText>
+                  </View>
+                  <Ionicons
+                    name={isRTL ? 'chevron-back' : 'chevron-forward'}
+                    size={14}
+                    color={isDarkTheme(mode) ? '#FDE68A' : '#7A4A00'}
+                  />
+                </LinearGradient>
+              </Pressable>
+            ) : null}
           </ProfileHero>
 
-          {!profile.avatarUrl ? (
-            <Card
-              style={{
+          {!profile.avatarUrl && avatarCtaOn ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${t('profile.avatar.ctaTitle')} · ${t('profile.avatar.ctaButton')}`}
+              onPress={() => router.push('/profile/edit')}
+              style={({ pressed }) => ({
                 marginTop: spacing.md,
                 marginHorizontal: spacing.xl,
-                gap: spacing.sm,
-                borderWidth: 1,
-                borderColor: colors.accent,
-              }}
+                opacity: pressed ? 0.88 : 1,
+              })}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                <View
+              <LinearGradient
+                colors={[visual.brandSoft, colors.surface]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
+                  paddingVertical: 9,
+                  paddingHorizontal: 10,
+                  borderRadius: radius.md + 4,
+                  borderWidth: 1,
+                  borderColor: visual.brandBorder,
+                  shadowColor: '#FF1685',
+                  shadowOpacity: 0.1,
+                  shadowRadius: 10,
+                  shadowOffset: { width: 0, height: 4 },
+                  elevation: 2,
+                }}
+              >
+                <LinearGradient
+                  colors={visual.brandGradient}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
                   style={{
                     width: 34,
                     height: 34,
                     borderRadius: 17,
-                    backgroundColor: colors.accentSoft,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <Ionicons name="camera-outline" size={18} color={colors.accent} />
+                  <Ionicons name="camera" size={16} color="#FFFFFF" />
+                </LinearGradient>
+                <View style={{ flex: 1, gap: 1 }}>
+                  <AppText
+                    numberOfLines={1}
+                    style={{ fontSize: 13.5, lineHeight: 17, fontWeight: '800' }}
+                  >
+                    {t('profile.avatar.ctaTitle')}
+                  </AppText>
+                  <AppText
+                    variant="small"
+                    color={colors.textSecondary}
+                    numberOfLines={2}
+                    style={{ lineHeight: 14 }}
+                  >
+                    {avatarRewardOn
+                      ? t('profile.avatar.ctaBodyReward', { count: String(FIRST_AVATAR_REWARD_COINS) })
+                      : t('profile.avatar.ctaBody')}
+                  </AppText>
                 </View>
-                <AppText variant="heading" style={{ fontSize: 16, flex: 1 }}>
-                  {t('profile.avatar.ctaTitle')}
-                </AppText>
-              </View>
-              <AppText variant="small" color={colors.textSecondary}>
-                {avatarRewardOn
-                  ? t('profile.avatar.ctaBodyReward', { count: String(FIRST_AVATAR_REWARD_COINS) })
-                  : t('profile.avatar.ctaBody')}
-              </AppText>
-              <Button
-                label={t('profile.avatar.ctaButton')}
-                onPress={() => router.push('/profile/edit')}
-                style={{ height: 40 }}
-              />
-            </Card>
+                <LinearGradient
+                  colors={visual.brandGradient}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 14,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons
+                    name={isRTL ? 'chevron-back' : 'chevron-forward'}
+                    size={14}
+                    color="#FFFFFF"
+                  />
+                </LinearGradient>
+              </LinearGradient>
+            </Pressable>
           ) : null}
 
-          {!emailVerified ? (
+          {!emailVerified && verifyEmailOn ? (
             <View
               style={{
                 flexDirection: 'row',
@@ -1004,7 +1188,7 @@ export default function ProfileScreen() {
           ) : null}
         </>
       ) : (
-        <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.xxl }}>
+        <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.xxl }}>
           <View
             style={{
               flexDirection: 'row',
@@ -1050,7 +1234,7 @@ export default function ProfileScreen() {
         </View>
       )}
 
-      <View style={{ paddingHorizontal: spacing.xl }}>
+      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>
         {buyCoinsOn || walletOn || tasksOn || vipOn ? (
           <ProfileFinanceShortcuts
             isVip={Boolean(vipStatus?.isVip)}
@@ -1077,76 +1261,109 @@ export default function ProfileScreen() {
 
         {profile && starSectionOn ? <StarProfileSection userId={profile.id} /> : null}
 
-        {postsOn ? (
+        {showPostsSection ? (
           <>
             <View
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 6,
+                gap: 8,
                 marginTop: spacing.lg,
-                marginBottom: spacing.sm,
+                marginBottom: 10,
               }}
             >
-              <Ionicons name="grid-outline" size={15} color={SIGO_BRAND.primary} />
-              <AppText variant="heading" style={{ flex: 1 }}>
+              <View
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: 9,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: colors.accentSoft,
+                }}
+              >
+                <Ionicons name="grid-outline" size={14} color={colors.accent} />
+              </View>
+              <AppText style={{ flex: 1, fontSize: 16, fontWeight: '800', letterSpacing: -0.2 }}>
                 {t('feed.posts')}
               </AppText>
-              <AppText variant="caption" color={colors.muted}>
-                {postCount === null ? '—' : t('feed.postCount', { count: postCount })}
-              </AppText>
+              <View
+                style={{
+                  paddingHorizontal: 9,
+                  paddingVertical: 3,
+                  borderRadius: radius.full,
+                  backgroundColor: colors.surface,
+                }}
+              >
+                <AppText
+                  variant="small"
+                  color={colors.textSecondary}
+                  style={{ fontWeight: '700' }}
+                >
+                  {postCount === null ? '—' : t('feed.postCount', { count: postCount })}
+                </AppText>
+              </View>
             </View>
-            <View style={{ flexDirection: 'row', gap: spacing.xs, marginBottom: spacing.md }}>
-              {(
-                [
-                  { key: 'posts', label: t('feed.profileTab.posts'), count: postCount },
-                  { key: 'hidden', label: t('feed.profileTab.hidden'), count: hiddenCount },
-                  { key: 'archived', label: t('feed.profileTab.archived'), count: archivedCount },
-                ] as const
-              ).map((item) => {
-                const selected = profileTab === item.key;
-                return (
-                  <Pressable
-                    key={item.key}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    onPress={() => setProfileTab(item.key)}
-                    style={({ pressed }) => ({
-                      flex: 1,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      paddingVertical: spacing.sm,
-                      paddingHorizontal: spacing.xs,
-                      borderRadius: radius.full,
-                      backgroundColor: selected ? colors.primary : colors.surface,
-                      borderWidth: 1,
-                      borderColor: selected ? colors.primary : colors.border,
-                      opacity: pressed ? 0.82 : 1,
-                    })}
-                  >
-                    <AppText
-                      variant="caption"
-                      numberOfLines={1}
-                      style={{
-                        color: selected ? colors.onPrimary : colors.textSecondary,
-                        fontWeight: selected ? '700' : '500',
-                      }}
+            {visibleProfileTabs.length > 1 ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  gap: 4,
+                  padding: 4,
+                  borderRadius: radius.full,
+                  backgroundColor: colors.surface,
+                  marginBottom: spacing.md,
+                }}
+              >
+                {visibleProfileTabs.map((item) => {
+                  const selected = activeTab === item.key;
+                  return (
+                    <Pressable
+                      key={item.key}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      onPress={() => setProfileTab(item.key)}
+                      style={({ pressed }) => ({
+                        flex: 1,
+                        height: 34,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        paddingHorizontal: 6,
+                        borderRadius: radius.full,
+                        backgroundColor: selected ? colors.background : 'transparent',
+                        shadowColor: '#000000',
+                        shadowOpacity: selected ? 0.1 : 0,
+                        shadowRadius: 6,
+                        shadowOffset: { width: 0, height: 2 },
+                        elevation: selected ? 2 : 0,
+                        opacity: pressed ? 0.82 : 1,
+                      })}
                     >
-                      {item.label}
-                      {item.count !== null ? ` (${item.count})` : ''}
-                    </AppText>
-                  </Pressable>
-                );
-              })}
-            </View>
+                      <AppText
+                        numberOfLines={1}
+                        style={{
+                          fontSize: 12,
+                          lineHeight: 15,
+                          color: selected ? colors.primary : colors.textSecondary,
+                          fontWeight: selected ? '800' : '600',
+                        }}
+                      >
+                        {item.label}
+                        {item.count !== null ? ` (${item.count})` : ''}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
           </>
         ) : null}
       </View>
 
-      {!postsOn ? null : activeLoading && activeItems.length === 0 ? (
-        <View style={{ paddingHorizontal: spacing.xl, gap: spacing.sm }}>
+      {!showPostsSection ? null : activeLoading && activeItems.length === 0 ? (
+        <View style={{ paddingHorizontal: spacing.lg, gap: 4 }}>
           {[0, 1].map((row) => (
-            <View key={row} style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <View key={row} style={{ flexDirection: 'row', gap: 4 }}>
               {[0, 1, 2].map((column) => (
                 <View
                   key={column}
@@ -1161,19 +1378,32 @@ export default function ProfileScreen() {
             </View>
           ))}
         </View>
-      ) : profileTab === 'posts' && postsError && profile ? (
-        <View style={{ paddingHorizontal: spacing.xl }}>
+      ) : activeTab === 'posts' && postsError && profile ? (
+        <View style={{ paddingHorizontal: spacing.lg }}>
           <View
             style={{
               paddingVertical: spacing.xl,
               paddingHorizontal: spacing.lg,
               alignItems: 'center',
               gap: spacing.sm,
-              borderRadius: radius.lg,
+              borderRadius: radius.xl,
               backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.border,
             }}
           >
-            <Ionicons name="cloud-offline-outline" size={24} color={colors.muted} />
+            <View
+              style={{
+                width: 46,
+                height: 46,
+                borderRadius: 23,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: colors.background,
+              }}
+            >
+              <Ionicons name="cloud-offline-outline" size={22} color={colors.muted} />
+            </View>
             <AppText variant="caption" color={colors.muted} style={{ textAlign: 'center' }}>
               {t(postsError)}
             </AppText>
@@ -1187,36 +1417,49 @@ export default function ProfileScreen() {
       ) : activeItems.length > 0 ? (
         <ProfilePostGrid
           items={activeItems}
-          previewSeconds={previewSeconds}
+          horizontalPadding={spacing.lg}
           onPressPost={openPost}
           onLongPressPost={setActionPost}
         />
       ) : (
-        <View style={{ paddingHorizontal: spacing.xl }}>
+        <View style={{ paddingHorizontal: spacing.lg }}>
           <View
             style={{
               paddingVertical: spacing.xl,
               alignItems: 'center',
-              gap: spacing.sm,
-              borderRadius: radius.lg,
+              gap: 10,
+              borderRadius: radius.xl,
               backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.border,
             }}
           >
-            <Ionicons
-              name={
-                profileTab === 'posts'
-                  ? 'images-outline'
-                  : profileTab === 'hidden'
-                    ? 'eye-off-outline'
-                    : 'archive-outline'
-              }
-              size={24}
-              color={colors.muted}
-            />
+            <View
+              style={{
+                width: 46,
+                height: 46,
+                borderRadius: 23,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: colors.background,
+              }}
+            >
+              <Ionicons
+                name={
+                  activeTab === 'posts'
+                    ? 'images-outline'
+                    : activeTab === 'hidden'
+                      ? 'eye-off-outline'
+                      : 'archive-outline'
+                }
+                size={22}
+                color={colors.muted}
+              />
+            </View>
             <AppText variant="caption" color={colors.muted}>
-              {profileTab === 'posts'
+              {activeTab === 'posts'
                 ? t('feed.emptyProfile')
-                : profileTab === 'hidden'
+                : activeTab === 'hidden'
                   ? t('feed.profileTabHiddenEmpty')
                   : t('feed.profileTabArchivedEmpty')}
             </AppText>
@@ -1229,18 +1472,22 @@ export default function ProfileScreen() {
         title={t('feed.ownerMenu')}
         onClose={() => setActionPost(null)}
       >
-        {actionPost && profileTab === 'posts' ? (
+        {actionPost && activeTab === 'posts' ? (
           <>
-            <SheetAction
-              icon="eye-off-outline"
-              label={t('feed.hideFromProfile')}
-              onPress={() => runStateAction(actionPost, 'hidden', 'posts')}
-            />
-            <SheetAction
-              icon="archive-outline"
-              label={t('feed.archivePost')}
-              onPress={() => runStateAction(actionPost, 'archived', 'posts')}
-            />
+            {hidePostOn ? (
+              <SheetAction
+                icon="eye-off-outline"
+                label={t('feed.hideFromProfile')}
+                onPress={() => runStateAction(actionPost, 'hidden', 'posts')}
+              />
+            ) : null}
+            {archivePostOn ? (
+              <SheetAction
+                icon="archive-outline"
+                label={t('feed.archivePost')}
+                onPress={() => runStateAction(actionPost, 'archived', 'posts')}
+              />
+            ) : null}
             {deleteOn ? (
               <SheetAction
                 icon="trash-outline"
@@ -1251,18 +1498,22 @@ export default function ProfileScreen() {
             ) : null}
           </>
         ) : null}
-        {actionPost && profileTab === 'hidden' ? (
+        {actionPost && activeTab === 'hidden' ? (
           <>
-            <SheetAction
-              icon="eye-outline"
-              label={t('feed.showOnProfile')}
-              onPress={() => runStateAction(actionPost, 'visible', 'hidden')}
-            />
-            <SheetAction
-              icon="archive-outline"
-              label={t('feed.archivePost')}
-              onPress={() => runStateAction(actionPost, 'archived', 'hidden')}
-            />
+            {hidePostOn ? (
+              <SheetAction
+                icon="eye-outline"
+                label={t('feed.showOnProfile')}
+                onPress={() => runStateAction(actionPost, 'visible', 'hidden')}
+              />
+            ) : null}
+            {archivePostOn ? (
+              <SheetAction
+                icon="archive-outline"
+                label={t('feed.archivePost')}
+                onPress={() => runStateAction(actionPost, 'archived', 'hidden')}
+              />
+            ) : null}
             {deleteOn ? (
               <SheetAction
                 icon="trash-outline"
@@ -1273,13 +1524,15 @@ export default function ProfileScreen() {
             ) : null}
           </>
         ) : null}
-        {actionPost && profileTab === 'archived' ? (
+        {actionPost && activeTab === 'archived' ? (
           <>
-            <SheetAction
-              icon="refresh-outline"
-              label={t('feed.unarchivePost')}
-              onPress={() => runStateAction(actionPost, 'visible', 'archived')}
-            />
+            {archivePostOn ? (
+              <SheetAction
+                icon="refresh-outline"
+                label={t('feed.unarchivePost')}
+                onPress={() => runStateAction(actionPost, 'visible', 'archived')}
+              />
+            ) : null}
             {deleteOn ? (
               <SheetAction
                 icon="trash-outline"
@@ -1292,7 +1545,7 @@ export default function ProfileScreen() {
         ) : null}
       </BottomSheet>
 
-      <View style={{ height: spacing.xl }} />
+      <View style={{ height: tabBarBottom }} />
     </Screen>
   );
 }

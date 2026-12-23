@@ -171,8 +171,8 @@ export function Login() {
           <div className="auth-security">
             <Icon name="lock" size={15} />
             <span>
-              Giriş sonrası iki adımlı doğrulama (TOTP) istenebilir. 30 dakika işlem yapılmayan
-              oturumlar otomatik kapatılır.
+              Giriş sonrası 6 haneli kapı kodu istenir. Oturum kapatılana kadar tekrar
+              doğrulama gerekmez. 30 dakika işlem yapılmayan oturumlar otomatik kapatılır.
             </span>
           </div>
         </div>

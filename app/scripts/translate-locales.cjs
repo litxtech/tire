@@ -142,14 +142,28 @@ async function ask(target, label, tone, items, attempt = 0) {
   return result;
 }
 
-function writeLocale(code, translations) {
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Windows'ta düzenleyici/antivirüs dosyayı okurken yazma anlık olarak
+// EBUSY/EPERM/UNKNOWN ile başarısız olabilir; çevirilerin kaybolmaması için
+// birkaç kez tekrar denenir.
+async function writeLocale(code, translations) {
   const lines = Object.entries(translations).map(
     ([key, value]) => `  '${key.replace(/'/g, "\\'")}': ${JSON.stringify(value)},`
   );
   const file = `import { makeLocale } from './makeLocale';\n\nexport const ${code} = makeLocale({\n${lines.join(
     '\n'
   )}\n});\n`;
-  fs.writeFileSync(path.join(__dirname, '../src/i18n/locales', `${code}.ts`), file);
+  const target = path.join(__dirname, '../src/i18n/locales', `${code}.ts`);
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      fs.writeFileSync(target, file);
+      return;
+    } catch (error) {
+      if (attempt >= 4) throw error;
+      await sleep(400 * (attempt + 1));
+    }
+  }
 }
 
 let next = 0;
@@ -180,7 +194,7 @@ async function worker(workerId) {
         try {
           const result = await ask(code, label, tone, pending);
           Object.assign(translations, result);
-          writeLocale(code, translations);
+          await writeLocale(code, translations);
           break;
         } catch (error) {
           if (attempt === 1) log(`[w${workerId}] ${code} chunk ${i} failed: ${error.message}`);
@@ -188,7 +202,11 @@ async function worker(workerId) {
       }
       log(`[w${workerId}] ${code} ${Math.round(((i + 1) / chunks.length) * 100)}% (${Object.keys(translations).length})`);
     }
-    writeLocale(code, translations);
+    try {
+      await writeLocale(code, translations);
+    } catch (writeError) {
+      log(`[w${workerId}] ${code} final write failed: ${writeError.message}`);
+    }
     const missing = Object.keys(en).length - Object.keys(translations).length;
     log(`[w${workerId}] ${code} DONE ${Object.keys(translations).length} translated, ${missing} fallback`);
   }

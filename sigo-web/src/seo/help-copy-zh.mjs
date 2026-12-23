@@ -11,7 +11,7 @@ export const HELP_ZH = {
     stepsKicker: '快速开始',
     stepsTitle: '从下载到第一次私密聊天',
     steps: [
-      { h: '下载 Sigo', p: '从 App Store 获取 iOS 应用，或在 Google Play 上线后安装 Android 应用。你也可以用同一账号打开 Sigo 网页版。' },
+      { h: '下载 Sigo', p: '从 App Store 获取 iOS 应用，或从 Google Play 安装 Android 应用。你也可以用同一账号打开 Sigo 网页版。' },
       { h: '完善个人资料', p: '添加照片、简短简介和兴趣。清晰的资料更容易让附近的成年人回复，分享什么由你决定。' },
       { h: '浏览附近的资料', p: '发现页只显示大致距离，绝不会显示你的精确位置。没有公开信息流，也没有粉丝数量。' },
       { h: '发送私密消息', p: '打开一个资料，写一句简短友好的问候。对话只在你和对方之间保持私密。' },
@@ -152,7 +152,7 @@ export const HELP_ZH = {
     sections: [
       { h: 'Sigo 不是什么', p: 'Sigo 不是公开信息流、粉丝网络、随机视频轮盘或直播舞台，也不面向 18 岁以下人群；违规账号可以被移除。' },
       { h: '谁发布 Sigo', p: 'Sigo 由 LITXTECH LTD 发布，这是一家在英格兰和威尔士注册的私人有限公司，公司编号 16745093，注册地址位于伦敦。可通过应用内帮助或网站联系客服。' },
-      { h: '在哪里下载应用', p: 'Sigo 现已在 App Store 上架，Google Play 随上线进度开放，并提供使用同一账号的网页版。请始终通过 sigochat.com 上链接的官方商店页面下载。' },
+      { h: '在哪里下载应用', p: 'Sigo 现已在 App Store 和 Google Play 上架，并提供使用同一账号的网页版。请始终通过 sigochat.com 上链接的官方商店页面下载。' },
     ],
     faqs: [
       { q: 'Sigo 和 SUGO、BIGO Live 或 Azar 是同一个应用吗？', a: '不是。Sigo 是由 LITXTECH LTD 发布的独立应用，与 SUGO、BIGO Live、Azar、OmeTV 或本网站提到的任何其他品牌都没有关联。' },

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { rpc } from '../../lib/rpc';
 import { useAsync } from '../../lib/hooks';
-import { Card, ErrorBox, InfoBanner, Loading, Modal, Pager } from '../../components/ui';
+import { Card, ErrorBox, Loading, Modal, Note, Pager } from '../../components/ui';
 import { useFinanceFilters } from './filters';
 import { DataTable, JsonPretty, StatusBadge, dt, num } from './shared';
 import type { Rec } from './shared';
@@ -84,10 +84,10 @@ export function AuditSection({}: SectionProps) {
   const tests = (testData?.tests ?? []) as Rec[];
 
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
-      <InfoBanner title="Denetim kayıtları" tone="info">
+    <div style={{ display: 'grid', gap: 14 }}>
+      <Note tone="info" icon="info" title="Denetim kayıtları">
         Finansal rapor görüntüleme, dışa aktarma, PDF oluşturma/indirme/yazdırma/paylaşma ve hassas detay erişimleri burada kayıtlıdır. {q.data?.note ?? ''}
-      </InfoBanner>
+      </Note>
 
       <Card
         title="Denetim kaydı arama"

@@ -24,8 +24,8 @@ import { Notice } from '@/components/ui/Notice';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { VipBadge } from '@/components/ui/VipBadge';
 import { colors, radius, spacing } from '@/constants/theme';
-import { callErrorMessage } from '@/features/calls/api';
 import { useCall } from '@/features/calls/CallContext';
+import { useCoinPurchaseSheet } from '@/features/coins/components/useCoinPurchaseSheet';
 import { formatLastSeen } from '@/features/discover/utils';
 import { mediaCompressionAvailable } from '@/features/media/compress';
 import type { GeoPoint } from '@/features/maps/types';
@@ -105,6 +105,7 @@ export default function ChatScreen() {
   const { t, language, locale, isRTL, formatDate } = useI18n();
   const router = useRouter();
   const { startCall } = useCall();
+  const coins = useCoinPurchaseSheet();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const conversationId = id ?? '';
@@ -201,6 +202,12 @@ export default function ChatScreen() {
   const [forwardLoading, setForwardLoading] = useState(false);
   const [forwardBusyId, setForwardBusyId] = useState<string | null>(null);
   const [atBottom, setAtBottom] = useState(true);
+  const atBottomRef = useRef(true);
+  const syncAtBottom = useCallback((next: boolean) => {
+    if (next === atBottomRef.current) return;
+    atBottomRef.current = next;
+    setAtBottom(next);
+  }, []);
   const [viewingLocation, setViewingLocation] = useState<{
     point: GeoPoint;
     label: string | null;
@@ -252,6 +259,31 @@ export default function ChatScreen() {
   }, [messages, search]);
 
   const byId = useMemo(() => new Map(messages.map((message) => [message.id, message])), [messages]);
+
+  const handleListScroll = useCallback(
+    (event: { nativeEvent: { contentOffset: { y: number } } }) => {
+      syncAtBottom(event.nativeEvent.contentOffset.y < 120);
+    },
+    [syncAtBottom]
+  );
+  const handleRetryMessage = useCallback(
+    (message: ChatMessage) => {
+      void retry(message);
+    },
+    [retry]
+  );
+  const handleOpenLocation = useCallback((point: GeoPoint, label: string | null) => {
+    setViewingLocation({ point, label });
+  }, []);
+  const handleOpenVideo = useCallback((url: string) => {
+    setViewingVideo(url);
+  }, []);
+  const handleOpenImage = useCallback((url: string) => {
+    setViewingImage(url);
+  }, []);
+  const handleOpenMedia = useCallback((attachments: MessageAttachment[], index: number) => {
+    setViewingMedia({ attachments, index });
+  }, []);
 
   const newestId = messages[0]?.id ?? null;
   useEffect(() => {
@@ -455,18 +487,30 @@ export default function ChatScreen() {
 
   function handleCall() {
     if (!peer) return;
-    startCall(peer.id).catch((callError) => {
-      Alert.alert(t('calls.errorTitle'), t(callErrorMessage(callError)));
-    });
+    startCall(peer.id).catch(coins.alertCallError);
   }
 
-  function openMessageActions(message: ChatMessage) {
-    if (selectionMode) {
+  const toggleSelect = useCallback((id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((entry) => entry !== id) : [...prev, id]));
+  }, []);
+
+  const openMessageActions = useCallback(
+    (message: ChatMessage) => {
+      if (selectionMode) {
+        toggleSelect(message.id);
+        return;
+      }
+      setActionMessage(message);
+    },
+    [selectionMode, toggleSelect]
+  );
+
+  const handleToggleSelect = useCallback(
+    (message: ChatMessage) => {
       toggleSelect(message.id);
-      return;
-    }
-    setActionMessage(message);
-  }
+    },
+    [toggleSelect]
+  );
 
   function showUndo(ids: string[], label: string) {
     if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
@@ -484,10 +528,6 @@ export default function ChatScreen() {
     } catch {
       Alert.alert(t('messages.errorTitle'), t('messages.undoExpired'));
     }
-  }
-
-  function toggleSelect(id: string) {
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((entry) => entry !== id) : [...prev, id]));
   }
 
   function enterSelection(message: ChatMessage) {
@@ -883,10 +923,7 @@ export default function ChatScreen() {
               flexGrow: 1,
             }}
             keyboardShouldPersistTaps="handled"
-            onScroll={(event) => {
-              const y = event.nativeEvent.contentOffset.y;
-              setAtBottom(y < 120);
-            }}
+            onScroll={handleListScroll}
             scrollEventThrottle={120}
             onEndReached={() => {
               if (hasMore) void loadOlder();
@@ -894,7 +931,7 @@ export default function ChatScreen() {
             onEndReachedThreshold={0.25}
             initialNumToRender={12}
             maxToRenderPerBatch={8}
-            windowSize={9}
+            windowSize={5}
             updateCellsBatchingPeriod={40}
             ListFooterComponent={
               loadingMore ? (
@@ -945,14 +982,14 @@ export default function ChatScreen() {
                   translation={item.message.translations[language] ?? null}
                   translating={translatingIds.has(item.message.id)}
                   onLongPress={openMessageActions}
-                  onRetry={(message) => void retry(message)}
-                  onOpenLocation={(point, label) => setViewingLocation({ point, label })}
-                  onOpenVideo={(url) => setViewingVideo(url)}
-                  onOpenImage={(url) => setViewingImage(url)}
-                  onOpenMedia={(attachments, index) => setViewingMedia({ attachments, index })}
+                  onRetry={handleRetryMessage}
+                  onOpenLocation={handleOpenLocation}
+                  onOpenVideo={handleOpenVideo}
+                  onOpenImage={handleOpenImage}
+                  onOpenMedia={handleOpenMedia}
                   selectable={selectionMode}
                   selected={selectedIds.includes(item.message.id)}
-                  onToggleSelect={(message) => toggleSelect(message.id)}
+                  onToggleSelect={handleToggleSelect}
                 />
               )
             }
@@ -964,7 +1001,7 @@ export default function ChatScreen() {
             accessibilityRole="button"
             onPress={() => {
               listRef.current?.scrollToOffset({ offset: 0, animated: true });
-              setAtBottom(true);
+              syncAtBottom(true);
             }}
             style={{
               position: 'absolute',
@@ -1502,6 +1539,7 @@ export default function ChatScreen() {
           })
         }
       />
+      {coins.sheet}
     </View>
   );
 }

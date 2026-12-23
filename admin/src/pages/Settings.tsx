@@ -13,10 +13,16 @@ import {
   ReasonModal,
   Tabs,
 } from '../components/ui';
-import { useAsync, useDebouncedValue } from '../lib/hooks';
+import { useAsync, useDebouncedValue, useTabParam } from '../lib/hooks';
 import { friendlyError, rpc } from '../lib/rpc';
 import { formatDateTime, formatPercentBps } from '../lib/format';
 import { PERMISSION_LABELS, ROLE_LABELS, type AdminRole } from '../lib/types';
+import {
+  getGateCode,
+  hasGateCode,
+  setGateCode as storeGateCode,
+  resetAllVerifications,
+} from '../lib/gateCode';
 
 const LANGUAGE_OPTIONS = [
   ['en', 'English'],
@@ -51,6 +57,20 @@ interface DiscoverCountryOrderResponse {
   countries: DiscoverCountryOption[];
   updated_at: string | null;
 }
+
+interface SupportChannelRow {
+  channel: string;
+  url: string;
+  updated_at: string | null;
+  updated_by: string | null;
+}
+
+interface SupportChannelsResponse {
+  channels: SupportChannelRow[];
+}
+
+const TELEGRAM_URL_PATTERN =
+  /^https:\/\/(t\.me|telegram\.me)\/(\+[A-Za-z0-9_-]{5,}|[A-Za-z0-9_]{3,})\/?$/;
 
 function flagEmoji(code: string): string {
   return code
@@ -101,14 +121,20 @@ interface Candidate {
   country_code: string | null;
 }
 
-type TabId = 'platform' | 'finance' | 'members';
+type TabId = 'platform' | 'finance' | 'members' | 'security';
 
 const ROLES: AdminRole[] = ['super_admin', 'admin', 'finance', 'moderator', 'support'];
 const ALL_PERMISSIONS = Object.keys(PERMISSION_LABELS);
 
 export function Settings() {
   const { hasPermission } = useAuth();
-  const [tab, setTab] = useState<TabId>('platform');
+  const canManageAdmins = hasPermission('admins.manage');
+  const allowedTabs: TabId[] = [
+    'platform',
+    'finance',
+    ...(canManageAdmins ? (['members', 'security'] as const) : []),
+  ];
+  const [tab, setTab] = useTabParam<TabId>(allowedTabs, 'platform');
   const settings = useAsync<PlatformSettings>(() => rpc('admin_get_platform_settings'), []);
 
   return (
@@ -122,7 +148,8 @@ export function Settings() {
         tabs={[
           { id: 'platform', label: 'Platform' },
           { id: 'finance', label: 'Finans Parametreleri' },
-          ...(hasPermission('admins.manage') ? [{ id: 'members' as const, label: 'Yöneticiler' }] : []),
+          ...(canManageAdmins ? [{ id: 'members' as const, label: 'Yöneticiler' }] : []),
+          ...(canManageAdmins ? [{ id: 'security' as const, label: 'Güvenlik' }] : []),
         ]}
         active={tab}
         onChange={setTab}
@@ -146,6 +173,7 @@ export function Settings() {
         />
       )}
       {tab === 'members' && hasPermission('admins.manage') && <MembersTab canManage />}
+      {tab === 'security' && hasPermission('admins.manage') && <SecurityTab />}
     </>
   );
 }
@@ -263,6 +291,10 @@ function PlatformTab({
         <DiscoverCountryOrderCard canManage={canManage} />
       </div>
 
+      <div style={{ gridColumn: '1 / -1' }}>
+        <SupportChannelsCard canManage={canManage} />
+      </div>
+
       <Card title="Fiyat ve dağıtım" subtitle="İlgili modüllerden yönetilir">
         <div className="mini-stats">
           <div>
@@ -294,6 +326,104 @@ function PlatformTab({
         </p>
       </Card>
     </div>
+  );
+}
+
+function SupportChannelsCard({ canManage }: { canManage: boolean }) {
+  const { data, loading, error, reload } = useAsync<SupportChannelsResponse>(
+    () => rpc<SupportChannelsResponse>('admin_get_support_channels'),
+    []
+  );
+  const telegram = data?.channels.find((item) => item.channel === 'telegram');
+  const [url, setUrl] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (telegram) setUrl(telegram.url);
+  }, [telegram]);
+
+  async function save() {
+    if (!canManage || busy) return;
+    const next = url.trim();
+    if (!TELEGRAM_URL_PATTERN.test(next)) {
+      setActionError(
+        'Bağlantı https://t.me/+davet veya https://t.me/kullanici biçiminde olmalıdır.',
+      );
+      return;
+    }
+    if (reason.trim().length < 3) {
+      setActionError('Gerekçe en az 3 karakter olmalıdır.');
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      await rpc('admin_update_support_channel', {
+        p_channel: 'telegram',
+        p_url: next,
+        p_reason: reason.trim(),
+      });
+      setReason('');
+      setNotice('Telegram bağlantısı güncellendi. Uygulama yeni bağlantıyı otomatik alır.');
+      reload();
+    } catch (caught) {
+      setActionError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card
+      title="Destek kanalları"
+      subtitle="Uygulamadaki yardım merkezi ve ayarlarda görünen harici destek bağlantıları. Değişiklik açık uygulamalara anında yansır."
+    >
+      {loading && !data && <Loading />}
+      {error && !data && <ErrorBox error={friendlyError(error)} onRetry={reload} />}
+      {data && (
+        <>
+          <p className="muted small">
+            WhatsApp destek hattı “Özellik Kontrolü” ekranındaki <code>support.whatsapp</code>{' '}
+            anahtarıyla açılıp kapatılır. Telegram butonu <code>support.telegram</code> anahtarına
+            bağlıdır.
+            {telegram?.updated_at ? ` Son güncelleme: ${formatDateTime(telegram.updated_at)}` : ''}
+          </p>
+          <Field
+            label="Telegram grup bağlantısı"
+            hint="Örn. https://t.me/+xYwxJbFptYxkNzc0 veya https://t.me/kullaniciadi"
+          >
+            <input
+              value={url}
+              disabled={!canManage || busy}
+              onChange={(event) => setUrl(event.target.value)}
+              placeholder="https://t.me/+..."
+            />
+          </Field>
+          {canManage ? (
+            <>
+              {actionError && <div className="alert error">{actionError}</div>}
+              {notice && <div className="alert success">{notice}</div>}
+              <Field label="Gerekçe" required>
+                <textarea
+                  rows={2}
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                />
+              </Field>
+              <button type="button" className="btn primary" onClick={save} disabled={busy}>
+                {busy ? 'Kaydediliyor…' : 'Telegram bağlantısını kaydet'}
+              </button>
+            </>
+          ) : (
+            <p className="muted small">Değiştirmek için ayarları yönetme yetkisi gerekir.</p>
+          )}
+        </>
+      )}
+    </Card>
   );
 }
 
@@ -796,7 +926,6 @@ function MembersTab({ canManage }: { canManage: boolean }) {
     username: string;
     role: AdminRole;
     active: boolean;
-    mfa_required: boolean;
     display_name: string;
     permissions: string[];
     reason: string;
@@ -833,7 +962,6 @@ function MembersTab({ canManage }: { canManage: boolean }) {
         p_user_id: form.user_id,
         p_role: form.role,
         p_active: form.active,
-        p_mfa_required: form.mfa_required,
         p_display_name: form.display_name.trim() || null,
         p_permissions: form.permissions,
         p_reason: form.reason.trim(),
@@ -890,7 +1018,6 @@ function MembersTab({ canManage }: { canManage: boolean }) {
                   username: '',
                   role: 'support',
                   active: true,
-                  mfa_required: true,
                   display_name: '',
                   permissions: [],
                   reason: '',
@@ -907,7 +1034,6 @@ function MembersTab({ canManage }: { canManage: boolean }) {
                 <tr>
                   <th>Kullanıcı</th>
                   <th>Rol</th>
-                  <th>MFA</th>
                   <th>Durum</th>
                   <th>Ek izinler</th>
                   <th>Atanma</th>
@@ -927,7 +1053,6 @@ function MembersTab({ canManage }: { canManage: boolean }) {
                         {ROLE_LABELS[member.role]}
                       </Badge>
                     </td>
-                    <td>{member.mfa_required ? 'Zorunlu' : 'Kapalı'}</td>
                     <td>
                       <Badge tone={member.active ? 'green' : 'gray'}>
                         {member.active ? 'Aktif' : 'Pasif'}
@@ -947,7 +1072,6 @@ function MembersTab({ canManage }: { canManage: boolean }) {
                                 username: member.username,
                                 role: member.role,
                                 active: member.active,
-                                mfa_required: member.mfa_required,
                                 display_name: member.display_name ?? '',
                                 permissions: member.permissions,
                                 reason: '',
@@ -1057,14 +1181,6 @@ function MembersTab({ canManage }: { canManage: boolean }) {
                   />
                   <span>Aktif</span>
                 </label>
-                <label className="check-row">
-                  <input
-                    type="checkbox"
-                    checked={form.mfa_required}
-                    onChange={(event) => setForm({ ...form, mfa_required: event.target.checked })}
-                  />
-                  <span>TOTP MFA zorunlu</span>
-                </label>
               </div>
             </div>
 
@@ -1122,6 +1238,114 @@ function MembersTab({ canManage }: { canManage: boolean }) {
         onCancel={() => setDeactivateTarget(null)}
         onConfirm={deactivate}
       />
+    </>
+  );
+}
+
+function SecurityTab() {
+  const [currentCode, setCurrentCode] = useState(getGateCode());
+  const [newCode, setNewCode] = useState('');
+  const [confirmCode, setConfirmCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSetCode = () => {
+    if (newCode.length !== 6) {
+      setError('6 haneli kod girin.');
+      return;
+    }
+    if (newCode !== confirmCode) {
+      setError('Kodlar eşleşmiyor.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    storeGateCode(newCode);
+    setCurrentCode(newCode);
+    setNewCode('');
+    setConfirmCode('');
+    setNotice('Kapı kodu güncellendi. Tüm oturum doğrulamaları sıfırlandı.');
+    setBusy(false);
+  };
+
+  const handleResetVerifications = () => {
+    setBusy(true);
+    resetAllVerifications();
+    setNotice('Tüm oturum doğrulamaları sıfırlandı. Yöneticiler bir sonraki girişte tekrar kod girecek.');
+    setBusy(false);
+  };
+
+  return (
+    <>
+      {notice && <div className="alert success">{notice}</div>}
+      <InfoBanner tone="info">
+        Kapı kodu, yönetim paneline her yeni oturum açıldığında istenen 6 haneli bir güvenlik kodudur.
+        Oturum kapatılana kadar tekrar doğrulama gerekmez. Bu kod tarayıcıda saklanır.
+      </InfoBanner>
+
+      <Card title="Kapı kodu">
+        <div className="field">
+          <span className="label">Durum</span>
+          <p>
+            {hasGateCode() ? (
+              <>
+                Kapı kodu aktif. Mevcut kod: <code>{currentCode.slice(0, 2)}••••</code>
+              </>
+            ) : (
+              'Kapı kodu henüz ayarlanmamış. İlk girişte ayarlanacaktır.'
+            )}
+          </p>
+        </div>
+
+        <div className="form-grid two">
+          <Field label="Yeni kapı kodu (6 hane)">
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              value={newCode}
+              onChange={(e) => {
+                setNewCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6));
+                if (error) setError(null);
+                if (notice) setNotice(null);
+              }}
+              placeholder="000000"
+            />
+          </Field>
+          <Field label="Kapı kodu (tekrar)">
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              value={confirmCode}
+              onChange={(e) => {
+                setConfirmCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6));
+                if (error) setError(null);
+                if (notice) setNotice(null);
+              }}
+              placeholder="000000"
+            />
+          </Field>
+        </div>
+
+        {error && <div className="alert error">{error}</div>}
+
+        <div className="row gap" style={{ marginTop: 12 }}>
+          <button
+            className="btn primary"
+            onClick={handleSetCode}
+            disabled={busy || newCode.length !== 6 || confirmCode.length !== 6}
+          >
+            {busy ? 'Kaydediliyor…' : hasGateCode() ? 'Kodu değiştir' : 'Kodu ayarla'}
+          </button>
+          {hasGateCode() && (
+            <button className="btn subtle" onClick={handleResetVerifications} disabled={busy}>
+              Tüm doğrulamaları sıfırla
+            </button>
+          )}
+        </div>
+      </Card>
     </>
   );
 }

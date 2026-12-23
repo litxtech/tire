@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { BackHeader } from '@/components/ui/BackHeader';
 import { Button } from '@/components/ui/Button';
@@ -10,41 +10,23 @@ import { Screen } from '@/components/ui/Screen';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import type { CountryOption } from '@/features/countries/data';
 import { countryName, flagEmoji, getCountry } from '@/features/countries/helpers';
-import { fetchInCallUserIds } from '@/features/discover/api';
-import { fetchCountryFeedPage, setFeedLike, toFeedError } from '@/features/feed/api';
+import { fetchCountryFeedPage, toFeedError } from '@/features/feed/api';
 import { ExploreMasonry } from '@/features/feed/components/ExploreMasonry';
 import { consumeFeedDirty } from '@/features/feed/refreshFlag';
 import type { FeedCursor, FeedPost } from '@/features/feed/types';
 import { useCountryUploadDoneVersion } from '@/features/feed/uploadQueue';
-import { fetchIdentityBadges, type IdentityBadge } from '@/features/profile/identityBadges';
 import { formatClockTime, formatZoneOffset } from '@/features/worldClock/clock';
+import {
+  COUNTRY_REVALIDATE_MS,
+  joinCountryPrefetch,
+  readCountryCache,
+  writeCountryCache,
+} from '@/features/worldClock/countryGalleryCache';
 import { COUNTRY_TIMEZONES } from '@/features/worldClock/timezones';
 import { useClockNow } from '@/features/worldClock/useClockNow';
 import { useI18n, type TranslationKey } from '@/i18n';
 import { DataError } from '@/services/dataErrors';
-
-interface CountrySnapshot {
-  items: FeedPost[];
-  cursor: FeedCursor | null;
-  hasMore: boolean;
-  busyUserIds: Set<string>;
-  identityBadges: Map<string, IdentityBadge>;
-  loadedAt: number;
-}
-
-const countryCache = new Map<string, CountrySnapshot>();
-const COUNTRY_CACHE_LIMIT = 8;
-const COUNTRY_REVALIDATE_MS = 30_000;
-
-function writeCountryCache(code: string, snapshot: CountrySnapshot) {
-  countryCache.delete(code);
-  countryCache.set(code, snapshot);
-  while (countryCache.size > COUNTRY_CACHE_LIMIT) {
-    const oldest = countryCache.keys().next().value;
-    if (!oldest) break;
-    countryCache.delete(oldest);
-  }
-}
+import { runWithRetry } from '@/services/retry';
 
 const CountryClockHero = memo(function CountryClockHero({
   country,
@@ -141,19 +123,13 @@ function CountryGalleryBody({ country }: { country: CountryOption }) {
   const { t, language } = useI18n();
   const router = useRouter();
   const code = country.code;
-  const cached = countryCache.get(code) ?? null;
+  const cached = readCountryCache(code);
   const [items, setItems] = useState<FeedPost[]>(cached?.items ?? []);
   const [loading, setLoading] = useState(!cached);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [moreError, setMoreError] = useState<TranslationKey | null>(null);
-  const [busyUserIds, setBusyUserIds] = useState<Set<string>>(
-    () => cached?.busyUserIds ?? new Set()
-  );
-  const [identityBadges, setIdentityBadges] = useState<Map<string, IdentityBadge>>(
-    () => cached?.identityBadges ?? new Map()
-  );
   const requestRef = useRef(0);
   const loadingMoreRef = useRef(false);
   const loadedOnceRef = useRef(Boolean(cached));
@@ -162,9 +138,6 @@ function CountryGalleryBody({ country }: { country: CountryOption }) {
   const itemsRef = useRef<FeedPost[]>(cached?.items ?? []);
   const cursorRef = useRef<FeedCursor | null>(cached?.cursor ?? null);
   const hasMoreRef = useRef(Boolean(cached?.hasMore));
-  const busyRef = useRef<Set<string>>(cached?.busyUserIds ?? new Set());
-  const badgesRef = useRef<Map<string, IdentityBadge>>(cached?.identityBadges ?? new Map());
-  const likingRef = useRef<Set<string>>(new Set());
   const viewerOpenedRef = useRef(false);
 
   const doneVersion = useCountryUploadDoneVersion(code);
@@ -175,30 +148,9 @@ function CountryGalleryBody({ country }: { country: CountryOption }) {
       items: itemsRef.current,
       cursor: cursorRef.current,
       hasMore: hasMoreRef.current,
-      busyUserIds: busyRef.current,
-      identityBadges: badgesRef.current,
       loadedAt: loadedAtRef.current || Date.now(),
     });
   }, [code]);
-
-  const fetchUserMeta = useCallback(
-    (userIds: string[], requestId: number) => {
-      if (userIds.length === 0) return;
-      void Promise.all([fetchInCallUserIds(userIds), fetchIdentityBadges(userIds)])
-        .then(([busy, badges]) => {
-          if (requestRef.current !== requestId) return;
-          const mergedBusy = new Set([...busyRef.current, ...busy]);
-          const mergedBadges = new Map([...badgesRef.current, ...badges]);
-          busyRef.current = mergedBusy;
-          badgesRef.current = mergedBadges;
-          setBusyUserIds(mergedBusy);
-          setIdentityBadges(mergedBadges);
-          persistCache();
-        })
-        .catch(() => undefined);
-    },
-    [persistCache]
-  );
 
   const load = useCallback(
     async (mode: 'initial' | 'refresh' | 'quiet') => {
@@ -210,7 +162,18 @@ function CountryGalleryBody({ country }: { country: CountryOption }) {
         setMoreError(null);
       }
       try {
-        const page = await fetchCountryFeedPage(code, null);
+        // Izgara karosuna dokunulurken başlatılan ön yükleme sürüyorsa aynı istek
+        // paylaşılır; ekran açılırken ikinci bir istek atılmaz.
+        const pending = mode === 'refresh' ? null : joinCountryPrefetch(code);
+        const prefetched = pending ? await pending.catch(() => null) : null;
+        const page = prefetched
+          ? prefetched.page
+          : await runWithRetry(() => fetchCountryFeedPage(code, null), {
+              attempts: mode === 'quiet' ? 1 : 2,
+              timeoutMs: 8_000,
+              delayMs: 500,
+              fallback: 'feed.errors.load',
+            });
         if (requestRef.current !== requestId) return;
         if (mode === 'quiet' && loadedPagesRef.current > 1 && page.items.length > 0) {
           // Kullanıcı birkaç sayfa kaydırdıysa sessiz tazeleme listeyi kısaltmaz;
@@ -237,7 +200,6 @@ function CountryGalleryBody({ country }: { country: CountryOption }) {
         loadedOnceRef.current = true;
         setError(null);
         persistCache();
-        fetchUserMeta(page.items.map((item) => item.userId), requestId);
       } catch (caught) {
         if (requestRef.current !== requestId) return;
         if (mode !== 'quiet' || itemsRef.current.length === 0) {
@@ -254,13 +216,13 @@ function CountryGalleryBody({ country }: { country: CountryOption }) {
         }
       }
     },
-    [code, fetchUserMeta, persistCache]
+    [code, persistCache]
   );
 
   useFocusEffect(
     useCallback(() => {
       const dirty = consumeFeedDirty();
-      const cachedNow = countryCache.get(code) ?? null;
+      const cachedNow = readCountryCache(code);
       const jobFinished = doneVersion !== lastDoneVersionRef.current;
       if (jobFinished) lastDoneVersionRef.current = doneVersion;
       if (viewerOpenedRef.current) {
@@ -287,7 +249,12 @@ function CountryGalleryBody({ country }: { country: CountryOption }) {
     setMoreError(null);
     const requestId = requestRef.current;
     try {
-      const page = await fetchCountryFeedPage(code, startCursor);
+      const page = await runWithRetry(() => fetchCountryFeedPage(code, startCursor), {
+        attempts: 2,
+        timeoutMs: 8_000,
+        delayMs: 500,
+        fallback: 'feed.errors.load',
+      });
       if (requestRef.current !== requestId) return;
       const seen = new Set(itemsRef.current.map((item) => item.id));
       const appended = page.items.filter((item) => !seen.has(item.id));
@@ -298,7 +265,6 @@ function CountryGalleryBody({ country }: { country: CountryOption }) {
       loadedPagesRef.current += 1;
       setItems(next);
       persistCache();
-      fetchUserMeta(appended.map((item) => item.userId), requestId);
     } catch (caught) {
       if (requestRef.current !== requestId) return;
       setMoreError(
@@ -310,42 +276,7 @@ function CountryGalleryBody({ country }: { country: CountryOption }) {
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [code, fetchUserMeta, persistCache]);
-
-  const applyPostPatch = useCallback(
-    (postId: string, patch: Partial<Pick<FeedPost, 'likedByMe' | 'likeCount'>>) => {
-      const next = itemsRef.current.map((item) =>
-        item.id === postId ? { ...item, ...patch } : item
-      );
-      itemsRef.current = next;
-      setItems(next);
-      persistCache();
-    },
-    [persistCache]
-  );
-
-  const handleLikePost = useCallback(
-    async (post: FeedPost) => {
-      if (likingRef.current.has(post.id)) return;
-      likingRef.current.add(post.id);
-      const nextLiked = !post.likedByMe;
-      const previous = { likedByMe: post.likedByMe, likeCount: post.likeCount };
-      applyPostPatch(post.id, {
-        likedByMe: nextLiked,
-        likeCount: Math.max(0, post.likeCount + (nextLiked ? 1 : -1)),
-      });
-      try {
-        const result = await setFeedLike(post.id, nextLiked);
-        applyPostPatch(post.id, { likedByMe: result.liked, likeCount: result.likeCount });
-      } catch {
-        applyPostPatch(post.id, previous);
-        Alert.alert(t('feed.errorTitle'), t('feed.errors.like'));
-      } finally {
-        likingRef.current.delete(post.id);
-      }
-    },
-    [applyPostPatch, t]
-  );
+  }, [code, persistCache]);
 
   const viewerQueue = useMemo(() => items.map((item) => item.id), [items]);
 
@@ -373,11 +304,6 @@ function CountryGalleryBody({ country }: { country: CountryOption }) {
   );
 
   const openPost = useCallback((post: FeedPost) => pushPostViewer(post, false), [pushPostViewer]);
-  const openComments = useCallback(
-    (post: FeedPost) => pushPostViewer(post, false, true),
-    [pushPostViewer]
-  );
-  const openGift = useCallback((post: FeedPost) => pushPostViewer(post, true), [pushPostViewer]);
 
   const openUpload = useCallback(() => {
     router.push({ pathname: '/feed/new', params: { country: code } });
@@ -441,11 +367,6 @@ function CountryGalleryBody({ country }: { country: CountryOption }) {
       header={hero}
       items={items}
       onPressPost={openPost}
-      onGiftPost={openGift}
-      onLikePost={(post) => void handleLikePost(post)}
-      onCommentPost={openComments}
-      busyUserIds={busyUserIds}
-      identityBadges={identityBadges}
       refreshing={refreshing}
       onRefresh={() => void load('refresh')}
       onEndReached={() => void loadMore()}

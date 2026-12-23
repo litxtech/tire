@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { rpc } from '../../lib/rpc';
 import { useAsync } from '../../lib/hooks';
-import { Card, ErrorBox, InfoBanner, KeyValue, Loading, Modal, Pager } from '../../components/ui';
+import { ActionMenu, Card, ErrorBox, KeyValue, Loading, Modal, Note, Pager } from '../../components/ui';
 import { formatTimeInTz, useFinanceFilters } from './filters';
 import { BarChart, DataTable, StatusBadge, Tiles, dt, d, duration, exportTableCsv, exportTableXlsx, money, num } from './shared';
 import type { Rec } from './shared';
@@ -78,11 +78,74 @@ export function UsersSection({ drillExtra }: SectionProps) {
 
   const rows = (list.data?.rows ?? []) as Rec[];
 
+  const exportCsv = () =>
+    exportTableCsv(
+      `sigo-kullanici-finans-${sort}.csv`,
+      [
+        { label: 'Kullanıcı ID', value: (r) => r.user_id },
+        { label: 'Kullanıcı adı', value: (r) => r.username },
+        { label: 'Public ID', value: (r) => r.public_id },
+        { label: 'Ülke', value: (r) => r.country_code },
+        { label: 'Kayıt tarihi', value: (r) => r.registered_at },
+        { label: 'Brüt ödeme (minor)', value: (r) => r.gross_payments_minor },
+        { label: 'Ödeme sayısı', value: (r) => r.payment_count },
+        { label: 'İade (minor)', value: (r) => r.refunds_minor },
+        { label: 'Net ödeme katkısı (minor)', value: (r) => r.net_payment_contribution_minor },
+        { label: 'Net durumu', value: (r) => r.net_payment_status },
+        { label: 'Doğrulanmış net katkı (minor)', value: (r) => r.verified_net_contribution_minor },
+        { label: 'Doğrulama durumu', value: (r) => r.verified_net_contribution_status },
+        { label: 'Satın alınan coin', value: (r) => r.coins_purchased },
+        { label: 'Bonus coin', value: (r) => r.coins_bonus },
+        { label: 'Harcanan coin', value: (r) => r.coins_spent },
+        { label: 'Görüşme sayısı', value: (r) => r.call_count_total },
+        { label: 'Görüşme süresi (sn)', value: (r) => r.call_duration_seconds },
+        { label: 'Üretici net kazanç (minor)', value: (r) => r.creator_net_minor },
+        { label: 'Ajans', value: (r) => r.agency_name ?? '' },
+        { label: 'LTV brüt (minor)', value: (r) => r.ltv_gross_paid_minor },
+        { label: 'Son işlem', value: (r) => r.last_transaction_at ?? '' },
+      ],
+      rows,
+      { report: 'users', sort },
+    );
+
+  const exportXlsx = () =>
+    exportTableXlsx(
+      `sigo-kullanici-finans-${sort}.xlsx`,
+      'Kullanıcı Finans',
+      [
+        ['Kullanıcı ID', 'Kullanıcı adı', 'Public ID', 'Ülke', 'Kayıt', 'Brüt ödeme (minor)', 'Ödeme sayısı', 'İade (minor)', 'Net ödeme katkısı (minor)', 'Net durumu', 'Doğrulanmış net katkı (minor)', 'Durum', 'Coin satın alınan', 'Bonus coin', 'Harcanan coin', 'Görüşme', 'Süre (sn)', 'Üretici net (minor)', 'Ajans', 'LTV brüt (minor)', 'Son işlem'],
+        ...rows.map((r) => [
+          r.user_id,
+          r.username,
+          r.public_id,
+          r.country_code,
+          r.registered_at ? d(r.registered_at) : '',
+          Number(r.gross_payments_minor ?? 0),
+          Number(r.payment_count ?? 0),
+          Number(r.refunds_minor ?? 0),
+          Number(r.net_payment_contribution_minor ?? 0),
+          r.net_payment_status,
+          Number(r.verified_net_contribution_minor ?? 0),
+          r.verified_net_contribution_status,
+          Number(r.coins_purchased ?? 0),
+          Number(r.coins_bonus ?? 0),
+          Number(r.coins_spent ?? 0),
+          Number(r.call_count_total ?? 0),
+          Number(r.call_duration_seconds ?? 0),
+          Number(r.creator_net_minor ?? 0),
+          r.agency_name ?? '',
+          Number(r.ltv_gross_paid_minor ?? 0),
+          r.last_transaction_at ?? '',
+        ]),
+      ],
+      { report: 'users', sort },
+    );
+
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
+    <div style={{ display: 'grid', gap: 14 }}>
       <Card
         title="Kullanıcı finansal takibi"
-        subtitle="Kullanıcı araması, sıralama ve tarih aralığı ile tüm kullanıcıların finansal hareketleri. Satıra tıklayarak kullanıcının kronolojik hareketlerini, cüzdanlarını ve görüşmelerini inceleyin."
+        subtitle="Kullanıcı araması, sıralama ve tarih aralığı ile tüm kullanıcıların finansal hareketleri. Satıra tıklayarak kronolojik hareketleri, cüzdanları ve görüşmeleri inceleyin."
         actions={
           <div className="row wrap gap" style={{ alignItems: 'center' }}>
             <label className="inline-field">
@@ -95,87 +158,18 @@ export function UsersSection({ drillExtra }: SectionProps) {
                 ))}
               </select>
             </label>
-            <button
-              className="btn small"
-              disabled={!list.data}
-              onClick={() =>
-                exportTableCsv(
-                  `sigo-kullanici-finans-${sort}.csv`,
-                  [
-                    { label: 'Kullanıcı ID', value: (r) => r.user_id },
-                    { label: 'Kullanıcı adı', value: (r) => r.username },
-                    { label: 'Public ID', value: (r) => r.public_id },
-                    { label: 'Ülke', value: (r) => r.country_code },
-                    { label: 'Kayıt tarihi', value: (r) => r.registered_at },
-                    { label: 'Brüt ödeme (minor)', value: (r) => r.gross_payments_minor },
-                    { label: 'Ödeme sayısı', value: (r) => r.payment_count },
-                    { label: 'İade (minor)', value: (r) => r.refunds_minor },
-                    { label: 'Net ödeme katkısı (minor)', value: (r) => r.net_payment_contribution_minor },
-                    { label: 'Net durumu', value: (r) => r.net_payment_status },
-                    { label: 'Doğrulanmış net katkı (minor)', value: (r) => r.verified_net_contribution_minor },
-                    { label: 'Doğrulama durumu', value: (r) => r.verified_net_contribution_status },
-                    { label: 'Satın alınan coin', value: (r) => r.coins_purchased },
-                    { label: 'Bonus coin', value: (r) => r.coins_bonus },
-                    { label: 'Harcanan coin', value: (r) => r.coins_spent },
-                    { label: 'Görüşme sayısı', value: (r) => r.call_count_total },
-                    { label: 'Görüşme süresi (sn)', value: (r) => r.call_duration_seconds },
-                    { label: 'Üretici net kazanç (minor)', value: (r) => r.creator_net_minor },
-                    { label: 'Ajans', value: (r) => r.agency_name ?? '' },
-                    { label: 'LTV brüt (minor)', value: (r) => r.ltv_gross_paid_minor },
-                    { label: 'Son işlem', value: (r) => r.last_transaction_at ?? '' },
-                  ],
-                  rows,
-                  { report: 'users', sort },
-                )
-              }
-            >
-              CSV indir
-            </button>
-            <button
-              className="btn small"
-              disabled={!list.data}
-              onClick={() =>
-                exportTableXlsx(
-                  `sigo-kullanici-finans-${sort}.xlsx`,
-                  'Kullanıcı Finans',
-                  [
-                    ['Kullanıcı ID', 'Kullanıcı adı', 'Public ID', 'Ülke', 'Kayıt', 'Brüt ödeme (minor)', 'Ödeme sayısı', 'İade (minor)', 'Net ödeme katkısı (minor)', 'Net durumu', 'Doğrulanmış net katkı (minor)', 'Durum', 'Coin satın alınan', 'Bonus coin', 'Harcanan coin', 'Görüşme', 'Süre (sn)', 'Üretici net (minor)', 'Ajans', 'LTV brüt (minor)', 'Son işlem'],
-                    ...rows.map((r) => [
-                      r.user_id,
-                      r.username,
-                      r.public_id,
-                      r.country_code,
-                      r.registered_at ? d(r.registered_at) : '',
-                      Number(r.gross_payments_minor ?? 0),
-                      Number(r.payment_count ?? 0),
-                      Number(r.refunds_minor ?? 0),
-                      Number(r.net_payment_contribution_minor ?? 0),
-                      r.net_payment_status,
-                      Number(r.verified_net_contribution_minor ?? 0),
-                      r.verified_net_contribution_status,
-                      Number(r.coins_purchased ?? 0),
-                      Number(r.coins_bonus ?? 0),
-                      Number(r.coins_spent ?? 0),
-                      Number(r.call_count_total ?? 0),
-                      Number(r.call_duration_seconds ?? 0),
-                      Number(r.creator_net_minor ?? 0),
-                      r.agency_name ?? '',
-                      Number(r.ltv_gross_paid_minor ?? 0),
-                      r.last_transaction_at ?? '',
-                    ]),
-                  ],
-                  { report: 'users', sort },
-                )
-              }
-            >
-              Excel indir
-            </button>
+            <ActionMenu
+              items={[
+                { id: 'csv', label: 'CSV', icon: 'download', disabled: !list.data, onSelect: exportCsv },
+                { id: 'xlsx', label: 'Excel', icon: 'download', disabled: !list.data, onSelect: exportXlsx },
+              ]}
+            />
           </div>
         }
       >
-        <InfoBanner title="Ölçü ayrımı" tone="info">
+        <Note tone="info" icon="info" title="Ölçü ayrımı">
           Coin satışı (nakit), coin bakiyesi ve harcanan coin farklı ölçülerdir; toplanmaz. Doğrulanmış net katkı yalnızca ödeme maliyetleri tamamen gerçek kayıtlarla biliniyorsa “doğrulanmış” işaretlenir; eksik maliyet varsa tahmini olarak kalır.
-        </InfoBanner>
+        </Note>
 
         {list.loading && !list.data && <Loading label="Kullanıcı finansları yükleniyor…" />}
         {list.error && <ErrorBox error={list.error} onRetry={list.reload} />}

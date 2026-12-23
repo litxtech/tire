@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Report Content / Takedown Request — Sigo</title>
+  <meta name="description" content="Report content on Sigo or request removal of content you appear in without creating an account.">
+  <link rel="canonical" href="https://sigochat.com/report-content">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0a0510">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.min.css?v=20261216a">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <nav class="nav" aria-label="Main navigation">
+        <a class="brand" href="/en/" aria-label="Sigo 18+ home">
+          <img class="brand-logo" src="/assets/sigo-logo-round.png" alt="" width="38" height="38">
+          Sigo
+          <span class="badge-18">18+</span>
+        </a>
+        <div class="nav-links" id="nav-links">
+          <a href="/#features">Features</a>
+          <a href="/#coins">Coins</a>
+          <a href="/#safety">Safety</a>
+          <a href="/#faq">FAQ</a>
+          <a class="nav-download" href="/#download">Get Sigo</a>
+        </div>
+        <a class="btn btn--primary" href="/#download">Get Sigo</a>
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Open menu"><span></span></button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="doc-hero">
+      <div class="wrap">
+        <p class="kicker">Trust &amp; Safety</p>
+        <h1>Report Content / Takedown Request</h1>
+        <p>Report content on Sigo, or ask us to remove content you appear in. You do not need a Sigo account. See our <a href="/legal/complaints-appeals">Complaint, Takedown &amp; Appeals Policy</a> and <a href="/legal/image-consent">Consent, Image &amp; Video Rights Policy</a>.</p>
+      </div>
+    </section>
+
+    <div class="wrap">
+      <article class="doc">
+        <div class="callout">
+          <strong>Emergency?</strong> If a child or any person is in immediate danger, contact your local emergency services first. Our target review time is 24 hours; critical categories (minor safety, non-consensual intimate content, trafficking) are escalated immediately with a 4-hour target.
+        </div>
+
+        <form id="takedown-form" class="stack" novalidate>
+          <label>Your name
+            <input name="requester_name" required maxlength="120" autocomplete="name">
+          </label>
+          <label>Your email
+            <input name="requester_email" type="email" required maxlength="200" autocomplete="email">
+          </label>
+          <label>Your relationship to the content
+            <select name="relationship" required>
+              <option value="content_subject">I am the person shown in the content</option>
+              <option value="authorized_representative">I am an authorised representative</option>
+              <option value="witness">I am a witness / third party</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label>Content type
+            <select name="content_type" required>
+              <option value="feed_post">Feed post</option>
+              <option value="private_photo">Private photo</option>
+              <option value="profile">Profile (photo/description)</option>
+              <option value="call">Call</option>
+              <option value="message">Message</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label>Profile username (if known)
+            <input name="reported_username" maxlength="60" placeholder="@username">
+          </label>
+          <label>Content URL (if known)
+            <input name="content_url" maxlength="500" placeholder="https://...">
+          </label>
+          <label>Reason
+            <select name="reason_category" required>
+              <option value="non_consensual">Non-consensual intimate content</option>
+              <option value="minor_safety">Minor safety / child safety</option>
+              <option value="trafficking">Trafficking / exploitation</option>
+              <option value="impersonation">Impersonation / stolen profile</option>
+              <option value="harassment">Harassment / threats</option>
+              <option value="copyright">Copyright / image rights</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label>What happened? (at least 10 characters)
+            <textarea name="details" rows="5" required minlength="10" maxlength="4000"></textarea>
+          </label>
+          <label>Evidence URL (optional, do not upload illegal material)
+            <input name="evidence_url" maxlength="500" placeholder="https://...">
+          </label>
+          <button class="btn btn--primary" type="submit" id="takedown-submit">Send takedown request</button>
+        </form>
+        <div id="takedown-result" role="status" aria-live="polite"></div>
+        <p class="meta">We process the information you submit to review your request, contact you if needed and meet legal obligations. Please do not include passwords, card numbers or identity documents. Requests can also be sent to <a href="mailto:support@litxtech.com">support@litxtech.com</a>.</p>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="/en/" aria-label="Sigo 18+ home">
+            <img class="brand-logo" src="/assets/sigo-logo-round.png" alt="" width="38" height="38">
+            Sigo
+            <span class="badge-18">18+</span>
+          </a>
+          <p>An 18+ social discovery app for real conversations. Built by LITXTECH LTD.</p>
+        </div>
+        <div class="footer-col">
+          <h3>Legal</h3>
+          <ul>
+            <li><a href="/legal">Legal &amp; policies</a></li>
+            <li><a href="/legal/terms">Terms of Service</a></li>
+            <li><a href="/legal/privacy">Privacy Policy</a></li>
+            <li><a href="/legal/complaints-appeals">Complaints, Takedown &amp; Appeals</a></li>
+            <li><a href="/legal/child-safety">Child Safety</a></li>
+          </ul>
+        </div>
+      </div>
+      <p class="footer-bottom">© 2026 LITXTECH LTD. Sigo is for adults 18 and over. Company No. 16745093.</p>
+    </div>
+  </footer>
+  <script src="/report-content.js?v=20261218a"></script>
+</body>
+</html>

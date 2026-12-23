@@ -4,7 +4,7 @@ import { env } from '@/config/env';
 
 // Askıda kalan istekler (mobil ağ geçişi, yarım kalan bağlantı) profil gibi
 // ekranları sonsuz yükleme durumunda bırakmasın diye her Supabase isteğine süre sınırı.
-const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
+const DEFAULT_REQUEST_TIMEOUT_MS = 12_000;
 const FUNCTION_REQUEST_TIMEOUT_MS = 60_000;
 const UPLOAD_REQUEST_TIMEOUT_MS = 120_000;
 

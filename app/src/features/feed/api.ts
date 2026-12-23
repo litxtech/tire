@@ -96,6 +96,8 @@ const ERROR_KEYS: Record<string, TranslationKey> = {
   invalid_content_type: 'feed.errors.report',
   invalid_parent: 'feed.errors.invalidParent',
   forbidden: 'feed.errors.forbidden',
+  posting_restricted: 'feed.errors.postingRestricted',
+  post_daily_limit_reached: 'feed.errors.postDailyLimitReached',
   not_authenticated: 'errors.sessionRequired',
   rate_limited: 'feed.errors.rateLimited',
   target_not_found: 'friends.errors.notFound',
@@ -476,7 +478,7 @@ export async function reportFeedContent(
   if (error) throw toFeedError(error, 'feed.errors.report');
 }
 
-/** Kullanýcýnýn keþfet listesi kartý için seçtiði medya kimliði; yoksa null. */
+/** Kullanï¿½cï¿½nï¿½n keï¿½fet listesi kartï¿½ iï¿½in seï¿½tiï¿½i medya kimliï¿½i; yoksa null. */
 export async function fetchMyDiscoverCover(): Promise<string | null> {
   try {
     const { data, error } = await supabase.rpc('get_my_discover_cover');
@@ -487,7 +489,7 @@ export async function fetchMyDiscoverCover(): Promise<string | null> {
   }
 }
 
-/** Keþfet kartý için gönderi fotoðrafý seçer; null seçimi kaldýrýr (profil fotoðrafý görünür). */
+/** Keï¿½fet kartï¿½ iï¿½in gï¿½nderi fotoï¿½rafï¿½ seï¿½er; null seï¿½imi kaldï¿½rï¿½r (profil fotoï¿½rafï¿½ gï¿½rï¿½nï¿½r). */
 export async function setDiscoverCover(mediaId: string | null): Promise<void> {
   const { error } = await supabase.rpc('set_discover_cover', { p_media_id: mediaId });
   if (error) throw toFeedError(error, 'feed.discoverCoverError');

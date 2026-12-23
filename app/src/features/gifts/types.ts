@@ -64,3 +64,8 @@ export interface PostGiftEvent extends GiftDisplayEvent {
   giftAssetKey: string;
   postId: string;
 }
+
+/** Profil hediyesinin sunucu makbuzu; çağrı veya gönderi hedefi yoktur. */
+export interface ProfileGiftEvent extends GiftDisplayEvent {
+  giftAssetKey: string;
+}

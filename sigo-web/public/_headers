@@ -47,3 +47,9 @@
 
 /robots.txt
   Cache-Control: public, max-age=3600
+
+/open/*
+  X-Robots-Tag: noindex, nofollow
+
+/open.js
+  Cache-Control: public, max-age=3600

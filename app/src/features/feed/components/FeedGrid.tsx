@@ -1,10 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { useFocusEffect } from 'expo-router';
-import { useVideoPlayer, VideoView } from 'expo-video';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
-  AppState,
   Pressable,
   StyleSheet,
   View,
@@ -25,42 +22,19 @@ export function videoDurationLabel(ms: number | null): string | null {
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
-function FeedVideoPreview({ uri }: { uri: string }) {
-  const player = useVideoPlayer(uri, (instance) => {
-    instance.muted = true;
-    instance.loop = true;
-    instance.timeUpdateEventInterval = 1;
-    instance.bufferOptions = { preferredForwardBufferDuration: 3, minBufferForPlayback: 1 };
-  });
-
-  useEffect(() => {
-    player.play();
-    return () => {
-      player.pause();
-    };
-  }, [player]);
-
-  return (
-    <VideoView
-      player={player}
-      style={StyleSheet.absoluteFill}
-      nativeControls={false}
-      contentFit="cover"
-      pointerEvents="none"
-    />
-  );
-}
-
 interface PostTileProps {
   post: FeedPost;
   size: number;
-  active: boolean;
   onPress: (post: FeedPost) => void;
   onLongPress?: (post: FeedPost) => void;
   showStatus?: boolean;
 }
 
-export function PostTile({ post, size, active, onPress, onLongPress, showStatus = true }: PostTileProps) {
+/**
+ * Izgara kartı yalnızca küçük resmi gösterir. Videolar ızgarada kendiliğinden
+ * oynatılmaz; tam boy video indirmesi kullanıcı gönderiye dokununca başlar.
+ */
+export function PostTile({ post, size, onPress, onLongPress, showStatus = true }: PostTileProps) {
   const { t } = useI18n();
   const media = post.media[0];
   if (!media) return null;
@@ -90,6 +64,7 @@ export function PostTile({ post, size, active, onPress, onLongPress, showStatus 
       {cover ? (
         <Image
           source={{ uri: cover }}
+          recyclingKey={post.id}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           cachePolicy="memory-disk"
@@ -100,7 +75,6 @@ export function PostTile({ post, size, active, onPress, onLongPress, showStatus 
           <Ionicons name="videocam-outline" size={22} color={colors.muted} />
         </View>
       )}
-      {isVideo && active ? <FeedVideoPreview uri={media.url} /> : null}
 
       {isVideo ? (
         <View style={styles.videoBadge}>
@@ -139,69 +113,17 @@ interface ProfilePostGridProps {
   items: FeedPost[];
   onPressPost: (post: FeedPost) => void;
   onLongPressPost?: (post: FeedPost) => void;
-  previewSeconds: number;
   horizontalPadding?: number;
-  /** İlk satırdaki en fazla 3 video sırayla, sessiz önizlenir. */
-  sequencePreview?: boolean;
 }
 
 export function ProfilePostGrid({
   items,
   onPressPost,
   onLongPressPost,
-  previewSeconds,
   horizontalPadding = spacing.xl,
-  sequencePreview = true,
 }: ProfilePostGridProps) {
   const { width } = useWindowDimensions();
   const size = Math.floor((width - horizontalPadding * 2 - GAP * 2) / 3);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
-
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => setAppActive(state === 'active'));
-    return () => sub.remove();
-  }, []);
-
-  const videoSequence = useMemo(
-    () =>
-      sequencePreview
-        ? items
-            .slice(0, 9)
-            .filter((post) => post.media[0]?.kind === 'video')
-            .slice(0, 3)
-            .map((post) => post.id)
-        : [],
-    [items, sequencePreview]
-  );
-
-  useFocusEffect(
-    useCallback(() => {
-      if (!appActive || videoSequence.length === 0) {
-        setActiveId(null);
-        return;
-      }
-      let cancelled = false;
-      let index = 0;
-      let timer: ReturnType<typeof setTimeout> | null = null;
-      const step = () => {
-        if (cancelled) return;
-        if (index >= videoSequence.length) {
-          setActiveId(null);
-          return;
-        }
-        setActiveId(videoSequence[index]);
-        index += 1;
-        timer = setTimeout(step, Math.max(1, previewSeconds) * 1000);
-      };
-      timer = setTimeout(step, 350);
-      return () => {
-        cancelled = true;
-        if (timer) clearTimeout(timer);
-        setActiveId(null);
-      };
-    }, [videoSequence, previewSeconds, appActive])
-  );
 
   const rows = useMemo(() => {
     const result: FeedPost[][] = [];
@@ -218,7 +140,6 @@ export function ProfilePostGrid({
               key={post.id}
               post={post}
               size={size}
-              active={appActive && activeId === post.id}
               onPress={onPressPost}
               onLongPress={onLongPressPost}
               showStatus={false}

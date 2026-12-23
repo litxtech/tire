@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { BackHeader } from '@/components/ui/BackHeader';
@@ -51,8 +51,10 @@ export default function NewMessageScreen() {
       ? t('messages.suggestedPeople')
       : t('messages.suggestedWomen');
 
-  async function openChat(contact: MessageContact) {
-    if (!user || startingId) return;
+  const startingRef = useRef(false);
+  const openChat = useCallback(async (contact: MessageContact) => {
+    if (!user || startingRef.current) return;
+    startingRef.current = true;
     setStartingId(contact.id);
     try {
       const conversationId = await startDirectConversation(contact.id);
@@ -84,9 +86,10 @@ export default function NewMessageScreen() {
     } catch {
       Alert.alert(t('messages.errorTitle'), t('messages.startFailed'));
     } finally {
+      startingRef.current = false;
       setStartingId(null);
     }
-  }
+  }, [user, router, t]);
 
   function renderEmpty() {
     if (loading) {
@@ -197,12 +200,12 @@ export default function NewMessageScreen() {
           keyboardDismissMode="on-drag"
           initialNumToRender={12}
           maxToRenderPerBatch={10}
-          windowSize={7}
+          windowSize={5}
           renderItem={({ item }) => (
             <ContactRow
               contact={item}
               starting={startingId === item.id}
-              onPress={() => void openChat(item)}
+              onPress={openChat}
             />
           )}
           ListEmptyComponent={renderEmpty()}

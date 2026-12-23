@@ -20,7 +20,7 @@ export function formatUsd(minor: number): string {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
-    minimumFractionDigits: minor % 100 === 0 ? 0 : 2,
+    minimumFractionDigits: 2,
   }).format(minor / 100);
 }
 

@@ -186,6 +186,7 @@ function parseConversation(raw: RawConversation): ConversationSummary {
 
 function errorKeyFor(message: string): TranslationKey | null {
   if (message.includes('blocked')) return 'messages.blocked';
+  if (message.includes('message_daily_limit_reached')) return 'messages.dailyLimitReached';
   if (message.includes('rate_limited')) return 'messages.rateLimited';
   if (message.includes('peer_unavailable')) return 'messages.peerUnavailable';
   if (message.includes('empty_message')) return 'messages.emptyMessage';

@@ -1,4 +1,14 @@
-export type Gender = 'female' | 'male' | 'other';
+export type Gender =
+  | 'female'
+  | 'male'
+  | 'gay'
+  | 'lesbian'
+  | 'bisexual'
+  | 'trans_woman'
+  | 'trans_man'
+  | 'non_binary'
+  | 'other'
+  | 'prefer_not_to_say';
 export type AppLanguage =
   | 'en'
   | 'tr'

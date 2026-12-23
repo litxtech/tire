@@ -6,6 +6,7 @@ import {
   activityHeartbeat,
   normalizeRoute,
   recordPageView,
+  reportClientInfo,
   resetActivityTracker,
   startActivitySession,
   syncActivity,
@@ -32,6 +33,7 @@ export function ActivityTracker() {
       resetActivityTracker();
       return;
     }
+    void reportClientInfo();
     void startActivitySession(normalizeRoute(pathRef.current));
     const timer = setInterval(() => {
       if (AppState.currentState !== 'active') return;

@@ -13,7 +13,7 @@ import {
   Tabs,
 } from '../components/ui';
 import { TrendChart } from '../components/Chart';
-import { useAsync, useDebouncedValue } from '../lib/hooks';
+import { useAsync, useDebouncedValue, useTabParam } from '../lib/hooks';
 import { rpc } from '../lib/rpc';
 import {
   dateInputValue,
@@ -138,7 +138,10 @@ const LIMIT = 25;
 export function Finance() {
   const [from, setFrom] = useState(dateInputValue(29));
   const [to, setTo] = useState(dateInputValue(0));
-  const [tab, setTab] = useState<TabId>('overview');
+  const [tab, setTab] = useTabParam<TabId>(
+    ['overview', 'payments', 'ledger', 'commissions'],
+    'overview',
+  );
 
   const overview = useAsync<FinanceOverview>(
     () => rpc('admin_finance_overview', { p_from: toIsoStart(from), p_to: toIsoEnd(to) }),
@@ -154,6 +157,7 @@ export function Finance() {
       />
 
       <Tabs
+        className="compact"
         tabs={[
           { id: 'overview', label: 'Özet' },
           { id: 'payments', label: 'Ödemeler' },
@@ -181,30 +185,35 @@ export function Finance() {
 function Overview({ data }: { data: FinanceOverview }) {
   return (
     <div className="stack">
-      <div className="stats-grid">
+      <div className="stats-grid compact">
         <Stat
+          compact
           label="Brüt satış"
           value={formatMoneyMinor(data.payments.gross_sales_minor)}
           hint={`${formatNumber(data.payments.paid_count)} ödenen işlem`}
           tone="positive"
         />
         <Stat
+          compact
           label="Satılan coin"
           value={formatCoins(data.payments.purchased_coins_sold)}
           hint={`${formatCoins(data.payments.bonus_coins_distributed)} bonus dağıtıldı`}
         />
         <Stat
+          compact
           label="Görüşme harcaması"
           value={formatCoins(data.coins.spent_coins)}
           hint={`${formatCoins(data.coins.refunded_coins)} iade`}
         />
         <Stat
+          compact
           label="Komisyon"
           value={formatPercentBps(data.settings.commission_rate_bps)}
           hint={data.settings.configured ? 'Dağıtım hazır' : 'Dağıtım yapılandırma bekliyor'}
           tone={data.settings.configured ? 'positive' : 'warning'}
         />
         <Stat
+          compact
           label="Bekleyen ödeme"
           value={formatNumber(data.payments.pending_count)}
           hint={`${formatNumber(data.payments.failed_count)} başarısız · ${formatNumber(
@@ -212,16 +221,19 @@ function Overview({ data }: { data: FinanceOverview }) {
           )} iade`}
         />
         <Stat
+          compact
           label="İade tutarı"
           value={formatMoneyMinor(data.refunds.refunded_minor)}
           hint={`${formatNumber(data.refunds.refund_count)} iade`}
         />
         <Stat
+          compact
           label="Net kazanç (dönem)"
           value={formatMoneyMinor(data.earnings.net_minor)}
           hint={`${formatCoins(data.earnings.net_coins)} coin`}
         />
         <Stat
+          compact
           label="Yapılandırma bekleyen kazanç"
           value={formatNumber(data.earnings.pending_configuration_entries)}
           hint="Oran/USD tanımlanana kadar dağıtılmaz"
@@ -300,7 +312,7 @@ function Overview({ data }: { data: FinanceOverview }) {
             </ul>
           )}
           <div className="sub-block">
-            <Link className="btn small" to="/earnings">
+            <Link className="btn xs" to="/earnings">
               Çekim yönetimine git
             </Link>
           </div>
@@ -369,7 +381,7 @@ function PaymentsTab({ from, to }: { from: string; to: string }) {
 
   return (
     <Card padded={false}>
-      <div className="toolbar">
+      <div className="toolbar compact">
         <label className="search-box">
           <input
             placeholder="Ödeme ID, kullanıcı, sağlayıcı referansı…"
@@ -404,7 +416,7 @@ function PaymentsTab({ from, to }: { from: string; to: string }) {
       {loading && !data && <Loading />}
       {data && (
         <>
-          <div className="table-wrap">
+          <div className="table-wrap compact">
             <table>
               <thead>
                 <tr>
@@ -482,7 +494,7 @@ function LedgerTab({ from, to }: { from: string; to: string }) {
 
   return (
     <Card padded={false}>
-      <div className="toolbar">
+      <div className="toolbar compact">
         <select
           className="input"
           value={entryType}
@@ -507,7 +519,7 @@ function LedgerTab({ from, to }: { from: string; to: string }) {
       {loading && !data && <Loading />}
       {data && (
         <>
-          <div className="table-wrap">
+          <div className="table-wrap compact">
             <table>
               <thead>
                 <tr>
@@ -579,7 +591,7 @@ function CommissionsTab({ from, to }: { from: string; to: string }) {
       {loading && !data && <Loading />}
       {data && (
         <>
-          <div className="table-wrap">
+          <div className="table-wrap compact">
             <table>
               <thead>
                 <tr>

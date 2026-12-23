@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState, type ComponentProps, type ReactNode } from 'react';
@@ -15,7 +16,7 @@ import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { TextButton } from '@/components/ui/TextButton';
-import { colors, radius, spacing } from '@/constants/theme';
+import { colors, isDarkTheme, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { isUsernameAvailable, signInWithEmail, updatePassword } from '@/features/auth/api';
 import { resolvePasswordAccess } from '@/features/auth/passwordAccess';
@@ -24,6 +25,8 @@ import { isStrongPassword, isValidUsername, normalizeUsername } from '@/features
 import { CountryPicker } from '@/features/countries/CountryPicker';
 import { countryName, flagEmoji, getCountry } from '@/features/countries/helpers';
 import { GenderSelector } from '@/features/profile/components/GenderSelector';
+import { profileVisuals } from '@/features/profile/profileVisuals';
+import { useTheme } from '@/features/theme/ThemeProvider';
 import { savePreferredCountryCode } from '@/features/localization/countryPreference';
 import { uploadMedia } from '@/features/media/upload';
 import { PriceStepper } from '@/features/discover/components/PriceStepper';
@@ -55,6 +58,8 @@ import { formatDate, profileCompletion } from '@/features/profile/utils';
 import { markProfileDirty } from '@/features/profile/refreshFlag';
 import { clearDiscoverCache } from '@/features/discover/cache';
 import { markDiscoverDirty } from '@/features/discover/refreshFlag';
+import { clearFeedPaneCache } from '@/features/feed/components/DiscoverFeedPane';
+import { markFeedDirty } from '@/features/feed/refreshFlag';
 import { ApiError } from '@/services/errors';
 import { DataError } from '@/services/dataErrors';
 import type { TranslationKey } from '@/i18n';
@@ -93,34 +98,81 @@ const KYC_LABEL: Record<KycStatus, TranslationKey> = {
 };
 
 function SectionCard({ icon, title, children }: { icon: IconName; title: string; children: ReactNode }) {
+  const { mode } = useTheme();
+  const visual = profileVisuals(mode);
+  const dark = isDarkTheme(mode);
+  const surfaceGradient: [string, string] =
+    mode === 'pink'
+      ? ['#FFFFFF', '#FFF0F7']
+      : dark
+        ? ['#1A1A1A', '#101010']
+        : ['#FFFFFF', '#F2F5FA'];
+  const borderColor = mode === 'pink' ? '#F8D7E7' : dark ? '#242424' : '#E4E9F1';
+
   return (
-    <Card
+    <View
       style={{
-        marginTop: spacing.lg,
-        gap: spacing.md,
-        borderWidth: 1,
-        borderColor: colors.border,
+        marginTop: spacing.md + 2,
+        borderRadius: radius.lg,
+        shadowColor: dark ? '#000000' : '#231A3D',
+        shadowOpacity: dark ? 0.4 : 0.06,
+        shadowRadius: 14,
+        shadowOffset: { width: 0, height: 6 },
+        elevation: 2,
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+      <LinearGradient
+        colors={surfaceGradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{
+          borderRadius: radius.lg,
+          borderWidth: 1,
+          borderColor,
+          padding: spacing.md + 2,
+          gap: 10,
+          overflow: 'hidden',
+        }}
+      >
         <View
+          pointerEvents="none"
           style={{
-            width: 30,
-            height: 30,
-            borderRadius: radius.sm,
-            backgroundColor: colors.accentSoft,
-            alignItems: 'center',
-            justifyContent: 'center',
+            position: 'absolute',
+            top: -46,
+            end: -36,
+            width: 124,
+            height: 124,
+            borderRadius: 62,
+            backgroundColor: dark ? 'rgba(255,22,133,0.09)' : 'rgba(255,22,133,0.05)',
           }}
-        >
-          <Ionicons name={icon} size={16} color={colors.accent} />
+        />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <LinearGradient
+            colors={visual.brandGradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{
+              width: 30,
+              height: 30,
+              borderRadius: radius.sm,
+              alignItems: 'center',
+              justifyContent: 'center',
+              shadowColor: '#FF1685',
+              shadowOpacity: 0.22,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 3 },
+              elevation: 2,
+            }}
+          >
+            <Ionicons name={icon} size={15} color="#FFFFFF" />
+          </LinearGradient>
+          <AppText style={{ fontSize: 15, fontWeight: '800', flex: 1 }} numberOfLines={1}>
+            {title}
+          </AppText>
         </View>
-        <AppText variant="heading" style={{ fontSize: 16, flex: 1 }} numberOfLines={1}>
-          {title}
-        </AppText>
-      </View>
-      {children}
-    </Card>
+        {children}
+      </LinearGradient>
+    </View>
   );
 }
 
@@ -357,6 +409,8 @@ function EditProfileScreenInner() {
       if (genderChanged) {
         clearDiscoverCache();
         markDiscoverDirty();
+        clearFeedPaneCache();
+        markFeedDirty();
       }
       setNotice('profile.edit.saved');
     } catch (err) {
@@ -884,7 +938,7 @@ function EditProfileScreenInner() {
           placeholder={t('profile.edit.bioPlaceholder')}
           multiline
           maxLength={300}
-          style={{ height: 96, paddingTop: spacing.md, textAlignVertical: 'top' }}
+          style={{ height: 84, paddingTop: spacing.sm + 4, textAlignVertical: 'top' }}
         />
 
         <View style={{ gap: spacing.xs }}>
@@ -895,12 +949,12 @@ function EditProfileScreenInner() {
             accessibilityRole="button"
             onPress={() => setPickerOpen(true)}
             style={{
-              height: 48,
+              height: 42,
               borderRadius: radius.md,
               borderWidth: 1,
               borderColor: colors.border,
               backgroundColor: colors.background,
-              paddingHorizontal: spacing.lg,
+              paddingHorizontal: spacing.md,
               flexDirection: 'row',
               alignItems: 'center',
               gap: spacing.sm,
@@ -908,7 +962,7 @@ function EditProfileScreenInner() {
           >
             {country ? (
               <>
-                <AppText style={{ fontSize: 20 }}>{flagEmoji(country.code)}</AppText>
+                <AppText style={{ fontSize: 18 }}>{flagEmoji(country.code)}</AppText>
                 <AppText variant="body" style={{ flex: 1 }}>
                   {countryName(country, language)}
                 </AppText>

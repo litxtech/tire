@@ -1,10 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Notice } from '@/components/ui/Notice';
 import { SIGO_BRAND } from '@/constants/brand';
 import { radius, spacing } from '@/constants/theme';
+import { trackAction } from '@/features/activity/tracker';
+import {
+  CoinPackageCard,
+  type CoinPackageCardPalette,
+} from '@/features/coins/components/CoinPackageCard';
 import type { CoinPackage } from '@/features/coins/packages';
 import type { CoinWallet } from '@/features/coins/types';
 import type { CoinPackagePricing } from '@/features/coins/useCoinPackagePricing';
@@ -14,185 +20,13 @@ import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 import { formatNumberValue } from '@/i18n/formatting';
 import { PACKAGE_NAME_KEYS } from '../ui';
-import { walletVisuals, type WalletVisuals } from '../walletVisuals';
+import { walletVisuals } from '../walletVisuals';
 
 type NoticeTone = 'info' | 'success' | 'error';
 
 interface PurchaseNotice {
   tone: NoticeTone;
   message: TranslationKey;
-}
-
-function BuyButton({
-  label,
-  onPress,
-  disabled,
-  loading,
-  highlighted,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled: boolean;
-  loading: boolean;
-  highlighted: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: disabled || loading }}
-      onPress={disabled || loading ? undefined : onPress}
-      style={({ pressed }) => ({
-        height: 42,
-        borderRadius: radius.md,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: highlighted ? SIGO_BRAND.white : SIGO_BRAND.primary,
-        opacity: disabled ? 0.55 : pressed ? 0.85 : 1,
-      })}
-    >
-      {loading ? (
-        <ActivityIndicator color={highlighted ? SIGO_BRAND.primary : SIGO_BRAND.white} />
-      ) : (
-        <AppText
-          variant="caption"
-          color={highlighted ? SIGO_BRAND.primary : SIGO_BRAND.white}
-          style={{ fontWeight: '700' }}
-        >
-          {label}
-        </AppText>
-      )}
-    </Pressable>
-  );
-}
-
-function PackageCard({
-  pkg,
-  configured,
-  buying,
-  displayPrice,
-  onBuy,
-}: {
-  pkg: CoinPackage;
-  configured: boolean;
-  buying: boolean;
-  displayPrice: string;
-  onBuy: () => void;
-}) {
-  const { t, locale } = useI18n();
-  const { width } = useWindowDimensions();
-  const { mode } = useTheme();
-  const v: WalletVisuals = walletVisuals(mode);
-  const highlighted = pkg.highlighted;
-  const singleColumn = highlighted || width < 360;
-  const titleColor = highlighted ? SIGO_BRAND.white : v.ink;
-  const secondaryColor = highlighted ? 'rgba(255,255,255,0.78)' : v.inkSecondary;
-
-  return (
-    <View
-      style={{
-        flexBasis: singleColumn ? '100%' : '46%',
-        flexGrow: 1,
-        backgroundColor: highlighted ? SIGO_BRAND.primary : v.card,
-        borderRadius: radius.lg,
-        padding: spacing.lg,
-        gap: spacing.sm,
-        borderWidth: 1,
-        borderColor: highlighted ? SIGO_BRAND.primary : v.border,
-      }}
-    >
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: spacing.sm,
-        }}
-      >
-        <AppText variant="heading" color={titleColor} numberOfLines={1} style={{ flex: 1 }}>
-          {PACKAGE_NAME_KEYS[pkg.code] ? t(PACKAGE_NAME_KEYS[pkg.code]) : pkg.name}
-        </AppText>
-        {highlighted ? (
-          <View
-            style={{
-              backgroundColor: v.goldSoft,
-              borderRadius: radius.full,
-              paddingHorizontal: spacing.sm,
-              paddingVertical: 2,
-            }}
-          >
-            <AppText variant="small" color={SIGO_BRAND.gold} style={{ fontWeight: '700' }}>
-              {t('wallet.popular')}
-            </AppText>
-          </View>
-        ) : null}
-      </View>
-
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <View
-          style={{
-            width: 22,
-            height: 22,
-            borderRadius: 11,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: highlighted ? 'rgba(255,255,255,0.2)' : v.soft,
-          }}
-        >
-          <Ionicons
-            name="disc"
-            size={13}
-            color={highlighted ? SIGO_BRAND.white : SIGO_BRAND.primary}
-          />
-        </View>
-        <AppText
-          variant="title"
-          color={titleColor}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.7}
-          style={{ flexShrink: 1 }}
-        >
-          {formatNumberValue(pkg.totalCoins, locale)}
-        </AppText>
-        <AppText variant="caption" color={secondaryColor}>
-          {t('wallet.coinUnit')}
-        </AppText>
-      </View>
-
-      <AppText variant="small" color={secondaryColor}>
-        {t('wallet.baseCoins', { count: formatNumberValue(pkg.baseCoins, locale) })}
-        {pkg.bonusCoins > 0
-          ? ` · ${t('wallet.plusBonus', { count: formatNumberValue(pkg.bonusCoins, locale) })}`
-          : ` · ${t('wallet.noBonus')}`}
-      </AppText>
-
-      <AppText
-        variant="heading"
-        color={titleColor}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.75}
-      >
-        {displayPrice}
-      </AppText>
-
-      <BuyButton
-        label={buying ? t('wallet.paymentStarting') : t('wallet.buy')}
-        onPress={onBuy}
-        disabled={!configured}
-        loading={buying}
-        highlighted={highlighted}
-      />
-      {!configured ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <Ionicons name="lock-closed" size={11} color={secondaryColor} />
-          <AppText variant="small" color={secondaryColor}>
-            {t('wallet.paymentPending')}
-          </AppText>
-        </View>
-      ) : null}
-    </View>
-  );
 }
 
 export function CoinPackagesTab({
@@ -204,6 +38,7 @@ export function CoinPackagesTab({
   priceByCode,
   pricing,
   purchaseNotice,
+  needCoins,
   onBuy,
 }: {
   packages: CoinPackage[];
@@ -214,10 +49,30 @@ export function CoinPackagesTab({
   priceByCode: Record<string, CoinPriceInfo>;
   pricing: CoinPackagePricing;
   purchaseNotice: PurchaseNotice | null;
+  /** Seçilen işlemin coin maliyeti; bakiye yetmiyorsa en uygun paket önerilir. */
+  needCoins?: number | null;
   onBuy: (pkg: CoinPackage) => void;
 }) {
   const { t, locale } = useI18n();
   const router = useRouter();
+  const shortfall =
+    needCoins && needCoins > wallet.totalCoins ? needCoins - wallet.totalCoins : 0;
+  const suggestion =
+    shortfall > 0
+      ? packages
+          .filter((pkg) => pkg.totalCoins >= shortfall)
+          .sort((a, b) => a.totalCoins - b.totalCoins)[0] ?? null
+      : null;
+  const trackRef = useRef(false);
+  useEffect(() => {
+    if (!suggestion || trackRef.current) return;
+    trackRef.current = true;
+    trackAction('checkout_need_shown', {
+      need: needCoins ?? null,
+      shortfall,
+      packageCode: suggestion.code,
+    });
+  }, [suggestion, needCoins, shortfall]);
   const storeCurrency =
     Object.values(priceByCode)
       .map((entry) => entry.currency?.trim().toUpperCase())
@@ -227,6 +82,20 @@ export function CoinPackagesTab({
     (Boolean(storeCurrency) && storeCurrency !== pricing.displayCurrency);
   const { mode } = useTheme();
   const v = walletVisuals(mode);
+  const palette: CoinPackageCardPalette = {
+    card: v.card,
+    border: v.border,
+    ink: v.ink,
+    inkSecondary: v.inkSecondary,
+    muted: v.muted,
+    accent: SIGO_BRAND.primary,
+    onAccent: SIGO_BRAND.white,
+    coin: SIGO_BRAND.gold,
+    coinSoft: v.goldSoft,
+    bonusBg: v.successSoft,
+    bonusText: v.success,
+    shadow: SIGO_BRAND.primary,
+  };
   const policyLines = [
     t('wallet.packagesPolicy.billing'),
     t('wallet.packagesPolicy.noCash'),
@@ -271,10 +140,24 @@ export function CoinPackagesTab({
 
       {purchaseNotice ? <Notice tone={purchaseNotice.tone} message={t(purchaseNotice.message)} /> : null}
 
+      {suggestion ? (
+        <Notice
+          tone="info"
+          message={t('wallet.packages.needBody', {
+            need: formatNumberValue(needCoins ?? 0, locale),
+            missing: formatNumberValue(shortfall, locale),
+            name: PACKAGE_NAME_KEYS[suggestion.code]
+              ? t(PACKAGE_NAME_KEYS[suggestion.code])
+              : suggestion.name,
+            coins: formatNumberValue(suggestion.totalCoins, locale),
+          })}
+        />
+      ) : null}
+
       {packages.length > 0 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
           {packages.map((pkg) => (
-            <PackageCard
+            <CoinPackageCard
               key={pkg.id}
               pkg={pkg}
               configured={configured}
@@ -283,6 +166,7 @@ export function CoinPackagesTab({
                 pricing.formatPrice(pkg, priceByCode[pkg.code] ?? null).primary
               }
               onBuy={() => onBuy(pkg)}
+              palette={palette}
             />
           ))}
         </View>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Chip } from '../../components/ui';
 import { PRESETS, TIMEZONES, useFinanceFilters } from './filters';
 
 const TXN_TYPES = [
@@ -74,13 +75,13 @@ export function FiltersBar() {
         <div className="row wrap gap" style={{ alignItems: 'center', justifyContent: 'space-between' }}>
           <div className="row wrap gap">
             {PRESETS.map((preset) => (
-              <button
+              <Chip
                 key={preset.id}
-                className={`btn tiny ${state.preset === preset.id ? 'primary' : ''}`}
+                active={state.preset === preset.id}
                 onClick={() => applyPreset(preset.id)}
               >
                 {preset.label}
-              </button>
+              </Chip>
             ))}
           </div>
           <div className="row gap" style={{ alignItems: 'center' }}>
@@ -98,10 +99,16 @@ export function FiltersBar() {
                 ))}
               </select>
             </label>
-            <button className="btn small" onClick={() => setOpen((v) => !v)}>
-              {open ? 'Filtreleri gizle' : `Birleşik filtreler${activeCount ? ` (${activeCount} aktif)` : ''}`}
-            </button>
-            <button className="btn small subtle" onClick={reset}>
+            <Chip
+              icon="filter"
+              active={open}
+              count={activeCount || undefined}
+              onClick={() => setOpen((v) => !v)}
+              title="Birleşik filtreleri aç / kapat"
+            >
+              {open ? 'Filtreleri gizle' : 'Birleşik filtreler'}
+            </Chip>
+            <button className="btn xs subtle" onClick={reset}>
               Temizle
             </button>
           </div>

@@ -25,6 +25,7 @@ import type {
   WealthWeek,
 } from '@/features/wealth/types';
 import { useI18n } from '@/i18n';
+import { getDateFormatter } from '@/i18n/formatting';
 
 type LeaderboardTab = 'wealth' | 'gifts';
 
@@ -76,7 +77,7 @@ function useWeekLabel() {
       const start = new Date(`${week.weekStart}T12:00:00`);
       const end = new Date(start);
       end.setDate(end.getDate() + 6);
-      const fmt = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' });
+      const fmt = getDateFormatter(locale, { day: 'numeric', month: 'short' });
       return `${fmt.format(start)} – ${fmt.format(end)}`;
     },
     [locale, t]

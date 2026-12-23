@@ -12,7 +12,7 @@ import {
   PageHeader,
   Tabs,
 } from '../components/ui';
-import { useAsync } from '../lib/hooks';
+import { useAsync, useTabParam } from '../lib/hooks';
 import { formatDateTime, formatNumber } from '../lib/format';
 import { friendlyError, rpc } from '../lib/rpc';
 import {
@@ -63,7 +63,7 @@ const QUICK_PROMPTS = [
 
 export function Ai() {
   const { hasPermission } = useAuth();
-  const [tab, setTab] = useState<TabId>('assistant');
+  const [tab, setTab] = useTabParam<TabId>(['assistant', 'translation', 'connection'], 'assistant');
 
   return (
     <>

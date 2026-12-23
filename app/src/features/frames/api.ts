@@ -188,6 +188,7 @@ interface RawProfileLevel {
   level: RawLevelRef | null;
   next_level: RawLevelRef | null;
   is_max_level: boolean;
+  total_purchased_coins?: number | string | null;
 }
 
 function mapLevelRef(row: RawLevelRef): ProfileLevelRef {
@@ -207,6 +208,7 @@ export async function fetchProfileLevel(userId: string): Promise<ProfileLevelInf
     level: raw?.level ? mapLevelRef(raw.level) : null,
     nextLevel: raw?.next_level ? mapLevelRef(raw.next_level) : null,
     isMaxLevel: Boolean(raw?.is_max_level),
+    totalPurchasedCoins: Number(raw?.total_purchased_coins ?? 0) || 0,
   };
 }
 

@@ -15,7 +15,7 @@ import {
   Stat,
   Tabs,
 } from '../components/ui';
-import { useAsync, useDebouncedValue } from '../lib/hooks';
+import { useAsync, useDebouncedValue, useTabParam } from '../lib/hooks';
 import { friendlyError, rpc } from '../lib/rpc';
 import {
   dateInputValue,
@@ -219,7 +219,10 @@ function localizedTitle(title: Record<string, string> | null | undefined): strin
 }
 
 export function Tasks() {
-  const [tab, setTab] = useState<'tasks' | 'rewards' | 'invites'>('tasks');
+  const [tab, setTab] = useTabParam<'tasks' | 'rewards' | 'invites'>(
+    ['tasks', 'rewards', 'invites'],
+    'tasks',
+  );
   const [from, setFrom] = useState(dateInputValue(29));
   const [to, setTo] = useState(dateInputValue(0));
 

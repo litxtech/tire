@@ -9,6 +9,7 @@ import {
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { fetchMyProfile, fetchOnboardingCompleted, signOut as apiSignOut } from '@/lib/api';
+import { reportAcquisition } from '@/lib/attribution';
 import { supabase } from '@/lib/supabase';
 import type { MyProfile } from '@/lib/types';
 
@@ -77,6 +78,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
       subscription.subscription.unsubscribe();
     };
   }, [loadProfile]);
+
+  // Oturum kurulunca kayıt kaynağını bildir (sosyal girişte metadata taşınamaz).
+  useEffect(() => {
+    if (!session?.user) return;
+    void reportAcquisition();
+  }, [session?.user?.id]);
 
   const refreshProfile = useCallback(async () => {
     const { data } = await supabase.auth.getSession();

@@ -24,6 +24,8 @@ import { FeatureControlsProvider } from '@/features/featureControls';
 import { UploadBanner } from '@/features/feed/UploadBanner';
 import { FramesSync } from '@/features/frames/FramesSync';
 import { GiftBroadcastHost } from '@/features/gifts/GiftBroadcastHost';
+import { PolicyConsentGate } from '@/features/legal/PolicyConsentGate';
+import { CountryAutoFill } from '@/features/localization/CountryAutoFill';
 import { LanguageSync } from '@/features/localization/LanguageSync';
 import { configureNotificationHandler } from '@/features/notifications/push';
 import { NotificationsProvider } from '@/features/notifications/NotificationsProvider';
@@ -32,6 +34,7 @@ import { CoinBillingProvider } from '@/features/payments/useCoinBilling';
 import { PresenceHeartbeat } from '@/features/presence/PresenceHeartbeat';
 import { UserPreviewProvider } from '@/features/profile/UserPreviewProvider';
 import { ScreenshotAttemptMonitor } from '@/features/security/ScreenshotAttemptMonitor';
+import { SupportChannelsProvider } from '@/features/support/SupportChannelsProvider';
 import { AttributionGate } from '@/features/referrals/AttributionGate';
 import { ThemeProvider, useTheme } from '@/features/theme/ThemeProvider';
 import { VipSync } from '@/features/vip/VipSync';
@@ -100,6 +103,7 @@ function AppShell() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, direction: isRTL ? 'rtl' : 'ltr' }}>
       <FeatureControlsProvider>
+      <SupportChannelsProvider>
       <AuthProvider>
         <ScreenshotAttemptMonitor />
         <CoinBillingProvider>
@@ -107,10 +111,12 @@ function AppShell() {
           <CallPreferencesProvider>
           <OnboardingGate>
             <LanguageSync />
+            <CountryAutoFill />
             <SessionGuard />
             <PushBridge />
             <ActivityTracker />
             <AttributionGate />
+            <PolicyConsentGate />
             <CallProvider>
               <CallTones />
               <CallStageProvider>
@@ -165,6 +171,7 @@ function AppShell() {
         </NotificationsProvider>
         </CoinBillingProvider>
       </AuthProvider>
+      </SupportChannelsProvider>
       </FeatureControlsProvider>
       {launchDone ? null : <LaunchSplash onFinish={finishLaunch} />}
     </View>

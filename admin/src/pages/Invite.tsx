@@ -15,7 +15,7 @@ import {
   Stat,
   Tabs,
 } from '../components/ui';
-import { useAsync, useDebouncedValue } from '../lib/hooks';
+import { useAsync, useDebouncedValue, useTabParam } from '../lib/hooks';
 import { formatCoins, formatDateTime, formatNumber, shortId } from '../lib/format';
 import { friendlyError, rpc } from '../lib/rpc';
 
@@ -372,7 +372,10 @@ function campaignForm(campaign: Campaign): CampaignForm {
 export function Invite() {
   const { hasPermission } = useAuth();
   const canManage = hasPermission('invite.manage');
-  const [tab, setTab] = useState<InviteTab>('overview');
+  const [tab, setTab] = useTabParam<InviteTab>(
+    ['overview', 'referrals', 'rewards', 'campaign'],
+    'overview',
+  );
 
   const summary = useAsync(() => rpc<Summary>('admin_referral_summary'), []);
 

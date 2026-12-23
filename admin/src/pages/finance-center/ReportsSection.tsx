@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { rpc } from '../../lib/rpc';
 import { useAsync } from '../../lib/hooks';
 import { useAuth } from '../../auth/AuthProvider';
-import { Card, ErrorBox, InfoBanner, Loading, Pager } from '../../components/ui';
+import { ActionMenu, Card, ErrorBox, IconButton, Loading, Note, Pager } from '../../components/ui';
 import { formatTimeInTz, useFinanceFilters } from './filters';
 import { DataTable, StatusBadge, Tiles, base64ToBytes, downloadBlob, dt, duration, formatDateTime, logFinanceAction, money, num, printPdfBlob, shareFile } from './shared';
 import type { Rec } from './shared';
@@ -1217,15 +1217,15 @@ export function ReportsSection({}: SectionProps) {
   const archiveRows = (archive.data?.rows ?? []) as Rec[];
 
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
-      <InfoBanner title="Gerçek PDF raporları · WhatsApp’a dosya olarak paylaşım" tone="info">
+    <div style={{ display: 'grid', gap: 14 }}>
+      <Note tone="info" icon="info" title="Gerçek PDF raporları · WhatsApp’a dosya olarak paylaşım">
         Raporlar gerçek, indirilebilir ve yazdırılabilir PDF belgesi olarak üretilir (logo, başlık, oluşturma tarihi, aralık, saat dilimi, özet kartları, grafikler, detay tabloları, toplamlar, sayfa numaraları ve oluşturan admin adı ile). Paylaşımda yönlendirme linki değil, gerçek PDF dosyası paylaşım ekranına aktarılır; desteklenen tarayıcılarda dosya olarak paylaşılır, desteklenmiyorsa dosya indirilir. Oluşturulan tüm raporlar arşive kaydedilir ve denetim kaydına yazılır.
-      </InfoBanner>
+      </Note>
 
       {!canExport && (
-        <InfoBanner title="Dışa aktarma yetkisi gerekli" tone="warning">
+        <Note tone="warning" icon="lock" title="Dışa aktarma yetkisi gerekli">
           Rapor oluşturmak, indirmek, yazdırmak veya paylaşmak için <strong>finance.center.export</strong> yetkisi gerekir. Arşiv listesini görüntüleyebilirsiniz; indirme/paylaşma için yetkili bir yöneticiye başvurun.
-        </InfoBanner>
+        </Note>
       )}
 
       <Card title="PDF raporu oluştur" subtitle={`Rapor aralığı: ${state.from} – ${state.to} · Saat dilimi: ${state.timezone} · Oluşturan admin: ${adminName}`}>
@@ -1242,12 +1242,14 @@ export function ReportsSection({}: SectionProps) {
             <button className="btn small primary" disabled={!canExport || busy !== null} onClick={() => void handlePdf()}>
               {busy === 'pdf' ? 'PDF oluşturuluyor…' : 'PDF oluştur (arşivle)'}
             </button>
-            <button className="btn small" disabled={!canExport || busy !== null} onClick={() => void handleSpreadsheet('csv')}>
-              {busy === 'csv' ? 'CSV hazırlanıyor…' : 'CSV indir'}
-            </button>
-            <button className="btn small" disabled={!canExport || busy !== null} onClick={() => void handleSpreadsheet('xlsx')}>
-              {busy === 'xlsx' ? 'Excel hazırlanıyor…' : 'Excel indir'}
-            </button>
+            <ActionMenu
+              label={busy === 'csv' || busy === 'xlsx' ? 'Hazırlanıyor…' : 'Tablo olarak indir'}
+              disabled={!canExport || busy !== null}
+              items={[
+                { id: 'csv', label: 'CSV', icon: 'download', onSelect: () => void handleSpreadsheet('csv') },
+                { id: 'xlsx', label: 'Excel', icon: 'download', onSelect: () => void handleSpreadsheet('xlsx') },
+              ]}
+            />
           </div>
           <div className="muted" style={{ fontSize: 12 }}>{selectedKind.description}</div>
           {kind === 'user_pair_calls' && (
@@ -1353,18 +1355,33 @@ export function ReportsSection({}: SectionProps) {
                     const isPdf = String(r.format) === 'pdf';
                     const disabled = !canExport || archiveBusyId !== null;
                     return (
-                      <div className="row gap" style={{ gap: 4 }}>
-                        <button className="btn tiny" disabled={disabled} onClick={() => void handleArchiveAction(r, 'download')}>
-                          {archiveBusyId === `${id}-download` ? '…' : 'İndir'}
-                        </button>
+                      <div className="row-actions">
+                        <IconButton
+                          icon="download"
+                          size="sm"
+                          tone="outline"
+                          disabled={disabled}
+                          label={archiveBusyId === `${id}-download` ? 'İndiriliyor…' : 'İndir'}
+                          onClick={() => void handleArchiveAction(r, 'download')}
+                        />
                         {isPdf && (
                           <>
-                            <button className="btn tiny" disabled={disabled} onClick={() => void handleArchiveAction(r, 'print')}>
-                              {archiveBusyId === `${id}-print` ? '…' : 'Yazdır'}
-                            </button>
-                            <button className="btn tiny" disabled={disabled} onClick={() => void handleArchiveAction(r, 'share')}>
-                              {archiveBusyId === `${id}-share` ? '…' : 'Paylaş'}
-                            </button>
+                            <IconButton
+                              icon="print"
+                              size="sm"
+                              tone="outline"
+                              disabled={disabled}
+                              label={archiveBusyId === `${id}-print` ? 'Yazdırılıyor…' : 'Yazdır'}
+                              onClick={() => void handleArchiveAction(r, 'print')}
+                            />
+                            <IconButton
+                              icon="share"
+                              size="sm"
+                              tone="outline"
+                              disabled={disabled}
+                              label={archiveBusyId === `${id}-share` ? 'Paylaşılıyor…' : 'Paylaş'}
+                              onClick={() => void handleArchiveAction(r, 'share')}
+                            />
                           </>
                         )}
                       </div>

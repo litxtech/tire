@@ -3,7 +3,7 @@ import { useFeature } from '@/features/featureControls';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
-import { colors, radius, spacing } from '@/constants/theme';
+import { colors, radius } from '@/constants/theme';
 import { useTheme } from '@/features/theme/ThemeProvider';
 import { useI18n } from '@/i18n';
 import { profileVisuals } from '../profileVisuals';
@@ -24,10 +24,17 @@ export function ProfileHeroActions({
   if (!editOn && !friendsOn) return null;
 
   return (
-    <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+    <View style={{ flexDirection: 'row', gap: 10 }}>
       {editOn ? (
-      <Pressable accessibilityRole="button" onPress={onEdit} style={{ flex: 1 }}>
-        {({ pressed }) => (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onEdit}
+          style={({ pressed }) => ({
+            flex: 1,
+            transform: [{ scale: pressed ? 0.97 : 1 }],
+            opacity: pressed ? 0.92 : 1,
+          })}
+        >
           <LinearGradient
             colors={visual.brandGradient}
             start={{ x: 0, y: 0 }}
@@ -39,30 +46,43 @@ export function ProfileHeroActions({
               alignItems: 'center',
               justifyContent: 'center',
               gap: 6,
-              opacity: pressed ? 0.88 : 1,
+              overflow: 'hidden',
               shadowColor: '#FF1685',
-              shadowOpacity: 0.24,
+              shadowOpacity: 0.34,
               shadowRadius: 12,
               shadowOffset: { width: 0, height: 5 },
-              elevation: 3,
+              elevation: 5,
             }}
           >
-            <Ionicons name="pencil" size={16} color="#FFFFFF" />
+            <LinearGradient
+              colors={['rgba(255,255,255,0.24)', 'rgba(255,255,255,0)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              pointerEvents="none"
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '60%' }}
+            />
+            <Ionicons name="pencil" size={15} color="#FFFFFF" />
             <AppText
               color="#FFFFFF"
               numberOfLines={1}
-              style={{ fontSize: 15, fontWeight: '700' }}
+              style={{ fontSize: 14, fontWeight: '800', letterSpacing: 0.1 }}
             >
               {t('profile.edit')}
             </AppText>
           </LinearGradient>
-        )}
-      </Pressable>
+        </Pressable>
       ) : null}
 
       {friendsOn ? (
-      <Pressable accessibilityRole="button" onPress={onFriends} style={{ flex: 1 }}>
-        {({ pressed }) => (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onFriends}
+          style={({ pressed }) => ({
+            flex: 1,
+            transform: [{ scale: pressed ? 0.97 : 1 }],
+            opacity: pressed ? 0.88 : 1,
+          })}
+        >
           <View
             style={{
               height: 46,
@@ -74,16 +94,19 @@ export function ProfileHeroActions({
               backgroundColor: visual.brandSoft,
               borderWidth: 1,
               borderColor: visual.brandBorder,
-              opacity: pressed ? 0.85 : 1,
+              shadowColor: '#000000',
+              shadowOpacity: 0.06,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 3 },
+              elevation: 2,
             }}
           >
-            <Ionicons name="people-outline" size={17} color={colors.text} />
-            <AppText numberOfLines={1} style={{ fontSize: 15, fontWeight: '700' }}>
+            <Ionicons name="people-outline" size={16} color={colors.text} />
+            <AppText numberOfLines={1} style={{ fontSize: 14, fontWeight: '800' }}>
               {t('friends.title')}
             </AppText>
           </View>
-        )}
-      </Pressable>
+        </Pressable>
       ) : null}
     </View>
   );

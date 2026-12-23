@@ -1,4 +1,5 @@
-import { SITE, ASSET_VERSION, escapeHtml, absolute } from './config.mjs';
+import { SITE, ASSET_VERSION, escapeHtml, absolute, storeLinks } from './config.mjs';
+import { isCtaPilotPage, dockCopy } from './cta-pilot.mjs';
 import { INLINE_HEAD_CSS } from './inline-css.mjs';
 import { LANGUAGES, getLanguage } from './languages/index.mjs';
 import { COUNTRIES } from './countries.mjs';
@@ -12,6 +13,7 @@ import { WORLD_TIME_NAMES } from './world-time-names.mjs';
 import { worldTimeCopy, fillWorldCopy } from './world-time-i18n.mjs';
 import { GROWTH_CALL_TOPICS } from './landings-growth-call.mjs';
 import { COIN_LANDING_TOPICS } from './landings-coins.mjs';
+import { SIGO_HUB_NAV } from './landings-sigo-hub.mjs';
 import { LANGUAGE_PRACTICE_TOPICS } from './landings-language-practice.mjs';
 import { HOBBY_TOPICS } from './landings-hobbies.mjs';
 import { MISSING_ALTERNATIVE_TOPICS } from './landings-missing-alternatives.mjs';
@@ -19,11 +21,38 @@ import { VIP_TOPICS } from './landings-vip.mjs';
 import { DATING_ALT_TOPICS, RELATIONSHIP_TOPICS } from './landings-dating.mjs';
 import { MESSAGING_ALT_TOPICS, SOCIAL_ALT_TOPICS, PRIVACY_TOPICS } from './landings-messaging.mjs';
 import { geoNotice } from './landings-search-variants.mjs';
-import { applyPages, applyPageForPath, APPLY_SLUGS } from './apply.mjs';
+import { applyPages, applyPageForPath, applyPathFor, PROGRAMS as APPLY_PROGRAMS } from './apply.mjs';
+import { PARTNER_NAV_LABELS, partnerPathFor, partnerCategoryLabel } from './partners.mjs';
 import { countryTopicsForCountry } from './country-topics.mjs';
 import { COIN_PACKAGES, COIN_COPY } from './coin-copy.mjs';
 import { refundPolicyPathFor } from './refund-policy-copy.mjs';
 import { IDENTITY_COPY, IDENTITY_KEYS } from './identity-copy.mjs';
+import {
+  ABOUT_FAQ_TITLES,
+  ABOUT_LABELS,
+  ABOUT_TEASERS,
+  ABOUT_UPDATED,
+  ABOUT_UPDATED_LABEL,
+  BRAND_NAMES,
+  COMPANY,
+  aboutPathFor,
+} from './about.mjs';
+import { HELP_LANDINGS } from './landings-help.mjs';
+import {
+  announcementUi,
+  announcementIndexPath,
+  announcementPath,
+  getAnnouncements,
+  readingMinutes,
+  announcementDay,
+} from './announcements.mjs';
+
+// Localized help/center page for a topic, or null when a locale has no page.
+function helpPathFor(code, topic) {
+  const page = HELP_LANDINGS.find((item) => item.language === code && item.topic === topic);
+  return page ? `/${code}/${page.slug}/` : null;
+}
+
 
 const SKIP = {
   en: 'Skip to content', tr: 'İçeriğe geç', es: 'Ir al contenido', ar: 'تخطَّ إلى المحتوى',
@@ -244,38 +273,58 @@ const ICONS = {
 const FEATURE_ICONS = [ICONS.pin, ICONS.chat, ICONS.video, ICONS.translate, ICONS.gift, ICONS.shield];
 
 const STORE_STATUS = {
-  en: 'App Store: available to download now. Google Play: launching in a few days — the link will go live here.',
-  tr: 'App Store: şimdi indirilebilir. Google Play: birkaç gün içinde yayında — bağlantı burada açılacak.',
-  es: 'App Store: ya disponible para descargar. Google Play: se lanza en unos días; el enlace se activará aquí.',
-  ar: 'App Store: متاح للتنزيل الآن. Google Play: يصدر خلال أيام قليلة — سيُفعّل الرابط هنا.',
-  fil: 'App Store: available nang i-download ngayon. Google Play: ilalabas sa loob ng ilang araw — magiging live ang link dito.',
-  pt: 'App Store: disponível para baixar agora. Google Play: será lançado em alguns dias — o link ficará ativo aqui.',
-  fr: 'App Store : disponible au téléchargement. Google Play : lancement dans quelques jours — le lien sera actif ici.',
-  de: 'App Store: jetzt zum Download verfügbar. Google Play: Start in wenigen Tagen — der Link wird hier aktiv.',
-  ru: 'App Store: доступно для загрузки уже сейчас. Google Play: запуск через несколько дней — ссылка появится здесь.',
-  hi: 'App Store: अभी डाउनलोड के लिए उपलब्ध। Google Play: कुछ दिनों में लॉन्च — लिंक यहीं उपलब्ध होगा।',
-  id: 'App Store: tersedia untuk diunduh sekarang. Google Play: segera hadir dalam beberapa hari — tautan akan aktif di sini.',
-  th: 'App Store: ดาวน์โหลดได้แล้วตอนนี้ Google Play: เปิดตัวในอีกไม่กี่วัน — ลิงก์จะใช้งานได้ที่นี่',
-  ja: 'App Store：今すぐダウンロード可能。Google Play：数日以内に公開予定 — リンクはこちらで有効になります。',
-  ko: 'App Store: 지금 다운로드 가능. Google Play: 며칠 안에 출시 예정 — 링크가 여기에서 활성화됩니다.',
-  zh: 'App Store：现已可下载。Google Play：将在几天内上线——链接会在这里生效。',
-  ms: 'App Store: tersedia untuk dimuat turun sekarang. Google Play: akan dilancarkan dalam beberapa hari — pautan akan aktif di sini.',
-  fa: 'App Store: اکنون برای دانلود در دسترس است. Google Play: طی چند روز آینده منتشر می‌شود — پیوند اینجا فعال خواهد شد.',
+  en: 'App Store and Google Play: available to download now.',
+  tr: 'App Store ve Google Play: şimdi indirilebilir.',
+  es: 'App Store y Google Play: disponibles para descargar ahora.',
+  ar: 'App Store وGoogle Play: متاحان للتنزيل الآن.',
+  fil: 'App Store at Google Play: available nang i-download ngayon.',
+  pt: 'App Store e Google Play: disponíveis para baixar agora.',
+  fr: 'App Store et Google Play : disponibles au téléchargement.',
+  de: 'App Store und Google Play: jetzt zum Download verfügbar.',
+  ru: 'App Store и Google Play: доступны для загрузки уже сейчас.',
+  hi: 'App Store और Google Play: अभी डाउनलोड के लिए उपलब्ध।',
+  id: 'App Store dan Google Play: tersedia untuk diunduh sekarang.',
+  th: 'App Store และ Google Play: ดาวน์โหลดได้แล้วตอนนี้',
+  ja: 'App Store・Google Play：今すぐダウンロード可能。',
+  ko: 'App Store 및 Google Play: 지금 다운로드 가능.',
+  zh: 'App Store 和 Google Play：现已可下载。',
+  ms: 'App Store dan Google Play: tersedia untuk dimuat turun sekarang.',
+  fa: 'App Store وGoogle Play: اکنون برای دانلود در دسترس هستند.',
 };
 
 function storeStatus(lang) {
   return STORE_STATUS[lang.code] || STORE_STATUS.en;
 }
 
+// ---------------------------------------------------------------------------
+// Sayfa bazlı UTM bağlamı.
+//
+// head(page) dokümanın tamamını senkron kurduğu için (renderMain → storeButtons)
+// modül değişkeni yeterlidir; iş parçacığı paylaşımı yok. Bağlam hiç kurulmadıysa
+// makul bir varsayılan (`site`) kullanılır, böylece hiçbir bağlantı utm'siz kalmaz.
+// ---------------------------------------------------------------------------
+const CTA_DEFAULT = { medium: 'seo', campaign: 'store_cta', content: 'site' };
+let ctaContext = CTA_DEFAULT;
+
+function ctaContextFor(page) {
+  const type = page?.type || 'other';
+  return {
+    medium: `seo_${type}`,
+    campaign: 'store_cta',
+    content: page?.path || 'site',
+  };
+}
+
 function storeButtons(lang, { big = false } = {}) {
   const labels = lang.labels;
+  const links = storeLinks(ctaContext);
   return `
-        <div class="store-row${big ? ' store-row--big' : ''}">
-          <a class="store-btn" href="${SITE.playStore}" target="_blank" rel="noopener" data-track-store="google_play" data-platform="android">
+        <div class="store-row${big ? ' store-row--big' : ''}" data-cta-slot="body" data-utm-content="${escapeHtml(links.content)}">
+          <a class="store-btn" href="${escapeHtml(links.play)}" target="_blank" rel="noopener" data-track-store="google_play" data-platform="android" data-cta-slot="body">
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M4.2 2.6 14 12l-9.8 9.4c-.5-.3-.8-.9-.8-1.6V4.2c0-.7.3-1.3.8-1.6Z" fill="#41cdf4"/><path d="M14 12 4.2 2.6c.3-.2.7-.3 1.1-.2l11 6.3L14 12Z" fill="#46e6a5"/><path d="M14 12l2.3 3.3-11 6.3c-.4.2-.8.1-1.1-.2L14 12Z" fill="#ff3d9a"/><path d="m16.3 8.7 3.5 2c1 .6 1 1.9 0 2.5l-3.5 2.1L14 12l2.3-3.3Z" fill="#ffd400"/></svg>
             <span><small>Get it on</small><strong>Google Play</strong></span>
           </a>
-          <a class="store-btn" href="${SITE.appStore}" target="_blank" rel="noopener" data-track-store="app_store" data-platform="ios">
+          <a class="store-btn" href="${escapeHtml(links.appStore)}" target="_blank" rel="noopener" data-track-store="app_store" data-platform="ios" data-cta-slot="body">
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16.6 12.9c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9-.7 0-1.8-.9-3-.8-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.3 3 2.3 1.2 0 1.6-.8 3.1-.8 1.4 0 1.8.8 3.1.8 1.3 0 2.1-1.1 2.9-2.2.9-1.3 1.3-2.6 1.3-2.7-.1 0-2.9-1.1-2.9-3.8ZM14.3 5.9c.6-.8 1.1-1.9 1-3-.9 0-2 .6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3Z"/></svg>
             <span><small>Download on the</small><strong>App Store</strong></span>
           </a>
@@ -286,6 +335,7 @@ function storeButtons(lang, { big = false } = {}) {
 
 function head(page) {
   const lang = page.lang;
+  ctaContext = ctaContextFor(page);
   const alternates = page.alternates
     .map(
       (alt) =>
@@ -297,7 +347,17 @@ function head(page) {
     : '';
   const showcase = SHOWCASE_LABELS[lang.code] || SHOWCASE_LABELS.en;
   const regionalImage = page.type === 'country' ? countryPageImage(page.data) : null;
-  const shareImage = regionalImage
+  const announcementCover =
+    page.type === 'announcement' && page.data.cover_image_url
+      ? {
+          url: page.data.cover_image_url,
+          width: null,
+          height: null,
+          alt: page.data.cover_image_alt || page.data.title,
+          type: '',
+        }
+      : null;
+  const shareImage = announcementCover || (regionalImage
     ? {
         url: absolute(regionalImage.src),
         width: regionalImage.width,
@@ -311,17 +371,24 @@ function head(page) {
         height: SITE.ogImageHeight,
         alt: showcase.banner,
         type: '',
-      };
+      });
   const shareImageType = shareImage.type
     ? `\n  <meta property="og:image:type" content="${escapeHtml(shareImage.type)}">`
     : '';
-  const isArticle = page.type === 'post';
+  const shareImageSize = shareImage.width
+    ? `\n  <meta property="og:image:width" content="${shareImage.width}">
+  <meta property="og:image:height" content="${shareImage.height}">`
+    : '';
+  const isArticle = page.type === 'post' || page.type === 'announcement';
   const isWorld = page.type === 'worldHub' || page.type === 'worldCountry';
   const ogType = isArticle ? 'article' : 'website';
+  const articleSection = page.type === 'announcement'
+    ? (page.categoryLabel || announcementUi(lang.code).label)
+    : 'Guides';
   const articleMeta = isArticle
     ? `\n  <meta property="article:published_time" content="${escapeHtml(page.published || page.lastmod)}">
   <meta property="article:modified_time" content="${escapeHtml(page.updated || page.lastmod)}">
-  <meta property="article:section" content="Guides">`
+  <meta property="article:section" content="${escapeHtml(articleSection)}">`
     : '';
   const jsonLdText = buildJsonLd(page);
   const verification = [
@@ -358,9 +425,7 @@ ${alternates}${xDefault}
   <meta property="og:title" content="${escapeHtml(page.title)}">
   <meta property="og:description" content="${escapeHtml(page.description)}">
   <meta property="og:url" content="${escapeHtml(page.canonical)}">
-  <meta property="og:image" content="${escapeHtml(shareImage.url)}">${shareImageType}
-  <meta property="og:image:width" content="${shareImage.width}">
-  <meta property="og:image:height" content="${shareImage.height}">
+  <meta property="og:image" content="${escapeHtml(shareImage.url)}">${shareImageType}${shareImageSize}
   <meta property="og:image:alt" content="${escapeHtml(shareImage.alt)}">
   <meta property="og:locale" content="${escapeHtml(lang.storeLocale.replace('-', '_'))}">${articleMeta}
   <meta name="twitter:card" content="summary_large_image">
@@ -380,7 +445,7 @@ ${renderMain(page)}
   </main>
   ${consentBanner(lang)}
   ${renderFooter(page)}
-  ${appCard(lang)}
+  ${isCtaPilotPage(page) ? ctaDock(page) : appCard(lang)}
 </body>
 </html>`;
 }
@@ -390,10 +455,15 @@ function renderHeader(page) {
   const labels = lang.labels;
   const home = homePath(lang);
   const blog = BLOG_INDEXES[lang.code] ? `/${lang.code}/${lang.slugs.blog}/` : null;
-  const applySlug = APPLY_SLUGS[lang.code] || 'apply';
   // Header and footer link to the Agency Program application page; the label
-  // matches the page's search intent ("Ajans Başvuru" in Turkish).
-  const applyText = AGENCY_APPLY_LABELS[lang.code] || AGENCY_APPLY_LABELS.en;
+  // matches the page's search intent ("Ajans Başvuru" in Turkish). Locales
+  // without a localized form share the English page, so the link never 301s.
+  // The header slot now carries the Global Partner hub (four tracks plus the
+  // application forms). Locales without localized partner pages resolve to the
+  // English hub, and the direct agency application link stays in the footer, so
+  // the nav never grows a tenth item and never overflows on smaller desktops.
+  const partnerHref = partnerPathFor(lang.code, 'hub');
+  const partnerText = PARTNER_NAV_LABELS[lang.code] || PARTNER_NAV_LABELS.en;
   const menu = languageMenu(page);
   const langItems = menu
     .map(
@@ -405,7 +475,7 @@ function renderHeader(page) {
     <div class="wrap">
       <nav class="nav" aria-label="Main navigation">
         <a class="brand" href="${home}" aria-label="${SITE.brand} 18+ — ${escapeHtml(labels.home)}">
-          <img class="brand-logo" src="/assets/logo-mark.svg" alt="${SITE.brand}" width="38" height="38">
+          <img class="brand-logo" src="/assets/sigo-logo-round.png" alt="${SITE.brand}" width="38" height="38">
           ${SITE.brand}
           <span class="badge-18">18+</span>
         </a>
@@ -415,7 +485,8 @@ function renderHeader(page) {
           <a href="${home}#safety">${escapeHtml(labels.safety)}</a>
           <a href="/${lang.code}/${lang.slugs.faq}/">${escapeHtml(labels.faq)}</a>
           ${blog ? `<a href="${blog}">${escapeHtml(labels.blog)}</a>` : ''}
-          <a href="/${lang.code}/${applySlug}/agency/">${escapeHtml(applyText)}</a>
+          <a href="${announcementIndexPath(lang)}">${escapeHtml(announcementUi(lang.code).label)}</a>
+          <a href="${escapeHtml(partnerHref)}">${escapeHtml(partnerText)}</a>
           <a href="/app/">${escapeHtml(labels.webApp)}</a>
           <a class="nav-download" href="/${lang.code}/${lang.slugs.download}/">${escapeHtml(labels.get)}</a>
         </div>
@@ -448,6 +519,9 @@ function crumbs(page) {
   const trail = [{ label: lang.labels.breadcrumbHome, href: homePath(lang) }];
   if (page.type === 'post') {
     trail.push({ label: lang.labels.blog, href: `/${lang.code}/${lang.slugs.blog}/` });
+  }
+  if (page.type === 'announcement') {
+    trail.push({ label: announcementUi(lang.code).label, href: announcementIndexPath(lang) });
   }
   if (page.type === 'city' || page.type === 'district' || page.type === 'neighborhood') {
     trail.push({
@@ -482,6 +556,12 @@ function crumbs(page) {
   if (page.type === 'worldCountry') {
     trail.push({ label: page.data.copy.ui.worldClock, href: worldHubPath(lang) });
   }
+  if (page.type === 'partner' && page.category !== 'hub') {
+    trail.push({
+      label: PARTNER_NAV_LABELS[lang.code] || PARTNER_NAV_LABELS.en,
+      href: partnerPathFor(lang.code, 'hub'),
+    });
+  }
   const items = trail
     .map(
       (item) =>
@@ -491,7 +571,9 @@ function crumbs(page) {
   const current =
     page.type === 'post'
       ? page.data.title
-      : page.type === 'city' || page.type === 'district' || page.type === 'neighborhood'
+      : page.type === 'announcement'
+        ? page.data.title
+        : page.type === 'city' || page.type === 'district' || page.type === 'neighborhood'
         ? page.data.name
         : page.type === 'localIntent'
           ? `${page.data.topicLabel} · ${page.data.name}`
@@ -501,7 +583,11 @@ function crumbs(page) {
               ? identityBreadcrumbName(page)
               : page.type === 'worldCountry'
                 ? page.data.name
-                : page.h1;
+                : page.type === 'partner'
+                  ? page.category === 'hub'
+                    ? PARTNER_NAV_LABELS[lang.code] || PARTNER_NAV_LABELS.en
+                    : partnerCategoryLabel(lang.code, page.category)
+                  : page.h1;
   return `<nav class="crumb" aria-label="Breadcrumb"><ol>${items}<li><span aria-current="page">${escapeHtml(trim(current, 64))}</span></li></ol></nav>`;
 }
 
@@ -655,6 +741,7 @@ const CORE_LANDING_PRIORITY = [
   'earn',
   'invite',
   'agency',
+  'sigoHub',
   'brand',
   'vsSugo',
   'sugoAlt',
@@ -692,18 +779,36 @@ const NEW_WAVE_GROUPS = [
   new Set(PRIVACY_TOPICS),
 ];
 
-function priorityNewCards(lang, limit = 3) {
-  const all = landingsForLanguage(lang.code).filter((item) => NEW_WAVE_TOPIC_SET.has(item.topic));
+function priorityNewCards(lang, limit = 6, topic = null) {
+  const full = landingsForLanguage(lang.code).filter((item) => NEW_WAVE_TOPIC_SET.has(item.topic));
+  if (full.length < 2) return [];
+  // Round-robin the groups once so a page's neighbours come from different
+  // intents, then walk that list as a ring: every page links the next few and is
+  // itself linked by the previous few. Picking "first match per group" left four
+  // of the nine new-wave groups with no inbound link at all, which is how the
+  // dating, messaging, social and privacy alternatives were never crawled.
+  const byGroup = NEW_WAVE_GROUPS.map((group) => full.filter((item) => group.has(item.topic))).filter(
+    (group) => group.length,
+  );
+  const ring = [];
+  for (let depth = 0; ; depth += 1) {
+    let added = false;
+    for (const group of byGroup) {
+      if (group[depth]) {
+        ring.push(group[depth]);
+        added = true;
+      }
+    }
+    if (!added) break;
+  }
+  const own = ring.findIndex((item) => item.topic === topic);
+  const start = own >= 0 ? own + 1 : 0;
   const picked = [];
-  for (const group of NEW_WAVE_GROUPS) {
-    const next = all.find((item) => group.has(item.topic) && !picked.includes(item));
-    if (next) picked.push(next);
+  for (let step = 0; step < limit && picked.length < ring.length - 1; step += 1) {
+    const item = ring[(start + step) % ring.length];
+    if (item && item.topic !== topic && !picked.includes(item)) picked.push(item);
   }
-  for (const item of all) {
-    if (picked.length >= limit) break;
-    if (!picked.includes(item)) picked.push(item);
-  }
-  return picked.slice(0, limit).map((item) => ({
+  return picked.map((item) => ({
     href: `/${item.language}/${item.slug}/`,
     title: item.h1,
     body: trim(item.meta.description, 120),
@@ -712,12 +817,23 @@ function priorityNewCards(lang, limit = 3) {
 
 // New-wave women, Africa and editorial pages get dedicated internal links so
 // they are not buried beneath the older intent clusters.
-function priorityWomenCards(lang, limit = 3) {
+function priorityWomenCards(lang, limit = 3, topic = null) {
   const list = landingsForLanguage(lang.code);
   const ordered = [];
   const add = (page) => {
     if (page && !ordered.includes(page)) ordered.push(page);
   };
+  if (lang.code === 'es') {
+    for (const topic of [
+      'women-editorial-venezuela-ganar',
+      'women-editorial-venezuela-trabajar',
+      'women-editorial-venezuela-videollamadas',
+      'women-editorial-venezuela-retiro',
+    ]) {
+      add(list.find((page) => page.topic === topic));
+    }
+    add(list.find((page) => page.topic === 'women-ve'));
+  }
   for (const page of list) {
     if (page.topic && (page.topic.includes('editorial') || page.topic === 'women-earn')) add(page);
   }
@@ -727,7 +843,15 @@ function priorityWomenCards(lang, limit = 3) {
   for (const page of list) {
     if (page.topic && /^women-world-/.test(page.topic)) add(page);
   }
-  return ordered.slice(0, limit).map((item) => ({
+  // The same first three entries used to be copied onto every page, so the
+  // editorial women pages behind them kept a single inbound link. Rotating the
+  // window by the current topic spreads the links across the whole set.
+  const offset = topic ? [...topic].reduce((total, ch) => total + ch.charCodeAt(0), 0) : 0;
+  const window = [];
+  for (let step = 0; step < Math.min(limit, ordered.length); step += 1) {
+    window.push(ordered[(offset + step) % ordered.length]);
+  }
+  return window.map((item) => ({
     href: `/${item.language}/${item.slug}/`,
     title: item.h1,
     body: trim(item.meta.description, 120),
@@ -760,9 +884,13 @@ function landingCards(lang, excludeTopic = null) {
       (item) => !COIN_TOPIC_SET.has(item.topic) && !GROWTH_TOPIC_SET.has(item.topic),
     );
     chosen = [...growthPages, ...coinPages, ...rest.slice(0, 5)];
-  } else if (['brand', 'vsSugo', 'sugoAlt'].includes(excludeTopic)) {
-    const brandCluster = byPriority.filter((item) => ['brand', 'vsSugo', 'sugoAlt'].includes(item.topic));
-    const rest = byPriority.filter((item) => !['brand', 'vsSugo', 'sugoAlt'].includes(item.topic));
+  } else if (['brand', 'vsSugo', 'sugoAlt', 'sigoHub'].includes(excludeTopic)) {
+    const brandCluster = byPriority.filter((item) =>
+      ['brand', 'vsSugo', 'sugoAlt', 'sigoHub'].includes(item.topic),
+    );
+    const rest = byPriority.filter(
+      (item) => !['brand', 'vsSugo', 'sugoAlt', 'sigoHub'].includes(item.topic),
+    );
     chosen = [...brandCluster, ...rest.slice(0, 7), ...alts.slice(0, 2)];
   } else if (excludeTopic && HELP_TOPIC_SET.has(excludeTopic)) {
     const helpCluster = all.filter((item) => HELP_TOPIC_SET.has(item.topic));
@@ -781,13 +909,13 @@ function landingCards(lang, excludeTopic = null) {
     body: trim(item.meta.description, 120),
   }));
   const have = new Set(cards.map((card) => card.href));
-  for (const card of priorityWomenCards(lang, 3)) {
+  for (const card of priorityWomenCards(lang, 3, excludeTopic)) {
     if (!have.has(card.href)) {
       have.add(card.href);
       cards.push(card);
     }
   }
-  for (const card of priorityNewCards(lang, 4)) {
+  for (const card of priorityNewCards(lang, 6, excludeTopic)) {
     if (!have.has(card.href)) {
       have.add(card.href);
       cards.push(card);
@@ -949,6 +1077,7 @@ ${renderCoins(lang)}    <section class="section section--tight" id="safety">
       </div>
     </section>
 
+${aboutTeaser(lang)}
     ${faqBlock(lang, lang.faqs.slice(0, 4), lang.faqPage.h1)}
     <div class="wrap"><p class="center-link"><a class="btn btn--ghost" href="/${lang.code}/${lang.slugs.faq}/">${escapeHtml(labels.readFaq)} ${ICONS.arrow}</a></p></div>
 
@@ -1060,6 +1189,55 @@ function renderDownload(page) {
     ${cta(page)}`;
 }
 
+function earnCalculator(calc) {
+  if (!calc) return '';
+  const coinUsd = Number(calc.usdPerCoin) || 0.01;
+  const share = Number.isFinite(Number(calc.creatorShare)) ? Number(calc.creatorShare) : 0.6;
+  const minCoins = Number(calc.minCoins) || 20;
+  const maxCoins = Number(calc.maxCoins) || 70;
+  const minutes = Number(calc.minutesDefault) || 60;
+  const days = Number(calc.daysDefault) || 4;
+  const price = Math.min(maxCoins, Math.max(minCoins, Number(calc.priceDefault) || minCoins));
+  const round2 = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
+  const gross = round2(minutes * days * 4.33 * price * coinUsd);
+  const creator = round2(gross * share);
+  const usd = (value) => `$${value.toFixed(2)}`;
+  const minutesLabel = calc.minutesLabel || 'Minutos al día';
+  const daysLabel = calc.daysLabel || 'Días por semana';
+  const priceLabel = calc.priceLabel || 'Precio por minuto (coins)';
+  return `    <section class="section section--tight guide-section earn-calc-section">
+      <div class="wrap">
+        <div class="guide-panel earn-calc" data-earn-calc data-coin-usd="${coinUsd}" data-creator-share="${share}" data-min-coins="${minCoins}" data-max-coins="${maxCoins}">
+          <h2>${escapeHtml(calc.title || '')}</h2>
+          ${calc.intro ? `<p class="earn-calc-intro">${escapeHtml(calc.intro)}</p>` : ''}
+          <div class="earn-calc-grid">
+            <label class="earn-calc-field">
+              <span>${escapeHtml(minutesLabel)}</span>
+              <input type="range" min="10" max="480" step="10" value="${minutes}" data-calc-minutes aria-label="${escapeHtml(minutesLabel)}">
+              <output data-calc-minutes-out>${minutes} min</output>
+            </label>
+            <label class="earn-calc-field">
+              <span>${escapeHtml(daysLabel)}</span>
+              <input type="range" min="1" max="7" step="1" value="${days}" data-calc-days aria-label="${escapeHtml(daysLabel)}">
+              <output data-calc-days-out>${days} ${days === 1 ? 'día' : 'días'}</output>
+            </label>
+            <label class="earn-calc-field">
+              <span>${escapeHtml(priceLabel)}</span>
+              <input type="range" min="${minCoins}" max="${maxCoins}" step="1" value="${price}" data-calc-price aria-label="${escapeHtml(priceLabel)}">
+              <output data-calc-price-out>${price} coins</output>
+            </label>
+          </div>
+          <div class="earn-calc-results" aria-live="polite">
+            <div><span>${escapeHtml(calc.grossLabel || '')}</span><strong data-calc-gross>${usd(gross)}</strong></div>
+            <div class="earn-calc-highlight"><span>${escapeHtml(calc.creatorLabel || '')}</span><strong data-calc-creator>${usd(creator)}</strong></div>
+          </div>
+          ${calc.note ? `<p class="earn-calc-note">${escapeHtml(calc.note)}</p>` : ''}
+        </div>
+      </div>
+    </section>
+`;
+}
+
 function renderLanding(page) {
   const lang = page.lang;
   const labels = lang.labels;
@@ -1143,16 +1321,22 @@ function renderLanding(page) {
     </section>
 `
       : '';
+  const earnCalcSection = earnCalculator(data.calculator);
+  const shareRow =
+    data.share && data.share.text
+      ? `
+        <p class="earn-share"><a class="btn btn--primary" href="https://wa.me/?text=${encodeURIComponent(data.share.text)}" target="_blank" rel="noopener noreferrer" data-share="whatsapp">${escapeHtml(data.share.label || 'WhatsApp')}</a></p>`
+      : '';
   return `    <section class="page-hero">
       <div class="wrap">
         ${crumbs(page, [{ label: trim(data.h1, 56), href: page.path }])}
         <p class="eyebrow"><span class="dot" aria-hidden="true"></span>${escapeHtml(labels.features)}</p>
         <h1>${escapeHtml(data.h1)}</h1>
         <p class="page-lead">${escapeHtml(data.intro)}</p>${factChips}
-        ${storeButtons(lang)}
+        ${storeButtons(lang)}${shareRow}
       </div>
     </section>
-${stepsSection}${factsSection}${checklistSection}    <section class="section">
+${earnCalcSection}${stepsSection}${factsSection}${checklistSection}    <section class="section">
       <div class="wrap prose">${sections}</div>
     </section>
     ${linksSection}${faqBlock(lang, data.faqs, lang.faqPage.h1)}
@@ -1248,6 +1432,111 @@ function renderPolicy(page) {
     ${faqBlock(lang, copy.faqs, lang.faqPage.h1)}
     ${relatedSection(page, cards, copy.related.title)}
     ${cta(page)}`;
+}
+
+// Company / about page: entity facts first, then the written sections, the
+// structured company card, contact block and the FAQ that answers the questions
+// search engines' AI summaries are actually trying to resolve.
+function renderAbout(page) {
+  const lang = page.lang;
+  const labels = lang.labels;
+  const copy = page.data.copy;
+  const factChips = `<p class="hero-note guide-facts">${copy.quickFacts
+    .map((item) => `<span>${ICONS.check}${escapeHtml(item)}</span>`)
+    .join('')}</p>`;
+  const summaryItems = copy.summary.items
+    .map((item) => `<li>${ICONS.check}<span>${escapeHtml(item)}</span></li>`)
+    .join('');
+  const sections = copy.sections
+    .map((section) => {
+      const paragraphs = (section.p || []).map((text) => `<p>${escapeHtml(text)}</p>`).join('');
+      const list =
+        Array.isArray(section.list) && section.list.length
+          ? `<h3>${escapeHtml(section.listTitle || '')}</h3><ul class="check-list">${section.list
+              .map((item) => `<li>${ICONS.check}<span>${escapeHtml(item)}</span></li>`)
+              .join('')}</ul>`
+          : '';
+      return `<article class="prose-block" id="${escapeHtml(section.id)}"><h2>${escapeHtml(section.h)}</h2>${paragraphs}${list}</article>`;
+    })
+    .join('');
+  const factRows = copy.facts.rows
+    .map(([label, value]) => `<div class="about-fact"><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`)
+    .join('');
+  const safetyHref = helpPathFor(lang.code, 'safetyCenter') || SITE.childSafety;
+  const cards = [
+    { href: `/${lang.code}/${lang.slugs.download}/`, title: copy.related.items[0].title, body: copy.related.items[0].body },
+    { href: `/${lang.code}/${lang.slugs.features}/`, title: copy.related.items[1].title, body: copy.related.items[1].body },
+    { href: safetyHref, title: copy.related.items[2].title, body: copy.related.items[2].body },
+    { href: applyPathFor(lang.code, 'creator'), title: copy.related.items[3].title, body: copy.related.items[3].body },
+    { href: SITE.support, title: labels.contact, body: labels.ageNote },
+  ];
+  return `    <section class="page-hero">
+      <div class="wrap">
+        ${crumbs(page)}
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>${escapeHtml(labels.company)}</p>
+        <h1>${escapeHtml(copy.h1)}</h1>
+        <p class="page-lead">${escapeHtml(copy.lead)}</p>${factChips}
+        <p class="post-meta"><span>${escapeHtml(labels.updated)}: ${escapeHtml(ABOUT_UPDATED_LABEL[lang.code] || ABOUT_UPDATED)}</span></p>
+      </div>
+    </section>
+    <section class="section section--tight guide-section">
+      <div class="wrap">
+        <div class="guide-panel">
+          <h2>${escapeHtml(copy.summary.title)}</h2>
+          <ul class="check-list guide-checklist">${summaryItems}</ul>
+        </div>
+      </div>
+    </section>
+    <section class="section section--tight" id="facts">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">${escapeHtml(labels.company)}</p>
+          <h2>${escapeHtml(copy.facts.title)}</h2>
+        </div>
+        <dl class="about-facts">${factRows}</dl>
+      </div>
+    </section>
+    <section class="section">
+      <div class="wrap prose">${sections}</div>
+    </section>
+    <section class="section section--tight">
+      <div class="wrap">
+        <div class="guide-panel" id="contact">
+          <h2>${escapeHtml(copy.contact.title)}</h2>
+          <p>${escapeHtml(copy.contact.body)} <a href="mailto:${SITE.email}">${SITE.email}</a></p>
+          <p class="about-links">
+            <a class="btn btn--ghost" href="${SITE.support}">${escapeHtml(labels.contact)} ${ICONS.arrow}</a>
+            <a href="https://www.litxtech.com" target="_blank" rel="noopener">litxtech.com</a>
+            <a href="https://www.instagram.com/sigochatapp/" target="_blank" rel="noopener">Instagram</a>
+          </p>
+        </div>
+      </div>
+    </section>
+    ${faqBlock(lang, copy.faqs, ABOUT_FAQ_TITLES[lang.code] || copy.summary.title)}
+    ${relatedSection(page, cards, copy.related.title)}
+    ${cta(page)}`;
+}
+
+// Short company block for the homepage of a locale that has written copy. It puts
+// the publisher, registration and brand-name facts on the page search engines
+// already trust most for the brand query.
+function aboutTeaser(lang) {
+  const teaser = ABOUT_TEASERS[lang.code];
+  if (!teaser) return '';
+  return `    <section class="section section--tight" id="company">
+      <div class="wrap">
+        <div class="guide-panel about-panel">
+          <p class="kicker">${escapeHtml(teaser.kicker)}</p>
+          <h2>${escapeHtml(teaser.h2)}</h2>
+          <p>${escapeHtml(teaser.p)}</p>
+          <p class="about-links">
+            <a class="btn btn--ghost" href="${aboutPathFor(lang.code)}">${escapeHtml(teaser.cta)} ${ICONS.arrow}</a>
+            <a href="mailto:${SITE.email}">${SITE.email}</a>
+          </p>
+        </div>
+      </div>
+    </section>
+`;
 }
 
 const CITY_LABELS = {
@@ -1835,14 +2124,24 @@ function renderPost(page) {
           )
           .join('')}</p></div>`
       : '';
-  const relatedPosts = postsForLanguage(lang.code)
-    .filter((p) => p.key !== post.key)
-    .slice(0, 3)
-    .map((p) => ({
-      href: `/${lang.code}/${lang.slugs.blog}/${p.slug}/`,
-      title: p.title,
-      body: p.description,
-    }));
+  // Related posts rotate through the catalogue instead of always pointing at the
+  // first three entries. With a fixed list, 142 posts only ever received the one
+  // link from the blog index and Search Console kept them "Crawled – currently
+  // not indexed"; walking the neighbours gives every post three inbound links.
+  const allPosts = postsForLanguage(lang.code);
+  const ownIndex = allPosts.findIndex((p) => p.key === post.key);
+  const relatedPosts = [];
+  if (ownIndex >= 0 && allPosts.length > 4) {
+    for (const step of [1, 2, 3]) {
+      const candidate = allPosts[(ownIndex + step) % allPosts.length];
+      if (!candidate || candidate.key === post.key) continue;
+      relatedPosts.push({
+        href: `/${lang.code}/${lang.slugs.blog}/${candidate.slug}/`,
+        title: candidate.title,
+        body: candidate.description,
+      });
+    }
+  }
   const hubCards = [];
   if (post.hub?.href) {
     hubCards.push({ href: post.hub.href, title: post.hub.title, body: post.hub.body });
@@ -1914,7 +2213,7 @@ function appShowcase(page) {
   return `<section class="section section--tight app-showcase" id="screenshots" aria-labelledby="showcase-title">
       <div class="wrap">
         <div class="showcase-head">
-          <img class="showcase-logo" src="/assets/logo-mark.svg" alt="${escapeHtml(copy.logo)}" width="56" height="56">
+          <img class="showcase-logo" src="/assets/sigo-logo-round.png" alt="${escapeHtml(copy.logo)}" width="56" height="56">
           <div>
             <p class="eyebrow">${escapeHtml(copy.kicker)}</p>
             <h2 id="showcase-title">${escapeHtml(copy.title)}</h2>
@@ -2046,25 +2345,14 @@ function renderApply(page) {
 
   const programLabels = {
     agency: { en: 'Agency Program', tr: 'Ajans Programı', es: 'Programa de Agencias' },
-    acquisition_agency: { en: 'User Acquisition Agency', tr: 'Kullanıcı Kazanım Ajansı' },
-    creator_agency: { en: 'Creator Management Agency', tr: 'İçerik Üretici Ajansı' },
-    creator: { en: 'Creator Program', tr: 'İçerik Üretici Programı' },
+    acquisition_agency: { en: 'User Acquisition Agency', tr: 'Kullanıcı Kazanım Ajansı', es: 'Agencia de Adquisición' },
+    creator_agency: { en: 'Creator Management Agency', tr: 'İçerik Üretici Ajansı', es: 'Gestión de Creadores' },
+    creator: { en: 'Creator Program', tr: 'İçerik Üretici Programı', es: 'Programa de Creadores' },
   };
   const programLabel = programLabels[program]?.[lang.code] || programLabels[program]?.en || 'Application';
 
-  // Country list
-  const countries = [
-    ['AF','Afghanistan'],['AL','Albania'],['DZ','Algeria'],['AR','Argentina'],['AM','Armenia'],['AU','Australia'],['AT','Austria'],['AZ','Azerbaijan'],
-    ['BH','Bahrain'],['BD','Bangladesh'],['BY','Belarus'],['BE','Belgium'],['BR','Brazil'],['BG','Bulgaria'],['CA','Canada'],['CL','Chile'],['CN','China'],
-    ['CO','Colombia'],['HR','Croatia'],['CZ','Czech Republic'],['DK','Denmark'],['EG','Egypt'],['FI','Finland'],['FR','France'],['GE','Georgia'],
-    ['DE','Germany'],['GR','Greece'],['HK','Hong Kong'],['HU','Hungary'],['IN','India'],['ID','Indonesia'],['IR','Iran'],['IQ','Iraq'],['IE','Ireland'],
-    ['IL','Israel'],['IT','Italy'],['JP','Japan'],['JO','Jordan'],['KZ','Kazakhstan'],['KE','Kenya'],['KR','South Korea'],['KW','Kuwait'],['LV','Latvia'],
-    ['LB','Lebanon'],['LT','Lithuania'],['LU','Luxembourg'],['MY','Malaysia'],['MX','Mexico'],['MA','Morocco'],['NL','Netherlands'],['NZ','New Zealand'],
-    ['NG','Nigeria'],['NO','Norway'],['OM','Oman'],['PK','Pakistan'],['PH','Philippines'],['PL','Poland'],['PT','Portugal'],['QA','Qatar'],['RO','Romania'],
-    ['RU','Russia'],['SA','Saudi Arabia'],['RS','Serbia'],['SG','Singapore'],['SK','Slovakia'],['ZA','South Africa'],['ES','Spain'],['SE','Sweden'],
-    ['CH','Switzerland'],['TW','Taiwan'],['TH','Thailand'],['TR','Turkey'],['UA','Ukraine'],['AE','United Arab Emirates'],['GB','United Kingdom'],
-    ['US','United States'],['VN','Vietnam'],
-  ];
+  // Country list (shared with the Global Partner application forms).
+  const countries = APPLY_COUNTRIES;
 
   const formHtml = `
     <form class="apply-form" id="apply-form" novalidate data-msg-required="${escapeHtml(fc.msgRequired)}" data-msg-submitting="${escapeHtml(fc.msgSubmitting)}" data-msg-success="${escapeHtml(fc.msgSuccess)}" data-msg-error="${escapeHtml(fc.msgError)}" data-msg-submit="${escapeHtml(fc.submit)}">
@@ -2178,6 +2466,15 @@ function renderApply(page) {
   const faqSection = faqs.length ? `${faqBlock(lang, faqs, content.faqTitle || programLabel)}\n` : '';
 
   const relatedLinks = [];
+  // The three sub-program pages used to be orphans: nothing linked to them, so
+  // Search Console crawled the URL list but never indexed the pages. Each
+  // application page now cross-links the sibling programs, which turns the
+  // funnel into one small closed cluster.
+  for (const sibling of APPLY_PROGRAMS) {
+    if (sibling === program) continue;
+    const label = programLabels[sibling]?.[lang.code] || programLabels[sibling]?.en || 'Application';
+    relatedLinks.push({ href: applyPathFor(lang.code, sibling), label });
+  }
   const agencyLanding = agencyHref(lang);
   if (agencyLanding) relatedLinks.push({ href: agencyLanding, label: AGENCY_LABELS[lang.code] || AGENCY_LABELS.en });
   const agencyGuide = (postsForLanguage(lang.code) || []).find((post) => post.topic === 'agency-earn-guide');
@@ -2212,6 +2509,682 @@ function renderApply(page) {
 ${stepsSection}${sectionsSection}${faqSection}${linksSection}`;
 }
 
+// ---------------------------------------------------------------------------
+// SigoChat Global Agency & Partner Ecosystem pages
+// ---------------------------------------------------------------------------
+
+// Country list shared by the apply and partner forms.
+const APPLY_COUNTRIES = [
+  ['AF','Afghanistan'],['AL','Albania'],['DZ','Algeria'],['AR','Argentina'],['AM','Armenia'],['AU','Australia'],['AT','Austria'],['AZ','Azerbaijan'],
+  ['BH','Bahrain'],['BD','Bangladesh'],['BY','Belarus'],['BE','Belgium'],['BR','Brazil'],['BG','Bulgaria'],['CA','Canada'],['CL','Chile'],['CN','China'],
+  ['CO','Colombia'],['HR','Croatia'],['CZ','Czech Republic'],['DK','Denmark'],['EG','Egypt'],['FI','Finland'],['FR','France'],['GE','Georgia'],
+  ['DE','Germany'],['GR','Greece'],['HK','Hong Kong'],['HU','Hungary'],['IN','India'],['ID','Indonesia'],['IR','Iran'],['IQ','Iraq'],['IE','Ireland'],
+  ['IL','Israel'],['IT','Italy'],['JP','Japan'],['JO','Jordan'],['KZ','Kazakhstan'],['KE','Kenya'],['KR','South Korea'],['KW','Kuwait'],['LV','Latvia'],
+  ['LB','Lebanon'],['LT','Lithuania'],['LU','Luxembourg'],['MY','Malaysia'],['MX','Mexico'],['MA','Morocco'],['NL','Netherlands'],['NZ','New Zealand'],
+  ['NG','Nigeria'],['NO','Norway'],['OM','Oman'],['PK','Pakistan'],['PH','Philippines'],['PL','Poland'],['PT','Portugal'],['QA','Qatar'],['RO','Romania'],
+  ['RU','Russia'],['SA','Saudi Arabia'],['RS','Serbia'],['SG','Singapore'],['SK','Slovakia'],['ZA','South Africa'],['ES','Spain'],['SE','Sweden'],
+  ['CH','Switzerland'],['TW','Taiwan'],['TH','Thailand'],['TR','Turkey'],['UA','Ukraine'],['AE','United Arab Emirates'],['GB','United Kingdom'],
+  ['US','United States'],['VN','Vietnam'],
+];
+
+// Icon per partner track, reusing the existing inline SVG set.
+const PARTNER_TRACK_META = {
+  host: { icon: 'video' },
+  agency: { icon: 'chat' },
+  'country-manager': { icon: 'pin' },
+  investor: { icon: 'globe' },
+};
+
+// Language choices offered in the partner forms (mirrors the apply form).
+const APPLY_LANGUAGE_OPTIONS = [
+  ['en', 'English'], ['tr', 'Türkçe'], ['es', 'Español'], ['ar', 'العربية'],
+  ['fr', 'Français'], ['de', 'Deutsch'], ['ru', 'Русский'], ['pt', 'Português'],
+  ['zh', '中文'], ['ja', '日本語'], ['ko', '한국어'], ['hi', 'हिन्दी'], ['id', 'Bahasa Indonesia'],
+];
+
+// Extra labels the shared apply-form copy does not carry. Every key here maps to
+// a column submit_partner_application() actually stores — no field collects data
+// the backend would silently drop.
+const PARTNER_FIELD_LABELS = {
+  en: {
+    formTitle: 'Apply for this track',
+    formIntro: 'Fields marked * are required. Everything else can stay empty and be discussed with our team — a short application is still read. No SigoChat account is needed to apply.',
+    addressLine: 'Address line (optional)',
+    registrationNumber: 'Company registration number',
+    taxId: 'Tax / VAT number',
+    audienceSize: 'Audience size today',
+    audienceOptions: ['Under 1,000', '1,000 – 10,000', '10,000 – 50,000', '50,000 – 200,000', 'Over 200,000'],
+    creatorCount: 'Hosts you work with today',
+    socialLegend: 'Where we can find you',
+    socialHint: 'Only our partnership team reads these. They are never published on a public page.',
+    agencyName: 'Agency or studio name',
+    businessLegendAgency: 'Agency details',
+    businessLegendPartner: 'Organisation details',
+    motivationHost: 'Tell us about your audience and when you can host',
+    motivationAgency: 'How you plan to build on SigoChat',
+    motivationCountry: 'Which market you can represent and why',
+    motivationInvestor: 'The kind of partnership you have in mind',
+    optional: 'optional',
+    applyCta: 'Open the application',
+    hubCta: 'See all four tracks',
+    note: 'Answering takes 2–3 business days. Applying is free and commits you to nothing.',
+  },
+  tr: {
+    formTitle: 'Bu hatta başvurun',
+    formIntro: '* ile işaretli alanlar zorunludur; diğerleri boş kalabilir ve ekibimizle konuşulur — kısa başvurular da okunur. Başvurmak için SigoChat üyeliği gerekmez.',
+    addressLine: 'Adres satırı (opsiyonel)',
+    registrationNumber: 'Şirket sicil numarası',
+    taxId: 'Vergi / KDV numarası',
+    audienceSize: 'Güncel kitle büyüklüğünüz',
+    audienceOptions: ['1.000 altı', '1.000 – 10.000', '10.000 – 50.000', '50.000 – 200.000', '200.000 üstü'],
+    creatorCount: 'Şu anda çalıştığınız yayın sayısı',
+    socialLegend: 'Sizi nerede bulabiliriz',
+    socialHint: 'Bu bağlantıları yalnız ortaklık ekibimiz görür; hiçbir herkese açık sayfada yayınlanmaz.',
+    agencyName: 'Ajans veya stüdyo adı',
+    businessLegendAgency: 'Ajans bilgileri',
+    businessLegendPartner: 'Kurum bilgileri',
+    motivationHost: 'Kitlenizi ve hangi saatlerde yayın yapabildiğinizi anlatın',
+    motivationAgency: 'SigoChat’te nasıl büyümeyi planlıyorsunuz',
+    motivationCountry: 'Hangi pazarı temsil edebileceğinizi ve nedenini yazın',
+    motivationInvestor: 'Ne tür bir ortaklık düşünüyorsunuz',
+    optional: 'opsiyonel',
+    applyCta: 'Başvuru formunu aç',
+    hubCta: 'Dört hattı görün',
+    note: 'Yanıt 2–3 iş günü içinde gelir. Başvuru ücretsizdir ve sizi hiçbir şeye bağlamaz.',
+  },
+  es: {
+    formTitle: 'Solicita esta vía',
+    formIntro: 'Los campos con * son obligatorios; los demás pueden quedar vacíos y se conversan con el equipo — las solicitudes breves también se leen. No hace falta tener cuenta en SigoChat para postularse.',
+    addressLine: 'Dirección (opcional)',
+    registrationNumber: 'Número de registro mercantil',
+    taxId: 'Número fiscal / IVA',
+    audienceSize: 'Audiencia actual',
+    audienceOptions: ['Menos de 1.000', '1.000 – 10.000', '10.000 – 50.000', '50.000 – 200.000', 'Más de 200.000'],
+    creatorCount: 'Anfitriones con los que trabajas hoy',
+    socialLegend: 'Dónde podemos encontrarte',
+    socialHint: 'Solo el equipo de alianzas los ve; nunca se publican en una página abierta.',
+    agencyName: 'Nombre de la agencia o estudio',
+    businessLegendAgency: 'Datos de la agencia',
+    businessLegendPartner: 'Datos de la organización',
+    motivationHost: 'Cuéntanos tu audiencia y cuándo puedes emitir',
+    motivationAgency: 'Cómo planeas crecer en SigoChat',
+    motivationCountry: 'Qué mercado puedes representar y por qué',
+    motivationInvestor: 'Qué tipo de alianza tienes en mente',
+    optional: 'opcional',
+    applyCta: 'Abrir la solicitud',
+    hubCta: 'Ver las cuatro vías',
+    note: 'Respondemos en 2–3 días hábiles. Postularse es gratuito y no te compromete a nada.',
+  },
+};
+
+function partnerLabels(code) {
+  return PARTNER_FIELD_LABELS[code] || PARTNER_FIELD_LABELS.en;
+}
+
+function partnerFormCopy(code) {
+  return { ...APPLY_FORM_COPY.en, ...(APPLY_FORM_COPY[code] || {}), ...partnerLabels(code) };
+}
+
+function partnerFormHtml(page) {
+  const code = page.lang.code;
+  const f = partnerFormCopy(code);
+  const category = page.category;
+  const program = page.program || 'agency';
+  const isHost = category === 'host';
+  const isAgency = category === 'agency';
+  const isCountry = category === 'country-manager';
+  const businessLegend = isAgency ? f.businessLegendAgency : f.businessLegendPartner;
+  const motivationLabel = isHost
+    ? f.motivationHost
+    : isAgency
+      ? f.motivationAgency
+      : isCountry
+        ? f.motivationCountry
+        : f.motivationInvestor;
+  const optionalTag = ` <span class="field-tag">${escapeHtml(f.optional)}</span>`;
+
+  const countryOptions = APPLY_COUNTRIES.map(
+    ([value, name]) => `<option value="${value}">${escapeHtml(name)}</option>`,
+  ).join('');
+  const languageOptions = APPLY_LANGUAGE_OPTIONS.map(
+    ([value, name]) => `<option value="${value}"${value === code ? ' selected' : ''}>${escapeHtml(name)}</option>`,
+  ).join('');
+  const audienceOptions = f.audienceOptions
+    .map((value) => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`)
+    .join('');
+  const businessTypeOptions = Object.keys(f.businessTypes)
+    .map((value) => `<option value="${value}">${escapeHtml(f.businessTypes[value])}</option>`)
+    .join('');
+  const agencyModelOptions = Object.keys(f.agencyModels)
+    .map((value) => `<option value="${value}">${escapeHtml(f.agencyModels[value])}</option>`)
+    .join('');
+
+  return `
+    <form class="apply-form partner-form" id="apply-form" novalidate data-msg-required="${escapeHtml(f.msgRequired)}" data-msg-submitting="${escapeHtml(f.msgSubmitting)}" data-msg-success="${escapeHtml(f.msgSuccess)}" data-msg-error="${escapeHtml(f.msgError)}" data-msg-submit="${escapeHtml(f.submit)}">
+      <input type="hidden" name="program" value="${program}">
+      <input type="hidden" name="website" value="" aria-hidden="true" tabindex="-1" autocomplete="off">
+
+      <fieldset>
+        <legend>${escapeHtml(f.contactLegend)}</legend>
+        <div class="form-row">
+          <label>${escapeHtml(f.fullName)} *<input type="text" name="full_name" required autocomplete="name"></label>
+          <label>${escapeHtml(f.email)} *<input type="email" name="email" required autocomplete="email"></label>
+        </div>
+        <div class="form-row">
+          <label>${escapeHtml(f.phone)} *<input type="tel" name="phone" required autocomplete="tel" placeholder="+1 234 567 8900"></label>
+          <label>${escapeHtml(f.preferredLanguage)}<select name="preferred_language">${languageOptions}</select></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>${escapeHtml(f.locationLegend)}</legend>
+        <div class="form-row">
+          <label>${escapeHtml(f.country)} *<select name="country_code" required>
+            <option value="">${escapeHtml(f.select)}</option>${countryOptions}
+          </select></label>
+          <label>${escapeHtml(f.city)} *<input type="text" name="city" required list="city-list" autocomplete="address-level2"></label>
+        </div>
+        <label>${escapeHtml(f.addressLine)}<input type="text" name="address_line" autocomplete="address-line1"></label>
+        <datalist id="city-list"></datalist>
+      </fieldset>
+
+      ${isHost ? `
+      <fieldset>
+        <legend>${escapeHtml(f.aboutYouLegend)}</legend>
+        <div class="form-row">
+          <label>${escapeHtml(f.audienceSize)}<select name="audience_size">
+            <option value="">${escapeHtml(f.select)}</option>${audienceOptions}
+          </select></label>
+          <label>${escapeHtml(f.website)}${optionalTag}<input type="url" name="website_url" placeholder="https://"></label>
+        </div>
+        <label>${escapeHtml(f.experience)}${optionalTag}<textarea name="experience" rows="3"></textarea></label>
+      </fieldset>` : `
+      <fieldset>
+        <legend>${escapeHtml(businessLegend)}</legend>
+        <div class="form-row">
+          <label>${escapeHtml(isAgency ? f.agencyName : f.companyName)}${isAgency ? ' *' : optionalTag}<input type="text" name="company_name"${isAgency ? ' required' : ''} autocomplete="organization"></label>
+          <label>${escapeHtml(f.legalName)}${optionalTag}<input type="text" name="legal_name"></label>
+        </div>
+        <div class="form-row">
+          <label>${escapeHtml(f.businessType)}<select name="business_type">${businessTypeOptions}</select></label>
+          <label>${escapeHtml(f.website)}${optionalTag}<input type="url" name="website_url" placeholder="https://"></label>
+        </div>
+        <div class="form-row">
+          <label>${escapeHtml(f.registrationNumber)}${optionalTag}<input type="text" name="registration_number"></label>
+          <label>${escapeHtml(f.taxId)}${optionalTag}<input type="text" name="tax_id"></label>
+        </div>
+        ${isAgency ? `<div class="form-row">
+          <label>${escapeHtml(f.agencyModel)}<select name="agency_model">${agencyModelOptions}</select></label>
+          <label>${escapeHtml(f.creatorCount)}${optionalTag}<input type="number" name="creator_count" min="0" step="1" placeholder="0"></label>
+        </div>
+        <label>${escapeHtml(f.audienceSize)}<select name="audience_size">
+          <option value="">${escapeHtml(f.select)}</option>${audienceOptions}
+        </select></label>` : ''}
+        <label>${escapeHtml(f.experience)}${optionalTag}<textarea name="experience" rows="3"></textarea></label>
+      </fieldset>`}
+
+      <fieldset>
+        <legend>${escapeHtml(f.socialLegend)}</legend>
+        <p class="field-note">${escapeHtml(f.socialHint)}</p>
+        <div class="form-row">
+          <label>Instagram${optionalTag}<input type="text" name="social_instagram" placeholder="@handle"></label>
+          <label>TikTok${optionalTag}<input type="text" name="social_tiktok" placeholder="@handle"></label>
+        </div>
+        <div class="form-row">
+          <label>YouTube${optionalTag}<input type="text" name="social_youtube" placeholder="https://"></label>
+          <label>${escapeHtml(f.businessTypes.other)}${optionalTag}<input type="text" name="social_other" placeholder="Facebook, X, site…"></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <label>${escapeHtml(motivationLabel)}${optionalTag}<textarea name="motivation" rows="4"></textarea></label>
+      </fieldset>
+
+      <fieldset class="consent-group">
+        <label class="checkbox"><input type="checkbox" name="consent_terms" required> ${escapeHtml(f.consentTermsBefore)}<a href="/legal/terms" target="_blank" rel="noopener">${escapeHtml(f.termsLink)}</a>${escapeHtml(f.consentTermsAfter)} *</label>
+        <label class="checkbox"><input type="checkbox" name="consent_privacy" required> ${escapeHtml(f.consentPrivacyBefore)}<a href="/legal/privacy" target="_blank" rel="noopener">${escapeHtml(f.privacyLink)}</a>${escapeHtml(f.consentPrivacyAfter)} *</label>
+        <label class="checkbox"><input type="checkbox" name="consent_marketing"> ${escapeHtml(f.consentMarketing)}</label>
+        <p class="field-note">${escapeHtml(f.note)}</p>
+      </fieldset>
+
+      <button type="submit" class="btn btn--primary btn--big">${escapeHtml(f.submit)}</button>
+      <div class="form-status" id="form-status" hidden></div>
+    </form>`;
+}
+
+function renderPartner(page) {
+  const lang = page.lang;
+  const code = lang.code;
+  const f = partnerFormCopy(code);
+  const data = page.data;
+  const content = data.content || {};
+  const isHub = page.category === 'hub';
+  const navLabel = PARTNER_NAV_LABELS[code] || PARTNER_NAV_LABELS.en;
+
+  const chips = (data.quickFacts || [])
+    .map((item) => `<span>${ICONS.check}${escapeHtml(item)}</span>`)
+    .join('');
+
+  const trackCards = (data.categories || [])
+    .map((item) => {
+      const meta = PARTNER_TRACK_META[item.key] || { icon: 'globe' };
+      return `<a class="partner-card" href="${escapeHtml(item.href)}">
+          <span class="partner-ico" aria-hidden="true">${ICONS[meta.icon]}</span>
+          <h3>${escapeHtml(item.title)}</h3>
+          <p>${escapeHtml(item.blurb)}</p>
+          <span class="partner-card-cta">${escapeHtml(f.applyCta)}${ICONS.arrow}</span>
+        </a>`;
+    })
+    .join('');
+
+  const tracksSection = isHub
+    ? `    <section class="section section--tight" id="tracks">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">${escapeHtml(SITE.brand)}</p>
+          <h2>${escapeHtml(content.tracksTitle || f.hubCta)}</h2>
+        </div>
+        <div class="partner-grid">${trackCards}</div>
+      </div>
+    </section>
+`
+    : '';
+
+  const benefits = (data.benefits || [])
+    .map((item) => `<article class="card"><span class="ico" aria-hidden="true">${ICONS.check}</span><h3>${escapeHtml(item.h)}</h3><p>${escapeHtml(item.p)}</p></article>`)
+    .join('');
+  const benefitsSection = benefits
+    ? `    <section class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>${escapeHtml(content.benefitsTitle || '')}</h2>
+        </div>
+        <div class="feature-grid guide-facts-grid">${benefits}</div>
+      </div>
+    </section>
+`
+    : '';
+
+  const checklist = (data.eligibility || [])
+    .map((item) => `<li>${escapeHtml(item)}</li>`)
+    .join('');
+  const process = (data.process || [])
+    .map(
+      (item, index) =>
+        `<li class="step"><span class="step-num" aria-hidden="true">${index + 1}</span><div><h3>${escapeHtml(item.h)}</h3><p>${escapeHtml(item.p)}</p></div></li>`,
+    )
+    .join('');
+  const twoColumn =
+    checklist || process
+      ? `    <section class="section section--tight guide-section">
+      <div class="wrap partner-split">
+        ${checklist
+          ? `<div class="guide-panel">
+          <h2>${escapeHtml(content.eligibilityTitle || '')}</h2>
+          <ul class="check-list guide-checklist">${checklist}</ul>
+        </div>`
+          : ''}
+        ${process
+          ? `<div class="partner-process">
+          <h2>${escapeHtml(content.stepsTitle || '')}</h2>
+          <ol class="steps guide-steps">${process}</ol>
+        </div>`
+          : ''}
+      </div>
+    </section>
+`
+      : '';
+
+  const applySection = isHub
+    ? `    <section class="section" id="tracks-apply">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>${escapeHtml(content.applyTitle || f.formTitle)}</h2>
+          <p>${escapeHtml(f.formIntro)}</p>
+        </div>
+        <p class="cluster-links">${(data.categories || [])
+          .map((item) => `<a class="pill-link" href="${escapeHtml(item.href)}">${escapeHtml(item.title)}</a>`)
+          .join('')}</p>
+      </div>
+    </section>
+`
+    : `    <section class="section" id="apply">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>${escapeHtml(f.formTitle)}</h2>
+          <p>${escapeHtml(f.formIntro)}</p>
+        </div>
+        ${partnerFormHtml(page)}
+      </div>
+    </section>
+`;
+
+  const sectionsHtml = (data.sections || [])
+    .map((section) => `<article class="prose-block"><h2>${escapeHtml(section.h)}</h2><p>${escapeHtml(section.p)}</p></article>`)
+    .join('');
+  const sectionsSection = sectionsHtml
+    ? `    <section class="section">
+      <div class="wrap prose">${sectionsHtml}</div>
+    </section>
+`
+    : '';
+
+  const faqSection = (data.faqs || []).length
+    ? `${faqBlock(lang, data.faqs, content.faqTitle || f.formTitle)}\n`
+    : '';
+
+  // Closed cluster: hub <-> categories, plus the legacy agency application page
+  // so the older URLs keep passing authority to the new family.
+  const relatedLinks = [];
+  if (!isHub) relatedLinks.push({ href: data.hubPath, label: navLabel });
+  for (const item of data.categories || []) {
+    if (isHub || item.key === page.category) continue;
+    relatedLinks.push({ href: item.href, label: item.title });
+  }
+  relatedLinks.push({ href: applyPathFor(code, 'agency'), label: AGENCY_APPLY_LABELS[code] || AGENCY_APPLY_LABELS.en });
+  const linksSection = `    <section class="section section--tight">
+      <div class="wrap">
+        <h2>${escapeHtml(lang.labels.related)}</h2>
+        <p class="cluster-links">${relatedLinks
+          .map((item) => `<a class="pill-link" href="${escapeHtml(item.href)}">${escapeHtml(item.label)}</a>`)
+          .join('')}</p>
+      </div>
+    </section>
+`;
+
+  const heroCtas = isHub
+    ? `
+        <p class="partner-cta-row">
+          <a class="btn btn--primary" href="${escapeHtml(partnerPathFor(code, 'agency'))}">${escapeHtml(f.applyCta)}</a>
+          <a class="btn btn--ghost" href="#tracks">${escapeHtml(f.hubCta)}</a>
+        </p>`
+    : `
+        <p class="partner-cta-row">
+          <a class="btn btn--primary" href="#apply">${escapeHtml(f.applyCta)}</a>
+          <a class="btn btn--ghost" href="${escapeHtml(data.hubPath)}">${escapeHtml(navLabel)}</a>
+        </p>`;
+
+  return `    <section class="page-hero partner-hero">
+      <div class="wrap">
+        ${crumbs(page)}
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>${escapeHtml(isHub ? navLabel : partnerCategoryLabel(code, page.category))}</p>
+        <h1>${escapeHtml(page.h1)}</h1>
+        <p class="page-lead">${escapeHtml(page.intro)}</p>${chips ? `\n        <p class="hero-note guide-facts">${chips}</p>` : ''}${heroCtas}
+      </div>
+    </section>
+${tracksSection}${benefitsSection}${twoColumn}${applySection}${sectionsSection}${faqSection}${linksSection}`;
+}
+
+// ---------------------------------------------------------------------------
+// Web Duyurular / Haberler
+// ---------------------------------------------------------------------------
+
+const GEO_ANNOUNCEMENT_TYPES = new Set(['country', 'city', 'countryTopic']);
+
+function safeHttpUrl(value) {
+  const url = String(value || '').trim();
+  if (/^https?:\/\//i.test(url)) return url;
+  if (/^\/(?!\/)/.test(url)) return url;
+  return '';
+}
+
+function safeEmbedUrl(value) {
+  const url = String(value || '').trim();
+  if (!/^https:\/\//i.test(url)) return '';
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return '';
+  }
+  const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+  if (host === 'youtu.be') {
+    const id = parsed.pathname.split('/').filter(Boolean)[0] || '';
+    return /^[A-Za-z0-9_-]{6,20}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}` : '';
+  }
+  if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    const match = parsed.pathname.match(/^\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{6,20})/);
+    const id = parsed.searchParams.get('v') || (match ? match[1] : '');
+    return /^[A-Za-z0-9_-]{6,20}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}` : '';
+  }
+  if (host === 'vimeo.com') {
+    const match = parsed.pathname.match(/\/(\d{6,12})/);
+    return match ? `https://player.vimeo.com/video/${match[1]}` : '';
+  }
+  if (host === 'player.vimeo.com') return url;
+  return '';
+}
+
+function paragraphHtml(text) {
+  const escaped = escapeHtml(String(text || '').trim());
+  if (!escaped) return '';
+  return escaped
+    .split(/\n{2,}/)
+    .map((chunk) => `<p>${chunk.replace(/\n/g, '<br>')}</p>`)
+    .join('');
+}
+
+function renderAnnouncementBlocks(blocks) {
+  if (!Array.isArray(blocks)) return '';
+  return blocks
+    .map((block) => {
+      if (!block || typeof block !== 'object') return '';
+      switch (block.type) {
+        case 'heading': {
+          const tag = Number(block.level) === 3 ? 'h3' : 'h2';
+          const text = escapeHtml(String(block.text || '').trim());
+          return text ? `<${tag}>${text}</${tag}>` : '';
+        }
+        case 'image': {
+          const src = safeHttpUrl(block.url);
+          if (!src) return '';
+          const alt = escapeHtml(String(block.alt || '').trim());
+          const caption = String(block.caption || '').trim();
+          const width = Number(block.width) > 0 ? ` width="${Math.round(Number(block.width))}"` : '';
+          const height = Number(block.height) > 0 ? ` height="${Math.round(Number(block.height))}"` : '';
+          return `<figure class="announcement-figure"><img src="${escapeHtml(src)}" alt="${alt}"${width}${height} loading="lazy" decoding="async">${caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : ''}</figure>`;
+        }
+        case 'video': {
+          const caption = String(block.caption || '').trim();
+          const autoplay = block.autoplay === true;
+          const rawUrl = String(block.url || '').trim();
+          const embed = safeEmbedUrl(rawUrl);
+          let media = '';
+          if (embed) {
+            let src = embed;
+            if (autoplay) {
+              if (embed.startsWith('https://www.youtube-nocookie.com/embed/')) {
+                const videoId = embed.slice('https://www.youtube-nocookie.com/embed/'.length).split(/[?/]/)[0];
+                src = `${embed}?autoplay=1&mute=1&playsinline=1&loop=1&playlist=${encodeURIComponent(videoId)}&rel=0`;
+              } else {
+                src = `${embed}${embed.includes('?') ? '&' : '?'}autoplay=1&mute=1`;
+              }
+            }
+            const vertical = /\/shorts\//i.test(rawUrl) || block.vertical === true;
+            const lazy = autoplay ? '' : ' loading="lazy"';
+            media = `<div class="announcement-video-wrap${vertical ? ' announcement-video-wrap--short' : ''}"><iframe src="${escapeHtml(src)}" title="${escapeHtml(String(block.title || caption || 'Video'))}"${lazy} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
+          } else if (/^https:\/\//i.test(rawUrl)) {
+            const poster = /^https:\/\//i.test(String(block.poster || '').trim())
+              ? ` poster="${escapeHtml(String(block.poster).trim())}"`
+              : '';
+            const autoAttrs = autoplay ? ' autoplay muted loop' : '';
+            const preload = autoplay ? 'auto' : 'metadata';
+            media = `<video class="announcement-video" controls${autoAttrs} preload="${preload}" playsinline${poster}><source src="${escapeHtml(rawUrl)}"></video>`;
+          }
+          if (!media) return '';
+          return `<figure class="announcement-figure announcement-figure--video">${media}${caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : ''}</figure>`;
+        }
+        case 'list': {
+          const items = Array.isArray(block.items) ? block.items.filter((entry) => String(entry || '').trim()) : [];
+          if (!items.length) return '';
+          const tag = block.ordered ? 'ol' : 'ul';
+          return `<${tag}>${items.map((entry) => `<li>${escapeHtml(String(entry).trim())}</li>`).join('')}</${tag}>`;
+        }
+        case 'quote': {
+          const text = String(block.text || '').trim();
+          if (!text) return '';
+          const cite = String(block.cite || '').trim();
+          return `<blockquote><p>${escapeHtml(text)}</p>${cite ? `<footer>— ${escapeHtml(cite)}</footer>` : ''}</blockquote>`;
+        }
+        case 'cta': {
+          const title = escapeHtml(String(block.title || '').trim());
+          const text = escapeHtml(String(block.text || '').trim());
+          const href = safeHttpUrl(block.button_url);
+          const label = escapeHtml(String(block.button_label || '').trim());
+          if (!title && !text && !href) return '';
+          return `<div class="announcement-cta">${title ? `<h3>${title}</h3>` : ''}${text ? `<p>${text}</p>` : ''}${href && label ? `<a class="btn btn--primary" href="${escapeHtml(href)}">${label}</a>` : ''}</div>`;
+        }
+        case 'divider':
+          return '<hr class="announcement-divider">';
+        case 'paragraph':
+        default:
+          return paragraphHtml(block.text);
+      }
+    })
+    .filter(Boolean)
+    .join('\n          ');
+}
+
+function announcementDateLabel(page, value) {
+  const day = announcementDay(value);
+  return day ? formatDate(page, day) : '';
+}
+
+function announcementsGeoSection(page) {
+  if (!GEO_ANNOUNCEMENT_TYPES.has(page.type)) return '';
+  const lang = page.lang;
+  const ui = announcementUi(lang.code);
+  const items = getAnnouncements(lang.code).slice(0, 4);
+  if (!items.length) return '';
+  const links = items
+    .map((item) => {
+      const meta = [announcementDateLabel(page, item.published_at), ui.categories[item.category] || ui.label]
+        .filter(Boolean)
+        .join(' · ');
+      return `<a class="announcement-mini" href="${escapeHtml(announcementPath(lang, item.slug))}">
+          <span class="blog-meta">${escapeHtml(meta)}</span>
+          <strong>${escapeHtml(item.title)}</strong>
+          ${item.excerpt ? `<span class="announcement-mini-text">${escapeHtml(trim(item.excerpt, 150))}</span>` : ''}
+        </a>`;
+    })
+    .join('');
+  return `<section class="section section--tight announcements-geo">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">${escapeHtml(ui.label)}</p>
+          <h2>${escapeHtml(ui.geoTitle)}</h2>
+          <p>${escapeHtml(ui.geoIntro)}</p>
+        </div>
+        <div class="announcement-mini-grid">${links}</div>
+        <p><a class="back-link" href="${escapeHtml(announcementIndexPath(lang))}">${escapeHtml(ui.all)} →</a></p>
+      </div>
+    </section>`;
+}
+
+function renderAnnouncementIndex(page) {
+  const lang = page.lang;
+  const ui = announcementUi(lang.code);
+  const items = getAnnouncements(lang.code);
+  const cards = items
+    .map((item) => {
+      const cat = ui.categories[item.category] || ui.label;
+      const meta = [
+        announcementDateLabel(page, item.published_at),
+        cat,
+        `${readingMinutes(item.blocks)} ${ui.minRead}`,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      const cover = safeHttpUrl(item.cover_image_url);
+      return `<a class="announcement-card" href="${escapeHtml(announcementPath(lang, item.slug))}">
+          ${cover ? `<img class="announcement-card-img" src="${escapeHtml(cover)}" alt="${escapeHtml(item.cover_image_alt || item.title)}" width="640" height="360" loading="lazy" decoding="async">` : ''}
+          <div class="announcement-card-body">
+            <span class="blog-meta">${escapeHtml(meta)}</span>
+            <h2>${escapeHtml(item.title)}</h2>
+            ${item.excerpt ? `<p>${escapeHtml(item.excerpt)}</p>` : ''}
+            <span class="link-card-arrow" aria-hidden="true">${ICONS.arrow}</span>
+          </div>
+        </a>`;
+    })
+    .join('');
+  const related = [
+    { href: homePath(lang), title: lang.labels.home, body: lang.home.sub },
+    { href: `/${lang.code}/${lang.slugs.features}/`, title: lang.labels.features, body: lang.featuresPage.intro },
+    BLOG_INDEXES[lang.code]
+      ? { href: `/${lang.code}/${lang.slugs.blog}/`, title: lang.labels.blog, body: lang.labels.guidesIntro }
+      : null,
+    { href: `/${lang.code}/${lang.slugs.download}/`, title: lang.labels.downloadNow, body: lang.downloadPage.intro },
+  ];
+  return `    <section class="page-hero">
+      <div class="wrap">
+        ${crumbs(page)}
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>${escapeHtml(ui.label)}</p>
+        <h1>${escapeHtml(ui.h1)}</h1>
+        <p class="page-lead">${escapeHtml(ui.intro)}</p>
+        ${storeButtons(lang)}
+      </div>
+    </section>
+    <section class="section">
+      <div class="wrap">
+        ${
+          items.length
+            ? `<div class="announcement-grid">${cards}</div>`
+            : `<div class="announcement-empty"><h2>${escapeHtml(ui.emptyTitle)}</h2><p>${escapeHtml(ui.emptyBody)}</p></div>`
+        }
+      </div>
+    </section>
+    ${relatedSection(page, related)}
+    ${cta(page)}`;
+}
+
+function renderAnnouncement(page) {
+  const lang = page.lang;
+  const ui = announcementUi(lang.code);
+  const item = page.data;
+  const cat = page.categoryLabel || ui.categories[item.category] || ui.label;
+  const minutes = readingMinutes(item.blocks);
+  const cover = safeHttpUrl(item.cover_image_url);
+  const body = renderAnnouncementBlocks(item.blocks);
+  const others = getAnnouncements(lang.code)
+    .filter((entry) => entry.slug !== item.slug)
+    .slice(0, 3)
+    .map((entry) => ({
+      href: announcementPath(lang, entry.slug),
+      title: entry.title,
+      body: entry.excerpt || trim(entry.title, 120),
+    }));
+  const related = [
+    { href: announcementIndexPath(lang), title: ui.all, body: ui.intro },
+    ...others,
+    { href: homePath(lang), title: lang.labels.home, body: lang.home.sub },
+  ];
+  return `    <section class="page-hero page-hero--article">
+      <div class="wrap article-head">
+        ${crumbs(page)}
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>${escapeHtml(cat)}</p>
+        <h1>${escapeHtml(item.title)}</h1>
+        ${item.excerpt ? `<p class="page-lead">${escapeHtml(item.excerpt)}</p>` : ''}
+        <p class="post-meta"><span>${escapeHtml(ui.published)}: ${escapeHtml(announcementDateLabel(page, item.published_at))}</span><span>${escapeHtml(ui.updated)}: ${escapeHtml(announcementDateLabel(page, item.updated_at || item.published_at))}</span><span>${minutes} ${escapeHtml(ui.minRead)}</span></p>
+      </div>
+    </section>
+    <section class="section">
+      <div class="wrap article-body">
+        <article class="prose announcement-prose">
+          ${cover ? `<figure class="article-figure announcement-cover"><img src="${escapeHtml(cover)}" alt="${escapeHtml(item.cover_image_alt || item.title)}" fetchpriority="high" decoding="async"></figure>` : ''}
+          ${body}
+          <p class="announcement-back"><a class="back-link" href="${escapeHtml(announcementIndexPath(lang))}">← ${escapeHtml(ui.back)}</a></p>
+        </article>
+        <aside class="article-aside">
+          <h2>${escapeHtml(lang.labels.downloadNow)}</h2>
+          <p>${escapeHtml(lang.cta.body)}</p>
+          ${storeButtons(lang)}
+        </aside>
+      </div>
+    </section>
+    ${relatedSection(page, related)}
+    ${cta(page)}`;
+}
+
 function renderMain(page) {
   let content = '';
   switch (page.type) {
@@ -2225,39 +3198,75 @@ function renderMain(page) {
     case 'countryTopic': content = renderCountryTopic(page); break;
     case 'blog': content = renderBlogIndex(page); break;
     case 'post': content = renderPost(page); break;
+    case 'announcements': content = renderAnnouncementIndex(page); break;
+    case 'announcement': content = renderAnnouncement(page); break;
     case 'worldHub': content = renderWorldHub(page); break;
     case 'apply': content = renderApply(page); break;
+    case 'partner': content = renderPartner(page); break;
     case 'policy': content = renderPolicy(page); break;
     case 'identity': content = renderIdentity(page); break;
+    case 'about': content = renderAbout(page); break;
     default: content = '';
+  }
+  if (content && GEO_ANNOUNCEMENT_TYPES.has(page.type)) {
+    content += `\n    ${announcementsGeoSection(page)}`;
   }
   return content ? `${content}\n    ${appShowcase(page)}` : content;
 }
 
 function appCard(lang) {
   const copy = worldTimeCopy(lang.code).card;
+  const links = storeLinks(ctaContext);
   return `<aside class="app-card" id="app-card" data-app-card hidden aria-label="${escapeHtml(copy.title)}">
     <button class="app-card-close" type="button" data-app-card-close aria-label="${escapeHtml(copy.close)}">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </button>
     <div class="app-card-head">
-      <img src="/assets/logo-mark.svg" alt="" width="44" height="44">
+      <img src="/assets/sigo-logo-round.png" alt="" width="44" height="44">
       <div>
         <strong>${escapeHtml(copy.title)}</strong>
         <p>${escapeHtml(copy.body)}</p>
       </div>
     </div>
-    <div class="store-row app-card-stores">
-      <a class="store-btn" href="${SITE.playStore}" target="_blank" rel="noopener" data-track-store="google_play" data-platform="android">
+    <div class="store-row app-card-stores" data-cta-slot="card" data-utm-content="${escapeHtml(links.content)}">
+      <a class="store-btn" href="${escapeHtml(links.play)}" target="_blank" rel="noopener" data-track-store="google_play" data-platform="android" data-cta-slot="card">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M4.2 2.6 14 12l-9.8 9.4c-.5-.3-.8-.9-.8-1.6V4.2c0-.7.3-1.3.8-1.6Z" fill="#41cdf4"/><path d="M14 12 4.2 2.6c.3-.2.7-.3 1.1-.2l11 6.3L14 12Z" fill="#46e6a5"/><path d="M14 12l2.3 3.3-11 6.3c-.4.2-.8.1-1.1-.2L14 12Z" fill="#ff3d9a"/><path d="m16.3 8.7 3.5 2c1 .6 1 1.9 0 2.5l-3.5 2.1L14 12l2.3-3.3Z" fill="#ffd400"/></svg>
         <span><small>Get it on</small><strong>Google Play</strong></span>
       </a>
-      <a class="store-btn" href="${SITE.appStore}" target="_blank" rel="noopener" data-track-store="app_store" data-platform="ios">
+      <a class="store-btn" href="${escapeHtml(links.appStore)}" target="_blank" rel="noopener" data-track-store="app_store" data-platform="ios" data-cta-slot="card">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16.6 12.9c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9-.7 0-1.8-.9-3-.8-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.3 3 2.3 1.2 0 1.6-.8 3.1-.8 1.4 0 1.8.8 3.1.8 1.3 0 2.1-1.1 2.9-2.2.9-1.3 1.3-2.6 1.3-2.7-.1 0-2.9-1.1-2.9-3.8ZM14.3 5.9c.6-.8 1.1-1.9 1-3-.9 0-2 .6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3Z"/></svg>
         <span><small>Download on the</small><strong>App Store</strong></span>
       </a>
     </div>
     <p class="store-status">${escapeHtml(storeStatus(lang))}</p>
+  </aside>`;
+}
+
+/**
+ * Pilot sayfalardaki telefon dostu indirme çubuğu. Sunucuda `hidden` basılır;
+ * görünürlüğe yalnızca karar verilir (seo.js) — içeriksiz JS istemcilerinde
+ * sayfa, aşağıdaki normal store düğmeleriyle zaten çalışır.
+ */
+function ctaDock(page) {
+  const lang = page.lang;
+  const copy = dockCopy(lang.code);
+  const close = worldTimeCopy(lang.code).card.close;
+  const links = storeLinks(ctaContext);
+  return `<aside class="cta-dock" id="cta-dock" data-cta-dock hidden data-utm-content="${escapeHtml(links.content)}" aria-label="${escapeHtml(copy.title)}">
+    <div class="cta-dock-in">
+      <img class="cta-dock-logo" src="/assets/sigo-logo-round.png" alt="" width="34" height="34">
+      <div class="cta-dock-copy">
+        <strong>${escapeHtml(copy.title)}</strong>
+        <span>${escapeHtml(copy.sub)}</span>
+      </div>
+      <div class="cta-dock-btns" data-cta-slot="dock">
+        <a class="cta-dock-btn cta-dock-btn--play" href="${escapeHtml(links.play)}" target="_blank" rel="noopener" data-track-store="google_play" data-platform="android" data-cta-slot="dock">Google Play</a>
+        <a class="cta-dock-btn cta-dock-btn--ios" href="${escapeHtml(links.appStore)}" target="_blank" rel="noopener" data-track-store="app_store" data-platform="ios" data-cta-slot="dock">App Store</a>
+      </div>
+      <button class="cta-dock-close" type="button" data-cta-dock-close aria-label="${escapeHtml(close)}">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
   </aside>`;
 }
 
@@ -2400,6 +3409,18 @@ function agencyHref(lang) {
   return SITE.agency;
 }
 
+// Bare-brand hub (/{lang}/sigo/). Every page on the site passes the footer
+// anchor "Sigo" to this one URL, which is what attaches the bare brand word to
+// the domain instead of only the compound "sigochat" queries.
+function brandHubHref(langCode) {
+  const page = landingsForLanguage(langCode).find((item) => item.topic === 'sigoHub');
+  return page ? `/${page.language}/${page.slug}/` : '/en/sigo/';
+}
+
+function brandHubNav(langCode) {
+  return SIGO_HUB_NAV[langCode] || SIGO_HUB_NAV.en;
+}
+
 function renderFooter(page) {
   const lang = page.lang;
   const labels = lang.labels;
@@ -2421,15 +3442,18 @@ function renderFooter(page) {
       <div class="footer-grid">
         <div class="footer-brand">
           <a class="brand" href="${home}" aria-label="${SITE.brand} 18+ — ${escapeHtml(labels.home)}">
-            <img class="brand-logo" src="/assets/logo-mark.svg" alt="${SITE.brand}" width="38" height="38">
+            <img class="brand-logo" src="/assets/sigo-logo-round.png" alt="${SITE.brand}" width="38" height="38">
             ${SITE.brand}
             <span class="badge-18">18+</span>
           </a>
-          <p>${escapeHtml(labels.ageNote)} LITXTECH LTD.</p>
+          <p>${escapeHtml(labels.ageNote)} <a href="${escapeHtml(aboutPathFor(lang.code))}">LITXTECH LTD.</a></p>
+          <a class="footer-announce-btn" href="${announcementIndexPath(lang)}">${escapeHtml(announcementUi(lang.code).label)}<span class="link-card-arrow" aria-hidden="true">${ICONS.arrow}</span></a>
         </div>
         <div class="footer-col">
           <h3>${escapeHtml(labels.product)}</h3>
           <ul>
+            <li><a href="${brandHubHref(lang.code)}">${escapeHtml(brandHubNav(lang.code).brand)}</a></li>
+            <li><a href="${brandHubHref(lang.code)}">${escapeHtml(brandHubNav(lang.code).what)}</a></li>
             <li><a href="/${lang.code}/${lang.slugs.features}/">${escapeHtml(labels.features)}</a></li>
             <li><a href="${videoHref(lang)}">${escapeHtml(VIDEO_LABELS[lang.code] || VIDEO_LABELS.en)}</a></li>
             <li><a href="${earnHref(lang)}">${escapeHtml(EARN_LABELS[lang.code] || EARN_LABELS.en)}</a></li>
@@ -2437,6 +3461,7 @@ function renderFooter(page) {
             <li><a href="/${lang.code}/${lang.slugs.faq}/">${escapeHtml(labels.faq)}</a></li>
             <li><a href="/${lang.code}/${lang.slugs.download}/">${escapeHtml(labels.downloadNow)}</a></li>
             ${BLOG_INDEXES[lang.code] ? `<li><a href="/${lang.code}/${lang.slugs.blog}/">${escapeHtml(labels.blog)}</a></li>` : ''}
+            <li><a href="${announcementIndexPath(lang)}">${escapeHtml(announcementUi(lang.code).label)}</a></li>
             <li><a href="${worldHubPath(lang)}">${escapeHtml(worldTimeCopy(lang.code).ui.worldClock)}</a></li>
             <li><a href="/app/">${escapeHtml(labels.webApp)}</a></li>
           </ul>
@@ -2457,15 +3482,17 @@ function renderFooter(page) {
         <div class="footer-col">
           <h3>${escapeHtml(labels.company)}</h3>
           <ul>
+            <li><a href="${escapeHtml(aboutPathFor(lang.code))}">${escapeHtml(ABOUT_LABELS[lang.code] || ABOUT_LABELS.en)}</a></li>
+            <li><a href="${escapeHtml(partnerPathFor(lang.code, 'hub'))}">${escapeHtml(PARTNER_NAV_LABELS[lang.code] || PARTNER_NAV_LABELS.en)}</a></li>
             <li><a href="/contact">${escapeHtml(labels.contact)}</a></li>
             <li><a href="mailto:${SITE.email}">${SITE.email}</a></li>
             <li><a href="https://www.litxtech.com" target="_blank" rel="noopener">LITXTECH LTD</a></li>
-            <li><a href="/${lang.code}/${APPLY_SLUGS[lang.code] || 'apply'}/agency/">${escapeHtml(AGENCY_APPLY_LABELS[lang.code] || AGENCY_APPLY_LABELS.en)}</a></li>
+            <li><a href="${escapeHtml(applyPathFor(lang.code, 'agency'))}">${escapeHtml(AGENCY_APPLY_LABELS[lang.code] || AGENCY_APPLY_LABELS.en)}</a></li>
           </ul>
           <div class="footer-social footer-social--company">
-            <a href="https://www.linkedin.com/in/soner-toprak-ba4597449" target="_blank" rel="noopener" aria-label="LinkedIn">
-              <span class="footer-social-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.34V9h3.42v1.56h.05c.48-.91 1.64-1.86 3.38-1.86 3.61 0 4.28 2.38 4.28 5.47v6.28zM5.34 7.43a2.07 2.07 0 1 1 0-4.13 2.07 2.07 0 0 1 0 4.13zM7.12 20.45H3.55V9h3.57v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.72v20.56C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72V1.72C24 .77 23.2 0 22.22 0z"/></svg></span>
-              LinkedIn
+            <a href="https://www.instagram.com/sigochatapp/" target="_blank" rel="noopener" aria-label="Instagram">
+              <span class="footer-social-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="3.5" y="3.5" width="17" height="17" rx="4.6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17.1" cy="6.9" r="1.2" fill="currentColor"/></svg></span>
+              Instagram
             </a>
           </div>
         </div>
@@ -2477,14 +3504,7 @@ function renderFooter(page) {
           Covent Garden<br>
           London WC2H 9JQ<br>
           United Kingdom<br>
-          Company No. 16745093
-        </address>
-        <address class="footer-address">
-          <strong>LITXTECH LLC <span>United States</span></strong>
-          15442 Ventura Blvd., Ste 201-1834<br>
-          Sherman Oaks, CA 91403<br>
-          United States<br>
-          Registered in Wyoming
+          Company No.&nbsp;<a href="https://find-and-update.company-information.service.gov.uk/company/${COMPANY.number}" target="_blank" rel="noopener">${COMPANY.number}</a>
         </address>
       </div>
       <div class="footer-langs">
@@ -2518,6 +3538,9 @@ function breadcrumbLd(page) {
   if (page.type === 'post') {
     items.push({ name: lang.labels.blog, path: `/${lang.code}/${lang.slugs.blog}/` });
   }
+  if (page.type === 'announcement') {
+    items.push({ name: announcementUi(lang.code).label, path: announcementIndexPath(lang) });
+  }
   if (page.type === 'city' || page.type === 'district' || page.type === 'neighborhood') {
     items.push({
       name: page.data.countryName,
@@ -2549,6 +3572,12 @@ function breadcrumbLd(page) {
     for (const item of page.data.trail) items.push({ name: item.label, path: item.href });
     items.push({ name: identityBreadcrumbName(page), path: page.path });
   }
+  if (page.type === 'partner' && page.category !== 'hub') {
+    items.push({
+      name: PARTNER_NAV_LABELS[lang.code] || PARTNER_NAV_LABELS.en,
+      path: partnerPathFor(lang.code, 'hub'),
+    });
+  }
   const currentName =
     page.type === 'features' ? lang.labels.features :
     page.type === 'faq' ? lang.labels.faq :
@@ -2558,11 +3587,16 @@ function breadcrumbLd(page) {
     page.type === 'city' || page.type === 'district' || page.type === 'neighborhood' ? page.data.name :
     page.type === 'localIntent' ? trim(`${page.data.topicLabel} · ${page.data.name}`, 70) :
     page.type === 'post' ? trim(page.data.title, 70) :
+    page.type === 'announcement' ? trim(page.data.title, 70) :
+    page.type === 'announcements' ? trim(announcementUi(lang.code).label, 70) :
     page.type === 'worldHub' ? trim(page.h1, 70) :
     page.type === 'worldCountry' ? page.data.name :
     page.type === 'identity' ? identityBreadcrumbName(page) :
     page.type === 'policy' ? trim(page.h1, 70) :
     page.type === 'apply' ? trim(page.h1, 64) :
+    page.type === 'partner'
+      ? trim(page.category === 'hub' ? page.h1 : partnerCategoryLabel(lang.code, page.category), 64) :
+    page.type === 'about' ? trim(page.h1, 64) :
     lang.labels.blog;
   if (page.type === 'home') return null;
   if (
@@ -2600,7 +3634,9 @@ function faqLd(page) {
     page.type === 'worldCountry' ? worldFaqs(page.data.copy.country.faqs, page.data.vars) :
     page.type === 'policy' ? page.data.copy.faqs :
     page.type === 'apply' ? page.data.faqs :
+    page.type === 'partner' ? page.data.faqs :
     page.type === 'identity' ? page.data.faqs :
+    page.type === 'about' ? page.data.copy.faqs :
     null;
   if (!items || !items.length) return null;
   return {
@@ -2629,7 +3665,17 @@ function buildJsonLd(page) {
   const websiteId = `${SITE.origin}/#website`;
   const webPageId = `${page.canonical}#webpage`;
   const regionalImage = page.type === 'country' ? countryPageImage(page.data) : null;
-  const primaryImage = regionalImage
+  const announcementCover =
+    page.type === 'announcement' && page.data.cover_image_url
+      ? {
+          '@type': 'ImageObject',
+          url: page.data.cover_image_url,
+          name: page.data.title,
+          caption: page.data.cover_image_alt || page.data.title,
+          description: page.data.cover_image_alt || page.data.title,
+        }
+      : null;
+  const primaryImage = announcementCover || (regionalImage
     ? {
         '@type': 'ImageObject',
         url: absolute(regionalImage.src),
@@ -2640,27 +3686,43 @@ function buildJsonLd(page) {
         description: regionalImage.alt,
         encodingFormat: 'image/webp',
       }
-    : buildImageObject(APP_IMAGES[0]);
+    : buildImageObject(APP_IMAGES[0]));
+  const companiesHouse = `https://find-and-update.company-information.service.gov.uk/company/${COMPANY.number}`;
   const graph = [
     {
       '@type': 'Organization',
       '@id': orgId,
       name: SITE.brand,
-      alternateName: ['Sigo', 'sigochat', 'Sigo app'],
+      alternateName: BRAND_NAMES,
       description:
-        'Sigo is an 18+ private chat and optional video-call app for meeting people nearby. Available on iOS, Android and the web at sigochat.com.',
+        'Sigo is an 18+ private chat and optional video-call app for meeting adults nearby or abroad. Built, published and operated by LITXTECH LTD; available on iOS, Android and the web at sigochat.com.',
       disambiguatingDescription:
-        'Sigo (sigochat.com) is published by LITXTECH LTD. It is not affiliated with, and should not be confused with, unrelated voice-chat or party apps that have similar-sounding names.',
+        'Sigo (sigochat.com) is published by LITXTECH LTD, a private limited company registered in England and Wales. It is not affiliated with, and should not be confused with, unrelated voice-chat or party apps that have similar-sounding names.',
       legalName: SITE.legalName,
+      brand: [{ '@type': 'Brand', name: 'Sigo' }, { '@type': 'Brand', name: 'Sigo Chat' }],
+      foundingDate: COMPANY.incorporated,
+      knowsAbout: [
+        'video chat',
+        'private messaging',
+        'social discovery',
+        'real-time translation',
+        'online safety',
+      ],
       url: `${SITE.origin}/`,
-      logo: { '@type': 'ImageObject', url: SITE.logo, width: 1024, height: 1024 },
+      logo: { '@type': 'ImageObject', url: SITE.logo, width: 512, height: 512 },
       image: imageUrlsForPage().map((image) => image.url),
       email: SITE.email,
-      sameAs: ['https://www.litxtech.com/', SITE.appStore, SITE.playStore],
+      sameAs: [
+        'https://www.litxtech.com/',
+        companiesHouse,
+        'https://www.instagram.com/sigochatapp/',
+        SITE.appStore,
+        SITE.playStore,
+      ],
       address: {
         '@type': 'PostalAddress',
-        streetAddress: '71-75 Shelton Street',
-        addressLocality: 'Covent Garden, London',
+        streetAddress: COMPANY.postal[0],
+        addressLocality: 'London',
         addressRegion: 'England',
         postalCode: 'WC2H 9JQ',
         addressCountry: 'GB',
@@ -2672,6 +3734,13 @@ function buildJsonLd(page) {
         url: absolute(SITE.support),
         availableLanguage: ['English', 'Turkish', 'Spanish', 'Arabic', 'Filipino', 'Portuguese'],
       },
+      // The company page is the human-readable source for these facts, and the
+      // bare-brand hub is the page that defines the product entity, so the
+      // entity node points at both instead of leaving the profile implicit.
+      subjectOf: [
+        { '@id': `${SITE.origin}/en/about/#webpage` },
+        { '@id': `${SITE.origin}/en/sigo/#webpage` },
+      ],
     },
     {
       '@type': 'WebSite',
@@ -2701,6 +3770,18 @@ function buildJsonLd(page) {
   if (bc) {
     graph.push(bc);
     graph[2].breadcrumb = { '@id': bc['@id'] };
+  }
+
+  // The company page is the AboutPage of the organisation itself.
+  if (page.type === 'about') {
+    graph[2]['@type'] = ['WebPage', 'AboutPage'];
+    graph[2].mainEntity = { '@id': orgId };
+    graph[2].about = { '@id': orgId };
+  }
+
+  // The partner hub lists the four tracks, so it models as a CollectionPage.
+  if (page.type === 'partner' && page.category === 'hub') {
+    graph[2]['@type'] = ['WebPage', 'CollectionPage'];
   }
 
   if (page.type === 'home' || page.type === 'download') {
@@ -2760,6 +3841,41 @@ function buildJsonLd(page) {
     });
   }
 
+  if (page.type === 'announcement') {
+    const ui = announcementUi(lang.code);
+    graph.push({
+      '@type': 'NewsArticle',
+      '@id': `${page.canonical}#article`,
+      headline: trim(page.data.title, 110),
+      description: page.description,
+      datePublished: `${page.published}T00:00:00Z`,
+      dateModified: `${page.updated || page.published}T00:00:00Z`,
+      inLanguage: lang.hreflang,
+      author: { '@type': 'Organization', name: SITE.brand, url: `${SITE.origin}/` },
+      publisher: { '@id': orgId },
+      image: page.data.cover_image_url ? [page.data.cover_image_url] : imageUrlsForPage().map((image) => image.url),
+      mainEntityOfPage: { '@id': webPageId },
+      articleSection: page.categoryLabel || ui.label,
+      isPartOf: { '@id': websiteId },
+    });
+  }
+
+  if (page.type === 'announcements') {
+    const list = getAnnouncements(lang.code);
+    if (list.length) {
+      graph.push({
+        '@type': 'ItemList',
+        '@id': `${page.canonical}#list`,
+        itemListElement: list.slice(0, 20).map((entry, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          url: absolute(announcementPath(lang, entry.slug)),
+          name: entry.title,
+        })),
+      });
+    }
+  }
+
   return JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c');
 }
 
@@ -2787,6 +3903,7 @@ export function renderNotFound(pathname) {
   const langLinks = LANGUAGES.map(
     (l) => `<a href="${homePath(l)}" hreflang="${escapeHtml(l.code)}" lang="${escapeHtml(l.code)}" dir="${escapeHtml(l.dir)}">${escapeHtml(l.nativeLabel)}</a>`,
   ).join('');
+  ctaContext = { medium: 'seo', campaign: 'store_cta', content: '404' };
   return `<!DOCTYPE html>
 <html lang="${escapeHtml(lang.htmlLang)}" dir="${escapeHtml(lang.dir)}">
 <head>

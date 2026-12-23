@@ -11,7 +11,7 @@ export const HELP_FIL = {
     stepsKicker: 'Mabilis na simula',
     stepsTitle: 'Mula sa download hanggang sa unang private chat',
     steps: [
-      { h: 'I-download ang Sigo', p: 'Kunin ang iOS app sa App Store, o i-install ang Android app mula sa Google Play kapag inilunsad na. Puwede mo rin buksan ang Sigo web app gamit ang parehong account.' },
+      { h: 'I-download ang Sigo', p: 'Kunin ang iOS app sa App Store, o i-install ang Android app mula sa Google Play. Puwede mo rin buksan ang Sigo web app gamit ang parehong account.' },
       { h: 'Ayusin ang profile', p: 'Magdagdag ng larawan, maikling bio at mga interes. Ang malinaw na profile ay tumutulong sa malapit na adult na mag-reply, at ikaw ang pumipili kung ano ang ibabahagi.' },
       { h: 'Mag-browse ng malapit na profile', p: 'Ang discovery ay nagpapakita ng adult na may tinatayang distansya lamang, hindi kailanman ang eksaktong lokasyon mo. Walang public feed at walang follower count.' },
       { h: 'Magpadala ng private message', p: 'Buksan ang isang profile at magsulat ng maikli at magalang na hello. Nananatiling pribado ang usapan ninyo ng kausap mo.' },
@@ -152,7 +152,7 @@ export const HELP_FIL = {
     sections: [
       { h: 'Ano ang hindi Sigo', p: 'Hindi public feed, follower network, random video roulette o live-streaming stage ang Sigo. Hindi rin ito para sa wala pang 18 taong gulang, at puwedeng alisin ang account na lumalabag sa rules.' },
       { h: 'Sino ang nag-publish ng Sigo', p: 'Ang Sigo ay ini-publish ng LITXTECH LTD, private limited company na nakarehistro sa England at Wales, company number 16745093, na may registered office sa London. Kontakin ang support sa in-app help o website.' },
-      { h: 'Saan makukuha ang app', p: 'Available ang Sigo sa App Store ngayon, sa Google Play habang tumatagal ang rollout at bilang web app gamit ang parehong account. Laging i-download mula sa opisyal na store listing na naka-link sa sigochat.com.' },
+      { h: 'Saan makukuha ang app', p: 'Available na ang Sigo sa App Store at Google Play ngayon, at bilang web app gamit ang parehong account. Laging i-download mula sa opisyal na store listing na naka-link sa sigochat.com.' },
     ],
     faqs: [
       { q: 'Pareho ba ang Sigo sa SUGO, BIGO Live o Azar?', a: 'Hindi. Hiwalay na app ang Sigo na ini-publish ng LITXTECH LTD at walang kaugnayan sa SUGO, BIGO Live, Azar, OmeTV o anumang brand na binanggit sa site na ito.' },

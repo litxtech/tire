@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { FeatureGuard, useFeature } from '@/features/featureControls';
+import { FeatureGuard } from '@/features/featureControls';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -23,6 +23,7 @@ import { TextButton } from '@/components/ui/TextButton';
 import { VipBadge } from '@/components/ui/VipBadge';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import { trackAction } from '@/features/activity/tracker';
 import { fetchCoinWallet } from '@/features/coins/api';
 import {
   claimFreeAvatarFrame,
@@ -34,7 +35,7 @@ import {
 } from '@/features/frames/api';
 import { setEquippedFrame } from '@/features/frames/equippedCache';
 import { levelVisual } from '@/features/frames/components/LevelBadge';
-import { markFrameSeen, useFramesLiveState } from '@/features/frames/live';
+import { markAllFramesSeen, markFrameSeen, useFramesLiveState } from '@/features/frames/live';
 import type {
   AvatarFrameInfo,
   AvatarFrameStore,
@@ -157,6 +158,13 @@ function FramesScreenInner() {
     const cachedNow = userId ? framesCache.get(userId) ?? null : null;
     lastLoadedAtRef.current = cachedNow?.loadedAt ?? 0;
     requestRef.current += 1;
+  }, [userId]);
+
+  // Vitrin açıkken "Yeni" etiketleri görünür kalır; ekrandan ayrılınca
+  // görülmüş sayılır ve sekme rozeti temizlenir.
+  useEffect(() => {
+    if (!userId) return;
+    return () => markAllFramesSeen(userId);
   }, [userId]);
 
   useEffect(() => {
@@ -800,9 +808,27 @@ function FramesScreenInner() {
                       onPress={() => confirmBuy(selected)}
                     />
                     {balance !== null && balance < selected.priceCoins ? (
-                      <AppText variant="caption" color={colors.danger} style={{ textAlign: 'center' }}>
-                        {t('frames.insufficient')}
-                      </AppText>
+                      <>
+                        <AppText variant="caption" color={colors.danger} style={{ textAlign: 'center' }}>
+                          {t('frames.insufficient')}
+                        </AppText>
+                        {/* Bakiye yetmediğinde tek çıkış yolu: mevcut paketlere yönlendir. */}
+                        <Button
+                          label={t('wallet.buyCoins')}
+                          variant="secondary"
+                          onPress={() => {
+                            trackAction('topup_cta_tapped', {
+                              surface: 'frames',
+                              need: selected.priceCoins,
+                            });
+                            closePreview();
+                            router.push({
+                              pathname: '/wallet',
+                              params: { tab: 'packages', need: String(selected.priceCoins) },
+                            });
+                          }}
+                        />
+                      </>
                     ) : null}
                   </>
                 ) : (

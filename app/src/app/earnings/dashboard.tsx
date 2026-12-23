@@ -10,9 +10,9 @@ import { Screen } from '@/components/ui/Screen';
 import { SIGO_BRAND } from '@/constants/brand';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
-import { fetchEarningsOverview, fetchEarningsTransactions } from '@/features/earnings/api';
+import { fetchEarningsOverview, fetchEarningsReceivable, fetchEarningsTransactions } from '@/features/earnings/api';
 import { formatDate, formatUsd } from '@/features/earnings/format';
-import type { EarningsOverview, EarningsTransaction } from '@/features/earnings/types';
+import type { EarningsOverview, EarningsReceivable, EarningsTransaction } from '@/features/earnings/types';
 import { useTheme } from '@/features/theme/ThemeProvider';
 import { EarningRow } from '@/features/wallet/components/WalletRows';
 import { WalletMetric, WalletSectionHeader } from '@/features/wallet/components/WalletUi';
@@ -24,6 +24,7 @@ import { useI18n } from '@/i18n';
 interface DashboardSnapshot {
   overview: EarningsOverview;
   entries: EarningsTransaction[];
+  receivable: EarningsReceivable;
   loadedAt: number;
 }
 
@@ -72,6 +73,9 @@ export default function CreatorDashboardScreen() {
   const cached = user ? dashboardCache.get(user.id) ?? null : null;
   const [overview, setOverview] = useState<EarningsOverview | null>(cached?.overview ?? null);
   const [entries, setEntries] = useState<EarningsTransaction[]>(cached?.entries ?? []);
+  const [receivable, setReceivable] = useState<EarningsReceivable>(
+    cached?.receivable ?? { receivableMinor: 0, currency: 'USD', events: [] }
+  );
   const [loadError, setLoadError] = useState<TranslationKey | null>(null);
   const loadedAtRef = useRef(cached?.loadedAt ?? 0);
 
@@ -80,18 +84,21 @@ export default function CreatorDashboardScreen() {
       if (!user) return;
       if (!silent) setLoadError(null);
       try {
-        const [nextOverview, nextEntries] = await Promise.all([
+        const [nextOverview, nextEntries, nextReceivable] = await Promise.all([
           fetchEarningsOverview(),
           fetchEarningsTransactions(20),
+          fetchEarningsReceivable(),
         ]);
         loadedAtRef.current = Date.now();
         dashboardCache.set(user.id, {
           overview: nextOverview,
           entries: nextEntries,
+          receivable: nextReceivable,
           loadedAt: loadedAtRef.current,
         });
         setOverview(nextOverview);
         setEntries(nextEntries);
+        setReceivable(nextReceivable);
       } catch (err) {
         if (!silent) setLoadError(err instanceof DataError ? err.messageKey : 'errors.loadFailed');
       }
@@ -273,6 +280,52 @@ export default function CreatorDashboardScreen() {
       </View>
 
       <View style={{ height: spacing.lg }} />
+
+      {receivable.receivableMinor > 0 ? (
+        <>
+          <Card>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  backgroundColor: colors.dangerSoft,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="alert-circle-outline" size={18} color={colors.danger} />
+              </View>
+              <AppText variant="heading" color={v.ink} style={{ flex: 1 }}>
+                {t('earnings.receivable.title')}
+              </AppText>
+              <AppText variant="heading" color={colors.danger}>
+                {formatUsd(receivable.receivableMinor, locale)}
+              </AppText>
+            </View>
+            <AppText variant="caption" color={v.inkSecondary}>
+              {t('earnings.receivable.body', {
+                amount: formatUsd(receivable.receivableMinor, locale),
+              })}
+            </AppText>
+            {receivable.events.slice(0, 3).map((event, index) => (
+              <View
+                key={`${event.createdAt}-${index}`}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}
+              >
+                <AppText variant="small" color={v.muted} style={{ flex: 1 }}>
+                  {formatDate(event.createdAt, locale)}
+                </AppText>
+                <AppText variant="small" color={v.ink} style={{ fontWeight: '700' }}>
+                  {`-${formatUsd(event.amountMinor, locale)} · ${t('earnings.receivable.coins', { count: event.coins })}`}
+                </AppText>
+              </View>
+            ))}
+          </Card>
+          <View style={{ height: spacing.lg }} />
+        </>
+      ) : null}
 
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>

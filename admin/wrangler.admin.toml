@@ -1,0 +1,19 @@
+name = "sigo-admin"
+account_id = "e48e4b7e99fd87465196ab1a83a36f65"
+main = "worker.js"
+compatibility_date = "2026-12-17"
+workers_dev = false
+preview_urls = false
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = true
+
+[vars]
+SUPABASE_URL = "https://jcgrzizdcnelaitenczl.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_ARcrTds2wWG8iW3xpcXA_g_sTR6DqJx"
+
+[[routes]]
+pattern = "admin.sigochat.com"
+custom_domain = true

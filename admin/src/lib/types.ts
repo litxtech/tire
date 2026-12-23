@@ -41,6 +41,7 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'dashboard.view': 'Dashboard görünümü',
   'users.view': 'Kullanıcı görünümü',
   'users.email.view': 'E-posta görünümü',
+  'users.mail.send': 'Kullanıcılara e-posta gönderme',
   'users.manage': 'Kullanıcı yönetimi',
   'calls.view': 'Görüşme metaverisi',
   'coin_packages.view': 'Paket görünümü',
@@ -70,6 +71,8 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'commission.manage': 'Komisyon yönetimi',
   'star.view': 'SIGO STAR görünümü',
   'star.manage': 'SIGO STAR yönetimi',
+  'announcements.view': 'Web duyuruları görünümü',
+  'announcements.manage': 'Web duyuruları yönetimi (oluştur, çevir, yayınla)',
   'admins.manage': 'Yönetici yönetimi',
   'audit.view': 'Denetim kaydı',
 };

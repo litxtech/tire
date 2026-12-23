@@ -27,6 +27,15 @@ export interface PaymentsEnv {
   PUBLIC_SITE_URL?: string;
   /** Yalnızca test amaçlı Stripe API kökü. */
   STRIPE_API_BASE?: string;
+  /** UTOPAY test gizli anahtarı (utopay_sk_test_…); canlı anahtar ayrı tutulur. */
+  UTOPAY_SECRET_KEY?: string;
+  /** UTOPAY canlı gizli anahtarı (utopay_sk_live_…); ayrıca UTOPAY_LIVE_ENABLED gerekir. */
+  UTOPAY_LIVE_SECRET_KEY?: string;
+  UTOPAY_WEBHOOK_SECRET?: string;
+  UTOPAY_API_BASE?: string;
+  UTOPAY_LIVE_ENABLED?: string;
+  /** "utopay" ise uygulama merkezi /payments/charge akışını kullanır. */
+  PAYMENTS_PRIMARY?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
 }
@@ -117,6 +126,32 @@ function isStripeConfigured(env: PaymentsEnv): boolean {
     env.STRIPE_SECRET_KEY &&
       env.STRIPE_WEBHOOK_SECRET &&
       env.SUPABASE_SERVICE_ROLE_KEY
+  );
+}
+
+function utopayKeyForMode(env: PaymentsEnv, mode: "live" | "test"): string | null {
+  if (mode === "live") {
+    const key = env.UTOPAY_LIVE_SECRET_KEY?.trim() ?? "";
+    if ((env.UTOPAY_LIVE_ENABLED ?? "").trim().toLowerCase() !== "true") return null;
+    return key.startsWith("utopay_sk_live_") ? key : null;
+  }
+  const key = env.UTOPAY_SECRET_KEY?.trim() ?? "";
+  return key.startsWith("utopay_sk_test_") ? key : null;
+}
+
+function utopayMode(env: PaymentsEnv): "live" | "test" | null {
+  if (utopayKeyForMode(env, "live")) return "live";
+  if (utopayKeyForMode(env, "test")) return "test";
+  return null;
+}
+
+function isUtopayConfigured(env: PaymentsEnv, mode?: "live" | "test" | null): boolean {
+  const resolved = mode ?? utopayMode(env);
+  if (!resolved) return false;
+  return Boolean(
+    utopayKeyForMode(env, resolved) &&
+      env.SUPABASE_SERVICE_ROLE_KEY &&
+      (env.UTOPAY_WEBHOOK_SECRET?.trim() ?? "") !== ""
   );
 }
 
@@ -741,22 +776,121 @@ async function verifyStripeSignature(
 /* Ödeme durumu / yapılandırma                                                */
 /* ------------------------------------------------------------------------- */
 
+interface RouteAvailabilityRow {
+  method: string;
+  priority: number;
+  provider: {
+    code: string;
+    active: boolean;
+    mode: string;
+    live_approved: boolean;
+  } | null;
+}
+
+interface ProviderAvailability {
+  active: boolean;
+  methods: string[];
+  mode: "live" | "test";
+}
+
+/**
+ * Admin panelindeki aktif/pasif ve test/live ayarlarını uygulama ödeme
+ * seçeneklerine yansıtır. Sağlayıcı pasifse veya yönlendirmesi yoksa ödeme
+ * yöntemi istemcide gösterilmez.
+ */
+async function loadProviderAvailability(env: PaymentsEnv): Promise<Record<string, ProviderAvailability>> {
+  const availability: Record<string, ProviderAvailability> = {};
+  try {
+    const rows = await supabaseSelect<RouteAvailabilityRow>(
+      env,
+      "payment_routes",
+      "active=eq.true&select=method,priority,provider:payment_providers!inner(code,active,mode,live_approved)&order=priority.asc"
+    );
+    for (const row of rows) {
+      const provider = row.provider;
+      if (!provider || !provider.active) continue;
+      if (provider.mode !== "test" && !provider.live_approved) continue;
+      const entry = availability[provider.code] ?? {
+        active: false,
+        methods: [],
+        mode: provider.mode === "live" ? "live" : "test",
+      };
+      entry.active = true;
+      if (provider.mode === "live") entry.mode = "live";
+      if (!entry.methods.includes(row.method)) entry.methods.push(row.method);
+      availability[provider.code] = entry;
+    }
+  } catch {
+    // Şema hazır değilse veya DB geçici olarak erişilemezse ödeme seçeneği
+    // gösterilmez; /payments/charge zaten sunucu tarafında aynı kontrolü yapar.
+  }
+  return availability;
+}
+
 export async function handlePaymentStatus(env: PaymentsEnv): Promise<Response> {
-  const configured = isStripeConfigured(env);
-  const mode = stripeMode(env);
+  const stripeReady = isStripeConfigured(env);
+  const primary = (env.PAYMENTS_PRIMARY ?? "").trim().toLowerCase();
+  // Stripe hazırsa ve birincil sağlayıcı Stripe ise ek DB sorgusu yapılmaz.
+  const needsAvailability = primary === "utopay" || !stripeReady;
+  const availability = needsAvailability ? await loadProviderAvailability(env) : {};
+  const utopayProviderMode = availability.utopay?.mode ?? null;
+  const utopayReady = isUtopayConfigured(env, utopayProviderMode);
+  const utopayActive = utopayReady && availability.utopay?.active === true;
+  const utopayMethods = availability.utopay?.methods ?? [];
+
+  let provider: "stripe" | "utopay" | null = null;
+  if (primary === "utopay") {
+    // UTOPAY test birincilken pasife alınırsa Stripe'a düşüp gerçek tahsilat
+    // yapılmaz; ödeme seçeneği tamamen gizlenir.
+    provider = utopayActive ? "utopay" : null;
+  } else if (stripeReady) {
+    provider = "stripe";
+  } else if (utopayActive) {
+    provider = "utopay";
+  }
+
+  const configured = provider !== null;
+  const mode = provider === "utopay"
+    ? utopayProviderMode ?? utopayMode(env)
+    : provider === "stripe"
+      ? stripeMode(env)
+      : null;
   let reason: string | null = null;
   if (!configured) {
-    if (!env.STRIPE_SECRET_KEY) reason = "stripe_secret_missing";
-    else if (!env.STRIPE_WEBHOOK_SECRET) reason = "stripe_webhook_secret_missing";
-    else if (!env.SUPABASE_SERVICE_ROLE_KEY) reason = "supabase_service_role_missing";
-    else reason = "payment_provider_not_configured";
+    if (!env.SUPABASE_SERVICE_ROLE_KEY) reason = "supabase_service_role_missing";
+    else if (utopayProviderMode && !isUtopayConfigured(env, utopayProviderMode)) {
+      reason = utopayProviderMode === "live" ? "utopay_live_key_missing" : "utopay_test_key_missing";
+    } else if (utopayProviderMode && (env.UTOPAY_WEBHOOK_SECRET?.trim() ?? "") === "") {
+      reason = "utopay_webhook_secret_missing";
+    } else if (primary === "utopay" && !utopayActive) {
+      reason = "payment_provider_disabled";
+    } else if (!env.STRIPE_SECRET_KEY && !env.UTOPAY_SECRET_KEY && !env.UTOPAY_LIVE_SECRET_KEY) {
+      reason = "payment_provider_not_configured";
+    } else {
+      reason = "payment_provider_not_configured";
+    }
   }
   return json({
     configured,
-    provider: configured ? "stripe" : null,
+    provider,
     reason,
     mode,
-    methods: configuredMethods(env),
+    methods:
+      provider === "utopay"
+        ? utopayMethods.length > 0
+          ? utopayMethods
+          : ["card"]
+        : provider === "stripe"
+          ? configuredMethods(env)
+          : [],
+    providers: {
+      stripe: { configured: stripeReady, mode: stripeMode(env) },
+      utopay: {
+        configured: utopayReady,
+        available: utopayActive,
+        mode: utopayProviderMode ?? utopayMode(env),
+      },
+    },
   });
 }
 
@@ -769,6 +903,7 @@ interface CoinPackageRow {
   code: string;
   name: string;
   price_minor: number;
+  web_price_minor?: number | null;
   currency: string;
   base_coins: number;
   bonus_coins: number;
@@ -800,21 +935,22 @@ async function createCoinCheckout(
   const packages = await supabaseSelect<CoinPackageRow>(
     env,
     "coin_packages",
-    `id=eq.${encodeURIComponent(packageId)}&active=eq.true&select=id,code,name,price_minor,currency,base_coins,bonus_coins,total_coins&limit=1`
+    `id=eq.${encodeURIComponent(packageId)}&web_visible=eq.true&or=(active.eq.true,web_only.eq.true)&select=id,code,name,price_minor,web_price_minor,currency,base_coins,bonus_coins,total_coins&limit=1`
   );
   const pkg = packages[0];
   if (!pkg || !UUID_PATTERN.test(pkg.id)) {
     return json({ error: "package_not_found" }, 404);
   }
   const currency = cleanText(pkg.currency, 3).toLowerCase();
-  if (!/^[a-z]{3}$/.test(currency) || !Number.isInteger(pkg.price_minor) || pkg.price_minor <= 0) {
+  const amountMinor = pkg.web_price_minor ?? pkg.price_minor;
+  if (!/^[a-z]{3}$/.test(currency) || !Number.isInteger(amountMinor) || amountMinor <= 0) {
     return json({ error: "invalid_package_price" }, 409);
   }
 
   const idempotencyKey = `stripe:${user.id}:${pkg.id}:${crypto.randomUUID()}`;
   let payment: PaymentRow;
   try {
-    payment = await supabaseRpcService<PaymentRow>(env, "create_payment_record", {
+    payment = await supabaseRpcService<PaymentRow>(env, "create_web_payment_record", {
       p_user_id: user.id,
       p_package_id: pkg.id,
       p_provider: "stripe",

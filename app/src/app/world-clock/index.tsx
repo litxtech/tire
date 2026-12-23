@@ -18,28 +18,54 @@ import { BackHeader } from '@/components/ui/BackHeader';
 import { Screen } from '@/components/ui/Screen';
 import { colors, radius, spacing, themedStyles, type ThemeMode } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
-import { COUNTRIES } from '@/features/countries/data';
 import { countryName, flagEmoji, getCountry } from '@/features/countries/helpers';
 import { useTheme } from '@/features/theme/ThemeProvider';
 import { formatClockTime, formatZoneOffset, getZoneHour } from '@/features/worldClock/clock';
-import { useClockNow } from '@/features/worldClock/useClockNow';
-import { COUNTRY_TIMEZONES } from '@/features/worldClock/timezones';
-import { useCountryNewPosts } from '@/features/worldClock/useCountryNewPosts';
-import { useCountryPostTotals } from '@/features/worldClock/useCountryPostTotals';
+import {
+  cancelCountryPrefetch,
+  scheduleCountryPrefetch,
+} from '@/features/worldClock/countryGalleryCache';
+import { getWorldClockItems, type WorldClockItem } from '@/features/worldClock/items';
+import { setVisibleTileCodes, useTileVisible } from '@/features/worldClock/tileVisibility';
+import { useClockMinuteNow, useClockNow } from '@/features/worldClock/useClockNow';
+import { useCountryNewCount, useCountryNewPosts } from '@/features/worldClock/useCountryNewPosts';
+import { useCountryPostTotals, useCountryTotalCount } from '@/features/worldClock/useCountryPostTotals';
 import { useI18n } from '@/i18n';
 
 type IoniconName = ComponentProps<typeof Ionicons>['name'];
 
-const GRID_COLUMNS = 3;
 const GRID_GAP = 10;
-const GRID_MAX_WIDTH = 720;
+const GRID_MAX_WIDTH = 1200;
+const AVATAR_MIN = 88;
+const AVATAR_MAX = 132;
+/** Yeni gönderi rozeti, ülke sayfasına geçiş animasyonundan sonra temizlenir. */
+const BADGE_CLEAR_DELAY_MS = 350;
+const IS_ANDROID = Platform.OS === 'android';
 
-interface WorldClockItem {
-  code: string;
-  name: string;
-  flag: string;
-  timeZone: string;
-  searchText: string;
+/**
+ * Ekran genişliğine göre sütun sayısı. Dar telefonlarda iki sütun kullanılır;
+ * üç sütuna sıkıştırılmış karolar ülke adlarını tek satıra kırpıyordu.
+ */
+function columnsForWidth(width: number): number {
+  if (width >= 1100) return 5;
+  if (width >= 700) return 4;
+  if (width >= 500) return 3;
+  return 2;
+}
+
+/**
+ * Görünür karolar saniyelik tike abone olur. FlatList, görünürlük geri çağrısının
+ * kimliği değişirse yeniden abone olup tüm hücreleri yoklar; bu yüzden ikisi de
+ * modül düzeyinde sabit tutulur.
+ */
+const VIEWABILITY_CONFIG = { itemVisiblePercentThreshold: 40 };
+
+function handleViewableItemsChanged({
+  viewableItems,
+}: {
+  viewableItems: { key: string }[];
+}) {
+  setVisibleTileCodes(viewableItems.map((token) => token.key));
 }
 
 interface DayPhaseTheme {
@@ -141,43 +167,233 @@ const DEVICE_TIME_ZONE = (() => {
 
 interface WorldClockTileProps {
   item: WorldClockItem;
-  now: number;
   locale: string;
   timeFormat: 'auto' | '12h' | '24h';
   mode: ThemeMode;
-  newCount: number;
-  totalCount: number;
-  newLabel: string;
-  postsLabel: string;
   onPress: (code: string) => void;
   tileWidth: number;
+  avatarSize: number;
 }
+
+interface TileClockProps {
+  timeZone: string;
+  locale: string;
+  timeFormat: 'auto' | '12h' | '24h';
+}
+
+/**
+ * Yalnızca saniyelik metin. Saniyede bir sadece bu küçük yaprak yeniden çizilir;
+ * kartın gradyan, simge ve gölge katmanlarına dokunulmaz (Android'de asıl
+ * takılma nedeni tüm kartların saniyede bir baştan çizilmesiydi).
+ * Ayrıca yalnızca ekranda görünen karo tike abone olur; pencere dışındaki
+ * kartlar saniyede bir güncellenmez.
+ */
+const TileTime = memo(function TileTime({
+  code,
+  timeZone,
+  locale,
+  timeFormat,
+}: TileClockProps & { code: string }) {
+  const visible = useTileVisible(code);
+  const now = useClockNow(visible);
+  return (
+    <AppText
+      style={styles.time}
+      color={colors.text}
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.78}
+    >
+      {formatClockTime(now, timeZone, locale, timeFormat)}
+    </AppText>
+  );
+});
+
+/** Ofset ve gün/gece simgesi: yalnızca dakika değişince yeniden çizilir. */
+const TileOffset = memo(function TileOffset({ timeZone, locale }: { timeZone: string; locale: string }) {
+  const minute = useClockMinuteNow();
+  const offset = formatZoneOffset(minute, timeZone, locale);
+  if (!offset) return null;
+  const accent = PHASE_THEMES[phaseForHour(getZoneHour(minute, timeZone))];
+  return (
+    <View style={styles.offsetRow}>
+      <Ionicons name={accent.icon} size={10} color={colors.accent} />
+      <AppText
+        variant="small"
+        color={colors.textSecondary}
+        numberOfLines={1}
+        style={styles.offsetText}
+      >
+        {offset}
+      </AppText>
+    </View>
+  );
+});
+
+/** Bayrak halkası: evre renkleri saat başı değişir, bu yüzden dakika tikine bağlıdır. */
+const TileAvatar = memo(function TileAvatar({
+  timeZone,
+  flag,
+  mode,
+  newCount,
+  size,
+}: {
+  timeZone: string;
+  flag: string;
+  mode: ThemeMode;
+  newCount: number;
+  size: number;
+}) {
+  const minute = useClockMinuteNow();
+  const accent = PHASE_THEMES[phaseForHour(getZoneHour(minute, timeZone))];
+  const cardTheme = CARD_THEMES[mode];
+  const ringSize = size - 6;
+  const innerSize = size - 11;
+  const flagStyle = {
+    fontSize: Math.round(size * 0.52),
+    lineHeight: Math.round(size * 0.6),
+  };
+
+  return (
+    <View
+      style={[
+        styles.avatarWrap,
+        {
+          width: size,
+          height: size,
+          shadowColor: accent.frame[0],
+          shadowOpacity: cardTheme.cardGlow,
+        },
+      ]}
+    >
+      {IS_ANDROID ? (
+        // Android'de karo başına üç gradyan ve parlaklık katmanı ilk çizimi
+        // belirgin biçimde yavaşlatıyordu; tek gradyan + düz iç yüzey aynı
+        // görünümü çok daha az katmanla verir.
+        <LinearGradient
+          colors={accent.frame}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[
+            styles.avatarFrame,
+            { width: size, height: size, borderRadius: size / 2 },
+          ]}
+        >
+          <View
+            style={[
+              styles.avatarInnerSolid,
+              {
+                width: ringSize,
+                height: ringSize,
+                borderRadius: ringSize / 2,
+                borderColor: accent.ring[0],
+                backgroundColor: cardTheme.flagBg,
+              },
+            ]}
+          >
+            <AppText style={[styles.flag, flagStyle]}>{flag}</AppText>
+          </View>
+        </LinearGradient>
+      ) : (
+        <LinearGradient
+          colors={accent.frame}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[
+            styles.avatarFrame,
+            { width: size, height: size, borderRadius: size / 2 },
+          ]}
+        >
+          <LinearGradient
+            colors={accent.ring}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.avatarRing, { borderRadius: ringSize / 2 }]}
+          >
+            <LinearGradient
+              colors={accent.flagTint}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[styles.avatarInner, { borderRadius: innerSize / 2 }]}
+            >
+              <View pointerEvents="none" style={styles.avatarGloss} />
+              <AppText style={[styles.flag, flagStyle]}>{flag}</AppText>
+            </LinearGradient>
+          </LinearGradient>
+        </LinearGradient>
+      )}
+      {newCount > 0 ? (
+        <View style={[styles.newBadge, { borderColor: cardTheme.flagBg }]}>
+          <AppText color="#FFFFFF" style={styles.newBadgeText} numberOfLines={1}>
+            {newCount > 99 ? '99+' : newCount}
+          </AppText>
+        </View>
+      ) : null}
+    </View>
+  );
+});
+
+/** Yerel saat: saniyede bir yalnızca bu metin güncellenir. */
+const HeroClock = memo(function HeroClock({ timeZone, locale, timeFormat }: TileClockProps) {
+  const now = useClockNow();
+  return (
+    <AppText style={styles.heroTime} color="#FFFFFF" numberOfLines={1} adjustsFontSizeToFit>
+      {formatClockTime(now, timeZone, locale, timeFormat)}
+    </AppText>
+  );
+});
+
+/** Yerel tarih: gün içinde bir kez değişir; dakika tikine bağlıdır. */
+const HeroDate = memo(function HeroDate() {
+  const { formatLongDate } = useI18n();
+  const minute = useClockMinuteNow();
+  return (
+    <AppText
+      variant="small"
+      color="rgba(255,255,255,0.84)"
+      numberOfLines={1}
+      style={{ flexShrink: 1 }}
+    >
+      {formatLongDate(new Date(minute).toISOString())}
+    </AppText>
+  );
+});
 
 const WorldClockTile = memo(function WorldClockTile({
   item,
-  now,
   locale,
   timeFormat,
   mode,
-  newCount,
-  totalCount,
-  newLabel,
-  postsLabel,
   onPress,
   tileWidth,
+  avatarSize,
 }: WorldClockTileProps) {
-  const time = formatClockTime(now, item.timeZone, locale, timeFormat);
-  const offset = formatZoneOffset(now, item.timeZone, locale);
-  const phase = phaseForHour(getZoneHour(now, item.timeZone));
-  const accent = PHASE_THEMES[phase];
+  const { t, formatNumber } = useI18n();
+  // Sayılar karonun kendi aboneliğinden gelir: bir ülkenin sayısı değiştiğinde
+  // yalnızca o karo yeniden çizilir, bütün ızgara `extraData` ile baştan çizilmez.
+  const newCount = useCountryNewCount(item.code);
+  const totalCount = useCountryTotalCount(item.code);
   const cardTheme = CARD_THEMES[mode];
   const hasPosts = totalCount > 0;
+  const postsLabel = t('worldClock.postsBadge', {
+    count: formatNumber(
+      totalCount,
+      totalCount >= 1000 ? { notation: 'compact', maximumFractionDigits: 1 } : undefined
+    ),
+  });
+  const newLabel = newCount > 0 ? t('worldClock.newBadge', { count: newCount }) : '';
+
+  const handlePressIn = useCallback(() => {
+    // İlk sayfa arka planda çekilir; sayfa açılırken ağ beklenmez.
+    scheduleCountryPrefetch(item.code);
+  }, [item.code]);
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${item.name} · ${postsLabel} · ${time}${offset ? ` · ${offset}` : ''}${newCount > 0 ? ` · ${newLabel}` : ''}`}
+      accessibilityLabel={`${item.name} · ${postsLabel}${newCount > 0 ? ` · ${newLabel}` : ''}`}
       onPress={() => onPress(item.code)}
+      onPressIn={handlePressIn}
       style={({ pressed }) => [
         styles.tile,
         { width: tileWidth },
@@ -205,72 +421,19 @@ const WorldClockTile = memo(function WorldClockTile({
         </AppText>
       </View>
 
-      <View
-        style={[
-          styles.avatarWrap,
-          {
-            shadowColor: accent.frame[0],
-            shadowOpacity: cardTheme.cardGlow,
-          },
-        ]}
-      >
-        <LinearGradient
-          colors={accent.frame}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.avatarFrame}
-        >
-          <LinearGradient
-            colors={accent.ring}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.avatarRing}
-          >
-            <LinearGradient
-              colors={accent.flagTint}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.avatarInner}
-            >
-              <View pointerEvents="none" style={styles.avatarGloss} />
-              <AppText style={styles.flag}>{item.flag}</AppText>
-            </LinearGradient>
-          </LinearGradient>
-        </LinearGradient>
-        {newCount > 0 ? (
-          <View style={[styles.newBadge, { borderColor: cardTheme.flagBg }]}>
-            <AppText color="#FFFFFF" style={styles.newBadgeText} numberOfLines={1}>
-              {newCount > 99 ? '99+' : newCount}
-            </AppText>
-          </View>
-        ) : null}
-      </View>
+      <TileAvatar
+        timeZone={item.timeZone}
+        flag={item.flag}
+        mode={mode}
+        newCount={newCount}
+        size={avatarSize}
+      />
 
-      <AppText style={styles.countryName} numberOfLines={1}>
+      <AppText style={styles.countryName} numberOfLines={2}>
         {item.name}
       </AppText>
-      <AppText
-        style={styles.time}
-        color={colors.text}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.78}
-      >
-        {time}
-      </AppText>
-      {offset ? (
-        <View style={styles.offsetRow}>
-          <Ionicons name={accent.icon} size={10} color={colors.accent} />
-          <AppText
-            variant="small"
-            color={colors.textSecondary}
-            numberOfLines={1}
-            style={styles.offsetText}
-          >
-            {offset}
-          </AppText>
-        </View>
-      ) : null}
+      <TileTime code={item.code} timeZone={item.timeZone} locale={locale} timeFormat={timeFormat} />
+      <TileOffset timeZone={item.timeZone} locale={locale} />
     </Pressable>
   );
 });
@@ -285,13 +448,10 @@ export default function WorldClockScreen() {
     timeZone,
     region,
     deviceRegion,
-    formatLongDate,
-    formatNumber,
   } = useI18n();
   const { user } = useAuth();
   const { mode } = useTheme();
   const {
-    counts: countryNewCounts,
     loaded: countryNewLoaded,
     refresh: refreshCountryNewPosts,
     markCountryOpened,
@@ -299,7 +459,6 @@ export default function WorldClockScreen() {
   const { totals: countryTotals, refresh: refreshCountryTotals } = useCountryPostTotals(
     user?.id ?? null
   );
-  const now = useClockNow();
   const router = useRouter();
   const { width: windowWidth } = useWindowDimensions();
   const [query, setQuery] = useState('');
@@ -308,8 +467,18 @@ export default function WorldClockScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      if (!countryNewLoaded) void refreshCountryNewPosts();
-      void refreshCountryTotals();
+      // Ağ istekleri ekran geçişi ve ilk çizim bittikten sonra başlar; Android'de
+      // açılış gecikmesinin ana nedeni bu isteklerin çizimle aynı anda koşmasıydı.
+      let active = true;
+      const timer = setTimeout(() => {
+        if (!active) return;
+        if (!countryNewLoaded) void refreshCountryNewPosts();
+        void refreshCountryTotals();
+      }, 300);
+      return () => {
+        active = false;
+        clearTimeout(timer);
+      };
     }, [countryNewLoaded, refreshCountryNewPosts, refreshCountryTotals])
   );
 
@@ -325,110 +494,70 @@ export default function WorldClockScreen() {
 
   const openCountry = useCallback(
     (code: string) => {
-      markCountryOpened(code);
       router.push(`/world-clock/${code}`);
+      // Rozet temizliği geçişten sonraya bırakılır: dokunmayla aynı karede ızgara
+      // yeniden çizilirse ülke sayfası geç açılır.
+      setTimeout(() => markCountryOpened(code), BADGE_CLEAR_DELAY_MS);
     },
     [markCountryOpened, router]
   );
 
   const contentWidth = Math.min(windowWidth, GRID_MAX_WIDTH);
+  const columns = columnsForWidth(contentWidth);
   const tileWidth = Math.max(
-    84,
-    Math.floor((contentWidth - spacing.lg * 2 - GRID_GAP * (GRID_COLUMNS - 1)) / GRID_COLUMNS)
+    96,
+    Math.floor((contentWidth - spacing.lg * 2 - GRID_GAP * (columns - 1)) / columns)
   );
+  const avatarSize = Math.min(AVATAR_MAX, Math.max(AVATAR_MIN, Math.round(tileWidth * 0.66)));
 
-  const items = useMemo<WorldClockItem[]>(
-    () =>
-      COUNTRIES.map((country) => {
-        const name = countryName(country, language);
-        return {
-          code: country.code,
-          name,
-          flag: flagEmoji(country.code),
-          timeZone: COUNTRY_TIMEZONES[country.code] ?? 'UTC',
-          searchText:
-            `${name} ${country.nameEn} ${country.nameTr} ${country.code} ${country.alpha3}`.toLowerCase(),
-        };
-      }).sort((a, b) => a.name.localeCompare(b.name, locale)),
-    [language, locale]
-  );
+  const items = useMemo(() => getWorldClockItems(language, locale), [language, locale]);
+
+  // Sıralama yalnızca gönderi toplamları değişince yapılır; arama yazarken
+  // liste yeniden sıralanmaz, yalnızca filtrelenir. Eşitlik bozucu olarak ada göre
+  // önceden hesaplanmış sıra kullanılır; her sıralamada `Intl.Collator` çalışmaz.
+  const ranked = useMemo(() => {
+    if (Object.keys(countryTotals).length === 0) return items;
+    return [...items].sort((a, b) => {
+      const diff = (countryTotals[b.code] ?? 0) - (countryTotals[a.code] ?? 0);
+      return diff !== 0 ? diff : a.rank - b.rank;
+    });
+  }, [items, countryTotals]);
 
   const normalizedQuery = query.trim().toLowerCase();
-  const filtered = useMemo(() => {
-    const ranked = [...items].sort((a, b) => {
-      const diff = (countryTotals[b.code] ?? 0) - (countryTotals[a.code] ?? 0);
-      return diff !== 0 ? diff : a.name.localeCompare(b.name, locale);
-    });
-    return normalizedQuery.length === 0
-      ? ranked
-      : ranked.filter((item) => item.searchText.includes(normalizedQuery));
-  }, [items, normalizedQuery, countryTotals, locale]);
+  const filtered = useMemo(
+    () =>
+      normalizedQuery.length === 0
+        ? ranked
+        : ranked.filter((item) => item.searchText.includes(normalizedQuery)),
+    [ranked, normalizedQuery]
+  );
 
   const localZone = timeZone ?? DEVICE_TIME_ZONE;
   const localRegion = region ?? deviceRegion;
   const localCountry = getCountry(localRegion);
-  const localTime = formatClockTime(now, localZone, locale, timeFormat);
-  const localDate = formatLongDate(new Date(now).toISOString());
-
-  const countryCountsKey = useMemo(
-    () =>
-      Object.entries(countryNewCounts)
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([code, count]) => `${code}:${count}`)
-        .join(','),
-    [countryNewCounts]
-  );
-
-  const countryTotalsKey = useMemo(
-    () =>
-      Object.entries(countryTotals)
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([code, count]) => `${code}:${count}`)
-        .join(','),
-    [countryTotals]
-  );
 
   const renderItem = useCallback(
-    ({ item }: { item: WorldClockItem }) => {
-      const newCount = countryNewCounts[item.code] ?? 0;
-      const totalCount = countryTotals[item.code] ?? 0;
-      const formattedTotal = formatNumber(
-        totalCount,
-        totalCount >= 1000 ? { notation: 'compact', maximumFractionDigits: 1 } : undefined
-      );
-      return (
-        <WorldClockTile
-          item={item}
-          now={now}
-          locale={locale}
-          timeFormat={timeFormat}
-          mode={mode}
-          newCount={newCount}
-          totalCount={totalCount}
-          newLabel={newCount > 0 ? t('worldClock.newBadge', { count: newCount }) : ''}
-          postsLabel={t('worldClock.postsBadge', { count: formattedTotal })}
-          onPress={openCountry}
-          tileWidth={tileWidth}
-        />
-      );
-    },
-    [
-      now,
-      locale,
-      timeFormat,
-      mode,
-      countryNewCounts,
-      countryTotals,
-      t,
-      openCountry,
-      tileWidth,
-      formatNumber,
-    ]
+    ({ item }: { item: WorldClockItem }) => (
+      <WorldClockTile
+        item={item}
+        locale={locale}
+        timeFormat={timeFormat}
+        mode={mode}
+        onPress={openCountry}
+        tileWidth={tileWidth}
+        avatarSize={avatarSize}
+      />
+    ),
+    [locale, timeFormat, mode, openCountry, tileWidth, avatarSize]
   );
 
-  return (
-    <Screen padded={false}>
-      <View style={styles.root}>
+  /**
+   * Başlık, yerel saat kartı ve arama kutusu listenin başlığına taşındı; aşağı
+   * kaydırınca ızgara ile birlikte kayarlar, sabit kalmaz.
+   */
+  const listHeader = useMemo(
+    () => (
+      <View>
         <View style={styles.headerWrap}>
           <BackHeader
             title={t('worldClock.title')}
@@ -543,9 +672,7 @@ export default function WorldClockScreen() {
                 </View>
               </View>
 
-              <AppText style={styles.heroTime} color="#FFFFFF" numberOfLines={1} adjustsFontSizeToFit>
-                {localTime}
-              </AppText>
+              <HeroClock timeZone={localZone} locale={locale} timeFormat={timeFormat} />
 
               <View style={styles.heroMeta}>
                 {localCountry ? (
@@ -555,14 +682,7 @@ export default function WorldClockScreen() {
                     </AppText>
                   </View>
                 ) : null}
-                <AppText
-                  variant="small"
-                  color="rgba(255,255,255,0.84)"
-                  numberOfLines={1}
-                  style={{ flexShrink: 1 }}
-                >
-                  {localDate}
-                </AppText>
+                <HeroDate />
               </View>
             </LinearGradient>
           </LinearGradient>
@@ -610,14 +730,35 @@ export default function WorldClockScreen() {
             </LinearGradient>
           </View>
         </View>
+      </View>
+    ),
+    [
+      t,
+      language,
+      locale,
+      isRTL,
+      timeFormat,
+      cardTheme,
+      refreshing,
+      handleRefresh,
+      query,
+      localCountry,
+      localZone,
+      openCountry,
+    ]
+  );
 
+  return (
+    <Screen padded={false}>
+      <View style={styles.root}>
         <FlatList
-          key={`world-clock-grid-${GRID_COLUMNS}`}
+          key={`world-clock-grid-${columns}`}
           data={filtered}
-          numColumns={GRID_COLUMNS}
+          numColumns={columns}
           keyExtractor={(item) => item.code}
           renderItem={renderItem}
-          extraData={`${now}|${locale}|${timeFormat}|${isRTL}|${mode}|${countryCountsKey}|${countryTotalsKey}|${tileWidth}`}
+          extraData={`${locale}|${timeFormat}|${isRTL}|${mode}|${tileWidth}`}
+          ListHeaderComponent={listHeader}
           style={{ flex: 1 }}
           contentContainerStyle={[
             styles.listContent,
@@ -639,11 +780,14 @@ export default function WorldClockScreen() {
           }
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          initialNumToRender={18}
-          maxToRenderPerBatch={18}
-          windowSize={9}
-          updateCellsBatchingPeriod={40}
-          removeClippedSubviews={Platform.OS === 'android'}
+          initialNumToRender={columns * 2}
+          maxToRenderPerBatch={columns * 2}
+          windowSize={3}
+          updateCellsBatchingPeriod={50}
+          onViewableItemsChanged={handleViewableItemsChanged}
+          viewabilityConfig={VIEWABILITY_CONFIG}
+          onScrollBeginDrag={cancelCountryPrefetch}
+          removeClippedSubviews={IS_ANDROID}
           ListEmptyComponent={
             <View style={styles.empty}>
               <LinearGradient colors={cardTheme.searchBorder} style={styles.emptyFrame}>
@@ -670,9 +814,7 @@ const styles = themedStyles(() =>
     root: {
       flex: 1,
     },
-    headerWrap: {
-      paddingHorizontal: spacing.lg,
-    },
+    headerWrap: {},
     refreshBtn: {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
@@ -740,7 +882,6 @@ const styles = themedStyles(() =>
       justifyContent: 'center' as const,
     },
     heroWrap: {
-      paddingHorizontal: spacing.lg,
       paddingBottom: spacing.md,
     },
     heroFrame: {
@@ -860,7 +1001,6 @@ const styles = themedStyles(() =>
       maxWidth: '100%',
     },
     searchWrap: {
-      paddingHorizontal: spacing.lg,
       paddingBottom: spacing.md,
     },
     searchShell: {
@@ -946,16 +1086,11 @@ const styles = themedStyles(() =>
       flexShrink: 1,
     },
     avatarWrap: {
-      width: 88,
-      height: 88,
       shadowRadius: 12,
       shadowOffset: { width: 0, height: 6 },
       elevation: 7,
     },
     avatarFrame: {
-      width: 88,
-      height: 88,
-      borderRadius: 44,
       padding: 3,
       alignItems: 'center' as const,
       justifyContent: 'center' as const,
@@ -963,7 +1098,6 @@ const styles = themedStyles(() =>
     avatarRing: {
       flex: 1,
       alignSelf: 'stretch' as const,
-      borderRadius: 41,
       padding: 2.5,
       alignItems: 'center' as const,
       justifyContent: 'center' as const,
@@ -971,9 +1105,14 @@ const styles = themedStyles(() =>
     avatarInner: {
       flex: 1,
       alignSelf: 'stretch' as const,
-      borderRadius: 39,
       alignItems: 'center' as const,
       justifyContent: 'center' as const,
+      overflow: 'hidden' as const,
+    },
+    avatarInnerSolid: {
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+      borderWidth: 2.5,
       overflow: 'hidden' as const,
     },
     avatarGloss: {
@@ -987,8 +1126,7 @@ const styles = themedStyles(() =>
       transform: [{ rotate: '-14deg' }],
     },
     flag: {
-      fontSize: 46,
-      lineHeight: 52,
+      textAlign: 'center' as const,
     },
     newBadge: {
       position: 'absolute' as const,
@@ -1013,16 +1151,16 @@ const styles = themedStyles(() =>
     },
     countryName: {
       marginTop: 5,
-      fontSize: 12.5,
-      lineHeight: 16,
+      fontSize: 13.5,
+      lineHeight: 17,
       fontWeight: '700' as const,
       letterSpacing: -0.1,
       textAlign: 'center' as const,
       maxWidth: '100%',
     },
     time: {
-      fontSize: 12.5,
-      lineHeight: 16,
+      fontSize: 13.5,
+      lineHeight: 17,
       fontWeight: '800' as const,
       fontVariant: ['tabular-nums'] as const,
       letterSpacing: -0.1,
@@ -1037,7 +1175,7 @@ const styles = themedStyles(() =>
       maxWidth: '100%',
     },
     offsetText: {
-      fontSize: 10,
+      fontSize: 10.5,
       lineHeight: 13,
       fontWeight: '700' as const,
       flexShrink: 1,

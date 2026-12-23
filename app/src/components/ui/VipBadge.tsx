@@ -139,8 +139,6 @@ export function VipBadge({ size = 'sm', iconOnly = false, animated = false, styl
   }
 
   const badgeScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
-  const glowScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.22] });
-  const glowOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.1, 0.45] });
   const sparkleRotate = sparkleSpin.interpolate({
     inputRange: [0, 1],
     outputRange: ['0deg', '360deg'],
@@ -151,20 +149,6 @@ export function VipBadge({ size = 'sm', iconOnly = false, animated = false, styl
 
   return (
     <View style={[{ alignSelf: 'flex-start' }, style]}>
-      <Animated.View
-        pointerEvents="none"
-        style={{
-          position: 'absolute',
-          top: -4,
-          bottom: -4,
-          start: -7,
-          end: -7,
-          borderRadius: 999,
-          backgroundColor: VIP_COLORS.gold,
-          opacity: glowOpacity,
-          transform: [{ scale: glowScale }],
-        }}
-      />
       <Animated.View style={{ transform: [{ scale: badgeScale }] }}>
         {badge}
         <Animated.View

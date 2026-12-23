@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFeature } from '@/features/featureControls';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { useTabBarBottomInset } from '@/constants/tabBar';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { CallHistoryPanel } from '@/features/calls/components/CallHistoryPanel';
@@ -43,6 +44,7 @@ const SEGMENTS: { key: Segment; label: TranslationKey; icon: 'chatbubbles-outlin
 
 export default function MessagesScreen() {
   const { t } = useI18n();
+  const tabBarBottom = useTabBarBottomInset(spacing.lg);
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const {
@@ -143,9 +145,32 @@ export default function MessagesScreen() {
     [items]
   );
 
-  function toggleSelect(id: string) {
+  const toggleSelect = useCallback((id: string) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((entry) => entry !== id) : [...prev, id]));
-  }
+  }, []);
+
+  const handleRowPress = useCallback(
+    (conversation: ConversationSummary) => {
+      if (selectionMode) {
+        toggleSelect(conversation.id);
+        return;
+      }
+      primeChatConversation(user?.id ?? null, conversation);
+      router.push({ pathname: '/chat/[id]', params: { id: conversation.id } });
+    },
+    [selectionMode, toggleSelect, user?.id, router]
+  );
+
+  const handleRowLongPress = useCallback(
+    (conversation: ConversationSummary) => {
+      if (selectionMode) {
+        toggleSelect(conversation.id);
+        return;
+      }
+      setActionItem(conversation);
+    },
+    [selectionMode, toggleSelect]
+  );
 
   function exitSelection() {
     setSelectionMode(false);
@@ -569,7 +594,7 @@ export default function MessagesScreen() {
               keyExtractor={(item) => item.id}
               contentContainerStyle={{
                 paddingHorizontal: spacing.xl,
-                paddingBottom: spacing.xl,
+                paddingBottom: tabBarBottom,
                 flexGrow: 1,
               }}
               refreshControl={
@@ -577,7 +602,7 @@ export default function MessagesScreen() {
               }
               initialNumToRender={10}
               maxToRenderPerBatch={8}
-              windowSize={7}
+              windowSize={5}
               removeClippedSubviews={Platform.OS === 'android'}
               updateCellsBatchingPeriod={40}
               renderItem={({ item }) => (
@@ -585,21 +610,8 @@ export default function MessagesScreen() {
                   conversation={item}
                   selectable={selectionMode}
                   selected={selectedIds.includes(item.id)}
-                  onPress={() => {
-                    if (selectionMode) {
-                      toggleSelect(item.id);
-                      return;
-                    }
-                    primeChatConversation(user?.id ?? null, item);
-                    router.push({ pathname: '/chat/[id]', params: { id: item.id } });
-                  }}
-                  onLongPress={() => {
-                    if (selectionMode) {
-                      toggleSelect(item.id);
-                      return;
-                    }
-                    setActionItem(item);
-                  }}
+                  onPress={handleRowPress}
+                  onLongPress={handleRowLongPress}
                 />
               )}
               ListEmptyComponent={

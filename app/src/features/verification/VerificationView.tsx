@@ -341,7 +341,7 @@ export function VerificationView({ scope }: VerificationViewProps) {
           }}
         >
           <Ionicons
-            name={status === 'verified' ? 'ribbon' : 'gift'}
+            name={status === 'verified' ? 'ribbon' : 'ribbon-outline'}
             size={19}
             color={colors.accent}
           />

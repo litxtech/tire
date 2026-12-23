@@ -82,6 +82,17 @@ interface DiscoverCountryOrderResponse {
   updated_at: string | null;
 }
 
+interface SupportChannelRow {
+  channel: string;
+  url: string;
+  updated_at: string | null;
+  updated_by: string | null;
+}
+
+interface SupportChannelsResponse {
+  channels: SupportChannelRow[];
+}
+
 function flagEmoji(code: string): string {
   return code
     .toUpperCase()
@@ -89,7 +100,7 @@ function flagEmoji(code: string): string {
     .replace(/./g, (char) => String.fromCodePoint(127397 + char.charCodeAt(0)));
 }
 
-type Editor = 'platform' | 'commission' | 'usd' | 'payout' | 'countryOrder';
+type Editor = 'platform' | 'commission' | 'usd' | 'payout' | 'countryOrder' | 'support';
 
 export default function AdminSettingsScreen() {
   const { has } = useAdmin();
@@ -99,6 +110,10 @@ export default function AdminSettingsScreen() {
   const orderQuery = useAdminQuery(
     useCallback(() => adminRpc<DiscoverCountryOrderResponse>('admin_get_discover_country_order'), [])
   );
+  const supportQuery = useAdminQuery(
+    useCallback(() => adminRpc<SupportChannelsResponse>('admin_get_support_channels'), [])
+  );
+  const telegramChannel = supportQuery.data?.channels.find((item) => item.channel === 'telegram');
 
   const [editor, setEditor] = useState<Editor | null>(null);
   const [reason, setReason] = useState('');
@@ -111,6 +126,7 @@ export default function AdminSettingsScreen() {
   const [payoutForm, setPayoutForm] = useState({ provider: '', holdHours: '', minMinor: '', maxMinor: '', batchDay: '5' });
   const [countryOrderForm, setCountryOrderForm] = useState<string[]>([...DEFAULT_COUNTRY_ORDER]);
   const [countrySearch, setCountrySearch] = useState('');
+  const [supportForm, setSupportForm] = useState({ telegramUrl: '' });
 
   const countryNames = useMemo(
     () => new Map((orderQuery.data?.countries ?? []).map((country) => [country.code, country.name_tr])),
@@ -162,6 +178,11 @@ export default function AdminSettingsScreen() {
       setEditor(next);
       return;
     }
+    if (next === 'support') {
+      setSupportForm({ telegramUrl: telegramChannel?.url ?? '' });
+      setEditor(next);
+      return;
+    }
     if (next === 'platform') {
       setPlatformForm({
         language: data.platform.default_language,
@@ -205,7 +226,13 @@ export default function AdminSettingsScreen() {
     setBusy(true);
     setError(null);
     try {
-      if (editor === 'countryOrder') {
+      if (editor === 'support') {
+        await adminRpc('admin_update_support_channel', {
+          p_channel: 'telegram',
+          p_url: supportForm.telegramUrl.trim(),
+          p_reason: reason.trim(),
+        });
+      } else if (editor === 'countryOrder') {
         await adminRpc('admin_set_discover_country_order', {
           p_country_codes: countryOrderForm,
           p_reason: reason.trim(),
@@ -272,6 +299,7 @@ export default function AdminSettingsScreen() {
       setCountrySearch('');
       query.reload();
       orderQuery.reload();
+      supportQuery.reload();
     } catch (caught) {
       setBusy(false);
       setError(caught instanceof Error ? caught.message : 'İşlem tamamlanamadı.');
@@ -344,6 +372,27 @@ export default function AdminSettingsScreen() {
                     </AppText>
                   ) : null}
                 </View>
+              ) : null}
+            </SectionCard>
+
+            <SectionTitle right={has('settings.manage') ? <ActionPill label="Düzenle" icon="create" onPress={() => open('support')} /> : null}>
+              Destek kanalları
+            </SectionTitle>
+            <SectionCard
+              title="Telegram grubu"
+              subtitle="Yardım merkezi ve ayarlardaki Telegram butonunun bağlantısı. Değiştirilince uygulama yeni adresi otomatik alır."
+            >
+              {supportQuery.loading && !supportQuery.data ? <LoadingBlock /> : null}
+              {supportQuery.error && !supportQuery.data ? (
+                <ErrorBlock message={supportQuery.error} onRetry={supportQuery.reload} />
+              ) : null}
+              {supportQuery.data ? (
+                <KeyValueList
+                  rows={[
+                    { label: 'Telegram bağlantısı', value: telegramChannel?.url ?? 'Tanımsız' },
+                    { label: 'Son güncelleme', value: telegramChannel?.updated_at ? fmtDateTime(telegramChannel.updated_at) : '—' },
+                  ]}
+                />
               ) : null}
             </SectionCard>
 
@@ -718,6 +767,35 @@ export default function AdminSettingsScreen() {
             />
           </View>
         </View>
+      </ReasonSheet>
+
+      <ReasonSheet
+        visible={editor === 'support'}
+        title="Telegram bağlantısını güncelle"
+        description="Yardım merkezi ve ayarlardaki Telegram butonu bu bağlantıyı açar; değişiklik açık uygulamalara anında yansır."
+        reason={reason}
+        onChangeReason={setReason}
+        confirmLabel="Kaydet"
+        busy={busy}
+        error={error}
+        confirmDisabled={reason.trim().length < 3 || supportForm.telegramUrl.trim().length < 10}
+        onCancel={close}
+        onConfirm={save}
+      >
+        <AppText variant="caption" color={colors.textSecondary}>Telegram grup bağlantısı</AppText>
+        <TextInput
+          value={supportForm.telegramUrl}
+          onChangeText={(value) => setSupportForm({ telegramUrl: value })}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          placeholder="https://t.me/+..."
+          placeholderTextColor={colors.muted}
+          style={styles.field}
+        />
+        <AppText variant="caption" color={colors.muted}>
+          Örn. https://t.me/+xYwxJbFptYxkNzc0 veya https://t.me/kullaniciadi
+        </AppText>
       </ReasonSheet>
     </AdminPage>
   );

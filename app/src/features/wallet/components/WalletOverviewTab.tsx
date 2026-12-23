@@ -496,6 +496,22 @@ export function WalletOverviewTab({
               {t('wallet.policy.privacy')}
             </AppText>
           </Pressable>
+          <AppText variant="small" color={v.muted}>
+            ·
+          </AppText>
+          <Pressable accessibilityRole="link" onPress={() => router.push('/legal/virtual-coins')}>
+            <AppText variant="small" color={SIGO_BRAND.primary}>
+              {t('legal.virtualCoinsTitle')}
+            </AppText>
+          </Pressable>
+          <AppText variant="small" color={v.muted}>
+            ·
+          </AppText>
+          <Pressable accessibilityRole="link" onPress={() => router.push('/legal/earnings-payout')}>
+            <AppText variant="small" color={SIGO_BRAND.primary}>
+              {t('legal.earningsPayoutTitle')}
+            </AppText>
+          </Pressable>
         </View>
       </View>
 

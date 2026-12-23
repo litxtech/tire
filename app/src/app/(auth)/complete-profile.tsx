@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
+import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Input } from '@/components/ui/Input';
@@ -12,26 +13,31 @@ import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { isUsernameAvailable } from '@/features/auth/api';
 import { AuthLobby } from '@/features/auth/components/AuthLobby';
+import { BirthDateField } from '@/features/auth/components/BirthDateField';
 import { LegalConsent } from '@/features/auth/components/LegalConsent';
+import { providerNameParts } from '@/features/auth/providerName';
 import {
-  birthDateToISO,
   isAtLeast18,
   isValidUsername,
   normalizeUsername,
 } from '@/features/auth/validation';
 import { CountryPicker } from '@/features/countries/CountryPicker';
+import { useBirthDateFields } from '@/features/auth/useBirthDateFields';
 import { countryName, detectDeviceCountry, flagEmoji, getCountry } from '@/features/countries/helpers';
+import { uploadMedia } from '@/features/media/upload';
+import { updateAvatar } from '@/features/profile/api';
+import { AvatarPickError, pickAvatar } from '@/features/profile/avatar';
 import { GenderSelector } from '@/features/profile/components/GenderSelector';
 import type { Gender } from '@/features/profile/types';
 import {
-  readPreferredCountryCode,
   savePreferredCountryCode,
+  usePreferredCountryCode,
 } from '@/features/localization/countryPreference';
 import { supabase } from '@/services/supabase';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 
-type Field = 'username' | 'birthDate' | 'country' | 'age' | 'legal';
+type Field = 'name' | 'username' | 'birthDate' | 'country' | 'age' | 'legal';
 type Availability = 'idle' | 'checking' | 'available' | 'taken';
 
 function onboardingErrorKey(error: unknown): TranslationKey {
@@ -48,14 +54,19 @@ function onboardingErrorKey(error: unknown): TranslationKey {
 }
 
 export default function CompleteProfileScreen() {
-  const { t, language } = useI18n();
+  const { t, language, isRTL } = useI18n();
   const router = useRouter();
   const { signOut, refreshOnboarding, user } = useAuth();
 
+  // Kullanıcı elle yazmadığı sürece (`null`), sağlayıcının gönderdiği ad/soyad
+  // gösterilir. Böylece oturum gecikmeli gelse bile ön doldurma efekt gerektirmez.
+  const [firstEdit, setFirstEdit] = useState<string | null>(null);
+  const [lastEdit, setLastEdit] = useState<string | null>(null);
+  const namePrefill = useMemo(() => providerNameParts(user?.user_metadata), [user]);
+  const firstName = firstEdit ?? namePrefill.first;
+  const lastName = lastEdit ?? namePrefill.last;
   const [username, setUsername] = useState('');
-  const [day, setDay] = useState('');
-  const [month, setMonth] = useState('');
-  const [year, setYear] = useState('');
+  const birth = useBirthDateFields();
   const [countryCode, setCountryCode] = useState<string | null>(
     () => detectDeviceCountry()?.code ?? null
   );
@@ -64,6 +75,15 @@ export default function CompleteProfileScreen() {
   const [acceptAge, setAcceptAge] = useState(false);
   const [acceptLegal, setAcceptLegal] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+
+  // Avatar isteğe bağlıdır: seçilen fotoğraf anında yüklenir, başarısız olursa
+  // kayıt akışını asla durdurmaz (kullanıcı yine de tamamlayabilir).
+  const [avatarUri, setAvatarUri] = useState<string | null>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarMessage, setAvatarMessage] = useState<{
+    tone: 'error' | 'ok';
+    key: TranslationKey;
+  } | null>(null);
 
   const [availabilityResult, setAvailabilityResult] = useState<{
     username: string;
@@ -82,22 +102,17 @@ export default function CompleteProfileScreen() {
         ? 'idle'
         : availabilityResult.state;
 
-  const birthISO = useMemo(() => birthDateToISO(day, month, year), [day, month, year]);
+  const birthISO = birth.iso;
   const country = getCountry(countryCode);
+  const preferredCountryCode = usePreferredCountryCode();
 
+  // Tercih deposundan (veya konum algılamasından) gelen ülke kullanıcı elle
+  // seçim yapana kadar formu otomatik doldurur; manuel seçim korunur.
   useEffect(() => {
-    let active = true;
-    readPreferredCountryCode()
-      .then((preferred) => {
-        if (active && preferred && !countryTouchedRef.current) {
-          setCountryCode(preferred);
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, []);
+    if (preferredCountryCode && !countryTouchedRef.current) {
+      setCountryCode(preferredCountryCode);
+    }
+  }, [preferredCountryCode]);
 
   useEffect(() => {
     if (!isValidUsername(normalizedUsername)) return;
@@ -124,16 +139,48 @@ export default function CompleteProfileScreen() {
     };
   }, [normalizedUsername]);
 
+  /** Galeriyi açar, seçilen kareyi 512 px JPEG'e indirger ve hemen kaydeder. */
+  async function handlePickAvatar() {
+    if (!user || avatarBusy) return;
+    setAvatarMessage(null);
+    setAvatarBusy(true);
+    try {
+      const picked = await pickAvatar();
+      if (picked.status === 'cancelled') return;
+      // Yerel dosya hemen görünür; yükleme bitince sunucu adresine geçilir.
+      setAvatarUri(picked.file.uri);
+      const uploaded = await uploadMedia(picked.file, `avatars/${user.id}`);
+      await updateAvatar(user.id, uploaded.url, uploaded.key);
+      setAvatarUri(uploaded.url);
+      setAvatarMessage({ tone: 'ok', key: 'profile.avatar.uploaded' });
+    } catch (err) {
+      setAvatarMessage({
+        tone: 'error',
+        key:
+          err instanceof AvatarPickError
+            ? err.code === 'permission'
+              ? 'profile.avatar.permission'
+              : err.code === 'size'
+                ? 'errors.fileTooLarge'
+                : 'errors.fileType'
+            : 'errors.uploadFailed',
+      });
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
   function validate(): boolean {
     const next: Partial<Record<Field, TranslationKey>> = {};
+
+    if (!firstName.trim()) next.name = 'validation.required';
 
     const normalized = normalizeUsername(username);
     if (!normalized) next.username = 'validation.required';
     else if (!isValidUsername(normalized)) next.username = 'validation.username';
     else if (availability === 'taken') next.username = 'validation.usernameTaken';
 
-    if (!day.trim() || !month.trim() || !year.trim()) next.birthDate = 'validation.required';
-    else if (!birthISO) next.birthDate = 'validation.birthDate';
+    if (!birthISO) next.birthDate = 'validation.required';
     else if (!isAtLeast18(birthISO)) next.birthDate = 'validation.underage';
 
     if (!countryCode) next.country = 'validation.country';
@@ -157,12 +204,18 @@ export default function CompleteProfileScreen() {
         return;
       }
 
-      if (gender && user) {
-        const { error: genderError } = await supabase
+      // Ad, soyad ve cinsiyet `profiles` tablosuna doğrudan yazılır; kayıt
+      // RPC'sinden önce yapılır ki yazma başarısız olursa akış yeniden denenebilir.
+      if (user) {
+        const { error: profileError } = await supabase
           .from('profiles')
-          .update({ gender })
+          .update({
+            first_name: firstName.trim() || null,
+            last_name: lastName.trim() || null,
+            ...(gender ? { gender } : null),
+          })
           .eq('id', user.id);
-        if (genderError) throw genderError;
+        if (profileError) throw profileError;
       }
 
       const { error } = await supabase.rpc('complete_onboarding', {
@@ -199,6 +252,110 @@ export default function CompleteProfileScreen() {
     >
       {formError ? <Notice tone="error" message={t(formError)} /> : null}
 
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('profile.avatar.ctaButton')}
+        onPress={handlePickAvatar}
+        disabled={avatarBusy}
+        style={({ pressed }) => [
+          {
+            flexDirection: isRTL ? 'row-reverse' : 'row',
+            alignItems: 'center',
+            gap: spacing.md,
+            borderRadius: radius.md,
+            borderWidth: 1,
+            borderColor: avatarMessage?.tone === 'error' ? colors.danger : colors.border,
+            // Kart zaten `colors.surface` panelin içinde; alanı girinti gibi
+            // göstermek için `Input` ile aynı zemine (`colors.background`) geçiyoruz.
+            backgroundColor: colors.background,
+            padding: spacing.md,
+          },
+          pressed ? { opacity: 0.85 } : null,
+        ]}
+      >
+        <View>
+          <Avatar uri={avatarUri} name={firstName || username} size={64} />
+          {avatarBusy ? (
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                borderRadius: radius.full,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: 'rgba(0,0,0,0.45)',
+              }}
+            >
+              <ActivityIndicator color="#FFFFFF" />
+            </View>
+          ) : null}
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              right: -3,
+              bottom: -3,
+              width: 24,
+              height: 24,
+              borderRadius: radius.full,
+              borderWidth: 2,
+              borderColor: colors.background,
+              backgroundColor: colors.accent,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Ionicons name="camera" size={13} color="#FFFFFF" />
+          </View>
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <AppText variant="body" style={{ fontWeight: '700' }} numberOfLines={1}>
+            {`${avatarUri ? t('profile.avatar.change') : t('profile.avatar.ctaButton')} · ${t('common.optional')}`}
+          </AppText>
+          <AppText variant="caption" color={colors.textSecondary}>
+            {avatarBusy ? t('earnings.kyc.uploading') : t('profile.avatar.privacyHint')}
+          </AppText>
+          {avatarMessage ? (
+            <AppText
+              variant="caption"
+              color={avatarMessage.tone === 'error' ? colors.danger : colors.success}
+            >
+              {t(avatarMessage.key)}
+            </AppText>
+          ) : null}
+        </View>
+      </Pressable>
+
+      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+        <View style={{ flex: 1 }}>
+          <Input
+            label={t('profile.edit.firstName')}
+            value={firstName}
+            onChangeText={setFirstEdit}
+            autoCapitalize="words"
+            autoComplete="given-name"
+            textContentType="givenName"
+            maxLength={50}
+            error={errors.name ? t(errors.name) : undefined}
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Input
+            label={`${t('profile.edit.lastName')} · ${t('common.optional')}`}
+            value={lastName}
+            onChangeText={setLastEdit}
+            autoCapitalize="words"
+            autoComplete="family-name"
+            textContentType="familyName"
+            maxLength={50}
+          />
+        </View>
+      </View>
+
       <View>
         <Input
           label={t('auth.register.username')}
@@ -233,42 +390,12 @@ export default function CompleteProfileScreen() {
         ) : null}
       </View>
 
-      <View style={{ gap: spacing.xs }}>
-        <AppText variant="caption" color={colors.textSecondary}>
-          {t('auth.register.birthDate')}
-        </AppText>
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <Input
-            value={day}
-            onChangeText={setDay}
-            placeholder={t('auth.register.day')}
-            keyboardType="number-pad"
-            maxLength={2}
-            style={{ flex: 1 }}
-          />
-          <Input
-            value={month}
-            onChangeText={setMonth}
-            placeholder={t('auth.register.month')}
-            keyboardType="number-pad"
-            maxLength={2}
-            style={{ flex: 1 }}
-          />
-          <Input
-            value={year}
-            onChangeText={setYear}
-            placeholder={t('auth.register.year')}
-            keyboardType="number-pad"
-            maxLength={4}
-            style={{ flex: 1.4 }}
-          />
-        </View>
-        {errors.birthDate ? (
-          <AppText variant="caption" color={colors.danger}>
-            {t(errors.birthDate)}
-          </AppText>
-        ) : null}
-      </View>
+      <BirthDateField
+        variant="plain"
+        valueISO={birthISO}
+        onChange={(iso) => birth.setISO(iso)}
+        error={errors.birthDate ? t(errors.birthDate) : undefined}
+      />
 
       <View style={{ gap: spacing.xs }}>
         <AppText variant="caption" color={colors.textSecondary}>
