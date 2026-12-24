@@ -322,6 +322,16 @@ export function CreateInfoRequestModal({
         </label>
       )}
 
+      {kind === 'bank' && (
+        <Note tone="info" title="Kullanıcı ne görecek">
+          Banka talebini açtığın anda kullanıcı formun üstünde <strong>Sigo’nun çalıştığı
+          bankalar</strong> kartlarını görür: kapak görseli, kayıt bağlantısı, Sigo kodu ve açıksa
+          tek dokunuşla kopyaladığı davet mesajı. Böylece bilgileri göndermeden önce hesabı açmaya
+          yönlendirilir; ödemeler sıraya girmez. Bankaları, kapakları ve mesajı Ayarlar → “Sigo’nun
+          çalıştığı bankalar” bölümünden yönet — değişiklik anında yansır, sürüm gerekmez.
+        </Note>
+      )}
+
       <Note tone="warning" title="Veri güvenliği">
         Banka bilgisi talebinde belge istenmez. Gönderilen değerler değiştirilemez kayıt olarak
         durur; panelde yalnızca <code>users.info_requests.manage</code> yetkisi olan yönetici ham

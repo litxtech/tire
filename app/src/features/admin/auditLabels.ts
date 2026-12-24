@@ -11,6 +11,7 @@ const ACTION_LABELS: Record<string, string> = {
   admin_member_upserted: 'Yönetici yetkisi kaydedildi',
   admin_member_deactivated: 'Yönetici yetkisi kaldırıldı',
   app_launch_updated: 'Uygulama açılış ekranı güncellendi',
+  app_update_gate_updated: 'Uygulama güncelleme kapısı değişti',
   // Uygulama duyuruları — her yazma RPC'si kendi işlem kodunu bırakır.
   'app_announcement.create': 'Uygulama duyurusu oluşturuldu',
   'app_announcement.update': 'Uygulama duyurusu güncellendi',
@@ -56,6 +57,7 @@ const ACTION_LABELS: Record<string, string> = {
   task_created: 'Görev oluşturuldu',
   task_unarchived: 'Görev arşivden çıkarıldı',
   task_updated: 'Görev güncellendi',
+  'task_rewards.set': 'Görev coin ödülü canlı güncellendi',
   user_sessions_terminated: 'Kullanıcının tüm oturumları kapatıldı',
   user_status_changed: 'Kullanıcı hesap durumu değiştirildi',
   usd_per_coin_updated: 'Coin USD kuru güncellendi',

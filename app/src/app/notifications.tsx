@@ -19,6 +19,7 @@ import { BackHeader } from '@/components/ui/BackHeader';
 import { TextButton } from '@/components/ui/TextButton';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import { gateLink } from '@/features/appUpdate/config';
 import { BottomSheet } from '@/features/messages/components/BottomSheet';
 import { SheetAction } from '@/features/messages/components/SheetAction';
 import {
@@ -342,7 +343,7 @@ function NotificationsScreenInner() {
         // hedef ekranını açar; detay kartında ekstra "Aç" adımı yok.
         const adminLink = adminAlertLink(entry);
         if (adminLink) {
-          router.push(adminLink as Href);
+          router.push(gateLink(adminLink as Href, entry.data) as Href);
           return;
         }
         rememberNotificationEntry(entry);
@@ -359,7 +360,9 @@ function NotificationsScreenInner() {
       }
       const target = notificationTarget(entry);
       if (target) {
-        router.push(target);
+        // Bildirim yeni bir yapıma işaret ediyorsa hedef yerine güncelleme
+        // karşılama ekranı açılır (features/appUpdate).
+        router.push(gateLink(target, entry.data) as Href);
         return;
       }
       // Hedefi olmayan bildirim (ör. uzun metinli duyuru) detay sayfasında açılır.

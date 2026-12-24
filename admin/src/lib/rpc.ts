@@ -283,12 +283,16 @@ const MESSAGES: Record<string, string> = {
   invalid_task_category: 'Geçersiz görev kategorisi.',
   task_title_required: 'Görev başlığı (EN) zorunludur.',
   reward_not_held: 'Yalnızca bekletilen ödüller serbest bırakılabilir.',
-  invalid_campaign_code: 'Kampanya kodu 3-60 karakter; küçük harf, rakam, tire ve alt çizgi olmalıdır.',
+  invalid_campaign_code: 'Kampanya kodu 3-60 karakter olabilir; harf, rakam, tire ve alt çizgi kullanılır.',
   // Sigo'nun çalıştığı bankalar (partner_banks) — sunucu kalıp redleri.
   invalid_bank_name: 'Banka adı 2-80 karakter olmalıdır.',
   invalid_website_url: 'Web sitesi adresi https:// ile başlamalı ve 500 karakteri aşmamalıdır.',
   invalid_signup_url: 'Kayıt bağlantısı https:// ile başlamalı ve 500 karakteri aşmamalıdır.',
   invalid_logo_url: 'Logo adresi https:// ile başlamalı ve 500 karakteri aşmamalıdır.',
+  referral_too_long: 'Davet mesajı en fazla 900 karakter olabilir.',
+  // Uygulama güncelleme kapısı (platform_settings) — sunucu kalıp redleri.
+  invalid_min_version: 'Sürüm 1.3 ya da 1.3.0 biçiminde olmalıdır (rakam, en fazla üç bölüm).',
+  update_note_too_long: 'Karşılama notu en fazla 280 karakter olabilir.',
   note_too_long: 'Notlar en fazla 240 karakter olabilir.',
   partner_bank_not_found: 'Öneri banka kaydı bulunamadı; liste değişmiş olabilir, yenileyip tekrar deneyin.',
   reason_too_short: 'Bu işlem için gerekçe yazılmalıdır (en az 4 karakter).',
@@ -384,6 +388,11 @@ const MESSAGES: Record<string, string> = {
     'Seçilen filtrede gönderilebilecek aktif kullanıcı yok. Filtreyi genişlet veya hedef kitleyi değiştir.',
   broadcast_not_found: 'Kampanya bulunamadı; liste yenilenmiş olabilir.',
   broadcast_finished: 'Bu kampanya zaten tamamlanmış.',
+  // Görev coin ödülleri canlı düzenleyici (20270228810000_task_reward_live_editor.sql)
+  invalid_reward_changes:
+    'Görev coin değerleri geçerli değil. Her satırda görev kodu (veya id) ile 1-100000 arasında bir coin değeri olmalı.',
+  reward_copy_outdated:
+    'Bazı dillerde coin rakımı otomatik taşınmadı; görev metnini o diller için elle güncelleyin.',
 };
 
 export function friendlyError(error: unknown): string {

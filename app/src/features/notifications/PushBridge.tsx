@@ -2,6 +2,7 @@ import type { NotificationResponse } from 'expo-notifications';
 import { usePathname, useRouter, type Href } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
+import { gateLink } from '@/features/appUpdate/config';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   addPushTokenRefreshListener,
@@ -11,10 +12,21 @@ import {
 
 const handledResponses = new Set<string>();
 
-function deepLinkOf(response: NotificationResponse): string | null {
+function dataOf(response: NotificationResponse): Record<string, unknown> | null {
   const data = response.notification.request.content.data;
-  const link = data && typeof data === 'object' ? (data as Record<string, unknown>).deep_link : null;
-  return typeof link === 'string' && link.startsWith('/') ? link : null;
+  return data && typeof data === 'object' ? (data as Record<string, unknown>) : null;
+}
+
+/**
+ * Bildirimdeki derin bağlantı. Kullanıcı yapımla olmayan bir hedefe
+ * (`data.min_version`) dokunuyorsa bağlantı hiç açılmaz, güncelleme
+ * karşılama ekranı açılır.
+ */
+function deepLinkOf(response: NotificationResponse): Href | null {
+  const data = dataOf(response);
+  const link =
+    typeof data?.deep_link === 'string' && data.deep_link.startsWith('/') ? data.deep_link : null;
+  return link ? (gateLink(link as Href, data) as Href) : null;
 }
 
 export function PushBridge() {

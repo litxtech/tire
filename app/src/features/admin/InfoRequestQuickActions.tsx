@@ -34,7 +34,7 @@ const KIND_COPY: Record<InfoRequestKind, { pill: string; sheetTitle: string; ico
     sheetTitle: 'Kullanıcıdan banka bilgisi iste',
     icon: 'business-outline',
     intro:
-      'Seçtiğin alanlar kullanıcının uygulamasındaki "Bilgi Talepleri" ekranında tek forma düşer ve bildirim gider. Kullanıcı IBAN gibi alanları kendi doldurur; sen banka kartında ham değeri görürsün.',
+      'Seçtiğin alanlar kullanıcının uygulamasındaki "Bilgi Talepleri" ekranında tek forma düşer ve bildirim gider. Kullanıcı IBAN gibi alanları kendi doldurur; sen banka kartında ham değeri görürsün. Formun üstünde ayrıca Sigo’nun çalıştığı bankalar, kapak görseli, Sigo kodu ve davet mesajı kart olarak görünür; sürüm gerektirmeden Ayarlar’dan güncellersin.',
   },
   identity: {
     pill: 'Kimlik doğrulama iste',

@@ -1,14 +1,14 @@
--- Sigo'nun çalıştığı bankalar (yöneticinin canlı yönettiği öneri listesi),
--- bilgi talebi kataloğuna "Sigo Kodu" alanı ve yöneticinin talep açmadan
--- kullanıcının beyanlarını/defterini gördüğü okuma fonksiyonu.
+-- Sigo'nun çalıştığı bankalar (yöneticinin canlı yönettiği öneri listesi) ve
+-- yöneticinin talep açmadan kullanıcının beyanlarını/defterini gördüğü okuma
+-- fonksiyonu.
 --
--- Üç ihtiyaç:
+-- İki ihtiyaç:
 --   1) Kullanıcı banka hesabını Sigo'nun önerdiği bankada, Sigo koduyla açsın:
 --      kartta banka adı, logosu, web sitesi, doğrudan kayıt bağlantısı, kampanya
 --      kodu, kullanıcının kendi davet kodu ve not durur. Yönetici sürüm
---      beklemeden ekler/düzenler/kapatır.
---   2) "Sigo Kodu" bilgi talebi alanı: bankada verilen kod beyanda saklanır.
---   3) Sorumlu temsilci, yeni talep açmadan kullanıcının mevcut beyanlarını ve
+--      beklemeden ekler/düzenler/kapatır. Kod bankada kullanılır; bilgi talebinde
+--      alan olarak istenmez (kullanıcıdan beyan toplanmaz).
+--   2) Sorumlu temsilci, yeni talep açmadan kullanıcının mevcut beyanlarını ve
 --      kendi bilgi defterini okuyabilir (maske/ham ayrımı mevcut yetkilerle).
 --
 -- Kısıt notu: PostgreSQL CHECK içindeki regex tekrar üst sınırı 255'i aşınca
@@ -378,37 +378,7 @@ revoke all on function public.admin_delete_partner_bank(uuid, text) from public,
 grant execute on function public.admin_delete_partner_bank(uuid, text) to authenticated;
 
 -- ---------------------------------------------------------------------------
--- 5) Canlı katalog: "Sigo Kodu" alanı (banka talebi).
---    Yönetici sonradan kapatabilir/düzenleyebilir; mevcut bir satır ezilmez.
--- ---------------------------------------------------------------------------
-
-insert into public.info_request_field_defs (
-  kind, field_key, group_key, label_tr, label_en, field_type, required,
-  max_length, uppercase, options, hint_tr, hint_en, sort_order, enabled, created_by
-)
-select
-  'bank'::public.info_request_kind,
-  'sigo_code',
-  'account',
-  'Sigo Kodu',
-  'Sigo code',
-  'text',
-  false,
-  24,
-  true,
-  '[]'::jsonb,
-  'Bankada hesap açarken Sigo kodunu belirt; buraya da aynen yaz. Kodu öneri kartından kopyalayabilirsin.',
-  'Mention the Sigo code when opening the account and write it here exactly as given.',
-  15,
-  true,
-  null
-where not exists (
-  select 1 from public.info_request_field_defs
-   where kind = 'bank'::public.info_request_kind and field_key = 'sigo_code'
-);
-
--- ---------------------------------------------------------------------------
--- 6) Sorumlu temsilci: talep açmadan beyan + bilgi defteri okuma
+-- 5) Sorumlu temsilci: talep açmadan beyan + bilgi defteri okuma
 -- ---------------------------------------------------------------------------
 
 create or replace function public.admin_user_info_declarations(p_user_id uuid)

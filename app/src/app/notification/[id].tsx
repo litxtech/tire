@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { VipBadge } from '@/components/ui/VipBadge';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import { gateLink } from '@/features/appUpdate/config';
 import { FeatureGuard } from '@/features/featureControls';
 import {
   listNotifications,
@@ -95,12 +96,15 @@ function NotificationDetailInner() {
     [entry, formatNumber, locale, t]
   );
 
-  const action = useMemo<Href | null>(() => {
-    if (!entry) return null;
-    const systemLink = systemActionLink(entry);
-    if (systemLink) return systemLink as Href;
-    return notificationTarget(entry);
-  }, [entry]);
+  // Sürüm kapısı: bildirim yeni bir yapıma işaret ediyorsa hedef ekran yerine
+  // güncelleme karşılama ekranı açılır. Karar kurulu yapıma ve sunucudan gelen
+  // canlı ayara bağlı olduğundan burada memoizasyon tutulmaz.
+  const systemLink = entry ? systemActionLink(entry) : null;
+  const action: Href | null = entry
+    ? systemLink
+      ? gateLink(systemLink as Href, entry.data)
+      : gateLink(notificationTarget(entry), entry.data)
+    : null;
 
   const badge = entry ? NOTIFICATION_BADGES[entry.kind] ?? NOTIFICATION_BADGES.system : NOTIFICATION_BADGES.system;
   const actor = entry?.actor ?? null;

@@ -4,11 +4,12 @@ import type { AppLanguage } from '@/i18n';
 
 /**
  * Sigo'nun çalıştığı bankalar — yöneticinin canlı yönettiği öneri listesi
- * (supabase/migrations/20270228784000_partner_banks.sql, sigo_partner_banks).
+ * (supabase/migrations/20270228784000_partner_banks.sql +
+ * 20270228785000_partner_bank_referrals.sql, sigo_partner_banks).
  *
- * Kart tek istekte gelir: banka adı, logosu, web sitesi, doğrudan kayıt
- * bağlantısı, kampanya kodu ve kullanıcının kendi davet kodu. Yönetici yeni
- * banka eklediğinde sürüm gerekmez; liste RPC'den okunur.
+ * Kart tek istekte gelir: banka adı, logosu, kapak görseli, web sitesi, doğrudan
+ * kayıt bağlantısı, kampanya kodu, yöneticinin davet mesajı ve kullanıcının kendi
+ * davet kodu. Yönetici mesajı anında gizleyip açabilir; sürüm gerekmez.
  */
 
 export interface PartnerBank {
@@ -16,11 +17,18 @@ export interface PartnerBank {
   name: string;
   country_code: string | null;
   logo_url: string | null;
+  /** Kartın üstündeki kampanya kapağı; yoksa düz logo kullanılır. */
+  cover_url: string | null;
   website_url: string;
   signup_url: string;
   campaign_code: string | null;
   note_tr: string | null;
   note_en: string | null;
+  /** "Bu davet bağlantısıyla üye ol" metni — yönetici yazar, kullanıcı kopyalar. */
+  referral_tr: string | null;
+  referral_en: string | null;
+  /** Yönetici mesajı kapattığında sunucu metni null döner; burada da saklanır. */
+  referral_visible: boolean;
 }
 
 export interface PartnerBankFeed {
@@ -50,21 +58,31 @@ function text(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value : null;
 }
 
+function flag(value: unknown): boolean {
+  return value !== false;
+}
+
 function normalize(row: Record<string, unknown>): PartnerBank | null {
   const name = text(row.name);
   const website = text(row.website_url);
   if (!name || !website) return null;
+  const visible = flag(row.referral_visible);
   return {
     id: text(row.id) ?? '',
     name,
     country_code: text(row.country_code),
     logo_url: text(row.logo_url),
+    cover_url: text(row.cover_url),
     website_url: website,
     // Sunucu signup_url boşsa web sitesine düşürüyor; yine de emniyet payı.
     signup_url: text(row.signup_url) ?? website,
     campaign_code: text(row.campaign_code),
     note_tr: text(row.note_tr),
     note_en: text(row.note_en),
+    // Yönetici mesajı gizlediğinde sunucu null veriyor; istemci de aynı davranır.
+    referral_tr: visible ? text(row.referral_tr) : null,
+    referral_en: visible ? text(row.referral_en) : null,
+    referral_visible: visible,
   };
 }
 
@@ -109,4 +127,14 @@ export function bankNote(bank: PartnerBank, language: AppLanguage | string): str
 /** Öneri kartından kopyalanacak kod: önce kampanya kodu, yoksa davet kodu. */
 export function codeForBank(bank: PartnerBank, myCode: string | null): string | null {
   return bank.campaign_code ?? myCode;
+}
+
+/**
+ * Yöneticinin davet mesajı; boşsa null. Gizlenen mesaj sunucuda null geldiği
+ * için burada da görünmez — kullanıcı kartında tek dokunuşla kopyalar.
+ */
+export function bankReferral(bank: PartnerBank, language: AppLanguage | string): string | null {
+  if (!bank.referral_visible) return null;
+  const turkish = language.startsWith('tr');
+  return (turkish ? bank.referral_tr : bank.referral_en) ?? bank.referral_en ?? bank.referral_tr;
 }

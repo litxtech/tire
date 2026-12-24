@@ -219,8 +219,8 @@ function localizedTitle(title: Record<string, string> | null | undefined): strin
 }
 
 export function Tasks() {
-  const [tab, setTab] = useTabParam<'tasks' | 'rewards' | 'invites'>(
-    ['tasks', 'rewards', 'invites'],
+  const [tab, setTab] = useTabParam<'tasks' | 'coins' | 'rewards' | 'invites'>(
+    ['tasks', 'coins', 'rewards', 'invites'],
     'tasks',
   );
   const [from, setFrom] = useState(dateInputValue(29));
@@ -237,6 +237,7 @@ export function Tasks() {
       <Tabs
         tabs={[
           { id: 'tasks', label: 'Görevler' },
+          { id: 'coins', label: 'Coin Ödülleri' },
           { id: 'rewards', label: 'Ödül Kayıtları' },
           { id: 'invites', label: 'Şüpheli Davetler' },
         ]}
@@ -245,6 +246,7 @@ export function Tasks() {
       />
 
       {tab === 'tasks' && <TaskList from={from} to={to} />}
+      {tab === 'coins' && <CoinRewardEditor />}
       {tab === 'rewards' && <RewardList from={from} to={to} />}
       {tab === 'invites' && <FlaggedInviteList />}
     </>
@@ -966,7 +968,6 @@ function FlaggedInviteList() {
     () => rpc('admin_list_flagged_invites', { p_limit: LIMIT, p_offset: offset }),
     [offset],
   );
-
   return (
     <>
       <InfoBanner title="Davet istismarı" tone="info">
@@ -1017,6 +1018,362 @@ function FlaggedInviteList() {
           </>
         )}
       </Card>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Coin ödülleri — panelden anlık düzenleme.
+//
+// Ödeme fonksiyonları görev satırındaki güncel değeri okuduğu için burada yapılan
+// değişiklik uygulama sürümü istemez: kullanıcı görevi bir daha tamamladığında yeni
+// rakamı alır. Sunucu tarafı (admin_set_task_rewards) üç işi birlikte yapar: günlük
+// bütçeyi ve "Kazan" coin tavanlarını oransal taşır, 15 dilde metindeki coin rakamını
+// günceller ve her satırı denetim kaydına yazar.
+// ---------------------------------------------------------------------------
+
+interface RewardCaps {
+  daily_reward_coins_limit: number | null;
+  monthly_reward_coins_limit: number | null;
+  lifetime_reward_coins_limit: number | null;
+  daily_submission_limit: number | null;
+  monthly_submission_limit: number | null;
+  lifetime_submission_limit: number | null;
+  hold_hours: number | null;
+  auto_approve: boolean | null;
+}
+
+interface RewardItem {
+  id: string;
+  code: string;
+  title: Record<string, string> | null;
+  task_type: TaskType;
+  condition_type: string;
+  earn_category: string | null;
+  active: boolean;
+  auto_claim: boolean;
+  target_count: number;
+  reward_coins: number;
+  daily_budget_coins: number | null;
+  max_claims_total: number | null;
+  updated_at: string;
+  rules: RewardCaps | null;
+  paid: {
+    coins_7d: number;
+    count_7d: number;
+    coins_30d: number;
+    count_30d: number;
+    held: number;
+  };
+  copy: { rewritten_locales: string[]; uncovered_locales: string[] };
+}
+
+interface RewardCatalog {
+  generated_at: string;
+  items: RewardItem[];
+  totals: { tasks: number; daily_coins: number; weekly_coins: number; paid_7d: number };
+}
+
+interface RewardChangeReport {
+  code: string;
+  name: string;
+  from: number;
+  to: number;
+  budget_from: number | null;
+  budget_to: number | null;
+  rules_from: RewardCaps | null;
+  rules_to: RewardCaps | null;
+  rewritten_locales: string[];
+  uncovered_locales: string[];
+}
+
+function CoinRewardEditor() {
+  const catalog = useAsync<RewardCatalog>(() => rpc('admin_task_reward_catalog', {}), []);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [report, setReport] = useState<RewardChangeReport[] | null>(null);
+
+  const items = catalog.data?.items ?? [];
+  const pending = items
+    .map((item) => {
+      const raw = drafts[item.code];
+      const next = raw === undefined || raw.trim() === '' ? NaN : Number(raw);
+      return { item, next, valid: Number.isInteger(next) && next >= 1 && next <= 100000 };
+    })
+    .filter((row) => row.valid && row.next !== row.item.reward_coins);
+
+  const invalid = items.some((item) => {
+    const raw = drafts[item.code];
+    if (raw === undefined || raw.trim() === '') return false;
+    const value = Number(raw);
+    return !Number.isInteger(value) || value < 1 || value > 100000;
+  });
+  const reasonOk = reason.trim().length >= 3;
+
+  function setValue(code: string, value: string) {
+    setDrafts((prev) => {
+      const next = { ...prev };
+      if (value === '') delete next[code];
+      else next[code] = value;
+      return next;
+    });
+  }
+
+  function nudge(item: RewardItem, factor: number) {
+    const base = Number(drafts[item.code] ?? '') || item.reward_coins;
+    const next = Math.max(1, Math.min(100000, Math.round(base * factor)));
+    setValue(item.code, String(next));
+  }
+
+  async function apply() {
+    if (pending.length === 0 || !reasonOk) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      const out = await rpc<{ ok: boolean; changed: number; items: RewardChangeReport[] }>(
+        'admin_set_task_rewards',
+        {
+          p_changes: pending.map((row) => ({ code: row.item.code, reward_coins: row.next })),
+          p_reason: reason.trim(),
+        },
+      );
+      setReport(out.items);
+      setDrafts({});
+      setReason('');
+      if (out.changed === 0) setActionError('Değişiklik yok: girdiğin değerler zaten canlıda kayıtlı.');
+      catalog.reload();
+    } catch (caught) {
+      setActionError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const staleTotal = items.reduce((sum, item) => sum + (item.copy?.uncovered_locales?.length ?? 0), 0);
+
+  return (
+    <>
+      <InfoBanner title="Canlı coin düzenleme" tone="info">
+        Buradaki değer anında sunucuya yazılır; uygulama güncellemesi gerekmez. Kullanıcı görevi
+        bir sonraki tamamlamasında yeni coin değerini alır. Günlük bütçe ve “Kazan” görevlerinin
+        coin tavanları otomatik olarak aynı orana taşınır, görev metinlerindeki coin rakamı tüm
+        dillerde güncellenir. Her değişiklik denetim kaydına işlenir.
+      </InfoBanner>
+
+      {catalog.error && <ErrorBox error={catalog.error} onRetry={catalog.reload} />}
+      {catalog.loading && !catalog.data && <Loading />}
+
+      {catalog.data && (
+        <>
+          <div className="stats-grid">
+            <Stat label="Görev" value={formatNumber(catalog.data.totals.tasks)} hint="arşiv dışı" />
+            <Stat
+              label="Günlük elde edilebilir"
+              value={formatNumber(catalog.data.totals.daily_coins)}
+              hint="aktif günlük görevler, tek kullanıcı"
+              tone="accent"
+            />
+            <Stat
+              label="Haftalık elde edilebilir"
+              value={formatNumber(catalog.data.totals.weekly_coins)}
+              hint="aktif haftalık görevler"
+            />
+            <Stat
+              label="Son 7 günde ödenen"
+              value={formatNumber(catalog.data.totals.paid_7d)}
+              hint="görev + kazan ödemeleri"
+            />
+            <Stat
+              label="Elle düzeltilmesi gereken metin"
+              value={formatNumber(staleTotal)}
+              hint="coin kelimesi geçmeyen dil"
+              tone={staleTotal > 0 ? 'warning' : 'positive'}
+            />
+          </div>
+
+          {report && report.length > 0 && (
+            <div className="alert success">
+              <div>
+                <strong>{report.length} görev güncellendi.</strong>
+                {report.map((row) => (
+                  <p key={row.code}>
+                    <span className="mono">{row.code}</span>: {formatNumber(row.from)} → {formatNumber(row.to)} coin
+                    {row.budget_to !== null
+                      ? ` · bütçe ${formatNumber(row.budget_from ?? 0)} → ${formatNumber(row.budget_to)}`
+                      : ''}
+                    {row.rules_to
+                      ? ` · günlük tavan ${formatNumber(row.rules_from?.daily_reward_coins_limit ?? 0)} → ${formatNumber(
+                          row.rules_to.daily_reward_coins_limit ?? 0,
+                        )} · ömür tavanı ${formatNumber(row.rules_from?.lifetime_reward_coins_limit ?? 0)} → ${formatNumber(
+                          row.rules_to.lifetime_reward_coins_limit ?? 0,
+                        )}`
+                      : ''}
+                    {' · '}
+                    {row.rewritten_locales?.length ?? 0} dilde metin güncellendi
+                    {row.uncovered_locales?.length
+                      ? ` · elle düzeltilmeli: ${row.uncovered_locales.join(', ')}`
+                      : ''}
+                  </p>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {actionError && <div className="alert error">{actionError}</div>}
+          {invalid && (
+            <div className="alert error">
+              <div>Değerler tam sayı olmalı ve 1 ile 100000 arasında kalmalı.</div>
+            </div>
+          )}
+
+          <Card padded={false}>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Görev</th>
+                    <th>Tür / koşul</th>
+                    <th>Coin ödülü</th>
+                    <th>Limitler</th>
+                    <th>Son 30 gün</th>
+                    <th>Metin</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((item) => {
+                    const draft = drafts[item.code];
+                    const shown = draft === undefined ? String(item.reward_coins) : draft;
+                    const changed = pending.some((row) => row.item.code === item.code);
+                    return (
+                      <tr key={item.id}>
+                        <td>
+                          {localizedTitle(item.title)}
+                          <small className="block muted mono">{item.code}</small>
+                        </td>
+                        <td>
+                          {TYPE_LABELS[item.task_type] ?? item.task_type}
+                          <small className="block muted">
+                            {item.earn_category
+                              ? `Kazan · ${item.earn_category}`
+                              : CONDITION_LABELS[item.condition_type as ConditionType] ?? item.condition_type}
+                            {item.target_count > 1 ? ` · ${item.target_count}×` : ''}
+                          </small>
+                          {!item.active && <Badge tone="gray">Pasif</Badge>}
+                          {item.auto_claim && <Badge tone="blue">Otomatik</Badge>}
+                        </td>
+                        <td>
+                          <div className="row gap">
+                            <input
+                              className="input"
+                              type="number"
+                              min="1"
+                              max="100000"
+                              step="1"
+                              value={shown}
+                              onChange={(event) => setValue(item.code, event.target.value)}
+                              aria-label={`${localizedTitle(item.title)} coin ödülü`}
+                            />
+                            <button className="btn tiny" onClick={() => nudge(item, 2)} title="İki katına çıkar">
+                              ×2
+                            </button>
+                            <button className="btn tiny" onClick={() => nudge(item, 0.5)} title="Yarıya indir">
+                              ½
+                            </button>
+                          </div>
+                          {changed && (
+                            <small className="block muted">
+                              canlı değer {formatNumber(item.reward_coins)} → {formatNumber(Number(shown))}
+                            </small>
+                          )}
+                        </td>
+                        <td>
+                          {item.rules ? (
+                            <>
+                              <small className="block">
+                                günlük {formatNumber(item.rules.daily_reward_coins_limit ?? 0)} · aylık{' '}
+                                {formatNumber(item.rules.monthly_reward_coins_limit ?? 0)}
+                              </small>
+                              <small className="block muted">
+                                ömür {formatNumber(item.rules.lifetime_reward_coins_limit ?? 0)} ·{' '}
+                                {formatNumber(item.rules.lifetime_submission_limit ?? 0)} talep
+                              </small>
+                            </>
+                          ) : (
+                            <small className="muted">
+                              {item.daily_budget_coins
+                                ? `günlük bütçe ${formatNumber(item.daily_budget_coins)}`
+                                : 'limit yok'}
+                              {item.max_claims_total ? ` · ${formatNumber(item.max_claims_total)} talep` : ''}
+                            </small>
+                          )}
+                        </td>
+                        <td>
+                          {formatNumber(item.paid?.coins_30d ?? 0)} coin
+                          <small className="block muted">{formatNumber(item.paid?.count_30d ?? 0)} ödeme</small>
+                          {(item.paid?.held ?? 0) > 0 && <Badge tone="amber">{item.paid.held} bekliyor</Badge>}
+                        </td>
+                        <td>
+                          <small className="muted">
+                            {item.copy?.rewritten_locales?.length ?? 0} dilde otomatik
+                          </small>
+                          {item.copy?.uncovered_locales?.length ? (
+                            <small className="block">
+                              <Badge tone="amber">
+                                elle: {item.copy.uncovered_locales.slice(0, 4).join(', ')}
+                                {item.copy.uncovered_locales.length > 4 ? '…' : ''}
+                              </Badge>
+                            </small>
+                          ) : null}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {items.length === 0 && !catalog.loading && <Empty title="Görev tanımı yok" />}
+          </Card>
+
+          <Card>
+            <div className="row gap wrap">
+              <div style={{ flex: 1, minWidth: 260 }}>
+                <Field
+                  label="Gerekçe"
+                  hint="Denetim kaydına yazılır; en az 3 karakter. Kısa ama anlaşılır bir gerekçe sonraki incelemeyi kolaylaştırır."
+                >
+                  <input
+                    className="input"
+                    value={reason}
+                    onChange={(event) => setReason(event.target.value)}
+                    placeholder="Örn. enflasyon dengesi: giriş görevi 5 → 8 coin"
+                  />
+                </Field>
+              </div>
+              <div className="row gap end">
+                <button
+                  className="btn subtle"
+                  onClick={() => {
+                    setDrafts({});
+                    setReport(null);
+                  }}
+                  disabled={busy || Object.keys(drafts).length === 0}
+                >
+                  Temizle
+                </button>
+                <button
+                  className="btn primary"
+                  onClick={apply}
+                  disabled={busy || pending.length === 0 || !reasonOk || invalid}
+                >
+                  {busy ? 'Yazılıyor…' : `${pending.length} değişikliği uygula`}
+                </button>
+              </div>
+            </div>
+          </Card>
+        </>
+      )}
     </>
   );
 }

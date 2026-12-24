@@ -18,6 +18,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   mfa_required: 'Kapı kodu doğrulaması gerekli. Yönetim paneline yeniden giriş yapın.',
   not_authenticated: 'Oturum bulunamadı. Yeniden giriş yapın.',
   reason_required: 'İşlem nedeni en az 3 karakter olmalı.',
+  // Uygulama güncelleme kapısı (bkz. features/appUpdate/config.ts).
+  invalid_min_version: 'Sürüm 1.3 ya da 1.3.0 biçiminde olmalı (rakam, en fazla üç bölüm).',
+  update_note_too_long: 'Karşılama notu en fazla 280 karakter olabilir.',
   wealth_week_required: 'Hafta seçilmedi.',
   wealth_coins_invalid: 'Haftalık coin 0 ile 1.000.000.000.000 arasında tam sayı olmalıdır.',
   wealth_entry_not_found: 'Kullanıcı seçilen haftanın sıralamasında bulunamadı.',
@@ -30,6 +33,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   friendship_not_active: 'Bu kayıt zaten sonlanmış.',
   device_not_found: 'Cihaz kaydı bulunamadı.',
   task_not_found: 'Görev bulunamadı.',
+  invalid_reward_changes: 'Coin değeri 1-100000 arasında tam bir sayı olmalı.',
+  reward_copy_outdated: 'Bazı dillerdeki coin rakamı otomatik taşınmadı; görev metnini elle güncelle.',
   submission_not_found: 'Görev gönderimi bulunamadı.',
   task_earn_already_rewarded: 'Bu görev zaten ödenmiş; tekrar işlem yapılamaz.',
   task_earn_reason_required: 'Bu işlem için bir neden yazın.',
@@ -905,6 +910,10 @@ export interface PlatformSettings {
     app_launch_screen: AppLaunchKey;
     app_launch_fallback_screen: AppLaunchKey;
     app_launch_mode: AppLaunchMode;
+    /** Güncelleme kapısı (bkz. features/appUpdate/config.ts). */
+    min_supported_version: string;
+    update_note_tr: string | null;
+    update_note_en: string | null;
     updated_at: string;
   };
   finance: {

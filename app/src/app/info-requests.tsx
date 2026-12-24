@@ -33,9 +33,6 @@ import { DataError } from '@/services/dataErrors';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 
-/** Yöneticinin canlı kataloğa eklediği alan: bankada verilen Sigo kodu. */
-const SIGO_CODE_KEY = 'sigo_code';
-
 const STATUS_KEYS: Record<string, TranslationKey> = {
   pending: 'infoRequests.status.pending',
   submitted: 'infoRequests.status.submitted',
@@ -247,19 +244,18 @@ export default function InfoRequestsScreen() {
       list.push(field);
       groups.set(field.group, list);
     }
-    /** Banka önerisi kartı hangi ülkenin bankalarını gösterecek ve kod hangi alana yazılacak. */
+    /** Banka önerisi kartı hangi ülkenin bankalarını gösterecek. */
     const bankField = request.fields.find((field) => (field.field_type ?? 'text') === 'bank');
     const countryKey = bankField ? countryKeyFor(bankField, request.fields) : null;
     const countryField = countryKey
       ? request.fields.find((field) => field.key === countryKey)
       : request.fields.find((field) => (field.field_type ?? 'text') === 'country');
-    const codeField = request.fields.find((field) => field.key === SIGO_CODE_KEY);
     return (
       <View style={{ gap: spacing.md, marginTop: spacing.xs }}>
         {request.kind === 'bank' ? (
           <PartnerBankCards
+            variant="request"
             countryCode={countryField ? answers[countryField.key] ?? '' : ''}
-            onUseCode={codeField ? (code) => setAnswer(codeField, code) : undefined}
           />
         ) : null}
         <AppText variant="caption" color={colors.textSecondary}>

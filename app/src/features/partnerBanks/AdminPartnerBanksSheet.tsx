@@ -22,7 +22,9 @@ import { fmtDateTime } from '@/features/admin/format';
  * Web paneldeki PartnerBanksCard'ın aynısı: admin_list_partner_banks ile okur,
  * admin_upsert_partner_bank / admin_set_partner_bank_active / admin_delete_partner_bank
  * ile yazar. Banka eklemek sürüm gerektirmez; kullanıcı tarafı öneri kartı bu
- * satırları anında okur. Silme gerekçesi sunucuda zorunludur (en az 4 karakter).
+ * satırları anında okur. Kapak görseli ve davet mesajı da buradan yönetilir:
+ * mesajı kapatmak metni silmez, kullanıcı kartından anında çeker.
+ * Silme gerekçesi sunucuda zorunludur (en az 4 karakter).
  */
 
 interface PartnerBankRow {
@@ -30,11 +32,15 @@ interface PartnerBankRow {
   name: string;
   country_code: string | null;
   logo_url: string | null;
+  cover_url: string | null;
   website_url: string;
   signup_url: string | null;
   campaign_code: string | null;
   note_tr: string | null;
   note_en: string | null;
+  referral_tr: string | null;
+  referral_en: string | null;
+  referral_visible: boolean;
   sort_order: number;
   active: boolean;
   created_by_username: string | null;
@@ -45,6 +51,7 @@ interface PartnerBankList {
   rows: PartnerBankRow[];
   total_count: number;
   active_count: number;
+  referral_count: number;
 }
 
 interface Draft {
@@ -52,11 +59,15 @@ interface Draft {
   name: string;
   country_code: string;
   logo_url: string;
+  cover_url: string;
   website_url: string;
   signup_url: string;
   campaign_code: string;
   note_tr: string;
   note_en: string;
+  referral_tr: string;
+  referral_en: string;
+  referral_visible: boolean;
   sort_order: string;
   active: boolean;
 }
@@ -66,11 +77,15 @@ const EMPTY_DRAFT: Draft = {
   name: '',
   country_code: '',
   logo_url: '',
+  cover_url: '',
   website_url: '',
   signup_url: '',
   campaign_code: '',
   note_tr: '',
   note_en: '',
+  referral_tr: '',
+  referral_en: '',
+  referral_visible: true,
   sort_order: '100',
   active: true,
 };
@@ -81,11 +96,15 @@ function draftFrom(row: PartnerBankRow): Draft {
     name: row.name,
     country_code: row.country_code ?? '',
     logo_url: row.logo_url ?? '',
+    cover_url: row.cover_url ?? '',
     website_url: row.website_url,
     signup_url: row.signup_url ?? '',
     campaign_code: row.campaign_code ?? '',
     note_tr: row.note_tr ?? '',
     note_en: row.note_en ?? '',
+    referral_tr: row.referral_tr ?? '',
+    referral_en: row.referral_en ?? '',
+    referral_visible: row.referral_visible,
     sort_order: String(row.sort_order),
     active: row.active,
   };
@@ -107,12 +126,17 @@ function validate(draft: Draft): string | null {
   if (signup && !/^https:\/\//i.test(signup)) return 'Kayıt bağlantısı https:// ile başlamalıdır.';
   const logo = draft.logo_url.trim();
   if (logo && !/^https:\/\//i.test(logo)) return 'Logo adresi https:// ile başlamalıdır.';
+  const cover = draft.cover_url.trim();
+  if (cover && !/^https:\/\//i.test(cover)) return 'Kapak görseli adresi https:// ile başlamalıdır.';
   const code = draft.campaign_code.trim().toUpperCase();
   if (code && !/^[A-Z0-9_-]{3,24}$/.test(code)) {
     return 'Kampanya kodu 3-24 karakter; büyük harf, rakam, tire ve alt çizgi olabilir.';
   }
   if (draft.note_tr.length > 240 || draft.note_en.length > 240) {
     return 'Notlar en fazla 240 karakter olabilir.';
+  }
+  if (draft.referral_tr.length > 900 || draft.referral_en.length > 900) {
+    return 'Davet mesajı en fazla 900 karakter olabilir.';
   }
   const sort = Number(draft.sort_order);
   if (!Number.isInteger(sort) || sort < 0 || sort > 9999) {
@@ -195,10 +219,14 @@ export function PartnerBanksSheet({
         p_website_url: draft.website_url.trim(),
         p_country_code: draft.country_code.trim().toUpperCase() || null,
         p_logo_url: draft.logo_url.trim() || null,
+        p_cover_url: draft.cover_url.trim() || null,
         p_signup_url: draft.signup_url.trim() || null,
         p_campaign_code: draft.campaign_code.trim().toUpperCase() || null,
         p_note_tr: draft.note_tr.trim() || null,
         p_note_en: draft.note_en.trim() || null,
+        p_referral_tr: draft.referral_tr.trim() || null,
+        p_referral_en: draft.referral_en.trim() || null,
+        p_referral_visible: draft.referral_visible,
         p_sort_order: Number(draft.sort_order),
         p_active: draft.active,
       });
@@ -381,6 +409,19 @@ export function PartnerBanksSheet({
             style={field}
           />
           <Label
+            text="Kapak görseli"
+            hint="Kartın üstündeki kampanya bandı (https). Geniş/yeleğin görseller daha iyi durur; boşsa kapak gösterilmez."
+          />
+          <TextInput
+            value={draft.cover_url}
+            onChangeText={(value) => patch({ cover_url: value })}
+            placeholder="https://cdn.example.com/banka-kapak.jpg"
+            placeholderTextColor={colors.muted}
+            autoCapitalize="none"
+            keyboardType="url"
+            style={field}
+          />
+          <Label
             text="Sigo kampanya kodu"
             hint="Bankada hesaba girilecek sabit kod (3-24). Boşsa kullanıcının davet kodu önerilir."
           />
@@ -411,6 +452,34 @@ export function PartnerBanksSheet({
             multiline
             style={[field, { minHeight: 78, paddingTop: 10 }]}
           />
+          <Label
+            text="Davet mesajı (Türkçe)"
+            hint="Kullanıcı kopyala düğmesine basıp bankanın kayıt akışında kullanır; davet bağlantısı metnin içinde serbest. En fazla 900 karakter."
+          />
+          <TextInput
+            value={draft.referral_tr}
+            onChangeText={(value) => patch({ referral_tr: value })}
+            placeholder="Kazançlarımı X ile topluyorum, kur oranları iyi. Lütfen şu davet bağlantısıyla üye ol: https://…"
+            placeholderTextColor={colors.muted}
+            multiline
+            style={[field, { minHeight: 110, paddingTop: 10 }]}
+          />
+          <Label
+            text="Davet mesajı (İngilizce)"
+            hint="Kullanıcının dili İngilizceyse bu metin kopyalanır. Boşsa Türkçe metin gösterilir."
+          />
+          <TextInput
+            value={draft.referral_en}
+            onChangeText={(value) => patch({ referral_en: value })}
+            placeholder="Hi! I collect my earnings with … Sign up through my referral link and get £50 cashback: https://…"
+            placeholderTextColor={colors.muted}
+            multiline
+            style={[field, { minHeight: 110, paddingTop: 10 }]}
+          />
+          <AppText variant="caption" color={colors.muted}>
+            Mesajı istediğin an kapatabilirsin: kullanıcı kartından kalkar, metnin saklı kalır ve
+            tekrar açtığında anında geri gelir. Banka kaydını silmene gerek yok.
+          </AppText>
           <Label text="Sıra" hint="Küçük önce listelenir (0-9999)." />
           <TextInput
             value={draft.sort_order}
@@ -428,12 +497,21 @@ export function PartnerBanksSheet({
             />
             <AppText variant="small">Kullanıcıya görünür</AppText>
           </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+            <Switch
+              value={draft.referral_visible}
+              onValueChange={(value) => patch({ referral_visible: value })}
+              trackColor={{ true: colors.accent }}
+            />
+            <AppText variant="small">Davet mesajı görünür</AppText>
+          </View>
         </View>
       ) : (
         <View style={{ gap: spacing.sm }}>
           {query.data ? (
             <AppText variant="caption" color={colors.muted}>
-              {query.data.active_count} aktif / {query.data.total_count} kayıt. Ülke boşsa banka tüm
+              {query.data.active_count} aktif / {query.data.total_count} kayıt ·{' '}
+              {query.data.referral_count} banka davet mesajı açık. Ülke boşsa banka tüm
               kullanıcılara görünür.
             </AppText>
           ) : null}
@@ -460,6 +538,12 @@ export function PartnerBanksSheet({
                   {row.sort_order}. {row.name}
                 </AppText>
                 <StatusBadge label={row.active ? 'aktif' : 'kapalı'} tone={row.active ? 'success' : 'neutral'} />
+                {row.referral_tr || row.referral_en ? (
+                  <StatusBadge
+                    label={row.referral_visible ? 'davet açık' : 'davet gizli'}
+                    tone={row.referral_visible ? 'accent' : 'warning'}
+                  />
+                ) : null}
               </View>
               <AppText variant="caption" color={colors.textSecondary} numberOfLines={2}>
                 {row.country_code ?? 'tüm ülkeler'} · {row.campaign_code ?? 'kod yok'} ·{' '}

@@ -27,6 +27,13 @@ import {
   type AppLaunchConfig,
 } from '@/features/appLaunch/catalog';
 import {
+  APP_STORE_URL,
+  DEFAULT_MIN_SUPPORTED_VERSION,
+  MAX_UPDATE_NOTE,
+  PLAY_STORE_URL,
+  normalizeVersion,
+} from '@/features/appUpdate/config';
+import {
   ActionPill,
   AdminHeader,
   AdminPage,
@@ -128,6 +135,7 @@ type Editor =
   | 'countryOrder'
   | 'support'
   | 'appLaunch'
+  | 'updateGate'
   | 'partnerBanks';
 
 export default function AdminSettingsScreen() {
@@ -158,6 +166,8 @@ export default function AdminSettingsScreen() {
   const [countrySearch, setCountrySearch] = useState('');
   const [supportForm, setSupportForm] = useState({ telegramUrl: '' });
   const [launchForm, setLaunchForm] = useState<AppLaunchConfig>(DEFAULT_APP_LAUNCH_CONFIG);
+  /** Güncelleme kapısı: sürüm + iki dilli canlı not (20270228800000). */
+  const [gateForm, setGateForm] = useState({ min: DEFAULT_MIN_SUPPORTED_VERSION, noteTr: '', noteEn: '' });
 
   const countryNames = useMemo(
     () => new Map((orderQuery.data?.countries ?? []).map((country) => [country.code, country.name_tr])),
@@ -230,6 +240,15 @@ export default function AdminSettingsScreen() {
       setEditor(next);
       return;
     }
+    if (next === 'updateGate') {
+      setGateForm({
+        min: data.platform.min_supported_version ?? DEFAULT_MIN_SUPPORTED_VERSION,
+        noteTr: data.platform.update_note_tr ?? '',
+        noteEn: data.platform.update_note_en ?? '',
+      });
+      setEditor(next);
+      return;
+    }
     if (next === 'platform') {
       setPlatformForm({
         language: data.platform.default_language,
@@ -284,6 +303,23 @@ export default function AdminSettingsScreen() {
           p_screen: launchForm.screen,
           p_fallback_screen: launchForm.fallback,
           p_mode: launchForm.mode,
+          p_reason: reason.trim(),
+        });
+      } else if (editor === 'updateGate') {
+        const min = gateForm.min.trim();
+        if (!normalizeVersion(min)) {
+          throw new Error('Sürüm 1.3 ya da 1.3.0 biçiminde olmalı (rakam, en fazla üç bölüm).');
+        }
+        if (
+          gateForm.noteTr.trim().length > MAX_UPDATE_NOTE ||
+          gateForm.noteEn.trim().length > MAX_UPDATE_NOTE
+        ) {
+          throw new Error(`Not en fazla ${MAX_UPDATE_NOTE} karakter olabilir.`);
+        }
+        await adminRpc('admin_set_app_update_gate', {
+          p_min_version: min,
+          p_note_tr: gateForm.noteTr.trim() || null,
+          p_note_en: gateForm.noteEn.trim() || null,
           p_reason: reason.trim(),
         });
       } else if (editor === 'countryOrder') {
@@ -409,6 +445,39 @@ export default function AdminSettingsScreen() {
               />
             </SectionCard>
 
+            <SectionTitle right={has('settings.manage') ? <ActionPill label="Düzenle" icon="create" onPress={() => open('updateGate')} /> : null}>
+              Güncelleme kapısı
+            </SectionTitle>
+            <SectionCard
+              title="Eski sürüm uyarısı"
+              subtitle="Bu sürümün altındaki yapılarda yeni özellik bağlantıları açılınca kullanıcı modern bir güncelleme ekranı görür; buton işletim sistemine göre Play Store veya App Store açar."
+            >
+              <KeyValueList
+                rows={[
+                  { label: 'Gereken en eski sürüm', value: data.platform.min_supported_version ?? DEFAULT_MIN_SUPPORTED_VERSION },
+                  {
+                    label: 'Türkçe karşılama notu',
+                    value: (
+                      <StatusBadge
+                        label={data.platform.update_note_tr ? `${data.platform.update_note_tr.length} karakter` : 'Yerleşik metin'}
+                        tone={data.platform.update_note_tr ? 'accent' : 'neutral'}
+                      />
+                    ),
+                  },
+                  {
+                    label: 'İngilizce karşılama notu',
+                    value: (
+                      <StatusBadge
+                        label={data.platform.update_note_en ? `${data.platform.update_note_en.length} karakter` : 'Yerleşik metin'}
+                        tone={data.platform.update_note_en ? 'accent' : 'neutral'}
+                      />
+                    ),
+                  },
+                  { label: 'Son güncelleme', value: fmtRelative(data.platform.updated_at) },
+                ]}
+              />
+            </SectionCard>
+
             <SectionTitle right={has('settings.manage') ? <ActionPill label="Düzenle" icon="create" onPress={() => open('countryOrder')} /> : null}>
               Keşfet ülke sırası
             </SectionTitle>
@@ -475,7 +544,7 @@ export default function AdminSettingsScreen() {
             </SectionTitle>
             <SectionCard
               title="Öneri banka listesi"
-              subtitle="Kullanıcı hesabını bu bankalarda Sigo koduyla açar; mobil öneri kartı bu listeyi okur. Eklemek sürüm gerektirmez."
+              subtitle="Kullanıcı hesabını bu bankalarda Sigo koduyla ve davet mesajınla açar; mobil öneri kartı bu listeyi anında okur. Eklemek de mesajı gizlemek de sürüm gerektirmez."
             >
               {partnerBanksQuery.loading && !partnerBanksQuery.data ? <LoadingBlock /> : null}
               {partnerBanksQuery.error && !partnerBanksQuery.data ? (
@@ -499,12 +568,16 @@ export default function AdminSettingsScreen() {
                           partnerBanksQuery.data.rows.find((row) => row.campaign_code)?.campaign_code ??
                           'Kullanıcının davet kodu önerilir',
                       },
+                      {
+                        label: 'Açık davet mesajı',
+                        value: `${partnerBanksQuery.data.referral_count} banka`,
+                      },
                     ]}
                   />
                   {!partnerBanksQuery.data.rows.length ? (
                     <AppText variant="small" color={colors.textSecondary}>
                       Henüz banka yok. Bir banka eklediğinde kullanıcının bilgi talebi formunda kayıt
-                      bağlantısı, logosu ve Sigo kodu tek dokunuşla görünür.
+                      bağlantısı, kapağı, logosu, Sigo kodu ve davet mesajı tek dokunuşla görünür.
                     </AppText>
                   ) : null}
                 </>
@@ -634,6 +707,88 @@ export default function AdminSettingsScreen() {
           tone="neutral"
           disabled={busy}
           onPress={() => setLaunchForm({ ...DEFAULT_APP_LAUNCH_CONFIG })}
+        />
+      </ReasonSheet>
+
+      <ReasonSheet
+        visible={editor === 'updateGate'}
+        title="Güncelleme kapısı"
+        description="Eski sürümdeki kullanıcıya gösterilecek en küçük sürümü ve karşılama notunu belirler. Kaydettiğin an canlıya yansır, sürüm yayınlamak gerekmez."
+        reason={reason}
+        onChangeReason={setReason}
+        confirmLabel="Kaydet"
+        busy={busy}
+        error={error}
+        confirmDisabled={reason.trim().length < 3 || !normalizeVersion(gateForm.min)}
+        onCancel={close}
+        onConfirm={save}
+      >
+        <AppText variant="caption" color={colors.textSecondary}>
+          Gereken en eski sürüm (ör. 1.3.0)
+        </AppText>
+        <TextInput
+          value={gateForm.min}
+          onChangeText={(value) => setGateForm((current) => ({ ...current, min: value }))}
+          autoCapitalize="none"
+          autoCorrect={false}
+          maxLength={16}
+          placeholder="1.0.0"
+          placeholderTextColor={colors.muted}
+          style={styles.field}
+        />
+        <AppText variant="caption" color={colors.textSecondary}>
+          Karşılama notu · Türkçe (boş bırakılırsa uygulamanın kendi metni gösterilir)
+        </AppText>
+        <TextInput
+          value={gateForm.noteTr}
+          onChangeText={(value) => setGateForm((current) => ({ ...current, noteTr: value }))}
+          multiline
+          maxLength={MAX_UPDATE_NOTE}
+          placeholder="Bu özellik senin sürümünde yok, lütfen güncelle."
+          placeholderTextColor={colors.muted}
+          style={[styles.field, { height: 88, paddingTop: 10, textAlignVertical: 'top' }]}
+        />
+        <AppText variant="small" color={colors.muted}>
+          {gateForm.noteTr.trim().length}/{MAX_UPDATE_NOTE}
+        </AppText>
+        <AppText variant="caption" color={colors.textSecondary}>
+          Karşılama notu · İngilizce
+        </AppText>
+        <TextInput
+          value={gateForm.noteEn}
+          onChangeText={(value) => setGateForm((current) => ({ ...current, noteEn: value }))}
+          multiline
+          maxLength={MAX_UPDATE_NOTE}
+          placeholder="This feature is not in your version, please update."
+          placeholderTextColor={colors.muted}
+          style={[styles.field, { height: 88, paddingTop: 10, textAlignVertical: 'top' }]}
+        />
+        <AppText variant="small" color={colors.muted}>
+          {gateForm.noteEn.trim().length}/{MAX_UPDATE_NOTE}
+        </AppText>
+        <InfoBanner tone="danger">
+          Buraya yazacağın sürüm, mağazadaki yayınlayacağın sürümden yüksek olmasın: o zaman
+          güncel kullanıcılar da kapıya takılır. Uygulamanın OTA kanalı olmadığı için ekran
+          yalnızca bu özelliği içeren yapılardan itibaren görünür; daha eski yapılardaki
+          kullanıcı bildirimin kendi metnini okur.
+        </InfoBanner>
+        <AppText variant="small" color={colors.textSecondary}>
+          Kapı iki yerde çalışır: bildirimin `data.min_version` alanı kullanıcının yapımla
+          çelişirse bağlantı hiç açılmaz, ve yapımda olmayan bir rotaya giden bağlantı aynı
+          ekranı karşılar. Toplu duyuruda bağlantı alanına /update-required?reason=version
+          yazarak herkesi tek dokunuşla bu ekrana da gönderebilirsin.
+        </AppText>
+        <AppText variant="small" color={colors.textSecondary}>
+          Mağaza bağlantısı işletim sistemine göre seçilir: Android {"→"} {PLAY_STORE_URL} · iOS
+          {"→"} {APP_STORE_URL}
+        </AppText>
+        <ActionPill
+          label="Varsayılana dön"
+          tone="neutral"
+          disabled={busy}
+          onPress={() =>
+            setGateForm({ min: DEFAULT_MIN_SUPPORTED_VERSION, noteTr: '', noteEn: '' })
+          }
         />
       </ReasonSheet>
 

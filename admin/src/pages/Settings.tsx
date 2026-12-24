@@ -26,6 +26,14 @@ import {
   type AppLaunchMode,
 } from '../lib/appLaunch';
 import { formatDateTime, formatPercentBps } from '../lib/format';
+import {
+  APP_STORE_URL,
+  MAX_UPDATE_NOTE,
+  PLAY_STORE_URL,
+  isValidVersion,
+  noteOr,
+  versionOr,
+} from '../lib/appUpdate';
 import { PartnerBanksCard } from '../components/PartnerBanksCard';
 import { PERMISSION_LABELS, ROLE_LABELS, type AdminRole } from '../lib/types';
 import {
@@ -100,6 +108,10 @@ interface PlatformSettings {
     app_launch_screen: string;
     app_launch_fallback_screen: string;
     app_launch_mode: string;
+    /** Güncelleme kapısı (bkz. lib/appUpdate.ts). */
+    min_supported_version: string;
+    update_note_tr: string | null;
+    update_note_en: string | null;
     updated_at: string;
   };
   finance: {
@@ -307,6 +319,10 @@ function PlatformTab({
 
       <div style={{ gridColumn: '1 / -1' }}>
         <AppLaunchCard platform={settings.platform} canManage={canManage} onChanged={onChanged} />
+      </div>
+
+      <div style={{ gridColumn: '1 / -1' }}>
+        <UpdateGateCard platform={settings.platform} canManage={canManage} onChanged={onChanged} />
       </div>
 
       <div style={{ gridColumn: '1 / -1' }}>
@@ -650,6 +666,185 @@ function AppLaunchCard({
         </>
       ) : (
         <p className="muted">Açılış ekranını değiştirme yetkiniz yok.</p>
+      )}
+    </Card>
+  );
+}
+
+/**
+ * Güncelleme kapısı: eski sürümdeki kullanıcının göreceği en küçük sürüm ve
+ * karşılama notu. Kaydedildiği an canlıdır; `get_app_launch_config()` zaten her
+ * açılışta okunduğu için istemci ek istek atmaz.
+ */
+function UpdateGateCard({
+  platform,
+  canManage,
+  onChanged,
+}: {
+  platform: {
+    min_supported_version: string;
+    update_note_tr: string | null;
+    update_note_en: string | null;
+    updated_at: string;
+  };
+  canManage: boolean;
+  onChanged: () => void;
+}) {
+  const [min, setMin] = useState(versionOr(platform.min_supported_version));
+  const [noteTr, setNoteTr] = useState(noteOr(platform.update_note_tr));
+  const [noteEn, setNoteEn] = useState(noteOr(platform.update_note_en));
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    setMin(versionOr(platform.min_supported_version));
+    setNoteTr(noteOr(platform.update_note_tr));
+    setNoteEn(noteOr(platform.update_note_en));
+  }, [platform]);
+
+  const versionValid = isValidVersion(min);
+  const unchanged =
+    versionOr(min) === versionOr(platform.min_supported_version) &&
+    noteTr.trim() === noteOr(platform.update_note_tr).trim() &&
+    noteEn.trim() === noteOr(platform.update_note_en).trim();
+
+  async function save() {
+    if (!canManage || busy) return;
+    if (!versionValid) {
+      setError('Sürüm 1.3 ya da 1.3.0 biçiminde olmalıdır (rakam, en fazla üç bölüm).');
+      return;
+    }
+    if (noteTr.trim().length > MAX_UPDATE_NOTE || noteEn.trim().length > MAX_UPDATE_NOTE) {
+      setError(`Karşılama notu en fazla ${MAX_UPDATE_NOTE} karakter olabilir.`);
+      return;
+    }
+    if (reason.trim().length < 3) {
+      setError('Gerekçe en az 3 karakter olmalıdır.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const saved = await rpc<{
+        min_supported_version?: string;
+        update_note_tr?: string | null;
+        update_note_en?: string | null;
+      }>('admin_set_app_update_gate', {
+        p_min_version: min.trim(),
+        p_note_tr: noteTr.trim() || null,
+        p_note_en: noteEn.trim() || null,
+        p_reason: reason.trim(),
+      });
+      setMin(versionOr(saved?.min_supported_version, min.trim()));
+      setNoteTr(noteOr(saved?.update_note_tr));
+      setNoteEn(noteOr(saved?.update_note_en));
+      setReason('');
+      setNotice(`Güncelleme kapısı canlı: en az ${versionOr(saved?.min_supported_version, min.trim())} gerekiyor.`);
+      onChanged();
+    } catch (caught) {
+      setError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card
+      title="Uygulama güncelleme kapısı"
+      subtitle={`Eski yapımdaki kullanıcı yeni özellik bağlantısına dokununca güncelleme ekranı görür. Son güncelleme: ${formatDateTime(
+        platform.updated_at
+      )}`}
+    >
+      <div className="form-grid">
+        <Field
+          label="Gereken en eski sürüm"
+          hint="Bu değerin altındaki yapımlar eski sayılır. Bildirimde min_version taşınıyorsa bağlantı açılmaz, güncelleme ekranı gelir."
+        >
+          <input
+            value={min}
+            disabled={!canManage}
+            maxLength={16}
+            placeholder="1.0.0"
+            onChange={(event) => setMin(event.target.value)}
+          />
+          {!versionValid && (
+            <small className="muted">Örnek geçerli değerler: 1.2, 1.3.0</small>
+          )}
+        </Field>
+        <Field
+          label="Karşılama notu · Türkçe"
+          hint={`Boş bırakırsan uygulamanın yerleşik metni gösterilir. En fazla ${MAX_UPDATE_NOTE} karakter.`}
+        >
+          <textarea
+            rows={3}
+            value={noteTr}
+            disabled={!canManage}
+            maxLength={MAX_UPDATE_NOTE}
+            placeholder="Bu özellik senin sürümünde yok, lütfen güncelle."
+            onChange={(event) => setNoteTr(event.target.value)}
+          />
+          <small className="muted">{noteTr.trim().length}/{MAX_UPDATE_NOTE}</small>
+        </Field>
+        <Field label="Karşılama notu · İngilizce" hint="Hesabı İngilizce olmayan kullanıcı Türkçe notu görür; ikisini de doldurman önerilir.">
+          <textarea
+            rows={3}
+            value={noteEn}
+            disabled={!canManage}
+            maxLength={MAX_UPDATE_NOTE}
+            placeholder="This feature is not in your version, please update."
+            onChange={(event) => setNoteEn(event.target.value)}
+          />
+          <small className="muted">{noteEn.trim().length}/{MAX_UPDATE_NOTE}</small>
+        </Field>
+      </div>
+      <div className="mini-stats">
+        <div>
+          <span>Gereken sürüm</span>
+          <strong>{versionOr(platform.min_supported_version)}</strong>
+        </div>
+        <div>
+          <span>Türkçe not</span>
+          <strong>{platform.update_note_tr ? `${platform.update_note_tr.length} karakter` : 'Yerleşik metin'}</strong>
+        </div>
+        <div>
+          <span>İngilizce not</span>
+          <strong>{platform.update_note_en ? `${platform.update_note_en.length} karakter` : 'Yerleşik metin'}</strong>
+        </div>
+      </div>
+      <InfoBanner tone="warning">
+        Buraya yazacağın sürüm mağazadaki yayınlayacağın sürümden yüksek olmasın; o zaman güncel
+        kullanıcılar da kapıya takılır. Uygulamanın OTA (js) güncelleme kanalı yoktur, bu yüzden
+        ekran yalnızca bu özelliği içeren yapılardan itibaren görünür — daha eski yapılardaki
+        kullanıcı bildirimin kendi metnini okur.
+      </InfoBanner>
+      <InfoBanner tone="info">
+        Kapı iki yerde çalışır: bildirimin min_version alanı kullanıcının yapımla çelişirse
+        bağlantı hiç açılmaz; yapımda olmayan bir rotaya giden bağlantı ise aynı ekranı karşılar.
+        Toplu duyuruda bağlantı alanına /update-required?reason=version yazarak herkesi tek
+        dokunuşla bu ekrana da gönderebilirsin. Mağaza bağlantısı cihazda seçilir: Android →{' '}
+        {PLAY_STORE_URL} · iOS → {APP_STORE_URL}
+      </InfoBanner>
+      {error && <div className="alert error">{error}</div>}
+      {notice && <div className="alert success">{notice}</div>}
+      {canManage ? (
+        <>
+          <Field label="Gerekçe" required>
+            <textarea
+              rows={2}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder="Örn. 1.3.0 öncesi yapımlarda banka bilgi talebi ekranı yok"
+            />
+          </Field>
+          <button className="btn primary" onClick={save} disabled={busy || unchanged || !versionValid}>
+            {busy ? 'Kaydediliyor…' : 'Güncelleme kapısını kaydet'}
+          </button>
+        </>
+      ) : (
+        <p className="muted">Güncelleme kapısını değiştirme yetkiniz yok.</p>
       )}
     </Card>
   );

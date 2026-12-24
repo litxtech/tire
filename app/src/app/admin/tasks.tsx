@@ -58,6 +58,7 @@ export default function AdminTasksScreen() {
   const [type, setType] = useState('');
   const [offset, setOffset] = useState(0);
   const [rewardsFor, setRewardsFor] = useState<AdminTask | null>(null);
+  const [coinFor, setCoinFor] = useState<AdminTask | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<{ task: AdminTask; archive: boolean } | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editorTask, setEditorTask] = useState<AdminTask | null>(null);
@@ -183,6 +184,17 @@ export default function AdminTasksScreen() {
                 <ActionPill label="Ödülleri gör" icon="gift" tone="neutral" onPress={() => setRewardsFor(task)} />
                 {has('tasks.manage') ? (
                   <ActionPill
+                    label="Coin"
+                    icon="cash"
+                    tone="accent"
+                    onPress={() => {
+                      setError(null);
+                      setCoinFor(task);
+                    }}
+                  />
+                ) : null}
+                {has('tasks.manage') ? (
+                  <ActionPill
                     label="Düzenle"
                     icon="create"
                     onPress={() => {
@@ -212,6 +224,18 @@ export default function AdminTasksScreen() {
 
       {rewardsFor ? (
         <RewardsSheet task={rewardsFor} onClose={() => setRewardsFor(null)} />
+      ) : null}
+
+      {coinFor ? (
+        <CoinSheet
+          key={coinFor.id}
+          task={coinFor}
+          onClose={() => setCoinFor(null)}
+          onChanged={() => {
+            list.reload();
+            stats.reload();
+          }}
+        />
       ) : null}
 
       {editorOpen ? (
@@ -528,6 +552,155 @@ function TaskEditor({
         <ActionPill label={draft.active ? 'Pasif yap' : 'Pasif ✓'} tone={draft.active ? 'neutral' : 'danger'} onPress={() => setDraft({ ...draft, active: false })} />
         <ActionPill label={draft.autoClaim ? 'Otomatik talep ✓' : 'Otomatik talep'} tone={draft.autoClaim ? 'accent' : 'neutral'} onPress={() => setDraft({ ...draft, autoClaim: !draft.autoClaim })} />
       </View>
+    </ReasonSheet>
+  );
+}
+
+/**
+ * Coin ödülü hızlı düzenleyici.
+ *
+ * Yönetici tek ekranda görevin coin değerini değiştirir; sunucu tarafı
+ * (admin_set_task_rewards, 20270228810000) günlük bütçeyi ve "Kazan" coin
+ * tavanlarını oransal taşır, 15 dildeki görev metnindeki rakamı günceller ve
+ * denetim kaydına yazar. Ödemeler görev satırındaki güncel değeri okuduğu için
+ * değişiklik anında canlıya yansır — uygulama sürümü gerekmez.
+ */
+interface CoinChangeReport {
+  code: string;
+  name: string;
+  from: number;
+  to: number;
+  budget_from: number | null;
+  budget_to: number | null;
+  rules_from: { daily_reward_coins_limit?: number | null; lifetime_reward_coins_limit?: number | null } | null;
+  rules_to: { daily_reward_coins_limit?: number | null; lifetime_reward_coins_limit?: number | null } | null;
+  rewritten_locales: string[];
+  uncovered_locales: string[];
+}
+
+function CoinSheet({
+  task,
+  onClose,
+  onChanged,
+}: {
+  task: AdminTask;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const [current, setCurrent] = useState(task.reward_coins);
+  const [value, setValue] = useState(String(task.reward_coins));
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [report, setReport] = useState<CoinChangeReport | null>(null);
+
+  const parsed = Number.parseInt(value, 10);
+  const valid = Number.isFinite(parsed) && parsed >= 1 && parsed <= 100000;
+  const changed = valid && parsed !== current;
+
+  const step = (amount: number) => {
+    const base = Number.parseInt(value, 10) || current;
+    setValue(String(Math.max(1, Math.min(100000, base + amount))));
+  };
+
+  const scale = (factor: number) => {
+    const base = Number.parseInt(value, 10) || current;
+    setValue(String(Math.max(1, Math.min(100000, Math.round(base * factor)))));
+  };
+
+  const apply = async () => {
+    if (!valid) {
+      setError('Coin değeri 1-100000 arasında tam bir sayı olmalı.');
+      return;
+    }
+    if (!changed) {
+      setError('Mevcut değerle aynı; yeni bir değer gir.');
+      return;
+    }
+    if (reason.trim().length < 3) {
+      setError('Gerekçe en az 3 karakter olmalı.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const out = await adminRpc<{ ok: boolean; changed: number; items: CoinChangeReport[] }>(
+        'admin_set_task_rewards',
+        { p_changes: [{ code: task.code, reward_coins: parsed }], p_reason: reason.trim() }
+      );
+      setReport(out.items[0] ?? null);
+      setCurrent(parsed);
+      setReason('');
+      setBusy(false);
+      onChanged();
+    } catch (caught) {
+      setBusy(false);
+      setError(caught instanceof Error ? caught.message : 'İşlem tamamlanamadı.');
+    }
+  };
+
+  const title = task.title?.tr ?? Object.values(task.title ?? {})[0] ?? task.code;
+
+  return (
+    <ReasonSheet
+      visible
+      title={`Coin ödülü · ${title}`}
+      description="Kaydettiğin an canlıya yansır: kullanıcı görevi bir sonraki tamamlamasında yeni değeri alır. Bütçe, limitler ve 15 dildeki metin birlikte güncellenir."
+      reason={reason}
+      onChangeReason={setReason}
+      reasonPlaceholder="Örn. giriş görevi ödülü enflasyon için 5 → 8"
+      confirmLabel={busy ? 'Yazılıyor…' : 'Canlıya yaz'}
+      busy={busy}
+      error={error}
+      confirmDisabled={!changed || reason.trim().length < 3}
+      onCancel={() => {
+        if (!busy) onClose();
+      }}
+      onConfirm={apply}
+    >
+      <Field label="Yeni coin değeri">
+        <TextInput
+          value={value}
+          onChangeText={setValue}
+          keyboardType="number-pad"
+          autoCapitalize="none"
+          placeholderTextColor={colors.muted}
+          style={[styles.field, !valid ? { borderColor: colors.danger } : null]}
+        />
+      </Field>
+      <AppText variant="small" color={colors.textSecondary}>
+        Şu an canlıda: {fmtCoins(current)} coin
+      </AppText>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+        <ActionPill label="+1" tone="neutral" onPress={() => step(1)} />
+        <ActionPill label="+5" tone="neutral" onPress={() => step(5)} />
+        <ActionPill label="+10" tone="neutral" onPress={() => step(10)} />
+        <ActionPill label="-5" tone="neutral" onPress={() => step(-5)} />
+        <ActionPill label="×2" tone="accent" onPress={() => scale(2)} />
+        <ActionPill label="×½" tone="danger" onPress={() => scale(0.5)} />
+      </View>
+      {report ? (
+        <View style={{ gap: spacing.xs }}>
+          <AppText variant="small" color={colors.success}>
+            {fmtCoins(report.from)} → {fmtCoins(report.to)} coin yazıldı.
+            {report.budget_to !== null
+              ? ` Günlük bütçe ${fmtCoins(report.budget_from ?? 0)} → ${fmtCoins(report.budget_to)}.`
+              : ''}
+            {report.rules_to
+              ? ` Günlük tavan ${fmtCoins(report.rules_from?.daily_reward_coins_limit ?? 0)} → ${fmtCoins(
+                  report.rules_to.daily_reward_coins_limit ?? 0
+                )}.`
+              : ''}
+            {' '}
+            {report.rewritten_locales?.length ?? 0} dilde metin güncellendi.
+          </AppText>
+          {report.uncovered_locales?.length ? (
+            <AppText variant="small" color={colors.warning}>
+              Bu dillerde rakam otomatik taşınmadı, görev metnini düzenle: {report.uncovered_locales.join(', ')}
+            </AppText>
+          ) : null}
+        </View>
+      ) : null}
     </ReasonSheet>
   );
 }

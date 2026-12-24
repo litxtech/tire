@@ -9,6 +9,11 @@ import {
   type PropsWithChildren,
 } from 'react';
 import { AppState } from 'react-native';
+import {
+  normalizeUpdateGateConfig,
+  setUpdateGateConfig,
+  type UpdateGateConfig,
+} from '@/features/appUpdate/config';
 import { supabase } from '@/services/supabase';
 import {
   DEFAULT_APP_LAUNCH_CONFIG,
@@ -31,6 +36,8 @@ interface AppLaunchCache {
   config: AppLaunchConfig;
   lastKey: AppLaunchKey | null;
   firstOpenDone: boolean;
+  /** Aynı RPC'den gelen güncelleme kapısı (features/appUpdate). */
+  gate: UpdateGateConfig;
 }
 
 interface AppLaunchContextValue extends AppLaunchCache {
@@ -45,6 +52,7 @@ const EMPTY: AppLaunchCache = {
   config: DEFAULT_APP_LAUNCH_CONFIG,
   lastKey: null,
   firstOpenDone: false,
+  gate: normalizeUpdateGateConfig(null),
 };
 
 const AppLaunchContext = createContext<AppLaunchContextValue>({
@@ -66,6 +74,7 @@ function parseCache(raw: string | null): AppLaunchCache {
       config,
       lastKey: isAppLaunchKey(row.lastKey) ? row.lastKey : null,
       firstOpenDone: row.firstOpenDone === true,
+      gate: normalizeUpdateGateConfig(row.gate),
     };
   } catch {
     return EMPTY;
@@ -87,13 +96,23 @@ export function AppLaunchProvider({ children }: PropsWithChildren) {
     void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => undefined);
   }, [state, ready]);
 
+  /**
+   * Kapı ayarı React ağacının dışında da okunuyor (PushBridge, bildirim
+   * tıklaması), bu yüzden provider'ın yüklediği değer modül deposuna da
+   * yazılır. Yazma effect içinde, yani render fazının dışında yapılır.
+   */
+  useEffect(() => {
+    setUpdateGateConfig(state.gate);
+  }, [state.gate]);
+
   const apply = useCallback((updater: (current: AppLaunchCache) => AppLaunchCache) => {
     setState((current) => {
       const next = updater(current);
       if (
         next.config === current.config &&
         next.lastKey === current.lastKey &&
-        next.firstOpenDone === current.firstOpenDone
+        next.firstOpenDone === current.firstOpenDone &&
+        next.gate === current.gate
       ) {
         return current;
       }
@@ -106,12 +125,16 @@ export function AppLaunchProvider({ children }: PropsWithChildren) {
       const { data, error } = await supabase.rpc('get_app_launch_config');
       if (error || !data) return;
       const config = normalizeAppLaunchConfig(data);
+      const gate = normalizeUpdateGateConfig(data);
       apply((current) =>
         current.config.screen === config.screen &&
         current.config.fallback === config.fallback &&
-        current.config.mode === config.mode
+        current.config.mode === config.mode &&
+        current.gate.minSupportedVersion === gate.minSupportedVersion &&
+        current.gate.updateNoteTr === gate.updateNoteTr &&
+        current.gate.updateNoteEn === gate.updateNoteEn
           ? current
-          : { ...current, config }
+          : { ...current, config, gate }
       );
     } catch {
       // ağ yoksa önbellekteki ayar kullanılmaya devam eder

@@ -83,7 +83,6 @@ const NOTEBOOK_LABELS: Record<string, string> = {
   account_number: 'Hesap numarası',
   branch: 'Şube',
   account_type: 'Hesap türü',
-  sigo_code: 'Sigo kodu',
   tax_id: 'Vergi numarası',
   tax_office: 'Vergi dairesesi',
 };

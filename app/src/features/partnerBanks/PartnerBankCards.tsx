@@ -10,6 +10,7 @@ import { useI18n } from '@/i18n';
 import {
   bankInitials,
   bankNote,
+  bankReferral,
   codeForBank,
   fetchPartnerBanks,
   readPartnerBankCache,
@@ -20,12 +21,15 @@ import {
 /**
  * Sigo'nun çalıştığı banka önerisi.
  *
- * Yönetici panelden eklediği bankayı burada canlı görür: kullanıcı karta dokunup
- * bankanın kendi kayıt ekranına gider, Sigo kodunu kopyalar, sonra formu doldurur.
- * Sıra ve içerik yöneticide (sort_order); yeni banka için sürüm yayınlamak gerekmez.
+ * Yönetici panelden eklediği bankayı burada canlı görür: kapak görseli, kayıt
+ * bağlantısı, Sigo kodu ve — yönetici istersen — kopyalanabilir davet mesajı.
+ * "request" varyantı banka bilgi formunun başına üç adımlık akışı koyar:
+ * önce hesap aç, kodu ver, bilgileri sonra gönder. Sıra ve içerik yöneticide
+ * (sort_order); yeni banka veya mesaj değişikliği sürüm gerektirmez.
  */
 
 const EMPTY: PartnerBankFeed = { banks: [], myCode: null };
+const COVER_HEIGHT = 108;
 
 function openExternal(url: string): void {
   void Linking.openURL(url).catch(() => undefined);
@@ -68,6 +72,34 @@ function Logo({ bank }: { bank: PartnerBank }) {
   );
 }
 
+/** Kampanya kapağı; yönetici adresi yanlışsa blok sessizce kaybolur. */
+function Cover({ bank }: { bank: PartnerBank }) {
+  const [broken, setBroken] = useState(false);
+  if (!bank.cover_url || broken) return null;
+
+  return (
+    <View
+      style={{
+        marginTop: -spacing.lg,
+        marginHorizontal: -spacing.lg,
+        marginBottom: spacing.xs,
+        height: COVER_HEIGHT,
+        borderTopLeftRadius: radius.lg,
+        borderTopRightRadius: radius.lg,
+        overflow: 'hidden',
+        backgroundColor: colors.surfaceStrong,
+      }}
+    >
+      <Image
+        source={{ uri: bank.cover_url }}
+        onError={() => setBroken(true)}
+        style={{ width: '100%', height: '100%' }}
+        resizeMode="cover"
+      />
+    </View>
+  );
+}
+
 function CodeRow(props: { label: string; value: string; copied: boolean; onCopy: () => void }) {
   return (
     <View
@@ -106,14 +138,119 @@ function CodeRow(props: { label: string; value: string; copied: boolean; onCopy:
   );
 }
 
+/**
+ * Yöneticinin davet mesajı (bağlantı/kampanya kodu içinde serbest metin) ve
+ * yanında tek dokunuşla kopyalama. Mesajı yönetici panelden anında gizleyebilir.
+ */
+function ReferralRow(props: { label: string; copyLabel: string; value: string; copied: boolean; onCopy: () => void }) {
+  return (
+    <View
+      style={{
+        gap: spacing.xs,
+        backgroundColor: colors.surfaceStrong,
+        borderRadius: radius.md,
+        borderWidth: 1,
+        borderColor: colors.accentSoft,
+        padding: spacing.md,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+        <Ionicons name="megaphone-outline" size={14} color={colors.accent} />
+        <AppText variant="small" color={colors.accent} style={{ flex: 1, fontWeight: '800' }}>
+          {props.label}
+        </AppText>
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={props.onCopy}
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+            paddingHorizontal: spacing.sm,
+            paddingVertical: 4,
+            borderRadius: radius.full,
+            backgroundColor: props.copied ? colors.success : colors.accent,
+            opacity: pressed ? 0.75 : 1,
+          })}
+        >
+          <Ionicons name={props.copied ? 'checkmark' : 'copy-outline'} size={13} color={colors.onPrimary} />
+          <AppText variant="small" color={colors.onPrimary} style={{ fontWeight: '700' }}>
+            {props.copyLabel}
+          </AppText>
+        </Pressable>
+      </View>
+      <AppText variant="small" selectable style={{ lineHeight: 19 }}>
+        {props.value}
+      </AppText>
+    </View>
+  );
+}
+
+/** Banka bilgisi istenirken gösterilen "önce hesap aç" akışı. */
+function FlowSteps() {
+  const { t } = useI18n();
+  const steps = [
+    { icon: 'business-outline', label: t('partnerBanks.stepSignup') },
+    { icon: 'copy-outline', label: t('partnerBanks.stepCode') },
+    { icon: 'document-text-outline', label: t('partnerBanks.stepSend') },
+  ] as const;
+
+  return (
+    <View
+      style={{
+        gap: spacing.sm,
+        borderRadius: radius.md,
+        borderWidth: 1,
+        borderStyle: 'dashed',
+        borderColor: colors.accentSoft,
+        backgroundColor: colors.surface,
+        padding: spacing.md,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+        <Ionicons name="git-branch-outline" size={15} color={colors.accent} />
+        <AppText variant="small" style={{ fontWeight: '800' }}>
+          {t('partnerBanks.flowTitle')}
+        </AppText>
+      </View>
+      {steps.map((step, index) => (
+        <View key={step.label} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <View
+            style={{
+              width: 20,
+              height: 20,
+              borderRadius: radius.full,
+              backgroundColor: colors.accentSoft,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <AppText variant="small" color={colors.accent} style={{ fontWeight: '800', fontSize: 11 }}>
+              {index + 1}
+            </AppText>
+          </View>
+          <Ionicons name={step.icon} size={14} color={colors.textSecondary} />
+          <AppText variant="small" style={{ flex: 1 }}>
+            {step.label}
+          </AppText>
+        </View>
+      ))}
+      <AppText variant="small" color={colors.muted}>
+        {t('partnerBanks.flowBody')}
+      </AppText>
+    </View>
+  );
+}
+
 export function PartnerBankCards({
   countryCode,
-  onUseCode,
+  variant = 'notebook',
 }: {
   /** Talepteki ülke alanı; boşsa tüm ülkelere açık genel liste gelir. */
   countryCode?: string | null;
-  /** Verilirse (banka talebi formu) kod doğrudan Sigo Kodu alanına yazılır. */
-  onUseCode?: (code: string) => void;
+  /** "request": banka bilgi formundaki talep; "notebook": kullanıcının kendi ekranı. */
+  variant?: 'request' | 'notebook';
 }) {
   const { t, language } = useI18n();
   const country = (countryCode ?? '').toUpperCase().trim();
@@ -159,14 +296,19 @@ export function PartnerBankCards({
         </View>
       ) : null}
 
+      {variant === 'request' && feed.banks.length ? <FlowSteps /> : null}
+
       {feed.banks.map((bank) => {
         const code = codeForBank(bank, myCode);
         const note = bankNote(bank, language);
+        const referral = bankReferral(bank, language);
         return (
           <Card
             key={bank.id || bank.name}
             style={{ gap: spacing.sm, borderWidth: 1, borderColor: colors.accentSoft }}
           >
+            <Cover bank={bank} />
+
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
               <Logo bank={bank} />
               <View style={{ flex: 1, gap: 1 }}>
@@ -203,37 +345,23 @@ export function PartnerBankCards({
               {note ?? t('partnerBanks.body')}
             </AppText>
 
+            {referral ? (
+              <ReferralRow
+                label={t('partnerBanks.referral')}
+                copyLabel={t('partnerBanks.copy')}
+                value={referral}
+                copied={copied === referral}
+                onCopy={() => void copy(referral)}
+              />
+            ) : null}
+
             {code ? (
-              <View style={{ gap: spacing.xs }}>
-                <CodeRow
-                  label={t('partnerBanks.code')}
-                  value={code}
-                  copied={copied === code}
-                  onCopy={() => void copy(code)}
-                />
-                {onUseCode ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => onUseCode(code)}
-                    style={({ pressed }) => [
-                      {
-                        minHeight: 40,
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        borderRadius: radius.md,
-                        borderWidth: 1,
-                        borderColor: colors.accent,
-                        backgroundColor: colors.accentSoft,
-                      },
-                      pressed ? { opacity: 0.75 } : null,
-                    ]}
-                  >
-                    <AppText variant="caption" color={colors.accent} style={{ fontWeight: '700' }}>
-                      {t('partnerBanks.applyCode')}
-                    </AppText>
-                  </Pressable>
-                ) : null}
-              </View>
+              <CodeRow
+                label={t('partnerBanks.code')}
+                value={code}
+                copied={copied === code}
+                onCopy={() => void copy(code)}
+              />
             ) : null}
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
