@@ -63,6 +63,25 @@ const WITHDRAWAL_STATUS: Record<string, Meta> = {
   cancelled: { label: 'İptal', tone: 'neutral' },
 };
 
+/** Destek talepleri (support_tickets.status / category). */
+const TICKET_STATUS: Record<string, Meta> = {
+  open: { label: 'Yeni', tone: 'warning' },
+  in_progress: { label: 'İşlemde', tone: 'accent' },
+  waiting_user: { label: 'Kullanıcı bekleniyor', tone: 'neutral' },
+  resolved: { label: 'Çözüldü', tone: 'success' },
+  closed: { label: 'Kapandı', tone: 'neutral' },
+};
+
+const TICKET_CATEGORY: Record<string, Meta> = {
+  account: { label: 'Hesap', tone: 'accent' },
+  payment: { label: 'Ödeme', tone: 'accent' },
+  withdrawal: { label: 'Çekim', tone: 'accent' },
+  kyc: { label: 'Kimlik doğrulama', tone: 'warning' },
+  technical: { label: 'Teknik', tone: 'neutral' },
+  abuse: { label: 'Kötüye kullanım', tone: 'danger' },
+  other: { label: 'Diğer', tone: 'neutral' },
+};
+
 const REPORT_STATUS: Record<string, Meta> = {
   open: { label: 'Yeni', tone: 'warning' },
   reviewing: { label: 'İnceleniyor', tone: 'accent' },
@@ -130,6 +149,8 @@ export const callStatus = (value?: string | null) => meta(CALL_STATUS, value);
 export const paymentStatus = (value?: string | null) => meta(PAYMENT_STATUS, value);
 export const withdrawalStatus = (value?: string | null) => meta(WITHDRAWAL_STATUS, value);
 export const reportStatus = (value?: string | null) => meta(REPORT_STATUS, value);
+export const ticketStatus = (value?: string | null) => meta(TICKET_STATUS, value);
+export const ticketCategory = (value?: string | null) => meta(TICKET_CATEGORY, value);
 export const reportReason = (value?: string | null) => meta(REPORT_REASON, value);
 export const coinEntry = (value?: string | null) => meta(COIN_ENTRY, value);
 export const feedPostStatus = (value?: string | null) => meta(FEED_POST_STATUS, value);
@@ -146,6 +167,8 @@ export const CALL_STATUS_OPTIONS = optionsOf(CALL_STATUS);
 export const PAYMENT_STATUS_OPTIONS = optionsOf(PAYMENT_STATUS);
 export const WITHDRAWAL_STATUS_OPTIONS = optionsOf(WITHDRAWAL_STATUS);
 export const REPORT_STATUS_OPTIONS = optionsOf(REPORT_STATUS);
+export const TICKET_STATUS_OPTIONS = optionsOf(TICKET_STATUS);
+export const TICKET_CATEGORY_OPTIONS = optionsOf(TICKET_CATEGORY);
 export const REPORT_REASON_OPTIONS = optionsOf(REPORT_REASON);
 export const COIN_ENTRY_OPTIONS = optionsOf(COIN_ENTRY);
 export const FEED_POST_STATUS_OPTIONS = optionsOf(FEED_POST_STATUS);

@@ -1,4 +1,5 @@
 import { supabase } from '@/services/supabase';
+import { realtimeTopic } from '@/services/realtimeTopic';
 
 export interface GiftBroadcast {
   id: string;
@@ -74,7 +75,7 @@ export function subscribeGiftBroadcasts(
 ): () => void {
   let active = true;
   const channel = supabase
-    .channel('gift-broadcasts')
+    .channel(realtimeTopic('gift-broadcasts'))
     .on(
       'postgres_changes',
       { event: 'INSERT', schema: 'public', table: 'gift_broadcasts' },

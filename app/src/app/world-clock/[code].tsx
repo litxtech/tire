@@ -293,6 +293,7 @@ function CountryGalleryBody({ country }: { country: CountryOption }) {
           poster: poster ?? '',
           url: media?.url ?? '',
           kind: media?.kind ?? '',
+          mediaId: media?.id ?? '',
           ids: JSON.stringify(viewerQueue),
           index: String(itemIndex >= 0 ? itemIndex : 0),
           ...(gift ? { gift: '1' } : {}),

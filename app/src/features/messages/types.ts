@@ -26,6 +26,12 @@ export interface ChatPeer {
   /** Onaylanan kimlikteki cinsiyet; tik rengini belirler. */
   identityGender: 'male' | 'female' | null;
   /**
+   * Karşı tarafın dakika başına coin fiyatı. Sohbet özet RPC'si bu alanı
+   * döndürmez; rozet isteğindeki `profiles` satırından doldurulur. null ise
+   * henüz bilinmiyordur ve gösterge çizilmez.
+   */
+  pricePerMinute?: number | null;
+  /**
    * Karşı tarafın uygulama dili. Yalnızca sohbet özetinde (list_conversations)
    * doldurulur; mesaj göndericisi JSON'unda null gelir.
    */

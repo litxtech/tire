@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { markNotificationsRead } from '@/features/notifications/api';
 import { supabase } from '@/services/supabase';
+import { realtimeTopic } from '@/services/realtimeTopic';
 
 const SUPPORT_ENTITY = 'support_ticket';
 
@@ -64,7 +65,7 @@ export function useSupportUnread(enabled = true): number {
         timer.current = setTimeout(() => void refresh(), 400);
       };
       const channel = supabase
-        .channel(`support-unread:${userId}`)
+        .channel(realtimeTopic(`support-unread:${userId}`))
         .on(
           'postgres_changes',
           { event: '*', schema: 'public', table: 'notifications' },

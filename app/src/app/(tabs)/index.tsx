@@ -34,6 +34,8 @@ import { useTabBarBottomInset } from '@/constants/tabBar';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCall } from '@/features/calls/CallContext';
+import { CampaignBannerBoard } from '@/features/campaigns';
+import { AnnouncementBanner } from '@/features/announcements';
 import { fetchCoinWallet } from '@/features/coins/api';
 import { CoinBalanceChip } from '@/features/coins/components/CoinBalanceChip';
 import { CoinPurchaseSheet } from '@/features/coins/components/CoinPurchaseSheet';
@@ -312,6 +314,9 @@ export default function ExploreScreen() {
   const priceFilterOn = useFeature('discover.price_filter');
   const vipFiltersOn = useFeature('discover.vip_filters');
   const worldClockOn = useFeature('discover.world_clock');
+  const campaignBannerOn = useFeature('discover.campaign_banner');
+  // Duyuru şeridi: ülke çiplerinin hemen üstünde, yönetici kapatabilir.
+  const announcementBannerOn = useFeature('discover.announcement_banner');
   const adminHiddenOn = useFeature('discover.admin_hidden');
 
   const [search, setSearch] = useState('');
@@ -585,6 +590,14 @@ export default function ExploreScreen() {
     })
       .then((page) => {
         if (!active || requestId !== requestRef.current) return;
+        // Oturum başlığı düştüğünde discover RPC'si hata fırlatmadan sıfır satır
+        // döndürür. Önbellekten çizilmiş bir liste varken boş sayfayı onun yerine
+        // çizmek ve önbelleğe yazmak, ekrandaki kişilerin kaybolup boş kalmasına
+        // yol açardı; bu yüzden boş yanıt var olan listeyi ezmez.
+        if (page.users.length === 0 && cached && cached.users.length > 0) {
+          lastLoadedAtRef.current = Date.now();
+          return;
+        }
         const hasMoreNext = page.rawCount === DISCOVER_PAGE_SIZE;
         const loadedAt = Date.now();
         setUsers(page.users);
@@ -671,6 +684,9 @@ export default function ExploreScreen() {
         fallback: 'errors.loadFailed',
       });
       if (requestId !== requestRef.current) return;
+      // Parmakla yenilemede boş yanıt var olan listeyi silmez: ekran zaten
+      // boşsa (filtreler hiç eşleşmiyorsa) boş çizilir, doluysa korunur.
+      if (page.users.length === 0 && usersRef.current.length > 0) return;
       const hasMoreNext = page.rawCount === DISCOVER_PAGE_SIZE;
       const loadedAt = Date.now();
       setUsers(page.users);
@@ -725,6 +741,9 @@ export default function ExploreScreen() {
         listRef.current?.scrollToOffset({ offset: 0, animated: false });
         resetBarEdge();
       }
+      // Görünürlük değişiminde de boş yanıt var olan listeyi silmez; istek
+      // oturum başlığı düştüğünde hatasız sıfır satır döndürüyor.
+      if (page.users.length === 0 && usersRef.current.length > 0) return;
       const hasMoreNext = page.rawCount === DISCOVER_PAGE_SIZE;
       const loadedAt = Date.now();
       setUsers(page.users);
@@ -888,6 +907,16 @@ export default function ExploreScreen() {
   const handleCall = useCallback(
     (target: DiscoverUser) => {
       startCall(target.id).catch((error) => {
+        alertCallFailure(t, error, openCoinSheet);
+      });
+    },
+    [openCoinSheet, startCall, t]
+  );
+
+  /** Gönderi pencerelerindeki arama düğmesi; aynı coin sayfasını kullanır. */
+  const handleCallUser = useCallback(
+    (userId: string) => {
+      startCall(userId).catch((error) => {
         alertCallFailure(t, error, openCoinSheet);
       });
     },
@@ -1469,7 +1498,7 @@ export default function ExploreScreen() {
         >
           <View style={styles.exploreSearchWrap}>{renderSearchRow()}</View>
           <View style={{ flex: 1, display: exploreSearching ? 'none' : 'flex' }}>
-            <DiscoverFeedPane />
+            <DiscoverFeedPane onCallUser={handleCallUser} />
           </View>
           {exploreSearching ? (
             <FlatList
@@ -1539,9 +1568,19 @@ export default function ExploreScreen() {
                 </View>
               </View>
               <View style={styles.headerActionRow}>
-                <View style={{ flex: 1 }} />
+                {/* Kampanya panosu: yayında banner yoksa boşluk düğmeleri sağda tutar. */}
+                {campaignBannerOn ? (
+                  <CampaignBannerBoard />
+                ) : (
+                  <View style={{ flex: 1 }} />
+                )}
                 {renderQuickActions()}
               </View>
+              {announcementBannerOn && !collapseFiltersOnScroll ? (
+                <View style={styles.announcementRow}>
+                  <AnnouncementBanner locale={language} />
+                </View>
+              ) : null}
               {collapseFiltersOnScroll ? null : (
                 <View style={styles.filterRow}>
                   <View style={{ flex: 1 }}>{renderChips()}</View>
@@ -1566,6 +1605,11 @@ export default function ExploreScreen() {
                   <View>
                     <View style={{ height: topBarHeight }} />
                     <View style={{ gap: spacing.sm, paddingTop: spacing.md }}>
+                      {announcementBannerOn ? (
+                        <View style={styles.announcementRow}>
+                          <AnnouncementBanner locale={language} />
+                        </View>
+                      ) : null}
                       <View style={styles.filterRow}>
                         <View style={{ flex: 1 }}>{renderChips()}</View>
                       </View>
@@ -1683,6 +1727,10 @@ const styles = themedStyles(() => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: spacing.sm,
+  },
+  // Duyuru şeridi: ülke çiplerinin hemen üstünde, tam genişlik, 52 px.
+  announcementRow: {
+    marginBottom: spacing.sm,
   },
   iconButton: {
     width: 36,

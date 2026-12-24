@@ -53,6 +53,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       { key: 'discover.vip_filters', label: 'VIP filtreleri', kind: 'tab' },
       { key: 'discover.card_call', label: 'Karttan ara butonu', kind: 'button' },
       { key: 'discover.cover_picker', label: 'Keşfet kapağı seçici', kind: 'button', description: 'Profil önizlemede keşfet kartı kapak fotoğrafını seçme' },
+      { key: 'discover.campaign_banner', label: 'Kampanya bannerı panosu', kind: 'button', description: 'Keşfet başlığında dönen parıltılı kampanya bannerı' },
     ],
   },
   {
@@ -180,6 +181,13 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       { key: 'call.flip', label: 'Kamera çevir', kind: 'button' },
       { key: 'call.camera', label: 'Kamera aç/kapat', kind: 'button' },
       { key: 'call.mic', label: 'Mikrofon aç/kapat', kind: 'button' },
+      {
+        key: 'calls.bonus_coin_notice',
+        label: 'Görüşmede hediye coin uyarısı',
+        kind: 'button',
+        description:
+          'Hediye kasasından yürüyen görüşmede arayan tarafa görüşme başına tek seferlik uyarı gönderir; kapatınca hiçbir bildirim yazılmaz',
+      },
     ],
   },
   {
@@ -194,6 +202,12 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       { key: 'chat.actions_menu', label: 'Sohbet menüsü', kind: 'button' },
       { key: 'chat.search', label: 'Mesaj arama', kind: 'button' },
       { key: 'chat.media', label: 'Medya ekle', kind: 'button' },
+      {
+        key: 'chat.gift',
+        label: 'Sohbete hediye gönder',
+        kind: 'button',
+        description: 'Yazma satırındaki hediye düğmesi; coin düşümü profil hediyesi yoluyla yapılır',
+      },
       { key: 'chat.camera_photo', label: 'Kamera fotoğraf', kind: 'button' },
       { key: 'chat.camera_video', label: 'Kamera video', kind: 'button' },
       { key: 'chat.reply', label: 'Yanıtla', kind: 'button' },
@@ -364,6 +378,13 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       { key: 'settings.call_system_settings', label: 'Sistem bildirim ayarları', kind: 'button' },
       { key: 'settings.push_wealth', label: 'Zenginler bildirimi', kind: 'button' },
       { key: 'settings.push_friends', label: 'Arkadaş bildirimi', kind: 'button' },
+      {
+        key: 'settings.notification_preferences',
+        label: 'Bildirim tercihleri kısayolu',
+        kind: 'button',
+        route: '/notification-settings',
+        description: 'Ayarlar sayfasındaki "Bildirim ayarları" satırını açar/kapatır',
+      },
     ],
   },
 ];

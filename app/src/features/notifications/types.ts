@@ -52,6 +52,8 @@ export interface NotificationSettings {
   calls: boolean;
   tasks: boolean;
   finance: boolean;
+  privatePhotoSales: boolean;
+  gifts: boolean;
   weeklyWealth: boolean;
   announcements: boolean;
 }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { Icon } from '../components/icons';
+import { EarningsAdjustModal } from '../components/EarningsAdjustModal';
 import {
   RestrictionsModal,
   restrictionSummary,
@@ -20,6 +21,9 @@ import {
   Stat,
 } from '../components/ui';
 import { useAsync } from '../lib/hooks';
+import { CreateInfoRequestModal, UserInfoRequests } from '../components/InfoRequests';
+import { UserInfoDeclarationsCard } from '../components/UserInfoDeclarationsCard';
+import type { InfoKind } from '../lib/infoRequests';
 import { friendlyError, rpc } from '../lib/rpc';
 import { formatCoins, formatDateTime, formatMoneyMinor, formatNumber, formatDate } from '../lib/format';
 import {
@@ -223,6 +227,7 @@ export function UserDetail() {
     null,
   );
   const [walletOpen, setWalletOpen] = useState(false);
+  const [earningsOpen, setEarningsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -235,6 +240,9 @@ export function UserDetail() {
   const [discoverTarget, setDiscoverTarget] = useState<'hide' | 'show' | null>(null);
   const [banMode, setBanMode] = useState<BanMode>('timed');
   const [banHours, setBanHours] = useState(24);
+  /** Banka/kimlik kartındaki tek dokunuş kısayolları talep formunu ön seçili açar. */
+  const [quickInfoKind, setQuickInfoKind] = useState<InfoKind | null>(null);
+  const [infoRefreshKey, setInfoRefreshKey] = useState(0);
 
   const canManage = hasPermission('users.manage');
   const isSuperAdmin = me?.role === 'super_admin';
@@ -372,6 +380,16 @@ export function UserDetail() {
         }
         actions={
           <>
+            {hasPermission('users.view') && hasPermission('finance.view') && (
+              <Link
+                className="btn subtle"
+                to={`/wallet-coins?user_id=${data.user_id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Icon name="wallet" size={15} /> Güncel Cüzdan Coin
+              </Link>
+            )}
             {hasPermission('finance.view') && (
               <Link className="btn primary" to={`/users/${data.user_id}/coins`}>
                 Kullanıcı raporu
@@ -555,6 +573,24 @@ export function UserDetail() {
                 </button>
               </div>
             )}
+            {canAdjust && (
+              <div className="sub-block">
+                <h3>Kazanç düzeltmesi</h3>
+                <p className="muted small">
+                  Çekilebilir USD bakiyesi mutlak değere ayarlanır; kazanç defteri satırları
+                  değiştirilmez. Kullanıcıya hesabının dilinde bildirim gider.
+                </p>
+                <button
+                  className="btn"
+                  onClick={() => {
+                    setActionError(null);
+                    setEarningsOpen(true);
+                  }}
+                >
+                  Kazanç bakiyesini düzenle
+                </button>
+              </div>
+            )}
           </Card>
 
           <UserRestrictionsCard
@@ -617,9 +653,25 @@ export function UserDetail() {
             </div>
           </Card>
 
-          <Card title="Banka bilgileri" subtitle="Yalnızca finans görüntüleme yetkisiyle gösterilir.">
-            {data.payout_methods.length === 0 ? (
-              <p className="muted">Kayıtlı banka hesabı yok veya görüntüleme yetkiniz yok.</p>
+          <Card
+            title="Banka bilgileri"
+            subtitle={
+              hasPermission('finance.view')
+                ? 'Kullanıcının kendisinin eklediği çekim hesapları.'
+                : 'Hesap numaraları yalnızca finans görüntüleme yetkisiyle açılır.'
+            }
+          >
+            {!hasPermission('finance.view') ? (
+              <p className="muted">
+                Kayıtlı hesapları görmek için <code>finance.view</code> yetkin olmalı. Aşağıdaki
+                kısayollarla banka bilgilerini kullanıcıdan talep edebilir, beyan gelince maskeyli
+                değerleri Kimlik / Banka talepleri kartından izleyebilirsin.
+              </p>
+            ) : data.payout_methods.length === 0 ? (
+              <p className="muted">
+                Bu kullanıcının kaydettiği banka hesabı yok. “Banka bilgisi iste” ile kullanıcının
+                uygulamasından beyan etmesini sağlayabilirsin.
+              </p>
             ) : (
               <ul className="plain-list">
                 {data.payout_methods.map((method) => (
@@ -650,7 +702,61 @@ export function UserDetail() {
                 ))}
               </ul>
             )}
+            {hasPermission('users.info_requests.manage') && (
+              <div className="row gap wrap" style={{ marginTop: 10 }}>
+                <button className="btn tiny subtle" onClick={() => setQuickInfoKind('bank')}>
+                  <Icon name="wallet" size={14} /> Banka bilgisi iste
+                </button>
+                <button className="btn tiny subtle" onClick={() => setQuickInfoKind('identity')}>
+                  <Icon name="kyc" size={14} /> Kimlik doğrulama iste
+                </button>
+                <span className="muted small">
+                  Talep kullanıcıya bildirimle gider; beyanını uygulamasındaki Bilgi Talepleri
+                  ekranından gönderir.
+                </span>
+              </div>
+            )}
           </Card>
+
+          {quickInfoKind && (
+            <CreateInfoRequestModal
+              userId={data.user_id}
+              username={data.username}
+              defaultKind={quickInfoKind}
+              onClose={() => setQuickInfoKind(null)}
+              onCreated={() => {
+                setQuickInfoKind(null);
+                setInfoRefreshKey((key) => key + 1);
+                setNotice('Bilgi talebi gönderildi; kullanıcıya bildirim iletildi.');
+              }}
+            />
+          )}
+
+          {hasPermission('users.info_requests.view') ? (
+            <UserInfoDeclarationsCard userId={data.user_id} />
+          ) : null}
+
+          {hasPermission('users.info_requests.view') && (
+            <Card
+              title="Kimlik / Banka talepleri"
+              subtitle={
+                hasPermission('users.info_requests.manage')
+                  ? 'Talep aç, kullanıcıya bildirimle gider; beyan gelince ham değeri aç, kopyala veya PDF al.'
+                  : 'Görüntüleme yetkisi: beyan değerleri maskeli açılır.'
+              }
+              actions={
+                <Link className="btn tiny subtle" to="/info-requests">
+                  Tüm kuyruk
+                </Link>
+              }
+            >
+              <UserInfoRequests
+                userId={data.user_id}
+                username={data.username}
+                refreshKey={infoRefreshKey}
+              />
+            </Card>
+          )}
 
           {data.admin_member && (
             <Card title="Yönetici kaydı">
@@ -818,6 +924,19 @@ export function UserDetail() {
           <div>Bu işlem finans denetim kaydına önce/sonra bakiyeleriyle birlikte yazılır.</div>
         </div>
       </Modal>
+
+      {earningsOpen && (
+        <EarningsAdjustModal
+          userId={data.user_id}
+          username={data.username}
+          wallet={data.earnings_wallet}
+          onClose={() => setEarningsOpen(false)}
+          onAdjusted={() => {
+            reload();
+            setNotice('Kazanç bakiyesi düzeltildi; kullanıcıya bildirim gönderildi.');
+          }}
+        />
+      )}
     </>
   );
 }

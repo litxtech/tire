@@ -1,6 +1,7 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { fmtDateTime, fmtNumber, fmtRelative, shortId } from './format';
+import { pdfAvatarHtml, pdfImageDataUrl, resolvePdfImages } from './pdfImages';
 
 export interface MailPdfContact {
   id: string;
@@ -8,6 +9,7 @@ export interface MailPdfContact {
   first_name: string | null;
   last_name: string | null;
   full_name: string | null;
+  avatar_url?: string | null;
   email: string | null;
   email_confirmed_at: string | null;
   phone: string | null;
@@ -103,7 +105,8 @@ function loginSummary(contact: MailPdfContact): string {
     : 'Hiç giriş yapmadı';
 }
 
-function buildSingleHtml(contact: MailPdfContact): string {
+function buildSingleHtml(contact: MailPdfContact, images: Map<string, string>): string {
+  const headAvatar = pdfAvatarHtml(images, contact.avatar_url, { px: 68, name: displayName(contact) });
   const rows: [string, string][] = [
     ['Ad Soyad', [contact.first_name, contact.last_name].filter(Boolean).join(' ') || '—'],
     ['Kullanıcı adı', contact.username ? `@${contact.username}` : '—'],
@@ -145,16 +148,30 @@ function buildSingleHtml(contact: MailPdfContact): string {
     td { border: 1px solid #e3def2; padding: 8px 10px; font-size: 12px; vertical-align: top; }
     td.k { width: 34%; background: #f7f5fc; font-weight: 700; color: #4b4560; }
     .foot { margin-top: 12px; color: #8a849c; font-size: 10px; }
+    .headrow { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+    .headright { text-align: center; font-size: 10px; color: #4b4560; max-width: 100px; }
+    .headright .who { display: block; margin-top: 4px; font-weight: 700; color: #3a2f66; }
   </style></head><body>
-    <div class="brand">Sigo Chat</div>
-    <h1>Kullanıcı Mail Raporu</h1>
-    <div class="meta">Oluşturulma: ${esc(fmtDateTime(new Date().toISOString()))}</div>
+    <div class="headrow">
+      <div>
+        <div class="brand">Sigo Chat</div>
+        <h1>Kullanıcı Mail Raporu</h1>
+        <div class="meta">Oluşturulma: ${esc(fmtDateTime(new Date().toISOString()))}</div>
+      </div>
+      ${
+        headAvatar
+          ? `<div class="headright">${headAvatar}<span class="who">${esc(
+              contact.username ? `@${contact.username}` : displayName(contact),
+            )}</span></div>`
+          : ''
+      }
+    </div>
     <table>${rows.map(([k, v]) => `<tr><td class="k">${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>
     <div class="foot">Kullanıcı: ${esc(displayName(contact))}${contact.username ? ` (@${esc(contact.username)})` : ''}</div>
   </body></html>`;
 }
 
-function buildAllHtml(contacts: MailPdfContact[]): string {
+function buildAllHtml(contacts: MailPdfContact[], images: Map<string, string>): string {
   const totalToday = contacts.reduce((sum, c) => sum + (c.logins_today ?? 0), 0);
   const activeToday = contacts.filter((c) => (c.logins_today ?? 0) > 0).length;
   const totalLogins = contacts.reduce((sum, c) => sum + (c.login_count || 0), 0);
@@ -166,7 +183,9 @@ function buildAllHtml(contacts: MailPdfContact[]): string {
       const platformTitle = platformLabel(contact.client_platform);
       const platformSub = platformOsText(contact);
       return `<tr>
-        <td><strong>${esc(displayName(contact))}</strong><br><span class="sub">${contact.username ? `@${esc(contact.username)}` : esc(shortId(contact.id))}</span></td>
+        <td class="peer">${pdfAvatarHtml(images, contact.avatar_url, { px: 20, name: displayName(contact) })} <strong>${esc(
+          displayName(contact),
+        )}</strong><br><span class="sub">${contact.username ? `@${esc(contact.username)}` : esc(shortId(contact.id))}</span></td>
         <td><strong>${esc(platformTitle)}</strong><br><span class="sub">${esc(platformSub)}</span></td>
         <td>${esc(contact.email || 'Kayıtlı değil')}</td>
         <td>${esc(contact.phone || '—')}</td>
@@ -189,6 +208,7 @@ function buildAllHtml(contacts: MailPdfContact[]): string {
     td { font-size: 9.5px; padding: 5px; border: 1px solid #efecf7; vertical-align: top; }
     tr:nth-child(even) td { background: #faf9fe; }
     .sub { color: #7a748f; font-size: 8.5px; }
+    .peer { white-space: nowrap; }
     .num { text-align: center; font-weight: 700; }
     .today { color: #7a2bd6; font-weight: 800; }
     .foot { margin-top: 8px; color: #9ca3af; font-size: 9px; text-align: center; }
@@ -209,7 +229,21 @@ export async function createMailPdf(
   mode: 'single' | 'all',
 ): Promise<{ uri: string; filename: string; shareText: string }> {
   if (contacts.length === 0) throw new Error('PDF oluşturmak için kullanıcı bulunamadı.');
-  const html = mode === 'single' ? buildSingleHtml(contacts[0]) : buildAllHtml(contacts);
+  const images =
+    mode === 'single'
+      ? new Map<string, string>()
+      : await resolvePdfImages(
+          contacts.map((contact) => contact.avatar_url),
+          22,
+        );
+  if (mode === 'single') {
+    // Başlıktaki avatar daha büyük basılır; liste satırlarından ayrı çözülür.
+    const subjectUrl = contacts[0].avatar_url?.trim() ?? '';
+    const subjectImage = await pdfImageDataUrl(subjectUrl, 72);
+    if (subjectUrl && subjectImage) images.set(subjectUrl, subjectImage);
+  }
+  const html =
+    mode === 'single' ? buildSingleHtml(contacts[0], images) : buildAllHtml(contacts, images);
   const stamp = dateStamp();
   const filename =
     mode === 'single'

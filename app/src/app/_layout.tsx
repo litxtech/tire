@@ -11,9 +11,12 @@ import { Dimensions, LogBox, Platform, View } from 'react-native';
 import { LaunchSplash } from '@/components/ui/LaunchSplash';
 import { colors, isDarkTheme, type ThemeMode } from '@/constants/theme';
 import { ActivityTracker } from '@/features/activity/ActivityTracker';
+import { AppLaunchProvider } from '@/features/appLaunch';
+import { AppLaunchGate } from '@/features/appLaunch/LaunchGate';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { OnboardingGate } from '@/features/auth/OnboardingGate';
 import { SessionGuard } from '@/features/auth/SessionGuard';
+import { CampaignWebHost } from '@/features/campaigns';
 import { CallProvider } from '@/features/calls/CallContext';
 import { CallStageProvider } from '@/features/calls/CallStage';
 import { CallTones } from '@/features/calls/CallTones';
@@ -104,6 +107,7 @@ function AppShell() {
     <View style={{ flex: 1, backgroundColor: colors.background, direction: isRTL ? 'rtl' : 'ltr' }}>
       <FeatureControlsProvider>
       <SupportChannelsProvider>
+      <AppLaunchProvider>
       <AuthProvider>
         <ScreenshotAttemptMonitor />
         <CoinBillingProvider>
@@ -117,6 +121,7 @@ function AppShell() {
             <ActivityTracker />
             <AttributionGate />
             <PolicyConsentGate />
+            <AppLaunchGate />
             <CallProvider>
               <CallTones />
               <CallStageProvider>
@@ -163,6 +168,8 @@ function AppShell() {
                   <GiftBroadcastHost />
                   <OfflineCallCard />
                   <WelcomeBonusCelebration />
+                  {/* Kampanya bannerının web hedefi uygulama içinde açılır. */}
+                  <CampaignWebHost />
                 </NavigationThemeProvider>
               </CallStageProvider>
             </CallProvider>
@@ -171,6 +178,7 @@ function AppShell() {
         </NotificationsProvider>
         </CoinBillingProvider>
       </AuthProvider>
+      </AppLaunchProvider>
       </SupportChannelsProvider>
       </FeatureControlsProvider>
       {launchDone ? null : <LaunchSplash onFinish={finishLaunch} />}

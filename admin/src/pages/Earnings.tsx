@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
+import { EarningsAdjustModal } from '../components/EarningsAdjustModal';
 import {
   Badge,
   Card,
@@ -671,9 +672,12 @@ function creatorState(
 
 function LiveEarningsTab({ focusUserId }: { focusUserId: string | null }) {
   const navigate = useNavigate();
+  const { hasPermission } = useAuth();
+  const canAdjust = hasPermission('finance.adjust');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
   const [offset, setOffset] = useState(0);
+  const [adjustTarget, setAdjustTarget] = useState<CreatorEarningsRow | null>(null);
   const [conn, setConn] = useState<'connecting' | 'live' | 'reconnecting'>('connecting');
   const [lastSignalAt, setLastSignalAt] = useState<string | null>(null);
   const [signalCount, setSignalCount] = useState(0);
@@ -790,6 +794,9 @@ function LiveEarningsTab({ focusUserId }: { focusUserId: string | null }) {
         Çekilebilir kazancı {formatMoneyMinor(thresholdMinor)} eşiğine ulaşan her yaratıcı için çekim
         yetkililerine bir kez bildirim gider. Liste canlı güncellenir; bağlantı koparsa 30 saniyede bir
         yenilenir.
+        {canAdjust
+          ? ' “Kazanç bakiyesini düzenle” bir kullanıcının çekilebilir bakiyesini mutlak değere ayarlar; gerekçe zorunludur, düzeltme denetim kaydına işlenir ve kullanıcıya hesabının dilinde bildirim gider.'
+          : ''}
         {summary
           ? ` Minimum çekim ${formatMoneyMinor(minMinor)}; ödemeler her ayın ${summary.payout_batch_day}. günü toplanır.`
           : ''}
@@ -963,6 +970,15 @@ function LiveEarningsTab({ focusUserId }: { focusUserId: string | null }) {
                         <td>{formatDateTime(row.updated_at)}</td>
                         <td className="right">
                           <div className="row-actions">
+                            {canAdjust && (
+                              <IconButton
+                                icon="edit"
+                                label="Kazanç bakiyesini düzenle"
+                                size="sm"
+                                tone="outline"
+                                onClick={() => setAdjustTarget(row)}
+                              />
+                            )}
                             <IconButton
                               icon="external"
                               label="Kullanıcı detayını aç"
@@ -989,6 +1005,21 @@ function LiveEarningsTab({ focusUserId }: { focusUserId: string | null }) {
           </>
         )}
       </Card>
+
+      {adjustTarget && (
+        <EarningsAdjustModal
+          userId={adjustTarget.user_id}
+          username={adjustTarget.username ?? shortId(adjustTarget.user_id)}
+          wallet={{
+            pending_minor: adjustTarget.pending_minor,
+            available_minor: adjustTarget.available_minor,
+            in_transaction_minor: adjustTarget.in_transaction_minor,
+            withdrawn_minor: adjustTarget.withdrawn_minor,
+          }}
+          onClose={() => setAdjustTarget(null)}
+          onAdjusted={reload}
+        />
+      )}
     </>
   );
 }

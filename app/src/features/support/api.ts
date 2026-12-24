@@ -108,3 +108,32 @@ export async function closeTicket(ticketId: string): Promise<void> {
   const { error } = await supabase.rpc('close_my_support_ticket', { p_ticket_id: ticketId });
   if (error) throw toDataError(error, 'help.closeFailed');
 }
+
+/**
+ * Talepteki balonların, görüntüleyenin dilinde daha önce çevrilmiş metinleri.
+ * {"<message_id>": "<çeviri>"} — yoksa boş nesne döner.
+ */
+export async function getTicketTranslations(
+  ticketId: string,
+  language: string
+): Promise<Record<string, string>> {
+  const { data, error } = await supabase.rpc('get_ticket_thread_translations', {
+    p_ticket_id: ticketId,
+    p_language: language,
+  });
+  if (error) throw toDataError(error, 'errors.loadFailed');
+  return (data ?? {}) as Record<string, string>;
+}
+
+export async function putTicketTranslation(
+  messageId: string,
+  language: string,
+  body: string
+): Promise<void> {
+  const { error } = await supabase.rpc('put_ticket_message_translation', {
+    p_message_id: messageId,
+    p_language: language,
+    p_body: body,
+  });
+  if (error) throw toDataError(error, 'messages.translateFailed');
+}

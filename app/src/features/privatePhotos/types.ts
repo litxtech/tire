@@ -33,6 +33,12 @@ export interface PrivatePhoto {
   pricePaid: number | null;
   purchasedAt: string | null;
   myReport: PrivatePhotoMyReport | null;
+  /**
+   * Yönetici denetim işareti. Sunucu yalnızca feed.moderate yetkili hesabın
+   * listesinde true döndürür; satıcının ve normal kullanıcının yüklemesinde
+   * her zaman false'tur.
+   */
+  feedHidden: boolean;
   seller: PrivatePhotoSeller;
 }
 

@@ -11,6 +11,8 @@ import {
   blobToBase64,
   buildCsvBytes,
   buildFinancePdfBlob,
+  pdfCellText,
+  pdfPersonCell,
   reportFilename,
 } from './financeCenterPdf';
 import type { FinanceReportDoc, PdfTable } from './financeCenterPdf';
@@ -651,7 +653,7 @@ export function ReportsSection({}: SectionProps) {
             ],
             rows: rows.map((r) => [
               dt(r.created_at),
-              `@${r.username ?? '—'}`,
+              pdfPersonCell(`@${r.username ?? '—'}`, r.avatar_url),
               String(r.country_code ?? '—'),
               String(r.package_name ?? r.package_code ?? '—'),
               String(r.provider ?? '—'),
@@ -1095,8 +1097,10 @@ export function ReportsSection({}: SectionProps) {
       const table: PdfTable | undefined = doc.tables[0];
       if (!table) throw new Error('Bu rapor için dışa aktarılabilir tablo bulunamadı.');
       const headers = table.columns.map((c) => c.label);
-      const dataRows: (string | number | null | undefined)[][] = table.rows.map((r) => [...r]);
-      if (table.totals) dataRows.push([...table.totals]);
+      const dataRows: (string | number | null | undefined)[][] = table.rows.map((r) =>
+        r.map((cell) => pdfCellText(cell)),
+      );
+      if (table.totals) dataRows.push(table.totals.map((cell) => pdfCellText(cell)));
       let bytes: Uint8Array;
       let mime: string;
       if (format === 'csv') {

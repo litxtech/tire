@@ -1,4 +1,5 @@
 import { SIGO_LOGO_DATA_URL } from './logoBase64';
+import { pdfAvatarHtml } from '../pdfImages';
 
 export interface PdfSummaryCard {
   label: string;
@@ -24,12 +25,26 @@ export interface PdfTableColumn {
   align?: 'left' | 'right' | 'center';
 }
 
+export interface PdfCellAvatar {
+  text: string;
+  avatar?: string | null;
+}
+
+export type PdfTableCell = string | number | null | undefined | PdfCellAvatar;
+
 export interface PdfTable {
   title: string;
   columns: PdfTableColumn[];
-  rows: string[][];
-  totals?: string[];
+  rows: PdfTableCell[][];
+  totals?: PdfTableCell[];
   note?: string;
+}
+
+/** Belgenin konusu olan hesap; başlık bloğunda avatarı gösterilir. */
+export interface PdfSubject {
+  name?: string | null;
+  meta?: string | null;
+  avatarUrl?: string | null;
 }
 
 export interface MobileReportDoc {
@@ -42,10 +57,24 @@ export interface MobileReportDoc {
   generatedAt: string;
   adminName: string;
   filtersSummary?: string;
+  subject?: PdfSubject;
   summary: PdfSummaryCard[];
   charts: PdfChart[];
   tables: PdfTable[];
   notes?: string[];
+}
+
+/** Hücre metnini düz stringe indirger (dışa aktarma ve kesme için). */
+export function pdfCellText(cell: PdfTableCell): string {
+  if (cell === null || cell === undefined) return '';
+  if (typeof cell === 'object') return cell.text ?? '';
+  return String(cell);
+}
+
+/** Avatarı olan hücre: avatar yoksa düz metin olarak kalır (PDF asla avatar yüzünden bozulmaz). */
+export function pdfPersonCell(text: string, avatar?: unknown): PdfTableCell {
+  const url = typeof avatar === 'string' ? avatar.trim() : '';
+  return url ? { text, avatar: url } : text;
 }
 
 export function esc(value: unknown): string {
@@ -132,7 +161,8 @@ function renderSummaryGrid(cards: PdfSummaryCard[]): string {
 
 function renderTableChunk(
   table: PdfTable,
-  rows: string[][],
+  rows: PdfTableCell[][],
+  images: Map<string, string>,
   options: { continuation: boolean; includeNote: boolean; includeTotals: boolean }
 ): string {
   const columnCount = Math.max(1, table.columns.length);
@@ -144,18 +174,26 @@ function renderTableChunk(
     .map((c) => `<th class="ta-${c.align ?? 'left'}">${esc(c.label)}</th>`)
     .join('');
   const maxChars = Math.max(8, Math.floor(96 / columnCount));
+  const cellHtml = (cell: PdfTableCell): string => {
+    const text = esc(truncate(pdfCellText(cell), maxChars + 6));
+    const avatar =
+      cell && typeof cell === 'object'
+        ? pdfAvatarHtml(images, cell.avatar, { px: 16 })
+        : '';
+    return avatar ? `<span class="peer">${avatar} ${text}</span>` : text;
+  };
   const bodyRows = rows
     .map(
       (row) =>
         `<tr>${table.columns
-          .map((c, i) => `<td class="ta-${c.align ?? 'left'}">${esc(truncate(String(row[i] ?? ''), maxChars + 6))}</td>`)
+          .map((c, i) => `<td class="ta-${c.align ?? 'left'}">${cellHtml(row[i])}</td>`)
           .join('')}</tr>`
     )
     .join('');
   const totalsRow =
     options.includeTotals && table.totals
       ? `<tr class="totals-row">${table.columns
-          .map((c, i) => `<td class="ta-${c.align ?? 'left'}">${esc(truncate(String(table.totals?.[i] ?? ''), maxChars + 6))}</td>`)
+          .map((c, i) => `<td class="ta-${c.align ?? 'left'}">${cellHtml(table.totals?.[i])}</td>`)
           .join('')}</tr>`
       : '';
   return `<div class="table-block">
@@ -165,9 +203,16 @@ function renderTableChunk(
   </div>`;
 }
 
-export function buildReportHtml(doc: MobileReportDoc): string {
+export function buildReportHtml(
+  doc: MobileReportDoc,
+  images: Map<string, string> = new Map(),
+): string {
   const pages: FlowPage[] = [];
   let current: FlowPage = { blocks: [], used: FIRST_HEADER_HEIGHT };
+  const subjectAvatar = pdfAvatarHtml(images, doc.subject?.avatarUrl, {
+    px: 58,
+    name: doc.subject?.name,
+  });
 
   const newPage = () => {
     pages.push(current);
@@ -229,7 +274,11 @@ export function buildReportHtml(doc: MobileReportDoc): string {
   // Tablolar — satırları sayfa yüksekliğine göre böl
   for (const table of doc.tables) {
     const columnCount = Math.max(1, table.columns.length);
-    const rowH = columnCount > 8 ? 17 : columnCount > 5 ? 21 : 24;
+    // Avatarlı satırlar ~5 px daha yüksek basılır; sayfa bölme hesabı da öyle yapılır.
+    const hasAvatars = table.rows.some((row) =>
+      row.some((cell) => cell && typeof cell === 'object' && cell.avatar),
+    );
+    const rowH = (columnCount > 8 ? 17 : columnCount > 5 ? 21 : 24) + (hasAvatars ? 5 : 0);
     const headerH = 20 + (table.note ? 14 : 0) + 24;
     if (table.rows.length === 0) {
       pushBlock(
@@ -252,7 +301,7 @@ export function buildReportHtml(doc: MobileReportDoc): string {
         sliceCount = Math.max(1, sliceCount - 1);
       }
       const slice = table.rows.slice(rowIndex, rowIndex + sliceCount);
-      const chunkHtml = renderTableChunk(table, slice, {
+      const chunkHtml = renderTableChunk(table, slice, images, {
         continuation: chunkIndex > 0,
         includeNote: chunkIndex === 0,
         includeTotals,
@@ -294,6 +343,13 @@ export function buildReportHtml(doc: MobileReportDoc): string {
           <div class="head-line">Rapor aralığı: <strong>${esc(doc.fromDate)} – ${esc(doc.toDate)}</strong> · Saat dilimi: <strong>${esc(doc.timezone)}</strong></div>
           <div class="head-line">Oluşturma: ${esc(doc.generatedAt)} · Oluşturan admin: <strong>${esc(doc.adminName)}</strong></div>
         </div>
+        ${
+          subjectAvatar
+            ? `<div class="head-subject">${subjectAvatar}${
+                doc.subject?.name ? `<span class="who">${esc(doc.subject.name)}</span>` : ''
+              }${doc.subject?.meta ? `<span class="who-sub">${esc(doc.subject.meta)}</span>` : ''}</div>`
+            : ''
+        }
       </div>
       <div class="header-rule"></div>`;
     }
@@ -331,6 +387,10 @@ export function buildReportHtml(doc: MobileReportDoc): string {
   .page:last-child { page-break-after: auto; break-after: auto; }
   .page-header.first { display: flex; flex-direction: row; align-items: center; gap: 14px; height: 76px; }
   .page-header .logo { width: 88px; height: 68px; object-fit: contain; }
+  .head-subject { margin-left: auto; text-align: center; font-size: 9px; color: #2f235f; max-width: 92px; }
+  .head-subject .who { display: block; margin-top: 3px; font-weight: 700; color: #2f235f; }
+  .head-subject .who-sub { display: block; color: #8b8fa3; font-size: 7.5px; }
+  .peer { white-space: nowrap; }
   .head-meta { flex: 1; min-width: 0; }
   .head-title { font-size: 19px; font-weight: 700; color: #2f235f; line-height: 1.15; }
   .head-sub { font-size: 10px; color: #4b5563; margin-top: 2px; }

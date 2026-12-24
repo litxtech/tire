@@ -95,14 +95,17 @@ export function useCallBilling({
           if (!active) return;
           setBilling(next);
 
-          if (next.remainingSeconds !== null && next.remainingSeconds > 15) {
+          if (next.remainingSeconds !== null && next.remainingSeconds > 15 && next.nextMinutePayable) {
             exhaustedRef.current = false;
           }
 
+          // Peşin dakika modeli: sunucu sıradaki dakikanın ödenemediğini
+          // bildirir bildirmez (veya kalan süre 3 saniyenin altına iner inmez)
+          // bakiye bitmiş sayılır.
+          const minuteUnpayable = next.insufficient || !next.nextMinutePayable;
           if (
-            next.remainingSeconds !== null &&
-            next.remainingSeconds <= 3 &&
-            !exhaustedRef.current
+            !exhaustedRef.current &&
+            (minuteUnpayable || (next.remainingSeconds !== null && next.remainingSeconds <= 3))
           ) {
             exhaustedRef.current = true;
             exhaustedCallbackRef.current();

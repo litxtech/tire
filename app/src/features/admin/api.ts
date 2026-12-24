@@ -1,4 +1,7 @@
+import { mediaApiFetch } from '@/services/apiClient';
+import { ApiError } from '@/services/errors';
 import { supabase } from '@/services/supabase';
+import type { AppLaunchKey, AppLaunchMode } from '@/features/appLaunch/catalog';
 
 export class AdminApiError extends Error {
   constructor(
@@ -21,6 +24,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   user_not_found: 'Kullanıcı bulunamadı.',
   post_not_found: 'Gönderi bulunamadı.',
   report_not_found: 'Şikâyet bulunamadı.',
+  photo_not_found: 'Özel fotoğraf ilanı bulunamadı; listeyi yenileyin.',
   withdrawal_not_found: 'Çekim talebi bulunamadı.',
   friendship_not_found: 'Arkadaşlık kaydı bulunamadı.',
   friendship_not_active: 'Bu kayıt zaten sonlanmış.',
@@ -39,10 +43,27 @@ const ERROR_MESSAGES: Record<string, string> = {
   invalid_cursor: 'Sayfalama bilgisi geçersiz. Listeyi yenileyin.',
   invalid_slug: 'Geçersiz anahtar.',
   invalid_sort: 'Geçersiz sıralama değeri.',
+  invalid_banner_code: 'Kampanya adı en az 3 karakter olmalı; küçük harf, rakam veya tire kullanın.',
+  invalid_banner_template: 'Geçersiz banner görünümü seçildi.',
+  invalid_banner_status: 'Geçersiz yayın durumu.',
+  invalid_banner_title: 'Banner metni 2–46 karakter olmalı.',
+  invalid_banner_subtitle: 'Açıklama en fazla 60 karakter olabilir.',
+  invalid_banner_cta: 'Buton yazısı en fazla 18 karakter olabilir.',
+  invalid_banner_badge: 'Rozet yazısı en fazla 16 karakter olabilir.',
+  invalid_banner_target: 'Bannerın açacağı ekran geçersiz; listeden seçin.',
+  invalid_banner_priority: 'Sıralama değeri 1 ile 1000 arasında olmalı.',
+  invalid_banner_window: 'Bitiş tarihi geçmişte kalamaz; yeni bir süre seçin.',
+  banner_code_exists: 'Bu kampanya adı zaten kullanılıyor.',
+  banner_not_found: 'Banner bulunamadı; listeyi yenileyin.',
   post_deleted: 'Gönderi silinmiş; işlem yapılamaz.',
   last_super_admin: 'Son aktif süper yönetici kaldırılamaz.',
   insufficient_permission: 'Bu işlem için yetkiniz yok.',
   withdrawal_blocked: 'Bekleyen çekim talepleri nedeniyle işlem engellendi.',
+  conversation_not_found: 'Bu sohbet resmî hesabın gelen kutusunda değil.',
+  invalid_message: 'Mesaj 1-4000 karakter arasında olmalıdır.',
+  account_not_active: 'Hesap etkin değil; bu kullanıcıya mesaj gönderilemez.',
+  blocked: 'Kullanıcı engellediği için mesaj gönderilemez.',
+  message_not_delivered: 'Mesaj iletilemedi; tekrar deneyin.',
   payout_not_configured: 'Ödeme sağlayıcısı tanımlı değil.',
   commission_not_configured: 'Komisyon oranı tanımlı değil.',
   usd_per_coin_not_configured: 'USD/coin değeri tanımlı değil.',
@@ -123,6 +144,11 @@ const ERROR_MESSAGES: Record<string, string> = {
   invalid_settings_patch: 'Ajans ayarları geçersiz.',
   invalid_patch: 'Gönderilen değişiklik geçersiz.',
   invalid_min_coins: 'Coin eşiği 1 ile 1.000.000 arasında tam sayı olmalı.',
+  // Duyuru ayarları: "invalid_settings" genel anahtarından ÖNCE gelmeli, yoksa
+  // adminErrorMessage genel mesajı ilk eşleşme olarak döndürür.
+  invalid_settings_payload: 'Ayar yükü geçersiz; en az bir alan göndermelisiniz.',
+  invalid_settings_value: 'Ayar değeri geçersiz: sayılar tam, anahtarlar kendi türünde olmalı.',
+  invalid_settings_range: 'Ayar değeri izin verilen aralığın dışında.',
   settings_not_found: 'Ayar kaydı bulunamadı.',
   invalid_report_kind: 'Geçersiz rapor türü.',
   invalid_report_format: 'Geçersiz rapor biçimi.',
@@ -155,6 +181,104 @@ const ERROR_MESSAGES: Record<string, string> = {
   document_not_found: 'Belge kaydı bulunamadı.',
   document_not_attached: 'Belge henüz bir ajansa bağlı değil; başvuru belgeleri onay sonrası ajansa devrolur.',
   rejection_reason_required: 'Ret kararı için gerekçe zorunludur.',
+  request_not_found: 'Bilgi talebi bulunamadı.',
+  invalid_request_status: 'Bu talebin mevcut durumu bu işleme izin vermiyor.',
+  invalid_request_kind: 'Geçersiz bilgi talebi türü.',
+  invalid_request_fields: 'Seçilen alanlar bu talep türüyle uyumlu değil.',
+  no_fields_selected: 'En az bir alan seçmelisiniz.',
+  too_many_fields: 'Tek talepte en fazla 24 alan istenebilir.',
+  // Canlı alan kataloğu (20270228780000_info_requests_live_catalog.sql).
+  field_in_use: 'Bu alan aktif bir talepte kullanılıyor; silinemez. Önce kapat (devre dışı bırak).',
+  field_not_in_catalog: 'Bu anahtar katalogda yok; anahtarı küçük harf ve boşluksuz yaz.',
+  labels_required: 'Türkçe ve İngilizce etiket zorunludur.',
+  label_too_long: 'Etiket en fazla 90 karakter olabilir.',
+  invalid_group_key: 'Bölüm anahtarı küçük harf, rakam ve alt çizgiyle en az 2 karakter olmalı.',
+  invalid_field_definition: 'Alan tanımı geçersiz (anahtar, tip, uzunluk veya kalıp hatalı).',
+  request_already_pending:
+    'Bu kullanıcı için aynı türde bekleyen bir talep zaten var. Açık talebi iptal edip yenisini açabilirsin.',
+  invalid_decision: 'Geçersiz inceleme kararı; kabul veya ret seçin.',
+  request_expired:
+    'Talebin son tarihi geçti; kullanıcı artık yanıt gönderemez. Bilgi almak için yeni bir talep aç.',
+  invalid_answers: 'Yanıt biçimi geçersiz.',
+  no_field_values: 'En az bir dolu alan göndermelisiniz.',
+  unexpected_fields: 'Gönderilen alanlar talep listesinde yok.',
+  missing_fields: 'Zorunlu alanlar eksik bırakılmış.',
+  // Uygulama duyuruları (20270228740000_app_announcements_admin_rpc.sql).
+  // Somut anahtarlar genel "not_found" ve "settings_not_found" eşleşmelerinden ÖNCE
+  // gelmeli: adminErrorMessage sözlük sırasına göre ilk eşleşmeyi döndürür.
+  announcement_not_found: 'Duyuru bulunamadı; listeyi yenileyin.',
+  announcement_code_taken: 'Bu duyuru kodu zaten kullanılıyor; kodu değiştirin.',
+  announcement_archived: 'Arşivlenmiş duyuru üzerinde içerik veya durum değişikliği yapılamaz.',
+  announcement_still_published: 'Yayındaki veya planlanmış duyuru silinemez; önce duraklatın.',
+  announcement_not_publishable: 'Yayın engelleri çözülmedi; kontrol listesindeki kırmızı satırları giderin.',
+  invalid_announcement_code:
+    'Duyuru kodu "ann-" ile başlamalı, ardından en az 2 küçük harf/rakam gelmeli (tire ve alt tire serbest).',
+  invalid_announcement_category: 'Geçersiz duyuru kategorisi.',
+  invalid_announcement_urgency: 'Geçersiz öncelik değeri.',
+  invalid_announcement_title: 'Başlık 2–90 karakter olmalı.',
+  invalid_announcement_excerpt: 'Özet en fazla 180 karakter olabilir.',
+  invalid_announcement_weight: 'Ağırlık 1 ile 1000 arasında olmalı.',
+  invalid_announcement_blocks:
+    'Gövde blokları geçersiz: blok türü, uzunluk veya buton işareti kontrol edin.',
+  invalid_announcement_status: 'Geçersiz duyuru durumu.',
+  invalid_source_locale: 'Kaynak dil desteklenen diller arasında değil.',
+  invalid_target_locale: 'Hedef dil desteklenen diller arasında değil.',
+  invalid_window: 'Bitiş zamanı başlangıçtan önce olamaz; başlangıç zorunludur.',
+  invalid_cover_kind: 'Kapak türü resim veya video olmalı.',
+  invalid_media_url:
+    'Medya adresi https:// ile başlamalı, boşluk içermemeli ve 12–500 karakter olmalıdır.',
+  invalid_media_payload: 'Medya listesi geçersiz; en fazla 10 kayıt gönderilebilir.',
+  invalid_media_kind: 'Medya türü resim veya video olmalı.',
+  invalid_chip_token: 'Buton işareti "a1" biçiminde olmalı (a + rakam).',
+  duplicate_chip_token: 'Aynı buton işareti iki kez tanımlanamaz.',
+  invalid_link_payload: 'Buton listesi geçersiz; en fazla 12 buton tanımlanabilir.',
+  invalid_link_kind: 'Buton türü metin içi, blok butonu veya alt bağlantı olmalı.',
+  invalid_link_target_kind: 'Hedef türü uygulama ekranı, uygulama içi web veya dış bağlantı olmalı.',
+  invalid_link_labels: 'Buton etiketleri dil=eşlemesi olarak gönderilmeli.',
+  link_label_too_long: 'Buton etiketi en fazla 40 karakter olabilir.',
+  invalid_link_style: 'Buton görünümü hap, altı çizili veya yumuşak olmalı.',
+  invalid_link_icon: 'Buton simgesi küçük harf, rakam, tire veya alt tire içerebilir.',
+  route_target_required: 'Uygulama ekranı hedefi için ekran ve anahtar seçmelisiniz.',
+  web_target_required: 'Web hedefi için bağlantı adresi yazmalısınız.',
+  invalid_target_route: 'Hedef ekran adresi "/" ile başlamalı ve köşeli parantez içermemelidir.',
+  invalid_target_key: 'Hedef anahtarı geçersiz; özellik listesinden seçin.',
+  invalid_translation_status: 'Çeviri durumu taslak, makine, tamamlandı veya eksik olmalı.',
+  invalid_translation_excerpt: 'Çeviri özeti en fazla 180 karakter olabilir.',
+  invalid_translation_blocks: 'Çeviri gövdesi geçersiz; buton işaretlerini koruyarak çevirin.',
+  translation_title_required: 'Onaylanan çeviride başlık 2–90 karakter olmalıdır.',
+  translation_blocks_required: 'Onaylanan çeviride gövde boş olamaz.',
+  machine_needs_review:
+    'Makine çevirisi onaylanmadan tamamlandı sayılmaz; önce metni kontrol edin.',
+  edit_source_locale_in_content:
+    'Kaynak dil metin düzenleyiciden değil, duyurunun temel ayarlarından değişir.',
+  start_time_passed: 'Başlangıç zamanı geçmişte; planlamak için geleceğe bir saat seçin.',
+  unknown_setting_key: 'Tanınmayan ayar alanı gönderildi.',
+  invalid_animation_style: 'Geçersiz animasyon görünümü.',
+  invalid_banner_theme: 'Şerit paleti tanınmıyor; listeden bir palet seç.',
+  invalid_banner_accent: 'Vurgu rengi #rrggbb biçiminde olmalı (örn. #ff8a3d).',
+  invalid_banner_icon: 'Simge adı küçük harf, rakam, - ve _ içermeli (örn. megaphone).',
+  invalid_transition: 'Geçiş türü kayma veya solma olmalı.',
+  settings_missing: 'Duyuru ayarları sunucuda tanımlı değil.',
+  invalid_field_values: 'Bazı alan değerleri biçim veya uzunluk kurallarına uymuyor.',
+  // Resmî hesap toplu mesajı (20270228680000_official_broadcast.sql)
+  invalid_audience: 'Geçersiz hedef kitle seçimi.',
+  no_sendable_targets:
+    'Bu filtrede gönderilebilecek aktif kullanıcı yok. Filtreyi genişlet veya hedef kitleyi değiştir.',
+  broadcast_not_found: 'Kampanya bulunamadı; listeyi yenileyin.',
+  // Yönetici çevirisi (worker /admin/translations)
+  ai_not_configured: 'Yapay zekâ bağlantısı yapılandırılmamış. Web paneldeki Bağlantı sekmesinden ekleyin.',
+  ai_unavailable: 'Çeviri servisine ulaşılamadı. Biraz sonra tekrar deneyin.',
+  ai_invalid_response: 'Çeviri üretilemedi. Tekrar deneyin.',
+  invalid_language: 'Çeviri dili geçersiz.',
+  invalid_text: 'Çevrilecek metin boş veya çok uzun.',
+  invalid_item: 'Çeviri isteğindeki kayıt geçersiz.',
+  too_many_items: 'Çok fazla mesaj birden çevriliyor; listeyi kısaltıp tekrar deneyin.',
+  service_key_missing: 'Sunucu yapılandırması eksik; çeviri devre dışı.',
+  translation_unavailable: 'Çeviri servisi şu anda çalışmıyor; tekrar deneyin.',
+  translation_quota_exceeded:
+    'Günlük çeviri hakkınız doldu. Yarın tekrar dener veya worker yayınını kontrol edin.',
+  storage_not_configured: 'Çeviri önbelleği sunucuda kapalı; çeviriler yalnızca bu oturum için tutulur.',  // Somut anahtarlardan sonra gelmeli: ham HTTP hatalarını Türkçeye çevirir.
+  not_found: 'Bu özellik sunucuda hazır değil (worker veya migration henüz yayınlanmamış olabilir).',
 };
 
 function rawMessage(error: unknown): string {
@@ -176,7 +300,12 @@ export function adminErrorMessage(error: unknown): string {
   if (/row-level security|permission denied/.test(lower)) {
     return 'Bu kayda erişim yetkiniz yok.';
   }
-  const known = Object.keys(ERROR_MESSAGES).find((key) => lower.includes(key));
+  if (lower.includes('could not find the function')) {
+    return 'Bu özellik henüz sunucuda hazır değil (migration uygulanmamış veya şema önbelleği tazelenmemiş).';
+  }
+  const known = Object.keys(ERROR_MESSAGES).find((key) => {
+    return lower.includes(key) || lower.replace(/[\s-]+/g, '_').includes(key);
+  });
   if (known) return ERROR_MESSAGES[known];
   return message || 'İşlem tamamlanamadı. Tekrar deneyin.';
 }
@@ -772,6 +901,10 @@ export interface PlatformSettings {
     max_call_price: number;
     support_email: string | null;
     maintenance_mode: boolean;
+    /** Uygulamanın açılacağı ekran (bkz. features/appLaunch/catalog.ts). */
+    app_launch_screen: AppLaunchKey;
+    app_launch_fallback_screen: AppLaunchKey;
+    app_launch_mode: AppLaunchMode;
     updated_at: string;
   };
   finance: {
@@ -1035,3 +1168,378 @@ export interface AdminMemberLite {
   permissions: string[];
 }
 
+
+// ---------------------------------------------------------------------------
+// Resmî Sigo hesabı — ortak gelen kutusu
+// (supabase/migrations/20270228670000_official_inbox.sql)
+// ---------------------------------------------------------------------------
+export interface OfficialInboxStats {
+  threads: number;
+  inbound: number;
+  unread: number;
+  unread_threads: number;
+  last_inbound_at: string | null;
+}
+
+export interface OfficialInboxRow {
+  conversation_id: string;
+  peer_user_id: string;
+  username: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  avatar_url: string | null;
+  gender: string | null;
+  country_code: string | null;
+  account_status: string | null;
+  is_online: boolean;
+  last_seen_at: string | null;
+  inbound_count: number;
+  unread_count: number;
+  last_inbound_at: string | null;
+  last_reply_at: string | null;
+  last_message_at: string | null;
+  last_preview: string | null;
+  waiting: boolean;
+  total: number;
+}
+
+export interface OfficialThreadAttachment {
+  kind: string;
+  url: string;
+  file_name: string | null;
+  width: number | null;
+  height: number | null;
+}
+
+export interface OfficialThreadMessage {
+  message_id: string;
+  conversation_id: string;
+  sender_id: string;
+  is_from_official: boolean;
+  body: string | null;
+  kind: string;
+  gift: { name?: string | null; coins?: number | null } | null;
+  created_at: string;
+  edited_at: string | null;
+  deleted_for_all: boolean;
+  reply_to_body: string | null;
+  attachments: OfficialThreadAttachment[] | null;
+  is_read: boolean;
+  peer_user_id: string | null;
+  peer_username: string | null;
+  peer_first_name: string | null;
+  peer_last_name: string | null;
+  peer_avatar_url: string | null;
+  peer_gender: string | null;
+  peer_country_code: string | null;
+  peer_account_status: string | null;
+  peer_is_online: boolean;
+  peer_last_seen_at: string | null;
+}
+
+export interface OfficialReplyResult {
+  message_id: string;
+  conversation_id: string;
+  target_user_id: string;
+  target_username: string;
+}
+
+// ---------------------------------------------------------------------------
+// Resmî Sigo hesabı — toplu mesaj kampanyaları
+// (supabase/migrations/20270228680000_official_broadcast.sql)
+// ---------------------------------------------------------------------------
+export type OfficialBroadcastAudience = 'all' | 'segment' | 'selected';
+
+export interface OfficialBroadcastEstimate {
+  total: number;
+  eligible: number;
+  skipped: number;
+  reasons: Record<string, number>;
+}
+
+export interface OfficialBroadcastCreated {
+  broadcast_id: string;
+  total: number;
+  pending: number;
+  skipped: number;
+}
+
+export interface OfficialBroadcastRun {
+  broadcast_id: string;
+  status: string;
+  processed: number;
+  batch_sent: number;
+  batch_skipped: number;
+  batch_failed: number;
+  sent: number;
+  skipped: number;
+  failed: number;
+  pending: number;
+}
+
+export interface OfficialBroadcastCampaign {
+  id: string;
+  label: string | null;
+  body: string;
+  audience: OfficialBroadcastAudience;
+  filters: Record<string, string | number> | null;
+  status: 'draft' | 'running' | 'done' | 'cancelled' | 'failed';
+  total: number;
+  sent: number;
+  skipped: number;
+  failed: number;
+  pending: number;
+  creator_username: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface OfficialBroadcastRecipient {
+  user_id: string;
+  username: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  avatar_url: string | null;
+  country_code: string | null;
+  status: string;
+  reason: string | null;
+  sent_at: string | null;
+  conversation_id: string | null;
+  total: number;
+}
+
+export interface OfficialBroadcastTarget {
+  user_id: string;
+  username: string;
+  first_name: string | null;
+  last_name: string | null;
+  avatar_url: string | null;
+  country_code: string | null;
+  status: string;
+  language: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Birleşik destek gelen kutusu — @sigo sohbetleri + destek talepleri
+// (supabase/migrations/20270228710000_support_unified_inbox.sql)
+// ---------------------------------------------------------------------------
+export type SupportThreadKind = 'official' | 'ticket';
+
+export interface SupportInboxRow {
+  kind: SupportThreadKind;
+  id: string;
+  user_id: string;
+  username: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  avatar_url: string | null;
+  gender: string | null;
+  country_code: string | null;
+  account_status: string | null;
+  is_online: boolean;
+  last_seen_at: string | null;
+  subject: string | null;
+  category: string | null;
+  ticket_status: string | null;
+  assigned_to: string | null;
+  assigned_username: string | null;
+  is_vip: boolean;
+  priority: boolean;
+  inbound_count: number;
+  unread_count: number;
+  message_count: number;
+  last_inbound_at: string | null;
+  last_reply_at: string | null;
+  last_message_at: string | null;
+  last_preview: string | null;
+  waiting: boolean;
+  total: number;
+}
+
+export interface SupportInboxStats {
+  threads: number;
+  inbound: number;
+  unread: number;
+  waiting_threads: number;
+  tickets: number | null;
+  tickets_open: number | null;
+  tickets_active: number | null;
+  tickets_waiting: number | null;
+  last_inbound_at: string | null;
+}
+
+/** admin_support_peer: sohbet başlığındaki künye kartı. */
+export interface SupportPeer {
+  user_id: string;
+  username: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  avatar_url: string | null;
+  bio: string | null;
+  gender: string | null;
+  country_code: string | null;
+  language: string | null;
+  account_status: string | null;
+  role: string | null;
+  is_admin: boolean;
+  created_at: string | null;
+  last_seen_at: string | null;
+  is_online: boolean;
+  identity_verified: boolean;
+  discoverable: boolean;
+  email: string | null;
+  total_purchased_coins: number;
+  level: { code: string; name: Record<string, string>; sort_order: number } | null;
+  next_level: { code: string; min_total_coins: number; coins_to_next: number } | null;
+  wallet: { purchased_coins: number; bonus_coins: number; total_coins: number } | null;
+  vip: { active: boolean; expires_at: string | null } | null;
+  counts: {
+    posts: number;
+    friends: number;
+    tickets: number;
+    tickets_open: number;
+    official_threads: number;
+  } | null;
+}
+
+export interface SupportTicketDetail {
+  ticket: {
+    id: string;
+    user_id: string;
+    category: string;
+    subject: string;
+    status: string;
+    assigned_to: string | null;
+    last_message_at: string;
+    created_at: string;
+    updated_at: string;
+    closed_at: string | null;
+    username: string;
+    country_code: string | null;
+    assigned_username: string | null;
+    email: string | null;
+    is_vip: boolean;
+    priority: boolean;
+  };
+  messages: Array<{
+    id: string;
+    author_id: string | null;
+    author_role: string;
+    author_username: string | null;
+    body: string;
+    created_at: string;
+  }>;
+}
+
+export interface SupportAssignee {
+  user_id: string;
+  username: string;
+  role: string;
+}
+
+/** Worker'ın MESSAGE_TRANSLATION_LANGUAGES listesiyle birebir aynı. */
+export const SUPPORT_TRANSLATION_LANGUAGES: Array<{ code: string; label: string }> = [
+  { code: 'tr', label: 'Türkçe' },
+  { code: 'en', label: 'English' },
+  { code: 'es', label: 'Español' },
+  { code: 'fil', label: 'Filipino' },
+  { code: 'ko', label: '한국어' },
+  { code: 'zh', label: '中文' },
+  { code: 'ar', label: 'العربية' },
+  { code: 'pt', label: 'Português' },
+  { code: 'hi', label: 'हिन्दी' },
+  { code: 'ja', label: '日本語' },
+  { code: 'fr', label: 'Français' },
+  { code: 'de', label: 'Deutsch' },
+  { code: 'ru', label: 'Русский' },
+  { code: 'id', label: 'Bahasa Indonesia' },
+  { code: 'th', label: 'ไทย' },
+  { code: 'ms', label: 'Bahasa Melayu' },
+  { code: 'fa', label: 'فارسی' },
+];
+
+export interface SupportTranslationResult {
+  language: string;
+  translations: Record<string, string>;
+  cached: number;
+  translated?: number;
+  failed?: number;
+}
+
+/**
+ * Destek/@sigo balonlarını yöneticinin diline çevirir. Çeviri sunucuda
+ * (mesaj + kaynak özet + dil) ile saklanır; aynı balon yeniden çevrilmez.
+ */
+export async function translateSupportMessages(input: {
+  kind: SupportThreadKind;
+  language: string;
+  items: Array<{ id: string; text: string }>;
+  refresh?: boolean;
+}): Promise<SupportTranslationResult> {
+  try {
+    return await mediaApiFetch<SupportTranslationResult>('/admin/translations', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+  } catch (error) {
+    if (!isMissingWorkerRoute(error)) throw error;
+    return translateSupportFallback(input);
+  }
+}
+
+/** Yayındaki worker eskiyse 404/“not found” döner; yeni rota bunu kaldırıncaya dek yedek yol kullanılır. */
+function isMissingWorkerRoute(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 404 || /not\s*found/i.test(error.message));
+}
+
+/**
+ * Yedek çeviri hattı: uygulamanın normal mesaj çevirisi (/messages/translate)
+ * üzerinden çevirir. Sunucu tarafı destek önbelleği kullanılamaz, bu yüzden
+ * sonuçlar yalnızca bellekte tutulur ve yöneticinin günlük 300 çeviri kotası
+ * işler. Worker yayınlandığında bu yol hiç devreye girmez.
+ */
+async function translateSupportFallback(input: {
+  kind: SupportThreadKind;
+  language: string;
+  items: Array<{ id: string; text: string }>;
+}): Promise<SupportTranslationResult> {
+  const queue = input.items.filter(
+    (item) => item.text.trim().length > 0 && item.text.trim().length <= 2000
+  );
+  const translations: Record<string, string> = {};
+  let failed = 0;
+  let cursor = 0;
+
+  const drain = async () => {
+    while (cursor < queue.length) {
+      const item = queue[cursor];
+      cursor += 1;
+      try {
+        const data = await mediaApiFetch<{ translation?: string }>('/messages/translate', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ text: item.text.trim(), target: input.language }),
+        });
+        if (data.translation) translations[item.id] = data.translation;
+        else failed += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+  };
+
+  await Promise.all([drain(), drain()]);
+
+  if (Object.keys(translations).length === 0 && failed > 0) {
+    throw new ApiError('translation_unavailable', 502);
+  }
+  return {
+    language: input.language,
+    translations,
+    cached: 0,
+    translated: Object.keys(translations).length,
+    failed,
+  };
+}

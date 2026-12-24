@@ -91,7 +91,14 @@ const MINI_MIN_WIDTH = 132;
 const MINI_ASPECT = 3 / 4;
 
 // SelfPreview, üst kontrol şeridinin altına inmek için bu kadar yer ayırır.
-const HEADER_RESERVED = 104;
+// Şeridin sağındaki en yüksek unsur 44px kontrol düğmeleri (+ denetim rozeti);
+// 100, PiP penceresini butonlara değdirmeden mümkün olduğunca yukarı taşır.
+const HEADER_RESERVED = 100;
+// Bakiye sayacı video yüzeyinde sabit kırmızı kalır (tema renkleri açık
+// temada video üzerinde okunmuyor).
+const BALANCE_ALERT_RED = '#F87171';
+// Kalan ödenebilir süre bu saniyenin altına inince coin paketi kendiliğinden açılır.
+const COIN_SHOP_AUTO_OPEN_SECONDS = 30;
 const TOP_SCRIM_COLORS = ['rgba(11,13,16,0.78)', 'rgba(11,13,16,0)'] as const;
 const BOTTOM_SCRIM_COLORS = ['rgba(11,13,16,0)', 'rgba(11,13,16,0.8)'] as const;
 
@@ -151,23 +158,6 @@ function clamp(value: number, min: number, max: number): number {
 function touchDistance(touches: readonly { pageX: number; pageY: number }[]): number {
   if (touches.length < 2) return 0;
   return Math.hypot(touches[0].pageX - touches[1].pageX, touches[0].pageY - touches[1].pageY);
-}
-
-function useLiveElapsedSeconds(startedAt: string | null, active: boolean): number {
-  const build = useCallback(() => {
-    if (!startedAt) return 0;
-    const elapsed = Math.floor((Date.now() - new Date(startedAt).getTime()) / 1000);
-    return Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0;
-  }, [startedAt]);
-  const [seconds, setSeconds] = useState(build);
-
-  useEffect(() => {
-    if (!active) return;
-    const timer = setInterval(() => setSeconds(build()), 1000);
-    return () => clearInterval(timer);
-  }, [active, build]);
-
-  return seconds;
 }
 
 function useLiveDuration(startedAt: string | null, active: boolean, locale: string): string {
@@ -374,29 +364,41 @@ export function CallStageProvider({ children }: PropsWithChildren) {
     );
   }, [callId]);
 
-  // Bakiye toparlanırsa (yeni satın alma) grace kapanır.
+  // Bakiye toparlanırsa (yeni satın alma) geri sayım kapanır. Peşin dakika
+  // modelinde kalan süre, sıradaki dakika ödenemeyecekken de 60 saniyeye kadar
+  // dolu görünür; bu yüzden iptal yalnızca ödeme yeniden mümkün olduğunda.
   useEffect(() => {
-    if (billing?.remainingSeconds != null && billing.remainingSeconds > 15) {
+    if (
+      billing?.remainingSeconds != null &&
+      billing.remainingSeconds > 15 &&
+      billing.nextMinutePayable
+    ) {
       setTimeout(() => clearBalanceGrace(), 0);
     }
-  }, [billing?.remainingSeconds, clearBalanceGrace]);
+  }, [billing?.nextMinutePayable, billing?.remainingSeconds, clearBalanceGrace]);
   useEffect(() => {
     if (purchaseVersion > 0) setTimeout(() => clearBalanceGrace(), 0);
   }, [purchaseVersion, clearBalanceGrace]);
 
-  // Grace süresi dolduğunda görüşme güvenli şekilde kapatılır.
+  // Bakiye sıradaki dakikayı karşılamıyor: geri sayım, ödemesi yapılmış
+  // dakikanın bitişine kurulur ve süre dolunca görüşme 'insufficient_balance'
+  // ile kapanır (coin mağazası açık kalır, borç yazılmaz). Bakiye anlık
+  // görüntüsü okunamazsa 8 saniyelik yedek süre devreye girer.
   useEffect(() => {
     if (!balanceGraceActive || !callId) return;
+    const paidUntil = billing?.remainingSeconds ?? null;
+    const delay =
+      paidUntil === null ? 8_000 : Math.min(Math.max(paidUntil, 0) * 1_000 + 4_000, 90_000);
     const timer = setTimeout(() => {
       setLocalFailure((current) =>
         current.callId === callId && current.error
           ? current
           : { callId, error: 'calls.result.insufficientBalance' }
       );
-      void hangUp('completed');
-    }, 30_000);
+      void hangUp('insufficient_balance');
+    }, delay);
     return () => clearTimeout(timer);
-  }, [balanceGraceActive, callId, hangUp]);
+  }, [balanceGraceActive, billing?.remainingSeconds, callId, hangUp]);
 
   // iOS: SecureWindowCanvas çağrı sırasında video yüzeylerini kararttığı için canlı
   // görüşme boyunca TÜM ekran koruma kilitleri askıya alınır (bkz. captureGate).
@@ -604,6 +606,53 @@ function ActiveCallPill({
   );
 }
 
+/**
+ * Şeffaf zeminli dakika satırı: aranan kişinin dakikalık ücreti her iki
+ * tarafta, arayan tarafta ayrıca ödenebilir kalan süre. Video üzerinde kart
+ * gibi durmaz; zemini tamamen şeffaftır.
+ */
+function MinuteLine({
+  price,
+  remaining,
+  alert,
+  buyable,
+  onPress,
+}: {
+  price: number;
+  remaining: string | null;
+  alert: boolean;
+  buyable: boolean;
+  onPress: () => void;
+}) {
+  const { t } = useI18n();
+  const color = alert ? BALANCE_ALERT_RED : 'rgba(255,255,255,0.92)';
+  const label = remaining
+    ? `${t('discover.pricePerMinute', { price })} · ${t('calls.coinRemaining', { duration: remaining })}`
+    : t('discover.pricePerMinute', { price });
+  const content = (
+    <>
+      <Ionicons name={alert ? 'alert-circle' : 'time-outline'} size={13} color={color} />
+      <AppText variant="small" color={color} numberOfLines={1} style={{ fontWeight: '700' }}>
+        {label}
+      </AppText>
+    </>
+  );
+  if (!buyable) {
+    return <View style={styles.balanceCounter}>{content}</View>;
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('calls.coinAdd')}
+      onPress={onPress}
+      hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+      style={styles.balanceCounter}
+    >
+      {content}
+    </Pressable>
+  );
+}
+
 function StageRenderer({
   mode,
   call,
@@ -668,10 +717,6 @@ function StageRenderer({
   const localTrack = tracks.find((ref) => ref.participant.identity === localParticipant.identity);
   const quality = usePeerQuality(remote?.identity);
   const duration = useLiveDuration(call.answeredAt, true, locale);
-  const billingSeconds = useLiveElapsedSeconds(
-    billing?.billingStartedAt ?? null,
-    billing?.billingStatus === 'active'
-  );
   const wasConnected = useRef(false);
   const [flipping, setFlipping] = useState(false);
   const [speakerOn, setSpeakerOn] = useState(true);
@@ -986,15 +1031,41 @@ function StageRenderer({
     return () => clearTimeout(timer);
   }, [hangUp, peerWaiting]);
 
-  // Bakiye yetersiz uyarısı açıldığında otomatik olarak coin mağazası gösterilir.
+  // Coin artık sunucuda dakika dakika düşüldüğü için (ilk dakika aramanın
+  // başında) gösterge gerçek bakiyedir; istemci ayrıca tahmini kesinti yapmaz.
+  const liveBalance = wallet?.totalCoins ?? billing?.balanceTotal ?? null;
+  // Ödenebilir kalan süre. Sunucu düşük bakiyeyi hem "sıradaki dakika ödenemiyor"
+  // hem de "son 30 saniye" için işaretler; eşik istemcide de kurulur ki eski
+  // sunucu yanıtlarıyla da çalışsın.
+  const remainingSeconds = billing?.isCaller ? billing.remainingSeconds ?? null : null;
+  const callerLowBalance =
+    !!billing?.isCaller &&
+    (billing.lowBalance ||
+      (remainingSeconds !== null && remainingSeconds <= COIN_SHOP_AUTO_OPEN_SECONDS));
+  // Geniş uyarı kartı yerine geçen dakika satırı düşük bakiyede kırmızıya döner.
+  const minutesAlert = callerLowBalance || balanceGraceActive;
+  // Görüşme sırasında dakikalık ücret her iki tarafta da görünür: aranan
+  // kişinin dakikası ücretin kaynağı olduğu için CallRecord üzerinden okunur
+  // (aranan tarafta billing anlık görüntüsü hiç üretilmez).
+  const perMinutePrice = call.pricePerMinute > 0 ? call.pricePerMinute : billing?.pricePerMinute ?? 0;
+  /** Kalan süre yalnızca arayan tarafta ve sunucu görüntüsü geldiğinde bilinir. */
+  const remainingLabel =
+    billing?.isCaller && remainingSeconds !== null
+      ? formatDuration(Math.max(0, remainingSeconds ?? 0), locale)
+      : null;
+
+  // Son 30 saniyeye girince (veya bakiye sıradaki dakikayı karşılamıyorsa) coin
+  // paketi kendiliğinden açılır. Kullanıcı kapatırsa bir daha ancak durum
+  // sıfırlanıp yeniden eşiğe düşerse açılır — satın alma sonrası tekrar kollanır.
   useEffect(() => {
-    if (balanceGraceActive && !openedFromGraceRef.current) {
+    const shouldOpen = coinShopOn && (callerLowBalance || balanceGraceActive);
+    if (shouldOpen && !openedFromGraceRef.current) {
       setCoinOpen(true);
       openedFromGraceRef.current = true;
-    } else if (!balanceGraceActive) {
+    } else if (!shouldOpen) {
       openedFromGraceRef.current = false;
     }
-  }, [balanceGraceActive]);
+  }, [coinShopOn, callerLowBalance, balanceGraceActive]);
 
   const reconnecting =
     connectionState === ConnectionState.Reconnecting ||
@@ -1173,23 +1244,6 @@ function StageRenderer({
 
   if (mode !== 'full') return null;
 
-  const balanceTotal = wallet?.totalCoins ?? billing?.balanceTotal ?? null;
-  // Ücret sunucuda görüşme sonunda tek seferde düşülür; gösterge dakika
-  // doldukça aynı tarifeyle canlı azalsın diye tamamlanan dakikalar düşülür.
-  const chargedMinutes = billing?.isCaller ? Math.floor(billingSeconds / 60) : 0;
-  const liveBalance =
-    balanceTotal !== null &&
-    billing?.isCaller &&
-    billing.billingStatus === 'active' &&
-    chargedMinutes > 0
-      ? Math.max(0, balanceTotal - chargedMinutes * billing.pricePerMinute)
-      : balanceTotal;
-  const lowBalance = !!billing?.isCaller && !!billing.lowBalance;
-  const remainingLabel =
-    billing?.isCaller && billing.remainingSeconds !== null
-      ? t('calls.coinRemaining', { duration: formatDuration(billing.remainingSeconds, locale) })
-      : null;
-
   return (
     <View style={styles.fullStage}>
       <StatusBar style="light" />
@@ -1278,27 +1332,42 @@ function StageRenderer({
             </View>
           </View>
 
-          {/* Coin Pill — bütünü tıklanabilir */}
-          {coinShopOn ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('calls.coinAdd')}
-            onPress={openCoinShop}
-            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-            style={styles.coinPill}
-          >
-            <Ionicons name="ellipse" size={10} color={colors.coin} />
-            <AppText variant="body" color="#FFFFFF" style={{ fontWeight: '700' }}>
-              {liveBalance !== null ? formatNumber(liveBalance) : '—'}
-            </AppText>
-            <AppText variant="small" color="rgba(255,255,255,0.86)" style={{ marginLeft: 2 }}>
-              Coin
-            </AppText>
-            <View style={styles.coinPlus} pointerEvents="none">
-              <Ionicons name="add" size={14} color={colors.background} />
-            </View>
-          </Pressable>
-          ) : null}
+          {/* Coin Pill + şeffaf dakika satırı aynı sütunda, pill'in altında.
+              PiP önizlemesi header bandının altına sürüklenmek zorunda olduğu için
+              (minY = insets.top + HEADER_RESERVED) satır asla küçültülen pencerenin
+              altında kalmaz; eskisi gibi geniş uyarı kartı da kullanılmaz. */}
+          <View style={styles.coinStack} pointerEvents="box-none">
+            {coinShopOn ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('calls.coinAdd')}
+              onPress={openCoinShop}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              style={styles.coinPill}
+            >
+              <Ionicons name="ellipse" size={10} color={colors.coin} />
+              <AppText variant="body" color="#FFFFFF" style={{ fontWeight: '700' }}>
+                {liveBalance !== null ? formatNumber(liveBalance) : '—'}
+              </AppText>
+              <AppText variant="small" color="rgba(255,255,255,0.86)" style={{ marginLeft: 2 }}>
+                Coin
+              </AppText>
+              <View style={styles.coinPlus} pointerEvents="none">
+                <Ionicons name="add" size={14} color={colors.background} />
+              </View>
+            </Pressable>
+            ) : null}
+
+            {perMinutePrice > 0 ? (
+              <MinuteLine
+                price={perMinutePrice}
+                remaining={remainingLabel}
+                alert={minutesAlert}
+                buyable={billing?.isCaller === true && coinShopOn}
+                onPress={openCoinShop}
+              />
+            ) : null}
+          </View>
         </View>
 
         {/* Sağ: küçült + bildir + kamera kontrolleri; denetim rozeti kontrol
@@ -1391,47 +1460,9 @@ function StageRenderer({
         </View>
       ) : null}
 
-      {/* Bakiye uyarıları */}
-      {balanceGraceActive ? (
-        <View style={styles.graceBanner}>
-          <Ionicons name="alert-circle" size={16} color="#F87171" />
-          <View style={{ flex: 1, gap: 2 }}>
-            <AppText variant="body" color="#FECACA" style={{ fontWeight: '700' }}>
-              {t('calls.coinGraceTitle')}
-            </AppText>
-            <AppText variant="small" color="rgba(254,202,202,0.86)">
-              {t('calls.coinGraceBody')}
-            </AppText>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('calls.balanceLowAction')}
-            onPress={openCoinShop}
-            style={styles.graceAction}
-          >
-            <AppText variant="small" color={colors.background} style={{ fontWeight: '700' }}>
-              {t('calls.balanceLowAction')}
-            </AppText>
-          </Pressable>
-        </View>
-      ) : lowBalance && billing?.remainingSeconds !== null ? (
-        <View style={styles.lowBalanceBanner}>
-          <Ionicons name="alert-circle" size={16} color={colors.warning} />
-          <AppText variant="small" color={colors.warning} style={{ flex: 1 }}>
-            {t('calls.lowBalanceBody', { duration: formatDuration(billing.remainingSeconds, locale) })}
-          </AppText>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('calls.balanceLowAction')}
-            onPress={openCoinShop}
-            style={styles.graceAction}
-          >
-            <AppText variant="small" color={colors.background} style={{ fontWeight: '700' }}>
-              {t('calls.balanceLowAction')}
-            </AppText>
-          </Pressable>
-        </View>
-      ) : null}
+      {/* Bakiye uyarısı: coin satırındaki kompakt kırmızı sayaç + otomatik coin
+          paketi (bkz. coinStack / callerLowBalance). Geniş uyarı kartı PiP
+          önizlemesinin altında kaldığı için kaldırıldı. */}
 
       <View style={{ flex: 1 }} pointerEvents="none" />
 
@@ -1931,6 +1962,11 @@ const styles = themedStyles(() =>
     alignItems: 'center',
     justifyContent: 'center',
   },
+  coinStack: {
+    gap: 6,
+    alignItems: 'flex-start',
+    alignSelf: 'flex-start',
+  },
   coinPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1942,6 +1978,15 @@ const styles = themedStyles(() =>
     borderWidth: 1,
     borderColor: 'rgba(139,92,246,0.5)',
     alignSelf: 'flex-start',
+  },
+  balanceCounter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    // Arka şeffaf: video üzerinde kart gibi durmaz, yalnız dakika satırı.
+    backgroundColor: 'transparent',
+    paddingVertical: 4,
+    paddingRight: spacing.xs,
   },
   coinPlus: {
     width: 22,
@@ -2037,18 +2082,6 @@ const styles = themedStyles(() =>
     paddingVertical: spacing.sm,
     borderRadius: radius.md,
     backgroundColor: 'rgba(11,13,16,0.62)',
-  },
-  lowBalanceBanner: {
-    zIndex: 6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    backgroundColor: colors.warningSoft,
   },
   peerWaitingBanner: {
     zIndex: 6,
@@ -2220,26 +2253,6 @@ const styles = themedStyles(() =>
     // Kontroller (zIndex 5+) bu katmanın ÜSTÜNDE kalmalı; aksi halde şeffaf
     // tam ekran Pressable tüm dokunuşları kendisi yer.
     zIndex: 2,
-  },
-  graceBanner: {
-    zIndex: 6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    backgroundColor: 'rgba(239,68,68,0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(239,68,68,0.3)',
-  },
-  graceAction: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: radius.full,
-    backgroundColor: colors.coin,
   },
   bottomInputContainer: {
     zIndex: 5,

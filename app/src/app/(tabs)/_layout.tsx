@@ -20,7 +20,7 @@ import {
   TAB_BAR_HEIGHT,
   TAB_BAR_SIDE_MARGIN,
 } from '@/constants/tabBar';
-import { colors, isDarkTheme, radius } from '@/constants/theme';
+import { colors, isDarkTheme } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFeature } from '@/features/featureControls';
 import { useFramesLiveState } from '@/features/frames/live';
@@ -84,11 +84,6 @@ function AppTabBar({
       ? 'rgba(255,246,251,0.44)'
       : 'rgba(255,255,255,0.44)';
   const capsuleBorder = dark ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.6)';
-  const activePill = dark
-    ? 'rgba(255,255,255,0.16)'
-    : mode === 'pink'
-      ? 'rgba(255,255,255,0.6)'
-      : 'rgba(255,255,255,0.62)';
   const fallbackFill = dark
     ? 'rgba(20,20,24,0.94)'
     : mode === 'pink'
@@ -164,99 +159,104 @@ function AppTabBar({
               accessibilityState={{ selected: focused }}
               accessibilityLabel={item.title}
               onPress={() => onPressTab(item.name)}
-              style={({ pressed }) => ({
+              // Dış düğüm dokunma anında stil değiştirmiyor. Android'de bu düğüme
+              // opacity < 1 verildiğinde, kapsülün buzlu zeminiyle birlikte tüm
+              // sekme hücresini kaplayan beyaz bir dikdörtgen çiziliyor.
+              style={{
                 flex: 1,
                 height: TAB_BAR_HEIGHT - 10,
-                borderRadius: radius.full,
                 alignItems: 'center',
                 justifyContent: 'center',
-                opacity: pressed ? 0.8 : 1,
-              })}
+              }}
             >
-              <View
-                style={{
-                  minWidth: 60,
-                  height: 38,
-                  paddingHorizontal: 16,
-                  borderRadius: 19,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: focused ? activePill : 'transparent',
-                }}
-              >
-                <View style={{ width: 32, height: 26, alignItems: 'center', justifyContent: 'center' }}>
-                  {showAvatar ? (
-                    <LinearGradient
-                      colors={focused ? visual.brandGradient : [ringColor, ringColor]}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
-                      style={{
-                        width: 26,
-                        height: 26,
-                        borderRadius: 13,
-                        padding: 1.5,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Image
-                        source={{ uri: item.avatarUrl ?? undefined }}
-                        style={styles.tabAvatarImage}
-                        contentFit="cover"
-                        cachePolicy="memory-disk"
-                        transition={120}
-                      />
-                    </LinearGradient>
-                  ) : focused || item.action ? (
-                    <LinearGradient
-                      colors={visual.brandGradient}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
-                      style={{
-                        width: 24,
-                        height: 24,
-                        borderRadius: 12,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Ionicons
-                        name={item.action ? 'add' : item.activeIcon}
-                        size={item.action ? 17 : 13}
-                        color="#FFFFFF"
-                      />
-                    </LinearGradient>
-                  ) : (
-                    <Ionicons name={item.icon} size={21} color={colors.muted} />
-                  )}
-
-                  {badge ? (
-                    <View
-                      style={{
-                        position: 'absolute',
-                        top: -2,
-                        right: showAvatar ? -3 : 1,
-                        minWidth: 14,
-                        height: 14,
-                        paddingHorizontal: 3,
-                        borderRadius: 8,
-                        backgroundColor: '#FF2D55',
-                        borderWidth: 1.5,
-                        borderColor: badgeBorder,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <AppText
-                        color="#FFFFFF"
-                        style={{ fontSize: 8.5, lineHeight: 10, fontWeight: '800' }}
+              {({ pressed }) => (
+                <View
+                  // Butonun etrafındaki düz beyaz hap kaldırıldı: seçili sekmenin
+                  // işareti yalnızca gradyan madalyon. Basış geri bildirimi de
+                  // beyaz çizmiyor, hapın kendi rengiyle değil hafif ölçekle veriliyor.
+                  style={{
+                    minWidth: 60,
+                    height: 38,
+                    paddingHorizontal: 16,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    transform: pressed ? [{ scale: 0.94 }] : [{ scale: 1 }],
+                  }}
+                >
+                  <View style={{ width: 32, height: 26, alignItems: 'center', justifyContent: 'center' }}>
+                    {showAvatar ? (
+                      <LinearGradient
+                        colors={focused ? visual.brandGradient : [ringColor, ringColor]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={{
+                          width: 26,
+                          height: 26,
+                          borderRadius: 13,
+                          padding: 1.5,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
                       >
-                        {badge}
-                      </AppText>
-                    </View>
-                  ) : null}
+                        <Image
+                          source={{ uri: item.avatarUrl ?? undefined }}
+                          style={styles.tabAvatarImage}
+                          contentFit="cover"
+                          cachePolicy="memory-disk"
+                          transition={120}
+                        />
+                      </LinearGradient>
+                    ) : focused || item.action ? (
+                      <LinearGradient
+                        colors={visual.brandGradient}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={{
+                          width: 24,
+                          height: 24,
+                          borderRadius: 12,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Ionicons
+                          name={item.action ? 'add' : item.activeIcon}
+                          size={item.action ? 17 : 13}
+                          color="#FFFFFF"
+                        />
+                      </LinearGradient>
+                    ) : (
+                      <Ionicons name={item.icon} size={21} color={colors.muted} />
+                    )}
+
+                    {badge ? (
+                      <View
+                        style={{
+                          position: 'absolute',
+                          top: -2,
+                          right: showAvatar ? -3 : 1,
+                          minWidth: 14,
+                          height: 14,
+                          paddingHorizontal: 3,
+                          borderRadius: 8,
+                          backgroundColor: '#FF2D55',
+                          borderWidth: 1.5,
+                          borderColor: badgeBorder,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <AppText
+                          color="#FFFFFF"
+                          style={{ fontSize: 8.5, lineHeight: 10, fontWeight: '800' }}
+                        >
+                          {badge}
+                        </AppText>
+                      </View>
+                    ) : null}
+                  </View>
                 </View>
-              </View>
+              )}
             </Pressable>
           );
         })}

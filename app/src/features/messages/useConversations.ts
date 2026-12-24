@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/services/supabase';
+import { realtimeTopic } from '@/services/realtimeTopic';
 import { DataError } from '@/services/dataErrors';
 import type { TranslationKey } from '@/i18n';
 import {
@@ -46,6 +47,63 @@ function writeConversationsCache(
 
 // Sekmeye her dönüşte ağ isteği atılmaz; liste bu süre tazeyse korunur.
 const CONVERSATIONS_REVALIDATE_MS = 15_000;
+
+type MessageChangePayload = RealtimePostgresChangesPayload<{
+  id: string;
+  conversation_id?: string;
+  sender_id?: string;
+}>;
+
+// realtime-js aynı topic'li kanalı YENİDEN KULLANIR ve joined/joining durumdaki
+// bir kanala `postgres_changes` callback eklemek istisna fırlatır. `removeChannel`
+// asenkron olduğu için (sunucudan "leave" onayı beklenir) efekt her yeniden
+// çalıştığında — kullanıcı nesnesi tazelendiğinde, ekrandan çıkılıp dönüldüğünde,
+// Fast Refresh'te — eski kanal hâlâ yaşıyor olur ve `channel('conversations:list')`
+// o kanalı döndürüp çökertirdi. Bu yüzden: kanal modül düzeyinde TEK tutulur,
+// olaylar JS seviyesinde dinleyicilere dağıtılır ve her yeni nesil benzersiz
+// topic alır; böylece canlı bir kanalın üzerine asla callback eklenmez.
+const conversationsListeners = new Set<(payload: MessageChangePayload) => void>();
+let conversationsChannel: ReturnType<typeof supabase.channel> | null = null;
+let conversationsTeardown: ReturnType<typeof setTimeout> | null = null;
+
+/** Son dinleyici sonrası bekleme payı: art arda remount'larda kanal churn'ünü keser. */
+const CONVERSATIONS_CHANNEL_GRACE_MS = 1_500;
+
+function subscribeConversationsChanges(
+  listener: (payload: MessageChangePayload) => void
+): () => void {
+  conversationsListeners.add(listener);
+  if (conversationsTeardown) {
+    clearTimeout(conversationsTeardown);
+    conversationsTeardown = null;
+  }
+
+  if (!conversationsChannel) {
+    const topic = realtimeTopic('conversations:list');
+    const channel = supabase
+      .channel(topic)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'messages' },
+        (payload: MessageChangePayload) => {
+          for (const entry of conversationsListeners) entry(payload);
+        }
+      )
+      .subscribe();
+    conversationsChannel = channel;
+  }
+
+  return () => {
+    conversationsListeners.delete(listener);
+    if (conversationsListeners.size > 0 || conversationsTeardown) return;
+    conversationsTeardown = setTimeout(() => {
+      conversationsTeardown = null;
+      const channel = conversationsChannel;
+      conversationsChannel = null;
+      if (channel) void supabase.removeChannel(channel);
+    }, CONVERSATIONS_CHANNEL_GRACE_MS);
+  };
+}
 
 export function useConversations() {
   const { user } = useAuth();
@@ -172,6 +230,7 @@ export function useConversations() {
 
   useEffect(() => {
     if (!user) return;
+    const selfId = user.id;
 
     const scheduleReload = () => {
       if (refreshTimerRef.current) return;
@@ -181,33 +240,26 @@ export function useConversations() {
       }, 600);
     };
 
-    const channel = supabase
-      .channel('conversations:list')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'messages' },
-        (payload: RealtimePostgresChangesPayload<{ id: string; conversation_id?: string; sender_id?: string }>) => {
-          if (
-            payload.eventType === 'INSERT' &&
-            payload.new &&
-            (payload.new as { sender_id?: string }).sender_id !== user.id
-          ) {
-            const conversationId = (payload.new as { conversation_id?: string }).conversation_id;
-            if (conversationId) {
-              void markMessagesDelivered(conversationId).catch(() => undefined);
-            }
-          }
-          scheduleReload();
+    const unsubscribe = subscribeConversationsChanges((payload) => {
+      if (
+        payload.eventType === 'INSERT' &&
+        payload.new &&
+        (payload.new as { sender_id?: string }).sender_id !== selfId
+      ) {
+        const conversationId = (payload.new as { conversation_id?: string }).conversation_id;
+        if (conversationId) {
+          void markMessagesDelivered(conversationId).catch(() => undefined);
         }
-      )
-      .subscribe();
+      }
+      scheduleReload();
+    });
 
     return () => {
+      unsubscribe();
       if (refreshTimerRef.current) {
         clearTimeout(refreshTimerRef.current);
         refreshTimerRef.current = null;
       }
-      void supabase.removeChannel(channel);
     };
   }, [load, user]);
 

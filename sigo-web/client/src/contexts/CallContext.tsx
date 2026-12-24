@@ -24,6 +24,7 @@ import {
   timeoutCall,
   type CallRecord,
   type CallRow,
+  type ClientCallEndReason,
 } from '@/lib/calls';
 import { supabase } from '@/lib/supabase';
 import type { PublicProfile } from '@/lib/types';
@@ -45,7 +46,7 @@ interface CallValue {
   startCall: (target: CallPeer) => Promise<void>;
   accept: () => Promise<void>;
   reject: () => Promise<void>;
-  hangUp: (reason?: 'completed' | 'connection_lost') => Promise<void>;
+  hangUp: (reason?: ClientCallEndReason) => Promise<void>;
   dismiss: () => void;
   fail: (message: string) => void;
 }
@@ -180,7 +181,7 @@ export function CallProvider({ children }: PropsWithChildren) {
   }, [commit]);
 
   const hangUp = useCallback(
-    async (reason: 'completed' | 'connection_lost' = 'completed') => {
+    async (reason: ClientCallEndReason = 'completed') => {
       const current = callRef.current;
       if (!current || endingRef.current) return;
       endingRef.current = true;
@@ -195,7 +196,7 @@ export function CallProvider({ children }: PropsWithChildren) {
           const updated =
             reason === 'connection_lost'
               ? await endCallLost(current.id).catch(() => null)
-              : await endCall(current.id).catch(() => null);
+              : await endCall(current.id, reason).catch(() => null);
           if (updated) apply(updated);
         }
       } finally {

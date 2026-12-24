@@ -29,6 +29,7 @@ import {
   fetchLivekitToken,
   requestBillingHeartbeat,
   type CallBilling,
+  type ClientCallEndReason,
   type LivekitToken,
 } from '@/lib/calls';
 import { cn, formatCoins } from '@/lib/format';
@@ -40,7 +41,7 @@ export interface CallRoomProps {
   avatarUrl: string | null;
   pricePerMinute: number;
   answeredAt: string | null;
-  onHangUp: (reason?: 'completed' | 'connection_lost') => void;
+  onHangUp: (reason?: ClientCallEndReason) => void;
 }
 
 export function CallRoom({
@@ -78,7 +79,7 @@ export function CallRoom({
   const closingRef = useRef(false);
   const peerTimerRef = useRef<number | null>(null);
 
-  const hangUp = (reason: 'completed' | 'connection_lost' = 'completed') => {
+  const hangUp = (reason: ClientCallEndReason = 'completed') => {
     if (closingRef.current) return;
     closingRef.current = true;
     onHangUp(reason);
@@ -264,6 +265,7 @@ export function CallRoom({
     if (!connected) return undefined;
     let active = true;
     let failures = 0;
+    let warned = false;
     let exhausted = false;
 
     const tick = async () => {
@@ -273,16 +275,30 @@ export function CallRoom({
         if (!active) return;
         failures = 0;
         setBilling(next);
-        if (next.remainingSeconds !== null && next.remainingSeconds > 15) exhausted = false;
+        // Prepaid minutes: remainingSeconds stays full until the paid minute
+        // ends, so a top-up is only "recovered" when the next minute is
+        // payable again.
+        if (next.remainingSeconds !== null && next.remainingSeconds > 15 && next.nextMinutePayable) {
+          exhausted = false;
+        }
+        if (next.isCaller && !warned && next.insufficient) {
+          warned = true;
+          setMediaError('Not enough coins for the next minute. Add coins to keep calling.');
+        } else if (next.isCaller && warned && !next.insufficient) {
+          warned = false;
+          setMediaError(null);
+        }
+        // The call stops when the paid minute runs out, not when the balance
+        // first falls short — otherwise the user loses a minute they paid for.
         if (
           next.isCaller &&
+          !exhausted &&
           next.remainingSeconds !== null &&
-          next.remainingSeconds <= 3 &&
-          !exhausted
+          next.remainingSeconds <= 0
         ) {
           exhausted = true;
           setMediaError('Your coin balance ran out. Add coins to keep calling.');
-          hangUp('completed');
+          hangUp('insufficient_balance');
         }
       } catch {
         failures += 1;
@@ -421,9 +437,10 @@ export function CallRoom({
   }, [billing, pricePerMinute, seconds]);
 
   const liveBalance = useMemo(() => {
-    if (billing && billing.balanceTotal !== null) {
-      return Math.max(0, billing.balanceTotal - billing.estimatedCharge);
-    }
+    // Coin artık sunucuda dakika dakika (ilk dakika aramanın başında) düşüldüğü
+    // için balanceTotal gerçek kalan bakiyedir; estimatedCharge bir kez daha
+    // düşülmez.
+    if (billing && billing.balanceTotal !== null) return billing.balanceTotal;
     return wallet?.totalCoins ?? null;
   }, [billing, wallet?.totalCoins]);
 

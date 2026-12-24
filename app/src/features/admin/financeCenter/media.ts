@@ -1,6 +1,7 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { fcRpc, type Rec } from './api';
+import { pdfImageDataUrl, resolvePdfImages } from '../pdfImages';
 import { buildReportHtml, type MobileReportDoc } from './pdf';
 import { archiveKindFor } from './reportBuilder';
 
@@ -54,7 +55,23 @@ export async function writeBase64PdfToCache(base64: string, filename: string): P
 }
 
 export async function generateReportPdf(doc: MobileReportDoc): Promise<GeneratedPdf> {
-  const html = buildReportHtml(doc);
+  // Avatarlar PDF'e gömülür: WebView uzak görselleri sayfaya yetiştiremeyebilir.
+  const cellAvatars: (string | null | undefined)[] = [];
+  for (const table of doc.tables) {
+    for (const row of table.rows) {
+      for (const cell of row) {
+        if (cell && typeof cell === 'object') cellAvatars.push(cell.avatar);
+      }
+    }
+    for (const cell of table.totals ?? []) {
+      if (cell && typeof cell === 'object') cellAvatars.push(cell.avatar);
+    }
+  }
+  const images = await resolvePdfImages(cellAvatars, 20);
+  const subjectUrl = doc.subject?.avatarUrl?.trim() ?? '';
+  const subjectImage = await pdfImageDataUrl(subjectUrl, 64);
+  if (subjectUrl && subjectImage) images.set(subjectUrl, subjectImage);
+  const html = buildReportHtml(doc, images);
   return htmlToPdfFile(html);
 }
 

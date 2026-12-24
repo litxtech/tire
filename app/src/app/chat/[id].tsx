@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } 
 import {
   ActivityIndicator,
   Alert,
+  Animated,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -25,12 +26,15 @@ import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { VipBadge } from '@/components/ui/VipBadge';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useCall } from '@/features/calls/CallContext';
+import { CallPriceChip } from '@/features/calls/components/CallPriceChip';
 import { useCoinPurchaseSheet } from '@/features/coins/components/useCoinPurchaseSheet';
 import { formatLastSeen } from '@/features/discover/utils';
+import { ChatGiftButton } from '@/features/gifts/ChatGiftButton';
 import { mediaCompressionAvailable } from '@/features/media/compress';
 import type { GeoPoint } from '@/features/maps/types';
 import { LocationViewModal } from '@/features/maps/components/LocationViewModal';
 import { BottomSheet } from '@/features/messages/components/BottomSheet';
+import { useKeyboardLift } from '@/features/messages/useKeyboardLift';
 import { MediaComposerModal } from '@/features/messages/components/MediaComposerModal';
 import { MediaSendTray } from '@/features/messages/components/MediaSendTray';
 import { MediaViewerModal } from '@/features/messages/components/MediaViewerModal';
@@ -46,7 +50,7 @@ import type { ChatMessage, ConversationSummary, MessageAttachment } from '@/feat
 import { newClientId, peerName, sameDay } from '@/features/messages/utils';
 import { useAutoTranslate } from '@/features/messages/useAutoTranslate';
 import { useChat } from '@/features/messages/useChat';
-import { prefetchPublicProfile } from '@/features/profile/publicProfileCache';
+import { prefetchPublicProfile, readPublicProfileCache } from '@/features/profile/publicProfileCache';
 import {
   MAX_CHAT_MEDIA,
   useChatMediaSend,
@@ -107,6 +111,14 @@ export default function ChatScreen() {
   const { startCall } = useCall();
   const coins = useCoinPurchaseSheet();
   const insets = useSafeAreaInsets();
+  // Android 15+ zorunlu edge-to-edge: pencere klavye için küçülmediğinden
+  // KeyboardAvoidingView tek başına yetmiyor ve giriş klavyenin altında kalıyor.
+  // Klavye yüksekliği + nefes payı kadar boşluk ekleyerek giriş kutusunu
+  // klavyenin hemen üstüne, iOS'taki gibi yerleştiriyoruz.
+  const androidManualLift = Platform.OS === 'android' && Number(Platform.Version) >= 35;
+  const { lift: keyboardLift, height: keyboardHeight } = useKeyboardLift({
+    enabled: androidManualLift,
+  });
   const { id } = useLocalSearchParams<{ id: string }>();
   const conversationId = id ?? '';
   const screenOn = useFeature('chat.screen');
@@ -120,6 +132,7 @@ export default function ChatScreen() {
   const editMessageOn = useFeature('chat.edit_message');
   const forwardOn = useFeature('chat.forward');
   const deleteMessageOn = useFeature('chat.delete_message');
+  const giftOn = useFeature('chat.gift');
 
   const {
     messages,
@@ -144,6 +157,7 @@ export default function ChatScreen() {
     markReadSoon,
     updateFlags,
     addTranslation,
+    applyServerMessage,
   } = useChat(conversationId);
 
   useScreenProtection(`chat:${conversationId || 'unknown'}`, true, {
@@ -307,6 +321,11 @@ export default function ChatScreen() {
       : lastSeen
         ? t('discover.lastSeen', { time: lastSeen })
         : '';
+
+  // Arama butonunun yanındaki dakikalık fiyat. Sohbet özetinden gelmezse son
+  // profil ziyareti önbelleğine düşülür; hiç bilinmiyorsa gösterge çizilmez.
+  const peerPrice =
+    peer?.pricePerMinute ?? readPublicProfileCache(peer?.id)?.profile.pricePerMinute ?? null;
 
   function handleSend() {
     if (editing) {
@@ -701,7 +720,7 @@ export default function ChatScreen() {
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top']}>
         <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior="padding"
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {selectionMode ? (
           <View
@@ -832,15 +851,18 @@ export default function ChatScreen() {
           </Pressable>
 
           {callOn ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('discover.call')}
-            hitSlop={8}
-            onPress={handleCall}
-            style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Ionicons name="call-outline" size={21} color={colors.accent} />
-          </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+            <CallPriceChip price={peerPrice} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('discover.call')}
+              hitSlop={8}
+              onPress={handleCall}
+              style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Ionicons name="call-outline" size={21} color={colors.accent} />
+            </Pressable>
+          </View>
           ) : null}
           {actionsMenuOn ? (
           <Pressable
@@ -1056,7 +1078,7 @@ export default function ChatScreen() {
             borderTopWidth: 1,
             borderTopColor: colors.border,
             paddingHorizontal: spacing.md,
-            paddingBottom: insets.bottom > 0 ? insets.bottom : 0,
+            paddingBottom: keyboardHeight > 0 ? 0 : insets.bottom > 0 ? insets.bottom : 0,
           }}
         >
           {!editing && !replyTo && messages.length === 0 && !draft ? (
@@ -1179,6 +1201,14 @@ export default function ChatScreen() {
             </Pressable>
             ) : null}
 
+            {giftOn && peer ? (
+              <ChatGiftButton
+                conversationId={conversationId}
+                selfId={viewerId}
+                onMessage={applyServerMessage}
+              />
+            ) : null}
+
             <TextInput
               ref={inputRef}
               value={draft}
@@ -1228,6 +1258,10 @@ export default function ChatScreen() {
             </Pressable>
           </View>
         </View>
+
+        {/* Android 15+: klavye + nefes payı kadar boşluk, böylece mesaj girişi
+            klavyeye değmez ve mesaj listesi görünür kalır. */}
+        {androidManualLift ? <Animated.View style={{ height: keyboardLift }} /> : null}
       </KeyboardAvoidingView>
 
       <BottomSheet

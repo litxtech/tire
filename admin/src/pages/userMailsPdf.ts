@@ -1,4 +1,5 @@
 import { formatDateTime, formatNumber, relativeTime, shortId } from '../lib/format';
+import { resolvePdfImages } from '../lib/pdfImages';
 import { countryLabel, languageLabel, roleLabel } from '../lib/labels';
 
 export interface MailPdfContact {
@@ -7,6 +8,7 @@ export interface MailPdfContact {
   first_name: string | null;
   last_name: string | null;
   full_name: string | null;
+  avatar_url?: string | null;
   email: string | null;
   email_confirmed_at: string | null;
   phone: string | null;
@@ -142,7 +144,11 @@ function createBlob(api: PdfMakeApi, definition: Record<string, unknown>): Promi
   });
 }
 
-function buildSingleContent(contact: MailPdfContact, generatedBy: string): Record<string, unknown>[] {
+function buildSingleContent(
+  contact: MailPdfContact,
+  generatedBy: string,
+  images: Map<string, string>,
+): Record<string, unknown>[] {
   const name = contactDisplayName(contact);
   const rows: [string, string][] = [
     ['Ad Soyad', fullNameText(contact)],
@@ -176,7 +182,7 @@ function buildSingleContent(contact: MailPdfContact, generatedBy: string): Recor
     ['Yönetici rolü', contact.admin_role ? roleLabel(contact.admin_role) : '—'],
   ];
 
-  return [
+  const headLines: Record<string, unknown>[] = [
     { text: 'Sigo Chat', fontSize: 20, bold: true, color: '#7a2bd6', margin: [0, 0, 0, 2] },
     { text: 'Kullanıcı Mail Raporu', fontSize: 15, bold: true, color: '#241a33', margin: [0, 0, 0, 4] },
     {
@@ -185,6 +191,21 @@ function buildSingleContent(contact: MailPdfContact, generatedBy: string): Recor
       color: '#6b7280',
       margin: [0, 0, 0, 12],
     },
+  ];
+  const avatar = contact.avatar_url ? images.get(contact.avatar_url.trim()) : undefined;
+
+  return [
+    ...(avatar
+      ? [
+          {
+            columns: [
+              { width: '*', stack: headLines },
+              { width: 68, image: avatar, fit: [68, 68] },
+            ],
+            margin: [0, 0, 0, 0],
+          },
+        ]
+      : headLines),
     {
       table: { widths: ['35%', '*'], body: rows.map(([label, value]) => [
         { text: label, fontSize: 9.5, bold: true, color: '#4b4560', fillColor: '#f7f5fc', margin: [8, 6, 8, 6] },
@@ -206,7 +227,11 @@ function buildSingleContent(contact: MailPdfContact, generatedBy: string): Recor
   ];
 }
 
-function buildAllContent(contacts: MailPdfContact[], generatedBy: string): Record<string, unknown>[] {
+function buildAllContent(
+  contacts: MailPdfContact[],
+  generatedBy: string,
+  images: Map<string, string>,
+): Record<string, unknown>[] {
   const totalToday = contacts.reduce((sum, c) => sum + (c.logins_today || 0), 0);
   const activeToday = contacts.filter((c) => (c.logins_today || 0) > 0).length;
   const withEmail = contacts.filter((c) => c.email && c.email.trim()).length;
@@ -236,13 +261,15 @@ function buildAllContent(contacts: MailPdfContact[], generatedBy: string): Recor
     ]
       .filter(Boolean)
       .join(' · ') || platformOsText(contact);
+    const avatar = contact.avatar_url ? images.get(contact.avatar_url.trim()) : undefined;
+    const nameStack: Record<string, unknown>[] = [
+      { text: name, fontSize: 7.4, bold: true, color: '#1f2333' },
+      { text: contact.username ? `@${contact.username}` : shortId(contact.id), fontSize: 6.4, color: '#7a748f' },
+    ];
     body.push([
-      {
-        stack: [
-          { text: name, fontSize: 7.4, bold: true, color: '#1f2333' },
-          { text: contact.username ? `@${contact.username}` : shortId(contact.id), fontSize: 6.4, color: '#7a748f' },
-        ],
-      },
+      avatar
+        ? { columns: [{ width: 15, image: avatar, fit: [15, 15] }, { width: '*', stack: nameStack, margin: [3, 0, 0, 0] }] }
+        : { stack: nameStack },
       {
         stack: [
           { text: platformTitle, fontSize: 7.2, bold: true, color: contact.client_platform ? '#241a33' : '#9ca3af' },
@@ -325,6 +352,7 @@ export async function buildContactsPdf(
 
   if (options.mode === 'single') {
     const contact = contacts[0];
+    const images = await resolvePdfImages([contact.avatar_url], 68);
     const name = contactDisplayName(contact);
     const filename = `sigo-kullanici-${safeSlug(contact.username || contact.email || contact.id)}-${stamp}.pdf`;
     const shareText = [
@@ -347,7 +375,7 @@ export async function buildContactsPdf(
       info: { title: `Sigo Chat - ${name}`, author: 'Sigo Chat Yönetim' },
       pageSize: 'A4',
       pageMargins: [36, 36, 36, 40],
-      content: buildSingleContent(contact, generatedBy),
+      content: buildSingleContent(contact, generatedBy, images),
       footer: (currentPage: number, pageCount: number) => ({
         text: `Sigo Chat · Kullanıcı Raporu · ${currentPage} / ${pageCount}`,
         alignment: 'center',
@@ -362,6 +390,10 @@ export async function buildContactsPdf(
   }
 
   const filename = `sigo-kullanici-mailleri-${stamp}.pdf`;
+  const images = await resolvePdfImages(
+    contacts.map((contact) => contact.avatar_url),
+    26,
+  );
   const totalToday = contacts.reduce((sum, c) => sum + (c.logins_today || 0), 0);
   const activeToday = contacts.filter((c) => (c.logins_today || 0) > 0).length;
   const shareText = `Sigo Chat kullanıcı listesi (${formatNumber(contacts.length)} kişi)\nBugün giriş yapan: ${formatNumber(activeToday)} kişi (${formatNumber(totalToday)} giriş)\nPlatform: ${platformCountsText(contacts)}\nPDF dosyası ektedir.`;
@@ -370,7 +402,7 @@ export async function buildContactsPdf(
     pageSize: 'A4',
     pageOrientation: 'landscape',
     pageMargins: [24, 30, 24, 34],
-    content: buildAllContent(contacts, generatedBy),
+    content: buildAllContent(contacts, generatedBy, images),
     footer: (currentPage: number, pageCount: number) => ({
       text: `Sigo Chat · Kullanıcı Mail Listesi · ${currentPage} / ${pageCount}`,
       alignment: 'center',

@@ -15,7 +15,18 @@ import {
 } from '../components/ui';
 import { useAsync, useDebouncedValue, useTabParam } from '../lib/hooks';
 import { friendlyError, rpc } from '../lib/rpc';
+import {
+  APP_LAUNCH_MODES,
+  APP_LAUNCH_OPTIONS,
+  appLaunchKeyOr,
+  appLaunchLabel,
+  appLaunchModeLabel,
+  appLaunchModeOr,
+  type AppLaunchKey,
+  type AppLaunchMode,
+} from '../lib/appLaunch';
 import { formatDateTime, formatPercentBps } from '../lib/format';
+import { PartnerBanksCard } from '../components/PartnerBanksCard';
 import { PERMISSION_LABELS, ROLE_LABELS, type AdminRole } from '../lib/types';
 import {
   getGateCode,
@@ -86,6 +97,9 @@ interface PlatformSettings {
     max_call_price: number;
     support_email: string | null;
     maintenance_mode: boolean;
+    app_launch_screen: string;
+    app_launch_fallback_screen: string;
+    app_launch_mode: string;
     updated_at: string;
   };
   finance: {
@@ -292,7 +306,15 @@ function PlatformTab({
       </div>
 
       <div style={{ gridColumn: '1 / -1' }}>
+        <AppLaunchCard platform={settings.platform} canManage={canManage} onChanged={onChanged} />
+      </div>
+
+      <div style={{ gridColumn: '1 / -1' }}>
         <SupportChannelsCard canManage={canManage} />
+      </div>
+
+      <div style={{ gridColumn: '1 / -1' }}>
+        <PartnerBanksCard canManage={canManage} />
       </div>
 
       <Card title="Fiyat ve dağıtım" subtitle="İlgili modüllerden yönetilir">
@@ -422,6 +444,212 @@ function SupportChannelsCard({ canManage }: { canManage: boolean }) {
             <p className="muted small">Değiştirmek için ayarları yönetme yetkisi gerekir.</p>
           )}
         </>
+      )}
+    </Card>
+  );
+}
+
+function AppLaunchCard({
+  platform,
+  canManage,
+  onChanged,
+}: {
+  platform: {
+    app_launch_screen: string;
+    app_launch_fallback_screen: string;
+    app_launch_mode: string;
+    updated_at: string;
+  };
+  canManage: boolean;
+  onChanged: () => void;
+}) {
+  const [screen, setScreen] = useState<AppLaunchKey>(appLaunchKeyOr(platform.app_launch_screen));
+  const [fallback, setFallback] = useState<AppLaunchKey>(
+    appLaunchKeyOr(platform.app_launch_fallback_screen)
+  );
+  const [mode, setMode] = useState<AppLaunchMode>(appLaunchModeOr(platform.app_launch_mode));
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    setScreen(appLaunchKeyOr(platform.app_launch_screen));
+    setFallback(appLaunchKeyOr(platform.app_launch_fallback_screen));
+    setMode(appLaunchModeOr(platform.app_launch_mode));
+  }, [platform]);
+
+  const activeMode = APP_LAUNCH_MODES.find((item) => item.key === mode);
+  const unchanged =
+    screen === appLaunchKeyOr(platform.app_launch_screen) &&
+    fallback === appLaunchKeyOr(platform.app_launch_fallback_screen) &&
+    mode === appLaunchModeOr(platform.app_launch_mode);
+
+  function launchGroup(value: 'tab' | 'screen') {
+    return APP_LAUNCH_OPTIONS.filter((option) => option.group === value);
+  }
+
+  async function save() {
+    if (!canManage || busy) return;
+    if (reason.trim().length < 3) {
+      setError('Gerekçe en az 3 karakter olmalıdır.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const saved = await rpc<{
+        screen?: string;
+        fallback_screen?: string;
+        mode?: string;
+      }>('admin_set_app_launch', {
+        p_screen: screen,
+        p_fallback_screen: fallback,
+        p_mode: mode,
+        p_reason: reason.trim(),
+      });
+      setScreen(appLaunchKeyOr(saved?.screen, screen));
+      setFallback(appLaunchKeyOr(saved?.fallback_screen, fallback));
+      setMode(appLaunchModeOr(saved?.mode, mode));
+      setReason('');
+      setNotice(`Açılış ekranı güncellendi: ${appLaunchLabel(screen)}.`);
+      onChanged();
+    } catch (caught) {
+      setError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card
+      title="Uygulama açılış ekranı"
+      subtitle={`Kullanıcı uygulamanın hangi ekranda duracağını belirler. Son güncelleme: ${formatDateTime(
+        platform.updated_at
+      )}`}
+      actions={
+        canManage ? (
+          <button
+            type="button"
+            className="btn small"
+            disabled={busy}
+            onClick={() => {
+              setScreen('discover');
+              setFallback('discover');
+              setMode('every_open');
+            }}
+          >
+            Varsayılana dön
+          </button>
+        ) : undefined
+      }
+    >
+      <div className="form-grid">
+        <Field
+          label="Açılış ekranı"
+          hint="Keşfet ve Akış aynı ekranın iki görünümüdür; alt menüdeki görünüme geçilir."
+        >
+          <select
+            value={screen}
+            disabled={!canManage}
+            onChange={(event) => setScreen(appLaunchKeyOr(event.target.value, screen))}
+          >
+            <optgroup label="Alt menü sekmeleri">
+              {launchGroup('tab').map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.label} ({option.route})
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Ekranlar">
+              {launchGroup('screen').map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.label} ({option.route})
+                </option>
+              ))}
+            </optgroup>
+          </select>
+        </Field>
+        <Field
+          label="Yedek ekran"
+          hint="Açılış ekranı Özellik Kontrolü ile kapatılmışsa bu ekran kullanılır."
+        >
+          <select
+            value={fallback}
+            disabled={!canManage}
+            onChange={(event) => setFallback(appLaunchKeyOr(event.target.value, fallback))}
+          >
+            <optgroup label="Alt menü sekmeleri">
+              {launchGroup('tab').map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.label}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Ekranlar">
+              {launchGroup('screen').map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.label}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+        </Field>
+        <div className="field checks">
+          <span>Açılma biçimi</span>
+          {APP_LAUNCH_MODES.map((option) => (
+            <label key={option.key} className="check-row">
+              <input
+                type="radio"
+                name="app-launch-mode"
+                checked={mode === option.key}
+                disabled={!canManage}
+                onChange={() => setMode(option.key)}
+              />
+              <span>{option.label}</span>
+            </label>
+          ))}
+          {activeMode ? <small className="muted">{activeMode.description}</small> : null}
+        </div>
+      </div>
+      <div className="mini-stats">
+        <div>
+          <span>Şu anki açılış</span>
+          <strong>{appLaunchLabel(platform.app_launch_screen)}</strong>
+        </div>
+        <div>
+          <span>Yedek</span>
+          <strong>{appLaunchLabel(platform.app_launch_fallback_screen)}</strong>
+        </div>
+        <div>
+          <span>Biçim</span>
+          <strong>{appLaunchModeLabel(platform.app_launch_mode)}</strong>
+        </div>
+      </div>
+      <InfoBanner tone="warning">
+        Değişiklik uygulamayı bir sonraki açılışta etkiler: istemci ayarı önbellekten okur, ardından
+        sunucudan tazler. Bildirim veya bağlantıyla başka bir ekrana düşen açılışlar yönlendirilmez;
+        hedef ekran kapalıysa yedek, o da kapalıysa normal akış kullanılır.
+      </InfoBanner>
+      {error && <div className="alert error">{error}</div>}
+      {notice && <div className="alert success">{notice}</div>}
+      {canManage ? (
+        <>
+          <Field label="Gerekçe" required>
+            <textarea
+              rows={2}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              placeholder="Örn. kampanya boyunca açılış Keşfet olsun"
+            />
+          </Field>
+          <button className="btn primary" onClick={save} disabled={busy || unchanged}>
+            {busy ? 'Kaydediliyor…' : 'Açılış ekranını kaydet'}
+          </button>
+        </>
+      ) : (
+        <p className="muted">Açılış ekranını değiştirme yetkiniz yok.</p>
       )}
     </Card>
   );
@@ -962,6 +1190,10 @@ function MembersTab({ canManage }: { canManage: boolean }) {
         p_user_id: form.user_id,
         p_role: form.role,
         p_active: form.active,
+        // MFA is the client-side 6-digit gate code, so no session ever carries aal2.
+        // Sending false explicitly keeps a saved admin from being locked out of every
+        // admin RPC (see migration 20270228560000).
+        p_mfa_required: false,
         p_display_name: form.display_name.trim() || null,
         p_permissions: form.permissions,
         p_reason: form.reason.trim(),

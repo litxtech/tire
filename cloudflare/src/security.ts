@@ -14,6 +14,8 @@ interface SecurityEnv {
 export type PairBlock = "none" | "a_blocks_b" | "b_blocks_a" | "both" | "unknown";
 
 const KYC_BUCKET = "kyc-documents";
+/** Kimlik/banka talebinde kullanıcının yüklediği görsellerin özel kovası. */
+const INFO_BUCKET = "info-request-docs";
 const R2_PAGE_LIMIT = 1000;
 const PURGE_BATCH = 20;
 
@@ -86,17 +88,28 @@ async function deleteR2Prefix(
   return deleted;
 }
 
-/**
- * Supabase Storage (kyc-documents) önekini boşaltır. Liste uç noktası yalnızca
- * doğrudan çocukları döndürdüğü için nesne yolu önek + ad olarak kurulur.
- */
-async function deleteStoragePrefix(env: SecurityEnv, prefix: string): Promise<number> {
-  const key = env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!key) throw new Error("service_key_missing");
-  let deleted = 0;
+const STORAGE_PAGE_LIMIT = 100;
+/** Tek önek için en fazla gezilecek sayfa (100 x 50 = 5000 çocuk). */
+const STORAGE_MAX_PAGES = 50;
+/** İş başına yığına alınacak alt klasör tavanı; sarmal önek kazalarına karşı. */
+const STORAGE_MAX_FOLDERS = 200;
+/** Bilgi talebi yolu `<uid>/info-requests/<requestId>/<dosya>` kadar derin. */
+const STORAGE_MAX_DEPTH = 4;
 
-  for (let offset = 0; offset < 5000; offset += 100) {
-    const res = await fetch(`${env.SUPABASE_URL}/storage/v1/object/list/${KYC_BUCKET}`, {
+/**
+ * Bir öneğin doğrudan çocuklarını sayfalayarak listeler. Supabase liste uç
+ * noktası rekursif değildir; alt klasörler `id: null` ile döner.
+ */
+async function listStorageChildren(
+  env: SecurityEnv,
+  key: string,
+  bucket: string,
+  prefix: string
+): Promise<Array<{ name: string; folder: boolean }>> {
+  const out: Array<{ name: string; folder: boolean }> = [];
+
+  for (let page = 0; page < STORAGE_MAX_PAGES; page += 1) {
+    const res = await fetch(`${env.SUPABASE_URL}/storage/v1/object/list/${bucket}`, {
       method: "POST",
       headers: {
         apikey: key,
@@ -106,8 +119,8 @@ async function deleteStoragePrefix(env: SecurityEnv, prefix: string): Promise<nu
       body: JSON.stringify({
         search: "",
         prefix,
-        limit: 100,
-        offset,
+        limit: STORAGE_PAGE_LIMIT,
+        offset: page * STORAGE_PAGE_LIMIT,
         sortBy: { column: "name", order: "asc" },
       }),
     });
@@ -115,17 +128,60 @@ async function deleteStoragePrefix(env: SecurityEnv, prefix: string): Promise<nu
       const text = await res.text().catch(() => "");
       throw new Error(`storage_list_failed:${res.status}:${text.slice(0, 180)}`);
     }
-    const rows = (await res.json().catch(() => [])) as Array<{ name?: string }>;
-    const names = rows.map((r) => (typeof r?.name === "string" ? r.name : "")).filter(Boolean);
-    if (names.length === 0) break;
+    const rows = (await res.json().catch(() => [])) as Array<{ name?: string; id?: string | null }>;
+    const chunk = rows
+      .map((r) => {
+        const name = typeof r?.name === "string" ? r.name : "";
+        // Sentetik klasör satırlarının id'si yoktur; her yüklenen dosya
+        // uzantıyla biter (bkz. app/src/features/infoRequests/documents.ts),
+        // bu yüzden nokta içeren ad nesne sayılır.
+        return { name, folder: r?.id == null && !name.includes(".") };
+      })
+      .filter((r) => r.name);
+    out.push(...chunk);
+    if (chunk.length < STORAGE_PAGE_LIMIT) break;
+  }
 
-    for (const name of names) {
-      const path = `${prefix}${name}`
+  return out;
+}
+
+/**
+ * Supabase Storage önekini boşaltır (kyc-documents veya info-request-docs).
+ * Liste uç noktası yalnızca doğrudan çocukları döndürdüğü için alt klasörler
+ * yığına alınır ve derinlik tavanına kadar gezilir; KYC yolu tek seviyeli,
+ * bilgi talebi görselleri üç seviyelidir. Yalnızca gerçek nesne silmeleri
+ * sayılır; klasör yolları silinmiş gibi raporlanmaz.
+ */
+async function deleteStoragePrefix(
+  env: SecurityEnv,
+  prefix: string,
+  bucket: string = KYC_BUCKET
+): Promise<number> {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) throw new Error("service_key_missing");
+  let deleted = 0;
+  let folders = 0;
+  const stack: Array<{ prefix: string; depth: number }> = [{ prefix, depth: 0 }];
+
+  while (stack.length > 0) {
+    const node = stack.pop() as { prefix: string; depth: number };
+    const children = await listStorageChildren(env, key, bucket, node.prefix);
+
+    for (const child of children) {
+      if (child.folder) {
+        if (node.depth >= STORAGE_MAX_DEPTH) throw new Error("storage_depth_exceeded");
+        if (folders >= STORAGE_MAX_FOLDERS) throw new Error("storage_folder_limit");
+        folders += 1;
+        stack.push({ prefix: `${node.prefix}${child.name}/`, depth: node.depth + 1 });
+        continue;
+      }
+
+      const path = `${node.prefix}${child.name}`
         .split("/")
         .filter(Boolean)
         .map(encodeURIComponent)
         .join("/");
-      const del = await fetch(`${env.SUPABASE_URL}/storage/v1/object/${KYC_BUCKET}/${path}`, {
+      const del = await fetch(`${env.SUPABASE_URL}/storage/v1/object/${bucket}/${path}`, {
         method: "DELETE",
         headers: { apikey: key, authorization: `Bearer ${key}` },
       });
@@ -136,8 +192,8 @@ async function deleteStoragePrefix(env: SecurityEnv, prefix: string): Promise<nu
       }
       deleted += 1;
     }
-    if (names.length < 100) break;
   }
+
   return deleted;
 }
 
@@ -172,11 +228,18 @@ export async function drainMediaPurgeQueue(env: SecurityEnv): Promise<Record<str
     try {
       let deleted: number;
       if (job.scope === "storage-kyc") {
-        deleted = await deleteStoragePrefix(env, prefix);
+        deleted = await deleteStoragePrefix(env, prefix, KYC_BUCKET);
+      } else if (job.scope === "storage-info") {
+        // Kimlik/banka talebinde yüklenen görseller kendi kovasında.
+        deleted = await deleteStoragePrefix(env, prefix, INFO_BUCKET);
       } else if (job.scope === "r2-private") {
         // Özel fotoğraf orijinalleri ARCHIVE kovasında tutulur.
         if (!env.ARCHIVE) throw new Error("archive_bucket_missing");
         deleted = await deleteR2Prefix(env, prefix, env.ARCHIVE);
+      } else if (job.scope.startsWith("storage-")) {
+        // Bilinmeyen depolama kapsamı R2'de aranmaz; sessizce "temizlendi"
+        // saymak nesnelerin sonsuza dek kalmasına yol açardı.
+        throw new Error(`unknown_storage_scope:${job.scope}`);
       } else {
         deleted = await deleteR2Prefix(env, prefix);
       }

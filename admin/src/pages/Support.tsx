@@ -1,189 +1,401 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import {
   Badge,
   Card,
   Empty,
   ErrorBox,
-  Field,
-  KeyValue,
   Loading,
-  Modal,
   PageHeader,
   Pager,
+  Stat,
+  Tabs,
 } from '../components/ui';
+import { OfficialThreadModal, TicketThreadModal } from '../components/SupportThread';
 import { useAsync, useDebouncedValue } from '../lib/hooks';
-import { friendlyError, rpc } from '../lib/rpc';
-import { formatDateTime, shortId } from '../lib/format';
+import { rpc } from '../lib/rpc';
+import { formatDateTime, formatNumber, relativeTime } from '../lib/format';
 import { TICKET_STATUS_OPTIONS, ticketCategory, ticketStatus } from '../lib/labels';
-import type { Paged } from '../lib/types';
 
-interface TicketRow {
+/**
+ * Destek = tek gelen kutusu.
+ *
+ * @sigo resmî hesabına yazılan sohbetler ile uygulama içi destek talepleri aynı
+ * listede toplanır; satır açıldığında balon sohbeti, çeviri ve kullanıcı künyesi
+ * SupportThread bileşenlerinde yaşar (backend: 20270228710000).
+ */
+
+type KindFilter = 'all' | 'official' | 'ticket';
+type ScopeFilter = 'attention' | 'unread' | 'answered' | 'all';
+
+interface InboxRow {
+  kind: KindFilter;
   id: string;
   user_id: string;
-  username: string;
-  category: string;
-  subject: string;
-  status: string;
+  username: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  avatar_url: string | null;
+  gender: string | null;
+  country_code: string | null;
+  account_status: string | null;
+  is_online: boolean;
+  last_seen_at: string | null;
+  subject: string | null;
+  category: string | null;
+  ticket_status: string | null;
   assigned_to: string | null;
   assigned_username: string | null;
-  last_message_at: string;
-  created_at: string;
-  updated_at: string;
-  closed_at: string | null;
-  message_count: number;
   is_vip: boolean;
   priority: boolean;
+  inbound_count: number;
+  unread_count: number;
+  message_count: number;
+  last_inbound_at: string | null;
+  last_reply_at: string | null;
+  last_message_at: string | null;
+  last_preview: string | null;
+  waiting: boolean;
+  total: number;
 }
 
-interface TicketDetail {
-  ticket: {
-    id: string;
-    user_id: string;
-    category: string;
-    subject: string;
-    status: string;
-    assigned_to: string | null;
-    last_message_at: string;
-    created_at: string;
-    updated_at: string;
-    closed_at: string | null;
-    username: string;
-    country_code: string | null;
-    assigned_username: string | null;
-    email: string | null;
-    is_vip: boolean;
-    priority: boolean;
-  };
-  messages: {
-    id: string;
-    author_id: string | null;
-    author_role: string;
-    author_username: string | null;
-    body: string;
-    created_at: string;
-  }[];
-}
-
-interface Assignee {
-  user_id: string;
-  username: string;
-  role: string;
+interface InboxStats {
+  threads: number;
+  inbound: number;
+  unread: number;
+  waiting_threads: number;
+  tickets: number | null;
+  tickets_open: number | null;
+  tickets_active: number | null;
+  tickets_waiting: number | null;
+  last_inbound_at: string | null;
 }
 
 const LIMIT = 25;
 
+function displayName(row: InboxRow): string {
+  const name = [row.first_name, row.last_name].filter(Boolean).join(' ').trim();
+  return name || row.username || '—';
+}
+
 export function Support() {
-  const [status, setStatus] = useState('open');
-  const [search, setSearch] = useState('');
+  const { hasPermission } = useAuth();
+  const seeOfficial = hasPermission('official_messages.view');
+  const seeTickets = hasPermission('support.view');
+
+  const [params, setParams] = useSearchParams();
+  const conversation = params.get('conversation');
+  const ticket = params.get('ticket');
+
+  // Yalnızca tek kaynağa yetkisi olan yönetici, gördüğü sekmeden başlar.
+  const [kind, setKind] = useState<KindFilter>(
+    seeTickets && seeOfficial ? 'all' : seeTickets ? 'ticket' : 'official'
+  );
+  const [scope, setScope] = useState<ScopeFilter>('attention');
+  const [status, setStatus] = useState('');
   const [mine, setMine] = useState(false);
+  const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
-  const debounced = useDebouncedValue(search);
-  const { data, loading, error, reload } = useAsync<Paged<TicketRow>>(
+  const debounced = useDebouncedValue(search.trim());
+
+  const stats = useAsync<InboxStats>(() => rpc<InboxStats>('admin_support_inbox_stats'), []);
+  const list = useAsync<InboxRow[]>(
     () =>
-      rpc('admin_list_support_tickets', {
-        p_status: status || null,
-        p_search: debounced || null,
-        p_assigned_to_me: mine,
+      rpc<InboxRow[]>('admin_support_inbox', {
+        p_kind: kind,
+        p_scope: scope,
+        p_ticket_status: seeTickets ? status || null : null,
+        p_assigned_to_me: seeTickets ? mine : false,
+        p_search: debounced.length >= 2 ? debounced : null,
         p_limit: LIMIT,
         p_offset: offset,
       }),
-    [status, debounced, mine, offset],
+    [kind, scope, status, mine, debounced, offset, seeTickets],
   );
-  const [selected, setSelected] = useState<string | null>(null);
+
+  useEffect(() => {
+    setOffset(0);
+  }, [kind, scope, status, mine, debounced]);
+
+  const rows = list.data ?? [];
+  const total = rows[0]?.total ?? 0;
+  const refresh = () => {
+    list.reload();
+    stats.reload();
+  };
+
+  const setParam = (key: string, value: string | null) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  };
+
+  const closeThread = () => {
+    setParam('conversation', null);
+    setParam('ticket', null);
+  };
+
+  const kindTabs = useMemo(
+    () =>
+      [
+        { id: 'all' as KindFilter, label: 'Hepsi' },
+        seeOfficial ? { id: 'official' as KindFilter, label: 'Sigo mesajları' } : null,
+        seeTickets ? { id: 'ticket' as KindFilter, label: 'Talepler' } : null,
+      ].filter(Boolean) as { id: KindFilter; label: string }[],
+    [seeOfficial, seeTickets],
+  );
 
   return (
     <>
       <PageHeader
-        title="Destek Talepleri"
-        subtitle="Kullanıcıların uygulama içinden açtığı talepler; yanıtlar kullanıcıya iletilir."
+        title="Destek"
+        subtitle={
+          <>
+            @sigo hesabına yazan kullanıcılar ve destek talepleri aynı gelen kutusunda. Sohbet
+            balon olarak açılır, yanıt normal mesaj gibi karşı tarafa gider.
+            {seeOfficial ? (
+              <>
+                {' '}
+                <Link to="/official">Resmî hesaptan toplu mesaj →</Link>
+              </>
+            ) : null}
+          </>
+        }
       />
 
       <Card padded={false}>
-        <div className="toolbar">
-          <label className="search-box">
-            <input
-              placeholder="Talep ID, konu veya kullanıcı…"
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setOffset(0);
-              }}
-            />
-          </label>
-          <select
-            className="input"
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value);
-              setOffset(0);
+        <div style={{ padding: '0 16px' }}>
+          {stats.error && <ErrorBox error={stats.error} onRetry={stats.reload} />}
+          {stats.data && (
+            <div className="stats-grid" style={{ marginTop: 4 }}>
+              {seeOfficial ? (
+                <>
+                  <Stat
+                    label="Sigo sohbeti"
+                    value={formatNumber(stats.data.threads)}
+                    hint={`${formatNumber(stats.data.inbound)} kullanıcı mesajı`}
+                  />
+                  <Stat
+                    label="Okunmamış"
+                    value={formatNumber(stats.data.unread)}
+                    hint="balon"
+                    tone="accent"
+                  />
+                  <Stat
+                    label="Yanıt bekleyen"
+                    value={formatNumber(stats.data.waiting_threads)}
+                    hint="sohbet"
+                    tone="warning"
+                  />
+                </>
+              ) : null}
+              {seeTickets ? (
+                <Stat
+                  label="Talep"
+                  value={formatNumber(stats.data.tickets ?? 0)}
+                  hint={`${formatNumber(stats.data.tickets_waiting ?? 0)} yanıt bekliyor · ${formatNumber(
+                    stats.data.tickets_open ?? 0,
+                  )} yeni`}
+                  tone="default"
+                />
+              ) : null}
+              <Stat
+                label="Son mesaj"
+                value={stats.data.last_inbound_at ? relativeTime(stats.data.last_inbound_at) : '—'}
+                hint={
+                  stats.data.last_inbound_at ? formatDateTime(stats.data.last_inbound_at) : 'henüz yok'
+                }
+              />
+            </div>
+          )}
+
+          <Tabs<KindFilter>
+            tabs={kindTabs}
+            active={kind}
+            onChange={(next) => {
+              setKind(next);
+              if (next === 'official') {
+                setStatus('');
+                setMine(false);
+              }
             }}
-          >
-            <option value="">Tüm durumlar</option>
-            {TICKET_STATUS_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <label className="check-row inline">
-            <input
-              type="checkbox"
-              checked={mine}
-              onChange={(event) => {
-                setMine(event.target.checked);
-                setOffset(0);
-              }}
+          />
+
+          <div className="sup-scope-row">
+            <Tabs<ScopeFilter>
+              className="compact"
+              tabs={[
+                {
+                  id: 'attention',
+                  label: 'Yanıt bekleyen',
+                  count:
+                    stats.data
+                      ? (seeOfficial ? stats.data.waiting_threads : 0) +
+                        (seeTickets ? stats.data.tickets_waiting ?? 0 : 0)
+                      : undefined,
+                },
+                {
+                  id: 'unread',
+                  label: 'Okunmamış',
+                  count: seeOfficial ? stats.data?.unread : undefined,
+                },
+                { id: 'answered', label: 'Yanıtlanan' },
+                { id: 'all', label: 'Tümü' },
+              ]}
+              active={scope}
+              onChange={setScope}
             />
-            <span>Yalnızca bana atananlar</span>
-          </label>
-        </div>
-        {error && (
-          <div className="pad">
-            <ErrorBox error={error} onRetry={reload} />
           </div>
-        )}
-        {loading && !data && <Loading />}
-        {data && (
-          <>
+
+          <div className="toolbar">
+            <label className="search-box">
+              <input
+                placeholder="Kullanıcı, ad, konu veya kimlik…"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </label>
+            {seeTickets ? (
+              <>
+                <select
+                  className="input"
+                  value={status}
+                  onChange={(event) => setStatus(event.target.value)}
+                  aria-label="Talep durumu"
+                >
+                  <option value="">Tüm talep durumları</option>
+                  {TICKET_STATUS_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <label className="check-row inline">
+                  <input
+                    type="checkbox"
+                    checked={mine}
+                    onChange={(event) => setMine(event.target.checked)}
+                  />
+                  <span>Bana atananlar</span>
+                </label>
+              </>
+            ) : null}
+          </div>
+
+          {list.loading && rows.length === 0 && <Loading label="Gelen kutusu yükleniyor…" />}
+          {list.error && <ErrorBox error={list.error} onRetry={list.reload} />}
+          {!list.loading && !list.error && rows.length === 0 && (
+            <Empty
+              title="Bu görünümde kayıt yok"
+              hint={
+                scope === 'attention'
+                  ? 'Yanıt bekleyen sohbet ya da talep yok. "Tümü" sekmesinden geçmiş yazışmalara bakabilirsiniz.'
+                  : 'Filtreleri değiştirip tekrar deneyin.'
+              }
+            />
+          )}
+          {rows.length > 0 && (
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>Talep</th>
-                    <th>Konu</th>
-                    <th>Kategori</th>
+                    <th>Kaynak</th>
                     <th>Kullanıcı</th>
+                    <th>Konu / son mesaj</th>
+                    <th>Bekleyen</th>
                     <th>Durum</th>
                     <th>Atanan</th>
-                    <th>Son mesaj</th>
+                    <th>Son gelen</th>
                     <th />
                   </tr>
                 </thead>
                 <tbody>
-                  {data.rows.map((row) => {
-                    const st = ticketStatus(row.status);
-                    const cat = ticketCategory(row.category);
+                  {rows.map((row) => {
+                    const isTicket = row.kind === 'ticket';
+                    const st = isTicket ? ticketStatus(row.ticket_status) : null;
+                    const cat = isTicket ? ticketCategory(row.category) : null;
                     return (
-                      <tr key={row.id}>
-                        <td className="mono">{shortId(row.id)}</td>
-                        <td className="wrap-cell">{row.subject}</td>
+                      <tr key={`${row.kind}:${row.id}`}>
                         <td>
-                          <Badge tone={cat.tone}>{cat.label}</Badge>
+                          <Badge tone={isTicket ? 'blue' : 'violet'}>
+                            {isTicket ? 'Talep' : '@sigo'}
+                          </Badge>
                         </td>
                         <td>
-                          <Link to={`/users/${row.user_id}`}>@{row.username}</Link>
+                          <div className="row gap">
+                            {row.avatar_url ? (
+                              <img
+                                src={row.avatar_url}
+                                alt=""
+                                style={{ width: 30, height: 30, borderRadius: 15, objectFit: 'cover' }}
+                              />
+                            ) : (
+                              <span className="avatar" style={{ width: 30, height: 30, fontSize: 12 }}>
+                                {displayName(row).slice(0, 1).toUpperCase()}
+                              </span>
+                            )}
+                            <div>
+                              <strong>{displayName(row)}</strong>
+                              <div className="muted">
+                                @{row.username ?? '—'}
+                                {row.is_online ? ' · çevrimiçi' : ''}
+                              </div>
+                            </div>
+                          </div>
                           {row.is_vip ? <Badge tone="violet">VIP</Badge> : null}
                           {row.priority ? <Badge tone="amber">Öncelikli</Badge> : null}
                         </td>
+                        <td className="wrap-cell" style={{ maxWidth: 320 }}>
+                          {isTicket ? (
+                            <>
+                              <strong>{row.subject}</strong>
+                              <div className="muted">{row.last_preview || '—'}</div>
+                            </>
+                          ) : (
+                            row.last_preview || <span className="muted">—</span>
+                          )}
+                        </td>
                         <td>
-                          <Badge tone={st.tone}>{st.label}</Badge>
+                          {isTicket ? (
+                            <span className="muted">{formatNumber(row.inbound_count)} mesaj</span>
+                          ) : row.unread_count > 0 ? (
+                            <Badge tone="red">{formatNumber(row.unread_count)}</Badge>
+                          ) : (
+                            <span className="muted">—</span>
+                          )}
+                        </td>
+                        <td>
+                          {st ? <Badge tone={st.tone}>{st.label}</Badge> : null}
+                          {cat ? <Badge tone={cat.tone}>{cat.label}</Badge> : null}
+                          {!isTicket ? (
+                            row.waiting ? (
+                              <Badge tone="amber">yanıt bekliyor</Badge>
+                            ) : row.inbound_count > 0 ? (
+                              <Badge tone="green">yanıtlandı</Badge>
+                            ) : (
+                              <Badge tone="gray">kullanıcı yazmadı</Badge>
+                            )
+                          ) : row.waiting ? (
+                            <Badge tone="amber">cevap bekliyor</Badge>
+                          ) : null}
                         </td>
                         <td>{row.assigned_username ? `@${row.assigned_username}` : '—'}</td>
-                        <td>{formatDateTime(row.last_message_at)}</td>
+                        <td className="muted">
+                          {row.last_inbound_at ? relativeTime(row.last_inbound_at) : '—'}
+                          {row.last_message_at ? (
+                            <div style={{ fontSize: 11 }}>{formatDateTime(row.last_message_at)}</div>
+                          ) : null}
+                        </td>
                         <td className="right">
-                          <button className="btn tiny" onClick={() => setSelected(row.id)}>
+                          <button
+                            className="btn tiny"
+                            type="button"
+                            onClick={() =>
+                              setParam(isTicket ? 'ticket' : 'conversation', row.id)
+                            }
+                          >
                             Aç ({row.message_count})
                           </button>
                         </td>
@@ -192,240 +404,26 @@ export function Support() {
                   })}
                 </tbody>
               </table>
+              <Pager total={total} limit={LIMIT} offset={offset} onChange={setOffset} />
+              <div className="muted" style={{ padding: '0 16px 12px', fontSize: 11.5 }}>
+                Açtığınız sohbet otomatik olarak okundu işaretlenir; taleplerde okunmamış sayısı
+                yoktur, “cevap bekliyor” son mesajın kimden geldiğini gösterir.
+              </div>
             </div>
-            {data.rows.length === 0 ? (
-              <Empty title="Destek talebi yok" />
-            ) : (
-              <Pager total={data.total} limit={data.limit} offset={data.offset} onChange={setOffset} />
-            )}
-          </>
-        )}
+          )}
+        </div>
       </Card>
 
-      {selected && (
-        <TicketModal
-          ticketId={selected}
-          onClose={() => setSelected(null)}
-          onChanged={() => reload()}
+      {conversation && seeOfficial ? (
+        <OfficialThreadModal
+          conversationId={conversation}
+          onClose={closeThread}
+          onChanged={refresh}
         />
-      )}
+      ) : null}
+      {ticket && seeTickets ? (
+        <TicketThreadModal ticketId={ticket} onClose={closeThread} onChanged={refresh} />
+      ) : null}
     </>
-  );
-}
-
-function TicketModal({
-  ticketId,
-  onClose,
-  onChanged,
-}: {
-  ticketId: string;
-  onClose: () => void;
-  onChanged: () => void;
-}) {
-  const { hasPermission } = useAuth();
-  const canManage = hasPermission('support.manage');
-  const { data, loading, error, reload } = useAsync<TicketDetail>(
-    () => rpc('admin_get_support_ticket', { p_ticket_id: ticketId }),
-    [ticketId],
-  );
-  const assignees = useAsync<Assignee[]>(() => rpc('admin_list_support_assignees'), []);
-  const [body, setBody] = useState('');
-  const [newStatus, setNewStatus] = useState('in_progress');
-  const [assignToMe, setAssignToMe] = useState(true);
-  const [reason, setReason] = useState('');
-  const [assignee, setAssignee] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  async function reply() {
-    if (body.trim().length < 1) {
-      setActionError('Mesaj boş olamaz.');
-      return;
-    }
-    setBusy(true);
-    setActionError(null);
-    try {
-      await rpc('admin_reply_support_ticket', {
-        p_ticket_id: ticketId,
-        p_body: body.trim(),
-        p_new_status: newStatus,
-        p_assign_to_me: assignToMe,
-        p_reason: reason.trim() || null,
-      });
-      setBody('');
-      setReason('');
-      setNotice('Yanıt gönderildi ve durum güncellendi.');
-      reload();
-      onChanged();
-    } catch (caught) {
-      setActionError(friendlyError(caught));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function assign() {
-    if (!assignee) {
-      setActionError('Atanacak yönetici seçin.');
-      return;
-    }
-    setBusy(true);
-    setActionError(null);
-    try {
-      await rpc('admin_assign_support_ticket', {
-        p_ticket_id: ticketId,
-        p_assigned_to: assignee,
-        p_reason: reason.trim() || null,
-      });
-      setNotice('Talep atandı.');
-      setReason('');
-      reload();
-      onChanged();
-    } catch (caught) {
-      setActionError(friendlyError(caught));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal
-      open
-      wide
-      title={data ? data.ticket.subject : 'Destek talebi'}
-      subtitle={
-        data
-          ? `@${data.ticket.username}${data.ticket.is_vip ? ' · VIP' : ''} · ${ticketCategory(data.ticket.category).label}`
-          : undefined
-      }
-      onClose={onClose}
-      footer={
-        <div className="row gap end">
-          <button className="btn subtle" onClick={onClose}>
-            Kapat
-          </button>
-        </div>
-      }
-    >
-      {loading && !data && <Loading />}
-      {error && <ErrorBox error={error} onRetry={reload} />}
-      {data && (
-        <div className="stack">
-          {notice && <div className="alert success">{notice}</div>}
-          <KeyValue
-            rows={[
-              ['Talep ID', <span className="mono">{data.ticket.id}</span>],
-              ['Durum', <Badge tone={ticketStatus(data.ticket.status).tone}>{ticketStatus(data.ticket.status).label}</Badge>],
-              ['Kullanıcı', <Link to={`/users/${data.ticket.user_id}`} onClick={onClose}>@{data.ticket.username}</Link>],
-              [
-                'VIP',
-                data.ticket.is_vip ? (
-                  <span className="row gap">
-                    <Badge tone="violet">VIP</Badge>
-                    {data.ticket.priority ? <Badge tone="amber">Öncelikli destek</Badge> : null}
-                  </span>
-                ) : (
-                  '—'
-                ),
-              ],
-              ['Ülke', data.ticket.country_code ?? '—'],
-              ['E-posta', data.ticket.email ?? <span className="muted">görüntüleme yetkisi yok</span>],
-              ['Atanan', data.ticket.assigned_username ? `@${data.ticket.assigned_username}` : '—'],
-              ['Oluşturma', formatDateTime(data.ticket.created_at)],
-              ['Son mesaj', formatDateTime(data.ticket.last_message_at)],
-            ]}
-          />
-
-          <div>
-            <h3>Konuşma</h3>
-            <ul className="messages">
-              {data.messages.map((message) => (
-                <li key={message.id} className={message.author_role === 'admin' ? 'admin' : 'user'}>
-                  <div className="message-head">
-                    <strong>
-                      {message.author_username ? `@${message.author_username}` : 'Kullanıcı'}
-                    </strong>
-                    <span className="muted small">
-                      {message.author_role === 'admin' ? 'Destek' : 'Kullanıcı'} ·{' '}
-                      {formatDateTime(message.created_at)}
-                    </span>
-                  </div>
-                  <p className="pre-wrap">{message.body}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {canManage ? (
-            <>
-              {data.ticket.status === 'closed' ? (
-                <div className="info-banner warning">
-                  Kapalı destek talebine yeni yanıt yazılamaz. Gerekirse kullanıcıdan yeni bir
-                  talep açmasını isteyin.
-                </div>
-              ) : (
-              <div className="sub-block bordered">
-                <h3>Yanıtla</h3>
-                <div className="form-grid two">
-                  <Field label="Yanıttan sonra durum">
-                    <select value={newStatus} onChange={(event) => setNewStatus(event.target.value)}>
-                      {TICKET_STATUS_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <label className="check-row inline">
-                    <input
-                      type="checkbox"
-                      checked={assignToMe}
-                      onChange={(event) => setAssignToMe(event.target.checked)}
-                    />
-                    <span>Yanıtlayan olarak bana ata</span>
-                  </label>
-                </div>
-                <Field label="Mesaj" required>
-                  <textarea rows={4} value={body} onChange={(event) => setBody(event.target.value)} />
-                </Field>
-                <Field label="Denetim gerekçesi" hint="İsteğe bağlı; işlem kaydına yazılır.">
-                  <input value={reason} onChange={(event) => setReason(event.target.value)} />
-                </Field>
-                <button className="btn primary" onClick={reply} disabled={busy}>
-                  {busy ? 'Gönderiliyor…' : 'Yanıtı gönder'}
-                </button>
-              </div>
-              )}
-
-              <div className="sub-block bordered">
-                <h3>Atama</h3>
-                <div className="row gap wrap">
-                  <select
-                    className="input"
-                    value={assignee}
-                    onChange={(event) => setAssignee(event.target.value)}
-                  >
-                    <option value="">Yönetici seçin…</option>
-                    {(assignees.data ?? []).map((person) => (
-                      <option key={person.user_id} value={person.user_id}>
-                        @{person.username} ({person.role})
-                      </option>
-                    ))}
-                  </select>
-                  <button className="btn" onClick={assign} disabled={busy}>
-                    Ata
-                  </button>
-                </div>
-                {assignees.error && <div className="alert error">{friendlyError(assignees.error)}</div>}
-              </div>
-            </>
-          ) : (
-            <p className="muted">Bu talebe yanıt yazma veya atama yetkiniz yok.</p>
-          )}
-          {actionError && <div className="alert error">{actionError}</div>}
-        </div>
-      )}
-    </Modal>
   );
 }

@@ -56,6 +56,12 @@ export interface ContactSearchOptions {
   excludeExisting?: boolean;
   limit?: number;
   offset?: number;
+  /**
+   * Gezinme sayfasında cinsiyetleri karıştırır: her turda önce karşı cins,
+   * sonra cinsiyetini belirtmemiş, sonra aynı cinsiyet gelir. Açık aramada
+   * etkisi yoktur (orada eşleşme sırası geçerli).
+   */
+  mixed?: boolean;
 }
 
 /**
@@ -72,6 +78,7 @@ export async function searchMessageContacts(
     p_exclude_existing: options.excludeExisting ?? false,
     p_limit: options.limit ?? 20,
     p_offset: options.offset ?? 0,
+    p_mixed: options.mixed ?? false,
   });
   if (error) throw toDataError(error, 'errors.loadFailed');
   return ((data ?? []) as RawContact[]).map(parseContact);

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
+import { Image, type ImageLoadEventData } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -44,6 +44,7 @@ import {
 } from '@/features/discover/components/DiscoverCoverPicker';
 import type { ProfilePresence } from '@/features/discover/types';
 import { useFeature } from '@/features/featureControls';
+import { useAvatarFrame } from '@/features/frames/equippedCache';
 import { fetchFeedPage, fetchMyDiscoverCover } from '@/features/feed/api';
 import { GiftOverlay } from '@/features/gifts/GiftOverlay';
 import { GiftSheet } from '@/features/gifts/GiftSheet';
@@ -87,6 +88,17 @@ const SHEET_MIN_HEIGHT = 240;
 /** Meta satırı yaş/ülke/çevrimiçi bilgileri sonradan gelse bile aynı
  * yükseklikte kalır; satır içindeki rozetler yerine oturur. */
 const META_ROW_HEIGHT = 30;
+/** Kart, tam ekran uzun bir çerçeve olduğu için cover kırpması kare ve 4:3
+ * gibi görselleri aşırı yakınlaştırıyordu. Bu eşiği aşan slaytlar kartı
+ * doldurmak yerine bulanık arka plan üstünde eksiksiz gösterilir. */
+const MAX_CROP_FACTOR = 1.2;
+/** Eksiksiz gösterim kutusunun tabandan uzaklığı: alt bilgi panelinin üst
+ * kısmı görselin üzerine biner, panelin altındaki alan bulanık fona kalır. */
+const FIT_BOX_BOTTOM_INSET = SHEET_MIN_HEIGHT - 44;
+/** Eksiksiz gösterimde arkadaki kopyanın bulanıklığı. */
+const FIT_BACKDROP_BLUR = 32;
+/** Eksiksiz gösterimde bulanık fonun üzerine binen yumuşak karartma. */
+const FIT_SCRIM_COLOR = 'rgba(0,0,0,0.30)';
 const OPEN_DURATION_MS = 320;
 const CLOSE_DURATION_MS = 230;
 const DRAG_CLOSE_DURATION_MS = 185;
@@ -138,8 +150,31 @@ function infoFromTarget(target: UserPreviewTarget): PreviewInfo | null {
   };
 }
 
+/** cover uygulanırsa kenarlarda kaybolan oranın çarpanı (1 = kırpma yok).
+ * Ölçüler bilinmiyorsa sonsuz döner ve slayt temkinli biçimde eksiksiz
+ * gösterilir; görsel yüklenince gerçek oranla yeniden karar verilir. */
+function cropFactor(
+  boxWidth: number,
+  boxHeight: number,
+  imageWidth: number,
+  imageHeight: number
+): number {
+  if (!(boxWidth > 0) || !(boxHeight > 0) || !(imageWidth > 0) || !(imageHeight > 0)) {
+    return Number.POSITIVE_INFINITY;
+  }
+  const box = boxHeight / boxWidth;
+  const image = imageHeight / imageWidth;
+  return image > box ? image / box : box / image;
+}
+
 /** Önizleme kartındaki video slaytı: sessiz, döngülü, yalnızca aktifken oynar. */
-function PreviewVideo({ uri }: { uri: string }) {
+function PreviewVideo({
+  uri,
+  contentFit,
+}: {
+  uri: string;
+  contentFit: 'cover' | 'contain';
+}) {
   const player = useVideoPlayer(uri, (instance) => {
     instance.muted = true;
     instance.loop = true;
@@ -157,23 +192,53 @@ function PreviewVideo({ uri }: { uri: string }) {
   return (
     <VideoView
       player={player}
-      style={StyleSheet.absoluteFill}
+      style={contentFit === 'contain' ? styles.fitBox : StyleSheet.absoluteFill}
       nativeControls={false}
-      contentFit="cover"
+      contentFit={contentFit}
       pointerEvents="none"
     />
   );
 }
 
 /**
- * Slayt görseli. FlatList hücresi yeniden kurulurken expo-image'ın
- * recyclingKey/geçiş animasyonuyla görüntüyü temizlemesine izin verilmez;
- * Android'de ilk açılışta büyük görselin boş kalmasının önüne geçer.
+ * Slayt görseli (video için kapak karesi). Kart tam ekran olduğu için cover,
+ * kare avatar ve 4:3 gibi görselleri aşırı yakınlaştırıyordu: kırpma eşiği
+ * aşıldığında görsel, aynı karenin bulanık kopyası üstünde eksiksiz gösterilir.
+ * FlatList hücresi yeniden kurulurken expo-image'ın recyclingKey/geçiş
+ * animasyonuyla görüntüyü temizlemesine izin verilmez; Android'de ilk açılışta
+ * büyük görselin boş kalmasının önüne geçer.
  */
-const PreviewSlideImage = memo(function PreviewSlideImage({ slide }: { slide: PreviewSlide }) {
+const PreviewSlideMedia = memo(function PreviewSlideMedia({
+  slide,
+  showVideo,
+  boxWidth,
+  boxHeight,
+}: {
+  slide: PreviewSlide;
+  showVideo: boolean;
+  boxWidth: number;
+  boxHeight: number;
+}) {
   const isVideo = slide.kind === 'video';
   const cover = isVideo ? slide.thumbUrl ?? null : slide.url;
   const [failedUri, setFailedUri] = useState<string | null>(null);
+  const [measured, setMeasured] = useState<{ width: number; height: number } | null>(null);
+
+  const handleLoad = useCallback((event: ImageLoadEventData) => {
+    const { width, height } = event.source;
+    if (width > 0 && height > 0) {
+      setMeasured((prev) =>
+        prev?.width === width && prev?.height === height ? prev : { width, height }
+      );
+    }
+  }, []);
+
+  const naturalWidth = slide.width ?? measured?.width ?? 0;
+  const naturalHeight = slide.height ?? measured?.height ?? 0;
+  const fit: 'cover' | 'contain' =
+    cropFactor(boxWidth, boxHeight, naturalWidth, naturalHeight) <= MAX_CROP_FACTOR
+      ? 'cover'
+      : 'contain';
 
   if (!cover || failedUri === cover) {
     return (
@@ -188,14 +253,31 @@ const PreviewSlideImage = memo(function PreviewSlideImage({ slide }: { slide: Pr
   }
 
   return (
-    <Image
-      source={{ uri: cover }}
-      style={StyleSheet.absoluteFill}
-      contentFit="cover"
-      cachePolicy="memory-disk"
-      transition={Platform.OS === 'android' ? 0 : 120}
-      onError={() => setFailedUri(cover)}
-    />
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      {fit === 'contain' ? (
+        <>
+          <Image
+            source={{ uri: cover }}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            blurRadius={FIT_BACKDROP_BLUR}
+            cachePolicy="memory-disk"
+            transition={0}
+          />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: FIT_SCRIM_COLOR }]} />
+        </>
+      ) : null}
+      <Image
+        source={{ uri: cover }}
+        style={fit === 'contain' ? styles.fitBox : StyleSheet.absoluteFill}
+        contentFit={fit}
+        cachePolicy="memory-disk"
+        transition={Platform.OS === 'android' ? 0 : 120}
+        onLoad={handleLoad}
+        onError={() => setFailedUri(cover)}
+      />
+      {isVideo && showVideo ? <PreviewVideo uri={slide.url} contentFit={fit} /> : null}
+    </View>
   );
 });
 
@@ -589,6 +671,8 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
   const username = info?.username ?? target.username;
   const targetId = info?.id ?? target.id;
   const avatarUri = info?.avatarUrl ?? target.avatarUrl ?? null;
+  /** Yazarın taktığı çerçeve: kimlik satırındaki avatarda da görünsün. */
+  const authorFrame = useAvatarFrame(targetId);
   const showEmptyMedia = slides.length === 0;
   const coverPhotos: DiscoverCoverPhoto[] = slides
     .map((slide) => ({ slide, mediaId: previewSlideCoverMediaId(slide) }))
@@ -869,7 +953,6 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
                 }}
                 style={StyleSheet.absoluteFill}
                 renderItem={({ item, index }) => {
-                  const isVideo = item.kind === 'video';
                   const active = index === slideIndexSafe;
                   return (
                     <View
@@ -878,8 +961,12 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
                         { width: slideWidth, height: cardHeight },
                       ]}
                     >
-                      <PreviewSlideImage slide={item} />
-                      {isVideo && active && visible ? <PreviewVideo uri={item.url} /> : null}
+                      <PreviewSlideMedia
+                        slide={item}
+                        showVideo={item.kind === 'video' && active && visible}
+                        boxWidth={slideWidth}
+                        boxHeight={cardHeight}
+                      />
                     </View>
                   );
                 }}
@@ -971,19 +1058,24 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
                 pressed && visitOn ? { opacity: 0.85 } : null,
               ]}
             >
-              <View style={styles.nameRow}>
-                <AppText style={styles.nameText} numberOfLines={1}>
-                  {display}
-                </AppText>
-                {info?.identityVerified ? (
-                  <VerifiedBadge size={17} gender={info.identityGender} />
-                ) : null}
-                {isVip ? <VipBadge size="xs" /> : null}
-                {isRich ? <RichBadge size="xs" /> : null}
+              <View style={styles.identityRow}>
+                <Avatar uri={avatarUri} name={display} size={46} frame={authorFrame} />
+                <View style={styles.identityText}>
+                  <View style={styles.nameRow}>
+                    <AppText style={styles.nameText} numberOfLines={1}>
+                      {display}
+                    </AppText>
+                    {info?.identityVerified ? (
+                      <VerifiedBadge size={17} gender={info.identityGender} />
+                    ) : null}
+                    {isVip ? <VipBadge size="xs" /> : null}
+                    {isRich ? <RichBadge size="xs" /> : null}
+                  </View>
+                  <AppText style={styles.usernameText} numberOfLines={1}>
+                    @{username}
+                  </AppText>
+                </View>
               </View>
-              <AppText style={styles.usernameText} numberOfLines={1}>
-                @{username}
-              </AppText>
             </Pressable>
 
             {notFound ? (
@@ -1304,6 +1396,15 @@ const styles = themedStyles(() =>
       justifyContent: 'center',
       backgroundColor: '#141416',
     },
+    /** Eksiksiz gösterim kutusu: görsel alt bilgi panelinin altına taşmaz,
+     * panelin üst kenarı hafifçe görselin üzerine biner. */
+    fitBox: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: FIT_BOX_BOTTOM_INSET,
+    },
     topScrim: {
       position: 'absolute',
       top: 0,
@@ -1416,6 +1517,16 @@ const styles = themedStyles(() =>
     },
     identityBlock: {
       paddingVertical: 2,
+      gap: 3,
+    },
+    /** Avatar solda, ad ve kullanıcı adı sağında: kart açılınca kim olduğu anlaşılsın. */
+    identityRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 11,
+    },
+    identityText: {
+      flex: 1,
       gap: 3,
     },
     nameRow: {

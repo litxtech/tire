@@ -1,5 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { trackAction } from '@/features/activity/tracker';
+import { parseMessage } from '@/features/messages/api';
+import type { ChatMessage } from '@/features/messages/types';
 import type { TranslationKey } from '@/i18n';
 import { DataError } from '@/services/dataErrors';
 import { supabase } from '@/services/supabase';
@@ -307,5 +309,51 @@ export async function sendProfileGiftWithRetry(
   } catch {
     await new Promise((resolve) => setTimeout(resolve, 650));
     return sendProfileGift(recipientId, giftId, quantity, idempotencyKey);
+  }
+}
+
+/**
+ * Sohbete hediye gönderir. Sunucu para hareketini profil hediyesi yoluyla
+ * yapar, ayrıca sohbet akışına düşen hediye balonunu döndürür; ikisi tek
+ * işlemdedir. Balon, mesajın kendi kimliğiyle akışa girer (retry'da çift
+ * balon olmaz).
+ */
+export async function sendChatGift(
+  conversationId: string,
+  giftId: string,
+  quantity: number,
+  idempotencyKey: string = Crypto.randomUUID()
+): Promise<{ event: ProfileGiftEvent; message: ChatMessage | null }> {
+  const { data, error } = await supabase.rpc('send_chat_gift', {
+    p_conversation_id: conversationId,
+    p_gift_id: giftId,
+    p_quantity: quantity,
+    p_idempotency_key: idempotencyKey,
+  });
+  if (error) throw toGiftError(error);
+  const row = (data ?? null) as { event?: unknown; message?: unknown } | null;
+  const event = mapProfileGiftEvent(row?.event);
+  if (!event) throw new DataError('gifts.error.failed');
+  const raw = row?.message;
+  const message =
+    raw && typeof raw === 'object'
+      ? parseMessage(raw as Parameters<typeof parseMessage>[0])
+      : null;
+  trackAction('gift_sent', { surface: 'chat', quantity });
+  return { event, message };
+}
+
+/** Ağ hatasında aynı anahtarla tekrar dener; ikinci kez coin düşmez. */
+export async function sendChatGiftWithRetry(
+  conversationId: string,
+  giftId: string,
+  quantity: number
+): Promise<{ event: ProfileGiftEvent; message: ChatMessage | null }> {
+  const idempotencyKey = Crypto.randomUUID();
+  try {
+    return await sendChatGift(conversationId, giftId, quantity, idempotencyKey);
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, 650));
+    return sendChatGift(conversationId, giftId, quantity, idempotencyKey);
   }
 }

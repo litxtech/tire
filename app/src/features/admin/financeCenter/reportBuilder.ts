@@ -1,7 +1,7 @@
 import { fmtCoins, fmtDateTime, fmtMoney, fmtNumber } from '@/features/admin/format';
 import { fcRpc, type Rec } from './api';
 import { buildFilters, filterSummaryText, hourValue, type FinanceFiltersState } from './filters';
-import type { MobileReportDoc, PdfChart, PdfSummaryCard, PdfTable } from './pdf';
+import { pdfPersonCell, type MobileReportDoc, type PdfChart, type PdfSummaryCard, type PdfTable } from './pdf';
 
 export const MOBILE_REPORT_KINDS: { key: string; label: string; archiveKind: string; description: string }[] = [
   { key: 'overview', label: 'Genel platform geliri', archiveKind: 'overview', description: '15 temel finans kartı, gelir kaynakları, ülke ve platform dağılımı.' },
@@ -502,7 +502,7 @@ export async function gatherMobileReport(
           ],
           rows: rows.map((r) => [
             fmtDateTime(r.created_at as string | undefined),
-            r.username ? `@${r.username}` : s(r.user_id),
+            pdfPersonCell(r.username ? `@${r.username}` : s(r.user_id), r.avatar_url),
             s(r.package_name ?? r.package_code),
             fmtMoney(Number(r.amount_minor ?? 0), String(r.currency ?? 'USD')),
             n(r.total_coins),

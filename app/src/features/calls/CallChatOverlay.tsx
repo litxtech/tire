@@ -7,7 +7,6 @@ import {
   Animated,
   Easing,
   Keyboard,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -22,6 +21,7 @@ import { radius, spacing } from '@/constants/theme';
 import { displayName } from '@/features/profile/utils';
 import type { PublicProfile } from '@/features/profile/types';
 import { GIFT_BY_ID, GIFT_IMAGES, GIFT_NAME_KEYS } from '@/features/gifts/catalog';
+import { NEEDS_MANUAL_LIFT, useKeyboardLift } from '@/features/messages/useKeyboardLift';
 import type { CallChatMessage } from './useCallChat';
 import { CALL_VOICE_UNLOCK_COINS } from './api';
 import { formatNumberValue } from '@/i18n/formatting';
@@ -72,48 +72,8 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /**
- * Android 15 (API 35) ile pencere zorunlu edge-to-edge oldu: windowSoftInputMode
- * adjustResize uygulanmıyor, klavye içeriğin üstüne biniyor. Cihazda doğrulandı —
- * klavye açıkken bile pencere çerçevesi [0,0][1080,2400] kalıyor. Daha eski
- * Android sürümlerinde pencere hâlâ küçüldüğü için elle kaldırma uygulanmamalı,
- * aksi halde panel klavyenin üstüne boşlukla çıkar.
+ * Klavye kaldırma mantığı mesaj girişiyle ortak: bkz. useKeyboardLift.
  */
-const NEEDS_MANUAL_LIFT =
-  Platform.OS === 'ios' || (Platform.OS === 'android' && Number(Platform.Version) >= 35);
-
-function useKeyboardLift() {
-  const [lift] = useState(() => new Animated.Value(0));
-  const [height, setHeight] = useState(0);
-
-  useEffect(() => {
-    if (!NEEDS_MANUAL_LIFT) return undefined;
-    // Android yalnızca Did* olaylarını yayınlar; iOS'ta will* klavyeyle senkron gider.
-    const shown = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (event) => {
-      setHeight(event.endCoordinates.height);
-      Animated.timing(lift, {
-        toValue: event.endCoordinates.height,
-        duration: Math.max(event.duration ?? 0, 180),
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: false,
-      }).start();
-    });
-    const hidden = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', (event) => {
-      setHeight(0);
-      Animated.timing(lift, {
-        toValue: 0,
-        duration: Math.max(event.duration ?? 0, 160),
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: false,
-      }).start();
-    });
-    return () => {
-      shown.remove();
-      hidden.remove();
-    };
-  }, [lift]);
-
-  return { lift, height };
-}
 
 export function CallChatOverlay({
   peer,

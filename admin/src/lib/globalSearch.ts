@@ -59,6 +59,8 @@ const superAdminOnly: Visible = (has, role) => has('users.manage') && role === '
 const liveCallsVisible: Visible = (has, role) =>
   has('calls.view') && ['super_admin', 'admin', 'moderator'].includes(role);
 
+const walletCoinsVisible: Visible = (has) => has('users.view') && has('finance.view');
+
 const SEARCH_PAGES: readonly SearchPageDef[] = [
   {
     id: 'page-dashboard',
@@ -261,6 +263,17 @@ const SEARCH_PAGES: readonly SearchPageDef[] = [
       { id: 'rewards', label: 'Ödüller', keywords: 'reward ödül' },
       { id: 'campaign', label: 'Kampanya', keywords: 'campaign kampanya aşama' },
     ],
+  },
+  {
+    id: 'page-wallet-coins',
+    label: 'Güncel Cüzdan Coin',
+    description: 'Tüm kullanıcıların anlık coin bakiyeleri; en yüksekten en düşüğe, kaynak ve harcama dökümüyle.',
+    group: 'Finans',
+    path: '/wallet-coins',
+    icon: 'wallet',
+    keywords:
+      'guncel cuzdan coin bakiye balance wallet anlik listes siralama yuksek dusuk kaynaq nereden geldi harcama kazan pdf yenileme auto refresh',
+    visible: walletCoinsVisible,
   },
   {
     id: 'page-wealth',
@@ -477,6 +490,17 @@ const SEARCH_PAGES: readonly SearchPageDef[] = [
     ],
   },
   {
+    id: 'page-info-requests',
+    label: 'Kimlik / Banka Talepleri',
+    description: 'Kullanıcıdan kimlik veya banka bilgisi isteme kuyruğu; beyanları incele, kopyala, PDF al.',
+    group: 'Kullanıcılar',
+    path: '/info-requests',
+    icon: 'kyc',
+    keywords:
+      'kimlik banka talebi bilgi talebi identity bank iban swift kisisel veri beyan form talep talepler inceleme kabul red iptal',
+    visible: anyOf('users.info_requests.view'),
+  },
+  {
     id: 'page-kyc',
     label: 'KYC',
     description: 'Kimlik doğrulama kuyruğu, belgeler ve kararlar.',
@@ -519,12 +543,12 @@ const SEARCH_PAGES: readonly SearchPageDef[] = [
   {
     id: 'page-support',
     label: 'Destek',
-    description: 'Kullanıcıların uygulama içinden açtığı destek talepleri.',
+    description: '@sigo sohbetleri ve destek talepleri tek gelen kutusunda; balon olarak yanıtla.',
     group: 'Kullanıcılar',
     path: '/support',
     icon: 'support',
-    keywords: 'destek support talep talepler ticket yardım',
-    visible: anyOf('support.view'),
+    keywords: 'destek support talep talepler ticket yardım sigo resmi hesap mesaj inbox gelen kutusu',
+    visible: anyOf('support.view', 'official_messages.view'),
   },
   {
     id: 'page-localization',

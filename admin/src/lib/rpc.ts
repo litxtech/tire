@@ -34,6 +34,7 @@ const MESSAGES: Record<string, string> = {
   invalid_message: 'Mesaj 1-4000 karakter arasında olmalıdır.',
   account_not_active: 'Hesap etkin değil; bu kullanıcıya mesaj gönderilemez.',
   blocked: 'Engel nedeniyle bu kullanıcıya mesaj gönderilemez.',
+  conversation_not_found: 'Bu sohbet resmî hesabın gelen kutusunda değil.',
   message_not_delivered: 'Mesaj teslim edilemedi; lütfen tekrar deneyin.',
   cannot_modify_self: 'Kendi hesabınızda bu işlemi yapamazsınız.',
   super_admin_required: 'Bu işlem yalnızca Süper Admin tarafından yapılabilir.',
@@ -109,6 +110,8 @@ const MESSAGES: Record<string, string> = {
   invalid_usd_per_coin: 'Coin başına USD değeri sıfırdan büyük olmalıdır.',
   invalid_adjustment: 'Düzeltme tutarı veya gerekçesi geçersiz.',
   insufficient_coin_balance: "Coin bakiyesi bu düzeltme için yetersiz.",
+  earnings_in_transaction:
+    'Bu hesabın çekim talebi işlemde; kazanç bakiyesi çekim tutarının altına düşürülemez.',
   invalid_kyc_status: 'Geçersiz KYC durumu.',
   kyc_reason_required: 'Doğrulama dışındaki KYC kararları için gerekçe zorunludur.',
   withdrawal_not_found: 'Çekim talebi bulunamadı.',
@@ -281,6 +284,14 @@ const MESSAGES: Record<string, string> = {
   task_title_required: 'Görev başlığı (EN) zorunludur.',
   reward_not_held: 'Yalnızca bekletilen ödüller serbest bırakılabilir.',
   invalid_campaign_code: 'Kampanya kodu 3-60 karakter; küçük harf, rakam, tire ve alt çizgi olmalıdır.',
+  // Sigo'nun çalıştığı bankalar (partner_banks) — sunucu kalıp redleri.
+  invalid_bank_name: 'Banka adı 2-80 karakter olmalıdır.',
+  invalid_website_url: 'Web sitesi adresi https:// ile başlamalı ve 500 karakteri aşmamalıdır.',
+  invalid_signup_url: 'Kayıt bağlantısı https:// ile başlamalı ve 500 karakteri aşmamalıdır.',
+  invalid_logo_url: 'Logo adresi https:// ile başlamalı ve 500 karakteri aşmamalıdır.',
+  note_too_long: 'Notlar en fazla 240 karakter olabilir.',
+  partner_bank_not_found: 'Öneri banka kaydı bulunamadı; liste değişmiş olabilir, yenileyip tekrar deneyin.',
+  reason_too_short: 'Bu işlem için gerekçe yazılmalıdır (en az 4 karakter).',
   campaign_name_required: 'Kampanya adı (EN) zorunludur.',
   campaign_not_found: 'Kampanya bulunamadı.',
   invalid_flag_decision: 'Geçersiz risk kararı.',
@@ -338,6 +349,41 @@ const MESSAGES: Record<string, string> = {
   invalid_translation_status: 'Geçersiz çeviri durumu.',
   translations_incomplete: 'Yayınlamak için 17 dilin tamamında başlık ve içerik olmalıdır. Eksik dilleri çevirin.',
   cover_required: 'Yayınlamak için kapak görseli zorunludur.',
+  // Kimlik / banka bilgi talepleri (20270228561000_admin_info_requests.sql)
+  request_not_found: 'Bilgi talebi bulunamadı; silinmiş olabilir.',
+  invalid_request_kind: 'Geçersiz talep türü (identity/bank).',
+  invalid_request_fields: 'İstenen alan listesi geçersiz; katalogdaki alan anahtarlarını kullanın.',
+  invalid_field_values: 'Gönderilen alan değerlerinden biri biçim/uzunluk kuralına uymuyor.',
+  invalid_answers: 'Beyan cevapları geçersiz (nesne biçimi veya tür).',
+  no_fields_selected: 'En az bir alan seçmelisin.',
+  too_many_fields: 'Tek talepte en fazla 24 alan istenebilir.',
+  request_already_pending:
+    'Bu kullanıcı için aynı türde bekleyen bir talep zaten var. Açık talebi iptal edip yenisini açabilirsin.',
+  invalid_decision: 'Geçersiz inceleme kararı (accepted/rejected).',
+  invalid_request_status: 'Bu talep şu anki durumuyla bu işlemi kabul etmiyor.',
+  request_expired:
+    'Talebin son tarihi geçmiş; kullanıcı artık yanıt gönderemez. Bilgi almak için yeni bir talep aç.',
+  no_field_values: 'En az bir alanı doldurman gerekiyor.',
+  admin_info_requests_message_check: 'Talep notu en fazla 600 karakter olabilir.',
+  // Canlı alan kataloğu + yeniden açma (20270228780000, 20270228782000)
+  field_in_use:
+    'Bu alan aktif bir talepte kullanılıyor; silinemez. Önce kapat (devre dışı bırak).',
+  field_not_in_catalog: 'Bu anahtar katalogda yok; anahtarı küçük harf ve boşluksuz yaz.',
+  labels_required: 'Türkçe ve İngilizce etiket zorunludur.',
+  label_too_long: 'Etiket en fazla 90 karakter olabilir.',
+  invalid_group_key: 'Bölüm anahtarı küçük harf, rakam ve alt çizgiyle en az 2 karakter olmalı.',
+  invalid_field_definition:
+    'Alan tanımı geçersiz (anahtar, tip, uzunluk veya kalıp hatalı).',
+  field_not_requested: 'Bu alan talepte istenmemiş; önce talebe ekle.',
+  field_not_an_image: 'Bu alan görsel tipi değil; belge kaydedilemez.',
+  too_many_documents: 'Bu alan için izin verilenden fazla görsel yüklenmiş.',
+  document_already_declared: 'Bu görsel beyanda zaten kayıtlı.',
+  // Resmî hesap toplu mesajı (20270228680000_official_broadcast.sql)
+  invalid_audience: 'Geçersiz hedef kitlesi (all/segment/selected).',
+  no_sendable_targets:
+    'Seçilen filtrede gönderilebilecek aktif kullanıcı yok. Filtreyi genişlet veya hedef kitleyi değiştir.',
+  broadcast_not_found: 'Kampanya bulunamadı; liste yenilenmiş olabilir.',
+  broadcast_finished: 'Bu kampanya zaten tamamlanmış.',
 };
 
 export function friendlyError(error: unknown): string {
@@ -347,7 +393,19 @@ export function friendlyError(error: unknown): string {
     const constraint = raw.slice('delete_conflict:'.length);
     return `İlişkili bir kayıt silmeyi engelliyor (${constraint}). Önce bağlı kaydı kaldırın.`;
   }
+  const detailPrefixes: [string, string][] = [
+    ['unexpected_fields:', 'Talepte olmayan alan gönderilmiş: '],
+    ['missing_fields:', 'Zorunlu alanlar eksik: '],
+    ['invalid_field_values:', 'Biçim/uzunluk kuralına uymayan alan değerleri: '],
+    ['invalid_field_definition:', 'Alan tanımı geçersiz: '],
+  ];
+  for (const [prefix, label] of detailPrefixes) {
+    if (raw.startsWith(prefix)) return label + raw.slice(prefix.length).trim();
+  }
   if (raw.includes('JWT expired')) return 'Oturumunuz sona erdi. Yeniden giriş yapın.';
+  if (raw.includes('Could not find the function')) {
+    return 'Bu özellik henüz sunucuda hazır değil (migration uygulanmamış veya schema önbelleği tazelenmemiş).';
+  }
   if (raw.includes('duplicate key')) return 'Bu kayıt zaten mevcut.';
   if (raw.includes('permission denied')) return 'Bu işlem için yetkiniz yok.';
   if (raw.includes('Failed to fetch') || raw.includes('NetworkError')) {

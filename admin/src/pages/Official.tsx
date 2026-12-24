@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import {
   Badge,
@@ -14,6 +15,7 @@ import {
 import { useAsync, useDebouncedValue } from '../lib/hooks';
 import { formatDateTime, formatNumber } from '../lib/format';
 import { friendlyError, rpc } from '../lib/rpc';
+import { OfficialBroadcast } from '../components/OfficialBroadcast';
 
 interface OfficialAccount {
   kind: string;
@@ -118,7 +120,23 @@ function AvatarCell({
   );
 }
 
+/**
+ * Eski derin bağlantılar (@sigo gelen kutusu) artık birleşik Destek
+ * ekranında yaşıyor; buraya yalnızca resmî hesap bilgileri ve toplu mesaj
+ * gönderimi kaldı.
+ */
 export function Official() {
+  const [params] = useSearchParams();
+  const conversation = params.get('conversation');
+
+  if (conversation) {
+    return <Navigate to={`/support?conversation=${encodeURIComponent(conversation)}`} replace />;
+  }
+
+  return <OfficialContent />;
+}
+
+function OfficialContent() {
   const { hasPermission } = useAuth();
   const canSend = hasPermission('official_messages.send');
 
@@ -169,8 +187,15 @@ export function Official() {
     <>
       <PageHeader
         title="Sigo Hesabı"
-        subtitle="Yeni kayıtlara karşılama mesajı gönderen resmî hesap. Buradan resmî hesapla manuel mesaj gönderebilirsiniz."
+        subtitle={
+          <>
+            Yeni kayıtlara karşılama mesajı gönderen resmî hesap. Kullanıcıların @sigo yazdığı
+            sohbetler <Link to="/support">Destek</Link> gelen kutusunda açılır ve yanıtlanır.
+          </>
+        }
       />
+
+      <OfficialBroadcast />
 
       {panel.error && <ErrorBox error={panel.error} onRetry={panel.reload} />}
       {panel.loading && !panel.data && <Loading />}

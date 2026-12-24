@@ -26,6 +26,12 @@ interface ScreenProps extends PropsWithChildren {
   onScroll?: ComponentProps<typeof ScrollView>['onScroll'];
   /** Kaydırma olayı sıklığı (ms). */
   scrollEventThrottle?: number;
+  /**
+   * Kaydırmayla klavye kapatma biçimi. Uzun formlarda 'none' verilir: odaklanan
+   * alan artık kendiliğinden klavyenin üstüne taşındığı için, kullanıcı sayfayı
+   * oynatmaya çalışırken klavyenin kapanması yazmayı yarıda kesiyordu.
+   */
+  keyboardDismissMode?: ComponentProps<typeof ScrollView>['keyboardDismissMode'];
   /** Güvenli alan kenarları; varsayılan yalnızca üst. */
   edges?: Edge[];
 }
@@ -39,6 +45,7 @@ export function Screen({
   scrollRef,
   onScroll,
   scrollEventThrottle = 16,
+  keyboardDismissMode = 'on-drag',
   edges = ['top'],
 }: ScreenProps) {
   const { isRTL } = useI18n();
@@ -66,7 +73,7 @@ export function Screen({
             contentContainerStyle={contentStyle}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
+            keyboardDismissMode={keyboardDismissMode}
             onScroll={onScroll}
             scrollEventThrottle={scrollEventThrottle}
           >

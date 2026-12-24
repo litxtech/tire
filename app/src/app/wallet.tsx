@@ -67,6 +67,7 @@ import {
   type PaymentConfig,
 } from '@/features/payments/api';
 import { useCoinBilling } from '@/features/payments/useCoinBilling';
+import { InfoRequestBanner } from '@/features/infoRequests/InfoRequestBanner';
 import { useTheme } from '@/features/theme/ThemeProvider';
 import { CoinPackagesTab } from '@/features/wallet/components/CoinPackagesTab';
 import { EarnedTab } from '@/features/wallet/components/EarnedTab';
@@ -867,6 +868,8 @@ export default function WalletScreen() {
             />
           </View>
         ) : null}
+
+        <InfoRequestBanner />
 
         {tabReady ? (
           renderTab()

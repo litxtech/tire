@@ -307,6 +307,17 @@ export function notificationTarget(entry: NotificationEntry): Href | null {
       if (financeKind.startsWith('kyc_')) return '/earnings/kyc';
       return '/wallet';
     }
+    case 'system': {
+      // Yöneticinin açtığı kimlik/banka talebi tek dokunuşta forma veya KYC akışına götürür;
+      // duyuru zilleri doğrudan duyurunun kendisine gider (FAZ 4 deep_link);
+      // diğer sistem bildirimleri eskisi gibi detay sayfasında açılır.
+      const source = dataString(entry.data, 'source');
+      if (source !== 'info_request' && source !== 'announcement') return null;
+      const link = dataString(entry.data, 'deep_link');
+      if (!link || !link.startsWith('/')) return null;
+      if (source === 'announcement' && !link.startsWith('/announcements/')) return null;
+      return link as Href;
+    }
     default:
       return null;
   }

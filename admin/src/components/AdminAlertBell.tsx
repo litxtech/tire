@@ -28,6 +28,8 @@ interface AdminAlertItem {
 
 const EVENT_LABELS: Record<string, string> = {
   coin_purchase_paid: 'Satın alma',
+  official_inbox_message: 'Sigo mesajı',
+  official_inbox_reply: 'Sigo yanıtı',
 };
 
 function dataString(data: Record<string, unknown> | null | undefined, key: string): string | null {
@@ -50,6 +52,16 @@ function webPath(link: string | null): string | null {
       return `/purchases${query ? `?${query}` : ''}`;
     }
     return `/finance-center${qs ? `?${qs}` : ''}`;
+  }
+  if (link.startsWith('/admin/official')) {
+    // @sigo gelen kutusu artık birleşik Destek ekranında (20270228710000).
+    const qs = link.slice('/admin/official'.length);
+    return `/support${qs.startsWith('?') ? qs : ''}`;
+  }
+  if (link.startsWith('/support/') && link.length > '/support/'.length) {
+    // Destek talebi bildirimleri "/support/<id>" üretir; panelde tek gelen
+    // kutusu olduğu için sorgu parametresine çevrilir.
+    return `/support?ticket=${encodeURIComponent(link.slice('/support/'.length).split('?')[0])}`;
   }
   if (link.startsWith('/admin/')) return `/${link.slice('/admin/'.length)}`;
   if (link.startsWith('/')) return link;

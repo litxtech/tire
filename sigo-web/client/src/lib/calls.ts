@@ -21,6 +21,13 @@ export type CallEndReason =
   | 'unavailable'
   | 'insufficient_balance';
 
+/** Reasons the web client is allowed to send to end_call. */
+export type ClientCallEndReason =
+  | 'completed'
+  | 'connection_lost'
+  | 'failed'
+  | 'insufficient_balance';
+
 export interface CallRecord {
   id: string;
   roomName: string;
@@ -48,9 +55,16 @@ export interface CallBilling {
   isCaller: boolean;
   pricePerMinute: number;
   balanceTotal: number | null;
+  /** Real cumulative coins already charged for this call (server is the source of truth). */
   estimatedCharge: number;
   remainingSeconds: number | null;
   lowBalance: boolean;
+  /** Minutes that have actually been paid for so far. */
+  billedMinutes: number;
+  /** False when the caller cannot afford the next minute. */
+  nextMinutePayable: boolean;
+  /** True when billing stopped because the balance was not enough for the next minute. */
+  insufficient: boolean;
 }
 
 export interface CallRow {
@@ -155,8 +169,11 @@ export function timeoutCall(callId: string): Promise<CallRecord> {
   return rpcCall('timeout_call', { p_call_id: callId });
 }
 
-export function endCall(callId: string): Promise<CallRecord> {
-  return rpcCall('end_call', { p_call_id: callId, p_reason: 'completed' });
+export function endCall(
+  callId: string,
+  reason: ClientCallEndReason = 'completed',
+): Promise<CallRecord> {
+  return rpcCall('end_call', { p_call_id: callId, p_reason: reason });
 }
 
 export function endCallLost(callId: string): Promise<CallRecord> {
@@ -226,10 +243,21 @@ export function fetchLivekitToken(callId: string): Promise<LivekitToken> {
   });
 }
 
-export function requestBillingHeartbeat(
-  callId: string,
-): Promise<{ ok: boolean; startedAt: string | null; lastVerifiedAt: string | null; elapsedSeconds: number }> {
-  return mediaRequest('/billing/heartbeat', {
+export interface BillingHeartbeat {
+  ok: boolean;
+  startedAt: string | null;
+  lastVerifiedAt: string | null;
+  elapsedSeconds: number;
+  billedMinutes: number;
+  chargedCoins: number;
+  pricePerMinute: number;
+  balanceTotal: number | null;
+  paidUntilSeconds: number;
+  nextMinutePayable: boolean;
+}
+
+export function requestBillingHeartbeat(callId: string): Promise<BillingHeartbeat> {
+  return mediaRequest<BillingHeartbeat>('/billing/heartbeat', {
     method: 'POST',
     body: JSON.stringify({ callId }),
   });
@@ -249,6 +277,9 @@ export async function fetchCallBilling(callId: string): Promise<CallBilling> {
     estimated_charge: number;
     remaining_seconds: number | null;
     low_balance: boolean;
+    billed_minutes: number | null;
+    next_minute_payable: boolean | null;
+    insufficient: boolean | null;
   } | null;
   if (!row) throw new Error('Call billing is unavailable.');
   return {
@@ -262,6 +293,9 @@ export async function fetchCallBilling(callId: string): Promise<CallBilling> {
     estimatedCharge: row.estimated_charge,
     remainingSeconds: row.remaining_seconds,
     lowBalance: row.low_balance,
+    billedMinutes: Number(row.billed_minutes ?? 0),
+    nextMinutePayable: row.next_minute_payable !== false,
+    insufficient: row.insufficient === true,
   };
 }
 

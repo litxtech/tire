@@ -8,7 +8,7 @@ import { useFinanceFilters } from './filters';
 import { DataTable, JsonPretty, StatusBadge, Tiles, downloadBlob, dt, exportTableCsv, exportTableXlsx, logFinanceAction, money, num, toneFor } from './shared';
 import type { Rec } from './shared';
 import type { SectionProps } from './OverviewSection';
-import { buildFinancePdfBlob, reportFilename, type FinanceReportDoc } from './financeCenterPdf';
+import { buildFinancePdfBlob, pdfPersonCell, reportFilename, type FinanceReportDoc } from './financeCenterPdf';
 import { CoinRefundPanel } from './CoinRefundPanel';
 
 const LIMIT = 50;
@@ -167,7 +167,7 @@ export function PurchasesSection({
           ],
           rows: all.map((r) => [
             dt(r.created_at),
-            `@${r.username ?? '—'}`,
+            pdfPersonCell(`@${r.username ?? '—'}`, r.avatar_url),
             r.country_code ?? '—',
             r.package_name ?? r.package_code ?? '—',
             num(r.total_coins),
@@ -222,7 +222,7 @@ export function PurchasesSection({
             { label: 'Son ödeme', width: 76 },
           ],
           rows: all.map((r) => [
-            `@${r.username ?? '—'}`,
+            pdfPersonCell(`@${r.username ?? '—'}`, r.avatar_url),
             r.country_code ?? '—',
             num(r.paid_count),
             `${money(r.paid_amount_minor)}${r.currency ? ` ${r.currency}` : ''}`,

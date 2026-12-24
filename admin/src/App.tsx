@@ -17,6 +17,8 @@ import { DeletedUsers } from './pages/DeletedUsers';
 import { SelfDeletedUsers } from './pages/SelfDeletedUsers';
 import { ScreenshotAttempts } from './pages/ScreenshotAttempts';
 import { UserReport } from './pages/UserReport';
+import { WalletCoins } from './pages/WalletCoins';
+import { InfoRequests } from './pages/InfoRequests';
 import { CoinPackages } from './pages/CoinPackages';
 import { PaymentProviders } from './pages/PaymentProviders';
 import { AvatarFrames } from './pages/AvatarFrames';
@@ -191,6 +193,24 @@ export function App() {
                   <Guard any={['finance.view']}>
                     <UserReport />
                   </Guard>
+                </Guard>
+              }
+            />
+            <Route
+              path="wallet-coins"
+              element={
+                <Guard any={['users.view']}>
+                  <Guard any={['finance.view']}>
+                    <WalletCoins />
+                  </Guard>
+                </Guard>
+              }
+            />
+            <Route
+              path="info-requests"
+              element={
+                <Guard any={['users.info_requests.view']}>
+                  <InfoRequests />
                 </Guard>
               }
             />
@@ -381,7 +401,7 @@ export function App() {
             <Route
               path="support"
               element={
-                <Guard any={['support.view']}>
+                <Guard any={['support.view', 'official_messages.view']}>
                   <Support />
                 </Guard>
               }

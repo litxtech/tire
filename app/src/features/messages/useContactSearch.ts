@@ -17,11 +17,12 @@ interface ContactSearchResult {
 export function useContactSearch(
   query: string,
   femaleOnly: boolean,
-  excludeExisting: boolean
+  excludeExisting: boolean,
+  mixed = false
 ) {
   const trimmed = query.trim();
   const [reloadToken, setReloadToken] = useState(0);
-  const requestKey = `${trimmed}|${femaleOnly}|${excludeExisting}|${reloadToken}`;
+  const requestKey = `${trimmed}|${femaleOnly}|${excludeExisting}|${mixed}|${reloadToken}`;
   const [result, setResult] = useState<ContactSearchResult>({
     key: '',
     items: [],
@@ -32,7 +33,7 @@ export function useContactSearch(
     let cancelled = false;
     const timer = setTimeout(
       () => {
-        searchMessageContacts({ search: trimmed, femaleOnly, excludeExisting })
+        searchMessageContacts({ search: trimmed, femaleOnly, excludeExisting, mixed })
           .then((rows) => {
             if (!cancelled) setResult({ key: requestKey, items: rows, error: null });
           })
@@ -49,7 +50,7 @@ export function useContactSearch(
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [requestKey, trimmed, femaleOnly, excludeExisting]);
+  }, [requestKey, trimmed, femaleOnly, excludeExisting, mixed]);
 
   const loading = result.key !== requestKey;
 

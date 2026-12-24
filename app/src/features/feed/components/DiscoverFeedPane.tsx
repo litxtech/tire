@@ -13,17 +13,28 @@ import {
 } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
+import { useTabBarBottomInset } from '@/constants/tabBar';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import {
+  campaignContentOf,
+  openCampaignTarget,
+  trackCampaignShown,
+  useCampaignGridBanners,
+  CampaignGridTile,
+  type CampaignGridLayout,
+} from '@/features/campaigns';
 import { GenderPromptBanner } from '@/features/profile/components/GenderPromptBanner';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 import { DataError } from '@/services/dataErrors';
 import { runWithRetry } from '@/services/retry';
 import { fetchFeedPage, fetchFeedSettings, toFeedError } from '../api';
+import { useFeedAuthorSignals } from '../authorSignals';
+import { rankFeedPosts } from '../ranking';
 import { useFeedAdminAccess, useHiddenFeedWindows } from '../adminAccess';
 import { FeedAdminSheet, HiddenWindowsSheet } from './FeedAdminSheet';
-import { ExploreMasonry } from './ExploreMasonry';
+import { ExploreMasonry, type MasonryInsertion } from './ExploreMasonry';
 import { consumeFeedDirty, markFeedDirty } from '../refreshFlag';
 import type { FeedCursor, FeedPage, FeedPost, FeedSettings } from '../types';
 import { fetchPrivatePhotosPage, toPrivatePhotoError } from '@/features/privatePhotos/api';
@@ -32,6 +43,8 @@ import {
   isPrivatePhotosDirty,
 } from '@/features/privatePhotos/refreshFlag';
 import { PrivatePhotoGrid } from '@/features/privatePhotos/components/PrivatePhotoGrid';
+import { AdminPrivatePhotoPeek } from '@/features/admin/AdminPrivatePhotoPeek';
+import { AdminPrivatePhotoVisibilitySheet } from '@/features/admin/AdminPrivatePhotoVisibilitySheet';
 import type { PrivatePhoto, PrivatePhotoCursor } from '@/features/privatePhotos/types';
 import { subscribeDiscoverScrollToTop } from '@/features/discover/scrollToTop';
 
@@ -80,6 +93,10 @@ interface FeedPaneSnapshot {
 const feedPaneCache = new Map<string, FeedPaneSnapshot>();
 const FEED_REVALIDATE_MS = 30_000;
 const FEED_CACHE_LIMIT = 4;
+/** Ekran açıkken yeni paylaşım yoklama aralığı. */
+const LIVE_POLL_MS = 45_000;
+/** Elle yenileme ile üst üste binmesin: iki canlı tazeleme arasındaki en az süre. */
+const LIVE_MIN_GAP_MS = 8_000;
 
 /** Görünürlük değişimlerinde (ör. profil cinsiyeti) akışın bellekteki kopyasını düşürür. */
 export function clearFeedPaneCache(): void {
@@ -146,16 +163,21 @@ function FeedSkeleton() {
 
 interface DiscoverFeedPaneProps {
   onSearch?: () => void;
+  /** Gönderi pencerelerindeki arama düğmesi; verilmezse düğme çizilmez. */
+  onCallUser?: (userId: string) => void;
 }
 
-export function DiscoverFeedPane({ onSearch }: DiscoverFeedPaneProps) {
+export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps) {
   const searchEnabled = useFeature('discover.search');
   const categoriesOn = useFeature('discover.feed_categories');
   const hiddenChipOn = useFeature('discover.admin_hidden');
   const createPostOn = useFeature('discover.create_post');
   const privateNewOn = useFeature('private_photos.new');
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
+  // Izgaralar ekranın altına kadar akar; yüzen sekme kapsülü içeriğin üstünde
+  // bindığı için son satırın altına kapsül kadar boşluk bırakılır.
+  const gridBottomPadding = useTabBarBottomInset(spacing.lg);
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const cached = userId ? feedPaneCache.get(userId) ?? null : null;
@@ -187,6 +209,8 @@ export function DiscoverFeedPane({ onSearch }: DiscoverFeedPaneProps) {
   const loadedOnceRef = useRef(Boolean(cached));
   const loadedAtRef = useRef(cached?.loadedAt ?? 0);
   const itemsRef = useRef<FeedPost[]>(cached?.items ?? []);
+  const liveBusyRef = useRef(false);
+  const liveAtRef = useRef(0);
   const cursorRef = useRef<FeedCursor | null>(cached?.cursor ?? null);
   const hasMoreRef = useRef<boolean>(cached?.hasMore ?? false);
   const categoryRef = useRef<FeedCategory>('all');
@@ -223,6 +247,10 @@ export function DiscoverFeedPane({ onSearch }: DiscoverFeedPaneProps) {
   const [privateLoadingMore, setPrivateLoadingMore] = useState(false);
   const [privateError, setPrivateError] = useState<TranslationKey | null>(null);
   const [privateMoreError, setPrivateMoreError] = useState<TranslationKey | null>(null);
+  // reports.view yetkisi olan hesapta karta dokunmak orijinali bu önizlemede açar.
+  const [reviewPeekId, setReviewPeekId] = useState<string | null>(null);
+  // Akış görünürlüğü kararı: kart üzerindeki göz düğmesinden tek pencereyle verilir.
+  const [moderatePhoto, setModeratePhoto] = useState<PrivatePhoto | null>(null);
   const privateRequestRef = useRef(0);
   const privateLoadedRef = useRef(false);
   const privateItemsRef = useRef<PrivatePhoto[]>([]);
@@ -474,6 +502,50 @@ export function DiscoverFeedPane({ onSearch }: DiscoverFeedPaneProps) {
     }
   }, [scheduleCategoryFill]);
 
+  /**
+   * Canlı akış: en yeni sayfada bu elimizdekilerden yeni gönderi var mı diye
+   * bakılır ve yalnızca yeniler listenin başına eklenir. Kullanıcının daha önce
+   * yüklediği sayfalar silinmez, liste kısalmaz.
+   */
+  const mergeNewPosts = useCallback(async () => {
+    if (liveBusyRef.current || Date.now() - liveAtRef.current < LIVE_MIN_GAP_MS) return;
+    if (itemsRef.current.length === 0) return;
+    liveBusyRef.current = true;
+    liveAtRef.current = Date.now();
+    const requestId = requestRef.current;
+    try {
+      const page = await withRequestDeadline(fetchFeedPage(null));
+      if (requestRef.current !== requestId) return;
+      const known = new Set(itemsRef.current.map((item) => item.id));
+      const fresh = page.items.filter((item) => !known.has(item.id));
+      if (fresh.length === 0) return;
+      const merged = [...fresh, ...itemsRef.current];
+      itemsRef.current = merged;
+      setItems(merged);
+      loadedAtRef.current = Date.now();
+    } catch {
+      // Sessiz: canlı yoklama akışı asla hata ekranına dönüştürmez.
+    } finally {
+      liveBusyRef.current = false;
+    }
+  }, []);
+
+  // Yeni paylaşımın anında düşmesi için feed_posts'un realtime yayına alınması
+  // gerekiyor; tablo RLS + select yetkisi olmadan yayına alınamadığı için şimdilik
+  // tek yol aşağıdaki ekran açıkken yapılan yoklama.
+
+  // Ekran açıkken periyodik yoklama: yeni paylaşımlar başa eklenir.
+  useFocusEffect(
+    useCallback(() => {
+      if (!userId) return;
+      const timer = setInterval(() => {
+        if (AppState.currentState !== 'active') return;
+        void mergeNewPosts();
+      }, LIVE_POLL_MS);
+      return () => clearInterval(timer);
+    }, [mergeNewPosts, userId])
+  );
+
   // useFocusEffect bazen ilk mount'ta tetiklenmeyebilir; güvenlik için useEffect ile de initial load.
   useEffect(() => {
     if (!userId || loadedOnceRef.current) return;
@@ -588,6 +660,7 @@ export function DiscoverFeedPane({ onSearch }: DiscoverFeedPaneProps) {
       if (next === 'private' && restrictedRef.current) return;
       categoryRef.current = next;
       setCategory(next);
+      setReviewPeekId(null);
       if (next === 'private') {
         if (!privateLoadedRef.current) {
           void loadPrivatePhotos('initial');
@@ -671,10 +744,18 @@ export function DiscoverFeedPane({ onSearch }: DiscoverFeedPaneProps) {
     setHiddenSheetOpen(false);
   }, []);
 
+  // Pencerelerin otomatik sırası yazar sinyallerini (profil ziyareti, cinsiyet,
+  // ücret, ülke) kullanır; ızgara aynı önbelleği paylaştığı için ek istek atmaz.
+  const authorIds = useMemo(
+    () => Array.from(new Set(items.map((post) => post.userId))).slice(0, 100),
+    [items]
+  );
+  const signals = useFeedAuthorSignals(authorIds);
+
   const visibleItems = useMemo(() => {
     const base =
       hiddenPostIds.size > 0 ? items.filter((item) => !hiddenPostIds.has(item.id)) : items;
-    if (category === 'all') return base;
+    if (category === 'all') return rankFeedPosts(base, signals);
     if (category === 'popular') {
       return [...base].sort(
         (a, b) =>
@@ -683,12 +764,49 @@ export function DiscoverFeedPane({ onSearch }: DiscoverFeedPaneProps) {
           b.id.localeCompare(a.id)
       );
     }
-    return base.filter((post) => matchesCategory(post, category));
-  }, [items, category, hiddenPostIds]);
+    return rankFeedPosts(
+      base.filter((post) => matchesCategory(post, category)),
+      signals
+    );
+  }, [items, category, hiddenPostIds, signals]);
 
   // Tam ekran izleyici ızgaradaki sırayı izler: alt sıradaki bir gönderiye
   // tıklanınca aşağı kaydırarak kalan tüm gönderiler sırayla izlenebilir.
   const viewerQueue = useMemo(() => visibleItems.map((item) => item.id), [visibleItems]);
+
+  // Kampanya bannerları ızgaraya yöneticinin seçtiği sıraya girer: `slot`
+  // kaçırıncı pencereden sonra geleceğini, `layout` şeklini belirler. Akışı
+  // boğmasın diye en çok üç banner basılır; hedef yol ise uygulama içindeki
+  // web sayfası ya da yöneticinin seçtiği ekran olur.
+  const campaignGridOn = useFeature('discover.campaign_banner');
+  const gridBanners = useCampaignGridBanners();
+  const turkish = useMemo(() => (locale ?? 'tr').toLowerCase().startsWith('tr'), [locale]);
+  const gridInsertions = useMemo<MasonryInsertion[]>(() => {
+    if (!campaignGridOn) return [];
+    return gridBanners.slice(0, 3).map((row) => {
+      const layout: CampaignGridLayout =
+        row.layout === 'window' || row.layout === 'portrait' ? row.layout : 'strip';
+      return {
+        key: `campaign-${row.id}`,
+        slot: row.slot ?? 0,
+        layout,
+        render: ({ width, height }) => (
+          <CampaignGridTile
+            banner={campaignContentOf(row, turkish)}
+            layout={layout}
+            width={width}
+            height={height}
+            onPress={() => openCampaignTarget(row, 'discover_grid')}
+          />
+        ),
+      };
+    });
+  }, [campaignGridOn, gridBanners, turkish]);
+
+  useEffect(() => {
+    if (!campaignGridOn) return;
+    for (const row of gridBanners.slice(0, 3)) trackCampaignShown(row, 'discover_grid');
+  }, [campaignGridOn, gridBanners]);
 
   const pushPostViewer = useCallback(
     (post: FeedPost, gift: boolean, comments = false) => {
@@ -702,6 +820,7 @@ export function DiscoverFeedPane({ onSearch }: DiscoverFeedPaneProps) {
           poster: poster ?? '',
           url: media?.url ?? '',
           kind: media?.kind ?? '',
+          mediaId: media?.id ?? '',
           ids: JSON.stringify(viewerQueue),
           index: String(itemIndex >= 0 ? itemIndex : 0),
           ...(gift ? { gift: '1' } : {}),
@@ -829,13 +948,49 @@ export function DiscoverFeedPane({ onSearch }: DiscoverFeedPaneProps) {
             onRefresh={() => void loadPrivatePhotos('refresh')}
             onRetry={() => void loadPrivatePhotos('initial')}
             onEndReached={() => void loadMorePrivatePhotos()}
-            onPressPhoto={(photo) => router.push(`/private-photos/${photo.id}`)}
+            onPressPhoto={(photo) => {
+              // Yönetici: ilana dokunmadan orijinali denetim amacıyla açar.
+              if (adminAccess.canViewReports) {
+                setReviewPeekId(photo.id);
+                return;
+              }
+              router.push(`/private-photos/${photo.id}`);
+            }}
+            onModeratePhoto={
+              adminAccess.canModerate
+                ? (photo) => {
+                    setReviewPeekId(null);
+                    setModeratePhoto(photo);
+                  }
+                : undefined
+            }
             emptyTitle={t('privatePhotos.empty.title')}
             emptyBody={t('privatePhotos.empty.body')}
             emptyActionLabel={privateNewOn ? t('privatePhotos.sell.cta') : undefined}
             onEmptyAction={privateNewOn ? () => router.push('/private-photos/new') : undefined}
             emptyIcon="lock-closed-outline"
+            bottomPadding={gridBottomPadding}
           />
+          {reviewPeekId ? (
+            <AdminPrivatePhotoPeek
+              key={reviewPeekId}
+              photoId={reviewPeekId}
+              onClose={() => setReviewPeekId(null)}
+            />
+          ) : null}
+          {moderatePhoto ? (
+            <AdminPrivatePhotoVisibilitySheet
+              key={moderatePhoto.id}
+              photo={moderatePhoto}
+              onClose={() => setModeratePhoto(null)}
+              onApplied={() => {
+                setModeratePhoto(null);
+                // Yöneticinin ızgarası kararı hemen yansıtmalı: kart silinmez,
+                // gizli ilan yöneticiye işaretli görünmeye devam eder.
+                void loadPrivatePhotos('quiet');
+              }}
+            />
+          ) : null}
         </View>
       ) : loading ? (
         <>
@@ -859,10 +1014,13 @@ export function DiscoverFeedPane({ onSearch }: DiscoverFeedPaneProps) {
         <ExploreMasonry
           listRef={masonryRef}
           header={gridHeader}
+          bottomPadding={gridBottomPadding}
           items={visibleItems}
+          insertions={gridInsertions}
           onPressPost={openPost}
           adminEnabled={adminAccess.available}
           onAdminPress={openAdminForPost}
+          onCallUser={onCallUser}
           refreshing={refreshing}
           onRefresh={() => void load('refresh')}
           onEndReached={() => void loadMore()}

@@ -18,6 +18,7 @@ import type { PublicProfile } from '@/features/profile/types';
 import type { TranslationKey } from '@/i18n';
 import { DataError } from '@/services/dataErrors';
 import { supabase } from '@/services/supabase';
+import { realtimeTopic } from '@/services/realtimeTopic';
 import {
   callErrorMessage,
   cancelCall,
@@ -33,7 +34,12 @@ import {
   timeoutCall,
   type CallRow,
 } from './api';
-import { isActiveCall, type CallEndReason, type CallPhase, type CallRecord } from './types';
+import {
+  isActiveCall,
+  type CallPhase,
+  type CallRecord,
+  type ClientCallEndReason,
+} from './types';
 import { useCallPreferences } from './preferences';
 
 export interface OfflineCallNotice {
@@ -54,7 +60,7 @@ interface CallContextValue {
   accept: () => Promise<void>;
   reject: () => Promise<void>;
   cancel: () => Promise<void>;
-  hangUp: (reason?: 'completed' | 'connection_lost') => Promise<void>;
+  hangUp: (reason?: ClientCallEndReason) => Promise<void>;
   markConnected: () => void;
   markReconnecting: () => void;
   markDisconnected: () => Promise<void>;
@@ -283,7 +289,7 @@ export function CallProvider({ children }: PropsWithChildren) {
   }, [applyServerCall]);
 
   const finishCallOnServer = useCallback(
-    (callId: string, reason: Extract<CallEndReason, 'completed' | 'connection_lost'>) => {
+    (callId: string, reason: ClientCallEndReason) => {
       const existing = pendingEndRef.current.get(callId);
       if (existing) return existing;
 
@@ -589,7 +595,7 @@ export function CallProvider({ children }: PropsWithChildren) {
   }, [commitCall, rememberEndedCall]);
 
   const hangUp = useCallback(
-    async (reason: Extract<CallEndReason, 'completed' | 'connection_lost'> = 'completed') => {
+    async (reason: ClientCallEndReason = 'completed') => {
       const current = callRef.current;
       if (!current || endingRef.current) return;
 
@@ -735,7 +741,7 @@ export function CallProvider({ children }: PropsWithChildren) {
       applyServerCall(incoming);
     };
     const channel = supabase
-      .channel(`calls:${userId}`)
+      .channel(realtimeTopic(`calls:${userId}`))
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'calls', filter: `caller_id=eq.${userId}` },

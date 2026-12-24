@@ -21,6 +21,8 @@ const EVENT_LABELS: Record<string, string> = {
   task_submission_resubmitted: 'Görev kanıtı',
   task_appeal: 'Görev itirazı',
   coin_purchase_paid: 'Satın alma',
+  official_inbox_message: 'Sigo mesajı',
+  official_inbox_reply: 'Sigo yanıtı',
 };
 
 function dataString(data: Record<string, unknown>, key: string): string | null {

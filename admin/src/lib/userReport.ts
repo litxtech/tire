@@ -1,4 +1,5 @@
 import { rpc } from './rpc';
+import { resolvePdfImages } from './pdfImages';
 import { formatMoneyMinor, formatNumber } from './format';
 import {
   accountStatus,
@@ -993,9 +994,23 @@ function minutesText(seconds: number): string {
 export function buildUserReportPdfDefinition(
   report: UserReport,
   lang: Lang = 'tr',
+  /** Önden çözülmüş `avatar URL'i → data URL` eşlemesi (pdfmake gömülü görüntü ister). */
+  images: Map<string, string> = new Map(),
 ): Record<string, unknown> {
   const s = PDF_STRINGS[lang];
   const identity = report.identity;
+  const avatar = (url: string | null | undefined): string | null =>
+    url ? (images.get(url.trim()) ?? null) : null;
+  const personNode = (label: string, url: string | null | undefined, bold = false) => {
+    const image = avatar(url);
+    if (!image) return { text: label, fontSize: 7.5, bold: bold || undefined };
+    return {
+      columns: [
+        { width: 13, image, fit: [13, 13] },
+        { width: '*', text: label, fontSize: 7.5, bold: bold || undefined, margin: [3, 0, 0, 0] },
+      ],
+    };
+  };
   const name =
     [identity.first_name, identity.last_name].filter(Boolean).join(' ') ||
     identity.display_name ||
@@ -1089,7 +1104,7 @@ export function buildUserReportPdfDefinition(
           ...report.calls.map((row) => [
             { text: pdfDate(row.created_at), fontSize: 7.5, color: PDF_MUTED },
             { text: directionLabel(row.direction, lang), fontSize: 7.5 },
-            { text: peerLabel(row.peer_name, row.peer_username), fontSize: 7.5, bold: true },
+            personNode(peerLabel(row.peer_name, row.peer_username), row.peer_avatar_url, true),
             { text: callStatusLabelLang(row.status, lang), fontSize: 7.5 },
             { text: durationText(row.duration_seconds), fontSize: 7.5, alignment: 'right' },
             { text: formatNumber(row.billed_seconds ?? 0), fontSize: 7.5, alignment: 'right' },
@@ -1218,13 +1233,37 @@ export function buildUserReportPdfDefinition(
       canvas: [{ type: 'line', x1: 0, y1: 0, x2: 523, y2: 0, lineWidth: 0.8, lineColor: PDF_LINE }],
       margin: [0, 0, 0, 14],
     },
-    { text: name, fontSize: 19, bold: true },
-    {
-      text: `@${identity.username} · ${identity.email ?? s.emailHidden}`,
-      fontSize: 9.5,
-      color: PDF_MUTED,
-      margin: [0, 2, 0, 10],
-    },
+    ...(avatar(identity.avatar_url)
+      ? [
+          {
+            columns: [
+              { width: 60, image: avatar(identity.avatar_url), fit: [60, 60] },
+              {
+                width: '*',
+                margin: [10, 0, 0, 0],
+                stack: [
+                  { text: name, fontSize: 19, bold: true },
+                  {
+                    text: `@${identity.username} · ${identity.email ?? s.emailHidden}`,
+                    fontSize: 9.5,
+                    color: PDF_MUTED,
+                    margin: [0, 2, 0, 0],
+                  },
+                ],
+              },
+            ],
+            margin: [0, 0, 0, 10],
+          },
+        ]
+      : [
+          { text: name, fontSize: 19, bold: true },
+          {
+            text: `@${identity.username} · ${identity.email ?? s.emailHidden}`,
+            fontSize: 9.5,
+            color: PDF_MUTED,
+            margin: [0, 2, 0, 10],
+          },
+        ]),
     {
       table: { widths: [82, '*', 92, '*'], body: identityRows },
       layout: {
@@ -1377,7 +1416,14 @@ export async function downloadUserReportPdf(
   report: UserReport,
   lang: Lang = 'tr',
 ): Promise<void> {
-  const definition = buildUserReportPdfDefinition(report, lang);
+  // Avatarlar iki boyutta: başlıkta 64 px, görüşme satırlarında 26 px.
+  const images = await resolvePdfImages([report.identity.avatar_url], 64);
+  const peerImages = await resolvePdfImages(
+    report.calls.map((row) => row.peer_avatar_url),
+    26,
+  );
+  for (const [url, dataUrl] of peerImages) images.set(url, dataUrl);
+  const definition = buildUserReportPdfDefinition(report, lang, images);
   const pdfMakeModule = await import('pdfmake/build/pdfmake');
   const fontsModule = await import('pdfmake/build/vfs_fonts');
   const pdfMake = (pdfMakeModule as unknown as { default?: unknown }).default ?? pdfMakeModule;

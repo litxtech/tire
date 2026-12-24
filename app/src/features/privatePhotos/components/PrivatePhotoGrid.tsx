@@ -34,12 +34,16 @@ interface PrivatePhotoGridProps {
   onEndReached: () => void;
   onPressPhoto: (photo: PrivatePhoto) => void;
   onMorePhoto?: (photo: PrivatePhoto) => void;
+  /** feed.moderate yetkili yöneticiye kart üzerindeki akış görünürlük düğmesini verir. */
+  onModeratePhoto?: (photo: PrivatePhoto) => void;
   header?: ReactElement | null;
   emptyTitle: string;
   emptyBody: string;
   emptyActionLabel?: string;
   onEmptyAction?: () => void;
   emptyIcon?: keyof typeof Ionicons.glyphMap;
+  /** Yüzen alt sekme kapsülünün son karoların üstüne binmemesi için alt boşluk. */
+  bottomPadding?: number;
   listRef?: RefObject<FlatList<PrivatePhoto> | null>;
 }
 
@@ -55,12 +59,14 @@ export function PrivatePhotoGrid({
   onEndReached,
   onPressPhoto,
   onMorePhoto,
+  onModeratePhoto,
   header = null,
   emptyTitle,
   emptyBody,
   emptyActionLabel,
   onEmptyAction,
   emptyIcon = 'lock-closed-outline',
+  bottomPadding = spacing.xl,
   listRef,
 }: PrivatePhotoGridProps) {
   const { t } = useI18n();
@@ -122,6 +128,7 @@ export function PrivatePhotoGrid({
       width={tileWidth > 0 ? tileWidth : 160}
       onPress={onPressPhoto}
       onMore={onMorePhoto}
+      onModerate={onModeratePhoto}
     />
   );
 
@@ -135,7 +142,7 @@ export function PrivatePhotoGrid({
         numColumns={COLUMNS}
         columnWrapperStyle={styles.column}
         ListHeaderComponent={header ?? undefined}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -203,7 +210,7 @@ export function PrivatePhotoGrid({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { paddingHorizontal: H_PADDING, paddingBottom: spacing.xl, flexGrow: 1 },
+  content: { paddingHorizontal: H_PADDING, flexGrow: 1 },
   column: { gap: GAP, marginBottom: GAP },
   skeletonRow: {
     flexDirection: 'row',

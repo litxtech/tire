@@ -37,6 +37,7 @@ import { ProfilePostGrid } from '@/features/feed/components/FeedGrid';
 import type { FeedPost, FeedSettings } from '@/features/feed/types';
 import { fetchProfileLevel } from '@/features/frames/api';
 import { ProfileLevelBar } from '@/features/frames/components/LevelBadge';
+import { LevelDetailSheet } from '@/features/frames/components/LevelDetailSheet';
 import type { ProfileLevelInfo } from '@/features/frames/types';
 import { FriendButton } from '@/features/friends/FriendButton';
 import { BottomSheet } from '@/features/messages/components/BottomSheet';
@@ -58,6 +59,7 @@ export default function PublicProfileScreen() {
   const { startCall } = useCall();
   const coins = useCoinPurchaseSheet(user?.id);
   const giftOn = useFeature('profile.gift');
+  const framesOn = useFeature('frames.screen');
   const { username, id } = useLocalSearchParams<{ username: string; id?: string }>();
 
   const cacheKey = id?.trim() ? id.trim() : username ?? '';
@@ -83,6 +85,7 @@ export default function PublicProfileScreen() {
   const [postCount, setPostCount] = useState<number | null>(cached?.postCount ?? null);
   const [feedSettings, setFeedSettings] = useState<FeedSettings | null>(cached?.feedSettings ?? null);
   const [levelInfo, setLevelInfo] = useState<ProfileLevelInfo | null>(cached?.levelInfo ?? null);
+  const [levelOpen, setLevelOpen] = useState(false);
   const [metricsReady, setMetricsReady] = useState(Boolean(cached?.ready));
   const [loadedAt, setLoadedAt] = useState(cached?.loadedAt ?? 0);
 
@@ -379,6 +382,7 @@ export default function PublicProfileScreen() {
         poster: poster ?? '',
         url: media?.url ?? '',
         kind: media?.kind ?? '',
+        mediaId: media?.id ?? '',
         ids: JSON.stringify(posts.map((item) => item.id)),
         index: String(index >= 0 ? index : 0),
       },
@@ -423,8 +427,8 @@ export default function PublicProfileScreen() {
             </View>
             <View style={{ width: 160, height: 14, borderRadius: 7, backgroundColor: colors.surfaceStrong }} />
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-              <View style={{ flex: 1, height: 44, borderRadius: radius.md, backgroundColor: colors.surface }} />
-              <View style={{ flex: 1, height: 44, borderRadius: radius.md, backgroundColor: colors.surface }} />
+              <View style={{ flex: 1, height: 50, borderRadius: 25, backgroundColor: colors.surface }} />
+              <View style={{ flex: 1, height: 50, borderRadius: 25, backgroundColor: colors.surface }} />
             </View>
           </View>
         ) : !profile ? (
@@ -454,7 +458,7 @@ export default function PublicProfileScreen() {
                       nextLevel={levelInfo.nextLevel}
                       isMaxLevel={levelInfo.isMaxLevel}
                       totalCoins={levelInfo.totalPurchasedCoins}
-                      onPress={() => router.push('/frames')}
+                      onPress={() => setLevelOpen(true)}
                     />
                   ) : null
                 }
@@ -548,13 +552,14 @@ export default function PublicProfileScreen() {
                 }
               >
                 {isSelf ? (
-                  <Button label={t('public.editProfile')} onPress={() => router.push('/profile/edit')} />
+                  <Button pill label={t('public.editProfile')} onPress={() => router.push('/profile/edit')} />
                 ) : blocked ? null : (
                   <>
                     <FriendButton targetUserId={profile.id} />
                     <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-                      <Button label={t('discover.call')} onPress={handleCall} style={{ flex: 1 }} />
+                      <Button pill label={t('discover.call')} onPress={handleCall} style={{ flex: 1 }} />
                       <Button
+                        pill
                         label={t('messages.startChat')}
                         variant="secondary"
                         loading={messaging}
@@ -568,8 +573,9 @@ export default function PublicProfileScreen() {
                         accessibilityLabel={t('gifts.open')}
                         onPress={openGiftSheet}
                         style={({ pressed }) => ({
-                          height: 48,
-                          borderRadius: radius.md,
+                          height: 50,
+                          // Aynı aksiyon serisindeki pill butonlarla birebir (yarıçap = yükseklik / 2).
+                          borderRadius: 25,
                           overflow: 'hidden',
                           opacity: pressed ? 0.86 : 1,
                         })}
@@ -700,6 +706,17 @@ export default function PublicProfileScreen() {
           }}
         />
       </BottomSheet>
+
+      {/* Seviye rozeti bakılan kullanıcının seviyesini açar; vitrin yalnızca kendi profilinde. */}
+      {profile && levelInfo ? (
+        <LevelDetailSheet
+          visible={levelOpen}
+          username={profile.username}
+          info={levelInfo}
+          onClose={() => setLevelOpen(false)}
+          onOpenFrames={profile.id === user?.id && framesOn ? () => router.push('/frames') : undefined}
+        />
+      ) : null}
 
       {profile && user && giftOn ? (
         <Modal

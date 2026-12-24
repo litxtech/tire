@@ -9,6 +9,11 @@ export interface PreviewSlide {
   url: string;
   thumbUrl: string | null;
   durationMs: number | null;
+  /** Slaytın doğal piksel ölçüsü. Kart medyası ve gönderi satırlarından gelir;
+   * avatar gibi bilinmeyenlerde görsel yüklenince öğrenilir. Önizleme kartı
+   * cover kırpmasının ne kadar yakınlaştıracağını bundan hesaplar. */
+  width?: number | null;
+  height?: number | null;
   /** Slaytın kaynağı: kart medyası mı, eski otomatik gönderi/avatar mı? */
   source?: 'avatar' | 'feed' | 'upload';
   /** Keşfet kartı resmi seçimi için bağlı feed_media kimliği (varsa). */
@@ -163,6 +168,8 @@ export function buildPreviewSlides(
         url: media.url,
         thumbUrl: media.thumbUrl ?? null,
         durationMs: media.durationMs ?? null,
+        width: media.width ?? null,
+        height: media.height ?? null,
         source: 'feed',
         feedMediaId: media.id,
       });
@@ -188,6 +195,8 @@ export function buildPreviewSlidesFromCardMedia(
       url,
       thumbUrl: item.thumbUrl ?? null,
       durationMs: item.durationMs ?? null,
+      width: item.width ?? null,
+      height: item.height ?? null,
       source: item.source,
       feedMediaId: item.feedMediaId,
     });

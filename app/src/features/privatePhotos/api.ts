@@ -88,6 +88,8 @@ interface RawPhoto {
   purchased_by_me?: boolean | null;
   price_paid?: number | null;
   purchased_at?: string | null;
+  /** Yalnızca feed.moderate yetkili hesabın listesinde true gelir. */
+  feed_hidden?: boolean;
   my_report?: {
     status?: string;
     reason?: string;
@@ -144,6 +146,7 @@ function mapPhoto(raw: RawPhoto): PrivatePhoto {
           resolvedAt: raw.my_report.resolved_at ?? null,
         }
       : null,
+    feedHidden: raw.feed_hidden === true,
     seller: mapSeller(raw.seller),
   };
 }

@@ -22,6 +22,18 @@ export type CallEndReason =
 
 export type CallBillingStatus = 'not_started' | 'active' | 'settled' | 'unbilled';
 
+/**
+ * İstemcinin görüşmeyi bitirirken gönderebileceği nedenler. Sunucudaki
+ * end_call/finalize_accepted_call yalnızca bunları kabul eder;
+ * 'insufficient_balance' bakiye bitip dakika sınırında durdurulan görüşmede
+ * kullanılır (dakika başı peşin ücretlendirme).
+ */
+export type ClientCallEndReason =
+  | 'completed'
+  | 'connection_lost'
+  | 'failed'
+  | 'insufficient_balance';
+
 export interface CallRecord {
   id: string;
   roomName: string;

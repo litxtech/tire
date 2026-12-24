@@ -8,6 +8,8 @@ export interface FeedAdminAccess {
   isAdmin: boolean;
   canModerate: boolean;
   canBan: boolean;
+  /** reports.view: özel fotoğraf içerikleri dâhil şikâyet/denetim ekranları. */
+  canViewReports: boolean;
   available: boolean;
   role: AdminMe['role'] | null;
 }
@@ -17,6 +19,7 @@ const EMPTY_ACCESS: FeedAdminAccess = {
   isAdmin: false,
   canModerate: false,
   canBan: false,
+  canViewReports: false,
   available: false,
   role: null,
 };
@@ -52,11 +55,13 @@ function accessFromMe(userId: string | null, me: AdminMe | null): FeedAdminAcces
   const permissions = Array.isArray(me.permissions) ? me.permissions : [];
   const canModerate = isSuper || permissions.includes('feed.moderate');
   const canBan = isSuper || permissions.includes('users.manage');
+  const canViewReports = isSuper || permissions.includes('reports.view');
   return {
     userId,
     isAdmin: true,
     canModerate,
     canBan,
+    canViewReports,
     available: canModerate || canBan,
     role: me.role,
   };

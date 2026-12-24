@@ -202,6 +202,23 @@ export async function fetchPublicProfileById(id: string): Promise<PublicProfile 
   return data ? mapPublicProfile(data as PublicProfileRow) : null;
 }
 
+/**
+ * Kart ızgaraları için yazar bilgisi: ülke bayrağı ve dakika ücreti tek sorguda
+ * gelir. RLS gizli/bloklu hesapları kendisi eler; eksik kalan yazarlar için
+ * çağıran taraf gönderi ülkesine düşer.
+ */
+export async function fetchPublicProfilesByIds(ids: string[]): Promise<Map<string, PublicProfile>> {
+  const unique = Array.from(new Set(ids.filter((id) => typeof id === 'string' && id.length > 0)));
+  const out = new Map<string, PublicProfile>();
+  if (unique.length === 0) return out;
+  const { data, error } = await supabase.from('profiles').select(PUBLIC_COLUMNS).in('id', unique);
+  if (error) throw toDataError(error, 'errors.loadFailed');
+  for (const row of (data ?? []) as PublicProfileRow[]) {
+    out.set(row.id, mapPublicProfile(row));
+  }
+  return out;
+}
+
 export async function fetchProfileGender(userId: string): Promise<MyProfile['gender']> {
   const { data, error } = await supabase
     .from('profiles')

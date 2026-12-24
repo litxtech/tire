@@ -68,6 +68,8 @@ const SECTIONS: {
     rows: [
       { key: 'tasks', label: 'notifications.prefs.tasks' },
       { key: 'finance', label: 'notifications.prefs.finance' },
+      { key: 'privatePhotoSales', label: 'notifications.prefs.privatePhotoSales' },
+      { key: 'gifts', label: 'notifications.prefs.gifts' },
       { key: 'weeklyWealth', label: 'notifications.prefs.weeklyWealth' },
     ],
   },

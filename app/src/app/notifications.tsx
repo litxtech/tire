@@ -42,6 +42,7 @@ import {
 } from '@/features/notifications/utils';
 import { useScreenProtection } from '@/features/security/useScreenProtection';
 import { supabase } from '@/services/supabase';
+import { realtimeTopic } from '@/services/realtimeTopic';
 import { useI18n } from '@/i18n';
 
 const PAGE_SIZE = 40;
@@ -247,7 +248,7 @@ function NotificationsScreenInner() {
         }, 800);
       };
       const channel = supabase
-        .channel(`notifications-page:${userId}`)
+        .channel(realtimeTopic(`notifications-page:${userId}`))
         .on(
           'postgres_changes',
           { event: 'INSERT', schema: 'public', table: 'notifications' },

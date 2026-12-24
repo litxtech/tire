@@ -67,6 +67,8 @@ import {
   restrictionSummary,
   type UserRestrictionsState,
 } from '@/features/admin/UserRestrictionsSheet';
+import { InfoRequestsPanel } from '@/features/admin/InfoRequestsPanel';
+import { InfoRequestQuickActions } from '@/features/admin/InfoRequestQuickActions';
 
 const TABS = [
   { key: 'overview', label: 'Genel Bakış' },
@@ -399,6 +401,10 @@ export default function AdminUserDetailScreen() {
   const status = user.status;
   const statusMeta = accountStatus(status);
   const sheetTitle = authSheet ? authTitle(authSheet) : statusAction?.title ?? '';
+  const canWalletCoins = has('users.view') && has('finance.view');
+  const detailTabs = has('users.info_requests.view')
+    ? [...TABS.slice(0, 4), { key: 'info', label: 'Bilgi Talepleri' }, ...TABS.slice(4)]
+    : TABS;
 
   return (
     <AdminPage>
@@ -423,7 +429,7 @@ export default function AdminUserDetailScreen() {
         keyboardShouldPersistTaps="handled"
       >
         {notice ? <InfoBanner>{notice}</InfoBanner> : null}
-        <TabsBar tabs={TABS} value={tab} onChange={setTab} />
+        <TabsBar tabs={detailTabs} value={tab} onChange={setTab} />
 
         {tab === 'overview' ? (
           <OverviewTab
@@ -441,6 +447,15 @@ export default function AdminUserDetailScreen() {
               canToggleDiscover ? () => openDiscoverSheet(user.discoverable ? 'hide' : 'show') : undefined
             }
             restrictionsReloadKey={restrictionsReloadKey}
+            onWalletCoins={
+              canWalletCoins
+                ? () =>
+                    router.push({
+                      pathname: '/admin/wallet-coins/[user_id]',
+                      params: { user_id: user.user_id },
+                    })
+                : undefined
+            }
             onOpenRestrictions={
               canManage && !isSelf && (!user.admin_member || isSuper)
                 ? () => {
@@ -449,11 +464,23 @@ export default function AdminUserDetailScreen() {
                   }
                 : undefined
             }
+            onNotice={(message) => setNotice(message)}
+            canRequestInfo={has('users.info_requests.manage')}
           />
         ) : null}
         {tab === 'levels' ? <LevelTab userId={user.user_id} /> : null}
-        {tab === 'finance' ? <FinanceTab user={user} canAdjust={canAdjust} onCoinAdjust={() => setCoinSheet(true)} /> : null}
+        {tab === 'finance' ? (
+          <FinanceTab
+            user={user}
+            canAdjust={canAdjust}
+            onCoinAdjust={() => setCoinSheet(true)}
+            onNotice={(message) => setNotice(message)}
+          />
+        ) : null}
         {tab === 'transactions' ? <TransactionsTab userId={user.user_id} /> : null}
+        {tab === 'info' && has('users.info_requests.view') ? (
+          <InfoRequestsPanel userId={user.user_id} canManage={has('users.info_requests.manage')} />
+        ) : null}
         {tab === 'calls' ? <CallsTab userId={user.user_id} /> : null}
         {tab === 'posts' ? <PostsTab userId={user.user_id} /> : null}
         {tab === 'friends' ? <FriendsTab userId={user.user_id} canManage={canManage} /> : null}
@@ -708,6 +735,9 @@ function OverviewTab({
   onDiscoverToggle,
   restrictionsReloadKey,
   onOpenRestrictions,
+  onWalletCoins,
+  onNotice,
+  canRequestInfo,
 }: {
   user: UserDetailData;
   canManage: boolean;
@@ -717,6 +747,9 @@ function OverviewTab({
   onDiscoverToggle?: () => void;
   restrictionsReloadKey: number;
   onOpenRestrictions?: () => void;
+  onWalletCoins?: () => void;
+  onNotice: (message: string) => void;
+  canRequestInfo: boolean;
 }) {
   const status = user.status;
   const email = user.email;
@@ -749,6 +782,9 @@ function OverviewTab({
         ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
           <ActionPill label="Profile git" icon="person-circle-outline" tone="neutral" onPress={onOpenProfile} />
+          {onWalletCoins ? (
+            <ActionPill label="Cüzdan coin kaynağı" icon="wallet-outline" tone="neutral" onPress={onWalletCoins} />
+          ) : null}
         </View>
       </SectionCard>
 
@@ -776,6 +812,15 @@ function OverviewTab({
           ]}
         />
       </SectionCard>
+
+      {canRequestInfo ? (
+        <SectionCard
+          title="Bilgi talebi aç"
+          subtitle="Eksik kimlik doğrulaması veya ödeme bilgisi için kullanıcıya bildirimle giden kısa form aç."
+        >
+          <InfoRequestQuickActions userId={user.user_id} username={user.username} onCreated={onNotice} />
+        </SectionCard>
+      ) : null}
 
       {canManage ? (
         <>
@@ -1032,7 +1077,17 @@ function LevelTab({ userId }: { userId: string }) {
   );
 }
 
-function FinanceTab({ user, canAdjust, onCoinAdjust }: { user: UserDetailData; canAdjust: boolean; onCoinAdjust: () => void }) {
+function FinanceTab({
+  user,
+  canAdjust,
+  onCoinAdjust,
+  onNotice,
+}: {
+  user: UserDetailData;
+  canAdjust: boolean;
+  onCoinAdjust: () => void;
+  onNotice: (message: string) => void;
+}) {
   const [withdrawOffset, setWithdrawOffset] = useState(0);
   const { has } = useAdmin();
   const canFinance = has('finance.view');
@@ -1059,10 +1114,16 @@ function FinanceTab({ user, canAdjust, onCoinAdjust }: { user: UserDetailData; c
         <StatTile label="Çekilen" value={fmtMoney(earn.withdrawn_minor)} />
       </StatGrid>
 
-      <SectionCard title="Banka bilgileri" subtitle="Yalnızca finans görüntüleme yetkisiyle gösterilir.">
-        {user.payout_methods.length === 0 ? (
+      <SectionCard title="Banka bilgileri" subtitle="Kullanıcının kendi eklediği hesaplardır.">
+        {!canFinance ? (
+          <InfoBanner tone="warning">
+            Kayıtlı banka hesaplarını görüntüleme yetkiniz yok (finance.view gerekir). Bilgi talebi
+            açıp maskeyli beyanları izlemek için Bilgi Talepleri sekasını kullanabilirsiniz.
+          </InfoBanner>
+        ) : user.payout_methods.length === 0 ? (
           <AppText variant="caption" color={colors.textSecondary}>
-            Kayıtlı banka hesabı yok veya görüntüleme yetkiniz yok.
+            Bu kullanıcının kaydettiği banka hesabı yok. Banka bilgilerini kullanıcıdan talep etmek
+            için aşağıdaki kısayolu kullanın.
           </AppText>
         ) : (
           user.payout_methods.map((method) => (
@@ -1102,6 +1163,21 @@ function FinanceTab({ user, canAdjust, onCoinAdjust }: { user: UserDetailData; c
             </View>
           ))
         )}
+        <View style={{ paddingTop: spacing.sm, gap: spacing.xs }}>
+          {has('users.info_requests.manage') ? (
+            <>
+              <AppText variant="caption" color={colors.textSecondary} style={{ fontWeight: '600' }}>
+                Bilgiler eksikse kullanıcıdan talep et
+              </AppText>
+              <InfoRequestQuickActions
+                userId={user.user_id}
+                username={user.username}
+                kinds={['bank', 'identity']}
+                onCreated={onNotice}
+              />
+            </>
+          ) : null}
+        </View>
       </SectionCard>
 
       <SectionTitle>Çekim geçmişi</SectionTitle>

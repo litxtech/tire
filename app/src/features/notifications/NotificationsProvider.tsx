@@ -11,6 +11,7 @@ import {
 import { AppState } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/services/supabase';
+import { realtimeTopic } from '@/services/realtimeTopic';
 import { fetchBadgeTotal, fetchUnreadNotifications, markNotificationsRead } from './api';
 import { syncBadgeCount } from './push';
 
@@ -86,7 +87,7 @@ export function NotificationsProvider({ children }: PropsWithChildren) {
     if (!userId) return;
     let active = true;
     const channel = supabase
-      .channel(`notifications-badge:${userId}`)
+      .channel(realtimeTopic(`notifications-badge:${userId}`))
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'notifications' },

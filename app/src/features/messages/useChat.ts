@@ -165,22 +165,32 @@ function writeChatCache(key: string, snapshot: ChatSnapshot) {
 
 /**
  * Sunucu yanıtı rozet alanı olmadan geldiğinde aynı eşe ait önceki doğrulama
- * rozetini korur; rozet ayrı istekle gelince güncellenir. Böylece sohbet açılışı
- * ek rozet sorgusunu beklemez ve tazelemede tik kaybolup yeniden belirmez.
+ * rozetini ve dakikalık fiyatını korur; rozet ayrı istekle gelince güncellenir.
+ * Böylece sohbet açılışı ek rozet sorgusunu beklemez ve tazelemede tik kaybolup
+ * yeniden belirmez, fiyat göstergesi de bir an için kaybolmaz.
  */
 function keepKnownIdentity(
   incoming: ConversationSummary | null,
   previous: ConversationSummary | null
 ): ConversationSummary | null {
   if (!incoming || !previous || incoming.peer.id !== previous.peer.id) return incoming;
-  if (!previous.peer.identityVerified && !previous.peer.identityGender) return incoming;
-  if (incoming.peer.identityVerified || incoming.peer.identityGender) return incoming;
+  const knownPrice = previous.peer.pricePerMinute ?? null;
+  const hadIdentity = previous.peer.identityVerified || Boolean(previous.peer.identityGender);
+  const incomingHasIdentity =
+    incoming.peer.identityVerified || Boolean(incoming.peer.identityGender);
+  if (!hadIdentity && knownPrice === null) return incoming;
+  if (incomingHasIdentity && typeof incoming.peer.pricePerMinute === 'number') return incoming;
+  if (incomingHasIdentity) {
+    // Rozetler sunucudan geldi, fiyat henüz boş: önceki bilinen fiyatı koru.
+    return { ...incoming, peer: { ...incoming.peer, pricePerMinute: knownPrice } };
+  }
   return {
     ...incoming,
     peer: {
       ...incoming.peer,
       identityVerified: previous.peer.identityVerified,
       identityGender: previous.peer.identityGender,
+      pricePerMinute: incoming.peer.pricePerMinute ?? knownPrice,
     },
   };
 }
@@ -514,6 +524,7 @@ export function useChat(conversationId: string) {
                       ...prev.conversation.peer,
                       identityVerified: hydrated.peer.identityVerified,
                       identityGender: hydrated.peer.identityGender,
+                      pricePerMinute: hydrated.peer.pricePerMinute ?? null,
                     },
                   },
                 };
@@ -955,5 +966,6 @@ export function useChat(conversationId: string) {
     markReadSoon,
     updateFlags,
     addTranslation,
+    applyServerMessage,
   };
 }

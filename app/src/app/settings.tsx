@@ -17,6 +17,7 @@ import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { env } from '@/config/env';
 import { useAuth } from '@/contexts/AuthContext';
 import { adminRpc, type AdminMe } from '@/features/admin/api';
+import { useAnnouncementUnread } from '@/features/announcements';
 import { useAdminQuery } from '@/features/admin/hooks';
 import { signOutLocal } from '@/features/auth/api';
 import { useCallPreferences } from '@/features/calls/preferences';
@@ -98,10 +99,15 @@ function SettingsScreenInner() {
   const callSystemOn = useFeature('settings.call_system_settings');
   const pushWealthOn = useFeature('settings.push_wealth');
   const pushFriendsOn = useFeature('settings.push_friends');
+  const notifPrefsOn = useFeature('settings.notification_preferences');
   const autoMsgOn = useFeature('settings.auto_message');
   const appearanceOn = useFeature('settings.appearance');
   const sessionsOn = useFeature('settings.sessions');
+  const infoRequestsOn = useFeature('settings.info_requests');
   const helpOn = useFeature('settings.help');
+  // Duyuru Merkezi: zil/ayarlar üzerinden ulaşılan tek kalıcı giriş noktası.
+  const announcementsOn = useFeature('discover.announcement_center');
+  const announcementUnread = useAnnouncementUnread(language);
   const logoutOn = useFeature('settings.logout');
   const whatsappOn = useFeature('support.whatsapp');
   const telegramOn = useFeature('support.telegram');
@@ -498,8 +504,19 @@ function SettingsScreenInner() {
       </View>
 
       <SectionLabel icon="notifications-outline" title={t('wealth.push.section')} />
-      {pushWealthOn || pushFriendsOn ? (
+      {pushWealthOn || pushFriendsOn || (user && notifPrefsOn) ? (
         <View style={settingsStyles.card}>
+          {user && notifPrefsOn ? (
+            <ListRow
+              icon="notifications-outline"
+              iconBackground={colors.accentSoft}
+              iconColor={colors.accent}
+              title={t('notifications.settingsTitle')}
+              subtitle={t('notifications.settingsSubtitle')}
+              showChevron
+              onPress={() => router.push('/notification-settings')}
+            />
+          ) : null}
           {pushWealthOn ? (
             <ToggleRow
               icon="trophy-outline"
@@ -641,6 +658,47 @@ function SettingsScreenInner() {
             subtitle={t('settings.sessionsHint')}
             showChevron
             onPress={() => router.push('/settings/sessions')}
+          />
+        ) : null}
+        {infoRequestsOn ? (
+          <ListRow
+            icon="document-text-outline"
+            iconBackground={colors.accentSoft}
+            iconColor={colors.accent}
+            title={t('infoRequests.title')}
+            subtitle={t('infoRequests.trackHint')}
+            showChevron
+            onPress={() => router.push('/info-requests')}
+          />
+        ) : null}
+        {infoRequestsOn ? (
+          <ListRow
+            icon="bookmark-outline"
+            iconBackground={colors.accentSoft}
+            iconColor={colors.accent}
+            title={t('infoRequests.myInfo.title')}
+            subtitle={t('infoRequests.myInfo.hint')}
+            showChevron
+            onPress={() => router.push('/settings/info-details')}
+          />
+        ) : null}
+        {announcementsOn ? (
+          <ListRow
+            icon="megaphone-outline"
+            iconBackground={colors.accentSoft}
+            iconColor={colors.accent}
+            title={t('announcements.title')}
+            subtitle={t('announcements.subtitle')}
+            showChevron
+            right={
+              announcementUnread.unread > 0 ? (
+                <Badge
+                  label={t('announcements.banner.newCount', { count: announcementUnread.unread })}
+                  tone="accent"
+                />
+              ) : null
+            }
+            onPress={() => router.push('/announcements')}
           />
         ) : null}
         {helpOn ? (

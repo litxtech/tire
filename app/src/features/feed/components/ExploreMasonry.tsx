@@ -5,7 +5,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import {
   memo,
   useCallback,
+  useMemo,
   type ReactElement,
+  type ReactNode,
   type RefObject,
 } from 'react';
 import {
@@ -16,11 +18,14 @@ import {
   StyleSheet,
   View,
   useWindowDimensions,
+  type GestureResponderEvent,
   type ListRenderItemInfo,
 } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { colors, themedStyles } from '@/constants/theme';
+import { flagEmoji } from '@/features/countries/helpers';
 import { useI18n } from '@/i18n';
+import { useFeedAuthorSignals, useFeedLiveAuthors } from '../authorSignals';
 import type { FeedPost } from '../types';
 import { videoDurationLabel } from './FeedGrid';
 
@@ -31,18 +36,19 @@ const H_PADDING = 0;
 const PIN_RADIUS = 8;
 /**
  * Üç sütunlu keşfet ızgarasında pencereler eşit kalır; karolar dikdörtgen
- * ve biraz daha büyük olsun diye dikey oran yukarı çekilir.
+ * ve daha büyük olsun diye dikey oran yukarı çekilir.
  */
-const TILE_RATIO = 1.4;
+const TILE_RATIO = 1.55;
+/** Yatay kampanya bandının en/oran'ı (tam genişlikte daha alçak durur). */
+const STRIP_RATIO = 0.42;
 const SCRIM_COLORS = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.58)'] as const;
-
-const keyExtractor = (post: FeedPost) => post.id;
 
 const RowSeparator = () => <View style={{ height: GAP }} />;
 
 /**
- * Keşfet penceresi: referans görseldeki gibi yalnızca kapak ve izlenme
- * sayısını gösterir; beğeni/yorum/hediye işlemleri gönderi ekranındadır.
+ * Keşfet penceresi: kapak, izlenme sayısı, yazarın bayrağı, canlı rozeti,
+ * dakikalık coin ücreti ve doğrudan arama düğmesi. Beğeni/yorum/hediye
+ * işlemleri gönderi ekranındadır.
  */
 const Pin = memo(function Pin({
   post,
@@ -50,6 +56,10 @@ const Pin = memo(function Pin({
   onPress,
   adminEnabled,
   onAdminPress,
+  isLive,
+  countryCode,
+  price,
+  onCall,
 }: {
   post: FeedPost;
   width: number;
@@ -57,10 +67,25 @@ const Pin = memo(function Pin({
   /** Yönetici yetkili hesaplarda pencereye uzun basış moderasyonu açar. */
   adminEnabled?: boolean;
   onAdminPress?: (post: FeedPost) => void;
+  /** Yazar şu anda başkasıyla görüşmede. */
+  isLive?: boolean;
+  /** Yazarın ülkesi; yoksa gönderinin ülkesi kullanılır. */
+  countryCode?: string | null;
+  /** Dakikalık coin ücreti; 0 ise rozet gösterilmez. */
+  price?: number;
+  onCall?: (userId: string) => void;
 }) {
-  const { formatNumber } = useI18n();
+  const { formatNumber, t } = useI18n();
   const adminOn = useFeature('post.admin');
+  const callFeatureOn = useFeature('discover.card_call');
   const canModerate = Boolean(adminEnabled && adminOn);
+  const handleCall = useCallback(
+    (event: GestureResponderEvent) => {
+      event.stopPropagation();
+      onCall?.(post.userId);
+    },
+    [onCall, post.userId]
+  );
   const media = post.media[0];
   if (!media) return null;
   const isVideo = media.kind === 'video';
@@ -70,6 +95,9 @@ const Pin = memo(function Pin({
     value >= 1000
       ? formatNumber(value, { notation: 'compact', maximumFractionDigits: 1 })
       : formatNumber(value);
+  const flag =
+    countryCode && /^[A-Za-z]{2}$/.test(countryCode) ? flagEmoji(countryCode) : null;
+  const showCall = Boolean(callFeatureOn && onCall) && !post.isOwner;
 
   return (
     <Pressable
@@ -111,24 +139,79 @@ const Pin = memo(function Pin({
           pointerEvents="none"
         />
 
-        {isVideo && duration ? (
-          <View style={styles.durationBadge}>
-            <AppText variant="small" style={styles.badgeText}>
-              {duration}
+        <View style={styles.topRow} pointerEvents="none">
+          {flag ? (
+            <View style={styles.flagPill}>
+              <AppText style={styles.flagText}>{flag}</AppText>
+            </View>
+          ) : (
+            <View />
+          )}
+          {isLive ? (
+            <View style={styles.livePill}>
+              <View style={styles.liveDot} />
+              <AppText style={styles.liveText} numberOfLines={1}>
+                {t('discover.live')}
+              </AppText>
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.bottomLeft} pointerEvents="none">
+          {isVideo && duration ? (
+            <View style={styles.durationBadge}>
+              <AppText variant="small" style={styles.badgeText}>
+                {duration}
+              </AppText>
+            </View>
+          ) : null}
+          <View style={styles.viewRow}>
+            <Ionicons name="eye-outline" size={13} color="#FFFFFF" />
+            <AppText variant="small" style={styles.viewText}>
+              {formatCount(post.viewCount)}
             </AppText>
           </View>
-        ) : null}
+        </View>
 
-        <View style={styles.viewRow} pointerEvents="none">
-          <Ionicons name="eye-outline" size={13} color="#FFFFFF" />
-          <AppText variant="small" style={styles.viewText}>
-            {formatCount(post.viewCount)}
-          </AppText>
+        <View style={styles.bottomRight}>
+          {price && price > 0 ? (
+            <View style={styles.pricePill} pointerEvents="none">
+              <Ionicons name="logo-bitcoin" size={10} color="#FFD24A" />
+              <AppText style={styles.priceText} numberOfLines={1}>
+                {formatCount(price)}
+              </AppText>
+            </View>
+          ) : null}
+          {showCall ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('discover.call')}
+              hitSlop={6}
+              onPress={handleCall}
+              style={({ pressed }) => [styles.callButton, pressed ? { opacity: 0.8 } : null]}
+            >
+              <Ionicons name="videocam" size={14} color="#FFFFFF" />
+            </Pressable>
+          ) : null}
         </View>
       </View>
     </Pressable>
   );
 });
+
+/**
+ * Izgaraya sabitlenecek yabancı blok (kampanya bannerı gibi). `slot` kaçırıncı
+ * pencereden sonra geleceğini söyler; `layout` şeklini belirler:
+ *   * strip    — tam genişlik yatay bant, kendi satırında.
+ *   * window   — tek pencere kadar; akışın karosuyla aynı hizada.
+ *   * portrait — dikdörtgen; iki pencere yüksekliğinde, yanına dört pencere alınır.
+ */
+export interface MasonryInsertion {
+  key: string;
+  slot: number;
+  layout: 'strip' | 'window' | 'portrait';
+  render: (size: { width: number; height: number }) => ReactNode;
+}
 
 interface ExploreMasonryProps {
   items: FeedPost[];
@@ -136,13 +219,112 @@ interface ExploreMasonryProps {
   /** Yönetici yetkisi olan hesaplarda pencereden doğrudan moderasyon açar. */
   adminEnabled?: boolean;
   onAdminPress?: (post: FeedPost) => void;
+  /** Pencerenin sağ altındaki arama düğmesi; verilmezse düğme çizilmez. */
+  onCallUser?: (userId: string) => void;
+  /** Izgaraya sabitlenecek bannerlar; boşsa akış eskisi gibi yalnızca pencere basar. */
+  insertions?: MasonryInsertion[];
   refreshing?: boolean;
   onRefresh?: () => void;
   onEndReached?: () => void;
   empty?: ReactElement | null;
   footer?: ReactElement | null;
   header?: ReactElement | null;
+  /**
+   * Liste sonunun altındaki yüzen sekme kapsülüne değmemesi için bırakılacak
+   * alt boşluk. Sekmesiz ekranlarda (ör. dünya saati) varsayılan yeterlidir.
+   */
+  bottomPadding?: number;
   listRef?: RefObject<FlatList<FeedPost> | null>;
+}
+
+type Cell = { key: string; node: ReactNode };
+
+type Block =
+  | { kind: 'row'; key: string; cells: Cell[] }
+  | { kind: 'wide'; key: string; node: ReactNode }
+  | { kind: 'feature'; key: string; node: ReactNode; cells: Cell[] };
+
+/**
+ * Blokları dizer: üçerli pencere satırları, tam genişlik bantlar ve
+ * dikdörtgen banner + yanındaki pencereler. Sıra asla bozulmaz; banner
+ * yöneticinin seçtiği slot'a düşer.
+ */
+function buildBlocks(
+  items: FeedPost[],
+  insertions: MasonryInsertion[],
+  renderPost: (post: FeedPost) => ReactNode,
+  sizes: { columnWidth: number; tileHeight: number; stripWidth: number; stripHeight: number; featureHeight: number }
+): Block[] {
+  const blocks: Block[] = [];
+  let row: Cell[] = [];
+  const flush = () => {
+    if (row.length === 0) return;
+    blocks.push({ kind: 'row', key: `r-${row[0]!.key}`, cells: row });
+    row = [];
+  };
+
+  // Slot'lar pencere sayısına sıkıştırılır; liste uzayınca banner sona kayar.
+  const bySlot = new Map<number, MasonryInsertion[]>();
+  for (const insertion of insertions) {
+    const slot = Math.min(Math.max(0, Math.round(insertion.slot) || 0), items.length);
+    const bucket = bySlot.get(slot);
+    if (bucket) bucket.push(insertion);
+    else bySlot.set(slot, [insertion]);
+  }
+
+  const cellOf = (insertion: MasonryInsertion, width: number, height: number): Cell => ({
+    key: insertion.key,
+    node: insertion.render({ width, height }),
+  });
+
+  let index = 0;
+  while (index <= items.length) {
+    for (const insertion of bySlot.get(index) ?? []) {
+      if (insertion.layout === 'strip') {
+        flush();
+        blocks.push({
+          kind: 'wide',
+          key: `w-${insertion.key}`,
+          node: insertion.render({ width: sizes.stripWidth, height: sizes.stripHeight }),
+        });
+        continue;
+      }
+      if (insertion.layout === 'portrait') {
+        flush();
+        const companions = items.slice(index, index + 4);
+        if (companions.length === 0) {
+          // Yanına pencere yoksa bant gibi tam genişlik çizilir; boşluk kalmaz.
+          blocks.push({
+            kind: 'wide',
+            key: `w-${insertion.key}`,
+            node: insertion.render({ width: sizes.stripWidth, height: sizes.stripHeight }),
+          });
+          continue;
+        }
+        const cells: Cell[] = [];
+        for (const post of companions) {
+          cells.push({ key: post.id, node: renderPost(post) });
+        }
+        blocks.push({
+          kind: 'feature',
+          key: `f-${insertion.key}`,
+          node: insertion.render({ width: sizes.columnWidth, height: sizes.featureHeight }),
+          cells,
+        });
+        index += companions.length;
+        continue;
+      }
+      row.push(cellOf(insertion, sizes.columnWidth, sizes.tileHeight));
+      if (row.length === COLUMNS) flush();
+    }
+    if (index >= items.length) break;
+    const post = items[index]!;
+    row.push({ key: post.id, node: renderPost(post) });
+    if (row.length === COLUMNS) flush();
+    index += 1;
+  }
+  flush();
+  return blocks;
 }
 
 export function ExploreMasonry({
@@ -150,57 +332,133 @@ export function ExploreMasonry({
   onPressPost,
   adminEnabled,
   onAdminPress,
+  onCallUser,
+  insertions,
   refreshing = false,
   onRefresh,
   onEndReached,
   empty,
   footer,
   header,
+  bottomPadding = 32,
   listRef,
 }: ExploreMasonryProps) {
   const { width } = useWindowDimensions();
   const columnWidth = Math.floor((width - H_PADDING * 2 - GAP * (COLUMNS - 1)) / COLUMNS);
   const tileHeight = Math.round(columnWidth * TILE_RATIO);
   const rowHeight = tileHeight + GAP;
+  const stripHeight = Math.round(width * STRIP_RATIO);
+  const featureHeight = tileHeight * 2 + GAP;
 
-  const renderItem = useCallback(
-    ({ item }: ListRenderItemInfo<FeedPost>) => (
-      <Pin
-        post={item}
-        width={columnWidth}
-        onPress={onPressPost}
-        adminEnabled={adminEnabled}
-        onAdminPress={onAdminPress}
-      />
-    ),
-    [columnWidth, onPressPost, adminEnabled, onAdminPress]
+  const authorIds = useMemo(
+    () => Array.from(new Set(items.map((post) => post.userId))).slice(0, 100),
+    [items]
+  );
+  const signals = useFeedAuthorSignals(authorIds);
+  const liveIds = useFeedLiveAuthors(authorIds);
+
+  const renderPost = useCallback(
+    (post: FeedPost) => {
+      const meta = signals.get(post.userId);
+      return (
+        <Pin
+          key={post.id}
+          post={post}
+          width={columnWidth}
+          onPress={onPressPost}
+          adminEnabled={adminEnabled}
+          onAdminPress={onAdminPress}
+          isLive={liveIds.has(post.userId)}
+          countryCode={meta?.countryCode ?? post.countryCode}
+          price={meta?.pricePerMinute ?? 0}
+          onCall={onCallUser}
+        />
+      );
+    },
+    [columnWidth, onPressPost, adminEnabled, onAdminPress, onCallUser, signals, liveIds]
+  );
+
+  const blocks = useMemo(
+    () =>
+      buildBlocks(items, insertions ?? [], renderPost, {
+        columnWidth,
+        tileHeight,
+        stripWidth: width - H_PADDING * 2,
+        stripHeight,
+        featureHeight,
+      }),
+    [columnWidth, featureHeight, insertions, items, renderPost, stripHeight, tileHeight, width]
+  );
+
+  /** Satır ofsetleri: blok yükseklikleri farklı olduğu için toplam önceden hesaplanır. */
+  const offsets = useMemo(() => {
+    const values: number[] = [0];
+    let offset = 0;
+    for (const block of blocks) {
+      offset += (block.kind === 'wide' ? stripHeight : block.kind === 'feature' ? featureHeight : tileHeight) + GAP;
+      values.push(offset);
+    }
+    return values;
+  }, [blocks, featureHeight, stripHeight, tileHeight]);
+
+  const renderBlock = useCallback(
+    ({ item }: ListRenderItemInfo<Block>) => {
+      if (item.kind === 'wide') {
+        return (
+          <View style={[styles.blockRow, { height: stripHeight, paddingHorizontal: H_PADDING }]}>{item.node}</View>
+        );
+      }
+      if (item.kind === 'feature') {
+        return (
+          <View style={[styles.blockRow, { height: featureHeight }]}>
+            {item.node}
+            <View style={styles.featureColumn}>
+              {item.cells.slice(0, 2).map((cell) => (
+                <View key={cell.key}>{cell.node}</View>
+              ))}
+            </View>
+            <View style={styles.featureColumn}>
+              {item.cells.slice(2, 4).map((cell) => (
+                <View key={cell.key}>{cell.node}</View>
+              ))}
+            </View>
+          </View>
+        );
+      }
+      return (
+        <View style={[styles.blockRow, { minHeight: tileHeight }]}>
+          {item.cells.map((cell) => (
+            <View key={cell.key}>{cell.node}</View>
+          ))}
+        </View>
+      );
+    },
+    [featureHeight, stripHeight, tileHeight]
   );
 
   const getItemLayout = useCallback(
-    (_data: ArrayLike<FeedPost> | null | undefined, index: number) => ({
-      length: rowHeight,
-      offset: rowHeight * index,
+    (_data: ArrayLike<Block> | null | undefined, index: number) => ({
+      length: index < offsets.length - 1 ? offsets[index + 1]! - offsets[index]! : rowHeight,
+      offset: offsets[index] ?? 0,
       index,
     }),
-    [rowHeight]
+    [offsets, rowHeight]
   );
 
   return (
     <FlatList
-      ref={listRef}
-      data={items}
-      keyExtractor={keyExtractor}
-      renderItem={renderItem}
-      numColumns={COLUMNS}
+      ref={listRef as unknown as RefObject<FlatList<Block> | null>}
+      data={blocks}
+      keyExtractor={(block) => block.key}
+      renderItem={renderBlock}
       style={{ flex: 1 }}
-      contentContainerStyle={{ flexGrow: 1, paddingTop: 2, paddingBottom: 32 }}
-      columnWrapperStyle={{ gap: GAP, paddingHorizontal: H_PADDING }}
+      contentContainerStyle={{ flexGrow: 1, paddingTop: 2, paddingBottom: bottomPadding }}
       ItemSeparatorComponent={RowSeparator}
       showsVerticalScrollIndicator={false}
       // Başlık eklendiğinde sabit satır ofseti kayar; ölçüm FlatList'e bırakılır.
       getItemLayout={header ? undefined : getItemLayout}
-      initialNumToRender={9}
-      maxToRenderPerBatch={9}
+      initialNumToRender={5}
+      maxToRenderPerBatch={5}
       updateCellsBatchingPeriod={50}
       windowSize={5}
       removeClippedSubviews={Platform.OS === 'android'}
@@ -224,6 +482,16 @@ export function ExploreMasonry({
 }
 
 const styles = themedStyles(() => StyleSheet.create({
+  blockRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'flex-start' as const,
+    gap: GAP,
+    paddingHorizontal: H_PADDING,
+  },
+  featureColumn: {
+    flexDirection: 'column' as const,
+    gap: GAP,
+  },
   placeholder: {
     position: 'absolute',
     top: 0,
@@ -240,10 +508,64 @@ const styles = themedStyles(() => StyleSheet.create({
     bottom: 0,
     height: '45%',
   },
-  durationBadge: {
+  topRow: {
     position: 'absolute',
-    top: 8,
+    top: 6,
+    start: 6,
+    end: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 4,
+  },
+  flagPill: {
+    paddingHorizontal: 5,
+    height: 20,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.55)',
+  },
+  flagText: {
+    fontSize: 12,
+    lineHeight: 15,
+  },
+  livePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 6,
+    height: 20,
+    borderRadius: 999,
+    backgroundColor: 'rgba(0,0,0,0.62)',
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#FF3B30',
+  },
+  liveText: {
+    color: '#FFFFFF',
+    fontSize: 10.5,
+    lineHeight: 13,
+    fontWeight: '700',
+  },
+  bottomLeft: {
+    position: 'absolute',
+    start: 8,
+    bottom: 8,
+    alignItems: 'flex-start',
+    gap: 4,
+  },
+  bottomRight: {
+    position: 'absolute',
     end: 8,
+    bottom: 8,
+    alignItems: 'flex-end',
+    gap: 5,
+  },
+  durationBadge: {
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 999,
@@ -254,10 +576,38 @@ const styles = themedStyles(() => StyleSheet.create({
     fontSize: 10.5,
     fontWeight: '600',
   },
+  pricePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 6,
+    height: 20,
+    borderRadius: 999,
+    backgroundColor: 'rgba(0,0,0,0.62)',
+  },
+  priceText: {
+    color: '#FFE08A',
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+  callButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accent,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.85)',
+    shadowColor: '#000000',
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
+  },
   viewRow: {
-    position: 'absolute',
-    start: 10,
-    bottom: 8,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,

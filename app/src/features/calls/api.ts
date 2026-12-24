@@ -11,6 +11,7 @@ import type {
   CallHistoryEntry,
   CallRecord,
   CallStatus,
+  ClientCallEndReason,
 } from './types';
 
 const CALL_COLUMNS =
@@ -172,7 +173,7 @@ export function timeoutCall(callId: string): Promise<CallRecord> {
 
 export function endCall(
   callId: string,
-  reason: Extract<CallEndReason, 'completed' | 'connection_lost' | 'failed'> = 'completed'
+  reason: ClientCallEndReason = 'completed'
 ): Promise<CallRecord> {
   return rpcCall('end_call', { p_call_id: callId, p_reason: reason });
 }
@@ -284,9 +285,17 @@ export interface CallBilling {
   balanceTotal: number | null;
   balancePurchased: number | null;
   balanceBonus: number | null;
+  /** Görüşme boyunca GERÇKTEN düşülen coin toplamı (dakika başı peşin). */
   estimatedCharge: number;
+  /** Ödemesi yapılmış dakikanın bitişi + bakiyenin karşılayacağı dakikalar. */
   remainingSeconds: number | null;
   lowBalance: boolean;
+  /** Şu ana kadar ücretlendirilen tam dakika sayısı. */
+  billedMinutes: number;
+  /** Sıradaki dakikanın bedeli bakiyeden düşülebiliyor mu? */
+  nextMinutePayable: boolean;
+  /** true ise görüşme dakika sınırında durmalı ve coin mağazası açılmalı. */
+  insufficient: boolean;
 }
 
 interface CallBillingRow {
@@ -302,6 +311,13 @@ interface CallBillingRow {
   estimated_charge: number;
   remaining_seconds: number | null;
   low_balance: boolean;
+  billed_minutes: number | null;
+  next_minute_payable: boolean | null;
+  insufficient: boolean | null;
+}
+
+function toCount(value: number | null | undefined): number {
+  return typeof value === 'number' ? value : Number(value ?? 0);
 }
 
 export async function fetchCallBilling(callId: string): Promise<CallBilling> {
@@ -319,22 +335,34 @@ export async function fetchCallBilling(callId: string): Promise<CallBilling> {
     balanceTotal: row.balance_total,
     balancePurchased: row.balance_purchased,
     balanceBonus: row.balance_bonus,
-    estimatedCharge: row.estimated_charge,
+    estimatedCharge: toCount(row.estimated_charge),
     remainingSeconds: row.remaining_seconds,
     lowBalance: row.low_balance,
+    billedMinutes: toCount(row.billed_minutes),
+    nextMinutePayable: row.next_minute_payable !== false,
+    insufficient: row.insufficient === true,
   };
 }
 
-/** Faturalama kalp atışı yalnızca Worker, LiveKit'te iki katılımcıyı doğruladıktan sonra sunucuya yazılır. */
-export function requestBillingHeartbeat(
-  callId: string
-): Promise<{ ok: boolean; startedAt: string | null; lastVerifiedAt: string | null; elapsedSeconds: number }> {
-  return mediaApiFetch<{
-    ok: boolean;
-    startedAt: string | null;
-    lastVerifiedAt: string | null;
-    elapsedSeconds: number;
-  }>('/billing/heartbeat', {
+/**
+ * Faturalama kalp atışı yalnızca Worker, LiveKit'te iki katılımcıyı doğruladıktan
+ * sonra sunucuya yazılır ve vadisi gelen dakikanın bedelini peşin düşer.
+ */
+export interface BillingHeartbeat {
+  ok: boolean;
+  startedAt: string | null;
+  lastVerifiedAt: string | null;
+  elapsedSeconds: number;
+  billedMinutes: number;
+  chargedCoins: number;
+  pricePerMinute: number | null;
+  balanceTotal: number | null;
+  paidUntilSeconds: number;
+  nextMinutePayable: boolean;
+}
+
+export function requestBillingHeartbeat(callId: string): Promise<BillingHeartbeat> {
+  return mediaApiFetch<BillingHeartbeat>('/billing/heartbeat', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ callId }),

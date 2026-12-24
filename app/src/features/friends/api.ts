@@ -1,5 +1,6 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '@/services/supabase';
+import { realtimeTopic } from '@/services/realtimeTopic';
 import { toFeedError } from '@/features/feed/api';
 import type { FriendItem, FriendListKind, FriendState, FriendStateResult } from './types';
 
@@ -86,7 +87,7 @@ export function subscribeFriendships(onChange: () => void): () => void {
   friendshipsListeners.add(onChange);
   if (!friendshipsChannel) {
     friendshipsChannel = supabase
-      .channel('friendships-live')
+      .channel(realtimeTopic('friendships-live'))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, () => {
         friendshipsListeners.forEach((listener) => listener());
       })

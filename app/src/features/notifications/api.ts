@@ -32,6 +32,8 @@ interface RawSettings {
   calls?: boolean;
   tasks?: boolean;
   finance?: boolean;
+  private_photo_sales?: boolean;
+  gifts?: boolean;
   weekly_wealth?: boolean;
   announcements?: boolean;
 }
@@ -110,10 +112,8 @@ export async function deleteNotifications(
   return { deleted: Number(raw.deleted ?? 0), unread: Number(raw.unread ?? 0) };
 }
 
-export async function fetchNotificationSettings(): Promise<NotificationSettings> {
-  const { data, error } = await supabase.rpc('get_notification_settings');
-  if (error) throw toDataError(error, 'errors.loadFailed');
-  const raw = (data ?? {}) as RawSettings;
+/** Sunucudaki tercih demetini arayüz modeline çevirir; eksik alan açık kabul edilir. */
+function mapSettings(raw: RawSettings): NotificationSettings {
   return {
     likes: raw.likes ?? true,
     comments: raw.comments ?? true,
@@ -123,9 +123,17 @@ export async function fetchNotificationSettings(): Promise<NotificationSettings>
     calls: raw.calls ?? true,
     tasks: raw.tasks ?? true,
     finance: raw.finance ?? true,
+    privatePhotoSales: raw.private_photo_sales ?? true,
+    gifts: raw.gifts ?? true,
     weeklyWealth: raw.weekly_wealth ?? true,
     announcements: raw.announcements ?? true,
   };
+}
+
+export async function fetchNotificationSettings(): Promise<NotificationSettings> {
+  const { data, error } = await supabase.rpc('get_notification_settings');
+  if (error) throw toDataError(error, 'errors.loadFailed');
+  return mapSettings((data ?? {}) as RawSettings);
 }
 
 function patchPayload(patch: NotificationSettingsPatch): Record<string, boolean> {
@@ -138,6 +146,8 @@ function patchPayload(patch: NotificationSettingsPatch): Record<string, boolean>
   if (patch.calls !== undefined) raw.calls = patch.calls;
   if (patch.tasks !== undefined) raw.tasks = patch.tasks;
   if (patch.finance !== undefined) raw.finance = patch.finance;
+  if (patch.privatePhotoSales !== undefined) raw.private_photo_sales = patch.privatePhotoSales;
+  if (patch.gifts !== undefined) raw.gifts = patch.gifts;
   if (patch.weeklyWealth !== undefined) raw.weekly_wealth = patch.weeklyWealth;
   if (patch.announcements !== undefined) raw.announcements = patch.announcements;
   return raw;
@@ -150,17 +160,5 @@ export async function updateNotificationSettings(
     p_patch: patchPayload(patch),
   });
   if (error) throw toDataError(error, 'errors.saveFailed');
-  const raw = (data ?? {}) as RawSettings;
-  return {
-    likes: raw.likes ?? true,
-    comments: raw.comments ?? true,
-    friendRequests: raw.friend_requests ?? true,
-    profileViews: raw.profile_views ?? true,
-    messages: raw.messages ?? true,
-    calls: raw.calls ?? true,
-    tasks: raw.tasks ?? true,
-    finance: raw.finance ?? true,
-    weeklyWealth: raw.weekly_wealth ?? true,
-    announcements: raw.announcements ?? true,
-  };
+  return mapSettings((data ?? {}) as RawSettings);
 }

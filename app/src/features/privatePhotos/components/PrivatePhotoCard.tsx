@@ -15,7 +15,20 @@ interface PrivatePhotoCardProps {
   width: number;
   onPress: (photo: PrivatePhoto) => void;
   onMore?: (photo: PrivatePhoto) => void;
+  /**
+   * Yalnızca feed.moderate yetkili yöneticiye verilir. Düğme ve "GİZLİ" işareti
+   * bu prop verilmediği sürece hiçbir kullanıcıya görünmez.
+   */
+  onModerate?: (photo: PrivatePhoto) => void;
 }
+
+/**
+ * Keşfet kartındaki hafif buzlanma. Önizleme tamamen okunur kalırsa kimse
+ * ödeme yapmaz; tamamen silinirse kart albenisini kaybeder. Bu değer silueti
+ * ve renkleri bırakır, yüzü ve detayı okunmaz kılar. Diğer özel fotoğraf
+ * yüzeyleri (koleksiyon 18, satışlar 12, detay zemini 30) kendi değerinde kalır.
+ */
+const PRIVATE_CARD_BLUR = 10;
 
 /**
  * Özel fotoğraf kartı. Görünen görsel yalnızca sunucudan gelen düşük
@@ -27,6 +40,7 @@ export const PrivatePhotoCard = memo(function PrivatePhotoCard({
   width,
   onPress,
   onMore,
+  onModerate,
 }: PrivatePhotoCardProps) {
   const { t } = useI18n();
   const height = Math.round(width * 1.25);
@@ -50,7 +64,7 @@ export const PrivatePhotoCard = memo(function PrivatePhotoCard({
           source={{ uri: photo.previewUrl }}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
-          blurRadius={0}
+          blurRadius={PRIVATE_CARD_BLUR}
           transition={180}
         />
       ) : (
@@ -67,17 +81,25 @@ export const PrivatePhotoCard = memo(function PrivatePhotoCard({
         <View style={styles.iconBadge}>
           <Ionicons name="image-outline" size={12} color="rgba(255,255,255,0.92)" />
         </View>
-        <LinearGradient
-          colors={PRIVATE_BADGE_GRADIENT}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.exclusiveBadge}
-        >
-          <MaterialCommunityIcons name="crown" size={11} color="#FFFFFF" />
-          <AppText style={styles.exclusiveText} numberOfLines={1}>
-            {t('privatePhotos.badge.exclusive')}
-          </AppText>
-        </LinearGradient>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {onModerate && photo.feedHidden ? (
+            <View style={styles.hiddenBadge}>
+              <Ionicons name="eye-off" size={11} color="#FFFFFF" />
+              <AppText style={styles.exclusiveText}>GİZLİ</AppText>
+            </View>
+          ) : null}
+          <LinearGradient
+            colors={PRIVATE_BADGE_GRADIENT}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.exclusiveBadge}
+          >
+            <MaterialCommunityIcons name="crown" size={11} color="#FFFFFF" />
+            <AppText style={styles.exclusiveText} numberOfLines={1}>
+              {t('privatePhotos.badge.exclusive')}
+            </AppText>
+          </LinearGradient>
+        </View>
       </View>
 
       <View style={styles.center}>
@@ -117,6 +139,19 @@ export const PrivatePhotoCard = memo(function PrivatePhotoCard({
           <VerifiedBadge size={12} gender={photo.seller.gender ?? photo.seller.identityGender} />
         ) : null}
         <View style={{ flex: 1 }} />
+        {onModerate ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              photo.feedHidden ? 'Özel fotoğrafı akışta göster' : 'Özel fotoğrafı akıştan gizle'
+            }
+            hitSlop={10}
+            onPress={() => onModerate(photo)}
+            style={styles.moderateButton}
+          >
+            <Ionicons name={photo.feedHidden ? 'eye-off' : 'eye'} size={14} color="#FFFFFF" />
+          </Pressable>
+        ) : null}
         {onMore ? (
           <Pressable
             accessibilityRole="button"
@@ -156,6 +191,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    flexShrink: 1,
     paddingHorizontal: 8,
     height: 22,
     borderRadius: 999,
@@ -170,6 +206,27 @@ const styles = StyleSheet.create({
     fontSize: 9.5,
     fontWeight: '800',
     letterSpacing: 0.1,
+  },
+  hiddenBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    height: 22,
+    paddingHorizontal: 7,
+    borderRadius: 999,
+    backgroundColor: 'rgba(15,8,12,0.66)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.42)',
+  },
+  moderateButton: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(15,8,12,0.55)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.42)',
   },
   center: {
     position: 'absolute',

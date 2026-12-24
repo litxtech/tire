@@ -40,8 +40,13 @@ export function levelVisual(code: string | null | undefined): LevelVisual {
   return (code ? LEVEL_VISUALS[code] : null) ?? FALLBACK_VISUAL;
 }
 
-function localized(text: LocalizedText, language: string): string {
+/** Seviye/çerçeve adını aktif dile çevirir; sözlükte yoksa İngilizce, sonra Türkçe'ye düşer. */
+export function localizedLevelName(text: LocalizedText, language: string): string {
   return text[language] ?? text.en ?? text.tr ?? '';
+}
+
+function localized(text: LocalizedText, language: string): string {
+  return localizedLevelName(text, language);
 }
 
 export function LevelBadge({ level }: { level: ProfileLevelRef }) {
@@ -71,12 +76,12 @@ export function LevelBadge({ level }: { level: ProfileLevelRef }) {
 }
 
 /** Seviye merdivenindeki toplam aktif seviye sayısı (bronz → Sigo Black). */
-const LEVEL_LADDER_SIZE = 9;
+export const LEVEL_LADDER_SIZE = 9;
 
 /**
  * Ziyaret edilen profillerdeki seviye rozeti: pembe gradyan, ince bir yapıda
  * seviye ikonu, adı, sonraki seviye bilgisi ve merdiven konumunu gösterir.
- * Tıklanınca çerçeve/seviye vitrinine gider.
+ * Tıklanınca bakılan kullanıcının seviye ayrıntısı açılır (kendi seviyesi değil).
  */
 export function ProfileLevelBar({
   level,

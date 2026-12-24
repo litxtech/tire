@@ -37,8 +37,8 @@ interface GiftSheetProps {
   onClose: () => void;
   onSend: (giftId: string, quantity: number) => Promise<void>;
   onOpenCoinShop: () => void;
-  /** Çağrı ve gönderi akışları farklı alt başlık gösterir. */
-  subtitleKey?: TranslationKey;
+  /** Çağrı ve gönderi akışları farklı alt başlık gösterir; null satırı gizler. */
+  subtitleKey?: TranslationKey | null;
 }
 
 const MAX_QUANTITY = 10;
@@ -151,9 +151,11 @@ export function GiftSheet({
               <AppText variant="title" color="#FFFFFF">
                 {t('gifts.sheet.title')}
               </AppText>
-              <AppText variant="small" color="rgba(255,255,255,0.62)">
-                {t(subtitleKey)}
-              </AppText>
+              {subtitleKey ? (
+                <AppText variant="small" color="rgba(255,255,255,0.62)">
+                  {t(subtitleKey)}
+                </AppText>
+              ) : null}
             </View>
             <Pressable
               accessibilityRole="button"

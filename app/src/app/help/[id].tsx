@@ -26,6 +26,7 @@ import {
   type SupportTicket,
 } from '@/features/support/api';
 import { SUPPORT_CATEGORY_META, SUPPORT_STATUS_META } from '@/features/support/meta';
+import { useTicketTranslations } from '@/features/support/useTicketTranslations';
 import { markSupportRepliesRead } from '@/features/support/unread';
 import { useNotifications } from '@/features/notifications/NotificationsProvider';
 import { useI18n } from '@/i18n';
@@ -33,7 +34,7 @@ import { DataError } from '@/services/dataErrors';
 
 export default function TicketDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t, formatDateTime } = useI18n();
+  const { t, language, formatDateTime } = useI18n();
   const { refresh: refreshNotifications } = useNotifications();
   const [ticket, setTicket] = useState<SupportTicket | null>(null);
   const [messages, setMessages] = useState<SupportMessage[]>([]);
@@ -73,6 +74,14 @@ export default function TicketDetailScreen() {
       void load(true);
     }, [load])
   );
+
+  // Yönetici yanıtları, sohbet ekranındaki gibi butonsuz ve otomatik olarak
+  // kullanıcının diline çevrilir.
+  const { translations, translatingIds } = useTicketTranslations({
+    ticketId: id ?? '',
+    messages,
+    language,
+  });
 
   const send = async () => {
     const body = reply.trim();
@@ -197,6 +206,8 @@ export default function TicketDetailScreen() {
           >
             {messages.map((message) => {
               const mine = message.authorRole === 'user';
+              const translation = mine ? null : (translations[message.id] ?? null);
+              const translating = !mine && translatingIds.has(message.id);
               return (
                 <View
                   key={message.id}
@@ -223,11 +234,39 @@ export default function TicketDetailScreen() {
                       borderBottomLeftRadius: mine ? radius.lg : 4,
                       paddingHorizontal: spacing.md,
                       paddingVertical: spacing.sm,
+                      gap: 4,
                     }}
                   >
                     <AppText variant="body" color={mine ? colors.onPrimary : colors.text}>
                       {message.body}
                     </AppText>
+
+                    {translation || translating ? (
+                      <View
+                        style={{
+                          borderTopWidth: 1,
+                          borderTopColor: colors.border,
+                          paddingTop: 4,
+                          gap: 2,
+                        }}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                          <Ionicons name="language-outline" size={11} color={colors.muted} />
+                          <AppText variant="small" color={colors.muted}>
+                            {t('messages.translation')}
+                          </AppText>
+                        </View>
+                        {translation ? (
+                          <AppText variant="body" color={colors.text}>
+                            {translation}
+                          </AppText>
+                        ) : (
+                          <AppText variant="caption" color={colors.muted}>
+                            {t('messages.translating')}
+                          </AppText>
+                        )}
+                      </View>
+                    ) : null}
                   </View>
                   <AppText
                     variant="small"

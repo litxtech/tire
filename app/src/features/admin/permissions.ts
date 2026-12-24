@@ -4,6 +4,9 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'users.email.view': 'E-posta görünümü',
   'users.mail.send': 'Kullanıcılara e-posta gönderme',
   'users.manage': 'Kullanıcı yönetimi',
+  'users.info_requests.view': 'Bilgi taleplerini görme',
+  'users.info_requests.manage': 'Bilgi talebi oluşturma/inceleme (ham veri)',
+  'users.info_requests.fields': 'Bilgi talebi alan/bölüm kataloğunu canlı yönetme',
   'calls.view': 'Görüşme kayıtları',
   'coin_packages.view': 'Coin paketi görünümü',
   'coin_packages.manage': 'Coin paketi yönetimi',
@@ -22,6 +25,8 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'kyc.review': 'KYC kararı',
   'reports.view': 'Şikâyet görünümü',
   'reports.manage': 'Şikâyet kararı',
+  'official_messages.view': 'Resmî Sigo gelen kutusu',
+  'official_messages.send': 'Resmî Sigo hesabı adına mesaj',
   'support.view': 'Destek görünümü',
   'support.manage': 'Destek yönetimi',
   'localization.view': 'Ülke/dil görünümü',
@@ -45,13 +50,15 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'legal.manage': 'Politika yönetimi',
   'frames.view': 'Çerçeve görünümü',
   'frames.manage': 'Çerçeve yönetimi',
+  'app_announcements.view': 'Duyuru merkezi görünümü',
+  'app_announcements.manage': 'Duyuru yönetimi (çeviri, medya, yayın)',
 };
 
 export const PERMISSION_GROUPS: { title: string; permissions: string[] }[] = [
-  { title: 'Kullanıcılar', permissions: ['users.view', 'users.email.view', 'users.mail.send', 'users.manage'] },
+  { title: 'Kullanıcılar', permissions: ['users.view', 'users.email.view', 'users.mail.send', 'users.manage', 'users.info_requests.view', 'users.info_requests.manage'] },
   { title: 'Finans', permissions: ['finance.view', 'finance.settings', 'finance.adjust', 'earnings.view', 'withdrawals.view', 'withdrawals.manage', 'commission.manage', 'finance.center.view', 'finance.center.export', 'finance.center.manage'] },
   { title: 'Coin ve görevler', permissions: ['coin_packages.view', 'coin_packages.manage', 'tasks.view', 'tasks.manage'] },
-  { title: 'İçerik', permissions: ['feed.view', 'feed.moderate', 'feed.manage', 'friends.view', 'friends.manage', 'notifications.view', 'notifications.manage', 'frames.view', 'frames.manage'] },
-  { title: 'Moderasyon', permissions: ['reports.view', 'reports.manage', 'kyc.view', 'kyc.review', 'support.view', 'support.manage'] },
+  { title: 'İçerik', permissions: ['feed.view', 'feed.moderate', 'feed.manage', 'friends.view', 'friends.manage', 'notifications.view', 'notifications.manage', 'frames.view', 'frames.manage', 'app_announcements.view', 'app_announcements.manage'] },
+  { title: 'Moderasyon', permissions: ['reports.view', 'reports.manage', 'kyc.view', 'kyc.review', 'support.view', 'support.manage', 'official_messages.view', 'official_messages.send'] },
   { title: 'Sistem', permissions: ['dashboard.view', 'calls.view', 'settings.view', 'settings.manage', 'features.manage', 'localization.view', 'localization.manage', 'wealth.view', 'wealth.manage', 'legal.view', 'legal.manage', 'audit.view', 'admins.manage'] },
 ];

@@ -268,3 +268,35 @@ export async function fetchEquippedFrames(userIds: string[]): Promise<Map<string
   }
   return result;
 }
+
+/**
+ * Seviye merdiveni herkese açık bir katalogdur (avatar_levels). Ziyaret edilen
+ * profilin seviye ayrıntısında "hangi basakta" olduğunu gösterebilmek için
+ * çerçeve mağazası yüklenmeden de okunabilir; uzun süre önbellekte kalır.
+ */
+const LEVEL_LADDER_TTL_MS = 10 * 60_000;
+let levelLadderCache: { value: AvatarLevel[]; loadedAt: number } | null = null;
+let levelLadderInflight: Promise<AvatarLevel[]> | null = null;
+
+export async function fetchLevelLadder(): Promise<AvatarLevel[]> {
+  const cached = levelLadderCache;
+  if (cached && Date.now() - cached.loadedAt < LEVEL_LADDER_TTL_MS) return cached.value;
+  if (levelLadderInflight) return levelLadderInflight;
+  const promise = (async () => {
+    const { data, error } = await supabase
+      .from('avatar_levels')
+      .select('code, name, sort_order, min_total_coins')
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true });
+    if (error) throw mapFrameError(error);
+    const rows = (data ?? []) as RawLevel[];
+    if (rows.length === 0) throw new DataError('frames.error.generic', 'empty_level_ladder');
+    const value = rows.map(mapLevel);
+    levelLadderCache = { value, loadedAt: Date.now() };
+    return value;
+  })().finally(() => {
+    if (levelLadderInflight === promise) levelLadderInflight = null;
+  });
+  levelLadderInflight = promise;
+  return promise;
+}

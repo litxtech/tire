@@ -13,6 +13,20 @@ import {
 import { fmtDateTime, fmtMoney, fmtNumber, fmtPercentBps, fmtRelative } from '@/features/admin/format';
 import { useAdminQuery } from '@/features/admin/hooks';
 import {
+  PartnerBanksSheet,
+  usePartnerBanks,
+} from '@/features/partnerBanks/AdminPartnerBanksSheet';
+import {
+  APP_LAUNCH_MODES,
+  APP_LAUNCH_OPTIONS,
+  DEFAULT_APP_LAUNCH_CONFIG,
+  appLaunchLabel,
+  appLaunchOption,
+  isAppLaunchKey,
+  isAppLaunchMode,
+  type AppLaunchConfig,
+} from '@/features/appLaunch/catalog';
+import {
   ActionPill,
   AdminHeader,
   AdminPage,
@@ -70,6 +84,12 @@ const styles = themedStyles(() => ({
 
 const DEFAULT_COUNTRY_ORDER = ['VE', 'CO', 'MA', 'EG', 'PH', 'TR'];
 
+const LAUNCH_SCREEN_CHIPS = APP_LAUNCH_OPTIONS.map((option) => ({
+  value: option.key as string,
+  label: option.group === 'tab' ? `${option.label} · sekme` : option.label,
+}));
+const LAUNCH_MODE_CHIPS = APP_LAUNCH_MODES.map((mode) => ({ value: mode.key as string, label: mode.label }));
+
 interface DiscoverCountryOption {
   code: string;
   name_en: string;
@@ -100,7 +120,15 @@ function flagEmoji(code: string): string {
     .replace(/./g, (char) => String.fromCodePoint(127397 + char.charCodeAt(0)));
 }
 
-type Editor = 'platform' | 'commission' | 'usd' | 'payout' | 'countryOrder' | 'support';
+type Editor =
+  | 'platform'
+  | 'commission'
+  | 'usd'
+  | 'payout'
+  | 'countryOrder'
+  | 'support'
+  | 'appLaunch'
+  | 'partnerBanks';
 
 export default function AdminSettingsScreen() {
   const { has } = useAdmin();
@@ -114,6 +142,8 @@ export default function AdminSettingsScreen() {
     useCallback(() => adminRpc<SupportChannelsResponse>('admin_get_support_channels'), [])
   );
   const telegramChannel = supportQuery.data?.channels.find((item) => item.channel === 'telegram');
+  /** Öneri bankalar: özet satırları bu sorgudan gelir, editör kendi listesinde yeniden okur. */
+  const partnerBanksQuery = usePartnerBanks(has('settings.view'));
 
   const [editor, setEditor] = useState<Editor | null>(null);
   const [reason, setReason] = useState('');
@@ -127,6 +157,7 @@ export default function AdminSettingsScreen() {
   const [countryOrderForm, setCountryOrderForm] = useState<string[]>([...DEFAULT_COUNTRY_ORDER]);
   const [countrySearch, setCountrySearch] = useState('');
   const [supportForm, setSupportForm] = useState({ telegramUrl: '' });
+  const [launchForm, setLaunchForm] = useState<AppLaunchConfig>(DEFAULT_APP_LAUNCH_CONFIG);
 
   const countryNames = useMemo(
     () => new Map((orderQuery.data?.countries ?? []).map((country) => [country.code, country.name_tr])),
@@ -183,6 +214,22 @@ export default function AdminSettingsScreen() {
       setEditor(next);
       return;
     }
+    if (next === 'appLaunch') {
+      // Sunucu satırı migration öncesi bu alanları hiç döndürmemiş olabilir.
+      setLaunchForm({
+        screen: isAppLaunchKey(data.platform.app_launch_screen)
+          ? data.platform.app_launch_screen
+          : DEFAULT_APP_LAUNCH_CONFIG.screen,
+        fallback: isAppLaunchKey(data.platform.app_launch_fallback_screen)
+          ? data.platform.app_launch_fallback_screen
+          : DEFAULT_APP_LAUNCH_CONFIG.fallback,
+        mode: isAppLaunchMode(data.platform.app_launch_mode)
+          ? data.platform.app_launch_mode
+          : DEFAULT_APP_LAUNCH_CONFIG.mode,
+      });
+      setEditor(next);
+      return;
+    }
     if (next === 'platform') {
       setPlatformForm({
         language: data.platform.default_language,
@@ -230,6 +277,13 @@ export default function AdminSettingsScreen() {
         await adminRpc('admin_update_support_channel', {
           p_channel: 'telegram',
           p_url: supportForm.telegramUrl.trim(),
+          p_reason: reason.trim(),
+        });
+      } else if (editor === 'appLaunch') {
+        await adminRpc('admin_set_app_launch', {
+          p_screen: launchForm.screen,
+          p_fallback_screen: launchForm.fallback,
+          p_mode: launchForm.mode,
           p_reason: reason.trim(),
         });
       } else if (editor === 'countryOrder') {
@@ -335,6 +389,26 @@ export default function AdminSettingsScreen() {
                 ]}
               />
             </SectionCard>
+            <SectionTitle right={has('settings.manage') ? <ActionPill label="Düzenle" icon="create" onPress={() => open('appLaunch')} /> : null}>
+              Uygulama açılış ekranı
+            </SectionTitle>
+            <SectionCard
+              title="Açılış hedefi"
+              subtitle="Kullanıcı uygulamanın hangi ekranla açılacağını belirler. Hedef kapalıysa yedek ekran kullanılır."
+            >
+              <KeyValueList
+                rows={[
+                  { label: 'Açılış ekranı', value: appLaunchLabel(data.platform.app_launch_screen) },
+                  { label: 'Yedek ekran', value: appLaunchLabel(data.platform.app_launch_fallback_screen) },
+                  {
+                    label: 'Açılma biçimi',
+                    value: APP_LAUNCH_MODES.find((item) => item.key === data.platform.app_launch_mode)?.label ?? '—',
+                  },
+                  { label: 'Son güncelleme', value: fmtRelative(data.platform.updated_at) },
+                ]}
+              />
+            </SectionCard>
+
             <SectionTitle right={has('settings.manage') ? <ActionPill label="Düzenle" icon="create" onPress={() => open('countryOrder')} /> : null}>
               Keşfet ülke sırası
             </SectionTitle>
@@ -393,6 +467,47 @@ export default function AdminSettingsScreen() {
                     { label: 'Son güncelleme', value: telegramChannel?.updated_at ? fmtDateTime(telegramChannel.updated_at) : '—' },
                   ]}
                 />
+              ) : null}
+            </SectionCard>
+
+            <SectionTitle right={has('settings.manage') ? <ActionPill label="Düzenle" icon="create" onPress={() => open('partnerBanks')} /> : null}>
+              Sigo’nun çalıştığı bankalar
+            </SectionTitle>
+            <SectionCard
+              title="Öneri banka listesi"
+              subtitle="Kullanıcı hesabını bu bankalarda Sigo koduyla açar; mobil öneri kartı bu listeyi okur. Eklemek sürüm gerektirmez."
+            >
+              {partnerBanksQuery.loading && !partnerBanksQuery.data ? <LoadingBlock /> : null}
+              {partnerBanksQuery.error && !partnerBanksQuery.data ? (
+                <ErrorBlock message={partnerBanksQuery.error} onRetry={partnerBanksQuery.reload} />
+              ) : null}
+              {partnerBanksQuery.data ? (
+                <>
+                  <KeyValueList
+                    rows={[
+                      {
+                        label: 'Aktif banka',
+                        value: `${partnerBanksQuery.data.active_count} / ${partnerBanksQuery.data.total_count}`,
+                      },
+                      {
+                        label: 'İlk öneri',
+                        value: partnerBanksQuery.data.rows[0]?.name ?? 'Kayıt yok',
+                      },
+                      {
+                        label: 'Sigo kodu',
+                        value:
+                          partnerBanksQuery.data.rows.find((row) => row.campaign_code)?.campaign_code ??
+                          'Kullanıcının davet kodu önerilir',
+                      },
+                    ]}
+                  />
+                  {!partnerBanksQuery.data.rows.length ? (
+                    <AppText variant="small" color={colors.textSecondary}>
+                      Henüz banka yok. Bir banka eklediğinde kullanıcının bilgi talebi formunda kayıt
+                      bağlantısı, logosu ve Sigo kodu tek dokunuşla görünür.
+                    </AppText>
+                  ) : null}
+                </>
               ) : null}
             </SectionCard>
 
@@ -460,6 +575,67 @@ export default function AdminSettingsScreen() {
           </>
         ) : null}
       </ScrollView>
+
+      <ReasonSheet
+        visible={editor === 'appLaunch'}
+        title="Uygulama açılış ekranı"
+        description="Kullanıcı uygulamanın hangi ekranla açılacağını seçer. Değişiklik bir sonraki açılışta etkili olur."
+        reason={reason}
+        onChangeReason={setReason}
+        confirmLabel="Kaydet"
+        busy={busy}
+        error={error}
+        confirmDisabled={reason.trim().length < 3}
+        onCancel={close}
+        onConfirm={save}
+      >
+        <AppText variant="caption" color={colors.textSecondary}>
+          Açılış ekranı
+        </AppText>
+        <ChipBar
+          options={LAUNCH_SCREEN_CHIPS}
+          value={launchForm.screen}
+          onChange={(value) =>
+            setLaunchForm((current) => ({ ...current, screen: appLaunchOption(value)?.key ?? current.screen }))
+          }
+        />
+        <AppText variant="caption" color={colors.textSecondary}>
+          Yedek ekran (açılış hedefi Özellik Kontrolü ile kapalıysa)
+        </AppText>
+        <ChipBar
+          options={LAUNCH_SCREEN_CHIPS}
+          value={launchForm.fallback}
+          onChange={(value) =>
+            setLaunchForm((current) => ({ ...current, fallback: appLaunchOption(value)?.key ?? current.fallback }))
+          }
+        />
+        <AppText variant="caption" color={colors.textSecondary}>
+          Açılma biçimi
+        </AppText>
+        <ChipBar
+          options={LAUNCH_MODE_CHIPS}
+          value={launchForm.mode}
+          onChange={(value) =>
+            setLaunchForm((current) => ({
+              ...current,
+              mode: isAppLaunchMode(value) ? value : current.mode,
+            }))
+          }
+        />
+        <AppText variant="small" color={colors.textSecondary}>
+          {APP_LAUNCH_MODES.find((item) => item.key === launchForm.mode)?.description}
+        </AppText>
+        <InfoBanner tone="info">
+          Keşfet ve Akış aynı ekranın iki görünümüdür; seçim alt menüdeki görünüme geçer. Bildirim ya
+          da bağlantıyla başka bir ekrana düşen açılışlar yönlendirilmez.
+        </InfoBanner>
+        <ActionPill
+          label="Varsayılana dön"
+          tone="neutral"
+          disabled={busy}
+          onPress={() => setLaunchForm({ ...DEFAULT_APP_LAUNCH_CONFIG })}
+        />
+      </ReasonSheet>
 
       <ReasonSheet
         visible={editor === 'countryOrder'}
@@ -797,6 +973,12 @@ export default function AdminSettingsScreen() {
           Örn. https://t.me/+xYwxJbFptYxkNzc0 veya https://t.me/kullaniciadi
         </AppText>
       </ReasonSheet>
+
+      <PartnerBanksSheet
+        visible={editor === 'partnerBanks'}
+        onClose={close}
+        onChanged={partnerBanksQuery.reload}
+      />
     </AdminPage>
   );
 }

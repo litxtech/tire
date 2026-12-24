@@ -12,6 +12,11 @@ interface ButtonProps {
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
   labelColor?: string;
+  /**
+   * Tam yuvarlak (pill) buton: 50 px yükseklik, 25 px yarıçap. Profil gibi
+   * aksiyon serilerinde FriendButton'ın kendi pil ölçüsüyle birebir aynıdır.
+   */
+  pill?: boolean;
 }
 
 function containerFor(variant: ButtonVariant): ViewStyle {
@@ -48,6 +53,7 @@ export function Button({
   loading = false,
   style,
   labelColor,
+  pill = false,
 }: ButtonProps) {
   const inactive = disabled || loading;
   const tint = labelColor ?? labelColorFor(variant);
@@ -59,8 +65,9 @@ export function Button({
       onPress={inactive ? undefined : onPress}
       style={({ pressed }) => [
         {
-          height: 48,
-          borderRadius: radius.md,
+          height: pill ? 50 : 48,
+          // pill: yarıçap = yükseklik / 2, böylece köşeler tam yuvarlak kalır.
+          borderRadius: pill ? 25 : radius.md,
           paddingHorizontal: spacing.xl,
           alignItems: 'center',
           justifyContent: 'center',

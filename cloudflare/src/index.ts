@@ -344,18 +344,23 @@ async function handleMedia(
  * satın alan alıcı) akıtır. Yetki kararı Supabase'deki
  * `private_photo_access` RPC'si tarafından verilir; anahtar hiçbir zaman
  * istemciye ham olarak dönmez.
+ *
+ * Yönetici incelemesi aynı akışı `admin_private_photo_access` ile kullanır;
+ * orada indirme seçeneği kapatılır ve içerik yalnızca ekran içi denetim için
+ * verilir.
  */
 async function handlePrivatePhoto(
   req: Request,
   env: Env,
   user: AuthUser,
   rawId: string,
-  url: URL
+  url: URL,
+  options: { rpc?: string; allowDownload?: boolean } = {}
 ): Promise<Response> {
   const photoId = rawId.replace(/\/+$/, "");
   if (!UUID_PATTERN.test(photoId)) return json({ error: "not_found" }, 404);
 
-  const access = await supabaseRpcAsUser(env, user.accessToken, "private_photo_access", {
+  const access = await supabaseRpcAsUser(env, user.accessToken, options.rpc ?? "private_photo_access", {
     p_photo_id: photoId,
   });
   if (!access || typeof access !== "object") return json({ error: "forbidden" }, 403);
@@ -380,7 +385,7 @@ async function handlePrivatePhoto(
 
   const extRaw = key.split(".").pop()?.toLowerCase() ?? "";
   const ext = /^[a-z0-9]{2,5}$/.test(extRaw) ? extRaw : "jpg";
-  const download = url.searchParams.get("download") === "1";
+  const download = options.allowDownload !== false && url.searchParams.get("download") === "1";
   const headers = new Headers();
   headers.set(
     "content-type",
@@ -593,6 +598,15 @@ export default {
       if (path.startsWith("/private-photo/") && (req.method === "GET" || req.method === "HEAD")) {
         return await handlePrivatePhoto(req, env, user, path.slice("/private-photo/".length), url);
       }
+      // Yönetici denetimi: yetki iki kez doğrulanır (Worker kimliği + RPC).
+      if (path.startsWith("/admin/private-photo/") && (req.method === "GET" || req.method === "HEAD")) {
+        const admin = await requireAiAdmin(env, user, "reports.view");
+        if (admin instanceof Response) return admin;
+        return await handlePrivatePhoto(req, env, user, path.slice("/admin/private-photo/".length), url, {
+          rpc: "admin_private_photo_access",
+          allowDownload: false,
+        });
+      }
       if (path === "/files" && req.method === "GET") {
         const prefix = url.searchParams.get("prefix") ?? `${avatarPrefix(user)}/`;
         if (!prefix.startsWith(`${avatarPrefix(user)}/`)) {
@@ -693,6 +707,9 @@ export default {
       }
       if (path === "/messages/translate" && req.method === "POST") {
         return await handleMessageTranslate(req, env, user);
+      }
+      if (path === "/admin/translations" && req.method === "POST") {
+        return await handleAdminTranslate(req, env, user);
       }
       if (path === "/maps/reverse" && req.method === "GET") {
         return await handleMapReverse(url, env, user);
@@ -1030,6 +1047,12 @@ async function handleBillingHeartbeat(req: Request, env: Env, user: AuthUser): P
         started_at?: string | null;
         last_verified_at?: string | null;
         elapsed_seconds?: number;
+        billed_minutes?: number;
+        charged_coins?: number | string;
+        price_per_minute?: number;
+        balance_total?: number | string;
+        paid_until_seconds?: number;
+        next_minute_payable?: boolean;
       }>
     | null;
   const row = rows?.[0];
@@ -1040,6 +1063,14 @@ async function handleBillingHeartbeat(req: Request, env: Env, user: AuthUser): P
     startedAt: row.started_at ?? null,
     lastVerifiedAt: row.last_verified_at ?? null,
     elapsedSeconds: row.elapsed_seconds ?? 0,
+    // Dakika başı peşin ücretlendirmenin anlık durumu: istemci buradaki
+    // nextMinutePayable=false ile görüşmeyi sınırda durdurup mağazayı açar.
+    billedMinutes: row.billed_minutes ?? 0,
+    chargedCoins: Number(row.charged_coins ?? 0),
+    pricePerMinute: row.price_per_minute ?? null,
+    balanceTotal: row.balance_total == null ? null : Number(row.balance_total),
+    paidUntilSeconds: row.paid_until_seconds ?? 0,
+    nextMinutePayable: row.next_minute_payable ?? true,
   });
 }
 
@@ -3589,6 +3620,37 @@ async function handleMessageTranslate(
   }
 
   const started = Date.now();
+  const winner = await runChatTranslation(env, primaryConfig, backupConfig, text, label);
+  if (!winner) {
+    console.error("translation_failed", target);
+    return json({ error: "ai_invalid_response" }, 502);
+  }
+  const translation = winner.translation as string;
+
+  if (text.length <= TRANSLATION_MEMO_MAX_CHARS) {
+    writeTranslationMemo(memoKey, translation);
+  }
+  return json({
+    translation,
+    target,
+    source_length: text.length,
+    provider: winner.provider,
+    latency_ms: Date.now() - started,
+  });
+}
+
+/**
+ * Kaynak metni hedef dile çevirir (ana sağlayıcı + yedek yarışı). Kota ve
+ * önbellek yönetimi çağırandadır: kullanıcı çevirisi kendi kotasını tüketir,
+ * yönetici çevirisi sunucu tarafında saklanır.
+ */
+async function runChatTranslation(
+  env: Env,
+  primaryConfig: AiRuntimeConfig | null,
+  backupConfig: AiRuntimeConfig | null,
+  text: string,
+  label: string
+): Promise<TranslationAttempt | null> {
   const maxTokens = Math.min(1_600, Math.max(96, Math.ceil(text.length * 2.4)));
   let winner: TranslationAttempt | null = null;
 
@@ -3633,23 +3695,153 @@ async function handleMessageTranslate(
     winner = await runFallbackTranslation(env, backupConfig, text, label, maxTokens);
   }
 
-  if (!winner) {
-    console.error("translation_failed", target);
-    return json({ error: "ai_invalid_response" }, 502);
-  }
-  const translation = winner.translation;
-  if (!translation) return json({ error: "ai_invalid_response" }, 502);
+  return winner?.ok && winner.translation ? winner : null;
+}
 
-  if (text.length <= TRANSLATION_MEMO_MAX_CHARS) {
-    writeTranslationMemo(memoKey, translation);
+const ADMIN_TRANSLATE_MAX_ITEMS = 40;
+const ADMIN_TRANSLATE_MAX_CHARS = 2000;
+const ADMIN_TRANSLATE_CONCURRENCY = 3;
+const ADMIN_TRANSLATE_RATE = 600;
+const ADMIN_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+interface AdminTranslateItem {
+  id: string;
+  text: string;
+  hash: string;
+}
+
+/**
+ * Destek/@sigo gelen kutusundaki kullanıcı iletilerini yöneticinin diline
+ * çevirir. Kullanıcı kotası (translation_usage) KULLANILMAZ; sonuç
+ * (kaynak ileti, dil) anahtarıyla admin_*_translations tablolarına yazılır,
+ * böylece aynı balon ikinci açılışta yeniden çevrilmez. Kaynağın md5/özet
+ * değişirse kayıt geçersiz sayılır (yanlış metin yapışmaz).
+ */
+async function handleAdminTranslate(
+  req: Request,
+  env: Env,
+  user: AuthUser
+): Promise<Response> {
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) return json({ error: "storage_not_configured" }, 503);
+
+  const admin = await fetchAdminIdentity(env, user);
+  if (!admin) return json({ error: "forbidden" }, 403);
+  if (
+    !hasAdminPermission(admin, "support.view") &&
+    !hasAdminPermission(admin, "official_messages.view")
+  ) {
+    return json({ error: "forbidden" }, 403);
   }
-  return json({
-    translation,
-    target,
-    source_length: text.length,
-    provider: winner.provider,
-    latency_ms: Date.now() - started,
-  });
+
+  const primaryConfig = await resolveAiConfigCached(env);
+  const backupConfig = resolveBackupAiConfig(env);
+  if (!primaryConfig && !backupConfig && !env.AI) {
+    return json({ error: "ai_not_configured" }, 503);
+  }
+
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body) return json({ error: "invalid_body" }, 400);
+
+  const language = typeof body.language === "string" ? body.language.trim().toLowerCase() : "";
+  const label = MESSAGE_TRANSLATION_LANGUAGES[language];
+  if (!label) return json({ error: "invalid_language" }, 400);
+  const kind = body.kind === "ticket" ? "ticket" : "official";
+
+  const rawItems = Array.isArray(body.items) ? body.items : [];
+  if (rawItems.length === 0) return json({ language, translations: {}, cached: 0 });
+  if (rawItems.length > ADMIN_TRANSLATE_MAX_ITEMS) return json({ error: "too_many_items" }, 400);
+
+  const items: AdminTranslateItem[] = [];
+  const seen = new Set<string>();
+  for (const entry of rawItems) {
+    const record = (entry ?? {}) as Record<string, unknown>;
+    const id = typeof record.id === "string" ? record.id : "";
+    const text = typeof record.text === "string" ? record.text.trim() : "";
+    if (!ADMIN_UUID_RE.test(id)) return json({ error: "invalid_item" }, 400);
+    if (!text || text.length > ADMIN_TRANSLATE_MAX_CHARS) return json({ error: "invalid_text" }, 400);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    items.push({ id, text, hash: await sha256Hex(text) });
+  }
+
+  if (!allowRate(`admin-translate:${user.id}`, ADMIN_TRANSLATE_RATE, 60_000)) {
+    return json({ error: "rate_limited" }, 429);
+  }
+
+  const translations: Record<string, string> = {};
+  let cached = 0;
+  // refresh: yönetici balondaki "Yeniden çevir" düğmesidir; önbellek atlanır,
+  // yeni sonuç aynı anahtarın üzerine yazılır.
+  const skipCache = body.refresh === true;
+  try {
+    if (!skipCache) {
+      const stored = await supabaseRpcAsService(env, "admin_message_translations_get", {
+        p_kind: kind,
+        p_language: language,
+        p_items: items.map((item) => ({ id: item.id, hash: item.hash })),
+      });
+      if (stored && typeof stored === "object" && !Array.isArray(stored)) {
+        for (const [id, value] of Object.entries(stored as Record<string, unknown>)) {
+          if (typeof value === "string" && value.trim()) {
+            translations[id] = value;
+            cached += 1;
+          }
+        }
+      }
+    }
+  } catch (error) {
+    // Önbellek okunamazsa çeviri yine yapılır; yönetici ekranı düşmez.
+    console.warn(
+      "admin_translation_cache_read_failed",
+      error instanceof Error ? error.message : "unknown"
+    );
+  }
+
+  const misses = items.filter((item) => !translations[item.id]);
+  const fresh: { id: string; hash: string; body: string }[] = [];
+  let failed = 0;
+
+  for (let index = 0; index < misses.length; index += ADMIN_TRANSLATE_CONCURRENCY) {
+    const batch = misses.slice(index, index + ADMIN_TRANSLATE_CONCURRENCY);
+    const results = await Promise.all(
+      batch.map(async (item) => {
+        const memoKey = translationMemoKey(language, item.text);
+        const memo = skipCache ? null : readTranslationMemo(memoKey);
+        if (memo) return { item, translation: memo };
+        const attempt = await runChatTranslation(env, primaryConfig, backupConfig, item.text, label);
+        if (!attempt?.translation) return { item, translation: null };
+        if (item.text.length <= TRANSLATION_MEMO_MAX_CHARS) {
+          writeTranslationMemo(memoKey, attempt.translation);
+        }
+        return { item, translation: attempt.translation };
+      })
+    );
+    for (const result of results) {
+      if (!result.translation) {
+        failed += 1;
+        continue;
+      }
+      translations[result.item.id] = result.translation;
+      fresh.push({ id: result.item.id, hash: result.item.hash, body: result.translation });
+    }
+  }
+
+  if (fresh.length > 0) {
+    try {
+      await supabaseRpcAsService(env, "admin_message_translations_put", {
+        p_kind: kind,
+        p_language: language,
+        p_items: fresh,
+      });
+    } catch (error) {
+      console.warn(
+        "admin_translation_cache_write_failed",
+        error instanceof Error ? error.message : "unknown"
+      );
+    }
+  }
+
+  return json({ language, translations, cached, translated: fresh.length, failed });
 }
 
 const mapReverseCache = new Map<string, { label: string | null; expiresAt: number }>();

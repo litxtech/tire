@@ -246,6 +246,9 @@ export async function hydrateConversationIdentities(
         ...conversation.peer,
         identityVerified: badge.verified,
         identityGender: badge.gender,
+        // Aynı sorgu dakikalık fiyatı da taşıdığı için arama göstergesi ek
+        // istek gerektirmez.
+        pricePerMinute: badge.pricePerMinute ?? null,
       },
     };
   });

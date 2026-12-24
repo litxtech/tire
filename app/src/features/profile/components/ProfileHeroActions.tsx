@@ -47,11 +47,8 @@ export function ProfileHeroActions({
               justifyContent: 'center',
               gap: 6,
               overflow: 'hidden',
-              shadowColor: '#FF1685',
-              shadowOpacity: 0.34,
-              shadowRadius: 12,
-              shadowOffset: { width: 0, height: 5 },
-              elevation: 5,
+              // Bastığında biriken renkli gölge kaldırıldı (kullanıcı isteği); geri
+              // bildirim Pressable tarafındaki ölçek + opaklık ile veriliyor.
             }}
           >
             <LinearGradient

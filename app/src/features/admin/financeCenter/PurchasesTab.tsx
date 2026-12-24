@@ -9,7 +9,7 @@ import { CoinRefundPanel } from './CoinRefundPanel';
 import { fCoins, fDate, fMin, fNum, fText, JsonText, ListRow, rpcRange, type FinanceTabProps } from './common';
 import { filterSummaryText } from './filters';
 import { generateReportPdf, sharePdfFile } from './media';
-import { reportFilename, type MobileReportDoc } from './pdf';
+import { pdfPersonCell, reportFilename, type MobileReportDoc } from './pdf';
 import {
   ActionPill,
   EmptyBlock,
@@ -140,7 +140,7 @@ export function PurchasesTab({ state, update, adminName }: FinanceTabProps) {
                 { label: 'Son ödeme', width: 26 },
               ],
               rows: all.map((r) => [
-                `@${fText(r.username)}`,
+                pdfPersonCell(`@${fText(r.username)}`, r.avatar_url),
                 fText(r.country_code),
                 fNum(r.paid_count),
                 fMin(r.paid_amount_minor),
@@ -193,7 +193,7 @@ export function PurchasesTab({ state, update, adminName }: FinanceTabProps) {
               ],
               rows: all.map((r) => [
                 fDate(r.created_at),
-                `@${fText(r.username)}`,
+                pdfPersonCell(`@${fText(r.username)}`, r.avatar_url),
                 fText(r.package_name ?? r.package_code),
                 fCoins(r.total_coins),
                 fMin(r.amount_minor, fText(r.currency ?? 'USD')),

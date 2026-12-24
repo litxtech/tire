@@ -176,6 +176,7 @@ export default function PostViewerScreen() {
     poster?: string;
     url?: string;
     kind?: string;
+    mediaId?: string;
     ids?: string;
     index?: string;
     gift?: string;
@@ -184,6 +185,7 @@ export default function PostViewerScreen() {
   const postId = Array.isArray(params.id) ? params.id[0] : params.id;
   const posterUri = optionalParam(params.poster);
   const paramUrl = optionalParam(params.url);
+  const paramMediaId = optionalParam(params.mediaId);
   const paramKind =
     optionalParam(params.kind) === 'video' ? 'video' : optionalParam(params.kind) === 'photo' ? 'photo' : null;
 
@@ -337,6 +339,27 @@ export default function PostViewerScreen() {
   const media: FeedMedia | null = post?.media[mediaIndex] ?? post?.media[0] ?? null;
   // İlk gönderide medya RPC beklemeden anında oynatılabilsin diye parametrelerden gelir.
   const instant = !post && activeId === postId && paramUrl ? { url: paramUrl, kind: paramKind, thumb: posterUri } : null;
+  /**
+   * Parametrelerden üretilen geçici kare. Medya kimliği ızgaradakiyle aynı
+   * taşındığı için RPC geldiğinde kaydırma listesindeki ilk kare yerinde
+   * kalır; resim bir daha yüklenmez, yalnızca liste uzar.
+   */
+  const instantMedia: FeedMedia[] | null =
+    instant && instant.kind
+      ? [
+          {
+            id: paramMediaId ?? instant.url,
+            kind: instant.kind as FeedMedia['kind'],
+            url: instant.url,
+            thumbUrl: instant.thumb ?? null,
+            width: null,
+            height: null,
+            durationMs: null,
+            position: 0,
+          },
+        ]
+      : null;
+  const stageMedia = post && post.media.length > 0 ? post.media : instantMedia;
   const stageUri = media?.url ?? instant?.url ?? null;
   const stageThumb = media?.thumbUrl ?? instant?.thumb ?? null;
   const stageKind = media?.kind ?? instant?.kind ?? null;
@@ -671,9 +694,9 @@ export default function PostViewerScreen() {
       >
         {isVideo ? (
           <VideoStage key={`${activeId}-${stageUri}`} postId={activeId} uri={stageUri} thumbUri={stageThumb} />
-        ) : media && post ? (
+        ) : stageMedia ? (
           <PhotoStage
-            media={post.media}
+            media={stageMedia}
             index={mediaIndex}
             onIndexChange={setMediaIndex}
             width={width}

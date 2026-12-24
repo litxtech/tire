@@ -178,6 +178,110 @@ export function translateAnnouncementContent(input: {
   });
 }
 
+/**
+ * Destek/@sigo gelen kutusundaki kullanıcı iletilerini yöneticinin diline
+ * çevirir. Sunucu tarafında (kaynak ileti, dil) anahtarıyla saklanır; aynı
+ * balon ikinci açılışda yeniden çevrilmez. refresh=true tek balonluk
+ * "yeniden çevir" içindir.
+ */
+export type SupportThreadKind = 'official' | 'ticket';
+
+export interface SupportTranslationResponse {
+  language: string;
+  translations: Record<string, string>;
+  cached: number;
+  translated?: number;
+  failed?: number;
+}
+
+/** Worker'ın MESSAGE_TRANSLATION_LANGUAGES tablosuyla birebir aynı liste. */
+export const SUPPORT_TRANSLATION_LANGUAGES: { code: string; label: string }[] = [
+  { code: 'tr', label: 'Türkçe' },
+  { code: 'en', label: 'English' },
+  { code: 'es', label: 'Español' },
+  { code: 'fil', label: 'Filipino' },
+  { code: 'ko', label: '한국어' },
+  { code: 'zh', label: '中文' },
+  { code: 'ar', label: 'العربية' },
+  { code: 'pt', label: 'Português' },
+  { code: 'hi', label: 'हिन्दी' },
+  { code: 'ja', label: '日本語' },
+  { code: 'fr', label: 'Français' },
+  { code: 'de', label: 'Deutsch' },
+  { code: 'ru', label: 'Русский' },
+  { code: 'id', label: 'Bahasa Indonesia' },
+  { code: 'th', label: 'ไทย' },
+  { code: 'ms', label: 'Bahasa Melayu' },
+  { code: 'fa', label: 'فارسی' },
+];
+
+export async function translateSupportMessages(input: {
+  kind: SupportThreadKind;
+  language: string;
+  items: { id: string; text: string }[];
+  refresh?: boolean;
+}): Promise<SupportTranslationResponse> {
+  try {
+    return await aiRequest<SupportTranslationResponse>('/admin/translations', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  } catch (error) {
+    const missingRoute =
+      error instanceof AiError && (error.status === 404 || /not\s*found/i.test(error.code));
+    if (!missingRoute) throw error;
+    return translateSupportFallback(input);
+  }
+}
+
+/**
+ * Yedek çeviri hattı: yayındaki worker'da /admin/translations yoksa (eski
+ * sürüm) uygulamanın normal mesaj çevirisi kullanılır. Sunucu önbelleği
+ * yazılamaz, sonuç yalnızca bellekte durur ve yöneticinin günlük 300 çeviri
+ * kotası işler. Worker yayınlandığında bu yol devreye girmez.
+ */
+async function translateSupportFallback(input: {
+  language: string;
+  items: { id: string; text: string }[];
+}): Promise<SupportTranslationResponse> {
+  const queue = input.items.filter(
+    (item) => item.text.trim().length > 0 && item.text.trim().length <= 2000
+  );
+  const translations: Record<string, string> = {};
+  let failed = 0;
+  let cursor = 0;
+
+  const drain = async () => {
+    while (cursor < queue.length) {
+      const item = queue[cursor];
+      cursor += 1;
+      try {
+        const data = await aiRequest<{ translation?: string }>('/messages/translate', {
+          method: 'POST',
+          body: JSON.stringify({ text: item.text.trim(), target: input.language }),
+        });
+        if (data.translation) translations[item.id] = data.translation;
+        else failed += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+  };
+
+  await Promise.all([drain(), drain()]);
+
+  if (Object.keys(translations).length === 0 && failed > 0) {
+    throw new AiError('translation_unavailable', 502);
+  }
+  return {
+    language: input.language,
+    translations,
+    cached: 0,
+    translated: Object.keys(translations).length,
+    failed,
+  };
+}
+
 const ERROR_MESSAGES: Record<string, string> = {
   ai_not_configured:
     'Yapay zekâ bağlantısı yapılandırılmadı. Bağlantı sekmesinden anahtar ekleyin.',
@@ -198,11 +302,27 @@ const ERROR_MESSAGES: Record<string, string> = {
   invalid_entries: 'Çeviri taslağı geçersiz.',
   content_too_large: 'İçerik çeviri için çok büyük. Metni kısaltıp tekrar deneyin.',
   invalid_content: 'Çeviri içeriği geçersiz.',
+  invalid_text: 'Çevrilecek metin boş veya çok uzun.',
+  invalid_item: 'Çeviri isteğindeki kayıt geçersiz.',
+  too_many_items: 'Çeviri isteğinde çok fazla satır var; listeyi kısaltıp tekrar deneyin.',
+  rate_limited: 'Çeviri isteği sınırına takıldı. Biraz bekleyip tekrar deneyin.',
+  service_key_missing: 'Sunucu yapılandırması eksik; çeviri devre dışı.',
+  storage_not_configured: 'Çeviri önbelleği sunucuda kapalı; çeviriler yalnızca bu oturum için tutulur.',
+  translation_unavailable: 'Çeviri servisi şu anda çalışmıyor; birazdan tekrar deneyin.',
+  translation_quota_exceeded:
+    'Günlük çeviri hakkınız doldu. Yarın tekrar deneyin veya worker yayınını kontrol edin.',
+  // Ayraçları normalize edilmiş hâliyle de eşleşir ("not found" gibi).
+  not_found: 'Bu özellik sunucuda hazır değil (worker henüz yayınlanmamış olabilir).',
 };
 
 export function aiErrorMessage(error: unknown): string {
   if (error instanceof AiError) {
-    return ERROR_MESSAGES[error.code] ?? 'İşlem tamamlanamadı. Tekrar deneyin.';
+    const normalized = error.code.trim().toLowerCase().replace(/[\s-]+/g, '_');
+    return (
+      ERROR_MESSAGES[error.code] ??
+      ERROR_MESSAGES[normalized] ??
+      'İşlem tamamlanamadı. Tekrar deneyin.'
+    );
   }
   return error instanceof Error ? error.message : 'İşlem tamamlanamadı.';
 }

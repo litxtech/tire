@@ -42,7 +42,8 @@ export default function NewMessageScreen() {
   const { items, loading, error, reload } = useContactSearch(
     query,
     !searching && !showAllPeople,
-    !searching
+    !searching,
+    showAllPeople
   );
 
   const sectionTitle = searching

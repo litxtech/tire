@@ -852,6 +852,7 @@ export default function ProfileScreen() {
         poster: poster ?? '',
         url: media?.url ?? '',
         kind: media?.kind ?? '',
+        mediaId: media?.id ?? '',
         ids: JSON.stringify(list.map((item) => item.id)),
         index: String(index >= 0 ? index : 0),
       },
@@ -924,6 +925,7 @@ export default function ProfileScreen() {
               {t(profileError)}
             </AppText>
             <Button
+              pill
               label={t('common.retry')}
               variant="secondary"
               onPress={() => setRefreshNonce((value) => value + 1)}
@@ -1228,7 +1230,7 @@ export default function ProfileScreen() {
               {user.email ?? t('common.user')}
             </AppText>
             {editOn ? (
-              <Button label={t('profile.edit')} variant="secondary" onPress={() => router.push('/profile/edit')} />
+              <Button pill label={t('profile.edit')} variant="secondary" onPress={() => router.push('/profile/edit')} />
             ) : null}
           </Card>
         </View>
@@ -1408,6 +1410,7 @@ export default function ProfileScreen() {
               {t(postsError)}
             </AppText>
             <Button
+              pill
               label={t('common.retry')}
               variant="secondary"
               onPress={() => setRefreshNonce((value) => value + 1)}

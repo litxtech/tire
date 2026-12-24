@@ -20,7 +20,9 @@ export function Layout() {
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [pendingTaskEarn, setPendingTaskEarn] = useState(0);
+  const [pendingInfoRequests, setPendingInfoRequests] = useState(0);
   const canViewTaskEarn = hasPermission('tasks.view');
+  const canViewInfoRequests = hasPermission('users.info_requests.view');
 
   useEffect(() => {
     setOpen(false);
@@ -48,6 +50,31 @@ export function Layout() {
       active = false;
     };
   }, [location.pathname, canViewTaskEarn, me?.user_id]);
+
+  useEffect(() => {
+    if (!canViewInfoRequests) {
+      setPendingInfoRequests(0);
+      return;
+    }
+    let active = true;
+    rpc<{ pending_count: number }>('admin_list_info_requests', {
+      p_user_id: null,
+      p_kind: null,
+      p_status: 'pending',
+      p_search: null,
+      p_limit: 1,
+      p_offset: 0,
+    })
+      .then((result) => {
+        if (active) setPendingInfoRequests(Number(result.pending_count) || 0);
+      })
+      .catch(() => {
+        if (active) setPendingInfoRequests(0);
+      });
+    return () => {
+      active = false;
+    };
+  }, [location.pathname, canViewInfoRequests, me?.user_id]);
 
   const nav: NavItem[] = [
     { to: '/', label: 'Genel Bakış', icon: 'dashboard', visible: hasPermission('dashboard.view') },
@@ -82,6 +109,18 @@ export function Layout() {
       label: 'Aktivite Liderleri',
       icon: 'trophy',
       visible: hasPermission('users.view'),
+    },
+    {
+      to: '/wallet-coins',
+      label: 'Güncel Cüzdan Coin',
+      icon: 'wallet',
+      visible: hasPermission('users.view') && hasPermission('finance.view'),
+    },
+    {
+      to: '/info-requests',
+      label: 'Kimlik / Banka Talepleri',
+      icon: 'kyc',
+      visible: hasPermission('users.info_requests.view'),
     },
     {
       to: '/screenshot-attempts',
@@ -221,7 +260,12 @@ export function Layout() {
       icon: 'reports',
       visible: hasPermission('reports.view'),
     },
-    { to: '/support', label: 'Destek', icon: 'support', visible: hasPermission('support.view') },
+    {
+      to: '/support',
+      label: 'Destek',
+      icon: 'support',
+      visible: hasPermission('support.view') || hasPermission('official_messages.view'),
+    },
     {
       to: '/localization',
       label: 'Yerelleştirme',
@@ -273,6 +317,11 @@ export function Layout() {
               <span>{item.label}</span>
               {item.to === '/task-earn' && pendingTaskEarn > 0 ? (
                 <span className="nav-badge">{pendingTaskEarn > 99 ? '99+' : pendingTaskEarn}</span>
+              ) : null}
+              {item.to === '/info-requests' && pendingInfoRequests > 0 ? (
+                <span className="nav-badge">
+                  {pendingInfoRequests > 99 ? '99+' : pendingInfoRequests}
+                </span>
               ) : null}
             </NavLink>
           ))}

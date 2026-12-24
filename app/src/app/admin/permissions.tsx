@@ -80,6 +80,9 @@ export default function AdminPermissionsScreen() {
         p_user_id: form.user_id,
         p_role: form.role,
         p_active: form.active,
+        // Gate code replaced TOTP, so aal2 is unreachable; an omitted value used to
+        // default to true and locked the admin out of every admin RPC (20270228560000).
+        p_mfa_required: false,
         p_display_name: form.display_name.trim() || null,
         p_permissions: form.permissions,
         p_reason: reason.trim(),

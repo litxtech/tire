@@ -21,6 +21,7 @@ import { startDirectConversation } from '@/features/messages/api';
 import type { MessageContact } from '@/features/messages/contacts';
 import { primeChatConversation } from '@/features/messages/useChat';
 import { useI18n } from '@/i18n';
+import { runWithRetry } from '@/services/retry';
 import { fetchStartChatNudge } from '../api';
 
 const DISMISS_KEY_PREFIX = 'sigo.start-chat.prompt.dismissed.v1.';
@@ -29,6 +30,8 @@ const NEW_ACCOUNT_WINDOW_DAYS = 7;
 const CANDIDATE_COUNT = 4;
 /** Odaklanma her değişimde ağ turu açılmaması için oturum içi kısa ömürlü bellek. */
 const CACHE_TTL_MS = 5 * 60_000;
+/** Öneri isteği için üst sınır: geç kalan yanıt bantı değil, boşluğu bekletir. */
+const NUDGE_TIMEOUT_MS = 8_000;
 
 let cache: { userId: string; at: number; candidates: MessageContact[] } | null = null;
 
@@ -45,7 +48,6 @@ export function StartChatBanner({ style }: { style?: StyleProp<ViewStyle> }) {
   const userId = user?.id ?? null;
   const bannerOn = useFeature('onboarding.start_chat');
   const [candidates, setCandidates] = useState<MessageContact[]>([]);
-  const [loading, setLoading] = useState(false);
   const [openingId, setOpeningId] = useState<string | null>(null);
   const requestedRef = useRef<string | null>(null);
 
@@ -58,12 +60,17 @@ export function StartChatBanner({ style }: { style?: StyleProp<ViewStyle> }) {
       setCandidates(cache?.candidates ?? []);
       return;
     }
-    setLoading(true);
     void (async () => {
       try {
         const [dismissed, nudge] = await Promise.all([
           AsyncStorage.getItem(`${DISMISS_KEY_PREFIX}${userId}`),
-          fetchStartChatNudge(CANDIDATE_COUNT),
+          // Süre sınırı olmadan asılı kalan istek, odağa dönüşte yenilenen
+          // Keşfet ekranında boş bir alan bırakırdı; burada en geç 8 saniyede
+          // hata döner ve bant hiç çizilmez.
+          runWithRetry(() => fetchStartChatNudge(CANDIDATE_COUNT), {
+            attempts: 1,
+            timeoutMs: NUDGE_TIMEOUT_MS,
+          }),
         ]);
         const next =
           dismissed === '1' || nudge.hasSent || nudge.accountAgeDays > NEW_ACCOUNT_WINDOW_DAYS
@@ -75,8 +82,6 @@ export function StartChatBanner({ style }: { style?: StyleProp<ViewStyle> }) {
       } catch {
         // Ağ hatası: bant gösterilmez, sonraki odaklanmada yeniden denenir.
         requestedRef.current = null;
-      } finally {
-        setLoading(false);
       }
     })();
   }, [bannerOn, userId]);
@@ -141,13 +146,6 @@ export function StartChatBanner({ style }: { style?: StyleProp<ViewStyle> }) {
   }, [userId]);
 
   if (!bannerOn || !userId) return null;
-  if (loading && candidates.length === 0) {
-    return (
-      <View style={[styles.card, style]}>
-        <ActivityIndicator size="small" color={colors.muted} />
-      </View>
-    );
-  }
   if (candidates.length === 0) return null;
 
   return (
