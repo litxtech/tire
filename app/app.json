@@ -13,7 +13,9 @@
       "usesAppleSignIn": true,
       "associatedDomains": [
         "applinks:litxtech.com",
-        "applinks:www.litxtech.com"
+        "applinks:www.litxtech.com",
+        "applinks:sigochat.com",
+        "applinks:www.sigochat.com"
       ],
       "infoPlist": {
         "NSCameraUsageDescription": "Camera access is required for video calls.",
@@ -42,7 +44,7 @@
           "fa"
         ]
       },
-      "buildNumber": "11"
+      "buildNumber": "12"
     },
     "android": {
       "package": "com.sigo.litxtech",
@@ -69,6 +71,16 @@
               "scheme": "https",
               "host": "www.litxtech.com",
               "pathPrefix": "/sigo"
+            },
+            {
+              "scheme": "https",
+              "host": "sigochat.com",
+              "pathPrefix": "/sigo"
+            },
+            {
+              "scheme": "https",
+              "host": "www.sigochat.com",
+              "pathPrefix": "/sigo"
             }
           ],
           "category": [
@@ -84,7 +96,7 @@
       },
       "softwareKeyboardLayoutMode": "resize",
       "predictiveBackGestureEnabled": false,
-      "versionCode": 12
+      "versionCode": 13
     },
     "web": {
       "favicon": "./assets/favicon.png"

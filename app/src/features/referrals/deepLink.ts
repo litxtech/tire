@@ -2,7 +2,18 @@ import type { ReferralLinkInfo } from './types';
 
 const CODE_PATTERN = /^[A-Z0-9]{6,12}$/;
 const TOKEN_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const INVITE_SHARE_HOSTS = ['litxtech.com', 'www.litxtech.com'];
+/**
+ * Davet bağlantılarının kabul edildiği alan adları. `sigochat.com` açılış
+ * sayfası ve Digital Asset Links kayıtları yayına girdiği için iki alan adı da
+ * üretilmiş bağlantıları çözer; paylaşım metni hangisini üretirse üretsin
+ * atıf kaybı olmaz.
+ */
+export const INVITE_SHARE_HOSTS = [
+  'litxtech.com',
+  'www.litxtech.com',
+  'sigochat.com',
+  'www.sigochat.com',
+];
 export const CLIPBOARD_INVITE_PREFIX = 'SIGO-INVITE:';
 
 function normalizeCode(value: string | null | undefined): string | null {

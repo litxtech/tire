@@ -10,6 +10,14 @@ import {
   setAnnouncementIndex,
   setAnnouncements,
 } from "./seo/announcements.mjs";
+import {
+  ASSET_LINKS,
+  APPLE_ASSOCIATION,
+  SIGO_LANDING_SCRIPT,
+  SIGO_LANDING_STYLE,
+  sigoAppPath,
+  sigoLandingHtml,
+} from "./seo/deepLinks.mjs";
 
 const CANONICAL_HOST = "sigochat.com";
 const LEGACY_HOSTS = new Set(["sigo.litxtech.com", "www.sigochat.com"]);
@@ -23,6 +31,15 @@ const ANALYTICS_ENABLED = Boolean(SITE.analytics.ga4 || SITE.analytics.gtm || SI
 const SSO_START_PATH = "/auth/start";
 const SSO_ALLOWED_HOST = "jcgrzizdcnelaitenczl.supabase.co";
 const SSO_ALLOWED_PATH = "/auth/v1/authorize";
+
+// Android App Links ve iOS Universal Links doğrulama dosyaları. Kanonik host
+// yönlendirmesinden ÖNCE cevaplanır; Play ve Apple hem apex hem www için
+// doğrulama yapabiliyor ve 200 + application/json bekliyor.
+const WELL_KNOWN_JSON = {
+  "/.well-known/assetlinks.json": ASSET_LINKS,
+  "/.well-known/apple-app-site-association": APPLE_ASSOCIATION,
+};
+const DEEP_LINK_PREFIX = "/sigo";
 
 // Ziyaretçi etkinliği: tarayıcı yalnızca kendi origin'ine konuşur; ülke/şehir
 // Cloudflare request.cf'den eklenip tire.litxtech.com Worker'ına iletilir.
@@ -94,7 +111,12 @@ function cspFor(hashes = [], styleHash = null) {
   const scriptSources = SITE.analytics.gtm
     ? `'self' 'unsafe-inline'${analytics.script}`
     : `'self'${hashes.map((hash) => ` 'sha256-${hash}'`).join("")}${analytics.script}`;
-  // Cloudflare may inject its cookieless Web Analytics beacon at the edge.
+  // Cloudflare Insights'un beacon'ı harici bir dosya olduğu için 'self' dışı
+  // kaynak olarak burada izin verilir. Bot Fight Mode'un uçta enjekte ettiği
+  // challenge-platform JSD bloğu ise satır içidir ve her cevapta farklı bir
+  // ray taşıdığı için hash ile izinlendirilemez; o script bu politika altında
+  // engellenir. Uyarı yalnızca bot algılama sinyalini etkiler, sayfanın veya
+  // kendi betiklerimizin çalışmasını etkilemez.
   const edgeScript = " https://static.cloudflareinsights.com";
   const edgeConnect = " https://cloudflareinsights.com";
   const styleSources = styleHash ? `'self' 'sha256-${styleHash}'` : "'self'";
@@ -342,6 +364,39 @@ function feedResponse(xml) {
   return new Response(xml, { status: 200, headers });
 }
 
+/** Yalnızca okuma istekleri açılış/JSON yollarına cevap üretir. */
+function isReadMethod(method) {
+  return method === "GET" || method === "HEAD";
+}
+
+/**
+ * Digital Asset Links dosyaları: Google ve Apple yalnızca 200 + JSON ister,
+ * sıkı cache başlığı doğrulama sonrası yeniden kontrolü yavaşlatmasın diye
+ * kısa tutulur.
+ */
+function assetJsonResponse(body) {
+  const headers = new Headers(SECURITY_HEADERS);
+  headers.set("Content-Type", "application/json");
+  headers.set("Cache-Control", "public, max-age=300");
+  return new Response(JSON.stringify(body, null, 2), { status: 200, headers });
+}
+
+// Açılış sayfasının satır içi script/style blokları CSP'ye hash ile girer.
+// İçerik sabit olduğu için tek sefer hesaplanır.
+let deepLinkHashes = null;
+async function sigoLandingResponse(pathname) {
+  const appPath = sigoAppPath(pathname) ?? "";
+  if (!deepLinkHashes) {
+    deepLinkHashes = [await sha256(SIGO_LANDING_SCRIPT), await sha256(SIGO_LANDING_STYLE)];
+  }
+  return htmlResponse(sigoLandingHtml(appPath), {
+    noindex: true,
+    hashes: [deepLinkHashes[0]],
+    styleHash: deepLinkHashes[1],
+    sMaxAge: 86400,
+  });
+}
+
 function redirect(url, status = 301) {
   return new Response(null, {
     status,
@@ -529,6 +584,12 @@ export default {
       return proxyUtopayWebhook(request);
     }
 
+    // Doğrulama dosyaları her host'tan 200 döner; kanonik yönlendirmeden önce
+    // gelir çünkü Google ve Apple dosyayı ilanın yapıldığı host'ta arar.
+    if (isReadMethod(request.method) && WELL_KNOWN_JSON[url.pathname]) {
+      return assetJsonResponse(WELL_KNOWN_JSON[url.pathname]);
+    }
+
     if (LEGACY_HOSTS.has(url.hostname)) {
       return redirect(`https://${CANONICAL_HOST}${url.pathname}${url.search}`);
     }
@@ -539,6 +600,19 @@ export default {
 
     if (url.pathname === APP_PREFIX) {
       return redirect(`https://${url.hostname}${APP_PREFIX}/${url.search}`);
+    }
+
+    // /sigo/* uygulama açılış sayfası. Yol eşleşmesi sunucuda doğrulanır;
+    // tanınmayan alt yollar genel açılış sayfasına düşer (uygulamanın kendi
+    // catch-all rotası oradan devam eder), 404 üretmez.
+    if (url.pathname === DEEP_LINK_PREFIX || url.pathname.startsWith(`${DEEP_LINK_PREFIX}/`)) {
+      if (!isReadMethod(request.method)) {
+        return new Response("Method Not Allowed", {
+          status: 405,
+          headers: { ...SECURITY_HEADERS, Allow: "GET, HEAD" },
+        });
+      }
+      return sigoLandingResponse(url.pathname);
     }
 
     const method = request.method;
