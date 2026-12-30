@@ -9,13 +9,13 @@ export const WORLD_LANDINGS = [
     language: 'fr',
     topic: 'onlineChat',
     meta: {
-      title: 'Chat en ligne Sigo — des conversations privées, sans fil public',
+      title: 'Chat en ligne Sigo — des conversations privées, avec un fil optionnel',
       description:
         'Discutez en ligne avec des adultes près de chez vous sur Sigo : messages privés, traduction intégrée et appels vidéo uniquement avec accord. Gratuit, 18+.',
     },
     h1: 'Un chat en ligne qui reste entre vous deux.',
     intro:
-      'Sigo est une façon simple de discuter avec des adultes près de chez vous. Pas de fil public sur lequel se donner en spectacle, pas de course aux abonnés : juste une conversation privée que vous commencez quand vous le souhaitez.',
+      'Sigo est une façon simple de discuter avec des adultes près de chez vous. Le fil est optionnel sur lequel se donner en spectacle, pas de course aux abonnés : juste une conversation privée que vous commencez quand vous le souhaitez.',
     sections: [
       {
         h: 'Commencez par un message, pas par une vitrine',
@@ -115,7 +115,7 @@ export const WORLD_LANDINGS = [
     faqs: [
       {
         q: 'Mes messages privés sont-ils visibles sur un fil public ?',
-        a: 'Non. Sigo n’a pas de fil public : vos messages restent dans la conversation privée avec la personne concernée.',
+        a: 'Non. Sigo a un fil optionnel : vos messages restent dans la conversation privée avec la personne concernée.',
       },
       {
         q: 'Puis-je échanger des photos et des vocaux ?',
@@ -134,13 +134,13 @@ export const WORLD_LANDINGS = [
     language: 'de',
     topic: 'onlineChat',
     meta: {
-      title: 'Sigo Online-Chat — private Gespräche ohne öffentlichen Feed',
+      title: 'Sigo Online-Chat — private Gespräche mit optionalem Feed',
       description:
         'Chatte online mit Erwachsenen in deiner Nähe: private Nachrichten, eingebaute Übersetzung und Videoanrufe nur mit gegenseitigem Einverständnis. Kostenlos, 18+.',
     },
     h1: 'Online-Chat, der zwischen euch beiden bleibt.',
     intro:
-      'Sigo ist ein unkomplizierter Weg, mit Erwachsenen in deiner Nähe zu schreiben. Kein öffentlicher Feed, kein Wettlauf um Follower — nur ein privates Gespräch, das du beginnst, wann du willst.',
+      'Sigo ist ein unkomplizierter Weg, mit Erwachsenen in deiner Nähe zu schreiben. Feed ist optional, kein Wettlauf um Follower — nur ein privates Gespräch, das du beginnst, wann du willst.',
     sections: [
       {
         h: 'Erste Nachricht statt großer Bühne',
@@ -240,7 +240,7 @@ export const WORLD_LANDINGS = [
     faqs: [
       {
         q: 'Sind meine privaten Nachrichten auf einem öffentlichen Feed sichtbar?',
-        a: 'Nein. Sigo hat keinen öffentlichen Feed: Deine Nachrichten bleiben im privaten Gespräch mit der jeweiligen Person.',
+        a: 'Nein. Sigo hat einen optionalen Feed: Deine Nachrichten bleiben im privaten Gespräch mit der jeweiligen Person.',
       },
       {
         q: 'Kann ich Fotos und Sprachnachrichten senden?',
@@ -259,13 +259,13 @@ export const WORLD_LANDINGS = [
     language: 'ru',
     topic: 'onlineChat',
     meta: {
-      title: 'Онлайн-чат Sigo — личные беседы без публичной ленты',
+      title: 'Онлайн-чат Sigo — личные беседы публичная лента — по желанию',
       description:
         'Общайтесь онлайн со взрослыми рядом: личные сообщения, встроенный перевод и видеозвонки только по взаимному согласию. Бесплатная загрузка, 18+.',
     },
     h1: 'Онлайн-чат, который остаётся между вами двумя.',
     intro:
-      'Sigo — простой способ переписываться со взрослыми людьми поблизости. Здесь нет публичной ленты и гонки за подписчиками — только личная беседа, которую вы начинаете, когда сами готовы.',
+      'Sigo — простой способ переписываться со взрослыми людьми поблизости. Здесь публичная лента необязательна, и нет гонки за подписчиками — только личная беседа, которую вы начинаете, когда сами готовы.',
     sections: [
       {
         h: 'Начните с сообщения, а не с выступления',
@@ -365,7 +365,7 @@ export const WORLD_LANDINGS = [
     faqs: [
       {
         q: 'Видны ли мои личные сообщения в публичной ленте?',
-        a: 'Нет. В Sigo нет публичной ленты: сообщения остаются в личной беседе с конкретным человеком.',
+        a: 'В Sigo публичная лента — по желанию: сообщения остаются в личной беседе с конкретным человеком.',
       },
       {
         q: 'Можно ли отправлять фото и голосовые?',
@@ -384,13 +384,13 @@ export const WORLD_LANDINGS = [
     language: 'id',
     topic: 'onlineChat',
     meta: {
-      title: 'Obrolan online Sigo — percakapan pribadi tanpa feed publik',
+      title: 'Obrolan online Sigo — percakapan pribadi dengan feed opsional',
       description:
         'Mengobrol online dengan dewasa di sekitarmu: pesan pribadi, terjemahan bawaan, dan panggilan video hanya dengan kesepakatan kedua pihak. Gratis, 18+.',
     },
     h1: 'Obrolan online yang tetap di antara kalian berdua.',
     intro:
-      'Sigo adalah cara sederhana untuk mengobrol dengan orang dewasa di sekitarmu. Tidak ada feed publik untuk pamer dan tidak ada perlombaan pengikut — hanya percakapan pribadi yang kamu mulai saat sudah siap.',
+      'Sigo adalah cara sederhana untuk mengobrol dengan orang dewasa di sekitarmu. Feed bersifat opsional, bukan untuk pamer, dan tidak ada perlombaan pengikut — hanya percakapan pribadi yang kamu mulai saat sudah siap.',
     sections: [
       {
         h: 'Mulai dari pesan, bukan panggung',
@@ -509,13 +509,13 @@ export const WORLD_LANDINGS = [
     language: 'th',
     topic: 'onlineChat',
     meta: {
-      title: 'Sigo แชตออนไลน์ — บทสนทนาส่วนตัวไม่มีฟีดสาธารณะ',
+      title: 'Sigo แชตออนไลน์ — บทสนทนาส่วนตัว, ฟีดสาธารณะเลือกได้',
       description:
         'คุยออนไลน์กับผู้ใหญ่ใกล้คุณผ่าน Sigo ส่งข้อความส่วนตัว แปลข้อความในแชต และวิดีโอคอลเฉพาะเมื่อทั้งสองฝ่ายยินยอม ดาวน์โหลดฟรีสำหรับอายุ 18 ปีขึ้นไป',
     },
     h1: 'แชตออนไลน์ที่เก็บอยู่ระหว่างคุณสองคน',
     intro:
-      'Sigo เป็นวิธีง่าย ๆ ในการคุยกับผู้ใหญ่ที่อยู่ใกล้คุณ ไม่มีฟีดสาธารณะให้ต้องโชว์ตัว และไม่มีการไล่ตามจำนวนผู้ติดตาม มีเพียงบทสนทนาส่วนตัวที่คุณเริ่มได้เมื่อพร้อม',
+      'Sigo เป็นวิธีง่าย ๆ ในการคุยกับผู้ใหญ่ที่อยู่ใกล้คุณ ฟีดสาธารณะเลือกได้ให้ต้องโชว์ตัว และไม่มีการไล่ตามจำนวนผู้ติดตาม มีเพียงบทสนทนาส่วนตัวที่คุณเริ่มได้เมื่อพร้อม',
     sections: [
       {
         h: 'เริ่มจากข้อความ ไม่ใช่การแสดง',
@@ -615,7 +615,7 @@ export const WORLD_LANDINGS = [
     faqs: [
       {
         q: 'ข้อความส่วนตัวของฉันแสดงบนฟีดสาธารณะไหม',
-        a: 'ไม่ Sigo ไม่มีฟีดสาธารณะ ข้อความของคุณอยู่ในบทสนทนาส่วนตัวกับคู่สนทนาเท่านั้น',
+        a: 'ไม่, ใน Sigo การโพสต์เป็นตัวเลือก ข้อความของคุณอยู่ในบทสนทนาส่วนตัวกับคู่สนทนาเท่านั้น',
       },
       {
         q: 'ส่งรูปภาพและข้อความเสียงได้ไหม',
@@ -634,7 +634,7 @@ export const WORLD_LANDINGS = [
     language: 'ja',
     topic: 'onlineChat',
     meta: {
-      title: 'Sigo オンラインチャット — 公開フィードなしのプライベートな会話',
+      title: 'Sigo オンラインチャット — 公開フィードは任意のプライベートな会話',
       description:
         'Sigoは18歳以上の大人が近くの相手と非公開でやり取りできるアプリです。翻訳付きチャットと同意の上でのビデオ通話に対応し、無料でダウンロードして今すぐ始められます。',
     },
@@ -740,7 +740,7 @@ export const WORLD_LANDINGS = [
     faqs: [
       {
         q: 'プライベートメッセージは公開フィードに表示されますか？',
-        a: 'いいえ。Sigoには公開フィードがなく、メッセージは相手との非公開の会話にだけ残ります。',
+        a: 'いいえ。投稿は任意で、メッセージは相手との非公開の会話にだけ残ります。',
       },
       {
         q: '写真やボイスメッセージを送れますか？',
@@ -759,7 +759,7 @@ export const WORLD_LANDINGS = [
     language: 'ko',
     topic: 'onlineChat',
     meta: {
-      title: 'Sigo 온라인 채팅 — 공개 피드 없는 비공개 대화',
+      title: 'Sigo 온라인 채팅 — 공개 피드는 선택, 대화는 비공개',
       description:
         'Sigo는 18세 이상 성인이 주변 사람과 비공개로 대화할 수 있는 앱입니다. 번역 채팅과 양측 동의 하의 영상 통화를 지원하며 무료로 다운로드할 수 있습니다.',
     },
@@ -865,7 +865,7 @@ export const WORLD_LANDINGS = [
     faqs: [
       {
         q: '비공개 메시지가 공개 피드에 보이나요?',
-        a: '아니요. Sigo에는 공개 피드가 없으며 메시지는 상대와의 비공개 대화에만 남습니다.',
+        a: '아니요. Sigo에는 공개 피드에 올리는 것은 선택이고 메시지는 상대와의 비공개 대화에만 남습니다.',
       },
       {
         q: '사진과 음성 메시지를 보낼 수 있나요?',
@@ -884,13 +884,13 @@ export const WORLD_LANDINGS = [
     language: 'zh',
     topic: 'onlineChat',
     meta: {
-      title: 'Sigo 在线聊天——没有公开动态的私人对话',
+      title: 'Sigo 在线聊天——公开动态可选的私人对话',
       description:
-        'Sigo 是面向 18 岁以上成年人的社交应用，可与附近的人私信聊天、翻译消息，并在双方同意后视频通话。免费下载，没有公开动态，也没有粉丝攀比，让聊天更自在，欢迎下载体验。',
+        'Sigo 是面向 18 岁以上成年人的社交应用，可与附近的人私信聊天、翻译消息，并在双方同意后视频通话。免费下载，公开动态可选，也没有粉丝攀比，让聊天更自在，欢迎下载体验。',
     },
     h1: '只留在你们两个人之间的在线聊天。',
     intro:
-      'Sigo 是一种与附近成年人轻松交流的方式。这里没有需要表演的公开动态，也没有粉丝数量的竞争，只有你准备好时开始的私人对话。',
+      'Sigo 是一种与附近成年人轻松交流的方式。这里动态是可选的，不需要为它表演，也没有粉丝数量的竞争，只有你准备好时开始的私人对话。',
     sections: [
       {
         h: '从一条消息开始，而不是一场表演',
@@ -927,7 +927,7 @@ export const WORLD_LANDINGS = [
     meta: {
       title: '用 Sigo 认识附近的新朋友——仅限 18 岁以上成年人',
       description:
-        '在 Sigo 上认识附近 18 岁以上的成年人：通过大致距离浏览资料，发送私信，并在双方同意后视频通话。应用免费下载，没有公开动态，也不用公开住址，现在就可以了解。',
+        '在 Sigo 上认识附近 18 岁以上的成年人：通过大致距离浏览资料，发送私信，并在双方同意后视频通话。应用免费下载，公开动态可选，也不用公开住址，现在就可以了解。',
     },
     h1: '不公开住址，认识附近的成年人。',
     intro:
@@ -968,7 +968,7 @@ export const WORLD_LANDINGS = [
     meta: {
       title: 'Sigo 私信——照片、语音和翻译都在聊天里',
       description:
-        '在 Sigo 发送私信：照片、视频和语音消息都留在聊天中，翻译直接在对话里完成。仅限 18 岁以上成年人使用，可免费下载，没有公开动态和公开相册，适合日常交流。',
+        '在 Sigo 发送私信：照片、视频和语音消息都留在聊天中，翻译直接在对话里完成。仅限 18 岁以上成年人使用，可免费下载，动态可选，相册不强制公开，适合日常交流。',
     },
     h1: '只留在你的聊天里的私信。',
     intro:
@@ -990,7 +990,7 @@ export const WORLD_LANDINGS = [
     faqs: [
       {
         q: '我的私信会出现在公开动态里吗？',
-        a: '不会。Sigo 没有公开动态，你的消息只留在与对方的私人对话中。',
+        a: '不会。Sigo 公开动态可选，你的消息只留在与对方的私人对话中。',
       },
       {
         q: '可以发送照片和语音吗？',
@@ -1009,13 +1009,13 @@ export const WORLD_LANDINGS = [
     language: 'ms',
     topic: 'onlineChat',
     meta: {
-      title: 'Sembang dalam talian Sigo — perbualan peribadi tanpa suapan awam',
+      title: 'Sembang dalam talian Sigo — perbualan peribadi dengan suapan yang boleh dipilih',
       description:
         'Sembang dalam talian dengan orang dewasa berdekatan di Sigo: mesej peribadi, terjemahan terbina dalam dan panggilan video hanya dengan persetujuan bersama. Percuma, 18+.',
     },
     h1: 'Sembang dalam talian yang kekal antara kamu berdua.',
     intro:
-      'Sigo ialah cara mudah untuk berbual dengan orang dewasa berdekatan. Tiada suapan awam untuk ditunjuk-tunjuk dan tiada perlumbaan pengikut — hanya perbualan peribadi yang kamu mulakan apabila bersedia.',
+      'Sigo ialah cara mudah untuk berbual dengan orang dewasa berdekatan. Suapan adalah pilihan untuk ditunjuk-tunjuk dan tiada perlumbaan pengikut — hanya perbualan peribadi yang kamu mulakan apabila bersedia.',
     sections: [
       {
         h: 'Mulakan dengan mesej, bukan pertunjukan',
@@ -1115,7 +1115,7 @@ export const WORLD_LANDINGS = [
     faqs: [
       {
         q: 'Adakah mesej peribadi saya kelihatan di suapan awam?',
-        a: 'Tidak. Sigo tiada suapan awam: mesej kamu kekal dalam perbualan peribadi dengan orang berkenaan.',
+        a: 'Tidak. di Sigo suapan adalah pilihan: mesej kamu kekal dalam perbualan peribadi dengan orang berkenaan.',
       },
       {
         q: 'Bolehkah saya menghantar foto dan nota suara?',
@@ -1134,7 +1134,7 @@ export const WORLD_LANDINGS = [
     language: 'fa',
     topic: 'onlineChat',
     meta: {
-      title: 'چت آنلاین Sigo — گفتگوهای خصوصی بدون فید عمومی',
+      title: 'چت آنلاین Sigo — گفتگوهای خصوصی با فید عمومی اختیاری',
       description:
         'در Sigo با بزرگسالان نزدیک خود آنلاین گفتگو کنید: پیام خصوصی، ترجمه درون‌برنامه‌ای و تماس تصویری تنها با توافق طرفین. دانلود رایگان، فقط ۱۸ سال به بالا.',
     },
@@ -1240,7 +1240,7 @@ export const WORLD_LANDINGS = [
     faqs: [
       {
         q: 'آیا پیام‌های خصوصی من در فید عمومی دیده می‌شود؟',
-        a: 'خیر. Sigo فید عمومی ندارد و پیام‌های شما فقط در گفتگوی خصوصی با همان شخص می‌ماند.',
+        a: 'خیر. فید عمومی در Sigo اختیاری است و پیام‌های شما فقط در گفتگوی خصوصی با همان شخص می‌ماند.',
       },
       {
         q: 'می‌توانم عکس و پیام صوتی بفرستم؟',

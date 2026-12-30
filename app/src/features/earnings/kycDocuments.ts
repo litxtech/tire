@@ -2,6 +2,8 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 import { DataError } from '@/services/dataErrors';
+import { readLocalFileBytes } from '@/services/localFileBytes';
+import { uploadStorageBytes } from '@/services/storageUpload';
 import { supabase } from '@/services/supabase';
 import type { KycDocumentKind } from './types';
 
@@ -9,24 +11,11 @@ import type { KycDocumentKind } from './types';
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_DIMENSION = 1600;
 const ALLOWED_MIME = /^image\/(jpeg|png|webp)$/i;
+const BUCKET = 'kyc-documents';
 
 export interface KycFile {
   uri: string;
   mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
-}
-
-function readBytes(uri: string): Promise<Uint8Array> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('GET', uri);
-    xhr.responseType = 'arraybuffer';
-    xhr.onload = () => {
-      if (xhr.response) resolve(new Uint8Array(xhr.response as ArrayBuffer));
-      else reject(new Error('empty_file'));
-    };
-    xhr.onerror = () => reject(new Error('read_failed'));
-    xhr.send();
-  });
 }
 
 /**
@@ -66,6 +55,15 @@ async function prepare(
           ? 'image/webp'
           : 'image/jpeg') as KycFile['mimeType'],
     };
+  }
+  // Bazı seçiciler/dosyalar mimeType alanını boş bırakır; uzantıdan çıkar.
+  // Seçici yalnız görsel döndürdüğü için tanınmayan uzantı JPEG kabul edilir
+  // (yükleme sunucuda mime kontrolüne yine takılabilir, hata görünür olur).
+  const ext = asset.uri.split('?')[0].split('.').pop()?.toLowerCase() ?? '';
+  if (ext === 'png') return { uri: asset.uri, mimeType: 'image/png' };
+  if (ext === 'webp') return { uri: asset.uri, mimeType: 'image/webp' };
+  if (ext === 'jpg' || ext === 'jpeg' || ext === 'heic' || ext === 'heif' || mime === '') {
+    return { uri: asset.uri, mimeType: 'image/jpeg' };
   }
   throw new DataError('earnings.kyc.unsupportedType');
 }
@@ -116,11 +114,13 @@ export async function pickKycImage(
  */
 export async function uploadKycDocument(kind: KycDocumentKind, file: KycFile): Promise<void> {
   const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new DataError('errors.sessionRequired');
+    data: { session },
+  } = await supabase.auth.getSession();
+  const user = session?.user;
+  const token = session?.access_token;
+  if (!user || !token) throw new DataError('errors.sessionRequired');
 
-  const bytes = await readBytes(file.uri).catch(() => {
+  const bytes = await readLocalFileBytes(file.uri).catch(() => {
     throw new DataError('earnings.kyc.uploadFailed');
   });
   if (bytes.byteLength === 0) throw new DataError('earnings.kyc.uploadFailed');
@@ -129,10 +129,15 @@ export async function uploadKycDocument(kind: KycDocumentKind, file: KycFile): P
   const ext = file.mimeType === 'image/png' ? 'png' : file.mimeType === 'image/webp' ? 'webp' : 'jpg';
   const path = `${user.id}/${kind}-${Date.now()}.${ext}`;
 
-  const { error: uploadError } = await supabase.storage
-    .from('kyc-documents')
-    .upload(path, bytes, { contentType: file.mimeType, upsert: false });
-  if (uploadError) throw new DataError('earnings.kyc.uploadFailed', uploadError.name, uploadError);
+  try {
+    await uploadStorageBytes(BUCKET, path, bytes, file.mimeType, token);
+  } catch (caught) {
+    throw new DataError(
+      'earnings.kyc.uploadFailed',
+      caught instanceof Error ? caught.message : undefined,
+      caught
+    );
+  }
 
   const { error: registerError } = await supabase.rpc('register_kyc_document', {
     p_kind: kind,
@@ -141,10 +146,27 @@ export async function uploadKycDocument(kind: KycDocumentKind, file: KycFile): P
     p_size_bytes: bytes.byteLength,
   });
   if (registerError) {
+    // Yetim nesne bırakmamak için yüklemeyi geri almaya çalış (en iyi çaba).
     await supabase.storage
-      .from('kyc-documents')
+      .from(BUCKET)
       .remove([path])
       .catch(() => undefined);
     throw new DataError('earnings.kyc.uploadFailed', registerError.code, registerError);
   }
+}
+
+/**
+ * Yüklenmiş belgenin kısa ömürlü imzalı önizleme bağlantısını üretir.
+ * Kova özel; okuma politikası sahibin kendi klasörüne izin verir.
+ */
+export async function createKycPreviewUrl(
+  storagePath: string,
+  expiresIn = 600
+): Promise<string | null> {
+  if (!storagePath) return null;
+  const { data, error } = await supabase.storage
+    .from(BUCKET)
+    .createSignedUrl(storagePath, expiresIn);
+  if (error || !data?.signedUrl) return null;
+  return data.signedUrl;
 }

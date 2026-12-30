@@ -1,5 +1,11 @@
 # Ajans işleri — canlıya alınanlar ve ölçülen sonuçlar (23 Aralık 2026, akşam)
 
+> **2026-12-26:** Bu belgedeki doğrulama ve ödeme profili davranışı sonraki işte kaldırıldı
+> (belge/kimlik/banka onayı yok; yönetici onayı ajansı doğrudan `verified` doğurur, ajans
+> panelinde doğrulama düğmesi/ekranı da kaldırıldı; ödeme talebi yalnızca etkin hesap ister).
+> O gün canlıya alınanlar doğrudur ama **bugünün akışı değildir**; `agency_verification_required` ve
+> `payout_profile_not_verified` artık üretilmez.
+
 ## Özet (tek bakışta)
 
 Bugün akşam ajans sisteminde **4 canlı işlem** yapıldı, hepsi doğrulandı. Mağazalardaki uygulama

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { useAdmin } from '@/features/admin/AdminContext';
 import { AdminHeader, AdminPage, TabsBar } from '@/features/admin/ui';
@@ -6,6 +7,7 @@ import { OverviewTab } from '@/features/admin/agency/OverviewTab';
 import { ApplicationsTab, ApplicationSheet } from '@/features/admin/agency/ApplicationsTab';
 import { PartnerApplicationsTab, PartnerApplicationSheet } from '@/features/admin/agency/PartnerApplicationsTab';
 import { AgenciesTab } from '@/features/admin/agency/AgenciesTab';
+import { SuccessionTab } from '@/features/admin/agency/SuccessionTab';
 import { PlansTab } from '@/features/admin/agency/PlansTab';
 import { LedgerTab } from '@/features/admin/agency/LedgerTab';
 import { PayoutsTab } from '@/features/admin/agency/PayoutsTab';
@@ -26,6 +28,7 @@ const TABS: readonly AgencyTabDef[] = [
   { key: 'applications', label: 'Başvurular', permissions: ['agencies.view'] },
   { key: 'webApplications', label: 'Web Başvuruları', permissions: ['agencies.view'] },
   { key: 'agencies', label: 'Ajanslar', permissions: ['agencies.view'] },
+  { key: 'succession', label: 'Devralma', permissions: ['agencies.view'] },
   { key: 'plans', label: 'Komisyon Planları', permissions: ['agencies.view'] },
   { key: 'ledger', label: 'Komisyon Defteri', permissions: ['agencies.finance'] },
   { key: 'payouts', label: 'Ödemeler', permissions: ['agencies.payouts.manage'] },
@@ -37,9 +40,26 @@ const TABS: readonly AgencyTabDef[] = [
 ];
 
 export default function AdminAgenciesScreen() {
+  const params = useLocalSearchParams<{
+    tab?: string;
+    applicationId?: string;
+    agencyId?: string;
+  }>();
+  const tabParam = typeof params.tab === 'string' ? params.tab : null;
+  const applicationParam =
+    typeof params.applicationId === 'string' && params.applicationId
+      ? params.applicationId
+      : null;
+  const agencyParam =
+    typeof params.agencyId === 'string' && params.agencyId ? params.agencyId : null;
   const { has } = useAdmin();
-  const [tab, setTab] = useState('overview');
-  const [openApplication, setOpenApplication] = useState<string | null>(null);
+  // Bildirimden gelen hedef sekme / kayıt: başvuru kimliği varsa doğrudan
+  // Başvurular sekmesi ve ilgili başvuru penceresi açılır.
+  const [tab, setTab] = useState(() => {
+    if (tabParam && TABS.some((item) => item.key === tabParam)) return tabParam;
+    return applicationParam ? 'applications' : 'overview';
+  });
+  const [openApplication, setOpenApplication] = useState<string | null>(applicationParam);
   const [openWebApplication, setOpenWebApplication] = useState<string | null>(null);
 
   const tabs = useMemo(
@@ -68,7 +88,10 @@ export default function AdminAgenciesScreen() {
         {active === 'webApplications' ? (
           <PartnerApplicationsTab onOpenApplication={setOpenWebApplication} />
         ) : null}
-        {active === 'agencies' ? <AgenciesTab onChanged={noop} /> : null}
+        {active === 'agencies' ? (
+          <AgenciesTab onChanged={noop} initialAgencyId={agencyParam} />
+        ) : null}
+        {active === 'succession' ? <SuccessionTab /> : null}
         {active === 'plans' ? <PlansTab /> : null}
         {active === 'ledger' ? <LedgerTab /> : null}
         {active === 'payouts' ? <PayoutsTab /> : null}

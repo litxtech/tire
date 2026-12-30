@@ -15,23 +15,23 @@ export const THEMATIC_B = {
       ],
       faqs: [
         { q: 'क्या Sigo और BIGO Live एक ही हैं?', a: 'नहीं। Sigo LITXTECH LTD द्वारा प्रकाशित एक स्वतंत्र 18+ चैट और कॉल ऐप है। BIGO Live अलग ऐप है, Sigo से कोई संबंध, स्पॉन्सरशिप या समर्थन नहीं है।' },
-        { q: 'क्या Sigo में पब्लिक लाइव स्ट्रीमिंग है?', a: 'नहीं। Sigo प्राइवेट मैसेज और आपसी सहमति वाली 1v1 कॉल पर केंद्रित है, बिना पब्लिक फीड या लाइव रूम।' },
+        { q: 'क्या Sigo में पब्लिक लाइव स्ट्रीमिंग है?', a: 'नहीं। Sigo प्राइवेट मैसेज और आपसी सहमति वाली 1v1 कॉल पर केंद्रित है, वैकल्पिक पब्लिक फीड या लाइव रूम।' },
         { q: 'क्या मैं कैमरा बंद रख सकता/सकती हूँ?', a: 'हाँ। टेक्स्ट चैट और वॉइस कॉल बिना कैमरे के चलते हैं, और कोई भी पक्ष कॉल अस्वीकार या बातचीत खत्म कर सकता है।' },
       ],
     },
     whySigo: {
       slug: 'sigo-kyun-chunein',
-      title: 'Sigo क्यों चुनें? — प्राइवेट 18+ चैट, बिना पब्लिक फीड',
-      desc: 'Sigo क्यों चुनें: प्राइवेट 18+ मैसेज, अनुमानित दूरी, चैट में अनुवाद, सहमति वाली कॉल और न पब्लिक फीड न फॉलोअर की रेस। डाउनलोड और मैसेजिंग फ्री।',
+      title: 'Sigo क्यों चुनें? — प्राइवेट 18+ चैट, वैकल्पिक पब्लिक फीड',
+      desc: 'Sigo क्यों चुनें: प्राइवेट 18+ मैसेज, अनुमानित दूरी, चैट में अनुवाद, सहमति वाली कॉल, पब्लिक फीड वैकल्पिक और फॉलोअर की रेस नहीं। डाउनलोड और मैसेजिंग फ्री।',
       h1: 'Sigo क्यों चुनें: वयस्कों 18+ के लिए शांत और प्राइवेट बातचीत।',
       intro: 'Sigo उन वयस्कों के लिए है जो पब्लिक मंच के बजाय प्राइवेट चैट ऐप चाहते हैं: पहले प्रोफाइल, लिखे संदेशों का अनुवाद और कॉल सिर्फ दोनों की सहमति पर।',
       sections: [
-        { h: 'पहले चैट, कोई पब्लिक फीड नहीं', p: 'न पब्लिक फीड, न फॉलोअर काउंट, न लाइव रूम। आप पास का प्रोफाइल पढ़ते हैं, संदेश भेजते हैं और अपनी रफ्तार से जवाब देते हैं; कभी भी इग्नोर, ब्लॉक या रिपोर्ट कर सकते हैं।' },
+        { h: 'पहले चैट, पब्लिक फीड वैकल्पिक है', p: 'न पब्लिक फीड, न फॉलोअर काउंट, न लाइव रूम। आप पास का प्रोफाइल पढ़ते हैं, संदेश भेजते हैं और अपनी रफ्तार से जवाब देते हैं; कभी भी इग्नोर, ब्लॉक या रिपोर्ट कर सकते हैं।' },
         { h: 'नज़दीक, बिना सटीक लोकेशन', p: 'डिस्कवर प्रोफाइल को केवल अनुमानित दूरी से क्रम में रखता है और आपका सटीक पता कभी नहीं दिखाता। लोकेशन की अनुमति आप फोन और ऐप से कभी भी बदल सकते हैं।' },
         { h: 'ईमानदार सीमाएँ, वैकल्पिक एक्स्ट्रा', p: 'Sigo डाउनलोड और मैसेजिंग फ्री है। कॉइन, वर्चुअल गिफ्ट और कुछ एक्स्ट्रा वैकल्पिक हैं, प्रति मिनट दाम कनेक्ट से पहले दिखता है, और बोली गई आवाज़ अपने-आप अनुवादित नहीं होती।' },
       ],
       faqs: [
-        { q: 'Sigo वीडियो रूलेट ऐप्स से कैसे अलग है?', a: 'Sigo में कोई रैंडम कैमरा रूलेट या पब्लिक फीड नहीं है। आप पहले प्रोफाइल देखते हैं, प्राइवेट में बात करते हैं और वॉइस या वीडियो कॉल सिर्फ दोनों वयस्कों की सहमति पर शुरू करते हैं।' },
+        { q: 'Sigo वीडियो रूलेट ऐप्स से कैसे अलग है?', a: 'Sigo में कोई रैंडम कैमरा रूलेट या फीड वैकल्पिक है है। आप पहले प्रोफाइल देखते हैं, प्राइवेट में बात करते हैं और वॉइस या वीडियो कॉल सिर्फ दोनों वयस्कों की सहमति पर शुरू करते हैं।' },
         { q: 'क्या Sigo फ्री है?', a: 'Sigo डाउनलोड करना, प्रोफाइल देखना और प्राइवेट मैसेज भेजना फ्री है। वर्चुअल गिफ्ट के कॉइन और एक्स्ट्रा वैकल्पिक हैं।' },
         { q: 'Sigo कौन प्रकाशित करता है?', a: 'Sigo को LITXTECH LTD प्रकाशित करता है, जो इंग्लैंड और वेल्स में पंजीकृत प्राइवेट लिमिटेड कंपनी है, कंपनी नंबर 16745093।' },
       ],
@@ -144,7 +144,7 @@ export const THEMATIC_B = {
     vsBigo: {
       slug: 'sigo-vs-bigo-live',
       title: 'Sigo vs BIGO Live — chat privat 1v1 atau siaran langsung?',
-      desc: 'Sigo vs BIGO Live: perbandingan netral chat privat 18+, panggilan 1v1 atas persetujuan bersama, dan tanpa ruang live publik. BIGO Live aplikasi lain, bukan bagian Sigo.',
+      desc: 'Sigo vs BIGO Live: perbandingan netral chat privat 18+, panggilan 1v1 atas persetujuan bersama, dan ruang live publik bersifat opsional. BIGO Live aplikasi lain, bukan bagian Sigo.',
       h1: 'Sigo vs BIGO Live: chat privat 1v1 dan panggilan dengan persetujuan',
       intro: 'BIGO Live dan Sigo punya format berbeda. BIGO Live berfokus pada siaran langsung publik, sedangkan Sigo berfokus pada percakapan privat orang dewasa dan panggilan satu lawan satu.',
       sections: [
@@ -154,18 +154,18 @@ export const THEMATIC_B = {
       ],
       faqs: [
         { q: 'Apakah Sigo sama dengan BIGO Live?', a: 'Tidak. Sigo adalah aplikasi chat dan panggilan 18+ independen yang diterbitkan LITXTECH LTD. BIGO Live adalah aplikasi lain, tanpa afiliasi, sponsor, atau dukungan dari Sigo.' },
-        { q: 'Apakah Sigo punya siaran langsung publik?', a: 'Tidak. Sigo fokus pada pesan pribadi dan panggilan 1v1 dengan persetujuan bersama, tanpa feed publik dan ruang live.' },
+        { q: 'Apakah Sigo punya siaran langsung publik?', a: 'Tidak. Sigo fokus pada pesan pribadi dan panggilan 1v1 dengan persetujuan bersama, dengan feed opsional dan ruang live.' },
         { q: 'Bisakah saya mematikan kamera di Sigo?', a: 'Bisa. Chat teks dan panggilan suara berjalan tanpa kamera, dan setiap pihak dapat menolak panggilan atau mengakhiri percakapan.' },
       ],
     },
     whySigo: {
       slug: 'kenapa-sigo',
-      title: 'Kenapa pilih Sigo? — Chat privat 18+, tanpa feed publik',
-      desc: 'Kenapa memilih Sigo: pesan privat 18+, jarak perkiraan, terjemahan dalam chat, panggilan dengan persetujuan, dan tanpa feed publik atau balapan pengikut. Gratis.',
+      title: 'Kenapa pilih Sigo? — Chat privat 18+, dengan feed opsional',
+      desc: 'Kenapa memilih Sigo: pesan privat 18+, jarak perkiraan, terjemahan dalam chat, panggilan dengan persetujuan, feed yang opsional dan tanpa balapan pengikut. Gratis.',
       h1: 'Kenapa memilih Sigo: percakapan tenang dan privat untuk orang dewasa 18+.',
       intro: 'Sigo dirancang untuk orang dewasa yang menginginkan aplikasi chat privat, bukan panggung publik: profil dulu, terjemahan pesan tertulis, dan panggilan hanya bila keduanya setuju.',
       sections: [
-        { h: 'Chat dulu, tanpa feed publik', p: 'Tidak ada feed publik, jumlah pengikut, atau ruang live. Anda membaca profil terdekat, mengirim pesan, dan membalas sesuai ritme; kapan saja bisa mengabaikan, memblokir, atau melaporkan.' },
+        { h: 'Chat dulu, dengan feed opsional', p: 'Feed bersifat opsional, jumlah pengikut, atau ruang live. Anda membaca profil terdekat, mengirim pesan, dan membalas sesuai ritme; kapan saja bisa mengabaikan, memblokir, atau melaporkan.' },
         { h: 'Dekat tanpa lokasi tepat', p: 'Jelajahi mengurutkan profil hanya berdasarkan jarak perkiraan dan tidak pernah menampilkan alamat tepat Anda. Izin lokasi bisa diubah kapan saja di ponsel dan aplikasi.' },
         { h: 'Batasan jujur dan tambahan opsional', p: 'Sigo gratis diunduh dan mengirim pesan gratis. Koin untuk hadiah virtual dan tambahan bersifat opsional, tarif per menit tampil sebelum tersambung, dan audio lisan tidak diterjemahkan otomatis.' },
       ],
@@ -182,7 +182,7 @@ export const THEMATIC_B = {
       h1: 'Apakah Sigo aman? Cara kerja privasi, blokir, dan lapor.',
       intro: 'Sigo adalah aplikasi 18+ yang diterbitkan LITXTECH LTD, terdaftar di Inggris dan Wales (perusahaan 16745093). Keamanan dimulai dari chat privat secara bawaan, jarak perkiraan, dan alat yang Anda kendalikan.',
       sections: [
-        { h: 'Privat secara bawaan', p: 'Tidak ada feed publik atau ruang live. Chat tetap di dalam percakapan, Jelajahi hanya menampilkan jarak perkiraan, dan alamat tepat Anda tidak pernah dibagikan ke pengguna lain.' },
+        { h: 'Privat secara bawaan', p: 'Feed dan ruang live bersifat opsional. Chat tetap di dalam percakapan, Jelajahi hanya menampilkan jarak perkiraan, dan alamat tepat Anda tidak pernah dibagikan ke pengguna lain.' },
         { h: 'Alat di tangan Anda', p: 'Blokir dan lapor tersedia di profil, chat, dan layar panggilan. Setiap pihak bisa menolak panggilan, membiarkan kamera mati, beralih ke suara, atau mengakhiri tanpa penjelasan.' },
         { h: 'Fitur yang jujur', p: 'Terjemahan chat bekerja pada pesan tertulis dan membiarkan teks asli terlihat; audio lisan tidak diterjemahkan otomatis. Panggilan butuh persetujuan kedua orang dewasa, koin atau fitur VIP opsional.' },
       ],
@@ -265,7 +265,7 @@ export const THEMATIC_B = {
       title: 'Ide pesan pertama — pembuka ramah di Sigo',
       desc: 'Ide pesan pertama di Sigo: pembuka singkat dan sopan berdasarkan profil terdekat, cara bertanya terbuka, dan apa yang dihindari. Chat privat 18+ dengan terjemahan.',
       h1: 'Ide pesan pertama yang memulai percakapan 18+ dengan tenang.',
-      intro: 'Pesan pertama yang baik menunjukkan Anda membaca profil dan menjaga tekanan tetap rendah. Di Sigo tidak ada feed publik atau balapan pengikut, jadi sapaan sederhana berdasarkan detail tertentu bekerja baik.',
+      intro: 'Pesan pertama yang baik menunjukkan Anda membaca profil dan menjaga tekanan tetap rendah. Di Sigo feed bersifat opsional dan tidak ada balapan pengikut, jadi sapaan sederhana berdasarkan detail tertentu bekerja baik.',
       sections: [
         { h: 'Pembuka yang bisa dicoba', p: 'Coba: “Hai, foto pantaimu menarik perhatian — tempat favoritmu di dekat sini di mana?” atau “Halo! Aku lihat kamu suka tukar bahasa; bahasa apa yang sedang dilatih?” Jaga singkat dan ramah.' },
         { h: 'Tanya, jangan menuntut', p: 'Ajukan satu pertanyaan ringan dan terima jawaban apa pun, termasuk tidak dibalas. Jangan mulai dengan permintaan eksplisit, pertanyaan uang, atau tekanan untuk menelepon; persetujuan dan kenyamanan dulu.' },
@@ -283,28 +283,28 @@ export const THEMATIC_B = {
     vsBigo: {
       slug: 'sigo-vs-bigo-live',
       title: 'Sigo vs BIGO Live — แชตส่วนตัว 1v1 หรือไลฟ์สาธารณะ?',
-      desc: 'Sigo vs BIGO Live: เปรียบเทียบกลาง ๆ ระหว่างแชตส่วนตัว 18+ กับคอล 1v1 ที่ต้องยินยอมทั้งสองฝ่าย และไม่มีห้องไลฟ์สาธารณะ BIGO Live เป็นแอปอื่น ไม่เกี่ยวข้องกับ Sigo',
+      desc: 'Sigo vs BIGO Live: เปรียบเทียบกลาง ๆ ระหว่างแชตส่วนตัว 18+ กับคอล 1v1 ที่ต้องยินยอมทั้งสองฝ่าย และห้องไลฟ์เป็นตัวเลือกสาธารณะ BIGO Live เป็นแอปอื่น ไม่เกี่ยวข้องกับ Sigo',
       h1: 'Sigo vs BIGO Live: แชตส่วนตัว 1v1 และคอลที่ได้รับความยินยอม',
       intro: 'BIGO Live และ Sigo มีรูปแบบต่างกัน BIGO Live เน้นไลฟ์สดสาธารณะ ส่วน Sigo เน้นการสนทนาส่วนตัวของผู้ใหญ่และการคอลแบบหนึ่งต่อหนึ่ง',
       sections: [
-        { h: 'รูปแบบที่ต่างกัน', p: 'BIGO Live ขึ้นชื่อเรื่องห้องไลฟ์สดสาธารณะ Sigo ไม่มีฟีดสาธารณะหรือห้องไลฟ์ คุณจะดูโปรไฟล์ผู้ใหญ่ใกล้ ๆ ส่งข้อความส่วนตัว และเริ่มคอลจากแชตที่มีอยู่แล้วเมื่อทั้งสองฝ่ายยินยอม' },
+        { h: 'รูปแบบที่ต่างกัน', p: 'BIGO Live ขึ้นชื่อเรื่องห้องไลฟ์สดสาธารณะ ใน Sigo การโพสต์เป็นตัวเลือกหรือห้องไลฟ์ คุณจะดูโปรไฟล์ผู้ใหญ่ใกล้ ๆ ส่งข้อความส่วนตัว และเริ่มคอลจากแชตที่มีอยู่แล้วเมื่อทั้งสองฝ่ายยินยอม' },
         { h: 'ไม่มีความเกี่ยวข้องและไม่ลอกแบรนด์', p: 'BIGO Live เป็นแอปแยกของนักพัฒนาอื่น ไม่เกี่ยวข้องกับ Sigo และไม่ได้สนับสนุน Sigo แบรนด์และโลโก้เป็นของเจ้าของ เราไม่ลอกโลโก้หรือหน้าจอของคู่แข่ง' },
         { h: 'การแปล เหรียญ และความเป็นส่วนตัว', p: 'Sigo แปลข้อความที่พิมพ์ในแชตโดยให้ข้อความต้นฉบับยังเห็นได้ เสียงพูดไม่ได้แปลอัตโนมัติ หน้าค้นพบแสดงเพียงระยะทางโดยประมาณ เหรียญสำหรับของขวัญเสมือนเป็นตัวเลือก และราคาต่อนาทีจะแสดงก่อนเชื่อมต่อ' },
       ],
       faqs: [
         { q: 'Sigo เหมือน BIGO Live ไหม', a: 'ไม่ Sigo เป็นแอปแชตและคอล 18+ อิสระที่เผยแพร่โดย LITXTECH LTD ส่วน BIGO Live เป็นแอปอื่น ไม่มีความเกี่ยวข้อง การสนับสนุน หรือการรับรองจาก Sigo' },
-        { q: 'Sigo มีไลฟ์สดสาธารณะไหม', a: 'ไม่มี Sigo เน้นข้อความส่วนตัวและการคอล 1v1 ที่ต้องยินยอมทั้งสองฝ่าย โดยไม่มีฟีดสาธารณะหรือห้องไลฟ์' },
+        { q: 'Sigo มีไลฟ์สดสาธารณะไหม', a: 'ไม่มี Sigo เน้นข้อความส่วนตัวและการคอล 1v1 ที่ต้องยินยอมทั้งสองฝ่าย โดยฟีดสาธารณะเลือกได้หรือห้องไลฟ์' },
         { q: 'ปิดกล้องไว้ได้ไหมใน Sigo', a: 'ได้ แชตข้อความและคอลเสียงใช้งานได้โดยไม่ต้องเปิดกล้อง และทั้งสองฝ่ายปฏิเสธคอลหรือจบการสนทนาได้' },
       ],
     },
     whySigo: {
       slug: 'thammai-thueng-chue-sigo',
-      title: 'ทำไมต้อง Sigo? — แชตส่วนตัว 18+ ไม่มีฟีดสาธารณะ',
-      desc: 'ทำไมคนเลือก Sigo: ข้อความส่วนตัว 18+ ระยะทางโดยประมาณ การแปลในแชต คอลที่ต้องยินยอม และไม่มีฟีดสาธารณะหรือการแข่งกันสะสมผู้ติดตาม ดาวน์โหลดฟรี',
+      title: 'ทำไมต้อง Sigo? — แชตส่วนตัว 18+ ฟีดสาธารณะเลือกได้',
+      desc: 'ทำไมคนเลือก Sigo: ข้อความส่วนตัว 18+ ระยะทางโดยประมาณ การแปลในแชต คอลที่ต้องยินยอม, ฟีดสาธารณะเป็นตัวเลือก และไม่มีการแข่งสะสมผู้ติดตาม ดาวน์โหลดฟรี',
       h1: 'ทำไมต้องเลือก Sigo: บทสนทนาส่วนตัวที่สงบสำหรับผู้ใหญ่ 18+',
       intro: 'Sigo ออกแบบสำหรับผู้ใหญ่ที่อยากได้แอปแชตส่วนตัวมากกว่าเวทีสาธารณะ: ดูโปรไฟล์ก่อน แปลข้อความที่พิมพ์ และคอลเมื่อทั้งสองฝ่ายยินยอมเท่านั้น',
       sections: [
-        { h: 'แชตมาก่อน ไม่มีฟีดสาธารณะ', p: 'ไม่มีฟีดสาธารณะ จำนวนผู้ติดตาม หรือห้องไลฟ์ คุณอ่านโปรไฟล์ใกล้ ๆ ส่งข้อความ และตอบตามจังหวะของตัวเอง จะข้าม บล็อก หรือรายงานเมื่อไรก็ได้' },
+        { h: 'แชตมาก่อน ฟีดสาธารณะเลือกได้', p: 'ฟีดสาธารณะเลือกได้ จำนวนผู้ติดตาม หรือห้องไลฟ์ คุณอ่านโปรไฟล์ใกล้ ๆ ส่งข้อความ และตอบตามจังหวะของตัวเอง จะข้าม บล็อก หรือรายงานเมื่อไรก็ได้' },
         { h: 'ใกล้กันโดยไม่เผยตำแหน่งจริง', p: 'หน้าค้นพบเรียงโปรไฟล์ตามระยะทางโดยประมาณเท่านั้นและไม่แสดงที่อยู่จริงของคุณ การอนุญาตตำแหน่งเปลี่ยนได้ทุกเมื่อทั้งในมือถือและในแอป' },
         { h: 'ข้อจำกัดที่ตรงไปตรงมาและส่วนเสริม', p: 'ดาวน์โหลด Sigo และส่งข้อความฟรี เหรียญสำหรับของขวัญเสมือนและส่วนเสริมเป็นตัวเลือก ราคาต่อนาทีแสดงก่อนเชื่อมต่อ และเสียงพูดไม่ได้แปลอัตโนมัติ' },
       ],
@@ -321,7 +321,7 @@ export const THEMATIC_B = {
       h1: 'Sigo ปลอดภัยไหม? ความเป็นส่วนตัว การบล็อก และการรายงานทำงานอย่างไร',
       intro: 'Sigo เป็นแอป 18+ ที่เผยแพร่โดย LITXTECH LTD จดทะเบียนในอังกฤษและเวลส์ (บริษัท 16745093) ความปลอดภัยเริ่มจากแชตส่วนตัวเป็นค่าเริ่มต้น ระยะทางโดยประมาณ และเครื่องมือที่คุณควบคุมเอง',
       sections: [
-        { h: 'ส่วนตัวเป็นค่าเริ่มต้น', p: 'ไม่มีฟีดสาธารณะหรือห้องไลฟ์ แชตอยู่ในบทสนทนา หน้าค้นพบแสดงเพียงระยะทางโดยประมาณ และที่อยู่จริงของคุณไม่ถูกแชร์ให้ผู้ใช้คนอื่น' },
+        { h: 'ส่วนตัวเป็นค่าเริ่มต้น', p: 'ฟีดสาธารณะเลือกได้หรือห้องไลฟ์ แชตอยู่ในบทสนทนา หน้าค้นพบแสดงเพียงระยะทางโดยประมาณ และที่อยู่จริงของคุณไม่ถูกแชร์ให้ผู้ใช้คนอื่น' },
         { h: 'เครื่องมือในมือคุณ', p: 'บล็อกและรายงานได้จากโปรไฟล์ แชต และหน้าจอคอล ทั้งสองฝ่ายปฏิเสธคอล ปิดกล้องไว้ คุยด้วยเสียง หรือจบการสนทนาได้โดยไม่ต้องอธิบาย' },
         { h: 'ฟีเจอร์ที่ตรงไปตรงมา', p: 'การแปลในแชตทำงานกับข้อความที่พิมพ์และให้ต้นฉบับยังเห็นได้ เสียงพูดไม่ได้แปลอัตโนมัติ คอลต้องได้รับความยินยอมจากผู้ใหญ่ทั้งสองฝ่าย เหรียญหรือ VIP เป็นตัวเลือก' },
       ],
@@ -404,7 +404,7 @@ export const THEMATIC_B = {
       title: 'ไอเดียข้อความแรก — เริ่มคุยอย่างเป็นมิตรบน Sigo',
       desc: 'ไอเดียข้อความแรกบน Sigo: คำทักทายสั้นและสุภาพจากโปรไฟล์ใกล้ ๆ วิธีถามคำถามปลายเปิด และสิ่งที่ควรเลี่ยง แชตส่วนตัว 18+ พร้อมการแปล',
       h1: 'ไอเดียข้อความแรกที่เริ่มบทสนทนา 18+ อย่างสงบ',
-      intro: 'ข้อความแรกที่ดีแสดงว่าคุณอ่านโปรไฟล์และลดแรงกดดัน บน Sigo ไม่มีฟีดสาธารณะหรือการแข่งผู้ติดตาม คำทักทายง่าย ๆ จากรายละเอียดเฉพาะจึงได้ผลดี',
+      intro: 'ข้อความแรกที่ดีแสดงว่าคุณอ่านโปรไฟล์และลดแรงกดดัน บน ใน Sigo การโพสต์เป็นตัวเลือกหรือการแข่งผู้ติดตาม คำทักทายง่าย ๆ จากรายละเอียดเฉพาะจึงได้ผลดี',
       sections: [
         { h: 'คำเปิดที่ลองได้', p: 'ลองว่า “สวัสดี รูปทะเลของคุณน่าสนใจ — ที่โปรดใกล้ ๆ คือที่ไหน?” หรือ “หวัดดี! เห็นว่าชอบแลกเปลี่ยนภาษา กำลังฝึกภาษาอะไรอยู่?” เขียนสั้นและเป็นมิตร' },
         { h: 'ถาม แต่อย่าเรียกร้อง', p: 'ถามคำถามง่าย ๆ หนึ่งข้อและยอมรับทุกคำตอบรวมถึงไม่ตอบ อย่าเริ่มด้วยคำขอชัดเจน คำถามเรื่องเงิน หรือกดดันให้คอล; ความยินยอมและความสบายใจมาก่อน' },
@@ -438,12 +438,12 @@ export const THEMATIC_B = {
     },
     whySigo: {
       slug: 'sigo-ga-erabareru-riyuu',
-      title: 'Sigoが選ばれる理由 — 公開フィードなしの18+チャット',
-      desc: 'Sigoが選ばれる理由：18歳以上の個人メッセージ、おおよその距離、チャット内翻訳、同意ベースの通話、公開フィードもフォロワー競争もなし。無料で始められます。 18+。',
+      title: 'Sigoが選ばれる理由 — 公開フィードは任意の18+チャット',
+      desc: 'Sigoが選ばれる理由：18歳以上の個人メッセージ、おおよその距離、チャット内翻訳、同意ベースの通話、公開フィードは任意で、フォロワー競争はありません。無料で始められます。 18+。',
       h1: 'Sigoが選ばれる理由：大人のための静かでプライベートな会話。',
       intro: 'Sigoは公開の場ではなくプライベートなチャットアプリを求める大人のためのものです。プロフィールを先に見て、文字メッセージを翻訳し、双方が同意したときだけ通話します。',
       sections: [
-        { h: 'チャット優先・公開フィードなし', p: '公開フィードもフォロワー数もライブルームもありません。近くのプロフィールを読み、メッセージを送り、自分のペースで返信します。無視・ブロック・報告はいつでも可能です。' },
+        { h: 'チャット優先・公開フィードは任意', p: '公開フィードもフォロワー数もライブルームもありません。近くのプロフィールを読み、メッセージを送り、自分のペースで返信します。無視・ブロック・報告はいつでも可能です。' },
         { h: '正確な位置を出さずに近さを表示', p: '発見はおおよその距離だけでプロフィールを並べ、正確な住所は決して表示しません。位置情報の許可はスマホでもアプリでもいつでも変更できます。' },
         { h: '正直な制限と任意の追加機能', p: 'Sigoのダウンロードとメッセージ送信は無料です。仮想ギフト用コインや追加機能は任意で、1分料金は接続前に表示され、通話の音声は自動翻訳されません。' },
       ],

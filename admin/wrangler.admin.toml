@@ -13,6 +13,7 @@ run_worker_first = true
 [vars]
 SUPABASE_URL = "https://jcgrzizdcnelaitenczl.supabase.co"
 SUPABASE_ANON_KEY = "sb_publishable_ARcrTds2wWG8iW3xpcXA_g_sTR6DqJx"
+MEDIA_API_URL = "https://tire.litxtech.com"
 
 [[routes]]
 pattern = "admin.sigochat.com"

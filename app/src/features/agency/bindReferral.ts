@@ -1,4 +1,5 @@
 import { supabase } from '@/services/supabase';
+import type { TranslationKey } from '@/i18n';
 import {
   clearPendingAgencyCode,
   readAgencyAttemptAt,
@@ -17,32 +18,68 @@ import {
  *
  * Kırılmazlık kuralları:
  * - Oturum yoksa veya ağ hatası olursa işaret silinmez, sonraki açılışta denenir.
+ * - Oturum hazır değilken (giriş yapmadan `/agency?ag=` açmak gibi) yapılan
+ *   denemeler soğuma süresine yazılmaz; aksi hâlde girişten sonraki ilk gerçek
+ *   deneme 6 saat boyunca engelleniyor ve kod hiç uygulanmıyordu.
  * - Sunucunun reddettiği kodlar (geçersiz/paused/ülke uyuşmazlığı/kendi-kendine)
  *   kalıcı sayılır ve işaret temizlenir; sonsuz deneme döngüsü oluşmaz.
  * - Hata hiçbir koşulda çağıran akışı (kayıt, açılış, ekran) kesmez.
  */
 
-const RETRY_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+// Geçici hata (ağ/zaman aşımı) sonrası kodun dakikalarca askıda kalmaması
+// için kısa soğuma; her ön plana gelişte yeniden denenmeye devam eder.
+const RETRY_COOLDOWN_MS = 2 * 60 * 1000;
 
-/** Sunucunun "boşuna tekrar deneme" anlamına gelen hataları. Oturum hatası
- *  bilinçli olarak burada değil; giriş sonrası tekrar denenir. */
-const TERMINAL_ERRORS = [
-  'invalid_referral_code',
-  'agency_not_active',
-  'referral_country_mismatch',
-  'self_referral_not_allowed',
+/** Sunucunun "boşuna tekrar deneme" anlamına gelen hataları → kullanıcı mesajı. */
+const TERMINAL_ERRORS: { key: string; messageKey: TranslationKey }[] = [
+  // Format istemcide doğrulanır; sunucu aynı hatayı kod bulunamadı /
+  // süresi dolmuş / duraklatılmış için de döndürür.
+  { key: 'invalid_referral_code', messageKey: 'agency.hub.referralInvalid' },
+  { key: 'agency_not_active', messageKey: 'agency.errors.agencyNotActive' },
+  { key: 'referral_country_mismatch', messageKey: 'agency.errors.countryMismatch' },
+  { key: 'self_referral_not_allowed', messageKey: 'agency.errors.selfReferral' },
+];
+
+/** Oturum henüz yokken / süresi dolmuşken gelen hatalar; soğumaya yazılmaz. */
+const AUTH_ERRORS = [
+  'not_authenticated',
+  'permission denied',
+  'jwt expired',
+  'invalid jwt',
+  'session',
 ];
 
 export type AgencyBindOutcome = 'applied' | 'already' | 'invalid' | 'none' | 'retry';
 
-export async function bindPendingAgencyCode(options: { force?: boolean } = {}): Promise<AgencyBindOutcome> {
+export type AgencyBindResult = {
+  outcome: AgencyBindOutcome;
+  /** outcome === 'invalid' iken sunucunun ret gerekçesine karşılık gelen anahtar. */
+  messageKey?: TranslationKey;
+  /** outcome === 'already'/'applied' iken atıf yapılan ajansın adı. */
+  agencyName?: string | null;
+};
+
+async function hasSession(): Promise<boolean> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    return Boolean(data.session);
+  } catch {
+    return false;
+  }
+}
+
+export async function bindPendingAgencyCode(options: { force?: boolean } = {}): Promise<AgencyBindResult> {
   const pending = await readPendingAgencyCode();
-  if (!pending) return 'none';
+  if (!pending) return { outcome: 'none' };
+
+  // Oturum yokken yapılan çağrı deneme sayılmaz: bekleyen kod, giriş/kayıttan
+  // sonraki ilk oturum açılışında hemen uygulanabilsin.
+  if (!(await hasSession())) return { outcome: 'retry' };
+
   if (!options.force) {
     const last = await readAgencyAttemptAt();
-    if (last && Date.now() - last < RETRY_COOLDOWN_MS) return 'retry';
+    if (last && Date.now() - last < RETRY_COOLDOWN_MS) return { outcome: 'retry' };
   }
-  await writeAgencyAttemptAt();
 
   try {
     const { data, error } = await supabase.rpc('agency_apply_code', {
@@ -51,16 +88,31 @@ export async function bindPendingAgencyCode(options: { force?: boolean } = {}): 
     });
     if (error) {
       const raw = (error.message ?? '').toLowerCase();
-      if (TERMINAL_ERRORS.some((key) => raw.includes(key))) {
+      const terminal = TERMINAL_ERRORS.find((item) => raw.includes(item.key));
+      if (terminal) {
         await clearPendingAgencyCode();
-        return 'invalid';
+        await writeAgencyAttemptAt(0);
+        return { outcome: 'invalid', messageKey: terminal.messageKey };
       }
-      return 'retry';
+      if (AUTH_ERRORS.some((key) => raw.includes(key))) {
+        // Oturum hazır değil: bekleyen kod korunur, soğuma başlamaz.
+        return { outcome: 'retry' };
+      }
+      await writeAgencyAttemptAt();
+      return { outcome: 'retry' };
     }
     await clearPendingAgencyCode();
-    const already = Boolean((data as { already_attributed?: boolean } | null)?.already_attributed);
-    return already ? 'already' : 'applied';
+    await writeAgencyAttemptAt(0);
+    const payload = (data ?? null) as
+      | { already_attributed?: boolean; agency_name?: string | null }
+      | null;
+    if (payload?.already_attributed) {
+      // İlk atıf korunur (first_touch): başka ajansa bağlı hesapta yeni kod işlenmez.
+      return { outcome: 'already', agencyName: payload.agency_name ?? null };
+    }
+    return { outcome: 'applied', agencyName: payload?.agency_name ?? null };
   } catch {
-    return 'retry';
+    await writeAgencyAttemptAt();
+    return { outcome: 'retry' };
   }
 }

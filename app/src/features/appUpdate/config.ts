@@ -2,6 +2,8 @@ import Constants from 'expo-constants';
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import type { Href } from 'expo-router';
+import { APP_STORE_URL, ANDROID_DOWNLOAD_URL, PLAY_STORE_URL } from '@/config/links';
+import { androidInstallInfo } from '../../../modules/sigo-play-integrity';
 
 /**
  * Uygulama güncelleme kapısı.
@@ -22,11 +24,17 @@ import type { Href } from 'expo-router';
  * yapımlardan itibaren çalışır. Eski yapımlar kendi bildirim metnine düşer.
  */
 
-export const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.sigo.litxtech';
-export const APP_STORE_URL = 'https://apps.apple.com/app/sigo-video-call/id6845802520';
+/** Mağaza adresleri tek kaynaktan (`src/config/links.ts`) gelir; buradan da dışa açılır. */
+export { APP_STORE_URL, PLAY_STORE_URL };
 
 /** Güncelleme karşılama ekranının rotası. */
 export const UPDATE_ROUTE = '/update-required';
+
+/**
+ * Toplu duyuruda kullanılan hazır bağlantı: yönetici yolu elle yazmaz,
+ * "Güncelleme ekranı" düğmesi bu değeri bağlantı alanına doldurur.
+ */
+export const UPDATE_BROADCAST_LINK = `${UPDATE_ROUTE}?reason=version`;
 
 /** Sunucudaki platform_settings.min_supported_version varsayılanı ile birebir aynı. */
 export const DEFAULT_MIN_SUPPORTED_VERSION = '1.0.0';
@@ -34,16 +42,39 @@ export const DEFAULT_MIN_SUPPORTED_VERSION = '1.0.0';
 /** Yönetici mesajının üst sınırı; sunucu kısıtıyla (char_length <= 280) aynı. */
 export const MAX_UPDATE_NOTE = 280;
 
+/**
+ * Güncelleme ekranının hedef işletim sistemi. `all` iki platformu da kapsar;
+ * `android` / `ios` yalnızca o işletim sistemindeki eski yapımlara gösterilir.
+ */
+export type UpdateGatePlatform = 'all' | 'android' | 'ios';
+
+export const UPDATE_GATE_PLATFORMS: { value: UpdateGatePlatform; label: string }[] = [
+  { value: 'all', label: 'Tümü (Android + iOS)' },
+  { value: 'android', label: 'Android' },
+  { value: 'ios', label: 'iOS' },
+];
+
+export function normalizeUpdateGatePlatform(value: unknown): UpdateGatePlatform {
+  return value === 'android' || value === 'ios' ? value : 'all';
+}
+
+export function updateGatePlatformLabel(value: unknown): string {
+  const platform = normalizeUpdateGatePlatform(value);
+  return UPDATE_GATE_PLATFORMS.find((item) => item.value === platform)?.label ?? 'Tümü (Android + iOS)';
+}
+
 export interface UpdateGateConfig {
   minSupportedVersion: string;
   updateNoteTr: string | null;
   updateNoteEn: string | null;
+  platform: UpdateGatePlatform;
 }
 
 const FALLBACK_CONFIG: UpdateGateConfig = {
   minSupportedVersion: DEFAULT_MIN_SUPPORTED_VERSION,
   updateNoteTr: null,
   updateNoteEn: null,
+  platform: 'all',
 };
 
 /**
@@ -58,7 +89,8 @@ function versionEquals(a: UpdateGateConfig, b: UpdateGateConfig): boolean {
   return (
     a.minSupportedVersion === b.minSupportedVersion &&
     a.updateNoteTr === b.updateNoteTr &&
-    a.updateNoteEn === b.updateNoteEn
+    a.updateNoteEn === b.updateNoteEn &&
+    a.platform === b.platform
   );
 }
 
@@ -115,13 +147,28 @@ export function isBehind(required: string | null | undefined): boolean {
   return compareVersions(installedVersion(), target) < 0;
 }
 
-/** İşletim sistemine göre akıllı mağaza bağlantısı. */
+/**
+ * Android'de uygulama Google Play dışından kurulduysa (Huawei gibi Play'siz
+ * cihazlar veya doğrudan APK) güncelleme Play bağlantısıyla açılamaz; ekran
+ * web indirme sayfasına yönlendirir. Karar yalnızca yerel kurulum bilgisidir,
+ * güvenlik denetimi değildir.
+ */
+export function usesExternalAndroidDownload(): boolean {
+  if (Platform.OS !== 'android') return false;
+  const info = androidInstallInfo();
+  if (!info) return false;
+  return info.installer !== 'com.android.vending' || !info.playStore;
+}
+
+/** İşletim sistemine (ve Android'de kurulum kaynağına) göre akıllı bağlantı. */
 export function storeUrl(): string {
-  return Platform.OS === 'android' ? PLAY_STORE_URL : APP_STORE_URL;
+  if (Platform.OS !== 'android') return APP_STORE_URL;
+  return usesExternalAndroidDownload() ? ANDROID_DOWNLOAD_URL : PLAY_STORE_URL;
 }
 
 export function storeName(): string {
-  return Platform.OS === 'android' ? 'Google Play' : 'App Store';
+  if (Platform.OS !== 'android') return 'App Store';
+  return usesExternalAndroidDownload() ? 'sigochat.com' : 'Google Play';
 }
 
 /**
@@ -140,7 +187,35 @@ export function normalizeUpdateGateConfig(input: unknown): UpdateGateConfig {
     minSupportedVersion: normalizeVersion(row.min_supported_version) ?? DEFAULT_MIN_SUPPORTED_VERSION,
     updateNoteTr: note(row.update_note_tr),
     updateNoteEn: note(row.update_note_en),
+    platform: normalizeUpdateGatePlatform(row.update_gate_platform),
   };
+}
+
+/** Hedef işletim sistemi bu cihazı kapsıyor mu? (web'de açılış kapısı çalışmaz.) */
+export function updateGateTargetsPlatform(
+  config: UpdateGateConfig | null | undefined,
+  platform: string = Platform.OS
+): boolean {
+  if (platform !== 'android' && platform !== 'ios') return false;
+  const target = normalizeUpdateGatePlatform(config?.platform);
+  return target === 'all' || target === platform;
+}
+
+/**
+ * Uygulama soğuk açılışta bu cihaza güncelleme ekranı göstermeli mi?
+ * Yalnızca hedef platform eşleşiyorsa ve kurulu yapım gereken sürümün
+ * altındaysa true döner. Ekranın ne zaman gösterileceğine LaunchUpdateGate
+ * karar verir: yalnız süreç başına bir kez, açılış anında; görüşme/sohbet
+ * sırasında veya arka plandan dönüşte asla.
+ */
+export function launchUpdateRequired(
+  config: UpdateGateConfig | null | undefined,
+  platform: string = Platform.OS
+): boolean {
+  if (!config) return false;
+  const target = normalizeVersion(config.minSupportedVersion);
+  if (!target) return false;
+  return updateGateTargetsPlatform(config, platform) && isBehind(target);
 }
 
 /** Sağlayıcı tazelendiğinde çağrılır; değişim yoksa dinleyiciler uyanmaz. */

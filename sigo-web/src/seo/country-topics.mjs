@@ -11,6 +11,11 @@ import { LANGUAGES } from './languages/index.mjs';
 const COPY = { ...COUNTRY_TOPIC_A, ...COUNTRY_TOPIC_B };
 
 export const COUNTRY_TOPIC_KEYS = ['countryChat', 'countryFriends', 'countryTranslate', 'countryCoin'];
+/**
+ * Konular dilbaşı zorunludur; bu liste hariç: kopyası hangi dilde yazıldıysa
+ * yalnız o dilin ülkelerinde üretilir (gizlilik/ güvenlik yüzü şu an Arapçada).
+ */
+export const OPTIONAL_COUNTRY_TOPIC_KEYS = ['countryPrivacy'];
 export const GLOBAL_COUNTRY_TOPICS = ['worldToSigo', 'friendsNow'];
 
 function displayLength(text) {
@@ -118,9 +123,12 @@ function ensureBuilt() {
   for (const country of COUNTRIES) {
     const cfgBase = COPY[country.language];
     if (!cfgBase) continue;
-    for (const topic of COUNTRY_TOPIC_KEYS) {
-      const cfg = cfgBase.country[topic];
-      if (!cfg) throw new Error(`Missing country topic copy: ${country.language}/${topic}`);
+    for (const topic of [...COUNTRY_TOPIC_KEYS, ...OPTIONAL_COUNTRY_TOPIC_KEYS]) {
+      const cfg = cfgBase.country?.[topic];
+      if (!cfg) {
+        if (OPTIONAL_COUNTRY_TOPIC_KEYS.includes(topic)) continue;
+        throw new Error(`Missing country topic copy: ${country.language}/${topic}`);
+      }
       const vars = { country: country.name };
       const title = pickTitle(cfg, vars, [country.name, country.name], registry);
       const description = pickDescription(cfg, vars);

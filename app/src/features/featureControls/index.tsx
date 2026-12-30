@@ -30,6 +30,23 @@ const FeatureControlsContext = createContext<FeatureControlsContextValue>({
   refresh: async () => undefined,
 });
 
+/**
+ * Provider dışında (olay tabanlı/async kod, örn. mağaza değerlendirme istemi)
+ * okunabilen senkron ayna. Hydrate olmadan boş kümedir, yani özellikler açık
+ * varsayılır — bağlamın `isEnabled` varsayılanıyla aynı davranış.
+ */
+let disabledSnapshot: ReadonlySet<string> = new Set();
+
+/** Bağlam gerektirmeden "bu özellik kapalı mı?" sorgusu. */
+export function isFeatureDisabledSync(key: string): boolean {
+  return disabledSnapshot.has(key);
+}
+
+/** Bağlam gerektirmeden "bu özellik açık mı?" sorgusu. */
+export function isFeatureEnabledSync(key: string): boolean {
+  return !disabledSnapshot.has(key);
+}
+
 function parseDisabled(raw: string | null): Set<string> {
   if (!raw) return new Set();
   try {
@@ -49,6 +66,12 @@ export function FeatureControlsProvider({ children }: PropsWithChildren) {
   const disabledRef = useRef<Set<string>>(disabled);
   disabledRef.current = disabled;
   const mountedRef = useRef(true);
+
+  // Senkron aynayı state ile birlikte tut: render fazında yan etkisi yok,
+  // yalnız commit sonrası kopyalanır.
+  useEffect(() => {
+    disabledSnapshot = new Set(disabled);
+  }, [disabled]);
 
   const persist = useCallback((next: Set<string>) => {
     void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(next))).catch(() => undefined);

@@ -10,8 +10,9 @@ import { adminRpc, type Paged } from './api';
  * Liste ve detay RPC'leri ilan satırına yazmaz; orijinal içerik yalnızca medya
  * Worker'ının /admin/private-photo/<id> ucu üzerinden ve yöneticinin kendi
  * oturum jetonuyla akıtılır. Her detay açılışı sunucuda admin_audit_log'a
- * 'private_photo_reviewed' olarak işlenir. Tek yazma işlemi listeden gizleme:
- * satıcıya bildirim gitmez, ilan satıcıda görünmeye devam eder.
+ * 'private_photo_reviewed' olarak işlenir. Yazma işlemleri: akış görünürlüğü
+ * (feed.moderate) ve ilanı silme/kullanıcı erişimine kapatma
+ * (private_photos.delete). Satıcıya bildirim gitmez.
  */
 
 export interface AdminPrivatePhotoRow {
@@ -155,6 +156,22 @@ export function adminSetPrivatePhotoFeedHidden(
   return adminRpc<{ feed_hidden: boolean }>('admin_set_private_photo_feed_hidden', {
     p_photo_id: photoId,
     p_hidden: hidden,
+    p_reason: reason,
+  });
+}
+
+/**
+ * İlanı kullanıcı erişimine tamamen kapatır (status='removed'). Satıcı, alıcı
+ * ve diğer kullanıcılar içeriğe ulaşamaz; orijinal dosya arşivde kalır. İşlem
+ * `private_photos.delete` yetkisi ister, gerekçe denetim kaydına yazılır ve
+ * ilana ait açık şikâyetler kapatılır.
+ */
+export function adminDeletePrivatePhoto(
+  photoId: string,
+  reason: string
+): Promise<{ id: string; status: string }> {
+  return adminRpc<{ id: string; status: string }>('admin_delete_private_photo', {
+    p_photo_id: photoId,
     p_reason: reason,
   });
 }

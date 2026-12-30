@@ -166,7 +166,7 @@ export default function AdminDashboardScreen() {
                 <ActionPill
                   label={`Çekimler (${fmtNumber(data.queues.pending_withdrawals)})`}
                   icon="cash-outline"
-                  onPress={() => router.push('/admin/finance')}
+                  onPress={() => router.push('/admin/finance?tab=withdrawals')}
                 />
                 <ActionPill
                   label={`Şikayetler (${fmtNumber(data.queues.open_reports)})`}

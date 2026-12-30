@@ -91,6 +91,7 @@ export function ScreenshotAttempts() {
   const { me, hasPermission } = useAuth();
   const navigate = useNavigate();
   const canManage = hasPermission('users.manage');
+  const canWarn = hasPermission('users.warn');
   const isSuperAdmin = me?.role === 'super_admin';
 
   const [search, setSearch] = useState('');
@@ -332,20 +333,24 @@ export function ScreenshotAttempts() {
                         </td>
                         <td>{row.app_version ? `v${row.app_version}` : '—'}</td>
                         <td className="right">
-                          {canManage && !own ? (
+                          {(canManage || canWarn) && !own ? (
                             <div className="row gap end" style={{ flexWrap: 'wrap' }}>
-                              <button
-                                className="btn small subtle"
-                                onClick={() => openAction('warn', row)}
-                              >
-                                Uyar
-                              </button>
-                              <button
-                                className="btn small danger"
-                                onClick={() => openAction('ban', row)}
-                              >
-                                Banla
-                              </button>
+                              {canWarn && (
+                                <button
+                                  className="btn small subtle"
+                                  onClick={() => openAction('warn', row)}
+                                >
+                                  Uyar
+                                </button>
+                              )}
+                              {canManage && (
+                                <button
+                                  className="btn small danger"
+                                  onClick={() => openAction('ban', row)}
+                                >
+                                  Banla
+                                </button>
+                              )}
                               {isSuperAdmin && (
                                 <button
                                   className="btn small danger"

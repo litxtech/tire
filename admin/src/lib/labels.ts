@@ -117,6 +117,49 @@ const COIN_ENTRY: Record<string, Meta> = {
   frame_purchase: { label: 'Çerçeve alımı', tone: 'violet' },
   star_reward: { label: 'SIGO STAR ödülü', tone: 'amber' },
   gift_spend: { label: 'Hediye gönderimi', tone: 'blue' },
+  identity_reward: { label: 'Kimlik doğrulama ödülü', tone: 'green' },
+  referral_reward: { label: 'Davet ödülü', tone: 'green' },
+  welcome_bonus: { label: 'Hoş geldin bonusu', tone: 'blue' },
+  private_photo_purchase: { label: 'Özel fotoğraf alımı', tone: 'violet' },
+  private_photo_sale: { label: 'Özel fotoğraf satışı', tone: 'green' },
+  avatar_bonus: { label: 'Avatar bonusu', tone: 'blue' },
+  reservation_spend: { label: 'Rezervasyon harcaması', tone: 'violet' },
+  reservation_refund: { label: 'Rezervasyon iadesi', tone: 'amber' },
+  reservation_earning: { label: 'Rezervasyon kazancı', tone: 'green' },
+};
+
+const EARNINGS_ENTRY: Record<string, Meta> = {
+  call_earning: { label: 'Arama kazancı', tone: 'green' },
+  gift_earning: { label: 'Hediye kazancı', tone: 'blue' },
+  welcome_bonus: { label: 'Hoş geldin bonusu', tone: 'blue' },
+  adjustment: { label: 'Düzeltme', tone: 'red' },
+  reversal: { label: 'Ters kayıt', tone: 'red' },
+};
+
+const CALL_END_REASON: Record<string, string> = {
+  completed: 'Tamamlandı',
+  callee_rejected: 'Yayıncı reddetti',
+  caller_cancelled: 'Arayan iptal etti',
+  timeout: 'Zaman aşımı',
+  connection_lost: 'Bağlantı koptu',
+  failed: 'Başarısız',
+  blocked: 'Engel',
+  unavailable: 'Ulaşılamadı',
+  insufficient_balance: 'Yetersiz bakiye',
+};
+
+const PUSH_STATUS: Record<string, Meta> = {
+  pending: { label: 'Bekliyor', tone: 'amber' },
+  processing: { label: 'Gönderiliyor', tone: 'blue' },
+  sent: { label: 'Gönderildi', tone: 'green' },
+  skipped: { label: 'Atlandı', tone: 'gray' },
+  failed: { label: 'Başarısız', tone: 'red' },
+};
+
+const GENDER: Record<string, string> = {
+  female: 'Kadın',
+  male: 'Erkek',
+  other: 'Diğer',
 };
 
 const DOCUMENT_KIND: Record<string, Meta> = {
@@ -171,6 +214,22 @@ const PAYMENT_PROVIDER: Record<string, string> = {
   manual: 'Elle işlem',
   bank_transfer: 'Banka havalesi',
   simulator: 'Test ortamı',
+};
+
+/**
+ * Kripto ödeme rayı (20270228860000_crypto_payout_rail.sql). Yalnızca varış
+ * adresi göstergesidir: kur, bakiye veya coin çevrimi burada yoktur ve
+ * ekranlarda da gösterilmez. Ağ adları sunucudaki aynısıdır.
+ */
+const CRYPTO_NETWORK: Record<string, string> = {
+  tron: 'TRON (TRC-20)',
+  ethereum: 'Ethereum (ERC-20)',
+  polygon: 'Polygon',
+};
+
+const CRYPTO_ASSET: Record<string, string> = {
+  usdt: 'USDT',
+  usdc: 'USDC',
 };
 
 const COIN_PACKAGE: Record<string, string> = {
@@ -240,6 +299,35 @@ export function paymentProviderLabel(value?: string | null): string {
   return PAYMENT_PROVIDER[key] ?? humanizeCode(value);
 }
 
+export function cryptoNetworkLabel(value?: string | null): string {
+  if (!value) return '—';
+  return CRYPTO_NETWORK[value.trim().toLowerCase()] ?? humanizeCode(value);
+}
+
+/** Asset/ağ kodları ASCII'dir; Türkçe locale büyük harfi 'i' → 'İ' yaptığı için düz çevrilir. */
+export function cryptoAssetLabel(value?: string | null): string {
+  if (!value) return '—';
+  return CRYPTO_ASSET[value.trim().toLowerCase()] ?? value.trim().toUpperCase();
+}
+
+/** Yönetici kartlarındaki seçenek listeleri; sıralama sunucu varsayılanıyla aynı. */
+export const CRYPTO_ASSET_OPTIONS = [
+  { value: 'usdt', label: CRYPTO_ASSET.usdt },
+  { value: 'usdc', label: CRYPTO_ASSET.usdc },
+];
+
+export const CRYPTO_NETWORK_OPTIONS = [
+  { value: 'tron', label: CRYPTO_NETWORK.tron },
+  { value: 'ethereum', label: CRYPTO_NETWORK.ethereum },
+  { value: 'polygon', label: CRYPTO_NETWORK.polygon },
+];
+
+/** Mağaza incelemesi acil kapısı: 'ios' / 'android' derlemelerinden kayıt engelleme. */
+export const CRYPTO_PLATFORM_OPTIONS = [
+  { value: 'ios', label: 'iOS derlemesi' },
+  { value: 'android', label: 'Android derlemesi' },
+];
+
 export function packageLabel(code?: string | null, name?: string | null): string {
   if (name && name.trim()) return name;
   if (!code) return '—';
@@ -280,6 +368,23 @@ export function countryLabel(value?: string | null): string {
   }
 }
 
+/* Sigo yayıncıları (20270230400000) — başvuru ve makbuz durumları. */
+const PUBLISHER_STATUS: Record<string, Meta> = {
+  draft: { label: 'Taslak', tone: 'gray' },
+  submitted: { label: 'Gönderildi', tone: 'amber' },
+  under_review: { label: 'İnceleniyor', tone: 'blue' },
+  approved: { label: 'Yayıncı', tone: 'green' },
+  rejected: { label: 'Reddedildi', tone: 'red' },
+  withdrawn: { label: 'Geri çekildi', tone: 'slate' },
+};
+
+const PUBLISHER_PAYOUT_STATUS: Record<string, Meta> = {
+  sent: { label: 'Gönderildi', tone: 'amber' },
+  acknowledged: { label: 'Onaylandı', tone: 'green' },
+  disputed: { label: 'İtirazlı', tone: 'red' },
+  resolved: { label: 'Sonuçlandı', tone: 'slate' },
+};
+
 export const accountStatus = (v?: string | null) => meta(ACCOUNT_STATUS, v);
 export const ageStatus = (v?: string | null) => meta(AGE_STATUS, v);
 export const kycStatus = (v?: string | null) => meta(KYC_STATUS, v);
@@ -293,7 +398,19 @@ export const ticketCategory = (v?: string | null) => meta(TICKET_CATEGORY, v);
 export const earningsStatus = (v?: string | null) => meta(EARNINGS_STATUS, v);
 export const commissionStatus = (v?: string | null) => meta(COMMISSION_STATUS, v);
 export const coinEntry = (v?: string | null) => meta(COIN_ENTRY, v);
+export const earningsEntry = (v?: string | null) => meta(EARNINGS_ENTRY, v);
+export const pushStatus = (v?: string | null) => meta(PUSH_STATUS, v);
 export const documentKind = (v?: string | null) => meta(DOCUMENT_KIND, v);
+
+export function callEndReason(value?: string | null): string {
+  if (!value) return '—';
+  return CALL_END_REASON[value] ?? humanizeCode(value);
+}
+
+export function genderLabel(value?: string | null): string {
+  if (!value) return '—';
+  return GENDER[value] ?? humanizeCode(value);
+}
 
 export const ACCOUNT_STATUS_OPTIONS = Object.entries(ACCOUNT_STATUS).map(([value, m]) => ({
   value,
@@ -343,3 +460,11 @@ export const COIN_ENTRY_OPTIONS = Object.entries(COIN_ENTRY).map(([value, m]) =>
   value,
   label: m.label,
 }));
+export const publisherStatus = (v?: string | null) => meta(PUBLISHER_STATUS, v);
+export const publisherPayoutStatus = (v?: string | null) => meta(PUBLISHER_PAYOUT_STATUS, v);
+export const PUBLISHER_STATUS_OPTIONS = Object.entries(PUBLISHER_STATUS).map(
+  ([value, m]) => ({ value, label: m.label }),
+);
+export const PUBLISHER_PAYOUT_STATUS_OPTIONS = Object.entries(PUBLISHER_PAYOUT_STATUS).map(
+  ([value, m]) => ({ value, label: m.label }),
+);

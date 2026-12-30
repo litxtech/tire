@@ -100,6 +100,7 @@ export default function AdminScreenshotAttemptsScreen() {
   const router = useRouter();
   const { me, has, isSuper } = useAdmin();
   const canManage = has('users.manage');
+  const canWarn = has('users.warn');
   const canView = has('users.view');
 
   const [search, setSearch] = useState('');
@@ -280,7 +281,7 @@ export default function AdminScreenshotAttemptsScreen() {
         <InfoBanner tone="warning">
           Kayıt en iyi çaba (best-effort) ile çalışır. Android 14+ cihazlarda FLAG_SECURE açık
           ekranlarda işletim sistemi görüntüyü engellerken olay bildirilmez; engellenen bazı denemeler
-          listede görünmeyebilir. iOS'ta korumalı ekranlarda görüntü boş çıkar ama deneme kaydedilir.
+          listede görünmeyebilir. iOS&#39;ta korumalı ekranlarda görüntü boş çıkar ama deneme kaydedilir.
           Canlı görüntülü görüşmede iOS koruma kilidi native videoyu karartmamak için askıya alınır;
           bu sırada alınan görüntüler başarılı olur ve hedefiyle kaydedilir.
         </InfoBanner>
@@ -385,25 +386,29 @@ export default function AdminScreenshotAttemptsScreen() {
                 </View>
               ) : null}
 
-              {canManage ? (
+              {canManage || canWarn ? (
                 own ? (
                   <AppText variant="small" color={colors.muted}>
                     Kendi hesabınız için işlem yapılamaz.
                   </AppText>
                 ) : (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-                    <ActionPill
-                      label="Uyar"
-                      icon="warning-outline"
-                      tone="accent"
-                      onPress={() => openAction('warn', row)}
-                    />
-                    <ActionPill
-                      label="Banla"
-                      icon="ban-outline"
-                      tone="danger"
-                      onPress={() => openAction('ban', row)}
-                    />
+                    {canWarn ? (
+                      <ActionPill
+                        label="Uyar"
+                        icon="warning-outline"
+                        tone="accent"
+                        onPress={() => openAction('warn', row)}
+                      />
+                    ) : null}
+                    {canManage ? (
+                      <ActionPill
+                        label="Banla"
+                        icon="ban-outline"
+                        tone="danger"
+                        onPress={() => openAction('ban', row)}
+                      />
+                    ) : null}
                     {isSuper ? (
                       <ActionPill
                         label="Hesabı sil"

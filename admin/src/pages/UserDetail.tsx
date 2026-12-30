@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { Icon } from '../components/icons';
+import { CharacterAvatar, parseAvatarCharacter } from '../components/CharacterAvatar';
 import { EarningsAdjustModal } from '../components/EarningsAdjustModal';
+import { UserNameBadgesCard } from '../components/UserNameBadgesCard';
 import {
   RestrictionsModal,
   restrictionSummary,
@@ -11,8 +13,10 @@ import {
 import {
   Badge,
   Card,
+  CopyText,
   ErrorBox,
   Field,
+  InfoBanner,
   KeyValue,
   Loading,
   Modal,
@@ -23,14 +27,30 @@ import {
 import { useAsync } from '../lib/hooks';
 import { CreateInfoRequestModal, UserInfoRequests } from '../components/InfoRequests';
 import { UserInfoDeclarationsCard } from '../components/UserInfoDeclarationsCard';
+import { UserWalletDocumentsCard } from '../components/UserWalletDocumentsCard';
+import {
+  DeletedAccountNotice,
+  DeletedAvatar,
+  isDeletedAccount,
+  type DeletedAccountInfo,
+} from '../components/DeletedAccount';
 import type { InfoKind } from '../lib/infoRequests';
 import { friendlyError, rpc } from '../lib/rpc';
-import { formatCoins, formatDateTime, formatMoneyMinor, formatNumber, formatDate } from '../lib/format';
+import {
+  formatCoins,
+  formatDateTime,
+  formatMoneyMinor,
+  formatNumber,
+  formatDate,
+  maskCryptoAddress,
+} from '../lib/format';
 import {
   ageStatus,
   kycStatus,
   accountStatus,
   countryLabel,
+  cryptoAssetLabel,
+  cryptoNetworkLabel,
   languageLabel,
   roleLabel,
 } from '../lib/labels';
@@ -42,6 +62,8 @@ interface UserDetailData {
   last_name: string | null;
   bio: string | null;
   avatar_url: string | null;
+  /** Yeni karakter avatarı yapılandırması (v1: gender + outfit). */
+  avatar_character?: unknown;
   country_code: string | null;
   created_at: string;
   updated_at: string;
@@ -53,6 +75,16 @@ interface UserDetailData {
   language: string;
   status: string;
   legacy_role: string;
+  /**
+   * Silinmiş hesaplarda 20270230300000_deleted_user_identity_lookup.sql
+   * arşiv kimliğini yukarıdaki alanların üstüne yazar (e-posta, doğum tarihi,
+   * kayıt tarihi, fotoğraf) ve aşağıdaki bloğu ekler.
+   */
+  deletion?: DeletedAccountInfo | null;
+  has_archived_avatar?: boolean;
+  avatar_archive_status?: string | null;
+  display_name?: string | null;
+  registered_at?: string | null;
   /** Yeni sunucu sürümü döndürür; eski sürümde alan yoktur. */
   suspended_until?: string | null;
   suspension_reason?: string | null;
@@ -93,6 +125,18 @@ interface UserDetailData {
     bank_address: string | null;
     iban_last4: string | null;
     account_last4: string | null;
+    /**
+     * Kripto ödeme rayı (20270228860000_crypto_payout_rail.sql). Kripto
+     * varışlarında bank_name null olur; yeni alanlar migration öncesinde
+     * hiç gelmediği için opsiyonel okunur.
+     */
+    asset?: string | null;
+    network?: string | null;
+    address?: string | null;
+    /** Serbest ödeme türünde kullanıcının yazdığı bilgiler. */
+    payout_details?: string | null;
+    crypto_last4?: string | null;
+    crypto_confirmed_at?: string | null;
     is_default: boolean;
     active: boolean;
     created_at: string | null;
@@ -238,11 +282,15 @@ export function UserDetail() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [discoverTarget, setDiscoverTarget] = useState<'hide' | 'show' | null>(null);
+  const [kycVerifyOpen, setKycVerifyOpen] = useState(false);
+  const [kycRef, setKycRef] = useState('');
   const [banMode, setBanMode] = useState<BanMode>('timed');
   const [banHours, setBanHours] = useState(24);
   /** Banka/kimlik kartındaki tek dokunuş kısayolları talep formunu ön seçili açar. */
   const [quickInfoKind, setQuickInfoKind] = useState<InfoKind | null>(null);
   const [infoRefreshKey, setInfoRefreshKey] = useState(0);
+  /** Kripto varış adresleri varsayılan olarak maskeli durur; tek tek açılır. */
+  const [revealedAddresses, setRevealedAddresses] = useState<Record<string, boolean>>({});
 
   const canManage = hasPermission('users.manage');
   const isSuperAdmin = me?.role === 'super_admin';
@@ -308,6 +356,30 @@ export function UserDetail() {
     }
   }
 
+  async function verifyKycManually(reason: string) {
+    if (!id) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await rpc('admin_review_kyc_verification', {
+        p_user_id: id,
+        p_status: 'verified',
+        p_reason: reason.trim() || 'Manuel doğrulama',
+        p_provider_reference: kycRef.trim() || null,
+      });
+      setKycVerifyOpen(false);
+      setKycRef('');
+      setNotice(
+        'Kimlik doğrulaması manuel olarak onaylandı; kullanıcıya bildirim gönderildi ve denetim kaydına yazıldı.',
+      );
+      reload();
+    } catch (caught) {
+      setActionError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function deleteUser(reason: string) {
     if (!id) return;
     setDeleting(true);
@@ -363,6 +435,8 @@ export function UserDetail() {
   const acc = accountStatus(data.status);
   const age = ageStatus(data.age_verification?.status);
   const kyc = kycStatus(data.kyc?.status);
+  const deleted = isDeletedAccount(data.deletion);
+  const characterConfig = deleted ? null : parseAvatarCharacter(data.avatar_character);
 
   return (
     <>
@@ -370,6 +444,7 @@ export function UserDetail() {
         title={`@${data.username}`}
         subtitle={
           <span className="row gap wrap">
+            {deleted && <Badge tone="red">Silinmiş hesap</Badge>}
             <Badge tone={acc.tone}>{acc.label}</Badge>
             <Badge tone={age.tone}>Yaş: {age.label}</Badge>
             <Badge tone={kyc.tone}>KYC: {kyc.label}</Badge>
@@ -398,6 +473,16 @@ export function UserDetail() {
             <Link className="btn subtle" to={`/calls?user=${data.user_id}`}>
               Görüşmeler
             </Link>
+            {hasPermission('calls.recordings.manage') && (
+              <Link className="btn subtle" to={`/call-recordings?user=${data.user_id}`}>
+                Görüşme Kayıtları
+              </Link>
+            )}
+            {hasPermission('call_sales.view') && (
+              <Link className="btn subtle" to={`/call-package-sales?user=${data.user_id}`}>
+                Görüşme içi satışlar
+              </Link>
+            )}
             {hasPermission('audit.view') && (
               <Link className="btn subtle" to={`/audit?entity_id=${data.user_id}`}>
                 Denetim geçmişi
@@ -412,16 +497,23 @@ export function UserDetail() {
 
       {notice && <div className="alert success">{notice}</div>}
 
+      {deleted && data.deletion && (
+        <DeletedAccountNotice userId={data.user_id} deletion={data.deletion} />
+      )}
+
       <div className="detail-grid">
         <div className="stack">
           <Card title="Profil">
             <div className="profile-head">
-              {data.avatar_url ? (
-                <img src={data.avatar_url} alt="" className="avatar large" />
+              {characterConfig ? (
+                <CharacterAvatar config={characterConfig} size={64} />
               ) : (
-                <span className="avatar large placeholder">
-                  {data.username.slice(0, 2).toUpperCase()}
-                </span>
+                <DeletedAvatar
+                  userId={data.user_id}
+                  avatarUrl={data.avatar_url}
+                  name={data.display_name || data.username}
+                  deleted={deleted}
+                />
               )}
               <div>
                 <strong>
@@ -491,6 +583,8 @@ export function UserDetail() {
               </div>
             )}
           </Card>
+
+          {!isDeletedAccount(data) && <UserWalletDocumentsCard userId={data.user_id} />}
 
           <Card
             title="Hesap işlemleri"
@@ -608,7 +702,25 @@ export function UserDetail() {
         </div>
 
         <div className="stack">
-          <Card title="KYC ve yaş doğrulama">
+          <UserNameBadgesCard userId={data.user_id} />
+
+          <Card
+            title="KYC ve yaş doğrulama"
+            actions={
+              hasPermission('kyc.review') && data.kyc?.status !== 'verified' ? (
+                <button
+                  className="btn small"
+                  onClick={() => {
+                    setActionError(null);
+                    setKycRef('');
+                    setKycVerifyOpen(true);
+                  }}
+                >
+                  <Icon name="kyc" size={15} /> Manuel doğrula
+                </button>
+              ) : undefined
+            }
+          >
             <KeyValue
               rows={[
                 ['Yaş durumu', <Badge tone={age.tone}>{age.label}</Badge>],
@@ -622,6 +734,12 @@ export function UserDetail() {
                 ['İncelendi', formatDateTime(data.kyc?.reviewed_at)],
               ]}
             />
+            {hasPermission('kyc.review') && data.kyc?.status !== 'verified' && (
+              <p className="muted small" style={{ marginTop: 10 }}>
+                Belge veya kullanıcı bilgisi olmadan manuel doğrulama yapabilirsin. Doğrulama profil
+                tikini açar, kullanıcıya bildirim gönderir ve denetim kaydına yazılır.
+              </p>
+            )}
           </Card>
 
           <Card title="Sayaçlar">
@@ -674,32 +792,98 @@ export function UserDetail() {
               </p>
             ) : (
               <ul className="plain-list">
-                {data.payout_methods.map((method) => (
-                  <li key={method.id}>
-                    <div>
-                      <strong>{method.bank_name ?? '—'}</strong>
-                      {method.is_default && <Badge tone="blue">varsayılan</Badge>}
-                      {!method.active && <Badge tone="gray">pasif</Badge>}
-                      <div className="muted small">
-                        {method.method === 'iban' ? 'IBAN' : 'Yerel hesap'} · {method.bank_country ?? '—'}
-                        {method.created_at ? ` · ${formatDateTime(method.created_at)}` : ''}
+                {data.payout_methods.map((method) => {
+                  const isCrypto = method.method === 'crypto';
+                  const isCustom = method.method === 'custom';
+                  // Silme akışında adres 'REDACTED' olur; açılacak bir hedef yoktur.
+                  const cryptoAddress =
+                    method.address && method.address !== 'REDACTED' ? method.address : null;
+                  const customDetails =
+                    method.payout_details && method.payout_details !== 'REDACTED'
+                      ? method.payout_details
+                      : null;
+                  const revealed = Boolean(revealedAddresses[method.id]);
+                  return (
+                    <li key={method.id}>
+                      <div>
+                        <strong>
+                          {isCrypto
+                            ? `${cryptoAssetLabel(method.asset)} · ${cryptoNetworkLabel(method.network)}`
+                            : method.bank_name || (isCustom ? 'Serbest ödeme bilgisi' : '—')}
+                        </strong>
+                        {method.is_default && <Badge tone="blue">varsayılan</Badge>}
+                        {!method.active && <Badge tone="gray">pasif</Badge>}
+                        <div className="muted small">
+                          {isCrypto
+                            ? 'Kripto ödeme adresi'
+                            : method.method === 'iban'
+                              ? 'IBAN'
+                              : isCustom
+                                ? 'Serbest ödeme bilgisi'
+                                : 'Yerel hesap'}{' · '}
+                          {method.bank_country ?? '—'}
+                          {method.created_at ? ` · ${formatDateTime(method.created_at)}` : ''}
+                        </div>
+                        <div className="small">Hesap sahibi: {method.account_holder ?? '—'}</div>
+                        {method.bank_address && <div className="small">Banka adresi: {method.bank_address}</div>}
+                        {isCrypto && method.crypto_confirmed_at && (
+                          <div className="muted small">
+                            Adres {formatDateTime(method.crypto_confirmed_at)} kullanıcının kendisi tarafından
+                            teyit edildi
+                          </div>
+                        )}
                       </div>
-                      <div className="small">Hesap sahibi: {method.account_holder ?? '—'}</div>
-                      {method.bank_address && <div className="small">Banka adresi: {method.bank_address}</div>}
-                    </div>
-                    <span className="mono">
-                      {method.iban
-                        ? method.iban
-                        : method.account_number
-                          ? method.account_number
-                          : method.iban_last4
-                            ? `IBAN ••••${method.iban_last4}`
-                            : method.account_last4
-                              ? `Hesap ••••${method.account_last4}`
-                              : '—'}
-                    </span>
-                  </li>
-                ))}
+                      {isCustom ? (
+                        <span className="small">
+                          {customDetails ? (
+                            <CopyText value={customDetails} />
+                          ) : (
+                            <span className="muted">{method.payout_details ?? '—'}</span>
+                          )}
+                        </span>
+                      ) : isCrypto ? (
+                        <span className="mono">
+                          {cryptoAddress && revealed ? (
+                            <CopyText value={cryptoAddress} />
+                          ) : (
+                            <>
+                              {method.address
+                                ? maskCryptoAddress(method.address)
+                                : method.crypto_last4
+                                  ? `••••${method.crypto_last4}`
+                                  : '—'}
+                              {cryptoAddress && (
+                                <button
+                                  className="link-button"
+                                  onClick={() =>
+                                    setRevealedAddresses((previous) => ({
+                                      ...previous,
+                                      [method.id]: !previous[method.id],
+                                    }))
+                                  }
+                                >
+                                  {revealed ? 'Gizle' : 'Adresi göster'}
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </span>
+                      ) : (
+                        <span className="mono">
+                          {method.iban
+                            ? method.iban
+                            : method.account_number
+                              ? method.account_number
+                              : method.iban_last4
+                                ? `IBAN ••••${method.iban_last4}`
+                                : method.account_last4
+                                  ? `Hesap ••••${method.account_last4}`
+                                  : '—'}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
             {hasPermission('users.info_requests.manage') && (
@@ -827,6 +1011,35 @@ export function UserDetail() {
             </p>
           </div>
         ) : null}
+      </ReasonModal>
+
+      <ReasonModal
+        open={kycVerifyOpen}
+        title="Manuel kimlik doğrulama"
+        description={`@${data.username} belge veya kullanıcı bilgisi olmadan doğrulanacak.`}
+        confirmLabel="Kimliği doğrula"
+        reasonRequired={false}
+        reasonLabel="Doğrulama notu (isteğe bağlı)"
+        reasonPlaceholder="Örn. Görüşme veya ek kontrol ile doğrulandı…"
+        busy={busy}
+        error={actionError}
+        onCancel={() => {
+          if (!busy) setKycVerifyOpen(false);
+        }}
+        onConfirm={(reason) => void verifyKycManually(reason)}
+      >
+        <InfoBanner title="Belge gerekmez" tone="info">
+          Belge veya kullanıcı bilgisi olmadan doğrulama yapılır. Doğrulama profildeki kimlik tikini
+          açar, kullanıcıya doğrulama bildirimi gönderir ve denetim kaydına yazılır. Boş not
+          bırakılırsa denetim kaydına “Manuel doğrulama” yazılır.
+        </InfoBanner>
+        <Field label="Sağlayıcı / kaynak referansı" hint="İsteğe bağlı.">
+          <input
+            value={kycRef}
+            onChange={(event) => setKycRef(event.target.value)}
+            placeholder="Örn. MANUEL-2026-001"
+          />
+        </Field>
       </ReasonModal>
 
       <ReasonModal

@@ -32,7 +32,7 @@ export const NIGHT_VIDEO_B = {
     sections: [
       [
         `Sigo पर {label} कैसे शुरू होता है`,
-        `{angle} प्रोफ़ाइल खोलें, बायो और रुचियाँ पढ़ें और अपनी भाषा में विनम्र पहला संदेश भेजें। कोई पब्लिक फ़ीड, फ़ॉलोअर स्कोर या रैंडम कैमरा रूलेट नहीं है; आपका पहला संपर्क आपके चुने हुए व्यक्ति से निजी बातचीत है।`,
+        `{angle} प्रोफ़ाइल खोलें, बायो और रुचियाँ पढ़ें और अपनी भाषा में विनम्र पहला संदेश भेजें। पब्लिक फ़ीड वैकल्पिक है, फ़ॉलोअर स्कोर या रैंडम कैमरा रूलेट नहीं है; आपका पहला संपर्क आपके चुने हुए व्यक्ति से निजी बातचीत है।`,
       ],
       [
         `निजी चैट, अनुवाद और सीमाएँ`,
@@ -97,7 +97,7 @@ export const NIGHT_VIDEO_B = {
     sections: [
       [
         `Cara {label} dimulai di Sigo`,
-        `{angle} Buka profil, baca bio dan minat, lalu kirim pesan pertama yang ramah dalam bahasamu. Tidak ada feed publik, skor pengikut atau rolet kamera acak; kontak pertamamu adalah percakapan pribadi dengan seseorang yang kamu pilih.`,
+        `{angle} Buka profil, baca bio dan minat, lalu kirim pesan pertama yang ramah dalam bahasamu. Feed bersifat opsional, tidak ada skor pengikut, dan rolet kamera tidak otomatis; kontak pertamamu adalah percakapan pribadi dengan seseorang yang kamu pilih.`,
       ],
       [
         `Chat pribadi, terjemahan dan batas`,
@@ -162,7 +162,7 @@ export const NIGHT_VIDEO_B = {
     sections: [
       [
         `{label} บน Sigo เริ่มอย่างไร`,
-        `{angle} เปิดโปรไฟล์ อ่านประวัติและความสนใจ แล้วส่งข้อความแรกอย่างสุภาพในภาษาของคุณ ไม่มีฟีดสาธารณะ ไม่มีคะแนนผู้ติดตาม และไม่มีการสุ่มกล้องแบบสุ่มเสี่ยง การติดต่อแรกคือบทสนทนาส่วนตัวกับคนที่คุณเลือก`,
+        `{angle} เปิดโปรไฟล์ อ่านประวัติและความสนใจ แล้วส่งข้อความแรกอย่างสุภาพในภาษาของคุณ ฟีดสาธารณะเลือกได้ ไม่มีคะแนนผู้ติดตาม และไม่มีการสุ่มกล้องแบบสุ่มเสี่ยง การติดต่อแรกคือบทสนทนาส่วนตัวกับคนที่คุณเลือก`,
       ],
       [
         `แชทส่วนตัว การแปล และขอบเขต`,
@@ -357,7 +357,7 @@ export const NIGHT_VIDEO_B = {
     sections: [
       [
         `Sigo 上的 {label} 如何开始`,
-        `{angle} 打开一份资料，阅读简介和兴趣，然后用你的语言发一句礼貌的问候。这里没有公开动态、没有粉丝分数，也没有随机摄像头轮盘；第一次接触是你与自选对象之间的私密对话。`,
+        `{angle} 打开一份资料，阅读简介和兴趣，然后用你的语言发一句礼貌的问候。这里的动态是可选功能，没有粉丝分数，也没有匿名摄像头轮盘；第一次接触是你与自选对象之间的私密对话。`,
       ],
       [
         `私密聊天、翻译和边界`,
@@ -422,7 +422,7 @@ export const NIGHT_VIDEO_B = {
     sections: [
       [
         `Cara {label} bermula di Sigo`,
-        `{angle} Buka profil, baca bio dan minat, kemudian hantar mesej pertama yang mesra dalam bahasa anda. Tiada suapan awam, tiada skor pengikut dan tiada rolet kamera rawak; hubungan pertama anda ialah perbualan peribadi dengan seseorang yang anda pilih.`,
+        `{angle} Buka profil, baca bio dan minat, kemudian hantar mesej pertama yang mesra dalam bahasa anda. Suapan adalah pilihan, tiada skor pengikut dan tiada rolet kamera rawak; hubungan pertama anda ialah perbualan peribadi dengan seseorang yang anda pilih.`,
       ],
       [
         `Sembang peribadi, terjemahan dan batas`,

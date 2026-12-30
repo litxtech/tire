@@ -4,12 +4,19 @@ import { Eye, EyeOff, LogIn } from 'lucide-react';
 import { Button, Field, TextInput } from '@/components/ui';
 import { SocialAuthButtons } from '@/components/SocialAuthButtons';
 import { friendlyError, signInWithEmail } from '@/lib/api';
+import {
+  authLandingPath,
+  checkoutSearch,
+  checkoutTargetFromSearch,
+} from '@/lib/checkoutReturn';
 import { isValidEmail } from '@/lib/validation';
 import { AuthLayout, FormNotice } from './AuthLayout';
 
 export function LoginPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  // Kayıt yerine giriş yapmayı seçen kullanıcı da ödeme niyetini korur.
+  const nextSearch = checkoutSearch(checkoutTargetFromSearch(params.toString()) ?? '');
   const [email, setEmail] = useState(params.get('email') ?? '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -30,7 +37,8 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       await signInWithEmail(email, password);
-      navigate('/discover', { replace: true });
+      // Giriş yapmış kullanıcı ödeme sayfasından gönderildiyse oraya döner.
+      navigate(authLandingPath(params.toString()), { replace: true });
     } catch (caught) {
       setError(friendlyError(caught));
     } finally {
@@ -105,7 +113,7 @@ export function LoginPage() {
       </form>
 
       <p className="auth__switch">
-        New to Sigo? <Link to="/register">Create an account</Link>
+        New to Sigo? <Link to={`/register${nextSearch}`}>Create an account</Link>
       </p>
     </AuthLayout>
   );

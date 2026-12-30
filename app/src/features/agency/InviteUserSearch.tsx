@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { AppText } from '@/components/ui/AppText';
-import { Avatar } from '@/components/ui/Avatar';
-import { Input } from '@/components/ui/Input';
-import { colors, radius, spacing } from '@/constants/theme';
+import { AppText, Avatar, Input } from '@/features/agency/shell';
+import { colors, radius, spacing } from '@/features/agency/palette';
 import { useI18n, type TranslationKey } from '@/i18n';
 import { fetchAgencyInviteCandidates } from './api';
 import { CREATOR_STATUS_KEYS } from './labels';

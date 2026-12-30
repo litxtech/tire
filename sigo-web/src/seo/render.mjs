@@ -14,6 +14,13 @@ import { worldTimeCopy, fillWorldCopy } from './world-time-i18n.mjs';
 import { GROWTH_CALL_TOPICS } from './landings-growth-call.mjs';
 import { COIN_LANDING_TOPICS } from './landings-coins.mjs';
 import { SIGO_HUB_NAV } from './landings-sigo-hub.mjs';
+import {
+  agencyHubGrid,
+  agencyHubGridNote,
+  agencyLinkForCity,
+  agencyLinkForCountry,
+} from './agency-local.mjs';
+import { supportMailto } from './agency-copy.mjs';
 import { LANGUAGE_PRACTICE_TOPICS } from './landings-language-practice.mjs';
 import { HOBBY_TOPICS } from './landings-hobbies.mjs';
 import { MISSING_ALTERNATIVE_TOPICS } from './landings-missing-alternatives.mjs';
@@ -38,6 +45,7 @@ import {
   aboutPathFor,
 } from './about.mjs';
 import { HELP_LANDINGS } from './landings-help.mjs';
+import { NO_REG_TOPICS } from './landings-no-registration.mjs';
 import {
   announcementUi,
   announcementIndexPath,
@@ -553,6 +561,9 @@ function crumbs(page) {
       href: `/${lang.code}/${page.data.countrySlug}/`,
     });
   }
+  if (page.type === 'agencyLocal') {
+    trail.push({ label: page.data.hubLabel, href: page.data.hubPath });
+  }
   if (page.type === 'worldCountry') {
     trail.push({ label: page.data.copy.ui.worldClock, href: worldHubPath(lang) });
   }
@@ -579,6 +590,8 @@ function crumbs(page) {
           ? `${page.data.topicLabel} · ${page.data.name}`
           : page.type === 'countryTopic'
             ? `${page.data.label} · ${page.data.countryName}`
+            : page.type === 'agencyLocal'
+              ? page.data.name
             : page.type === 'identity'
               ? identityBreadcrumbName(page)
               : page.type === 'worldCountry'
@@ -701,12 +714,28 @@ const ALT_LANDING_TOPICS = new Set([
   'coomeetAlt',
   'emeraldAlt',
   'hollaAlt',
+  'chametAlt',
+  'micoAlt',
+  'whoChatAlt',
+  'livuAlt',
+  'livemeAlt',
+  'tumileAlt',
+  'plamfyAlt',
+  'tantanAlt',
+  'berlinChatAlt',
 ]);
+const ALT_TOPIC_ORDER = [...ALT_LANDING_TOPICS];
 
 const CORE_LANDING_PRIORITY = [
   'oneOnOneCall',
   'video',
   'liveCall',
+  // Live rooms are a real, optional surface in the app (177 rooms live) and the
+  // country money pages answer the transactional queries that carry the most
+  // traffic from Nigeria, the Philippines, Colombia, Brazil and Egypt, so both
+  // clusters now compete for the homepage and explore card slots.
+  'liveRooms',
+  'goLive',
   'voiceCall',
   'chatNow',
   'onlineChat',
@@ -739,6 +768,12 @@ const CORE_LANDING_PRIORITY = [
   'vsAzar',
   'vsOmetv',
   'earn',
+  'earnHome-nigeria',
+  'withdrawMoney-nigeria',
+  'earnHome-philippines',
+  'earnHome-colombia',
+  'earnHome-brasil',
+  'earnHome-egypt',
   'invite',
   'agency',
   'sigoHub',
@@ -763,6 +798,7 @@ const NEW_WAVE_TOPIC_SET = new Set([
   ...MESSAGING_ALT_TOPICS,
   ...SOCIAL_ALT_TOPICS,
   ...PRIVACY_TOPICS,
+  ...NO_REG_TOPICS,
 ]);
 
 // Newest language-practice, hobby and alternative pages get a few guaranteed
@@ -777,6 +813,7 @@ const NEW_WAVE_GROUPS = [
   new Set(MESSAGING_ALT_TOPICS),
   new Set(SOCIAL_ALT_TOPICS),
   new Set(PRIVACY_TOPICS),
+  new Set(NO_REG_TOPICS),
 ];
 
 function priorityNewCards(lang, limit = 6, topic = null) {
@@ -873,7 +910,22 @@ function landingCards(lang, excludeTopic = null) {
   const growthPages = byPriority.filter((item) => GROWTH_TOPIC_SET.has(item.topic));
   let chosen;
   if (excludeTopic && ALT_LANDING_TOPICS.has(excludeTopic)) {
-    chosen = [...alts.slice(0, 7), ...byPriority.slice(0, 5)];
+    // Rotating window instead of a fixed head slice: with 24 competitor brands
+    // per language, slice(0, 7) would let only the first brands be linked and
+    // would leave the newer brands orphaned in the sitemap. Starting each page
+    // at (index * 7) mod N spreads the seven cards evenly over the whole set,
+    // so every brand gets the same number of inbound links.
+    const n = Math.max(1, alts.length);
+    // `all` above already dropped the current topic, so the page's position is
+    // taken from the ordered topic set instead of searching the reduced list.
+    const self = ALT_TOPIC_ORDER.indexOf(excludeTopic);
+    const start = (Math.max(0, self) * 7) % n;
+    const rotated = [];
+    for (let i = 0; i < n && rotated.length < 7; i += 1) {
+      const item = alts[(start + i) % n];
+      if (item && item.topic !== excludeTopic) rotated.push(item);
+    }
+    chosen = [...rotated, ...byPriority.slice(0, 5)];
   } else if (excludeTopic && COIN_TOPIC_SET.has(excludeTopic)) {
     const rest = byPriority.filter(
       (item) => !COIN_TOPIC_SET.has(item.topic) && !GROWTH_TOPIC_SET.has(item.topic),
@@ -933,6 +985,36 @@ const COIN_ICON =
 
 function formatCoins(value) {
   return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+// One visible support action on every agency surface: the locale's agency hub,
+// each province/country page and the agency application. It opens a pre-filled
+// mailto draft at the address already published in the footer, so a visitor who
+// is not ready to submit a form still has a way to ask a question.
+function agencyContactBand(page) {
+  const data = page.data || {};
+  const isAgencySurface =
+    page.type === 'agencyLocal'
+    || (page.type === 'landing' && data.topic === 'agency')
+    || (page.type === 'apply' && page.program === 'agency')
+    // The agency guide is where readers actually ask questions, so it gets the
+    // same one-click mail route as the program pages.
+    || (page.type === 'post' && data.topic === 'agency-earn-guide');
+  if (!isAgencySurface) return '';
+  const code = page.lang.code;
+  const placeName = page.type === 'agencyLocal' ? data.name : '';
+  const c = supportMailto(code, placeName);
+  return `    <section class="section section--tight" id="agency-contact">
+      <div class="wrap">
+        <div class="guide-panel">
+          <h2>${escapeHtml(c.h)}</h2>
+          <p>${escapeHtml(c.p)}</p>
+          <p class="hero-actions"><a class="btn btn--primary" href="${escapeHtml(c.href)}">${escapeHtml(c.label)}</a><a class="btn btn--ghost" href="${escapeHtml(SITE.support)}">${escapeHtml(page.lang.labels.contact)}</a></p>
+          <p class="hero-note"><a href="mailto:${escapeHtml(c.email)}">${escapeHtml(c.email)}</a></p>
+        </div>
+      </div>
+    </section>
+`;
 }
 
 function renderCoins(lang) {
@@ -1191,7 +1273,7 @@ function renderDownload(page) {
 
 function earnCalculator(calc) {
   if (!calc) return '';
-  const coinUsd = Number(calc.usdPerCoin) || 0.01;
+  const coinUsd = Number(calc.usdPerCoin) || 0.008;
   const share = Number.isFinite(Number(calc.creatorShare)) ? Number(calc.creatorShare) : 0.6;
   const minCoins = Number(calc.minCoins) || 20;
   const maxCoins = Number(calc.maxCoins) || 70;
@@ -1321,6 +1403,66 @@ function renderLanding(page) {
     </section>
 `
       : '';
+  const chipsSection =
+    data.chips && data.chips.items && data.chips.items.length
+      ? `    <section class="section section--tight">
+      <div class="wrap">
+        <h2>${escapeHtml(data.chips.title)}</h2>
+        <p class="cluster-links">${data.chips.items
+          .map(
+            (item, index) =>
+              (data.chipLinks && data.chipLinks[index]
+                ? `<a class="pill-link" href="${escapeHtml(data.chipLinks[index].href)}">${escapeHtml(item)}</a>`
+                : `<span class="pill-link">${escapeHtml(item)}</span>`),
+          )
+          .join('')}</p>
+      </div>
+    </section>
+`
+      : '';
+  // The agency hub lists every province or country page so the location cluster
+  // is reachable from the hub itself, not only from the sitemap.
+  const isAgencyHub = page.type === 'landing' && data.topic === 'agency';
+  const hubGrid = isAgencyHub ? agencyHubGrid(lang.code) : null;
+  const gridSection =
+    hubGrid && hubGrid.length
+      ? `    <section class="section section--tight" id="agency-locations">
+      <div class="wrap">
+        <div class="guide-panel">${hubGrid
+          .map(
+            (group) =>
+              `<h2>${escapeHtml(group.h)}</h2><p class="cluster-links">${group.items
+                .map(
+                  (item) => `<a class="pill-link" href="${escapeHtml(item.href)}">${escapeHtml(item.label)}</a>`,
+                )
+                .join('')}</p>`,
+          )
+          .join('')}${
+          agencyHubGridNote(lang.code)
+            ? `<p class="hero-note">${escapeHtml(agencyHubGridNote(lang.code))}</p>`
+            : ''
+        }</div>
+      </div>
+    </section>
+`
+      : '';
+  const applyBand = data.applyCta
+    ? `    <section class="section section--tight">
+      <div class="wrap">
+        <div class="guide-panel">
+          <h2>${escapeHtml(data.applyCta.title)}</h2>
+          <p>${escapeHtml(data.applyCta.body)}</p>
+          <p class="hero-actions"><a class="btn btn--primary" href="${escapeHtml(data.applyCta.href)}">${escapeHtml(data.applyCta.label)}</a></p>
+        </div>
+        ${
+          data.notice
+            ? `<div class="notice geo-notice"><p><strong>${escapeHtml(data.notice.h)}</strong></p><p>${escapeHtml(data.notice.p)}</p></div>`
+            : ''
+        }
+      </div>
+    </section>
+`
+      : '';
   const earnCalcSection = earnCalculator(data.calculator);
   const shareRow =
     data.share && data.share.text
@@ -1336,10 +1478,10 @@ function renderLanding(page) {
         ${storeButtons(lang)}${shareRow}
       </div>
     </section>
-${earnCalcSection}${stepsSection}${factsSection}${checklistSection}    <section class="section">
+${earnCalcSection}${stepsSection}${factsSection}${chipsSection}${checklistSection}    <section class="section">
       <div class="wrap prose">${sections}</div>
     </section>
-    ${linksSection}${faqBlock(lang, data.faqs, lang.faqPage.h1)}
+    ${linksSection}${gridSection}${applyBand}${agencyContactBand(page)}${faqBlock(lang, data.faqs, lang.faqPage.h1)}
     ${relatedSection(page, cards)}
     ${cta(page)}`;
 }
@@ -1599,6 +1741,15 @@ function renderCountry(page) {
         `<a class="pill-link" href="${escapeHtml(item.path)}">${escapeHtml(item.label)}</a>`,
     )
     .join('');
+  // The country page and its agency page describe the same place, so the country
+  // page hands the agency cluster a geo-matched anchor instead of leaving that
+  // authority to the sitemap. AGENCY_LABELS is declared further down this module.
+  const countryAgencyHref = agencyLinkForCountry(country);
+  const agencyPill = countryAgencyHref
+    ? `<a class="pill-link" href="${escapeHtml(countryAgencyHref)}">${escapeHtml(
+        AGENCY_LABELS[country.language] || AGENCY_LABELS.en,
+      )} · ${escapeHtml(country.name)}</a>`
+    : '';
   const others = countriesForLanguage(lang.code).filter((c) => c.key !== country.key).map((c) => ({
     href: `/${c.language}/${c.slug}/`,
     title: c.name,
@@ -1625,7 +1776,7 @@ function renderCountry(page) {
         <p class="page-lead">${escapeHtml(country.intro)}</p>
         ${geoNoticeBlock(lang)}
         ${cluster ? `<p class="cluster-links">${cluster}</p>` : ''}
-        ${topicLinks ? `<p class="cluster-links">${topicLinks}</p>` : ''}
+        ${topicLinks || agencyPill ? `<p class="cluster-links">${topicLinks}${agencyPill}</p>` : ''}
         ${storeButtons(lang)}
       </div>
     </section>
@@ -1667,6 +1818,12 @@ function renderCity(page) {
     )
     .join('');
   const parentCountry = COUNTRIES.find((country) => country.key === city.countryKey);
+  const cityAgencyHref = agencyLinkForCity(city);
+  const cityAgencyPill = cityAgencyHref
+    ? `<a class="pill-link" href="${escapeHtml(cityAgencyHref)}">${escapeHtml(
+        AGENCY_LABELS[lang.code] || AGENCY_LABELS.en,
+      )} · ${escapeHtml(city.name)}</a>`
+    : '';
   const cards = [
     {
       href: countryHref,
@@ -1689,7 +1846,7 @@ function renderCity(page) {
         <h1>${escapeHtml(city.h1)}</h1>
         <p class="page-lead">${escapeHtml(city.intro)}</p>
         ${geoNoticeBlock(lang)}
-        <p class="cluster-links"><a class="pill-link" href="${countryHref}">${escapeHtml(city.countryName)}</a>${siblingLinks}</p>
+        <p class="cluster-links"><a class="pill-link" href="${countryHref}">${escapeHtml(city.countryName)}</a>${siblingLinks}${cityAgencyPill}</p>
         ${storeButtons(lang)}
       </div>
     </section>
@@ -2079,23 +2236,23 @@ function renderBlogIndex(page) {
 }
 
 const ARTICLE_CAPTIONS = {
-  en: 'Sigo Chat app — private conversations and nearby discovery, no public feed.',
-  tr: 'Sigo Chat uygulaması — özel sohbetler ve yakınındaki profiller, herkese açık akış yok.',
-  es: 'App Sigo Chat: conversaciones privadas y perfiles cercanos, sin feed público.',
+  en: 'Sigo Chat app — private conversations and nearby discovery and an optional feed.',
+  tr: 'Sigo Chat uygulaması — özel sohbetler ve yakınındaki profiller, paylaşım isteğe bağlı.',
+  es: 'App Sigo Chat: conversaciones privadas y perfiles cercanos, con feed opcional.',
   ar: 'تطبيق Sigo Chat: محادثات خاصة واكتشاف ملفات قريبة دون خلاصة عامة.',
-  fil: 'Sigo Chat app — pribadong usapan at malalapit na profile, walang public feed.',
-  pt: 'App Sigo Chat: conversas privadas e perfis próximos, sem feed público.',
-  fr: 'Application Sigo Chat : conversations privées et profils à proximité, sans fil public.',
-  de: 'Sigo Chat App: private Gespräche und Profile in der Nähe, ohne öffentlichen Feed.',
-  ru: 'Приложение Sigo Chat: личные беседы и анкеты рядом, без публичной ленты.',
-  hi: 'Sigo Chat ऐप — निजी बातचीत और आस-पास की प्रोफ़ाइलें, कोई पब्लिक फ़ीड नहीं।',
-  id: 'Aplikasi Sigo Chat — obrolan pribadi dan profil di sekitar, tanpa feed publik.',
-  th: 'แอป Sigo Chat — แชตส่วนตัวและโปรไฟล์ใกล้คุณ ไม่มีฟีดสาธารณะ',
-  ja: 'Sigo Chat アプリ — 公開フィードなしのプライベートチャットと近くのプロフィール。',
-  ko: 'Sigo Chat 앱 — 공개 피드 없는 비공개 대화와 주변 프로필.',
-  zh: 'Sigo Chat 应用——私密聊天与附近资料，没有公开动态。',
-  ms: 'Aplikasi Sigo Chat — sembang peribadi dan profil berdekatan, tanpa suapan awam.',
-  fa: 'اپلیکیشن Sigo Chat — گفتگوهای خصوصی و پروفایل‌های نزدیک، بدون فید عمومی.',
+  fil: 'Sigo Chat app — pribadong usapan at malalapit na profile, opsyonal ang feed.',
+  pt: 'App Sigo Chat: conversas privadas e perfis próximos, com feed opcional.',
+  fr: 'Application Sigo Chat : conversations privées et profils à proximité, avec un fil optionnel.',
+  de: 'Sigo Chat App: private Gespräche und Profile in der Nähe, mit optionalem Feed.',
+  ru: 'Приложение Sigo Chat: личные беседы и анкеты рядом, публичная лента — по желанию.',
+  hi: 'Sigo Chat ऐप — निजी बातचीत और आस-पास की प्रोफ़ाइलें, पब्लिक फ़ीड वैकल्पिक है।',
+  id: 'Aplikasi Sigo Chat — obrolan pribadi dan profil di sekitar, dengan feed opsional.',
+  th: 'แอป Sigo Chat — แชตส่วนตัวและโปรไฟล์ใกล้คุณ ฟีดสาธารณะเลือกได้',
+  ja: 'Sigo Chat アプリ — 公開フィードは任意のプライベートチャットと近くのプロフィール。',
+  ko: 'Sigo Chat 앱 — 공개 피드는 선택, 대화는 비공개와 주변 프로필.',
+  zh: 'Sigo Chat 应用——私密聊天与附近资料，公开动态可选。',
+  ms: 'Aplikasi Sigo Chat — sembang peribadi dan profil berdekatan, dengan suapan yang boleh dipilih.',
+  fa: 'اپلیکیشن Sigo Chat — گفتگوهای خصوصی و پروفایل‌های نزدیک، فید عمومی اختیاری.',
 };
 
 function renderPost(page) {
@@ -2198,6 +2355,7 @@ function renderPost(page) {
       </div>
     </section>
     <p class="wrap"><a class="back-link" href="/${lang.code}/${lang.slugs.blog}/">← ${escapeHtml(labels.backToGuides)}</a></p>
+    ${agencyContactBand(page)}
     ${relatedSection(page, cards)}
     ${cta(page)}`;
 }
@@ -2249,6 +2407,34 @@ const APPLY_FORM_COPY = {
     aboutYouLegend: 'About You',
     experience: 'Experience (brief description)',
     motivation: 'Motivation (why do you want to join?)',
+    firstName: 'First Name',
+    lastName: 'Last Name',
+    agencyTitle: 'Agency Name',
+    whatsapp: 'WhatsApp',
+    telegram: 'Telegram',
+    optionalTag: 'optional',
+    contactHelp: 'We contact approved agencies on WhatsApp or Telegram, so an email address is optional.',
+    qaLegend: 'Three Short Questions',
+    qAdult: 'Do you chat 18+?',
+    qAdultYes: 'Yes',
+    qAdultNo: 'No',
+    qAdultPartial: 'Partly',
+    qHours: 'How many hours a day do you spend in the app?',
+    qHours4: 'About 4 hours',
+    qHours8: 'About 8 hours',
+    qHours12: '12 hours or more',
+    qVideo: 'Have you done video chat at an agency or a Sigo-like app before?',
+    qVideoYes: 'Yes',
+    qVideoNo: 'Not yet',
+    photosLegend: 'Your Photos',
+    photoSelfie: 'Selfie',
+    photoFullBody: 'Full body',
+    photoExtra: 'Extra photo',
+    photoHint: 'JPG, PNG or WEBP, up to 5 MB each. Photos are only used to review your application.',
+    msgPhotos: 'Please add a selfie and a full body photo.',
+    msgFileType: 'Unsupported file "{name}". Use JPG, PNG or WEBP up to 5 MB.',
+    msgUploading: 'Uploading photos…',
+    msgUploadFailed: 'Could not upload "{name}". Please try again.',
     consentTermsBefore: 'I accept the ',
     termsLink: 'Terms',
     consentTermsAfter: '',
@@ -2283,6 +2469,34 @@ const APPLY_FORM_COPY = {
     aboutYouLegend: 'Hakkında',
     experience: 'Deneyim (kısa açıklama)',
     motivation: 'Motivasyon (neden katılmak istiyorsun?)',
+    firstName: 'Ad',
+    lastName: 'Soyad',
+    agencyTitle: 'Ajans Adı',
+    whatsapp: 'WhatsApp',
+    telegram: 'Telegram',
+    optionalTag: 'opsiyonel',
+    contactHelp: 'Onaylanan ajanslarla WhatsApp veya Telegram üzerinden iletişime geçiyoruz; e-posta yazmak zorunda değilsin.',
+    qaLegend: 'Üç Kısa Soru',
+    qAdult: '+18 sohbet eder misin?',
+    qAdultYes: 'Evet',
+    qAdultNo: 'Hayır',
+    qAdultPartial: 'Kısmen',
+    qHours: 'Günde kaç saat uygulamada vakit ayırırsın?',
+    qHours4: 'Yaklaşık 4 saat',
+    qHours8: 'Yaklaşık 8 saat',
+    qHours12: '12 saat ve üzeri',
+    qVideo: 'Daha önce bir ajansda veya Sigo benzeri uygulamalarda görüntülü sohbet kullandın mı?',
+    qVideoYes: 'Evet',
+    qVideoNo: 'Henüz yok',
+    photosLegend: 'Fotoğrafların',
+    photoSelfie: 'Selfie',
+    photoFullBody: 'Boydan',
+    photoExtra: 'Ek fotoğraf',
+    photoHint: 'JPG, PNG veya WEBP, her biri en fazla 5 MB. Fotoğraflar yalnızca başvurunun incelenmesi için kullanılır.',
+    msgPhotos: 'Lütfen selfie ve boydan fotoğrafını ekle.',
+    msgFileType: 'Bu dosya türü desteklenmiyor: {name}. JPG, PNG veya WEBP (en fazla 5 MB) yükle.',
+    msgUploading: 'Fotoğraflar yükleniyor…',
+    msgUploadFailed: '{name} yüklenemedi. Lütfen tekrar dene.',
     consentTermsBefore: '',
     termsLink: 'Kullanım Şartları',
     consentTermsAfter: "'nı kabul ediyorum",
@@ -2317,6 +2531,34 @@ const APPLY_FORM_COPY = {
     aboutYouLegend: 'Sobre ti',
     experience: 'Experiencia (breve descripción)',
     motivation: 'Motivación (¿por qué quieres unirte?)',
+    firstName: 'Nombre',
+    lastName: 'Apellidos',
+    agencyTitle: 'Nombre de la agencia',
+    whatsapp: 'WhatsApp',
+    telegram: 'Telegram',
+    optionalTag: 'opcional',
+    contactHelp: 'Contactamos con las agencias aprobadas por WhatsApp o Telegram, así que el correo es opcional.',
+    qaLegend: 'Tres preguntas breves',
+    qAdult: '¿Chateas +18?',
+    qAdultYes: 'Sí',
+    qAdultNo: 'No',
+    qAdultPartial: 'En parte',
+    qHours: '¿Cuántas horas al día pasas en la app?',
+    qHours4: 'Unas 4 horas',
+    qHours8: 'Unas 8 horas',
+    qHours12: '12 horas o más',
+    qVideo: '¿Has hecho videollamadas en una agencia o en una app similar a Sigo?',
+    qVideoYes: 'Sí',
+    qVideoNo: 'Todavía no',
+    photosLegend: 'Tus fotos',
+    photoSelfie: 'Selfie',
+    photoFullBody: 'Cuerpo entero',
+    photoExtra: 'Foto extra',
+    photoHint: 'JPG, PNG o WEBP, hasta 5 MB cada una. Las fotos solo se usan para revisar tu solicitud.',
+    msgPhotos: 'Añade una selfie y una foto de cuerpo entero.',
+    msgFileType: 'Archivo no compatible: {name}. Sube JPG, PNG o WEBP de hasta 5 MB.',
+    msgUploading: 'Subiendo fotos…',
+    msgUploadFailed: 'No se pudo subir {name}. Inténtalo de nuevo.',
     consentTermsBefore: 'Acepto los ',
     termsLink: 'Términos',
     consentTermsAfter: '',
@@ -2353,14 +2595,39 @@ function renderApply(page) {
 
   // Country list (shared with the Global Partner application forms).
   const countries = APPLY_COUNTRIES;
+  // Ajans ailesi (agency + iki alt program) aynı geniş formu kullanır:
+  // ad/soyad, WhatsApp/Telegram, üç kısa soru ve selfie + boydan fotoğraf.
+  const isAgency = program !== 'creator';
 
   const formHtml = `
-    <form class="apply-form" id="apply-form" novalidate data-msg-required="${escapeHtml(fc.msgRequired)}" data-msg-submitting="${escapeHtml(fc.msgSubmitting)}" data-msg-success="${escapeHtml(fc.msgSuccess)}" data-msg-error="${escapeHtml(fc.msgError)}" data-msg-submit="${escapeHtml(fc.submit)}">
+    <form class="apply-form" id="apply-form" novalidate data-program="${program}" data-msg-required="${escapeHtml(fc.msgRequired)}" data-msg-submitting="${escapeHtml(fc.msgSubmitting)}" data-msg-success="${escapeHtml(fc.msgSuccess)}" data-msg-error="${escapeHtml(fc.msgError)}" data-msg-submit="${escapeHtml(fc.submit)}" data-msg-photos="${escapeHtml(fc.msgPhotos)}" data-msg-file-type="${escapeHtml(fc.msgFileType)}" data-msg-uploading="${escapeHtml(fc.msgUploading)}" data-msg-upload-failed="${escapeHtml(fc.msgUploadFailed)}">
       <input type="hidden" name="program" value="${program}">
       <input type="hidden" name="website" value="" aria-hidden="true">
 
       <fieldset>
         <legend>${escapeHtml(fc.contactLegend)}</legend>
+        ${isAgency ? `
+        <div class="form-row">
+          <label>${escapeHtml(fc.firstName)} *<input type="text" name="first_name" required maxlength="60" autocomplete="given-name"></label>
+          <label>${escapeHtml(fc.lastName)} *<input type="text" name="last_name" required maxlength="60" autocomplete="family-name"></label>
+        </div>
+        <div class="form-row">
+          <label>${escapeHtml(fc.agencyTitle)} *<input type="text" name="agency_title" required minlength="2" maxlength="120"></label>
+          <label>${escapeHtml(fc.preferredLanguage)}<select name="preferred_language">
+            <option value="en">English</option><option value="tr">Türkçe</option><option value="es">Español</option>
+            <option value="ar">العربية</option><option value="fr">Français</option><option value="de">Deutsch</option>
+            <option value="ru">Русский</option><option value="pt">Português</option><option value="fil">Filipino</option>
+            <option value="zh">中文</option><option value="hi">हिन्दी</option>
+          </select></label>
+        </div>
+        <div class="form-row">
+          <label>${escapeHtml(fc.whatsapp)} *<input type="tel" name="whatsapp" required autocomplete="tel" placeholder="+90 555 111 22 33"></label>
+          <label>${escapeHtml(fc.telegram)} *<input type="text" name="telegram" required placeholder="@kullaniciadi"></label>
+        </div>
+        <div class="form-row">
+          <label>${escapeHtml(fc.email)} (${escapeHtml(fc.optionalTag)})<input type="email" name="email" autocomplete="email"></label>
+          <p class="apply-help">${escapeHtml(fc.contactHelp)}</p>
+        </div>` : `
         <div class="form-row">
           <label>${escapeHtml(fc.fullName)} *<input type="text" name="full_name" required autocomplete="name"></label>
           <label>${escapeHtml(fc.email)} *<input type="email" name="email" required autocomplete="email"></label>
@@ -2373,7 +2640,7 @@ function renderApply(page) {
             <option value="ru">Русский</option><option value="pt">Português</option><option value="zh">中文</option>
             <option value="ja">日本語</option><option value="ko">한국어</option><option value="hi">हिन्दी</option>
           </select></label>
-        </div>
+        </div>`}
       </fieldset>
 
       <fieldset>
@@ -2387,6 +2654,50 @@ function renderApply(page) {
         </div>
         <datalist id="city-list"></datalist>
       </fieldset>
+
+      ${isAgency ? `
+      <fieldset class="apply-qa">
+        <legend>${escapeHtml(fc.qaLegend)}</legend>
+        <p class="qa-q">${escapeHtml(fc.qAdult)}</p>
+        <div class="qa-options">
+          <label class="qa-chip"><input type="radio" name="qa_adult_chat" value="yes" required><span>${escapeHtml(fc.qAdultYes)}</span></label>
+          <label class="qa-chip"><input type="radio" name="qa_adult_chat" value="no"><span>${escapeHtml(fc.qAdultNo)}</span></label>
+          <label class="qa-chip"><input type="radio" name="qa_adult_chat" value="partial"><span>${escapeHtml(fc.qAdultPartial)}</span></label>
+        </div>
+        <p class="qa-q">${escapeHtml(fc.qHours)}</p>
+        <div class="qa-options">
+          <label class="qa-chip"><input type="radio" name="qa_hours_per_day" value="4" required><span>${escapeHtml(fc.qHours4)}</span></label>
+          <label class="qa-chip"><input type="radio" name="qa_hours_per_day" value="8"><span>${escapeHtml(fc.qHours8)}</span></label>
+          <label class="qa-chip"><input type="radio" name="qa_hours_per_day" value="12"><span>${escapeHtml(fc.qHours12)}</span></label>
+        </div>
+        <p class="qa-q">${escapeHtml(fc.qVideo)}</p>
+        <div class="qa-options">
+          <label class="qa-chip"><input type="radio" name="qa_previous_video_chat" value="true" required><span>${escapeHtml(fc.qVideoYes)}</span></label>
+          <label class="qa-chip"><input type="radio" name="qa_previous_video_chat" value="false"><span>${escapeHtml(fc.qVideoNo)}</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="apply-photos-group">
+        <legend>${escapeHtml(fc.photosLegend)}</legend>
+        <p class="apply-help">${escapeHtml(fc.photoHint)}</p>
+        <div class="apply-photos">
+          <label class="photo-tile" data-photo-kind="selfie">
+            <input type="file" name="photo_selfie" accept="image/jpeg,image/png,image/webp" required>
+            <span class="photo-preview" aria-hidden="true"><span class="photo-plus">+</span></span>
+            <span class="photo-title">${escapeHtml(fc.photoSelfie)} *</span>
+          </label>
+          <label class="photo-tile" data-photo-kind="full_body">
+            <input type="file" name="photo_full_body" accept="image/jpeg,image/png,image/webp" required>
+            <span class="photo-preview" aria-hidden="true"><span class="photo-plus">+</span></span>
+            <span class="photo-title">${escapeHtml(fc.photoFullBody)} *</span>
+          </label>
+          <label class="photo-tile" data-photo-kind="other">
+            <input type="file" name="photo_extra" accept="image/jpeg,image/png,image/webp">
+            <span class="photo-preview" aria-hidden="true"><span class="photo-plus">+</span></span>
+            <span class="photo-title">${escapeHtml(fc.photoExtra)}</span>
+          </label>
+        </div>
+      </fieldset>` : ''}
 
       ${program !== 'creator' ? `
       <fieldset>
@@ -2506,7 +2817,7 @@ function renderApply(page) {
         ${formHtml}
       </div>
     </section>
-${stepsSection}${sectionsSection}${faqSection}${linksSection}`;
+${stepsSection}${sectionsSection}${faqSection}${agencyContactBand(page)}${linksSection}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -3196,6 +3507,7 @@ function renderMain(page) {
     case 'country': content = renderCountry(page); break;
     case 'city': content = renderCity(page); break;
     case 'countryTopic': content = renderCountryTopic(page); break;
+    case 'agencyLocal': content = renderLanding(page); break;
     case 'blog': content = renderBlogIndex(page); break;
     case 'post': content = renderPost(page); break;
     case 'announcements': content = renderAnnouncementIndex(page); break;
@@ -3308,7 +3620,9 @@ const AGENCY_APPLY_LABELS = {
   fa: 'درخواست نمایندگی',
 };
 
-const AGENCY_LABELS = {
+// Exported so the SEO suite can assert the exact anchor text of the city and
+// country cross-links into the agency cluster.
+export const AGENCY_LABELS = {
   en: 'Agency Program',
   tr: 'Ajans Programı',
   es: 'Programa de agencias',
@@ -3572,6 +3886,9 @@ function breadcrumbLd(page) {
     for (const item of page.data.trail) items.push({ name: item.label, path: item.href });
     items.push({ name: identityBreadcrumbName(page), path: page.path });
   }
+  if (page.type === 'agencyLocal') {
+    items.push({ name: page.data.hubLabel, path: page.data.hubPath });
+  }
   if (page.type === 'partner' && page.category !== 'hub') {
     items.push({
       name: PARTNER_NAV_LABELS[lang.code] || PARTNER_NAV_LABELS.en,
@@ -3594,6 +3911,7 @@ function breadcrumbLd(page) {
     page.type === 'identity' ? identityBreadcrumbName(page) :
     page.type === 'policy' ? trim(page.h1, 70) :
     page.type === 'apply' ? trim(page.h1, 64) :
+    page.type === 'agencyLocal' ? trim(page.data.name, 64) :
     page.type === 'partner'
       ? trim(page.category === 'hub' ? page.h1 : partnerCategoryLabel(lang.code, page.category), 64) :
     page.type === 'about' ? trim(page.h1, 64) :
@@ -3630,6 +3948,7 @@ function faqLd(page) {
     page.type === 'neighborhood' ? page.data.faqs :
     page.type === 'localIntent' ? page.data.faqs :
     page.type === 'countryTopic' ? page.data.faqs :
+    page.type === 'agencyLocal' ? page.data.faqs :
     page.type === 'worldHub' ? worldFaqs(page.data.copy.hub.faqs, {}) :
     page.type === 'worldCountry' ? worldFaqs(page.data.copy.country.faqs, page.data.vars) :
     page.type === 'policy' ? page.data.copy.faqs :
@@ -3803,10 +4122,39 @@ function buildJsonLd(page) {
     });
   }
 
+  // Every location page says which real administrative area it is about, and the
+  // agency hub lists its province/country children so the cluster is explicit in
+  // the entity graph instead of being readable only from the visible links.
+  if (page.type === 'agencyLocal' && page.data.placeLd) {
+    graph[2].contentLocation = page.data.placeLd;
+    graph[2].about = page.data.placeLd;
+  }
+  if (page.type === 'landing' && page.data.topic === 'agency') {
+    const gridItems = (agencyHubGrid(lang.code) || []).flatMap((group) => group.items);
+    if (gridItems.length) {
+      graph.push({
+        '@type': 'ItemList',
+        '@id': `${page.canonical}#locations`,
+        name: page.h1,
+        inLanguage: page.hreflang || lang.hreflang,
+        itemListElement: gridItems.map((item, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          name: item.label,
+          url: absolute(item.href),
+        })),
+      });
+    }
+  }
+
   const faq = faqLd(page);
   if (faq) graph.push(faq);
 
-  if ((page.type === 'landing' || page.type === 'apply') && Array.isArray(page.data?.steps) && page.data.steps.length) {
+  if (
+    ['landing', 'apply', 'agencyLocal'].includes(page.type) &&
+    Array.isArray(page.data?.steps) &&
+    page.data.steps.length
+  ) {
     graph.push({
       '@type': 'HowTo',
       '@id': `${page.canonical}#howto`,

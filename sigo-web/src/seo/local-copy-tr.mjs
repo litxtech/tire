@@ -291,7 +291,7 @@ const CITY_TITLE = [
 const CITY_H1 = [
   ({ name }) => `${name} çevresinde özel sohbet ve tanışma`,
   ({ name }) => `${locative(name)} yakınındaki yetişkinlerle sakin bir ilk mesaj`,
-  ({ name }) => `${name}: herkese açık akış olmadan özel sohbet`,
+  ({ name }) => `${name}: istediğinde paylaşarak özel sohbet`,
   ({ name }) => `${name} içinde tanışma, mesajlaşma ve isteğe bağlı arama`,
   ({ name, kind }) => `${name} — ${KIND_LABEL_TR[kind] || 'karma'} şehirde özel mesaj ve tanışma`,
   ({ name, kind }) => `${name} sohbeti: ${KIND_LABEL_TR[kind] || 'karma'} bir şehirde sakin tanışma`,
@@ -305,7 +305,7 @@ const CITY_DESCRIPTION = [
   ({ name, areas }) =>
     `${name} içinde ${areas} ve çevresindeki yetişkinlerle tanış. Özel mesaj, otomatik çeviri ve iki tarafın onayıyla başlayan arama. 18+ ve ücretsiz.`,
   ({ name, areas }) =>
-    `Sigo ${name} sayfasında ${areas} bölgeleri için yaklaşık mesafe, özel sohbet ve isteğe bağlı arama var. Herkese açık akış yok, indirmek ücretsiz.`,
+    `Sigo ${name} sayfasında ${areas} bölgeleri için yaklaşık mesafe, özel sohbet ve isteğe bağlı arama var. Paylaşım isteğe bağlı, indirmek ücretsiz.`,
   ({ name }) =>
     `${name} yakınında güvenli tanışma: 18+ özel mesaj, mesaj çevirisi ve karşılıklı rızayla sesli ya da görüntülü arama. Uygulama ücretsiz.`,
   ({ name, areas }) =>
@@ -316,7 +316,7 @@ const CITY_INTRO = [
   ({ name, areas, blurb, noteLine }) =>
     `${name}, ${blurb}. ${areas} çevresinde tanışmak isteyen yetişkinler için Sigo yaklaşık mesafeyi gösterir. ${noteLine} Profilini okuyup ilk mesajı attıktan sonra aramayı ne zaman açacağına sen karar verirsin.`,
   ({ name, areas, blurb, noteLine }) =>
-    `${areas} hattı boyunca günlük hayat akıp giderken ${name} sakin bir tanışma ortamı sunar. ${capitalize(blurb)}. Sigo'da herkese açık akış yok; yalnızca özel mesaj ve iki tarafın onayıyla başlayan arama var. ${noteLine}`,
+    `${areas} hattı boyunca günlük hayat akıp giderken ${name} sakin bir tanışma ortamı sunar. ${capitalize(blurb)}. Sigo'da paylaşım isteğe bağlı; yalnızca özel mesaj ve iki tarafın onayıyla başlayan arama var. ${noteLine}`,
   ({ name, areas, blurb, noteLine }) =>
     `${locative(name)} yeni biriyle tanışmak istersen ${areas} çevresindeki profillere göz atabilirsin. ${capitalize(blurb)}; bu yüzden sohbet konusu bulmak zor değil. ${noteLine} İlk mesajdan sonra her şey özel sohbette kalır.`,
   ({ name, areas, blurb, noteLine, region }) =>
@@ -324,7 +324,7 @@ const CITY_INTRO = [
   ({ name, areas, blurb, noteLine, kind }) =>
     `${capitalize(blurb)}. ${name} gibi ${KIND_LABEL_TR[kind] || 'karma'} bir şehirde ${areas} çevresinde tanışmak isteyenler için Sigo yalnızca yaklaşık mesafeyi gösterir. ${noteLine} Aramayı ne zaman açacağına sen karar verirsin.`,
   ({ name, areas, blurb, noteLine }) =>
-    `${name} içinde ${areas} çevresine bakan bir sohbet, tanışmanın en doğal yolu. ${capitalize(blurb)}. ${noteLine} Herkese açık akış yok; mesajlar ve isteğe bağlı arama sohbetin içinde kalır.`,
+    `${name} içinde ${areas} çevresine bakan bir sohbet, tanışmanın en doğal yolu. ${capitalize(blurb)}. ${noteLine} Paylaşım isteğe bağlı; mesajlar ve isteğe bağlı arama sohbetin içinde kalır.`,
   ({ name, areas, blurb, noteLine, region }) =>
     `${REGION_LOCATIVE[region] || "Türkiye'de"} yer alan ${name}, ${blurb}. ${areas} çevresindeki profilleri inceleyip ortak bir konu bulduğunda ilk mesajı gönderebilirsin. ${noteLine}`,
 ];
@@ -363,7 +363,7 @@ const FAQ_CITY = [
     ],
     a: [
       (name) => `${name} ve çevresindeki yetişkin profillerini keşfedebilir, özel mesaj gönderebilir ve iki taraf da isterse görüntülü ya da sesli arama başlatabilirsin. Uygulama 18+ içindir ve indirmek ücretsizdir.`,
-      (name) => `${name} içinde yaklaşık mesafeye göre profilleri görebilir, mesajlaşabilir ve karşılıklı rızayla arama açabilirsin. Herkese açık akış yoktur; Sigo 18+ yetişkinlere yöneliktir.`,
+      (name) => `${name} içinde yaklaşık mesafeye göre profilleri görebilir, mesajlaşabilir ve karşılıklı rızayla arama açabilirsin. Paylaşım isteğe bağlıtur; Sigo 18+ yetişkinlere yöneliktir.`,
       (name, areas) => `${areas} çevresindeki profilleri okuyup ilk mesajı atabilirsin. Arama zorunlu değildir; 18+ topluluk için uygulama ücretsizdir.`,
       (name, areas) => `${name} içinde ${areas} çevresindeki profillere göz atabilir, özel mesaj gönderebilir ve istersen sesli ya da görüntülü arama açabilirsin. 18+ için ücretsizdir.`,
       (name, areas) => `Sigo ${name} sayfasında yaklaşık mesafe, özel mesaj ve onaylı arama bulunur. ${areas} çevresindeki yetişkinlerle tanışmak için uygulamayı indirmen yeterli.`,
@@ -422,7 +422,7 @@ const DISTRICT_DESCRIPTION = [
   ({ district, city }) =>
     `${district} ve ${city} çevresinde güvenli tanışma: 18+ özel mesaj, otomatik çeviri ve isteğe bağlı arama. Sigo'yu ücretsiz indir.`,
   ({ district, city }) =>
-    `${district}, ${city} içinde yaklaşık mesafe, özel sohbet ve onaylı arama. Herkese açık akış yok; uygulama 18+ için ücretsiz.`,
+    `${district}, ${city} içinde yaklaşık mesafe, özel sohbet ve onaylı arama. Paylaşım isteğe bağlı; uygulama 18+ için ücretsiz.`,
   ({ district, city }) =>
     `Sigo ${district} sayfası: ${city} içindeki yetişkinlerle özel mesaj, mesaj çevirisi ve karşılıklı rızayla arama. Ücretsiz indir.`,
 ];
@@ -431,7 +431,7 @@ const DISTRICT_INTRO = [
   ({ district, city, context, areas, noteLine }) =>
     `${district}, ${city} içinde ${context || "günlük hayatın akıp gittiği bölgelerden biri"}. ${areas} semtlerine komşu bu bölgede tanışmak isteyen yetişkinler için Sigo yaklaşık mesafeyi gösterir. ${noteLine} Profili okuyup ilk mesajı attıktan sonra aramayı ne zaman açacağına sen karar verirsin.`,
   ({ district, city, context, areas, noteLine }) =>
-    `${capitalize(context || `${district} bölgesi`)} ${city} içinde yer alıyor. ${areas} çevresindeki profillere göz atabilir, ortak bir konu bulduğunda özel mesajla başlayabilirsin. ${noteLine} Sigo'da herkese açık akış yok; arama iki tarafın onayıyla açılır.`,
+    `${capitalize(context || `${district} bölgesi`)} ${city} içinde yer alıyor. ${areas} çevresindeki profillere göz atabilir, ortak bir konu bulduğunda özel mesajla başlayabilirsin. ${noteLine} Sigo'da paylaşım isteğe bağlı; arama iki tarafın onayıyla açılır.`,
   ({ district, city, context, areas, noteLine }) =>
     `${locative(district)} biriyle tanışmak istersen ${city} çevresindeki profillere bakabilirsin. ${capitalize(context || `${district}, ${city} içinde gündelik hayatın aktığı bölgelerden biri`)}. ${areas} hattında ortak nokta bulmak kolay; ${noteLine} İlk mesajdan sonra her şey özel sohbette kalır.`,
 ];
@@ -458,7 +458,7 @@ const HOOD_DESCRIPTION = [
   ({ neighborhood, city }) =>
     `${neighborhood} çevresinde tanış: 18+ özel sohbet, mesaj çevirisi ve iki tarafın rızasıyla arama. Sigo ${city} için ücretsiz.`,
   ({ neighborhood, district }) =>
-    `Sigo ${neighborhood} sayfası: ${district} içindeki yetişkinlerle özel mesaj ve onaylı arama. Herkese açık akış yok, indirmek ücretsiz.`,
+    `Sigo ${neighborhood} sayfası: ${district} içindeki yetişkinlerle özel mesaj ve onaylı arama. Paylaşım isteğe bağlı, indirmek ücretsiz.`,
 ];
 
 const HOOD_INTRO = [

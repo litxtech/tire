@@ -103,6 +103,9 @@ export interface CompressResult {
   fileName: string;
   sizeBytes: number | null;
   contentType?: string;
+  /** Üretilen dosyanın gerçek piksel ölçüleri (biliniyorsa). */
+  width?: number | null;
+  height?: number | null;
 }
 
 /**
@@ -127,6 +130,8 @@ export interface VideoCompressTuning {
   fastPathBytes?: number;
   /** Hızlı yolda kabul edilen en uzun kenar. */
   fastPathMaxDimension?: number;
+  /** Hızlı yolda ölçülerin çift (2'ye bölünür) olmasını zorunlu kılar. */
+  requireEvenDimensions?: boolean;
 }
 
 function fileSize(uri: string, fallback: number | null): number | null {
@@ -137,6 +142,11 @@ function fileSize(uri: string, fallback: number | null): number | null {
   } catch {
     return fallback;
   }
+}
+
+/** Üretilen/indirilen dosyanın bayt cinsinden boyutu; okunamazsa yedek değer. */
+export function mediaFileSize(uri: string, fallback: number | null = null): number | null {
+  return fileSize(uri, fallback);
 }
 
 function extensionOf(value: string): string {
@@ -198,6 +208,13 @@ function canSendVideoAsIs(source: CompressSource, tuning?: VideoCompressTuning):
     extensionOf(source.uri) === 'mov' ||
     extensionOf(source.uri) === 'qt';
   if (isQuickTime) return false;
+  if (tuning?.requireEvenDimensions) {
+    // Ölçü bilinmiyorsa ya da tek sayıysa yeniden kodlanır; kodlayıcı çift
+    // ölçülü çıktı üretir ve hikâye her cihazda aynı temiz boyutta durur.
+    const width = source.width ?? 0;
+    const height = source.height ?? 0;
+    if (width <= 0 || height <= 0 || width % 2 !== 0 || height % 2 !== 0) return false;
+  }
   const limit = tuning?.fastPathBytes ?? FAST_VIDEO_SEND_BYTES;
   const maxDimension = tuning?.fastPathMaxDimension ?? FAST_VIDEO_MAX_DIMENSION;
   const size = source.sizeBytes ?? fileSize(source.uri, null);
@@ -205,6 +222,28 @@ function canSendVideoAsIs(source: CompressSource, tuning?: VideoCompressTuning):
   const longestSide = Math.max(source.width ?? 0, source.height ?? 0);
   // Çözünürlük bilinmiyorsa yalnızca boyuta göre karar ver.
   return longestSide === 0 || longestSide <= maxDimension;
+}
+
+/** Kodlayıcının kullandığı çift ölçü kuralı (VideoCompressionProfile ile aynı). */
+function evenDimension(value: number): number {
+  const rounded = Math.max(2, Math.round(value));
+  return rounded % 2 === 0 ? rounded : rounded - 1;
+}
+
+/** Yeniden kodlanan videonun beklenen ölçüsü: uzun kenar maxSize'a sığar. */
+function scaledVideoDimensions(
+  source: CompressSource,
+  maxSize: number
+): { width: number | null; height: number | null } {
+  const width = source.width ?? 0;
+  const height = source.height ?? 0;
+  if (width <= 0 || height <= 0) return { width: null, height: null };
+  const safeWidth = evenDimension(width);
+  const safeHeight = evenDimension(height);
+  const longest = Math.max(safeWidth, safeHeight);
+  if (longest <= maxSize) return { width: safeWidth, height: safeHeight };
+  const scale = maxSize / longest;
+  return { width: evenDimension(safeWidth * scale), height: evenDimension(safeHeight * scale) };
 }
 
 /**
@@ -239,7 +278,13 @@ export async function compressVideo(
 ): Promise<CompressResult> {
   const mod = compressor();
   if (!mod || canSendVideoAsIs(source, tuning)) {
-    return { uri: source.uri, fileName: source.fileName, sizeBytes: source.sizeBytes };
+    return {
+      uri: source.uri,
+      fileName: source.fileName,
+      sizeBytes: source.sizeBytes,
+      width: source.width ?? null,
+      height: source.height ?? null,
+    };
   }
 
   let cancellationId: string | null = null;
@@ -280,11 +325,29 @@ export async function compressVideo(
       ['mp4', 'mov', 'm4v', 'webm', '3gp'],
       'mp4'
     );
+    // Gerçek çıktı ölçüsü önce dosyadan okunur; oynatıcı katmanı (medya kutusu
+    // ve katman konumları) yüklenen dosyanın ölçüsünü bilmelidir.
+    const scaled = scaledVideoDimensions(source, tuning?.maxDimension ?? MAX_VIDEO_DIMENSION);
+    let width = scaled.width;
+    let height = scaled.height;
+    try {
+      if (typeof mod.getVideoMetaData === 'function') {
+        const meta = await mod.getVideoMetaData(output);
+        if (meta && meta.width > 0 && meta.height > 0) {
+          width = meta.width;
+          height = meta.height;
+        }
+      }
+    } catch {
+      // metadata okunamazsa hesaplanan ölçü kullanılır
+    }
     return {
       uri: output,
       fileName,
       sizeBytes: fileSize(output, source.sizeBytes),
       contentType: contentTypeForName(output) ?? source.contentType ?? undefined,
+      width,
+      height,
     };
   } finally {
     if (backgroundTask) {

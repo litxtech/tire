@@ -62,6 +62,22 @@ function writeBoth(profile: PublicProfile, snapshot: PublicProfileSnapshot): voi
 }
 
 /**
+ * Ağ yanıtı beklemeden önbellekteki profil satırını yerinde günceller (ör.
+ * karakter/pankart kaydı dönüşü, kullanıcının kendi açık profili için). Hem
+ * kimlik hem kullanıcı adı anahtarlarındaki anlık görüntüler güncellenir.
+ */
+export function patchPublicProfileCache(
+  userId: string | null | undefined,
+  patch: Partial<PublicProfile>
+): void {
+  if (!userId) return;
+  for (const [key, snapshot] of cache) {
+    if (snapshot.profile.id !== userId) continue;
+    cache.set(key, { ...snapshot, profile: { ...snapshot.profile, ...patch } });
+  }
+}
+
+/**
  * Aynı profil satırı için eşzamanlı isteği tekilleştirir: dokunuşta başlayan
  * ön yükleme ile ekranın kendi isteği tek ağ turunda birleşir.
  */

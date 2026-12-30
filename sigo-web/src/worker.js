@@ -15,9 +15,16 @@ import {
   APPLE_ASSOCIATION,
   SIGO_LANDING_SCRIPT,
   SIGO_LANDING_STYLE,
+  pickLandingLanguage,
   sigoAppPath,
   sigoLandingHtml,
 } from "./seo/deepLinks.mjs";
+import {
+  APP_SHARE_PATH,
+  APP_SHARE_SCRIPT,
+  APP_SHARE_STYLE,
+  appShareHtml,
+} from "./seo/appShare.mjs";
 
 const CANONICAL_HOST = "sigochat.com";
 const LEGACY_HOSTS = new Set(["sigo.litxtech.com", "www.sigochat.com"]);
@@ -118,7 +125,8 @@ function cspFor(hashes = [], styleHash = null) {
   // engellenir. Uyarı yalnızca bot algılama sinyalini etkiler, sayfanın veya
   // kendi betiklerimizin çalışmasını etkilemez.
   const edgeScript = " https://static.cloudflareinsights.com";
-  const edgeConnect = " https://cloudflareinsights.com";
+  // UTOPAY public checkout sorgusu (Coins sayfası kart sağlayıcı kontrolü).
+  const edgeConnect = " https://cloudflareinsights.com https://api.utopay.app";
   const styleSources = styleHash ? `'self' 'sha256-${styleHash}'` : "'self'";
   return [
     "default-src 'self'",
@@ -146,13 +154,20 @@ function injectActivity(html) {
   return `${html}\n${ACTIVITY_SCRIPT_TAG}`;
 }
 
-function htmlResponse(html, { status = 200, hashes = [], styleHash = null, noindex = false, lang, sMaxAge = 3600 } = {}) {
+function htmlResponse(
+  html,
+  { status = 200, hashes = [], styleHash = null, noindex = false, lang, sMaxAge = 3600, vary = null, cacheControl = null } = {},
+) {
   const headers = new Headers(SECURITY_HEADERS);
   headers.set("Content-Type", "text/html; charset=utf-8");
-  headers.set("Cache-Control", status >= 400 ? "no-store" : `public, max-age=300, s-maxage=${sMaxAge}`);
+  headers.set(
+    "Cache-Control",
+    cacheControl || (status >= 400 ? "no-store" : `public, max-age=300, s-maxage=${sMaxAge}`),
+  );
   headers.set("Content-Security-Policy", cspFor(hashes, styleHash));
   if (noindex) headers.set("X-Robots-Tag", "noindex, follow");
   if (lang) headers.set("Content-Language", lang);
+  if (vary) headers.set("Vary", vary);
   return new Response(injectActivity(html), { status, headers });
 }
 
@@ -242,6 +257,15 @@ async function proxyActivity(request, ctx) {  const headers = new Headers(SECURI
     visitorId: payload.visitorId,
     type: payload.type,
     path: payload.path,
+    // Birinci taraf aksiyonları (store_click gibi): ad ve küçük meta yükü
+    // beyaz listede tutulur; alan sınırı 4096 baytlık gövde ile zaten sınırlı.
+    name: typeof payload.name === "string" ? payload.name.slice(0, 60) : "",
+    meta:
+      payload.meta && typeof payload.meta === "object" && !Array.isArray(payload.meta)
+        ? payload.meta
+        : payload.metadata && typeof payload.metadata === "object" && !Array.isArray(payload.metadata)
+          ? payload.metadata
+          : {},
     durationMs: payload.durationMs,
     visitMs: payload.visitMs,
     pageChange: payload.pageChange === true,
@@ -384,15 +408,36 @@ function assetJsonResponse(body) {
 // Açılış sayfasının satır içi script/style blokları CSP'ye hash ile girer.
 // İçerik sabit olduğu için tek sefer hesaplanır.
 let deepLinkHashes = null;
-async function sigoLandingResponse(pathname) {
+let appShareHashes = null;
+
+/** Uygulamayı paylaş sayfası: tanıtım görseli, özellikler, mağaza rozetleri. */
+async function appShareResponse() {
+  if (!appShareHashes) {
+    appShareHashes = [await sha256(APP_SHARE_SCRIPT), await sha256(APP_SHARE_STYLE)];
+  }
+  return htmlResponse(appShareHtml(), {
+    hashes: [appShareHashes[0]],
+    styleHash: appShareHashes[1],
+    sMaxAge: 3600,
+  });
+}
+
+async function sigoLandingResponse(request, pathname) {
+  const url = new URL(request.url);
   const appPath = sigoAppPath(pathname) ?? "";
+  // Açılış sayfası istek diline göre sunucuda yazılır; dil her cihaza
+  // bağlama göre değiştiğinden yanıt uç önbelleğe alınmaz.
+  const lang = pickLandingLanguage(request, url);
   if (!deepLinkHashes) {
     deepLinkHashes = [await sha256(SIGO_LANDING_SCRIPT), await sha256(SIGO_LANDING_STYLE)];
   }
-  return htmlResponse(sigoLandingHtml(appPath), {
+  return htmlResponse(sigoLandingHtml(appPath, lang), {
     noindex: true,
     hashes: [deepLinkHashes[0]],
     styleHash: deepLinkHashes[1],
+    lang,
+    vary: "Accept-Language",
+    cacheControl: "private, no-store",
     sMaxAge: 86400,
   });
 }
@@ -443,13 +488,51 @@ function ssoStart(rawTarget) {
 // Partner application handlers
 // ============================================================================
 
+// Halka açık başvuru uçları için izole başına basit sabit pencere sınırı.
+// Amaç, anon erişimli form uçlarının depolama/kota doldurmak için seri
+// çağrılarla kullanılmasını yavaşlatmak; normal başvuru hızını etkilemez.
+const APPLY_RATE = new Map();
+function allowApplyRate(request, action, limit, windowMs) {
+  const ip = (
+    request.headers.get("cf-connecting-ip") ||
+    (request.headers.get("x-forwarded-for") || "").split(",")[0] ||
+    "unknown"
+  ).trim();
+  const now = Date.now();
+  if (APPLY_RATE.size > 5000) {
+    for (const [key, entry] of APPLY_RATE) {
+      if (entry.resetAt <= now) APPLY_RATE.delete(key);
+    }
+    if (APPLY_RATE.size > 5000) APPLY_RATE.clear();
+  }
+  const key = `${action}:${ip}`;
+  const entry = APPLY_RATE.get(key);
+  if (!entry || entry.resetAt <= now) {
+    APPLY_RATE.set(key, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (entry.count >= limit) return false;
+  entry.count += 1;
+  return true;
+}
+
+const PARTNER_UPLOAD_EXT = {
+  "application/pdf": "pdf",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+
 async function handlePartnerApplicationSubmit(request, env) {
   const headers = new Headers(SECURITY_HEADERS);
   headers.set("Content-Type", "application/json");
 
-  // Debug: check if service role key exists
+  if (!allowApplyRate(request, "apply-submit", 10, 10 * 60 * 1000)) {
+    return new Response(JSON.stringify({ error: "Too many requests. Please try again later." }), { status: 429, headers });
+  }
+
   if (!env.SUPABASE_SERVICE_ROLE_KEY) {
-    return new Response(JSON.stringify({ error: "Service not configured", hasKey: false }), { status: 503, headers });
+    return new Response(JSON.stringify({ error: "Service not configured" }), { status: 503, headers });
   }
 
   let payload;
@@ -459,8 +542,8 @@ async function handlePartnerApplicationSubmit(request, env) {
       return new Response(JSON.stringify({ error: "Payload too large" }), { status: 413, headers });
     }
     payload = JSON.parse(text);
-  } catch (e) {
-    return new Response(JSON.stringify({ error: "Invalid JSON", details: e.message }), { status: 400, headers });
+  } catch {
+    return new Response(JSON.stringify({ error: "Invalid JSON" }), { status: 400, headers });
   }
 
   // Honeypot
@@ -496,20 +579,25 @@ async function handlePartnerApplicationSubmit(request, env) {
     });
 
     if (!res.ok) {
-      const errText = await res.text();
-      return new Response(JSON.stringify({ error: "Submission failed", rpc_status: res.status, rpc_error: errText }), { status: 500, headers });
+      console.error("Partner application RPC error:", res.status, await res.text().catch(() => ""));
+      return new Response(JSON.stringify({ error: "Submission failed" }), { status: 500, headers });
     }
 
     const result = await res.json();
     return new Response(JSON.stringify(result), { status: 201, headers });
   } catch (err) {
-    return new Response(JSON.stringify({ error: "Internal error", details: err.message }), { status: 500, headers });
+    console.error("Partner application submit error:", err);
+    return new Response(JSON.stringify({ error: "Internal error" }), { status: 500, headers });
   }
 }
 
 async function handlePartnerApplicationUpload(request, env) {
   const headers = new Headers(SECURITY_HEADERS);
   headers.set("Content-Type", "application/json");
+
+  if (!allowApplyRate(request, "apply-upload", 20, 10 * 60 * 1000)) {
+    return new Response(JSON.stringify({ error: "Too many requests. Please try again later." }), { status: 429, headers });
+  }
 
   if (!env.SUPABASE_SERVICE_ROLE_KEY) {
     return new Response(JSON.stringify({ error: "Service not configured" }), { status: 503, headers });
@@ -518,6 +606,13 @@ async function handlePartnerApplicationUpload(request, env) {
   const contentType = request.headers.get("content-type") || "";
   if (!contentType.includes("multipart/form-data")) {
     return new Response(JSON.stringify({ error: "Multipart required" }), { status: 400, headers });
+  }
+
+  // Gövdeyi ayrıştırmadan önce bildirilen boyutu sınırla: 5 MB dosya +
+  // multipart başlıkları için makul üst sınır.
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(declared) && declared > 6 * 1024 * 1024) {
+    return new Response(JSON.stringify({ error: "File too large (max 5MB)" }), { status: 413, headers });
   }
 
   let formData;
@@ -536,12 +631,11 @@ async function handlePartnerApplicationUpload(request, env) {
     return new Response(JSON.stringify({ error: "File too large (max 5MB)" }), { status: 413, headers });
   }
 
-  const allowedTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
-  if (!allowedTypes.includes(file.type)) {
+  const ext = PARTNER_UPLOAD_EXT[file.type];
+  if (!ext) {
     return new Response(JSON.stringify({ error: "Invalid file type" }), { status: 400, headers });
   }
 
-  const ext = file.name.split(".").pop() || "bin";
   const path = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${ext}`;
 
   try {
@@ -564,7 +658,7 @@ async function handlePartnerApplicationUpload(request, env) {
 
     return new Response(JSON.stringify({
       path,
-      name: file.name,
+      name: String(file.name || "").slice(0, 200),
       mime_type: file.type,
       size_bytes: file.size,
     }), { status: 201, headers });
@@ -602,6 +696,20 @@ export default {
       return redirect(`https://${url.hostname}${APP_PREFIX}/${url.search}`);
     }
 
+    // Uygulamayı paylaş sayfası. `/sigo/*` açılış sayfasından önce gelir:
+    // paylaşılan bağlantı uygulamayı açmaya çalışmaz, tanıtım sayfasını
+    // gösterir. Uygulama kurulu cihazlarda universal/app link yine uygulamayı
+    // açar; uygulama `/sigo/app` yolunu kendi paylaş sayfasına yönlendirir.
+    if (url.pathname === APP_SHARE_PATH || url.pathname === `${APP_SHARE_PATH}/`) {
+      if (!isReadMethod(request.method)) {
+        return new Response("Method Not Allowed", {
+          status: 405,
+          headers: { ...SECURITY_HEADERS, Allow: "GET, HEAD" },
+        });
+      }
+      return appShareResponse();
+    }
+
     // /sigo/* uygulama açılış sayfası. Yol eşleşmesi sunucuda doğrulanır;
     // tanınmayan alt yollar genel açılış sayfasına düşer (uygulamanın kendi
     // catch-all rotası oradan devam eder), 404 üretmez.
@@ -612,7 +720,7 @@ export default {
           headers: { ...SECURITY_HEADERS, Allow: "GET, HEAD" },
         });
       }
-      return sigoLandingResponse(url.pathname);
+      return sigoLandingResponse(request, url.pathname);
     }
 
     const method = request.method;

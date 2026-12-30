@@ -16,6 +16,7 @@ import {
   storeUrl,
   updateNote,
   useUpdateGateConfig,
+  usesExternalAndroidDownload,
 } from './config';
 
 /**
@@ -35,11 +36,15 @@ export function UpdateGateView({
   from,
   reason,
   title,
+  onLater,
 }: {
   from?: string | null;
-  reason: 'version' | 'route';
+  /** launch: uygulama soğuk açılışta eski sürüm olduğu için tam ekran gösterir. */
+  reason: 'version' | 'route' | 'launch';
   /** Üst başlık; +not-found kendi başlığını verebilir. */
   title?: string;
+  /** Açılış katmanında "Şimdi değil" navigasyon yerine katmanı kapatır. */
+  onLater?: () => void;
 }) {
   const router = useRouter();
   const { t, language, isRTL } = useI18n();
@@ -49,7 +54,12 @@ export function UpdateGateView({
   const version = installedVersion();
   const note = updateNote(config, language);
   const required = config.minSupportedVersion;
-  const icon = Platform.OS === 'android' ? 'logo-google' : 'logo-apple';
+  const icon =
+    Platform.OS === 'android'
+      ? usesExternalAndroidDownload()
+        ? 'download-outline'
+        : 'logo-google'
+      : 'logo-apple';
 
   const openStore = () => {
     setFailed(false);
@@ -67,15 +77,29 @@ export function UpdateGateView({
   };
 
   const leave = () => {
+    if (onLater) {
+      onLater();
+      return;
+    }
     if (router.canGoBack()) router.back();
     else router.replace('/');
   };
+
+  const launch = reason === 'launch';
+  const heading = launch ? t('update.launchHeading') : t('update.heading');
+  const body = launch
+    ? t('update.launchBody')
+    : reason === 'route'
+      ? t('update.routeBody')
+      : t('update.body');
+  const hint = launch ? t('update.launchHint') : t('update.storeHint');
 
   return (
     <Screen scroll edges={['top', 'bottom']}>
       <BackHeader
         title={title ?? t('update.title')}
         fallbackHref="/"
+        hideBack={launch}
         right={
           <Pressable
             accessibilityRole="button"
@@ -129,9 +153,9 @@ export function UpdateGateView({
           <Ionicons name={icon} size={30} color="#FFFFFF" />
         </View>
 
-        <AppText variant="display">{t('update.heading')}</AppText>
+        <AppText variant="display">{heading}</AppText>
         <AppText variant="body" color={colors.textSecondary} style={{ lineHeight: 22 }}>
-          {reason === 'route' ? t('update.routeBody') : t('update.body')}
+          {body}
         </AppText>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' }}>
@@ -236,7 +260,7 @@ export function UpdateGateView({
       ) : null}
 
       <AppText variant="caption" color={colors.muted} style={{ marginTop: spacing.md, lineHeight: 19 }}>
-        {t('update.storeHint')}
+        {hint}
       </AppText>
 
       <View style={{ height: spacing.xxl }} />

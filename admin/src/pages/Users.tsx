@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../auth/AuthProvider';
 import { Icon } from '../components/icons';
 import {
   Badge,
@@ -31,13 +32,23 @@ interface UserRow {
   online: boolean;
   last_seen_at: string | null;
   admin_role: string | null;
+  account_affiliation: 'agency_personal' | 'agency' | null;
+  agency_id: string | null;
+  agency_name: string | null;
+  agency_login_email: string | null;
 }
 
 const LIMIT = 25;
 
 export function Users() {
-  const [search, setSearch] = useState('');
-  const [country, setCountry] = useState('');
+  const { hasPermission } = useAuth();
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState(() => params.get('search') ?? '');
+  /**
+   * Komuta merkezindeki ülke kartları `?country=` ile açar; filtre kutusu URL'den
+   * doldurulur ki yönetici tek dokunuşla o ülkenin kullanıcılarını görsün.
+   */
+  const [country, setCountry] = useState(() => (params.get('country') ?? '').toUpperCase());
   const [status, setStatus] = useState('');
   const [ageFilter, setAgeFilter] = useState('');
   const [verified, setVerified] = useState('');
@@ -91,7 +102,7 @@ export function Users() {
           <label className="search-box">
             <Icon name="search" size={17} />
             <input
-              placeholder="Kullanıcı adı, e-posta veya ID ara…"
+              placeholder="Kullanıcı adı, e-posta, ajans veya ID ara…"
               value={search}
               onChange={(event) => {
                 setSearch(event.target.value);
@@ -217,6 +228,18 @@ export function Users() {
                               </Link>
                               <small className="mono">{shortId(row.id)}</small>
                               {row.admin_role && <Badge tone="violet">Yönetici</Badge>}
+                              {row.account_affiliation && (
+                                <div className="row gap wrap" style={{ marginTop: 4 }}>
+                                  <Badge tone={row.account_affiliation === 'agency' ? 'violet' : 'blue'}>
+                                    {row.agency_name ?? 'Ajans'}
+                                  </Badge>
+                                  <Badge tone="slate">
+                                    {row.account_affiliation === 'agency'
+                                      ? 'ajans hesabı'
+                                      : 'ajansın bireysel hesabı'}
+                                  </Badge>
+                                </div>
+                              )}
                             </div>
                           </div>
                         </td>
@@ -224,6 +247,9 @@ export function Users() {
                           {row.email ? (
                             <span>
                               {row.email}
+                              {row.account_affiliation === 'agency_personal' && (
+                                <small className="muted"> · ajans girişi</small>
+                              )}
                               {!row.email_confirmed_at && <Badge tone="amber">doğrulanmadı</Badge>}
                             </span>
                           ) : (
@@ -254,7 +280,37 @@ export function Users() {
               </table>
             </div>
             {data.rows.length === 0 ? (
-              <Empty title="Kullanıcı bulunamadı" hint="Filtreleri değiştirerek tekrar deneyin." />
+              <Empty
+                title="Kullanıcı bulunamadı"
+                hint={
+                  debouncedSearch ? (
+                    <span style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <span>
+                        Hesabını silen veya yönetici tarafından silinen kullanıcılar canlı
+                        listede görünmez; kimlikleri arşivde durur.
+                      </span>
+                      <span className="row gap wrap" style={{ justifyContent: 'center' }}>
+                        <Link
+                          className="btn tiny"
+                          to={`/self-deleted-users?q=${encodeURIComponent(debouncedSearch)}`}
+                        >
+                          Kendi silenlerde ara
+                        </Link>
+                        {hasPermission('users.manage') && (
+                          <Link
+                            className="btn tiny subtle"
+                            to={`/deleted-users?q=${encodeURIComponent(debouncedSearch)}`}
+                          >
+                            Yönetici silmelerinde ara
+                          </Link>
+                        )}
+                      </span>
+                    </span>
+                  ) : (
+                    'Filtreleri değiştirerek tekrar deneyin.'
+                  )
+                }
+              />
             ) : (
               <Pager total={data.total} limit={data.limit} offset={data.offset} onChange={setOffset} />
             )}

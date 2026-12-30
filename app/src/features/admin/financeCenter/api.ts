@@ -1,5 +1,4 @@
-import { adminErrorMessage, adminRpc } from '@/features/admin/api';
-import { supabase } from '@/services/supabase';
+import { adminErrorMessage, adminRpc, adminRpcCall } from '@/features/admin/api';
 
 export type Rec = Record<string, any>;
 
@@ -59,7 +58,7 @@ const FINANCE_ERRORS: Record<string, string> = {
 };
 
 export async function fcRpc<T = Rec>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
-  const { data, error } = await supabase.rpc(fn, args);
+  const { data, error } = await adminRpcCall(fn, args);
   if (error) {
     const raw = (error.message ?? '').toLowerCase();
     const key = Object.keys(FINANCE_ERRORS).find((k) => raw.includes(k));

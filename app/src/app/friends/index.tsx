@@ -1,12 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
 import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  TextInput,
+  View,
+} from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
 import { BackHeader } from '@/components/ui/BackHeader';
 import { Notice } from '@/components/ui/Notice';
+import { PulseDot } from '@/components/ui/PulseDot';
 import { Screen } from '@/components/ui/Screen';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
@@ -16,12 +24,22 @@ import {
   fetchFriendList,
   removeFriend,
   respondFriendRequest,
+  restrictContact,
   subscribeFriendships,
+  unrestrictContact,
 } from '@/features/friends/api';
+import { RELATION_COLOR, RELATION_ICON } from '@/features/friends/relationMeta';
+import { invalidateProfileRelations } from '@/features/friends/relationsCache';
 import type { FriendItem, FriendTab } from '@/features/friends/types';
+import { BottomSheet } from '@/features/messages/components/BottomSheet';
+import { SheetAction } from '@/features/messages/components/SheetAction';
 import { fetchProfileViewers } from '@/features/profile/api';
 import { prefetchPublicProfile } from '@/features/profile/publicProfileCache';
 import type { ProfileViewer } from '@/features/profile/types';
+import { blockUser } from '@/features/safety/api';
+import { StoryRing } from '@/features/stories/components/StoryRing';
+import { openStory } from '@/features/stories/routes';
+import { loadAuthorStories } from '@/features/stories/store';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 import { DataError } from '@/services/dataErrors';
@@ -46,8 +64,28 @@ interface FriendsTabCache {
 const FRIENDS_REVALIDATE_MS = 20_000;
 const friendsCache = new Map<string, FriendsTabCache>();
 
+/** Kapanan sheet'in solma süresi kadar bekleyip Alert açar (iOS'ta aynı karede açılan Alert yutulabiliyor). */
+const SHEET_ALERT_DELAY_MS = 260;
+
+/** Arkadaş satırındaki avatar kutusu; story halkası da bu kutuya oturur. */
+const ROW_AVATAR_BOX = 54;
+const ROW_AVATAR_SIZE = 46;
+const ROW_STORY_RING = 54;
+
 function friendsCacheKey(userId: string | null, kind: FriendTab): string {
   return `${userId ?? 'anon'}:${kind}`;
+}
+
+function normalizeText(value: string, locale: string): string {
+  return value.toLocaleLowerCase(locale).trim();
+}
+
+/** Ad, soyad ya da kullanıcı adında arama. */
+function friendMatches(item: FriendItem, needle: string, locale: string): boolean {
+  if (!needle) return true;
+  return [item.username, item.firstName, item.lastName]
+    .filter((part): part is string => Boolean(part))
+    .some((part) => part.toLocaleLowerCase(locale).includes(needle));
 }
 
 export default function FriendsScreen() {
@@ -59,13 +97,14 @@ export default function FriendsScreen() {
 }
 
 function FriendsScreenInner() {
-  const { t, locale } = useI18n();
+  const { t, locale, isRTL } = useI18n();
   const router = useRouter();
   const { user } = useAuth();
   const viewersTabOn = useFeature('friends.tab_viewers');
   const incomingTabOn = useFeature('friends.tab_incoming');
   const outgoingTabOn = useFeature('friends.tab_outgoing');
   const friendsTabOn = useFeature('friends.tab_friends');
+  const storiesOn = useFeature('stories.enabled');
   const params = useLocalSearchParams<{ tab?: string }>();
   const isFriendTabOn = (kind: FriendTab) =>
     kind === 'viewers'
@@ -82,7 +121,10 @@ function FriendsScreenInner() {
     : null;
   const initialTab = paramTab ?? firstFriendTab;
   const initialSnap = user ? friendsCache.get(friendsCacheKey(user.id, initialTab)) ?? null : null;
-  const [tab, setTab] = useState<FriendTab>(initialTab);
+  const [tabState, setTab] = useState<FriendTab>(initialTab);
+  // Seçili sekmenin özellik anahtarı kapatılmışsa ilk açık sekmeye düşülür; bu
+  // türetme effect'siz yapılır ki kapanan sekme bir kare bile görünmesin.
+  const tab: FriendTab = isFriendTabOn(tabState) ? tabState : firstFriendTab;
   const [items, setItems] = useState<FriendItem[]>(initialTab === 'viewers' ? [] : initialSnap?.items ?? []);
   const [viewers, setViewers] = useState<ProfileViewer[]>(
     initialTab === 'viewers' ? initialSnap?.viewers ?? [] : []
@@ -91,7 +133,12 @@ function FriendsScreenInner() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [notice, setNotice] = useState<TranslationKey | null>(null);
+  const [query, setQuery] = useState('');
+  /** Üç nokta menüsü açık olan arkadaş. */
+  const [menuItem, setMenuItem] = useState<FriendItem | null>(null);
   const requestRef = useRef(0);
+  /** Story izlendikten sonra dönüşte halka "okundu"ya dönsün diye zorla tazelenir. */
+  const storiesOpenedRef = useRef(false);
 
   const applySnapshot = useCallback((kind: FriendTab, snapshot: FriendsTabCache) => {
     if (kind === 'viewers') setViewers(snapshot.viewers);
@@ -138,14 +185,12 @@ function FriendsScreenInner() {
     [applySnapshot, user?.id]
   );
 
-  useEffect(() => {
-    if (!isFriendTabOn(tab)) setTab(firstFriendTab);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, viewersTabOn, incomingTabOn, outgoingTabOn, friendsTabOn, firstFriendTab]);
-
   useFocusEffect(
     useCallback(() => {
-      void load(tab);
+      // Story'den dönüşte okundu durumu anında yansısın; diğer dönüşler önbellekle açılır.
+      const force = storiesOpenedRef.current;
+      storiesOpenedRef.current = false;
+      void load(tab, force ? { silent: true, force: true } : undefined);
     }, [tab, load])
   );
 
@@ -156,6 +201,28 @@ function FriendsScreenInner() {
     });
     return unsubscribe;
   }, [tab, load]);
+
+  const needle = normalizeText(query, locale);
+
+  const visibleViewers = useMemo(
+    () =>
+      needle
+        ? viewers.filter((viewer) => viewer.username.toLocaleLowerCase(locale).includes(needle))
+        : viewers,
+    [viewers, needle, locale]
+  );
+
+  const visibleItems = useMemo(() => {
+    const list = needle ? items.filter((item) => friendMatches(item, needle, locale)) : items;
+    if (tab !== 'friends') return list;
+    // Aktif olanlar üstte; eşitlikte sunucunun sırası (en yeni eklenen önce) korunur.
+    return [...list].sort((a, b) => Number(Boolean(b.isOnline)) - Number(Boolean(a.isOnline)));
+  }, [items, needle, tab, locale]);
+
+  const onlineFriends = tab === 'friends' ? visibleItems.filter((item) => item.isOnline) : [];
+  const offlineFriends = tab === 'friends' ? visibleItems.filter((item) => !item.isOnline) : [];
+  const showSections = onlineFriends.length > 0 && offlineFriends.length > 0;
+  const listCount = tab === 'viewers' ? visibleViewers.length : visibleItems.length;
 
   async function run(id: string, action: () => Promise<void>, success?: TranslationKey) {
     setBusyId(id);
@@ -176,12 +243,71 @@ function FriendsScreenInner() {
   }
 
   function confirmRemove(item: FriendItem) {
+    // Kabul edilmiş ilişki (sevgili / dost / arkadaş) sonlandırılıyor: bağ
+    // kopar, kapaktaki karakter kalkar ve tür istekleri temizlenir.
+    if (item.relationKind) {
+      Alert.alert(t('relations.endTitle'), t('relations.endBody'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('relations.endShort'),
+          style: 'destructive',
+          onPress: () =>
+            void run(
+              item.userId,
+              async () => {
+                await removeFriend(item.userId);
+                invalidateProfileRelations();
+              },
+              'relations.ended'
+            ),
+        },
+      ]);
+      return;
+    }
     Alert.alert(t('friends.removeTitle'), t('friends.removeBody'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('friends.remove'),
         style: 'destructive',
-        onPress: () => void run(item.requestId, () => removeFriend(item.userId), 'friends.removed'),
+        onPress: () =>
+          void run(
+            item.userId,
+            async () => {
+              await removeFriend(item.userId);
+              invalidateProfileRelations();
+            },
+            'friends.removed'
+          ),
+      },
+    ]);
+  }
+
+  function confirmRestrict(item: FriendItem) {
+    Alert.alert(t('friends.restrictTitle'), t('friends.restrictBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('friends.restrict'),
+        onPress: () =>
+          void run(item.userId, () => restrictContact(item.userId), 'friends.restrictSuccess'),
+      },
+    ]);
+  }
+
+  function confirmBlock(item: FriendItem) {
+    Alert.alert(t('safety.blockConfirmTitle'), t('safety.blockConfirmBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('safety.block'),
+        style: 'destructive',
+        onPress: () =>
+          void run(
+            item.userId,
+            async () => {
+              await blockUser(item.userId);
+              invalidateProfileRelations();
+            },
+            'safety.blockSuccess'
+          ),
       },
     ]);
   }
@@ -189,6 +315,19 @@ function FriendsScreenInner() {
   function openUser(userId: string, username: string) {
     prefetchPublicProfile({ id: userId, username });
     router.push({ pathname: '/u/[username]', params: { username, id: userId } });
+  }
+
+  function openFriend(item: FriendItem) {
+    openUser(item.userId, item.username);
+  }
+
+  function openFriendStory(item: FriendItem) {
+    if (!item.storyFirstId) return;
+    storiesOpenedRef.current = true;
+    // Kuyruk, izleyici açılırken yolda başlasın. "Okundu" işareti dokunuş
+    // anında değil, izleyici açılıp hikâye görününce kendisi konur.
+    void loadAuthorStories(item.userId);
+    openStory(item.storyFirstId, item.userId);
   }
 
   const emptyKey: TranslationKey =
@@ -199,8 +338,6 @@ function FriendsScreenInner() {
         : tab === 'outgoing'
           ? 'friends.emptyOutgoing'
           : 'friends.emptyFriends';
-
-  const isEmpty = tab === 'viewers' ? viewers.length === 0 : items.length === 0;
 
   const rowStyle = {
     flexDirection: 'row',
@@ -227,17 +364,73 @@ function FriendsScreenInner() {
     justifyContent: 'center',
   } as const;
 
+  const renderFriendRow = (item: FriendItem) => (
+    <FriendRow
+      key={item.requestId || item.userId}
+      item={item}
+      storiesOn={storiesOn}
+      busy={busyId === item.userId}
+      onOpenProfile={openFriend}
+      onOpenStory={openFriendStory}
+      onOpenMenu={setMenuItem}
+    />
+  );
+
   return (
     <Screen scroll>
       <BackHeader title={t('friends.title')} />
       {notice ? <Notice tone="success" message={t(notice)} /> : null}
       {error ? <Notice tone="error" message={t(error)} /> : null}
 
+      {/* Arama: geçerli sekmedeki kişileri kullanıcı adı, ad ve soyada göre süzer. */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.sm,
+          height: 44,
+          borderRadius: radius.full,
+          backgroundColor: colors.surface,
+          paddingHorizontal: spacing.md,
+          marginTop: spacing.sm,
+        }}
+      >
+        <Ionicons name="search" size={18} color={colors.muted} />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder={t('friends.searchPlaceholder')}
+          placeholderTextColor={colors.muted}
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="search"
+          accessibilityLabel={t('friends.searchPlaceholder')}
+          style={{
+            flex: 1,
+            fontSize: 15,
+            color: colors.text,
+            paddingVertical: 0,
+            textAlign: isRTL ? 'right' : 'left',
+            writingDirection: isRTL ? 'rtl' : 'ltr',
+          }}
+        />
+        {query.length > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('friends.searchClear')}
+            hitSlop={8}
+            onPress={() => setQuery('')}
+          >
+            <Ionicons name="close-circle" size={18} color={colors.muted} />
+          </Pressable>
+        ) : null}
+      </View>
+
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ gap: spacing.xs, paddingVertical: spacing.xs, paddingRight: spacing.sm }}
-        style={{ marginTop: spacing.sm, flexGrow: 0, flexShrink: 0 }}
+        style={{ marginTop: spacing.xs, flexGrow: 0, flexShrink: 0 }}
       >
         {TABS.filter((entry) => isFriendTabOn(entry.key)).map((entry) => {
           const active = tab === entry.key;
@@ -253,10 +446,15 @@ function FriendsScreenInner() {
                 borderRadius: radius.full,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: active ? colors.text : colors.surface,
+                backgroundColor: active ? colors.primary : colors.surface,
               }}
             >
-              <AppText variant="caption" color={active ? colors.background : colors.muted} numberOfLines={1}>
+              <AppText
+                variant="caption"
+                color={active ? colors.onPrimary : colors.textSecondary}
+                style={active ? { fontWeight: '600' } : undefined}
+                numberOfLines={1}
+              >
                 {t(entry.labelKey)}
               </AppText>
             </Pressable>
@@ -268,7 +466,7 @@ function FriendsScreenInner() {
         <View style={{ paddingVertical: spacing.xxl, alignItems: 'center' }}>
           <ActivityIndicator color={colors.accent} />
         </View>
-      ) : isEmpty ? (
+      ) : listCount === 0 ? (
         <View style={{ paddingVertical: spacing.xxl, alignItems: 'center', gap: spacing.sm }}>
           <View
             style={{
@@ -281,18 +479,18 @@ function FriendsScreenInner() {
             }}
           >
             <Ionicons
-              name={tab === 'viewers' ? 'eye-outline' : 'people-outline'}
+              name={needle ? 'search-outline' : tab === 'viewers' ? 'eye-outline' : 'people-outline'}
               size={26}
               color={colors.muted}
             />
           </View>
           <AppText variant="caption" color={colors.muted} style={{ textAlign: 'center' }}>
-            {t(emptyKey)}
+            {needle ? t('friends.searchEmpty') : t(emptyKey)}
           </AppText>
         </View>
       ) : tab === 'viewers' ? (
         <View style={{ marginTop: spacing.sm, paddingBottom: spacing.xxl }}>
-          {viewers.map((viewer) => {
+          {visibleViewers.map((viewer) => {
             const viewedAt = formatLastSeen(viewer.viewedAt, locale);
             return (
               <Pressable
@@ -317,9 +515,16 @@ function FriendsScreenInner() {
             );
           })}
         </View>
+      ) : tab === 'friends' ? (
+        <View style={{ marginTop: spacing.xs, paddingBottom: spacing.xxl }}>
+          {showSections ? <SectionLabel label={t('friends.activeNow')} /> : null}
+          {onlineFriends.map(renderFriendRow)}
+          {showSections ? <SectionLabel label={t('friends.others')} /> : null}
+          {(showSections ? offlineFriends : visibleItems).map(renderFriendRow)}
+        </View>
       ) : (
         <View style={{ marginTop: spacing.sm, paddingBottom: spacing.xxl }}>
-          {items.map((item) => (
+          {visibleItems.map((item) => (
             <View key={item.requestId} style={rowStyle}>
               <Pressable
                 accessibilityRole="button"
@@ -374,7 +579,7 @@ function FriendsScreenInner() {
                     <Ionicons name="close" size={18} color={colors.muted} />
                   </Pressable>
                 </View>
-              ) : tab === 'outgoing' ? (
+              ) : (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityState={{ disabled: busyId === item.requestId }}
@@ -395,28 +600,249 @@ function FriendsScreenInner() {
                     </AppText>
                   )}
                 </Pressable>
-              ) : (
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={busyId === item.requestId}
-                  onPress={() => confirmRemove(item)}
-                  style={({ pressed }) => [
-                    iconButtonStyle,
-                    { backgroundColor: colors.surface },
-                    pressed && { opacity: 0.85 },
-                  ]}
-                >
-                  {busyId === item.requestId ? (
-                    <ActivityIndicator size="small" color={colors.muted} />
-                  ) : (
-                    <Ionicons name="person-remove-outline" size={18} color={colors.danger} />
-                  )}
-                </Pressable>
               )}
             </View>
           ))}
         </View>
       )}
+
+      {/* Üç nokta menüsü: kısıtla, engelle, arkadaşlıktan çıkar. */}
+      <BottomSheet
+        visible={menuItem !== null}
+        title={menuItem ? `@${menuItem.username}` : undefined}
+        onClose={() => setMenuItem(null)}
+      >
+        {menuItem ? (
+          <>
+            <SheetAction
+              icon={menuItem.restricted ? 'lock-open-outline' : 'lock-closed-outline'}
+              label={menuItem.restricted ? t('friends.unrestrict') : t('friends.restrict')}
+              onPress={() => {
+                const item = menuItem;
+                setMenuItem(null);
+                if (item.restricted) {
+                  void run(item.userId, () => unrestrictContact(item.userId), 'friends.unrestrictSuccess');
+                  return;
+                }
+                setTimeout(() => confirmRestrict(item), SHEET_ALERT_DELAY_MS);
+              }}
+            />
+            <SheetAction
+              icon="ban"
+              label={t('safety.block')}
+              tone="danger"
+              onPress={() => {
+                const item = menuItem;
+                setMenuItem(null);
+                setTimeout(() => confirmBlock(item), SHEET_ALERT_DELAY_MS);
+              }}
+            />
+            <SheetAction
+              icon="person-remove-outline"
+              label={t('friends.remove')}
+              tone="danger"
+              onPress={() => {
+                const item = menuItem;
+                setMenuItem(null);
+                setTimeout(() => confirmRemove(item), SHEET_ALERT_DELAY_MS);
+              }}
+            />
+          </>
+        ) : null}
+      </BottomSheet>
     </Screen>
+  );
+}
+
+function SectionLabel({ label }: { label: string }) {
+  return (
+    <AppText
+      variant="small"
+      color={colors.muted}
+      style={{ fontWeight: '700', textTransform: 'uppercase', marginTop: spacing.md, marginBottom: spacing.xs }}
+    >
+      {label}
+    </AppText>
+  );
+}
+
+function FriendRow({
+  item,
+  storiesOn,
+  busy,
+  onOpenProfile,
+  onOpenStory,
+  onOpenMenu,
+}: {
+  item: FriendItem;
+  storiesOn: boolean;
+  busy: boolean;
+  onOpenProfile: (item: FriendItem) => void;
+  onOpenStory: (item: FriendItem) => void;
+  onOpenMenu: (item: FriendItem) => void;
+}) {
+  const { t, locale } = useI18n();
+  const storyActive = storiesOn && Boolean(item.hasStory) && Boolean(item.storyFirstId);
+  const lastSeen = !item.isOnline && item.lastSeenAt ? formatLastSeen(item.lastSeenAt, locale) : null;
+  const fullName = [item.firstName, item.lastName].filter(Boolean).join(' ').trim();
+  const kind = item.relationKind && item.relationKind !== 'friend' ? item.relationKind : null;
+  const kindColor = kind ? RELATION_COLOR[kind] : null;
+
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm }}>
+      <View
+        style={{
+          width: ROW_AVATAR_BOX,
+          height: ROW_AVATAR_BOX,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {storyActive ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('friends.openStory')}
+            onPress={() => onOpenStory(item)}
+            style={({ pressed }) => (pressed ? { opacity: 0.85 } : null)}
+          >
+            <StoryRing
+              size={ROW_STORY_RING}
+              variant={item.storyUnseen ? 'gradient' : 'plain'}
+              avatarUri={item.avatarUrl}
+              username={item.username}
+              userId={item.userId}
+            />
+          </Pressable>
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`@${item.username}`}
+            onPress={() => onOpenProfile(item)}
+          >
+            <Avatar uri={item.avatarUrl} name={item.username} size={ROW_AVATAR_SIZE} userId={item.userId} />
+          </Pressable>
+        )}
+        {item.isOnline ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              right: 1,
+              bottom: 1,
+              width: 14,
+              height: 14,
+              borderRadius: 7,
+              backgroundColor: colors.background,
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 7,
+              elevation: 7,
+            }}
+          >
+            <View style={{ width: 9, height: 9, borderRadius: 4.5, backgroundColor: colors.success }} />
+          </View>
+        ) : null}
+      </View>
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => onOpenProfile(item)}
+        style={{ flex: 1, gap: 2 }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' }}>
+          <AppText variant="caption" style={{ fontWeight: '600' }} numberOfLines={1}>
+            @{item.username}
+          </AppText>
+          {kind && kindColor ? (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 3,
+                height: 18,
+                paddingHorizontal: 6,
+                borderRadius: radius.full,
+                backgroundColor: kindColor.bg,
+              }}
+            >
+              <Ionicons name={RELATION_ICON[kind]} size={10} color={kindColor.fg} />
+              <AppText
+                variant="small"
+                color={kindColor.fg}
+                style={{ fontWeight: '600' }}
+                numberOfLines={1}
+              >
+                {t(`relations.kind.${kind}` as TranslationKey)}
+              </AppText>
+            </View>
+          ) : null}
+          {item.restricted ? (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 3,
+                height: 18,
+                paddingHorizontal: 6,
+                borderRadius: radius.full,
+                backgroundColor: colors.dangerSoft,
+              }}
+            >
+              <Ionicons name="lock-closed" size={10} color={colors.danger} />
+              <AppText
+                variant="small"
+                color={colors.danger}
+                style={{ fontWeight: '600' }}
+                numberOfLines={1}
+              >
+                {t('friends.restrictedBadge')}
+              </AppText>
+            </View>
+          ) : null}
+        </View>
+        {item.isOnline ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <PulseDot size={6} color={colors.success} />
+            <AppText variant="small" color={colors.success} numberOfLines={1}>
+              {t('friends.online')}
+            </AppText>
+          </View>
+        ) : lastSeen ? (
+          <AppText variant="small" color={colors.muted} numberOfLines={1}>
+            {t('friends.lastSeen', { time: lastSeen })}
+          </AppText>
+        ) : fullName ? (
+          <AppText variant="small" color={colors.muted} numberOfLines={1}>
+            {fullName}
+          </AppText>
+        ) : null}
+      </Pressable>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('friends.actions')}
+        accessibilityState={{ disabled: busy }}
+        disabled={busy}
+        hitSlop={6}
+        onPress={() => onOpenMenu(item)}
+        style={({ pressed }) => [
+          {
+            width: 36,
+            height: 36,
+            borderRadius: radius.full,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: colors.surface,
+          },
+          pressed && { opacity: 0.8 },
+        ]}
+      >
+        {busy ? (
+          <ActivityIndicator size="small" color={colors.muted} />
+        ) : (
+          <Ionicons name="ellipsis-vertical" size={18} color={colors.textSecondary} />
+        )}
+      </Pressable>
+    </View>
   );
 }

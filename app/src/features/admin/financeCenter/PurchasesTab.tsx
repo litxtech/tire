@@ -302,9 +302,9 @@ export function PurchasesTab({ state, update, adminName }: FinanceTabProps) {
                 {payerRows.length === 0 ? (
                   <EmptyBlock title="Ödeme yapan kullanıcı bulunamadı" hint="Seçilen filtrelerle eşleşen başarılı ödeme yok." />
                 ) : null}
-                {payerRows.map((r) => (
+                {payerRows.map((r, index) => (
                   <ListRow
-                    key={String(r.user_id)}
+                    key={`${String(r.user_id)}-${index}`}
                     leading={<Avatar uri={r.avatar_url ? String(r.avatar_url) : null} name={String(r.username ?? '')} userId={String(r.user_id)} size={38} />}
                     onPress={() => {
                       update({ userId: String(r.user_id) });

@@ -1,5 +1,15 @@
 # Ajans doğrulama ve ödeme profili akışı — canlıya uygulandı
 
+> **Geçersiz kılındı (2026-12-26):** Ajans doğrulama sistemi kaldırıldı. Belge yükleme, yöneticinin
+> bilgi istemesi, kimlik doğrulama ve banka onayı adımları artık yok. Yönetici başvuruyu onayladığında
+> ajans doğrudan `verified` doğar; ajans panelindeki "Doğrulama talebini gönder" düğmesi ve
+> doğrulama ekranı da kaldırıldı. Ödeme talebi de
+> doğrulanmış ödeme hesabı istemez, tek koşul hesabın `active` olmasıdır. Bu belgenin aşağıdaki akışı
+> **tarihsel kayıt**tır. Sunucu tarafı: `supabase/migrations/20270228930000_agency_verification_auto.sql`
+> (2026-12-26'da canlıya uygulandı; backfill yalnız başvurusu onaylı ajanslarla sınırlı). `public.agency_documents` tablosu,
+> `agency-documents` kovası ve mevcut satırlar KVKK geçmişi için korunur; düşürülenler toplama ve
+> inceleme yetenekleridir (RPC'ler, tetikleyici, depolama politikaları).
+
 Tarih: 2026-12-23 · Kapsam: Analiz raporundaki 4. madde (ajans doğrulama + ödeme profili tamamlama)
 
 ## Sonuç

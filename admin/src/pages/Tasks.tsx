@@ -36,7 +36,11 @@ type ConditionType =
   | 'email_verified'
   | 'first_call'
   | 'profile_views'
-  | 'invite_verified';
+  | 'invite_verified'
+  | 'first_message'
+  | 'story_share'
+  | 'feed_comment'
+  | 'feed_like';
 type Segment = 'all' | 'new_users' | 'has_call' | 'no_purchase';
 
 interface AdminTask {
@@ -167,6 +171,10 @@ const CONDITION_LABELS: Record<ConditionType, string> = {
   first_call: 'İlk görüşme',
   profile_views: 'Profil keşfi',
   invite_verified: 'Doğrulanmış davet',
+  first_message: 'Günün ilk mesajı',
+  story_share: 'Hikâye paylaşımı',
+  feed_comment: 'Gönderi yorumu',
+  feed_like: 'Gönderi beğenisi',
 };
 
 const SEGMENT_LABELS: Record<Segment, string> = {

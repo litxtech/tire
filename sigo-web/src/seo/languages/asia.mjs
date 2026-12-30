@@ -50,7 +50,7 @@ export const JA = {
     h1b: '自分のペースで。',
     sub: '実在のプロフィールを見つけ、プライベートな会話を始め、二人が望むときだけビデオ通話へ。ペースはあなたが決めます。',
     free: '無料ダウンロード',
-    noFeed: '公開フィードなし',
+    noFeed: '公開フィードは任意',
     adults: '18歳以上限定',
     webApp: 'WebでSigoを開く',
     webAppNote: '同じアカウント、同じ会話。',
@@ -287,7 +287,7 @@ export const JA = {
     cookieSettings: 'Cookie設定',
     learnMore: '詳しく見る',
     free: '無料ダウンロード',
-    noFeed: '公開フィードなし',
+    noFeed: '公開フィードは任意',
     adults: '18歳以上限定',
     sameAccount: '同じアカウント、同じ会話。',
     downloadFor: 'iOSとAndroid用にダウンロード',
@@ -349,7 +349,7 @@ export const KO = {
     h1b: '내 방식대로.',
     sub: '실제 프로필을 발견하고, 비공개 대화를 시작하고, 둘 다 원할 때만 영상 통화로 이동하세요. 속도는 당신이 정합니다.',
     free: '무료 다운로드',
-    noFeed: '공개 피드 없음',
+    noFeed: '공개 피드는 선택',
     adults: '성인 18+ 전용',
     webApp: '웹에서 Sigo 열기',
     webAppNote: '같은 계정, 같은 대화.',
@@ -586,7 +586,7 @@ export const KO = {
     cookieSettings: '쿠키 설정',
     learnMore: '자세히 보기',
     free: '무료 다운로드',
-    noFeed: '공개 피드 없음',
+    noFeed: '공개 피드는 선택',
     adults: '성인 18+',
     sameAccount: '같은 계정, 같은 대화.',
     downloadFor: 'iOS 및 Android용 다운로드',
@@ -648,7 +648,7 @@ export const ZH = {
     h1b: '按你的方式。',
     sub: '发现真实资料，开始私密对话，只在双方都愿意时进入视频通话。节奏由你掌握。',
     free: '免费下载',
-    noFeed: '没有公开动态',
+    noFeed: '公开动态可选',
     adults: '仅限 18+ 成年人',
     webApp: '在网页版打开 Sigo',
     webAppNote: '同一账户，同一对话。',
@@ -682,7 +682,7 @@ export const ZH = {
   featuresPage: {
     h1: '一个私密的空间，用来发现、聊天和通话。',
     intro:
-      'Sigo 将附近发现、私密对话、翻译和通话整合到一个应用中，没有公开动态，也没有人气竞赛。以下是你可以使用的功能及其运作方式。',
+      'Sigo 将附近发现、私密对话、翻译和通话整合到一个应用中，公开动态可选，也没有人气竞赛。以下是你可以使用的功能及其运作方式。',
     sections: [
       {
         h: '隐私是设置，不是承诺',
@@ -736,7 +736,7 @@ export const ZH = {
       },
       {
         title: '默认私密',
-        body: '没有公开动态，没有粉丝数。你的对话只存在于你和选择的人之间。',
+        body: '公开动态可选，没有粉丝数。你的对话只存在于你和选择的人之间。',
       },
     ],
     panelBadge: '仅限 18+',
@@ -885,7 +885,7 @@ export const ZH = {
     cookieSettings: 'Cookie 设置',
     learnMore: '了解更多',
     free: '免费下载',
-    noFeed: '没有公开动态',
+    noFeed: '公开动态可选',
     adults: '仅限 18+',
     sameAccount: '同一账户，同一对话。',
     downloadFor: '下载 iOS 和 Android 版',
@@ -947,7 +947,7 @@ export const MS = {
     h1b: 'dengan cara anda sendiri.',
     sub: 'Temui profil sebenar, mulakan perbualan peribadi dan beralih ke panggilan video hanya apabila kedua-dua pihak mahu. Anda tentukan rentak.',
     free: 'Muat turun percuma',
-    noFeed: 'Tiada feed awam',
+    noFeed: 'Feed awam pilihan',
     adults: 'Dewasa 18+ sahaja',
     webApp: 'Buka Sigo di web',
     webAppNote: 'Akaun sama, perbualan sama.',
@@ -981,7 +981,7 @@ export const MS = {
   featuresPage: {
     h1: 'Satu ruang peribadi untuk menemui, berbual dan menelefon.',
     intro:
-      'Sigo menggabungkan penemuan berdekatan, perbualan peribadi, terjemahan dan panggilan dalam satu aplikasi — tanpa feed awam atau pertandingan populariti. Inilah yang boleh anda gunakan dan cara setiap bahagian berfungsi.',
+      'Sigo menggabungkan penemuan berdekatan, perbualan peribadi, terjemahan dan panggilan dalam satu aplikasi — dengan feed yang opsional dan tanpa pertandingan populariti. Inilah yang boleh anda gunakan dan cara setiap bahagian berfungsi.',
     sections: [
       {
         h: 'Privasi ialah tetapan, bukan janji',
@@ -1035,7 +1035,7 @@ export const MS = {
       },
       {
         title: 'Peribadi secara lalai',
-        body: 'Tiada feed awam dan bilangan pengikut. Perbualan anda hanya antara anda dan orang yang anda pilih.',
+        body: 'Feed awam pilihan dan bilangan pengikut. Perbualan anda hanya antara anda dan orang yang anda pilih.',
       },
     ],
     panelBadge: '18+ sahaja',
@@ -1184,7 +1184,7 @@ export const MS = {
     cookieSettings: 'Tetapan kuki',
     learnMore: 'Ketahui lebih lanjut',
     free: 'Muat turun percuma',
-    noFeed: 'Tiada feed awam',
+    noFeed: 'Feed awam pilihan',
     adults: 'Dewasa 18+ sahaja',
     sameAccount: 'Akaun sama, perbualan sama.',
     downloadFor: 'Muat turun untuk iOS dan Android',
@@ -1246,7 +1246,7 @@ export const FA = {
     h1b: 'به شیوه خودت.',
     sub: 'پروفایل‌های واقعی را پیدا کن، گفتگوی خصوصی شروع کن و فقط وقتی هر دو خواستید به تماس تصویری برو. ریتم در دست توست.',
     free: 'دانلود رایگان',
-    noFeed: 'بدون فید عمومی',
+    noFeed: 'فید عمومی اختیاری',
     adults: 'فقط بزرگسالان ۱۸+',
     webApp: 'Sigo را در وب باز کن',
     webAppNote: 'همان حساب، همان گفتگوها.',
@@ -1280,7 +1280,7 @@ export const FA = {
   featuresPage: {
     h1: 'یک فضای خصوصی برای کشف، چت و تماس.',
     intro:
-      'Sigo کشف افراد نزدیک، گفتگوهای خصوصی، ترجمه و تماس‌ها را در یک برنامه گرد هم می‌آورد — بدون فید عمومی یا رقابت محبوبیت. این‌ها چیزهایی است که می‌توانی استفاده کنی و هر بخش چگونه کار می‌کند.',
+      'Sigo کشف افراد نزدیک، گفتگوهای خصوصی، ترجمه و تماس‌ها را در یک برنامه گرد هم می‌آورد — فید عمومی اختیاری و بدون رقابت محبوبیت. این‌ها چیزهایی است که می‌توانی استفاده کنی و هر بخش چگونه کار می‌کند.',
     sections: [
       {
         h: 'حریم خصوصی یک تنظیم است، نه یک وعده',
@@ -1334,7 +1334,7 @@ export const FA = {
       },
       {
         title: 'خصوصی به‌صورت پیش‌فرض',
-        body: 'بدون فید عمومی و تعداد دنبال‌کننده. گفتگوهای تو بین تو و افرادی است که انتخاب می‌کنی.',
+        body: 'فید عمومی اختیاری است و تعداد دنبال‌کننده وجود ندارد. گفتگوهای تو بین تو و افرادی است که انتخاب می‌کنی.',
       },
     ],
     panelBadge: 'فقط ۱۸+',
@@ -1483,7 +1483,7 @@ export const FA = {
     cookieSettings: 'تنظیمات کوکی',
     learnMore: 'بیشتر بدان',
     free: 'دانلود رایگان',
-    noFeed: 'بدون فید عمومی',
+    noFeed: 'فید عمومی اختیاری',
     adults: 'فقط بزرگسالان ۱۸+',
     sameAccount: 'همان حساب، همان گفتگوها.',
     downloadFor: 'دانلود برای iOS و Android',

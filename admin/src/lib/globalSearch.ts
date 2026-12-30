@@ -63,6 +63,28 @@ const walletCoinsVisible: Visible = (has) => has('users.view') && has('finance.v
 
 const SEARCH_PAGES: readonly SearchPageDef[] = [
   {
+    id: 'page-command',
+    label: 'Komuta Merkezi',
+    description: 'Avatar rayları: anlık aktifler, harcayanlar, şikâyet ve destek, silinen hesaplar.',
+    group: 'Genel',
+    path: '/command',
+    icon: 'compass',
+    keywords:
+      'komuta merkezi command rails avatar ray anlık aktif harcama şikayet destek silinen ülke yeni kayıt hızlı karar',
+    visible: anyOf('users.view'),
+  },
+  {
+    id: 'page-problem-accounts',
+    label: 'Sorunlu Hesaplar',
+    description: 'Kayıt çiftliği işaretleri, cihaz/alan adı kümeleri, izlemeye alma.',
+    group: 'Genel',
+    path: '/problem-accounts',
+    icon: 'shield',
+    keywords:
+      'sorunlu hesap şüpheli kayıt çiftliği risk puanı cihaz kümesi emulatör disposable geçici mail izleme farm',
+    visible: anyOf('users.view'),
+  },
+  {
     id: 'page-dashboard',
     label: 'Genel Bakış',
     description: 'Platformun seçilen dönemdeki gerçek kullanım ve finans verileri.',
@@ -109,6 +131,28 @@ const SEARCH_PAGES: readonly SearchPageDef[] = [
     ],
   },
   {
+    id: 'page-platform-health',
+    label: 'Platform Sağlığı',
+    description: 'Supabase / LiveKit / Cloudflare kalan limitler, API bağlantıları, alarm ve saldırı riski.',
+    group: 'Genel',
+    path: '/platform-health',
+    icon: 'shield',
+    keywords:
+      'platform sağlık health kota limit supabase livekit cloudflare disk mb r2 worker alarm e-posta saldırı risk bağlantı',
+    visible: anyOf('platform.health'),
+  },
+  {
+    id: 'page-traffic',
+    label: 'Trafik Kaynağı',
+    description: 'Ziyaretçinin nereden geldiği: ChatGPT, Google, mağaza, direkt, sosyal kanallar.',
+    group: 'Genel',
+    path: '/traffic',
+    icon: 'external',
+    keywords:
+      'traffic kaynak nereden geldi chatgpt ai assistant openai google organic referrer utm channel acquisition mağaza direct bot',
+    visible: anyOf('activity.view'),
+  },
+  {
     id: 'page-activity',
     label: 'Ziyaretçiler',
     description: 'Sigo uygulaması ve sigochat.com için canlı ziyaretçi oturumları.',
@@ -150,6 +194,28 @@ const SEARCH_PAGES: readonly SearchPageDef[] = [
     ],
   },
   {
+    id: 'page-device-accounts',
+    label: 'Aynı Cihazdaki Hesaplar',
+    description: 'Aynı cihazda birden fazla hesabı olan kullanıcılar ve otomatik banlananlar.',
+    group: 'Kullanıcılar',
+    path: '/device-accounts',
+    icon: 'device',
+    keywords:
+      'aynı cihaz device cihaz hesaplar çoklu hesap multi account aynı cihazdaki hesaplar cihaz eşleşmesi ortak cihaz otomatik ban otomatik banlananlar auto ban',
+    visible: anyOf('users.view'),
+  },
+  {
+    id: 'page-ban-center',
+    label: 'Ban Merkezi',
+    description: 'Otomatik ban vakaları: banlı yayıncılar, neden banlandı, hesap hareketleri.',
+    group: 'Kullanıcılar',
+    path: '/bans',
+    icon: 'policy',
+    keywords:
+      'ban merkezi otomatik ban banlananlar banlı yayıncı arama kalıbı cihaz banı gerekçe gönder banı aç auto ban call pattern device ban',
+    visible: anyOf('users.view'),
+  },
+  {
     id: 'page-screenshot-attempts',
     label: 'Ekran Görüntüsü Denemeleri',
     description: 'Ekran görüntüsü almaya çalışan hesaplar.',
@@ -188,6 +254,26 @@ const SEARCH_PAGES: readonly SearchPageDef[] = [
     icon: 'official',
     keywords: 'official resmi hesap sistem hesabı karşılama mesajı duyuru manuel mesaj',
     visible: anyOf('official_messages.view'),
+  },
+  {
+    id: 'page-sellers',
+    label: 'Yetkili Satıcılar',
+    description:
+      'Fastcoin gibi yetkili satıcı hesapları: gelen kutusu, sipariş onayı, paketler, ödeme yöntemleri, tanıtım ve ekip.',
+    group: 'Finans',
+    path: '/sellers',
+    icon: 'pricing',
+    keywords:
+      'yetkili satıcı satıcılar seller sellers fastcoin fast coin teklif paket sipariş dekont gelen kutusu coin yükleme tanıtım promo',
+    visible: anyOf('sellers.view', 'sellers.reply', 'sellers.orders', 'sellers.manage'),
+    tabs: [
+      { id: 'inbox', label: 'Gelen Kutusu', keywords: 'inbox gelen kutusu mesaj sohbet yanıt' },
+      { id: 'orders', label: 'Siparişler', keywords: 'sipariş orders dekont onay iptal coin yükle' },
+      { id: 'packages', label: 'Paketler', keywords: 'paket packages coin fiyat mağaza karşılaştırma' },
+      { id: 'methods', label: 'Ödeme Yöntemleri', keywords: 'ödeme kart kripto banka transfer iban' },
+      { id: 'promo', label: 'Kampanya', keywords: 'kampanya tanıtım promo toplu broadcast karşılama kuyruk cinsiyet seçili fiyat indirim' },
+      { id: 'settings', label: 'Ayarlar & Ekip', keywords: 'ayar ekip üye yetkili yönetici metin' },
+    ],
   },
   {
     id: 'page-tasks',
@@ -249,6 +335,16 @@ const SEARCH_PAGES: readonly SearchPageDef[] = [
     ],
   },
   {
+    id: 'page-name-badges',
+    label: 'Unvan ve Tikler',
+    description: 'İsim yanında görünen özel unvan/tik tasarımları ve kullanıcıya atama.',
+    group: 'İçerik',
+    path: '/name-badges',
+    icon: 'official',
+    keywords: 'unvan tik rozet badge name badge tikler unvanlar isim yanı rozet oluştur',
+    visible: anyOf('name_badges.view'),
+  },
+  {
     id: 'page-invite',
     label: 'SIGO INVITE',
     description: 'Davet kampanyası, aşama ödülleri, risk incelemesi ve ödül dağıtımı.',
@@ -294,6 +390,27 @@ const SEARCH_PAGES: readonly SearchPageDef[] = [
     icon: 'feed',
     keywords: 'feed keşfet gönderi gönderiler post akış moderasyon içerik',
     visible: anyOf('feed.view'),
+  },
+  {
+    id: 'page-private-photos',
+    label: 'Özel Fotoğraflar',
+    description: 'Özel Koleksiyon ilanlarını inceleyin; akış görünürlüğü ve silme kararı verin.',
+    group: 'İçerik',
+    path: '/private-photos',
+    icon: 'camera',
+    keywords:
+      'özel fotoğraf fotoğraflar private photos koleksiyon ilan ilanlar sil silme kaldır akış gizle incele',
+    visible: anyOf('reports.view'),
+  },
+  {
+    id: 'page-stories',
+    label: 'Hikâyeler',
+    description: '24 saatlik hikâyeler, izlenme/beğeni sayıları ve kaldırma işlemleri.',
+    group: 'İçerik',
+    path: '/stories',
+    icon: 'story',
+    keywords: 'story stories hikâye hikaye geçici içerik izlenme snap moderasyon',
+    visible: anyOf('story.view'),
   },
   {
     id: 'page-star',
@@ -374,6 +491,38 @@ const SEARCH_PAGES: readonly SearchPageDef[] = [
     ],
   },
   {
+    id: 'page-publishers',
+    label: 'Sigo Yayıncıları',
+    description:
+      'Yayıncılık başvuruları, çalışma şartları, fotoğraflar ve kripto ödeme makbuzları.',
+    group: 'Finans',
+    path: '/publishers',
+    icon: 'video',
+    keywords:
+      'yayıncı yayıncılar publisher publishers yayın başvuru şartlar fotoğraf kripto cüzdan ödeme payout makbuz itiraz onay mesaj duyuru official unvan',
+    visible: anyOf('publishers.view'),
+    tabs: [
+      { id: 'queue', label: 'Başvurular', keywords: 'queue başvuru sıra' },
+      {
+        id: 'payouts',
+        label: 'Ödeme Makbuzları',
+        keywords: 'payout ödeme makbuz itiraz',
+        visible: anyOf('publishers.view'),
+      },
+      {
+        id: 'message',
+        label: 'Yayıncıya Mesaj',
+        keywords: 'mesaj yayıncı duyuru official publisher message',
+        visible: anyOf('publishers.view'),
+      },
+      {
+        id: 'settings',
+        label: 'Program Ayarları',
+        keywords: 'settings ayar şart fotoğraf sayısı',
+      },
+    ],
+  },
+  {
     id: 'page-policies',
     label: 'Politikalar',
     description: 'Gizlilik, kullanım şartları, çocuk güvenliği ve diğer yasal metinler.',
@@ -394,6 +543,28 @@ const SEARCH_PAGES: readonly SearchPageDef[] = [
     keywords:
       'duyuru duyurular announcement announcements haber haberler güncelleme rehber yazı blog web sitesi seo çeviri sitemap',
     visible: anyOf('announcements.view'),
+  },
+  {
+    id: 'page-feature-intros',
+    label: 'Özellik Tanıtımı',
+    description: 'Keşfet Akış ve Kişiler içindeki önizlemeli özellik tanıtım pencereleri; canlı simülasyon.',
+    group: 'İçerik',
+    path: '/feature-intros',
+    icon: 'feature',
+    keywords:
+      'özellik tanıtım tanıtımı feature intro pencereler duyuru önizleme youtube video resim akış kişiler simülasyon',
+    visible: anyOf('feature_intros.view'),
+  },
+  {
+    id: 'page-avatar-wardrobe',
+    label: 'Karakter Gardırobu',
+    description: 'Uygulama güncellemesi olmadan yayına alınan giysi, ayakkabı, saç ve sakal parçaları; manken üzerinde önizleme.',
+    group: 'İçerik',
+    path: '/avatar-wardrobe',
+    icon: 'shirt',
+    keywords:
+      'karakter gardırop gardırobu avatar kıyafet giysi elbise ayakkabı terlik saç sakal parça katman önizleme yayınla',
+    visible: anyOf('wardrobe.view'),
   },
   {
     id: 'page-pricing',
@@ -521,6 +692,29 @@ const SEARCH_PAGES: readonly SearchPageDef[] = [
     visible: anyOf('calls.view'),
   },
   {
+    id: 'page-call-recordings',
+    label: 'Görüşme Kayıtları',
+    description:
+      'Kayıt için kullanıcı seçin; kullanıcının tüm görüşmelerini görün, kayıtları izleyin ve indirin.',
+    group: 'İletişim',
+    path: '/call-recordings',
+    icon: 'recording',
+    keywords:
+      'görüşme kayıt kayıtları recording recordings ses görüntü video indir izle seç livekit egress kaydedilen kullanıcılar',
+    visible: anyOf('calls.recordings.manage'),
+  },
+  {
+    id: 'page-call-package-sales',
+    label: 'Görüşme İçi Satışlar',
+    description: 'Görüntülü görüşme sırasında satılan coin paketleri: alıcı, satışı yaptıran taraf, tutar.',
+    group: 'İletişim',
+    path: '/call-package-sales',
+    icon: 'cart',
+    keywords:
+      'görüşme içi satış satışlar paket coin paketi call package sales satıcı satışı yaptıran alıcı görüşme sırasında paket sattıran',
+    visible: anyOf('call_sales.view'),
+  },
+  {
     id: 'page-live-calls',
     label: 'Görüntülü Görüşenler',
     description: 'Şu anda görüntülü görüşen kullanıcılar; bir görüşmeyi seçip canlı izleyin.',
@@ -531,6 +725,17 @@ const SEARCH_PAGES: readonly SearchPageDef[] = [
     visible: liveCallsVisible,
   },
   {
+    id: 'page-chats',
+    label: 'Sohbet Denetimi',
+    description: 'Tüm kullanıcı sohbetlerini salt okunur okuyun; riskli kelimeleri dereceye göre tarayın.',
+    group: 'İletişim',
+    path: '/chats',
+    icon: 'chat',
+    keywords:
+      'sohbet sohbetler chat chats mesaj mesajlar denetim audit inceleme küfür şantaj tehdit risk kelime kelimeler kullanıcı görüşme oda',
+    visible: anyOf('chats.view'),
+  },
+  {
     id: 'page-reports',
     label: 'Şikayetler',
     description: 'Kullanıcı bildirimlerini inceleyin, sonucu ve notu kayıt altına alın.',
@@ -539,16 +744,6 @@ const SEARCH_PAGES: readonly SearchPageDef[] = [
     icon: 'reports',
     keywords: 'şikayet şikâyet reports bildirim report moderasyon',
     visible: anyOf('reports.view'),
-  },
-  {
-    id: 'page-support',
-    label: 'Destek',
-    description: '@sigo sohbetleri ve destek talepleri tek gelen kutusunda; balon olarak yanıtla.',
-    group: 'Kullanıcılar',
-    path: '/support',
-    icon: 'support',
-    keywords: 'destek support talep talepler ticket yardım sigo resmi hesap mesaj inbox gelen kutusu',
-    visible: anyOf('support.view', 'official_messages.view'),
   },
   {
     id: 'page-localization',
@@ -563,6 +758,22 @@ const SEARCH_PAGES: readonly SearchPageDef[] = [
     tabs: [
       { id: 'countries', label: 'Ülkeler', keywords: 'country countries ülke' },
       { id: 'languages', label: 'Diller', keywords: 'language languages dil' },
+    ],
+  },
+  {
+    id: 'page-designer',
+    label: 'Yerleşim Stüdyosu',
+    description: 'Butonları sürükleyerek taşı, gizle, adlandır ve tasarımı yayınla.',
+    group: 'Sistem',
+    path: '/designer',
+    icon: 'drag',
+    keywords:
+      'yerleşim tasarım designer layout stüdyo buton sürükle taşı gizle isim rename banner pencere avatar sekme yayınla',
+    visible: anyOf('layout.view'),
+    tabs: [
+      { id: 'discover', label: 'Keşfet', keywords: 'anasayfa keşfet Discover' },
+      { id: 'profile', label: 'Profil', keywords: 'profil avatar kapak' },
+      { id: 'tabs', label: 'Alt Menü', keywords: 'sekme tab bar menü' },
     ],
   },
   {

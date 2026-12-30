@@ -1,4 +1,4 @@
-import { createUtopayAdapter } from "./utopay";
+import { createUtopayAdapter, steerUtopayCardCheckoutUrl } from "./utopay";
 import {
   type PaymentAdapter,
   type ProviderEnv,
@@ -133,6 +133,15 @@ function withCheckoutLocale(url: string, locale: string | null): string {
   }
 }
 
+/** Cloudflare'ın eklediği alıcı ülkesi; geçersiz/anonim değerler yok sayılır. */
+function buyerCountryFrom(req: Request): string | null {
+  const raw = req.headers.get("cf-ipcountry");
+  if (!raw) return null;
+  const value = raw.trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(value) || value === "XX") return null;
+  return value;
+}
+
 interface CoinPackageRow {
   id: string;
   code: string;
@@ -190,9 +199,20 @@ export async function handleProviderCheckout(
   const packageId = typeof body?.packageId === "string" ? body.packageId.trim() : "";
   const methodRaw = typeof body?.method === "string" ? body.method.trim().toLowerCase() : "card";
   const method = methodRaw || "card";
+  // Seçilen kanal, rotayı belirleyen `method`'tan ayrıdır: finansal kayıt ve
+  // payment_routes hâlâ "card" görür, yalnızca sağlayıcının ödeme sayfasında
+  // gösterdiği yöntem listesi daralır. Tanınmayan değer "kart" gibi davranır.
+  const railRaw = typeof body?.rail === "string" ? body.rail.trim().toLowerCase() : "";
+  const preferredRail: "card" | "crypto" | null = railRaw === "crypto" ? "crypto" : "card";
   const locale = normalizeCheckoutLocale(
     typeof body?.locale === "string" ? body.locale : req.headers.get("accept-language")
   );
+  const buyerCountry = buyerCountryFrom(req);
+  // Görüşme sırası paket satışı: aktif 1:1 görüşmenin kimliği (opsiyonel).
+  // Geçersiz/boş değer yok sayılır; atıf sunucuda taraflılık ve süre
+  // kurallarıyla ayrıca doğrulanır.
+  const callIdRaw = typeof body?.callId === "string" ? body.callId.trim() : "";
+  const callId = UUID_PATTERN.test(callIdRaw) ? callIdRaw : "";
   if (!UUID_PATTERN.test(packageId)) return json({ error: "invalid_package" }, 400);
   if (!/^[a-z0-9_]{2,24}$/.test(method)) return json({ error: "invalid_method" }, 400);
 
@@ -248,6 +268,23 @@ export async function handleProviderCheckout(
     }
     if (!payment?.id) return json({ error: "payment_record_failed" }, 500);
 
+    if (callId) {
+      // Satış atfı yalnızca ek bilgidir: bağlama başarısız olsa da ödeme akışı
+      // kesilmez, kullanıcı ödemeye devam eder.
+      try {
+        await supabaseRpcService(env, "payments_attach_call", {
+          p_payment_id: payment.id,
+          p_call_id: callId,
+          p_user_id: user.id,
+        });
+      } catch (err) {
+        console.warn("provider_checkout_call_attach_failed", {
+          paymentId: payment.id,
+          message: err instanceof Error ? err.message.slice(0, 200) : "unknown",
+        });
+      }
+    }
+
     const successUrl = `${site}/app/coins?checkout=success&payment_id=${payment.id}&provider=${encodeURIComponent(route.provider_code)}`;
     const cancelUrl = `${site}/app/coins?checkout=cancelled&payment_id=${payment.id}`;
 
@@ -260,6 +297,8 @@ export async function handleProviderCheckout(
         successUrl,
         cancelUrl,
         method,
+        preferredRail,
+        buyerCountry,
         mode,
       });
 
@@ -308,6 +347,346 @@ export async function handleProviderCheckout(
     }
   }
 
+  if (lastError === "card_unavailable") return json({ error: "card_unavailable" }, 409);
+  if (lastError === "card_route_lookup_failed") return json({ error: lastError }, 503);
+  return json({ error: lastError || "checkout_unavailable" }, 502);
+}
+
+/* ------------------------------------------------------------------------- */
+/* Fastcoin sohbet siparişi: otomatik ödeme bağlantısı                        */
+/* ------------------------------------------------------------------------- */
+
+interface SellerOrderRow {
+  id: string;
+  order_no: number | string;
+  buyer_id: string;
+  conversation_id: string;
+  package_name: string;
+  coins: number;
+  price_minor: number;
+  currency: string;
+  payment_method: string;
+  status: string;
+  payment_id?: string | null;
+}
+
+function rpcErrorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : "";
+}
+
+function sellerOrderCheckoutPayload(
+  payment: PaymentRow,
+  redirectUrl: string,
+  order: SellerOrderRow
+): JsonRecord {
+  return {
+    paymentId: payment.id,
+    status: "requires_action",
+    redirectUrl,
+    provider: payment.provider,
+    mode: payment.environment,
+    test: payment.environment === "test",
+    orderId: order.id,
+    orderNo: String(order.order_no),
+  };
+}
+
+/** Sipariş kartına bağlantıyı yazar; başarısız olsa da ödeme akışı sürer. */
+async function attachSellerPaymentLink(
+  env: ProviderEnv,
+  orderId: string,
+  paymentId: string
+): Promise<void> {
+  try {
+    await supabaseRpcService(env, "seller_order_attach_payment_link", {
+      p_order_id: orderId,
+      p_payment_id: paymentId,
+    });
+  } catch {
+    // Kart bir sonraki açılış/dokunuşta aynı bağlantıyı gösterecek.
+  }
+}
+
+/**
+ * POST /payments/seller-order
+ *
+ * Sohbetteki Fastcoin sipariş kartından "Kart / Kripto" seçilerek oluşturulan
+ * sipariş için ödeme bağlantısı üretir. Aynı sipariş için açık bir bağlantı
+ * varsa yenisi açılmaz, mevcut bağlantı döner.
+ */
+export async function handleSellerOrderCheckout(
+  req: Request,
+  env: ProviderEnv,
+  user: ProviderAuthUser
+): Promise<Response> {
+  let body: JsonRecord | null = null;
+  try {
+    body = (await req.json()) as JsonRecord;
+  } catch {
+    return json({ error: "invalid_body" }, 400);
+  }
+  const orderId = typeof body?.orderId === "string" ? body.orderId.trim() : "";
+  if (!UUID_PATTERN.test(orderId)) return json({ error: "invalid_order" }, 400);
+  const locale = normalizeCheckoutLocale(
+    typeof body?.locale === "string" ? body.locale : req.headers.get("accept-language")
+  );
+  const buyerCountry = buyerCountryFrom(req);
+
+  let orders: SellerOrderRow[];
+  try {
+    orders = await supabaseSelect<SellerOrderRow>(
+      env,
+      "seller_orders",
+      `id=eq.${encodeURIComponent(orderId)}&buyer_id=eq.${encodeURIComponent(
+        user.id
+      )}&select=id,order_no,buyer_id,conversation_id,package_name,coins,price_minor,currency,payment_method,status,payment_id&limit=1`
+    );
+  } catch {
+    return json({ error: "order_lookup_failed" }, 503);
+  }
+  const order = orders[0];
+  if (!order) return json({ error: "order_not_found" }, 404);
+  if (order.status === "completed") return json({ error: "order_already_paid" }, 409);
+  if (order.status === "cancelled") return json({ error: "order_cancelled" }, 409);
+  if (order.payment_method !== "card" && order.payment_method !== "crypto") {
+    return json({ error: "method_not_link" }, 409);
+  }
+  const amountMinor = Number(order.price_minor);
+  if (!Number.isInteger(amountMinor) || amountMinor <= 0) {
+    return json({ error: "invalid_order_price" }, 409);
+  }
+  const currency = (order.currency || "USD").trim() || "USD";
+
+  // Ödeme kaydı ve sağlayıcı yönlendirmesi finansal olarak "card" kanalıyla
+  // yürür; kripto seçimi yalnızca sağlayıcı ödeme sayfasındaki yöntem
+  // listesini daraltır (preferredRail).
+  let routes: RouteRow[] = [];
+  try {
+    routes = await supabaseRpcService<RouteRow[]>(env, "resolve_payment_providers", {
+      p_method: "card",
+      p_amount_minor: amountMinor,
+      p_currency: currency,
+    });
+  } catch {
+    return json({ error: "routing_unavailable" }, 503);
+  }
+  if (!Array.isArray(routes) || routes.length === 0) {
+    return json({ error: "payment_not_configured" }, 503);
+  }
+
+  const preferredRail: "card" | "crypto" = order.payment_method === "crypto" ? "crypto" : "card";
+  const site = siteUrl(env);
+  let lastError = "checkout_unavailable";
+
+  const prepareErrorResponse = (err: unknown): Response => {
+    const message = rpcErrorMessage(err);
+    for (const code of ["order_already_paid", "order_cancelled", "method_not_link", "order_not_found"]) {
+      if (message.includes(code)) {
+        return json({ error: code }, code === "order_not_found" ? 404 : 409);
+      }
+    }
+    return json({ error: "payment_record_failed" }, 500);
+  };
+
+  /**
+   * Açık bir ödeme bağlantısını döner. UTOPAY kart siparişi ise bağlantı
+   * alıcının ülkesine göre doğrulanmış sağlayıcıya yönlendirilir ve kalıcı
+   * olarak güncellenir; böylece daha önce açılmış eski (Stix) bağlantı bir
+   * daha açılmaz. Doğrulanmış kart sağlayıcısı yoksa bağlantı düşürülür.
+   */
+  const reusePendingPayment = async (pending: PaymentRow): Promise<Response> => {
+    const providerOrderId = pending.provider_payment_id as string;
+    let checkoutUrl = pending.checkout_url as string;
+    let current = pending;
+    if (pending.provider === "utopay" && preferredRail === "card") {
+      let steered: string | null;
+      try {
+        steered = await steerUtopayCardCheckoutUrl(env, {
+          checkoutUrl,
+          amountMinor: pending.amount_minor,
+          currency: pending.currency,
+          buyerCountry,
+        });
+      } catch {
+        return json({ error: "card_route_lookup_failed" }, 503);
+      }
+      if (!steered) {
+        try {
+          await supabaseRpcService(env, "apply_payment_failure", {
+            p_payment_id: pending.id,
+            p_failure_code: "card_unavailable",
+          });
+        } catch {
+          // Kayıt açık kalsa da çıkmaz sokak bağlantı bu istekte dönmez.
+        }
+        return json({ error: "card_unavailable" }, 409);
+      }
+      const nextUrl = withCheckoutLocale(steered, locale);
+      if (nextUrl !== checkoutUrl) {
+        try {
+          const updated = await supabaseRpcService<PaymentRow>(
+            env,
+            "attach_payment_provider_order",
+            {
+              p_payment_id: pending.id,
+              p_provider_payment_id: providerOrderId,
+              p_checkout_url: nextUrl,
+              p_environment: pending.environment,
+              p_payment_method: "card",
+              p_expires_at: pending.expires_at ?? null,
+            }
+          );
+          if (updated && updated.id) current = updated;
+        } catch {
+          // Kalıcı yazılamazsa yanıt yine yönlendirilmiş adresle döner.
+        }
+        checkoutUrl = nextUrl;
+      }
+    }
+    await attachSellerPaymentLink(env, order.id, current.id);
+    return json(sellerOrderCheckoutPayload(current, checkoutUrl, order));
+  };
+
+  for (const route of routes.slice(0, MAX_ATTEMPTS)) {
+    const routeMode: "live" | "test" = route.provider_mode === "live" ? "live" : "test";
+    const routeAdapter = adapterFor(env, route.provider_code);
+    if (!routeAdapter) continue;
+    if (!routeAdapter.isConfigured(routeMode)) {
+      lastError = "provider_not_configured";
+      continue;
+    }
+
+    const prepareArgs = {
+      p_order_id: order.id,
+      p_user_id: user.id,
+      p_provider: route.provider_code,
+      p_environment: routeMode,
+    };
+
+    let payment: PaymentRow;
+    try {
+      payment = await supabaseRpcService<PaymentRow>(env, "seller_prepare_payment", prepareArgs);
+    } catch (err) {
+      return prepareErrorResponse(err);
+    }
+    if (!payment?.id) return json({ error: "payment_record_failed" }, 500);
+
+    // Aynı sipariş için açık bağlantı varsa (ikinci dokunuş / sayfadan dönüş)
+    // yeni sağlayıcı siparişi açmadan mevcut bağlantı döner.
+    if (payment.status === "requires_action" && payment.checkout_url && payment.provider_payment_id) {
+      const expiresAt = payment.expires_at ? new Date(payment.expires_at).getTime() : 0;
+      if (!expiresAt || expiresAt > Date.now()) {
+        return reusePendingPayment(payment);
+      }
+      // Süresi dolmuş bağlantı: kaydı düşür, yeni deneme aç.
+      try {
+        await supabaseRpcService(env, "apply_payment_failure", {
+          p_payment_id: payment.id,
+          p_failure_code: "expired",
+        });
+      } catch {
+        // Düşürülemezse aşağıdaki yeni kayıt denemesi yine de denenir.
+      }
+      try {
+        payment = await supabaseRpcService<PaymentRow>(env, "seller_prepare_payment", prepareArgs);
+      } catch (err) {
+        return prepareErrorResponse(err);
+      }
+      if (!payment?.id) return json({ error: "payment_record_failed" }, 500);
+      if (payment.status === "requires_action" && payment.checkout_url && payment.provider_payment_id) {
+        return reusePendingPayment(payment);
+      }
+    }
+
+    const mode: "live" | "test" = payment.environment === "live" ? "live" : "test";
+    const adapter = adapterFor(env, payment.provider) ?? routeAdapter;
+    if (!adapter.isConfigured(mode)) {
+      lastError = "provider_not_configured";
+      continue;
+    }
+
+    const successUrl = `${site}/app/coins?checkout=success&payment_id=${payment.id}&provider=${encodeURIComponent(
+      payment.provider
+    )}&seller_order=${order.id}`;
+    const cancelUrl = `${site}/app/coins?checkout=cancelled&payment_id=${payment.id}&seller_order=${order.id}`;
+
+    try {
+      const created = await adapter.createCheckout({
+        amountMinor: payment.amount_minor,
+        currency: payment.currency,
+        email: user.email,
+        description: `Fastcoin Order #FC-${order.order_no} — ${order.coins} Coins`,
+        successUrl,
+        cancelUrl,
+        method: "card",
+        preferredRail,
+        buyerCountry,
+        mode,
+      });
+
+      // Yönlendirmeden önce sağlayıcı siparişi ve URL kalıcı olarak yazılır.
+      const checkoutUrl =
+        payment.provider === "utopay"
+          ? withCheckoutLocale(created.checkoutUrl, locale)
+          : created.checkoutUrl;
+      const attached = await supabaseRpcService<PaymentRow>(
+        env,
+        "attach_payment_provider_order",
+        {
+          p_payment_id: payment.id,
+          p_provider_payment_id: created.providerOrderId,
+          p_checkout_url: checkoutUrl,
+          p_environment: created.mode,
+          p_payment_method: "card",
+          p_expires_at: created.expiresAt,
+        }
+      );
+
+      await attachSellerPaymentLink(env, order.id, payment.id);
+      return json(
+        sellerOrderCheckoutPayload(
+          attached && attached.id ? attached : payment,
+          checkoutUrl,
+          order
+        )
+      );
+    } catch (err) {
+      // Eşzamanlı ikinci dokunuş aynı ödeme kaydına bağlantıyı yazmış olabilir;
+      // bu durumda kaydı başarısız saymadan onun bağlantısı döner.
+      const current = await fetchPaymentForUser(env, payment.id, user.id).catch(() => null);
+      if (
+        current &&
+        current.status === "requires_action" &&
+        current.checkout_url &&
+        current.provider_payment_id
+      ) {
+        return reusePendingPayment(current);
+      }
+
+      const failureCode =
+        err instanceof ProviderOrderNotCreatedError
+          ? err.message.slice(0, 60)
+          : "provider_error";
+      try {
+        await supabaseRpcService(env, "apply_payment_failure", {
+          p_payment_id: payment.id,
+          p_failure_code: failureCode,
+        });
+      } catch {
+        // Kayıt pending kalabilir; sipariş oluşmadıysa coin yüklenmez.
+      }
+
+      if (err instanceof ProviderOrderNotCreatedError && err.definitive) {
+        lastError = err.message;
+        continue;
+      }
+      // Belirsiz sonuç: aynı sipariş için başka sağlayıcı denenmez.
+      return json({ error: "payment_ambiguous", provider: payment.provider }, 502);
+    }
+  }
+
+  if (lastError === "card_unavailable") return json({ error: "card_unavailable" }, 409);
+  if (lastError === "card_route_lookup_failed") return json({ error: lastError }, 503);
   return json({ error: lastError || "checkout_unavailable" }, 502);
 }
 

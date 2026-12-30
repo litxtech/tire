@@ -29,6 +29,17 @@ import {
 } from '@/features/admin/ui';
 import { supabase } from '@/services/supabase';
 
+/** Haftalık ödeme günü: ISO 1=Pazartesi ... 7=Pazar. */
+const PAYOUT_WEEKDAY_NAMES: Record<number, string> = {
+  1: 'Pazartesi',
+  2: 'Salı',
+  3: 'Çarşamba',
+  4: 'Perşembe',
+  5: 'Cuma',
+  6: 'Cumartesi',
+  7: 'Pazar',
+};
+
 interface CreatorOpenWithdrawal {
   id: string;
   amount_minor: number;
@@ -57,6 +68,8 @@ interface CreatorEarningRow {
 interface CreatorEarningsSummary {
   threshold_minor: number;
   min_withdrawal_minor: number;
+  payout_cadence: 'weekly' | 'monthly';
+  payout_weekday: number;
   payout_batch_day: number;
   next_payout_date: string;
   creators: number;
@@ -257,8 +270,14 @@ export default function AdminCreatorEarningsScreen() {
   const total = data?.total ?? 0;
   const focusUserId = params.user_id ?? null;
   const focused = focusUserId ? rows.find((row) => row.user_id === focusUserId) ?? null : null;
-  const thresholdMinor = summary?.threshold_minor ?? 5000;
-  const minMinor = summary?.min_withdrawal_minor ?? 7500;
+  const thresholdMinor = summary?.threshold_minor ?? 1000;
+  const minMinor = summary?.min_withdrawal_minor ?? 2000;
+  const weeklyDayName = (day: number) => PAYOUT_WEEKDAY_NAMES[day] ?? `${day}. gün`;
+  const payoutCycleText = summary
+    ? summary.payout_cadence === 'weekly'
+      ? `ödemeler her hafta ${weeklyDayName(summary.payout_weekday)} günü toplanır`
+      : `ödemeler her ayın ${summary.payout_batch_day}. günü toplanır`
+    : '';
 
   return (
     <AdminPage>
@@ -313,10 +332,10 @@ export default function AdminCreatorEarningsScreen() {
         </View>
 
         <InfoBanner>
-          Çekilebilir kazancı ${(thresholdMinor / 100).toFixed(0)} eşiğine ulaşan her yaratıcı
+          Çekilebilir kazancı {fmtMoney(minMinor)} eşiğine ulaşan her yaratıcı
           için çekim yetkili yöneticilere bir kez bildirim gider. Bu ekran Supabase Realtime ile
           anlık güncellenir; bağlantı koparsa 30 saniyede bir yenilenir. Minimum çekim{' '}
-          {fmtMoney(minMinor)}; ödemeler her ayın {summary?.payout_batch_day ?? 5}. günü toplanır.
+          {fmtMoney(minMinor)}; {payoutCycleText}.
         </InfoBanner>
 
         {focusUserId ? (
@@ -371,7 +390,7 @@ export default function AdminCreatorEarningsScreen() {
                 tone={summary.ready_count > 0 ? 'success' : 'default'}
               />
               <StatTile
-                label="$50 eşiğinde"
+                label={`${fmtMoney(thresholdMinor)} üzeri`}
                 value={fmtNumber(summary.near_count)}
                 hint={`Sonraki ödeme: ${summary.next_payout_date}`}
                 tone={summary.near_count > 0 ? 'accent' : 'default'}
@@ -382,8 +401,16 @@ export default function AdminCreatorEarningsScreen() {
               />
               <StatTile
                 label="Ödeme günü"
-                value={`${summary.payout_batch_day}. gün`}
-                hint="Europe/Istanbul"
+                value={
+                  summary.payout_cadence === 'weekly'
+                    ? weeklyDayName(summary.payout_weekday)
+                    : `${summary.payout_batch_day}. gün`
+                }
+                hint={
+                  summary.payout_cadence === 'weekly'
+                    ? 'Her hafta · Europe/Istanbul'
+                    : 'Her ay · Europe/Istanbul'
+                }
               />
             </StatGrid>
           </>
@@ -422,14 +449,15 @@ export default function AdminCreatorEarningsScreen() {
 
         {rows.length > 0 ? <SectionTitle>Yaratıcılar</SectionTitle> : null}
 
-        {rows.map((row) => {
+        {rows.map((row, index) => {
           const state = rowState(row, minMinor, thresholdMinor);
           const highlighted = focusUserId === row.user_id;
           const progress = minMinor > 0 ? Math.min(1, row.available_minor / minMinor) : 1;
           const remaining = Math.max(0, minMinor - row.available_minor);
           return (
             <Pressable
-              key={row.user_id}
+              // Aynı yaratıcı iki satırda dönerse bile React anahtarı tekil kalsın.
+              key={`${row.user_id}-${index}`}
               accessibilityRole="button"
               accessibilityLabel={`@${row.username ?? shortId(row.user_id)} kullanıcısını aç`}
               onPress={() => router.push(`/admin/users/${row.user_id}`)}

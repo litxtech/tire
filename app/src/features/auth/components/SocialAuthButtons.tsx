@@ -52,6 +52,11 @@ interface SocialAuthButtonsProps {
   onError: (messageKey: TranslationKey | null) => void;
   /** 'hero': koyu cam kart üzerinde yan yana; 'stacked': varsayılan alt alta. */
   variant?: 'stacked' | 'hero';
+  /**
+   * Sosyal giriş başlamadan önce çağrılır (ör. kayıt ekranındaki ajans kodunu
+   * bekleyen koda yazmak). `false` dönerse sosyal giriş başlatılmaz.
+   */
+  onBeforeContinue?: () => Promise<boolean> | boolean;
 }
 
 function socialErrorKey(provider: Provider, error: unknown): TranslationKey {
@@ -201,7 +206,12 @@ function SocialButton({ provider, label, busy, dimmed, disabled, hero, onPress }
   return <View style={{ borderRadius: 16 }}>{button}</View>;
 }
 
-export function SocialAuthButtons({ disabled = false, onError, variant = 'stacked' }: SocialAuthButtonsProps) {
+export function SocialAuthButtons({
+  disabled = false,
+  onError,
+  variant = 'stacked',
+  onBeforeContinue,
+}: SocialAuthButtonsProps) {
   const { t } = useI18n();
   const [busy, setBusy] = useState<Provider | null>(null);
   const [appleAvailable, setAppleAvailable] = useState(false);
@@ -231,6 +241,15 @@ export function SocialAuthButtons({ disabled = false, onError, variant = 'stacke
 
   async function handle(provider: Provider) {
     onError(null);
+    if (onBeforeContinue) {
+      let proceed = false;
+      try {
+        proceed = await onBeforeContinue();
+      } catch {
+        proceed = false;
+      }
+      if (!proceed) return;
+    }
     setBusy(provider);
     try {
       if (provider === 'apple') await signInWithApple();

@@ -1,7 +1,12 @@
 import type { Href } from 'expo-router';
 import type { TranslationKey } from '@/i18n';
+import { storyHref } from '@/features/stories/routes';
 import type { NotificationEntry, NotificationKind } from './types';
 import { dataString } from './utils';
+import { agencyAdminLink, agencySchemeLink } from './agencyAdmin';
+import { agencyOwnerCopy, agencyOwnerLink } from './agencyOwner';
+import { normalizeAdminDeepLink } from './adminLinks';
+import { formatUsd } from '@/features/earnings/format';
 
 type NotificationBadgeIcon =
   | 'heart'
@@ -14,7 +19,11 @@ type NotificationBadgeIcon =
   | 'gift'
   | 'wallet'
   | 'megaphone'
-  | 'pricetag';
+  | 'pricetag'
+  | 'film'
+  | 'calendar'
+  | 'add-circle'
+  | 'videocam';
 
 export const NOTIFICATION_BADGES: Record<NotificationKind, { icon: NotificationBadgeIcon }> = {
   like: { icon: 'heart' },
@@ -28,8 +37,46 @@ export const NOTIFICATION_BADGES: Record<NotificationKind, { icon: NotificationB
   gift: { icon: 'gift' },
   private_photo_sale: { icon: 'pricetag' },
   finance: { icon: 'wallet' },
+  // Hikâye olayları ayrı ikonlarla ayrılır: beğeni ve yeni hikâye şeridi
+  // temsil eder, yanıt sohbete gittiğini, add-circle ise paylaşımı söyler.
+  story_like: { icon: 'film' },
+  story_reply: { icon: 'chatbubble' },
+  new_story: { icon: 'add-circle' },
+  // Arkadaş canlı yayın açtı: kamera ikonu, tıklanınca yayın sahnesi açılır.
+  live_start: { icon: 'videocam' },
+  // Otomatik eşleştirme odası: kalp ikonu, aktör (karşı taraf) adıyla birlikte.
+  auto_match: { icon: 'heart' },
+  // Seans ayır: takvim ikonu, randevu türünü avatar rozetinde ayırır.
+  reservation: { icon: 'calendar' },
   system: { icon: 'megaphone' },
 };
+
+/**
+ * Sunucunun `data.stage` değeri → bildirimin devam cümlesi. Aşama adları
+ * 20270230010200_story_reservations_notify.sql ile birebir aynı olmalı;
+ * aktör adı satırda otomatik öne çıktığı için cümleler isimsiz de okunur.
+ */
+export const RESERVATION_COPY: Record<string, TranslationKey> = {
+  confirmed_author: 'notifications.reservation.confirmedAuthor',
+  confirmed_reserver: 'notifications.reservation.confirmedReserver',
+  reminder_author: 'notifications.reservation.reminderAuthor',
+  reminder_reserver: 'notifications.reservation.reminderReserver',
+  dialing: 'notifications.reservation.dialing',
+  started: 'notifications.reservation.started',
+  earned: 'notifications.reservation.earned',
+  refunded: 'notifications.reservation.refunded',
+  cancelled_by_author: 'notifications.reservation.cancelledByAuthor',
+  cancelled_by_reserver: 'notifications.reservation.cancelledByReserver',
+};
+
+/** Seans bildirimindeki saati cihazın yerel diliminde "SS:DD" olarak yazar. */
+function localTimeLabel(startsAt: string): string | null {
+  if (!startsAt) return null;
+  const date = new Date(startsAt);
+  if (Number.isNaN(date.getTime())) return null;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 export const TASK_COPY: Record<string, TranslationKey> = {
   daily_tasks: 'notifications.task.dailyTasks',
@@ -47,6 +94,7 @@ export const TASK_COPY: Record<string, TranslationKey> = {
   campaign_started: 'notifications.task.campaignStarted',
   referral_link_opened: 'notifications.task.referralLinkOpened',
   referral_joined: 'notifications.task.referralJoined',
+  referral_registration_completed: 'notifications.task.referralRegistrationCompleted',
   referral_registration_reward: 'notifications.task.referralRegistrationReward',
   referral_call_completed: 'notifications.task.referralCallCompleted',
   referral_call_reward: 'notifications.task.referralCallReward',
@@ -86,6 +134,24 @@ export const FINANCE_COPY: Record<string, TranslationKey> = {
   kyc_verified: 'notifications.finance.kycVerified',
   kyc_rejected: 'notifications.finance.kycRejected',
   kyc_resubmission: 'notifications.finance.kycResubmission',
+  wallet_document: 'notifications.finance.walletDocument',
+};
+
+/** Dost / sevgili ilişkilerinde arkadaşlık bildirimlerine özel cümleler. */
+const RELATION_NOTIFICATION_COPY: Record<
+  string,
+  { request: TranslationKey; kindRequest: TranslationKey; accept: TranslationKey }
+> = {
+  dost: {
+    request: 'notifications.friendRequestDostRest',
+    kindRequest: 'notifications.friendKindRequestDostRest',
+    accept: 'notifications.friendAcceptDostRest',
+  },
+  partner: {
+    request: 'notifications.friendRequestPartnerRest',
+    kindRequest: 'notifications.friendKindRequestPartnerRest',
+    accept: 'notifications.friendAcceptPartnerRest',
+  },
 };
 
 export interface NotificationDescription {
@@ -120,12 +186,32 @@ export function describeNotification(
         : t('notifications.commentRest');
       detail = dataString(entry.data, 'body');
       break;
-    case 'friend_request':
-      rest = t('notifications.friendRequestRest');
+    case 'friend_request': {
+      const relationKind = dataString(entry.data, 'relation_kind') ?? '';
+      const copy = RELATION_NOTIFICATION_COPY[relationKind];
+      if (dataString(entry.data, 'mode') === 'kind') {
+        rest = t(copy ? copy.kindRequest : 'notifications.friendKindRequestFriendRest');
+      } else {
+        rest = t(copy ? copy.request : 'notifications.friendRequestRest');
+      }
       break;
-    case 'friend_accept':
-      rest = t('notifications.friendAcceptRest');
+    }
+    case 'friend_accept': {
+      const relationKind = dataString(entry.data, 'relation_kind') ?? '';
+      // İlişki türü düşürüldüğünde (sevgili → dost/arkadaş) karşı taraf onayı
+      // beklenmeden uygulanır ve "kabul edildi" değil "güncellendi" denir.
+      if (dataString(entry.data, 'mode') === 'downgrade') {
+        rest = t(
+          relationKind === 'dost'
+            ? 'notifications.relationDowngradeDostRest'
+            : 'notifications.relationDowngradeFriendRest'
+        );
+        break;
+      }
+      const copy = RELATION_NOTIFICATION_COPY[relationKind];
+      rest = t(copy ? copy.accept : 'notifications.friendAcceptRest');
       break;
+    }
     case 'profile_view':
       rest = t('notifications.profileViewRest');
       break;
@@ -151,11 +237,14 @@ export function describeNotification(
           ? dataString(entry.data, 'reason') ?? dataString(entry.data, 'resolution')
           : null;
       const coins = Number(entry.data.coins);
+      const amountMinor = Number(entry.data.amount_minor);
       const parts = [
         taskTitle,
-        Number.isFinite(coins) && coins > 0
-          ? t('notifications.task.coinDetail', { count: formatNumber(coins) })
-          : null,
+        Number.isFinite(amountMinor) && amountMinor > 0
+          ? t('notifications.task.cashDetail', { amount: formatUsd(amountMinor, locale) })
+          : Number.isFinite(coins) && coins > 0
+            ? t('notifications.task.coinDetail', { count: formatNumber(coins) })
+            : null,
         reason,
       ].filter((part): part is string => Boolean(part && part.trim()));
       detail = parts.length > 0 ? parts.join(' · ') : null;
@@ -181,6 +270,43 @@ export function describeNotification(
           : null;
       break;
     }
+    case 'story_like':
+      rest =
+        entry.count > 1
+          ? t('notifications.storyLikeMoreRest', { count: entry.count - 1 })
+          : t('notifications.storyLikeRest');
+      break;
+    case 'story_reply':
+      rest = t('notifications.storyReplyRest');
+      detail = dataString(entry.data, 'body');
+      break;
+    case 'new_story':
+      rest = t('notifications.newStoryRest');
+      break;
+    case 'live_start':
+      rest = t('notifications.liveStartRest');
+      break;
+    case 'auto_match':
+      // Sistem en uygun çifti seçip odayı açar; satırda karşı tarafın adı öne
+      // çıkar, cümle "en uygun çiftsiniz, tanışın" davetini tamamlar.
+      rest = t('notifications.autoMatchRest');
+      break;
+    case 'reservation': {
+      // Aşama metninin altına seans saati ve kapora yazılır: kullanıcı
+      // bildirimi kapatmadan "ne zaman, kaç coin" sorularını cevaplar.
+      const stage = dataString(entry.data, 'stage') ?? '';
+      rest = t(RESERVATION_COPY[stage] ?? 'notifications.reservation.confirmedReserver');
+      const clock = localTimeLabel(dataString(entry.data, 'starts_at') ?? '');
+      const coins = Number(entry.data.price_coins);
+      const parts = [
+        clock ? t('notifications.reservation.at', { time: clock }) : null,
+        Number.isFinite(coins) && coins > 0
+          ? t('notifications.reservation.depositCoins', { count: formatNumber(coins) })
+          : null,
+      ].filter((part): part is string => Boolean(part));
+      detail = parts.length > 0 ? parts.join(' · ') : null;
+      break;
+    }
     case 'finance': {
       const financeKind = dataString(entry.data, 'finance_kind') ?? '';
       title = t(FINANCE_COPY[financeKind] ?? 'notifications.finance.generic');
@@ -198,6 +324,11 @@ export function describeNotification(
             : null;
       } else if (financeKind === 'withdrawal_completed') {
         detail = t('notifications.finance.withdrawalCompletedDetail');
+      } else if (financeKind === 'wallet_document') {
+        const documentTitle = dataString(entry.data, 'title');
+        detail = documentTitle
+          ? t('notifications.finance.walletDocumentDetail', { title: documentTitle })
+          : t('notifications.finance.walletDocumentDetailGeneric');
       }
       break;
     }
@@ -214,6 +345,15 @@ export function describeNotification(
               coins: formatNumber(coins),
             })
           : null;
+        break;
+      }
+      // Ajans ekibine giden olaylar (başvuru, davet, ödeme, komisyon) cihaz
+      // diline çevrilmiş başlık ve açıklamayla gösterilir; sunucu metinleri
+      // İngilizce yazıldığı için ham hâlde bırakılmaz.
+      const agencyCopy = agencyOwnerCopy(entry.data, t);
+      if (agencyCopy) {
+        title = agencyCopy.title;
+        detail = agencyCopy.detail;
         break;
       }
       const source = dataString(entry.data, 'source');
@@ -234,29 +374,82 @@ export function describeNotification(
  * Sistem bildiriminin uygulama içi hedef bağlantısı. Varsayılan
  * '/notifications' bağlantısı aynı listeye dönmek olduğu için yok sayılır.
  */
+function hrefToString(link: Href | null): string | null {
+  if (!link) return null;
+  if (typeof link === 'string') return link;
+  const record = link as unknown as { pathname?: string; params?: Record<string, unknown> };
+  if (typeof record.pathname !== 'string') return null;
+  const query = Object.entries(record.params ?? {})
+    .filter(([, value]) => value !== undefined && value !== null && value !== '')
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`);
+  return query.length > 0 ? `${record.pathname}?${query.join('&')}` : record.pathname;
+}
+
 export function systemActionLink(entry: NotificationEntry): string | null {
   if (entry.kind !== 'system') return null;
+  // Ajans ekibine giden olaylar: başvuru bildirimi ilgili başvuruyu ve adayın
+  // istatistiklerini doğrudan açar; diğer olaylar kendi ajans bölümüne gider.
+  const agencyLink = hrefToString(agencyOwnerLink(entry.data));
+  if (agencyLink) return agencyLink;
   let deepLink = dataString(entry.data, 'deep_link');
+  // Eski ajans kayıtları `sigo://agency/...` şeması taşıyabilir; uygulama içi
+  // yol adresine çevrilir (örn. devralma ekranı, görev listesi).
+  if (deepLink) deepLink = agencySchemeLink(deepLink) ?? deepLink;
   // Destek bildirimleri tarihsel olarak /support/<id> yazıyor; ekran /help/<id>.
   if (deepLink && deepLink.startsWith('/support/')) {
     deepLink = `/help/${deepLink.slice('/support/'.length)}`;
   }
+  // Yönetici @sigo sohbeti, destek ve web panelinde kalan diğer yönetici
+  // bağlantıları uygulama içi karşılıklarına doğrudan çevrilir; ara
+  // yönlendirme ekranına uğramaz.
+  if (deepLink && deepLink.startsWith('/admin/')) {
+    deepLink = normalizeAdminDeepLink(deepLink);
+  }
   if (deepLink && deepLink.startsWith('/') && deepLink !== '/notifications') {
     return deepLink;
   }
-  return null;
+  // Yönetici hedefli ajans olayları (başvuru, ödeme, doğrulama) eski
+  // kayıtlarda `deep_link` taşımaz; hedef yönetim ekranına veriden türetilir.
+  return agencyAdminLink(entry.data);
+}
+
+/**
+ * Sistem bildiriminin web bağlantısı. Yöneticinin toplu bildiriminde
+ * `https://…` adresi verilmişse uygulama içi tarayıcıda açılır; uygulama içi
+ * yol (`/wallet` gibi) taşıyan bağlantılar burada null döner.
+ */
+export function systemExternalLink(entry: NotificationEntry): string | null {
+  if (entry.kind !== 'system') return null;
+  const source = dataString(entry.data, 'source');
+  const candidate =
+    source === 'broadcast'
+      ? dataString(entry.data, 'link') ?? dataString(entry.data, 'deep_link')
+      : dataString(entry.data, 'deep_link');
+  if (!candidate) return null;
+  return /^https?:\/\/\S+$/i.test(candidate) ? candidate : null;
 }
 
 /**
  * Yönetici olay bildirimleri (admin_alert) tıklanınca detay kartına değil,
  * doğrudan hedef yönetici ekranına gider (ör. yeni kayıt ->
- * /admin/users/<id> bilgi profili).
+ * /admin/users/<id> bilgi profili). Yöneticilere yazılan ajans olayları da
+ * aynı şekilde ilgili yönetim bölümüne bağlanır.
  */
 export function adminAlertLink(entry: NotificationEntry): string | null {
   if (entry.kind !== 'system') return null;
-  if (dataString(entry.data, 'source') !== 'admin_alert') return null;
+  if (dataString(entry.data, 'source') !== 'admin_alert') {
+    const agencyLink = agencyAdminLink(entry.data);
+    return agencyLink && agencyLink.startsWith('/admin/') ? agencyLink : null;
+  }
   const deepLink = systemActionLink(entry);
-  return deepLink && deepLink.startsWith('/admin/') ? deepLink : null;
+  // Destek kutusu uygulama içine taşındığı için /destek* hedefleri de geçerli;
+  // web'deki satıcı bağlantıları uygulama içi /fastcoin sohbetine çevrilir.
+  return deepLink &&
+    (deepLink.startsWith('/admin/') ||
+      deepLink.startsWith('/destek') ||
+      deepLink.startsWith('/fastcoin/'))
+    ? deepLink
+    : null;
 }
 
 /** Bildirimin doğrudan açacağı uygulama hedefi; yoksa null (detay sayfası). */
@@ -278,6 +471,13 @@ export function notificationTarget(entry: NotificationEntry): Href | null {
         : null;
     }
     case 'friend_request':
+      // İlişki türü değişikliği isteği profil sayfasında onaylanır.
+      if (dataString(entry.data, 'mode') === 'kind' && entry.actor) {
+        return {
+          pathname: '/u/[username]',
+          params: { username: entry.actor.username, id: entry.actor.id },
+        };
+      }
       return '/friends?tab=incoming' as Href;
     case 'friend_accept':
     case 'profile_view':
@@ -295,6 +495,39 @@ export function notificationTarget(entry: NotificationEntry): Href | null {
       return '/calls';
     case 'private_photo_sale':
       return '/private-photos/sales';
+    case 'story_like':
+    case 'new_story': {
+      // Beğeni ve yeni hikâye doğrudan oynatıcıyı açar; author_id şeridin
+      // hangi diziyi göstereceğini belirler.
+      const storyId = dataString(entry.data, 'story_id');
+      return storyId ? storyHref(storyId, dataString(entry.data, 'author_id')) : null;
+    }
+    case 'story_reply': {
+      // Yanıt DM'de yaşadığı için önce sohbete, sohbet yoksa hikâyeye düşülür.
+      const conversationId = dataString(entry.data, 'conversation_id');
+      if (conversationId) return { pathname: '/chat/[id]', params: { id: conversationId } };
+      const storyId = dataString(entry.data, 'story_id');
+      return storyId ? storyHref(storyId, dataString(entry.data, 'author_id')) : null;
+    }
+    case 'live_start': {
+      // Bildirim doğrudan yayın sahnesine gider; yayın bittiyse sahne kendi
+      // "yayın sona erdi" kapısını gösterir.
+      const liveId = dataString(entry.data, 'live_id');
+      if (liveId) return { pathname: '/live/[id]', params: { id: liveId } };
+      const deepLink = dataString(entry.data, 'deep_link');
+      return deepLink && deepLink.startsWith('/live/') ? (deepLink as Href) : null;
+    }
+    case 'auto_match': {
+      // Bildirim doğrudan açılan otomatik eşleştirme odasına götürür.
+      const conversationId = dataString(entry.data, 'conversation_id');
+      return conversationId ? { pathname: '/chat/[id]', params: { id: conversationId } } : null;
+    }
+    case 'reservation': {
+      // Seans ayır listesi istemciden kaldırıldı: eski/elde kalan bildirimlerde
+      // yalnızca doğrudan görüşmeye giden bağlantı açılır, diğerleri bir şey yapmaz.
+      const link = dataString(entry.data, 'deep_link');
+      return link && link.startsWith('/call/') ? (link as Href) : null;
+    }
     case 'task': {
       const taskKind = dataString(entry.data, 'task_kind') ?? '';
       const deepLink = dataString(entry.data, 'deep_link');
@@ -303,19 +536,42 @@ export function notificationTarget(entry: NotificationEntry): Href | null {
     }
     case 'finance': {
       const financeKind = dataString(entry.data, 'finance_kind') ?? '';
+      if (financeKind === 'wallet_document') {
+        // Cüzdanın Belgeler sekmesi açılır; belge kimliği varsa o belge
+        // kendiliğinden görüntüleyicide açılır.
+        const documentId = dataString(entry.data, 'document_id');
+        return {
+          pathname: '/wallet',
+          params: documentId ? { tab: 'documents', doc: documentId } : { tab: 'documents' },
+        } as Href;
+      }
+      if (financeKind === 'withdrawal_completed') {
+        // Ödeme gönderildi bildirimi belge içeriyorsa cüzdanın Belgeler
+        // sekmesinde o belge doğrudan açılır.
+        const documentId = dataString(entry.data, 'document_id');
+        if (documentId) {
+          return {
+            pathname: '/wallet',
+            params: { tab: 'documents', doc: documentId },
+          } as Href;
+        }
+      }
       if (financeKind.startsWith('withdrawal_')) return '/earnings/withdrawals';
       if (financeKind.startsWith('kyc_')) return '/earnings/kyc';
       return '/wallet';
     }
     case 'system': {
+      // Ajans ekibine giden olaylar (başvuru, davet, ödeme, komisyon) detay
+      // kartına değil, doğrudan ilgili ajans ekranına gider.
+      const agencyOwner = agencyOwnerLink(entry.data);
+      if (agencyOwner) return agencyOwner;
       // Yöneticinin açtığı kimlik/banka talebi tek dokunuşta forma veya KYC akışına götürür;
-      // duyuru zilleri doğrudan duyurunun kendisine gider (FAZ 4 deep_link);
+      // toplu bildirimlerde uygulama içi bir yol verildiyse doğrudan oraya gider;
       // diğer sistem bildirimleri eskisi gibi detay sayfasında açılır.
       const source = dataString(entry.data, 'source');
-      if (source !== 'info_request' && source !== 'announcement') return null;
+      if (source !== 'info_request' && source !== 'broadcast') return null;
       const link = dataString(entry.data, 'deep_link');
-      if (!link || !link.startsWith('/')) return null;
-      if (source === 'announcement' && !link.startsWith('/announcements/')) return null;
+      if (!link || !link.startsWith('/') || link === '/notifications') return null;
       return link as Href;
     }
     default:

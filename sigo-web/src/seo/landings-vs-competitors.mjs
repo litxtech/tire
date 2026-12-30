@@ -23,7 +23,7 @@ export const VS_COMPETITOR_LANDINGS = [
     'Both apps are for adults who want to meet people, but they start from opposite ideas. Azar is built around random matching and live social features; Sigo starts from a nearby profile and a private message. Here is a neutral comparison.',
     [
       ['What Azar is known for', 'Azar is a social discovery app associated with random video and voice matching, filters and casual live conversations. Features and pricing can change, so check Azar’s own official store listing for current details. Sigo is not affiliated with Azar and does not use its logo or content.'],
-      ['How Sigo differs', 'Sigo has no random roulette. You browse nearby adult profiles by approximate distance, open one and send a private message; voice or video calls start only from an existing chat when both agree. Messages can be translated in the chat, and there is no public feed, live room or group broadcast.'],
+      ['How Sigo differs', 'Sigo has no random roulette. You browse nearby adult profiles by approximate distance, open one and send a private message; voice or video calls start only from an existing chat when both agree. Messages can be translated in the chat, and there is no forced live room or group broadcast.'],
       ['Which one should you choose?', 'Choose Azar if you specifically want instant random matching and its live formats. Choose Sigo if you prefer a profile-first pace, private one-to-one conversation, nearby discovery by approximate distance and consent-based calls. Both are 18+ spaces; never send money or share your exact location with someone you just met.'],
     ],
     [
@@ -39,7 +39,7 @@ export const VS_COMPETITOR_LANDINGS = [
     'OmeTV is usually associated with pressing a button and meeting a random person on camera. Sigo takes the opposite approach: you see a nearby adult profile, send a private message, and only start a call if both people agree.',
     [
       ['What OmeTV is known for', 'OmeTV is a video chat service associated with random one-to-one video meetings between strangers, with instant skip/next controls. Its features and availability vary by country and store listing; check OmeTV’s official pages for current details. Sigo is not affiliated with OmeTV.'],
-      ['How Sigo works instead', 'Sigo is chat-first and adults-only 18+. You discover nearby profiles by approximate distance, read a little before writing, and keep the conversation private. Voice and video calls start only inside an existing chat when both accept, and in-chat translation helps when languages differ. There is no automatic camera, no roulette and no public room.'],
+      ['How Sigo works instead', 'Sigo is chat-first and adults-only 18+. You discover nearby profiles by approximate distance, read a little before writing, and keep the conversation private. Voice and video calls start only inside an existing chat when both accept, and in-chat translation helps when languages differ. There is no automatic camera and no anonymous roulette, and rooms are optional.'],
       ['Safety and pace', 'If you want instant surprise, a random video service fits that mood. If you want to know who you are writing to and control when the camera turns on, Sigo is built for that. In either case, keep exact address, workplace and payment details private, and report anyone who pressures you for money, photos or off-app contact.'],
     ],
     [
@@ -55,7 +55,7 @@ export const VS_COMPETITOR_LANDINGS = [
     'İki uygulama da yetişkinlerin insanlarla tanışması için var; ama başlangıç noktaları zıt. Azar rastgele eşleşme ve canlı sosyal formatlarla anılır; Sigo ise yakınındaki bir profil ve özel mesajla başlar. Tarafsız karşılaştırma aşağıda.',
     [
       ['Azar neyle bilinir?', 'Azar, rastgele görüntülü ve sesli eşleşme, filtreler ve canlı sohbet formatlarıyla anılan bir sosyal keşif uygulamasıdır. Özellikler ve fiyatlar değişebilir; güncel bilgi için Azar’ın kendi resmi mağaza sayfasına bak. Sigo, Azar ile bağlantılı değildir ve onun logosunu veya içeriğini kullanmaz.'],
-      ['Sigo nasıl farklı?', 'Sigo’da rastgele rulet yoktur. Yakınındaki yetişkin profillerini yaklaşık mesafeyle görür, birini açar ve özel mesaj yazarsın; sesli veya görüntülü arama yalnızca mevcut sohbetten ve iki taraf da istediğinde başlar. Mesajlar sohbette çevrilebilir; herkese açık akış, canlı oda veya grup yayını yoktur.'],
+      ['Sigo nasıl farklı?', 'Sigo’da rastgele rulet yoktur. Yakınındaki yetişkin profillerini yaklaşık mesafeyle görür, birini açar ve özel mesaj yazarsın; sesli veya görüntülü arama yalnızca mevcut sohbetten ve iki taraf da istediğinde başlar. Mesajlar sohbette çevrilebilir; isteğe bağlı paylaşım, canlı oda veya grup yayını yoktur.'],
       ['Hangisi size uygun?', 'Anında rastgele eşleşme ve canlı formatlarını özellikle istiyorsan Azar’a bak. Profil odaklı bir tempo, özel bire bir sohbet, yaklaşık mesafeyle yakın keşfi ve karşılıklı onaylı arama istiyorsan Sigo daha uygun. İkisi de 18+ alanlardır; yeni tanıştığın birine asla para gönderme veya tam konumunu paylaşma.'],
     ],
     [
@@ -103,7 +103,7 @@ export const VS_COMPETITOR_LANDINGS = [
     'OmeTV suele asociarse con pulsar un botón y encontrarte en cámara con una persona al azar. Sigo hace lo contrario: ves un perfil adulto cercano, envías un mensaje privado y solo inicias una llamada si ambos están de acuerdo.',
     [
       ['Qué caracteriza a OmeTV', 'OmeTV es un servicio de videochat asociado a encuentros de vídeo aleatorios uno a uno entre desconocidos, con controles de saltar/siguiente. Sus funciones y disponibilidad varían según país y tienda; consulta sus páginas oficiales para detalles actuales. Sigo no está afiliada a OmeTV.'],
-      ['Cómo funciona Sigo en cambio', 'Sigo prioriza el chat y es solo para adultos 18+. Descubres perfiles cercanos por distancia aproximada, lees un poco antes de escribir y mantienes la conversación privada. Las llamadas de voz y vídeo solo empiezan dentro de un chat existente cuando ambos aceptan, y la traducción en el chat ayuda si los idiomas difieren. Sin cámara automática, sin ruleta y sin salas públicas.'],
+      ['Cómo funciona Sigo en cambio', 'Sigo prioriza el chat y es solo para adultos 18+. Descubres perfiles cercanos por distancia aproximada, lees un poco antes de escribir y mantienes la conversación privada. Las llamadas de voz y vídeo solo empiezan dentro de un chat existente cuando ambos aceptan, y la traducción en el chat ayuda si los idiomas difieren. Sin cámara automática, sin ruleta y con salas públicas opcionales.'],
       ['Seguridad y ritmo', 'Si quieres sorpresa instantánea, un servicio de vídeo aleatorio encaja con ese ánimo. Si quieres saber a quién escribes y controlar cuándo se enciende la cámara, Sigo está hecha para eso. En ambos casos mantén privados dirección exacta, trabajo y datos de pago, y reporta a quien presione por dinero, fotos o contacto fuera de la app.'],
     ],
     [
@@ -119,7 +119,7 @@ export const VS_COMPETITOR_LANDINGS = [
     'كلا التطبيقين للبالغين الذين يريدون التعرف على الناس، لكن نقطة البداية مختلفة. تعتمد Azar على المطابقة العشوائية والميزات الاجتماعية المباشرة؛ أما Sigo فيبدأ من ملف قريب ورسالة خاصة. هذه مقارنة محايدة.',
     [
       ['بماذا تُعرف Azar؟', 'Azar تطبيق اكتشاف اجتماعي يرتبط بالمطابقة العشوائية للفيديو والصوت والفلاتر والمحادثات المباشرة. تتغير الميزات والأسعار، لذا راجع صفحتها الرسمية في المتجر للتفاصيل الحالية. Sigo غير مرتبط بـ Azar ولا يستخدم شعاره أو محتواه.'],
-      ['كيف يختلف Sigo؟', 'لا توجد عجلة عشوائية في Sigo. ترى ملفات البالغين القريبة حسب المسافة التقريبية، تفتح ملفاً وترسل رسالة خاصة؛ وتبدأ المكالمات الصوتية أو المرئية فقط من دردشة موجودة عندما يوافق الطرفان. يمكن ترجمة الرسائل داخل الدردشة، ولا يوجد حائط عام أو غرفة مباشرة أو بث جماعي.'],
+      ['كيف يختلف Sigo؟', 'لا توجد عجلة عشوائية في Sigo. ترى ملفات البالغين القريبة حسب المسافة التقريبية، تفتح ملفاً وترسل رسالة خاصة؛ وتبدأ المكالمات الصوتية أو المرئية فقط من دردشة موجودة عندما يوافق الطرفان. يمكن ترجمة الرسائل داخل الدردشة، والحائط العام اختياري أو غرفة مباشرة أو بث جماعي.'],
       ['أيهما تختار؟', 'اختر Azar إذا أردت تحديداً مطابقة عشوائية فورية وصيغه المباشرة. واختر Sigo إذا فضلت إيقاعاً يعتمد على الملفات ومحادثة خاصة فردية واكتشافاً قريباً بالمسافة التقريبية ومكالمات بموافقة. كلاهما مساحات 18+؛ لا ترسل أموالاً ولا تشارك موقعك الدقيق مع من عرفته للتو.'],
     ],
     [
@@ -135,7 +135,7 @@ export const VS_COMPETITOR_LANDINGS = [
     'غالباً ما ترتبط OmeTV بالضغط على زر ولقاء شخص عشوائي أمام الكاميرا. يفعل Sigo العكس: ترى ملف بالغ قريباً، ترسل رسالة خاصة، ولا تبدأ مكالمة إلا إذا وافق الطرفان.',
     [
       ['بماذا تُعرف OmeTV؟', 'OmeTV خدمة دردشة فيديو ترتبط بلقاءات فيديو فردية عشوائية بين الغرباء مع زر تخطي/التالي الفوري. تختلف ميزاته وتوفره حسب البلد وصفحة المتجر؛ راجع صفحات OmeTV الرسمية للتفاصيل الحالية. Sigo غير مرتبط بـ OmeTV.'],
-      ['كيف يعمل Sigo بدلاً من ذلك؟', 'Sigo يبدأ بالدردشة وللبالغين 18+ فقط. تكتشف الملفات القريبة حسب المسافة التقريبية، تقرأ قليلاً قبل الكتابة، وتبقي المحادثة خاصة. تبدأ المكالمات الصوتية والمرئية فقط داخل دردشة موجودة عندما يقبل الطرفان، وتساعد الترجمة داخل الدردشة عند اختلاف اللغة. لا كاميرا تلقائية ولا عجلة ولا غرف عامة.'],
+      ['كيف يعمل Sigo بدلاً من ذلك؟', 'Sigo يبدأ بالدردشة وللبالغين 18+ فقط. تكتشف الملفات القريبة حسب المسافة التقريبية، تقرأ قليلاً قبل الكتابة، وتبقي المحادثة خاصة. تبدأ المكالمات الصوتية والمرئية فقط داخل دردشة موجودة عندما يقبل الطرفان، وتساعد الترجمة داخل الدردشة عند اختلاف اللغة. لا كاميرا تلقائية ولا عجلة، والغرف العامة اختيارية.'],
       ['الأمان والإيقاع', 'إذا أردت مفاجأة فورية فخدمة الفيديو العشوائي تناسب ذلك المزاج. وإذا أردت معرفة من تراسل والتحكم في وقت تشغيل الكاميرا فـ Sigo مبني لذلك. في الحالتين احتفظ بالعنوان الدقيق ومكان العمل وبيانات الدفع خاصة، وأبلغ عن أي شخص يضغط من أجل المال أو الصور أو التواصل خارج التطبيق.'],
     ],
     [
@@ -151,7 +151,7 @@ export const VS_COMPETITOR_LANDINGS = [
     'Parehong para sa mga adultong gustong makakilala ng tao ang dalawang app, pero magkasalungat ang simula. Nakatuon ang Azar sa random matching at live social features; ang Sigo ay nagsisimula sa malapit na profile at private message. Narito ang neutral na paghahambing.',
     [
       ['Ano ang kilala sa Azar', 'Ang Azar ay social discovery app na nauugnay sa random video at voice matching, filters at casual live conversations. Nagbabago ang features at presyo, kaya tingnan ang opisyal nitong store listing para sa kasalukuyang detalye. Walang kaugnayan ang Sigo sa Azar at hindi nito ginagamit ang logo o content nito.'],
-      ['Paano naiiba ang Sigo', 'Walang random roulette sa Sigo. Tinitingnan mo ang malalapit na adult profile by approximate distance, bubuksan ang isa at magse-send ng private message; ang voice o video call ay nagsisimula lamang sa existing chat kapag parehong pumayag. Maaaring i-translate ang mensahe sa chat, at walang public feed, live room o group broadcast.'],
+      ['Paano naiiba ang Sigo', 'Walang random roulette sa Sigo. Tinitingnan mo ang malalapit na adult profile by approximate distance, bubuksan ang isa at magse-send ng private message; ang voice o video call ay nagsisimula lamang sa existing chat kapag parehong pumayag. Maaaring i-translate ang mensahe sa chat, at opsyonal ang feed, live room o group broadcast.'],
       ['Alin ang piliin?', 'Piliin ang Azar kung gusto mo talaga ng instant random matching at live formats nito. Piliin ang Sigo kung mas gusto mo ang profile-first na bilis, pribadong 1-on-1 na usapan, malapit na discovery by approximate distance at consent-based na tawag. Pareho silang 18+ spaces; huwag kailanman magpadala ng pera o ibahagi ang eksaktong lokasyon sa bagong kakilala.'],
     ],
     [
@@ -247,7 +247,7 @@ export const VS_COMPETITOR_LANDINGS = [
     'Beide Apps sind für Erwachsene, die Leute kennenlernen wollen, starten aber gegensätzlich. Azar dreht sich um Zufalls-Matching und Live-Sozialfunktionen; Sigo beginnt mit einem nahen Profil und einer privaten Nachricht. Hier der neutrale Vergleich.',
     [
       ['Wofür Azar bekannt ist', 'Azar ist eine Social-Discovery-App, die mit zufälligem Video- und Voice-Matching, Filtern und lockeren Live-Gesprächen verbunden wird. Funktionen und Preise ändern sich, prüfe daher den offiziellen Store-Eintrag von Azar für aktuelle Details. Sigo ist nicht mit Azar verbunden und nutzt weder Logo noch Inhalte.'],
-      ['Wie Sigo sich unterscheidet', 'Sigo hat keine Zufalls-Roulette. Du browst nahe Erwachsenenprofile nach ungefährer Entfernung, öffnest eines und sendest eine private Nachricht; Sprach- oder Videoanrufe starten nur aus einem bestehenden Chat, wenn beide zustimmen. Nachrichten können im Chat übersetzt werden, und es gibt keinen öffentlichen Feed, keine Live-Räume und keinen Gruppen-Broadcast.'],
+      ['Wie Sigo sich unterscheidet', 'Sigo hat keine Zufalls-Roulette. Du browst nahe Erwachsenenprofile nach ungefährer Entfernung, öffnest eines und sendest eine private Nachricht; Sprach- oder Videoanrufe starten nur aus einem bestehenden Chat, wenn beide zustimmen. Nachrichten können im Chat übersetzt werden, und es gibt einen optionalen Feed sowie optionale Live-Räume und Gruppen-Broadcasts.'],
       ['Welche ist die richtige?', 'Wähle Azar, wenn du genau instantanes Zufalls-Matching und dessen Live-Formate willst. Wähle Sigo, wenn du ein profilorientiertes Tempo, private Eins-zu-eins-Gespräche, Entdeckung in der Nähe per ungefährer Entfernung und Anrufe mit Zustimmung bevorzugst. Beides sind 18+-Räume; sende nie Geld und teile deine genaue Adresse nicht mit neuen Bekanntschaften.'],
     ],
     [
@@ -343,7 +343,7 @@ export const VS_COMPETITOR_LANDINGS = [
     'Kedua aplikasi untuk dewasa yang ingin mengenal orang, tetapi mulai dari gagasan berlawanan. Azar berpusat pada pencocokan acak dan fitur sosial langsung; Sigo dimulai dari profil terdekat dan pesan privat. Berikut perbandingan netral.',
     [
       ['Apa yang membuat Azar dikenal', 'Azar adalah aplikasi penemuan sosial yang dikaitkan dengan pencocokan video dan suara acak, filter, dan obrolan langsung santai. Fitur dan harga bisa berubah, jadi periksa halaman toko resmi Azar untuk detail terkini. Sigo tidak berafiliasi dengan Azar dan tidak memakai logo atau kontennya.'],
-      ['Bedanya Sigo', 'Sigo tidak memiliki rolet acak. Anda melihat profil dewasa terdekat berdasarkan jarak perkiraan, membuka satu, dan mengirim pesan privat; panggilan suara atau video hanya dimulai dari chat yang ada saat keduanya setuju. Pesan dapat diterjemahkan di chat, dan tidak ada feed publik, ruang langsung, atau siaran grup.'],
+      ['Bedanya Sigo', 'Sigo tidak memiliki rolet acak. Anda melihat profil dewasa terdekat berdasarkan jarak perkiraan, membuka satu, dan mengirim pesan privat; panggilan suara atau video hanya dimulai dari chat yang ada saat keduanya setuju. Pesan dapat diterjemahkan di chat, dan feed bersifat opsional, ruang langsung, atau siaran grup.'],
       ['Mana yang dipilih?', 'Pilih Azar jika Anda memang ingin pencocokan acak instan dan format langsungnya. Pilih Sigo jika Anda lebih suka ritme berbasis profil, percakapan privat satu lawan satu, penemuan terdekat berdasarkan jarak perkiraan, dan panggilan dengan persetujuan. Keduanya ruang 18+; jangan pernah mengirim uang atau membagikan lokasi tepat kepada kenalan baru.'],
     ],
     [
@@ -375,7 +375,7 @@ export const VS_COMPETITOR_LANDINGS = [
     'ทั้งสองแอปมีไว้ให้ผู้ใหญ่ที่อยากรู้จักผู้คน แต่เริ่มจากแนวคิดตรงข้าม Azar เน้นการจับคู่สุ่มและฟีเจอร์สังคมสด ส่วน Sigo เริ่มจากโปรไฟล์ใกล้เคียงและข้อความส่วนตัว ด้านล่างคือการเปรียบเทียบอย่างเป็นกลาง',
     [
       ['Azar ขึ้นชื่อเรื่องอะไร', 'Azar เป็นแอปค้นพบทางสังคมที่เชื่อมโยงกับการจับคู่วิดีโอและเสียงแบบสุ่ม ตัวกรอง และการสนทนาสดแบบสบาย ๆ ฟีเจอร์และราคาอาจเปลี่ยนได้ โปรดดูหน้าร้านอย่างเป็นทางการของ Azar สำหรับรายละเอียดล่าสุด Sigo ไม่มีความเกี่ยวข้องกับ Azar และไม่ใช้โลโก้หรือเนื้อหาของ Azar'],
-      ['Sigo ต่างอย่างไร', 'Sigo ไม่มีรูเล็ตสุ่ม คุณดูโปรไฟล์ผู้ใหญ่ใกล้เคียงตามระยะทางโดยประมาณ เปิดหนึ่งโปรไฟล์ แล้วส่งข้อความส่วนตัว เสียงหรือวิดีโอคอลเริ่มจากแชทที่มีอยู่เฉพาะเมื่อทั้งสองฝ่ายตกลง ข้อความแปลในแชทได้ และไม่มีฟีดสาธารณะ ห้องไลฟ์ หรือการออกอากาศกลุ่ม'],
+      ['Sigo ต่างอย่างไร', 'Sigo ไม่มีรูเล็ตสุ่ม คุณดูโปรไฟล์ผู้ใหญ่ใกล้เคียงตามระยะทางโดยประมาณ เปิดหนึ่งโปรไฟล์ แล้วส่งข้อความส่วนตัว เสียงหรือวิดีโอคอลเริ่มจากแชทที่มีอยู่เฉพาะเมื่อทั้งสองฝ่ายตกลง ข้อความแปลในแชทได้ และฟีดสาธารณะเลือกได้ ห้องไลฟ์ หรือการออกอากาศกลุ่ม'],
       ['ควรเลือกอันไหน', 'เลือก Azar หากคุณต้องการการจับคู่สุ่มทันทีและรูปแบบไลฟ์ของมันโดยเฉพาะ เลือก Sigo หากคุณชอบจังหวะที่เริ่มจากโปรไฟล์ การคุยส่วนตัวหนึ่งต่อหนึ่ง การค้นพบใกล้เคียงตามระยะทางโดยประมาณ และคอลที่ต้องได้รับความยินยอม ทั้งสองเป็นพื้นที่ 18+ อย่าส่งเงินหรือแชร์ตำแหน่งจริงกับคนที่เพิ่งรู้จัก'],
     ],
     [
@@ -391,7 +391,7 @@ export const VS_COMPETITOR_LANDINGS = [
     'OmeTV มักเชื่อมโยงกับการกดปุ่มแล้วเจอคนสุ่มหน้ากล้อง Sigo ทำตรงกันข้าม คุณเห็นโปรไฟล์ผู้ใหญ่ใกล้เคียง ส่งข้อความส่วนตัว และเริ่มคอลเฉพาะเมื่อทั้งสองฝ่ายตกลง',
     [
       ['OmeTV ขึ้นชื่อเรื่องอะไร', 'OmeTV เป็นบริการวิดีโอแชทที่เชื่อมโยงกับการพบกันทางวิดีโอแบบหนึ่งต่อหนึ่งสุ่มระหว่างคนแปลกหน้า พร้อมปุ่มข้าม/ถัดไปทันที ฟีเจอร์และความพร้อมใช้งานแตกต่างตามประเทศและหน้าร้าน โปรดดูหน้าอย่างเป็นทางการของ OmeTV สำหรับรายละเอียดล่าสุด Sigo ไม่มีความเกี่ยวข้องกับ OmeTV'],
-      ['Sigo ทำงานอย่างไรแทน', 'Sigo เน้นแชทก่อนและสำหรับผู้ใหญ่อายุ 18 ปีขึ้นไป คุณค้นพบโปรไฟล์ใกล้เคียงตามระยะทางโดยประมาณ อ่านสักหน่อยก่อนเขียน และเก็บการสนทนาเป็นส่วนตัว วิดีโอและเสียงคอลเริ่มเฉพาะในแชทที่มีอยู่เมื่อทั้งสองฝ่ายยอมรับ และการแปลในแชทช่วยเมื่อภาษาต่างกัน ไม่มีกล้องอัตโนมัติ ไม่มีรูเล็ต และไม่มีห้องสาธารณะ'],
+      ['Sigo ทำงานอย่างไรแทน', 'Sigo เน้นแชทก่อนและสำหรับผู้ใหญ่อายุ 18 ปีขึ้นไป คุณค้นพบโปรไฟล์ใกล้เคียงตามระยะทางโดยประมาณ อ่านสักหน่อยก่อนเขียน และเก็บการสนทนาเป็นส่วนตัว วิดีโอและเสียงคอลเริ่มเฉพาะในแชทที่มีอยู่เมื่อทั้งสองฝ่ายยอมรับ และการแปลในแชทช่วยเมื่อภาษาต่างกัน ไม่มีกล้องอัตโนมัติ ไม่มีรูเล็ต และห้องสาธารณะเป็นเรื่องเลือกเอง'],
       ['ความปลอดภัยและจังหวะ', 'หากคุณต้องการความประหลาดใจทันที บริการวิดีโอสุ่มเหมาะกับอารมณ์นั้น หากอยากรู้ว่ากำลังคุยกับใครและควบคุมเวลากล้องเปิด Sigo สร้างมาเพื่อสิ่งนั้น ในทั้งสองกรณีเก็บที่อยู่จริง ที่ทำงาน และข้อมูลการชำระเงินเป็นความลับ และรายงานคนที่กดดันเรื่องเงิน รูป หรือการติดต่อนอกแอป'],
     ],
     [
@@ -471,7 +471,7 @@ export const VS_COMPETITOR_LANDINGS = [
     '两款应用都面向想认识人的成年人，但出发点相反。Azar 侧重随机匹配和直播社交功能；Sigo 从附近资料和私密消息开始。以下是中立比较。',
     [
       ['Azar 以什么闻名', 'Azar 是一款社交发现应用，常与随机视频/语音匹配、筛选和轻松直播对话联系在一起。功能和价格可能变化，请查看 Azar 官方商店页面了解最新信息。Sigo 与 Azar 没有关联，也不使用其标志或内容。'],
-      ['Sigo 有何不同', 'Sigo 没有随机轮盘。你按大致距离浏览附近的成人资料，打开一个并发送私密消息；语音或视频通话只能从已有聊天中、经双方同意发起。消息可在聊天内翻译，没有公开动态、直播房间或群组广播。'],
+      ['Sigo 有何不同', 'Sigo 没有随机轮盘。你按大致距离浏览附近的成人资料，打开一个并发送私密消息；语音或视频通话只能从已有聊天中、经双方同意发起。消息可在聊天内翻译，动态、直播房间和群组广播都是可选功能。'],
       ['该选哪个', '如果你明确想要即时随机匹配及其直播形式，选 Azar。如果你更喜欢资料优先的节奏、私密一对一聊天、按大致距离发现附近的人以及需要双方同意的通话，选 Sigo。两者都是 18+ 空间；绝不要向刚认识的人转钱或分享精确位置。'],
     ],
     [
@@ -503,7 +503,7 @@ export const VS_COMPETITOR_LANDINGS = [
     'Kedua-dua apl untuk dewasa yang ingin mengenali orang, tetapi bermula daripada idea bertentangan. Azar berpusat pada padanan rawak dan ciri sosial langsung; Sigo bermula daripada profil berdekatan dan mesej peribadi. Perbandingan neutral di bawah.',
     [
       ['Apa yang dikenali tentang Azar', 'Azar ialah apl penemuan sosial yang dikaitkan dengan padanan video dan suara rawak, penapis dan perbualan langsung santai. Ciri dan harga boleh berubah, jadi semak halaman kedai rasminya untuk butiran semasa. Sigo tidak bergabung dengan Azar dan tidak menggunakan logo atau kandungannya.'],
-      ['Bagaimana Sigo berbeza', 'Sigo tiada rolet rawak. Anda melihat profil dewasa berdekatan mengikut jarak anggaran, membuka satu dan menghantar mesej peribadi; panggilan suara atau video hanya bermula daripada chat sedia ada apabila kedua-dua bersetuju. Mesej boleh diterjemah dalam chat, dan tiada suapan awam, bilik langsung atau siaran kumpulan.'],
+      ['Bagaimana Sigo berbeza', 'Sigo tiada rolet rawak. Anda melihat profil dewasa berdekatan mengikut jarak anggaran, membuka satu dan menghantar mesej peribadi; panggilan suara atau video hanya bermula daripada chat sedia ada apabila kedua-dua bersetuju. Mesej boleh diterjemah dalam chat, dan suapan yang boleh dipilih, bilik langsung atau siaran kumpulan.'],
       ['Yang mana satu?', 'Pilih Azar jika anda mahukan padanan rawak serta-merta dan format langsungnya. Pilih Sigo jika anda lebih suka rentak berasaskan profil, perbualan peribadi satu lawan satu, penemuan berdekatan mengikut jarak anggaran dan panggilan dengan persetujuan. Kedua-duanya ruang 18+; jangan sekali-kali menghantar wang atau berkongsi lokasi tepat dengan orang yang baru dikenali.'],
     ],
     [

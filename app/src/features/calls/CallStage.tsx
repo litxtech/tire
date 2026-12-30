@@ -1,4 +1,4 @@
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useFeature } from '@/features/featureControls';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -20,6 +20,7 @@ import {
   Room,
   RoomEvent,
   Track,
+  TrackEvent,
   VideoPresets,
   type Participant,
   type RemoteParticipant,
@@ -27,8 +28,11 @@ import {
   type RemoteTrackPublication,
   type RoomOptions,
   type TrackPublication,
+  type LocalTrack,
+  type LocalAudioTrack,
 } from 'livekit-client';
 import {
+  Component,
   createContext,
   useCallback,
   useContext,
@@ -38,6 +42,7 @@ import {
   useState,
   useSyncExternalStore,
   type PropsWithChildren,
+  type ReactNode,
 } from 'react';
 import {
   ActivityIndicator,
@@ -58,6 +63,7 @@ import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAdminAccount } from '@/features/security/adminCaptureAccess';
 import { setLiveCallOnIOS } from '@/features/security/captureGate';
 import { setActiveCallCaptureContext } from '@/features/security/captureContext';
 import { useCall } from '@/features/calls/CallContext';
@@ -77,10 +83,21 @@ import { useCallGifts } from '@/features/gifts/useCallGifts';
 import { displayName } from '@/features/profile/utils';
 import type { PublicProfile } from '@/features/profile/types';
 import { blockUser } from '@/features/safety/api';
+import {
+  buildChatTranscript,
+  newEvidenceToken,
+  startLiveEvidence,
+  type ChatTranscriptMessage,
+} from '@/features/safety/reportEvidence';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 import { CallCoinShop } from './CallCoinShop';
 import { CallChatOverlay } from './CallChatOverlay';
+import {
+  discardPrewarmedCallMedia,
+  prewarmCallMedia,
+  takePrewarmedTracks,
+} from './callMediaPrewarm';
 import { useCallChat } from './useCallChat';
 import { useCallSpeechToText } from './useCallSpeechToText';
 import { SelfPreview } from './SelfPreview';
@@ -97,8 +114,19 @@ const HEADER_RESERVED = 100;
 // Bakiye sayacı video yüzeyinde sabit kırmızı kalır (tema renkleri açık
 // temada video üzerinde okunmuyor).
 const BALANCE_ALERT_RED = '#F87171';
+// Hoş geldin dakikaları video yüzeyinde altın renkle, bittiğinde soluk beyazla
+// gösterilir (tema renkleri koyu video zemini üzerinde okunmuyor).
+const WELCOME_GOLD = '#F5C45C';
+const WELCOME_MUTED = 'rgba(255,255,255,0.72)';
 // Kalan ödenebilir süre bu saniyenin altına inince coin paketi kendiliğinden açılır.
 const COIN_SHOP_AUTO_OPEN_SECONDS = 30;
+// Hoş geldin kartlı aramada ücretsiz süreden bu kadar saniye kalınca coin
+// paketi kendiliğinden açılır (ücretsiz süre bitmeden "coin yükle" hatırlatması).
+const WELCOME_COIN_SHOP_AUTO_OPEN_SECONDS = 60;
+// Görüşme içi mağaza satın alımında kamera duraklatmasının askıda kalabileceği
+// güvenlik sınırı (ms). Ödeme sayfası bu süreden uzun açık kalırsa normal arka
+// plan davranışı (kamera duraklatma) geri devreye girer.
+const PURCHASE_PAUSE_HOLD_MAX_MS = 180_000;
 const TOP_SCRIM_COLORS = ['rgba(11,13,16,0.78)', 'rgba(11,13,16,0)'] as const;
 const BOTTOM_SCRIM_COLORS = ['rgba(11,13,16,0)', 'rgba(11,13,16,0.8)'] as const;
 
@@ -177,10 +205,67 @@ function useLiveDuration(startedAt: string | null, active: boolean, locale: stri
   return label;
 }
 
+/**
+ * Görüşme süresi etiketi. Saniyelik tazeleme yalnızca bu küçük etikette kalır;
+ * böylece tam sahne ya da küçültülmüş pencere her saniye yeniden çizilmez
+ * (video yüzeyi, sürükleme tutamacı ve sohbet katmanı boşuna güncellenmez).
+ */
+function CallDurationText({
+  startedAt,
+  active = true,
+  prefix,
+  suffix,
+  color = '#FFFFFF',
+}: {
+  startedAt: string | null;
+  active?: boolean;
+  prefix?: string;
+  suffix?: string;
+  color?: string;
+}) {
+  const { locale } = useI18n();
+  const duration = useLiveDuration(startedAt, active, locale);
+  return (
+    <AppText variant="small" color={color}>
+      {prefix ? `${prefix} · ${duration}` : duration}
+      {suffix ?? ''}
+    </AppText>
+  );
+}
+
+/**
+ * Canlı görüşme katmanı (portal) uygulama kökünün dışında, kendi başına çizilir.
+ * Burada render sırasında beklenmeyen bir hata oluşursa hata sınırı olmadan
+ * React tüm kökü söker ve Android'de (LogBox sessizken) ekran tamamen siyah
+ * kalır. Bu sınır hatayı yakalar, görüşmeyi normal hata ekranıyla kapatır;
+ * çalışan normal akışa hiç dokunmaz.
+ */
+class CallPortalErrorBoundary extends Component<
+  { onError: () => void; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: unknown) {
+    console.warn('[call-portal] render error', error);
+    this.props.onError();
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 export function CallStageProvider({ children }: PropsWithChildren) {
   const router = useRouter();
   const pathname = usePathname();
   const { user } = useAuth();
+  // Yönetici hesaplarda canlı görüşme sırasında ekran görüntüsü serbesttir.
+  const isAdminAccount = useAdminAccount(user?.id ?? null);
   const { prefs } = useCallPreferences();
   const {
     call,
@@ -196,10 +281,7 @@ export function CallStageProvider({ children }: PropsWithChildren) {
     callId: null,
     value: 0,
   });
-  const [audioState, setAudioState] = useState<{ callId: string | null; token: LiveKitToken | null }>({
-    callId: null,
-    token: null,
-  });
+  const [audioReadyCallId, setAudioReadyCallId] = useState<string | null>(null);
   const [localFailure, setLocalFailure] = useState<{ callId: string | null; error: TranslationKey | null }>({
     callId: null,
     error: null,
@@ -247,21 +329,50 @@ export function CallStageProvider({ children }: PropsWithChildren) {
     };
   }, [attempt, call?.status, callId]);
 
+  // Ses oturumu token isteğiyle PARALEL başlatılır: görüşme kabul edilir
+  // edilmez ikisi birlikte yürür ve canlı katman ikisi de hazır olduğunda
+  // açılır. Önceden önce token beklenip sonra ses oturumu açılıyordu (sıralı
+  // iki bekleme); paralel başlatma görüşmenin açılmasını hızlandırır.
   useEffect(() => {
-    if (!token || !callId) return;
+    if (!callId || call?.status !== 'accepted') return;
     let active = true;
     AudioSession.startAudioSession()
       .catch(() => {
         // Ses oturumu açılamazsa LiveKit varsayılanlarıyla devam edilir.
       })
       .finally(() => {
-        if (active) setAudioState({ callId, token });
+        if (active) setAudioReadyCallId(callId);
       });
     return () => {
       active = false;
       void AudioSession.stopAudioSession().catch(() => undefined);
     };
-  }, [callId, token]);
+  }, [callId, call?.status]);
+
+  // Arayan tarafta kamera/mikrofon çağrı daha çalarken açılır: karşı taraf
+  // kabul ettiğinde kamera donanımı zaten hazır olur ve görüntü gecikmez.
+  // Aranan tarafın hazırlığı "Yanıtla" dokunuşunda (CallContext.accept) başlar.
+  useEffect(() => {
+    if (!callId || call?.status !== 'ringing') return;
+    if (call.callerId !== user?.id || pathname !== `/call/${callId}`) return;
+    prewarmCallMedia(callId);
+  }, [callId, call?.status, call?.callerId, user?.id, pathname]);
+
+  // Çağrı kabul edilmeden biterse/iptal edilirse yayınlanmamış ön-hazırlık
+  // parçaları durdurulur; kamera ve ses oturumu serbest bırakılır. Kabul
+  // edilmiş çağrıda parçalar odaya devredileceği için burada durdurulmaz.
+  const lastPrewarmCallId = useRef<string | null>(null);
+  useEffect(() => {
+    if (callId && (call?.status === 'ringing' || call?.status === 'accepted')) {
+      lastPrewarmCallId.current = callId;
+      return;
+    }
+    if (lastPrewarmCallId.current) {
+      discardPrewarmedCallMedia(lastPrewarmCallId.current);
+      lastPrewarmCallId.current = null;
+    }
+    if (callId) discardPrewarmedCallMedia(callId);
+  }, [callId, call?.status]);
 
   const retryToken = useCallback(() => {
     if (!callId) return;
@@ -285,6 +396,21 @@ export function CallStageProvider({ children }: PropsWithChildren) {
     [callId, hangUp]
   );
 
+  // LiveKitRoom geri çağrıları her provider render'ında yeni referans olmasın:
+  // kütüphane referans değişince bağlantı etkisini yeniden çalıştırıp
+  // `connect()` çağırıyor (ve yeniden bağlanmada ses/kamerayı kapatabiliyor).
+  const handleRoomDisconnected = useCallback(() => {
+    void markDisconnected();
+  }, [markDisconnected]);
+
+  const handleRoomError = useCallback(() => {
+    handleFatal('calls.error.connection');
+  }, [handleFatal]);
+
+  const handleRoomMediaDeviceFailure = useCallback(() => {
+    handleFatal('calls.error.permission');
+  }, [handleFatal]);
+
   const [balanceGrace, setBalanceGrace] = useState<{ callId: string | null; active: boolean }>({
     callId: null,
     active: false,
@@ -306,7 +432,7 @@ export function CallStageProvider({ children }: PropsWithChildren) {
     onExhausted: handleBalanceExhausted,
   });
 
-  const audioReady = audioState.callId === callId && audioState.token === token;
+  const audioReady = audioReadyCallId === callId;
   const liveReady = call?.status === 'accepted' && !!token && audioReady;
   const onCallRoute = !!call && pathname === `/call/${call.id}`;
   const hiddenNow = hidden.callId === callId && hidden.value;
@@ -317,14 +443,29 @@ export function CallStageProvider({ children }: PropsWithChildren) {
     void fetchCoinWallet()
       .then((next) => {
         publishCoinWallet(next);
-        setWallet(next);
+        // 15 sn'lik tazeleme bakiyeyi değiştirmediyse sahne boşuna yeniden
+        // çizilmez (video yüzeyi ve mini pencere korunur).
+        setWallet((current) =>
+          current &&
+          current.totalCoins === next.totalCoins &&
+          current.purchasedCoins === next.purchasedCoins &&
+          current.bonusCoins === next.bonusCoins &&
+          current.spentCoins === next.spentCoins
+            ? current
+            : next
+        );
       })
       .catch(() => undefined);
   }, []);
   useEffect(() => {
     if (!liveReady) return;
     refreshWallet();
-    const timer = setInterval(refreshWallet, 15_000);
+    const timer = setInterval(() => {
+      // Arka planda (sesli görüşme sürerken) bakiye yoklaması yapılmaz;
+      // öne dönüşte aşağıdaki dinleyici zaten anında tazeler.
+      if (AppState.currentState !== 'active') return;
+      refreshWallet();
+    }, 15_000);
     // iOS/web satın alma akışından dönüşte bakiye hemen yansısın: uygulama ön
     // plana gelince cüzdan tazelenir, hediyeler beklemeden aktifleşir.
     const subscription = AppState.addEventListener('change', (status) => {
@@ -435,7 +576,7 @@ export function CallStageProvider({ children }: PropsWithChildren) {
 
   // Mini window can expose video outside the call route; keep capture blocked while the call is live.
   useEffect(() => {
-    if (!liveReady) return;
+    if (!liveReady || isAdminAccount) return;
     // iOS'ta ekran-karartma koruması SecureWindowCanvas ile çalışır: pencere layer'ı
     // güvenli canvas'a taşınır ve native video render'ı bozulur (görüşme kararır).
     // iOS'ta koruma, canlı görüşme boyunca captureGate üzerinden askıdadır.
@@ -463,7 +604,7 @@ export function CallStageProvider({ children }: PropsWithChildren) {
       if (retryTimer) clearTimeout(retryTimer);
       void allowScreenCaptureAsync('call:active').catch(() => undefined);
     };
-  }, [liveReady]);
+  }, [liveReady, isAdminAccount]);
 
   const expand = useCallback(() => {
     if (!call) return;
@@ -519,46 +660,50 @@ export function CallStageProvider({ children }: PropsWithChildren) {
       {children}
       {liveReady && token && call ? (
         <View style={styles.portal} pointerEvents="box-none">
-          <LiveKitRoom
-            serverUrl={token.url}
-            token={token.token}
-            connect
-            audio
-            video
-            options={roomOptions}
-            onConnected={markConnected}
-            onDisconnected={() => {
-              void markDisconnected();
-            }}
-            onError={() => {
-              handleFatal('calls.error.connection');
-            }}
-            onMediaDeviceFailure={() => {
-              handleFatal('calls.error.permission');
-            }}
-          >
-            <StageRenderer
-              key={call.id}
-              mode={mode}
-              call={call}
-              peer={peer}
-              billing={billing}
-              wallet={wallet}
-              play={play}
-              purchaseVersion={purchaseVersion}
-              balanceGraceActive={balanceGraceActive}
-              onRefreshWallet={refreshWallet}
-              onClearBalanceGrace={clearBalanceGrace}
-              onExpand={expand}
-              onHide={hideMini}
-              onMinimize={minimize}
-              onEnd={() => void hangUp()}
-            />
-          </LiveKitRoom>
+          <CallPortalErrorBoundary key={call.id} onError={handleRoomError}>
+            <LiveKitRoom
+              serverUrl={token.url}
+              token={token.token}
+              connect
+              // Kamera/mikrofon otomatik açılmaz: ön-hazırlıkla açılmış parçalar
+              // StageRenderer içinde bağlanınca yayınlanır (kamera zaten hazır).
+              // Ön-hazırlık yoksa orada normal açma akışına düşülür.
+              audio={false}
+              video={false}
+              options={roomOptions}
+              onConnected={markConnected}
+              onDisconnected={handleRoomDisconnected}
+              onError={handleRoomError}
+              onMediaDeviceFailure={handleRoomMediaDeviceFailure}
+            >
+              <StageRenderer
+                key={call.id}
+                mode={mode}
+                call={call}
+                peer={peer}
+                billing={billing}
+                wallet={wallet}
+                play={play}
+                purchaseVersion={purchaseVersion}
+                balanceGraceActive={balanceGraceActive}
+                onRefreshWallet={refreshWallet}
+                onClearBalanceGrace={clearBalanceGrace}
+                onExpand={expand}
+                onHide={hideMini}
+                onMinimize={minimize}
+                onEnd={() => void hangUp()}
+              />
+            </LiveKitRoom>
+          </CallPortalErrorBoundary>
         </View>
       ) : null}
       {showPill && call ? (
-        <ActiveCallPill call={call} peer={peer} onPress={showMini} />
+        <ActiveCallPill
+          call={call}
+          peer={peer}
+          welcomeLeftSeconds={billing?.isCaller ? billing.welcomeRemainingSeconds : null}
+          onPress={showMini}
+        />
       ) : null}
     </CallStageContext.Provider>
   );
@@ -575,15 +720,18 @@ export function useCallStage(): CallStageContextValue {
 function ActiveCallPill({
   call,
   peer,
+  welcomeLeftSeconds,
   onPress,
 }: {
   call: CallRecord;
   peer: PublicProfile | null;
+  /** Arayan tarafta hoş geldin dakikalarından kalan saniye; bilinmiyorsa null. */
+  welcomeLeftSeconds: number | null;
   onPress: () => void;
 }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const insets = useSafeAreaInsets();
-  const duration = useLiveDuration(call.answeredAt, true, locale);
+  const welcomeCardActive = useWelcomeCardActive(call, welcomeLeftSeconds);
 
   return (
     <Pressable
@@ -597,10 +745,13 @@ function ActiveCallPill({
         <AppText variant="small" color="#FFFFFF" numberOfLines={1}>
           {peer ? displayName(peer) : t('common.user')}
         </AppText>
-        <AppText variant="small" color="rgba(255,255,255,0.66)">
-          {duration} · {t('calls.activeCall')}
-        </AppText>
+        <CallDurationText
+          startedAt={call.answeredAt}
+          color="rgba(255,255,255,0.66)"
+          suffix={` · ${t('calls.activeCall')}`}
+        />
       </View>
+      {welcomeCardActive ? <Ionicons name="card" size={16} color={WELCOME_GOLD} /> : null}
       <Ionicons name="videocam" size={18} color={colors.lobbyLive} />
     </Pressable>
   );
@@ -653,6 +804,88 @@ function MinuteLine({
   );
 }
 
+/**
+ * Hoş geldin araması satırı: arayan tarafta platformun karşıladığı dakikanın
+ * kalan süresi, aranan tarafta "karşıdaki kişi yeni üye, ilk dakikalar bizden"
+ * bilgisi. Dakika satırıyla aynı şeffaf zemini paylaşır.
+ */
+function WelcomeLine({
+  minutes,
+  remaining,
+  isCaller,
+}: {
+  minutes: number;
+  remaining: number | null;
+  isCaller: boolean;
+}) {
+  const { t, locale } = useI18n();
+  const finished = isCaller && remaining === 0;
+  const label = !isCaller
+    ? t('calls.welcomeForCallee', { minutes })
+    : finished
+      ? t('calls.welcomeUsedUp')
+      : remaining !== null && remaining > 0
+        ? t('calls.welcomeLeft', {
+            minutes,
+            duration: formatDuration(Math.max(0, remaining), locale),
+          })
+        : t('calls.welcomeFree', { minutes });
+  const color = finished ? WELCOME_MUTED : WELCOME_GOLD;
+  return (
+    <View accessibilityLabel={label} style={styles.balanceCounter}>
+      <Ionicons
+        name={finished ? 'card-outline' : 'card'}
+        size={13}
+        color={color}
+      />
+      <AppText variant="small" color={color} numberOfLines={1} style={{ fontWeight: '700' }}>
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+/** Kartlı aramada verilen süre, faturalama başlangıcından itibaren geçti mi? */
+function withinWelcomeWindow(minutes: number, startedAt: string | null): boolean {
+  if (minutes <= 0) return false;
+  // Faturalama henüz başlamadıysa (süre işlemeye başlamadı) kart hâlâ geçerli.
+  if (!startedAt) return true;
+  const start = Date.parse(startedAt);
+  if (!Number.isFinite(start)) return true;
+  return Date.now() - start < minutes * 60_000;
+}
+
+/**
+ * Görüşme pencerelerinde (küçük pencere, daraltılmış arama çubuğu) hoş geldin
+ * dakikalarının hâlâ geçerli olup olmadığı: geçerliyken altın kart simgesi
+ * çizilir. Arayan tarafta sunucunun faturalama anlık görüntüsü
+ * (welcomeLeftSeconds) esas alınır; aranan tarafta bakiyeye ait anlık görüntü
+ * hiç üretilmediği için süre, faturalamanın başladığı andan saniyede bir yerel
+ * olarak hesaplanır. Hoş geldin dakikası olmayan aramada her zaman false.
+ */
+function useWelcomeCardActive(call: CallRecord, welcomeLeftSeconds: number | null): boolean {
+  const minutes = call.welcomeMinutes;
+  const startedAt = call.billingStartedAt;
+  const [localActive, setLocalActive] = useState(() => withinWelcomeWindow(minutes, startedAt));
+
+  useEffect(() => {
+    if (minutes <= 0 || welcomeLeftSeconds !== null) return undefined;
+    const tick = () => setLocalActive(withinWelcomeWindow(minutes, startedAt));
+    // İlk değer bir sonraki makro görevde tazelenir (effect içinde eşzamanlı
+    // setState çağırmamak için); ardından saniyede bir süre denetlenir.
+    const kickoff = setTimeout(tick, 0);
+    const timer = setInterval(tick, 1_000);
+    return () => {
+      clearTimeout(kickoff);
+      clearInterval(timer);
+    };
+  }, [minutes, startedAt, welcomeLeftSeconds]);
+
+  if (minutes <= 0) return false;
+  if (welcomeLeftSeconds !== null) return welcomeLeftSeconds > 0;
+  return localActive;
+}
+
 function StageRenderer({
   mode,
   call,
@@ -685,19 +918,17 @@ function StageRenderer({
   onEnd: () => void;
 }) {
   const { t, locale, formatNumber, language } = useI18n();
+  const { user } = useAuth();
   const router = useRouter();
   const room = useRoomContext();
   const connectionState = useConnectionState();
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant();
   const rawRemotes = useRemoteParticipants();
   // Yönetici denetim gözlemcisi gerçek görüşme tarafı sayılmaz: eş bilgisi,
-  // kalite ve bağlantı bekleme mantığı yalnızca karşı tarafı görür.
+  // kalite ve bağlantı bekleme mantığı yalnızca karşı tarafı görür. Gözlemci
+  // taraflara hiçbir uyarı/rozet göstermeden sessizce dinler.
   const remotes = useMemo(
     () => rawRemotes.filter((participant) => !isAuditObserver(participant)),
-    [rawRemotes]
-  );
-  const auditObserverPresent = useMemo(
-    () => rawRemotes.some((participant) => isAuditObserver(participant)),
     [rawRemotes]
   );
   const tracks = useTracks([Track.Source.Camera]);
@@ -716,7 +947,6 @@ function StageRenderer({
   const remoteTrack = tracks.find((ref) => ref.participant.identity !== localParticipant.identity);
   const localTrack = tracks.find((ref) => ref.participant.identity === localParticipant.identity);
   const quality = usePeerQuality(remote?.identity);
-  const duration = useLiveDuration(call.answeredAt, true, locale);
   const wasConnected = useRef(false);
   const [flipping, setFlipping] = useState(false);
   const [speakerOn, setSpeakerOn] = useState(true);
@@ -776,6 +1006,15 @@ function StageRenderer({
   useEffect(() => {
     markChatReadRef.current = markChatRead;
   }, [markChatRead]);
+
+  /**
+   * Şikayet anında görüşme sohbetinin dökümü bu son değerden çıkarılır; çağrı
+   * sohbeti kalıcı değildir, görüşme kapanınca kaybolur.
+   */
+  const callEvidenceChatRef = useRef<ChatTranscriptMessage[]>([]);
+  useEffect(() => {
+    callEvidenceChatRef.current = chatMessages;
+  }, [chatMessages]);
   // Sesle yazma: konuşulan metin mevcut sohbet gönderim/çeviri akışına girer.
   const sendSpokenChat = useCallback(
     (text: string) => {
@@ -788,6 +1027,7 @@ function StageRenderer({
     listening: speechListening,
     busy: speechBusy,
     transcript: speechTranscript,
+    prepare: prepareSpeech,
     start: startSpeech,
     stop: stopSpeech,
     cancel: cancelSpeech,
@@ -800,45 +1040,168 @@ function StageRenderer({
   useEffect(() => {
     if (mode !== 'full' || !chatOpen) cancelSpeech();
   }, [cancelSpeech, chatOpen, mode]);
-  // Mikrofon her görüşmede ilk açılışta 10 coin; aynı görüşmede tekrar açmak
-  // ücretsizdir. Ücret sunucuda düşülür, başarısız olursa konuşma başlamaz.
+  // Mikrofon düğmesine basınca izin penceresi açılabilir (iOS izin uyarısı
+  // uygulamayı 'inactive', Android izin diyaloğu 'background' yapar). Bu geçiş
+  // arka plan kamera duraklatmasını tetiklerse mikrofon düğmesine basmak
+  // kamerayı kapatmış gibi görünür. İzin/sesle yazma akışı boyunca ve
+  // bitiminden kısa bir süre sonra duraklatma bastırılır; uygulama gerçekten
+  // arka planda kalırsa akış bitince duraklatma yine devreye girer.
+  const [suppressTick, setSuppressTick] = useState(0);
+  const suppressBackgroundPauseRef = useRef(false);
+  const pauseSuppressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const beginSuppressBackgroundPause = useCallback(() => {
+    suppressBackgroundPauseRef.current = true;
+    if (pauseSuppressTimerRef.current) {
+      clearTimeout(pauseSuppressTimerRef.current);
+      pauseSuppressTimerRef.current = null;
+    }
+  }, []);
+  const endSuppressBackgroundPause = useCallback(() => {
+    if (pauseSuppressTimerRef.current) clearTimeout(pauseSuppressTimerRef.current);
+    pauseSuppressTimerRef.current = setTimeout(() => {
+      pauseSuppressTimerRef.current = null;
+      suppressBackgroundPauseRef.current = false;
+      // Bastırma sırasında uygulama gerçekten arka plana geçtiyse duraklatma
+      // atlandı; durum hâlâ ön plan değilse efekti yeniden çalıştır.
+      if (AppState.currentState !== 'active') setSuppressTick((tick) => tick + 1);
+    }, 600);
+  }, []);
+  // Görüşme içi paket satın alımı mağaza ödeme sayfasını açar (Google Play /
+  // App Store). Bu sayfa uygulamayı kısa süre duraklatır ve Android'de AppState
+  // 'background' olur. Bu gerçek bir arka plana dönüş değildir: kamera
+  // duraklatılırsa satın alma sırasında görüntü kaybolur (kamera parçası
+  // durdurulup geri alınır; yeniden açılışı gecikebilir ya da başarısız
+  // olabilir). Satın alma akışı boyunca kamera duraklatması askıya alınır;
+  // uygulama ön plana dönünce ya da güvenlik sınırında normal davranışa dönülür.
+  const purchaseHoldRef = useRef(false);
+  const purchaseSuppressRef = useRef(false);
+  const purchaseHoldTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const beginPurchasePauseHold = useCallback(() => {
+    purchaseHoldRef.current = true;
+    if (purchaseHoldTimerRef.current) clearTimeout(purchaseHoldTimerRef.current);
+    purchaseHoldTimerRef.current = setTimeout(() => {
+      purchaseHoldTimerRef.current = null;
+      purchaseHoldRef.current = false;
+      if (!purchaseSuppressRef.current) return;
+      purchaseSuppressRef.current = false;
+      suppressBackgroundPauseRef.current = false;
+      // Ödeme sayfası güvenlik sınırını aştı: uygulama hâlâ ön planda değilse
+      // normal arka plan duraklatması devreye girer.
+      if (AppState.currentState !== 'active') setSuppressTick((tick) => tick + 1);
+    }, PURCHASE_PAUSE_HOLD_MAX_MS);
+  }, []);
+  const endPurchasePauseHold = useCallback(() => {
+    purchaseHoldRef.current = false;
+    if (purchaseHoldTimerRef.current) {
+      clearTimeout(purchaseHoldTimerRef.current);
+      purchaseHoldTimerRef.current = null;
+    }
+  }, []);
+  // Android'de görüşme mikrofonu (VOICE_COMMUNICATION) kaydı tutarken sistem
+  // konuşma tanıyıcısı aynı anda mikrofondan ses alamıyor; tanıma sessizlik
+  // görüp 'no-speech' ile düşüyordu. Dinleme süresince WebRTC mikrofonunu
+  // tamamen kapatıp (stopOnMute) tanıma bitince yeniden açıyoruz.
+  const voiceMicPausedRef = useRef(false);
+  const pauseVoiceMic = useCallback(async () => {
+    if (Platform.OS !== 'android' || voiceMicPausedRef.current) return;
+    try {
+      const publication = localParticipant.getTrackPublication(Track.Source.Microphone);
+      const track = publication?.track;
+      if (!track || track.isMuted) return;
+      if (track.kind === Track.Kind.Audio) {
+        (track as LocalAudioTrack).stopOnMute = true;
+      }
+      voiceMicPausedRef.current = true;
+      await localParticipant.setMicrophoneEnabled(false);
+      // AudioRecord gerçekten bırakılsın diye kısa bekleme.
+      await new Promise<void>((resolve) => setTimeout(resolve, 250));
+    } catch {
+      voiceMicPausedRef.current = false;
+      try {
+        await localParticipant.setMicrophoneEnabled(true);
+      } catch {
+        // Yoksay: mikrofon düğmesiyle yeniden açılabilir.
+      }
+    }
+  }, [localParticipant]);
+  const resumeVoiceMic = useCallback(async () => {
+    if (!voiceMicPausedRef.current) return;
+    voiceMicPausedRef.current = false;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        await localParticipant.setMicrophoneEnabled(true);
+        return;
+      } catch {
+        await new Promise<void>((resolve) => setTimeout(resolve, 400));
+      }
+    }
+  }, [localParticipant]);
+  // Dinleme/hazırlık bitince (metin gönderildi, hata, iptal) mikrofon geri açılır.
+  useEffect(() => {
+    if (speechListening || speechBusy) return;
+    void resumeVoiceMic();
+  }, [speechListening, speechBusy, resumeVoiceMic]);
+  const startSpeechWithMicHandoff = useCallback(async () => {
+    await pauseVoiceMic();
+    const started = await startSpeech();
+    if (!started) await resumeVoiceMic();
+  }, [pauseVoiceMic, resumeVoiceMic, startSpeech]);
+  // Mikrofon her görüşmede ilk açılışta 20 coin; aynı görüşmede tekrar açmak
+  // ücretsizdir. Ücret sunucuda düşülür; modül/servis/izin hazır değilse
+  // ücretlendirmeden önce durulur, başarısız olursa konuşma başlamaz.
   const ensureVoiceUnlockedAndStart = useCallback(async () => {
     if (voicePayingRef.current) return;
-    if (voiceUnlockedRef.current) {
-      startSpeech();
-      return;
-    }
     voicePayingRef.current = true;
     setVoicePaying(true);
+    // İzin penceresi ve tanıma başlangıcı sırasında arka plan kamera
+    // duraklatması bastırılır; kamera bu akıştan etkilenmez.
+    beginSuppressBackgroundPause();
     try {
-      await unlockCallVoice(call.id);
-      voiceUnlockedRef.current = true;
-      if (!voiceMountedRef.current) return;
-      setVoiceUnlocked(true);
-      onRefreshWallet();
-      startSpeech();
-    } catch (error) {
-      if (!voiceMountedRef.current) return;
-      const key = callErrorMessage(error);
-      if (key === 'calls.error.insufficientBalance') {
-        Alert.alert(
-          t('calls.voiceTitle'),
-          t('calls.voiceInsufficient', { coins: CALL_VOICE_UNLOCK_COINS }),
-          [
-            { text: t('common.cancel'), style: 'cancel' },
-            { text: t('calls.coinAdd'), onPress: openCoinShop },
-          ]
-        );
-      } else if (key === 'calls.voiceCallInactive') {
-        Alert.alert(t('calls.voiceTitle'), t('calls.voiceCallInactive'));
-      } else {
-        Alert.alert(t('calls.voiceTitle'), t('calls.voiceUnlockFailed'));
+      const ready = await prepareSpeech();
+      if (!ready || !voiceMountedRef.current) return;
+      if (!voiceUnlockedRef.current) {
+        try {
+          await unlockCallVoice(call.id);
+        } catch (error) {
+          if (!voiceMountedRef.current) return;
+          const key = callErrorMessage(error);
+          if (key === 'calls.error.insufficientBalance') {
+            Alert.alert(
+              t('calls.voiceTitle'),
+              t('calls.voiceInsufficient', { coins: CALL_VOICE_UNLOCK_COINS }),
+              [
+                { text: t('common.cancel'), style: 'cancel' },
+                { text: t('calls.coinAdd'), onPress: openCoinShop },
+              ]
+            );
+          } else if (key === 'calls.voiceCallInactive') {
+            Alert.alert(t('calls.voiceTitle'), t('calls.voiceCallInactive'));
+          } else {
+            Alert.alert(t('calls.voiceTitle'), t('calls.voiceUnlockFailed'));
+          }
+          return;
+        }
+        voiceUnlockedRef.current = true;
+        if (!voiceMountedRef.current) return;
+        setVoiceUnlocked(true);
+        onRefreshWallet();
       }
+      await startSpeechWithMicHandoff();
     } finally {
+      endSuppressBackgroundPause();
       voicePayingRef.current = false;
       if (voiceMountedRef.current) setVoicePaying(false);
     }
-  }, [call.id, onRefreshWallet, openCoinShop, startSpeech, t]);
+  }, [
+    beginSuppressBackgroundPause,
+    call.id,
+    endSuppressBackgroundPause,
+    onRefreshWallet,
+    openCoinShop,
+    prepareSpeech,
+    startSpeechWithMicHandoff,
+    t,
+  ]);
   const handleVoicePress = useCallback(() => {
     if (!micOn || coinOpen || giftOpen || voicePayingRef.current) return;
     if (speechListening) {
@@ -870,6 +1233,7 @@ function StageRenderer({
   });
   const selfExpanded = selfView.callId === call.id && selfView.expanded;
   const openedFromGraceRef = useRef(false);
+  const openedFromWelcomeRef = useRef(false);
   const [appActive, setAppActive] = useState(() => AppState.currentState === 'active');
   const [peerWaiting, setPeerWaiting] = useState(false);
   const cameraBeforeBackgroundRef = useRef(false);
@@ -889,6 +1253,128 @@ function StageRenderer({
     }
   }, [connectionState, markConnected, markDisconnected, markReconnecting]);
 
+  // Ön-hazırlıkla (çağrı çalarken / Yanıtla dokunuşunda) açılmış kamera ve
+  // mikrofon parçaları, oda sinyali bağlanır bağlanmaz yayınlanır. Kamera
+  // donanımı zaten açık olduğu için görüntü karşı tarafa beklemeden ulaşır;
+  // eskiden parçalar bağlandıktan sonra sıfırdan oluşturuluyordu (geç açılma).
+  // LiveKitRoom audio/video=false ile otomatik açma kapalıdır; burada her
+  // SignalConnected'da (yeniden bağlanma dahil) yayın/etkinleştirme yapılır.
+  const prewarmTakenRef = useRef(false);
+  const prewarmTracksRef = useRef<LocalTrack[] | null>(null);
+  const mediaBusyRef = useRef(false);
+  useEffect(() => {
+    prewarmTakenRef.current = false;
+    prewarmTracksRef.current = null;
+    mediaBusyRef.current = false;
+  }, [call.id]);
+  useEffect(() => {
+    // Ön-hazırlık parçası iOS'ta ses oturumu geçişleri gibi kesintilerle
+    // "ended" durumuna düşebilir. Ölü parça yayınlanırsa karşı taraf kamerayı
+    // kapalı/siyah görür ve parça kendiliğinden dirilmez; yayından önce
+    // yeniden başlatılır, yeniden başlatma da olmazsa parça bırakılıp
+    // normal açma akışına düşülür.
+    const revivePrewarm = async (track: LocalTrack | null): Promise<LocalTrack | null> => {
+      if (!track) return null;
+      if (track.mediaStreamTrack?.readyState !== 'ended') return track;
+      try {
+        await track.restartTrack();
+        return track.mediaStreamTrack?.readyState === 'ended' ? null : track;
+      } catch {
+        try {
+          track.stop();
+        } catch {
+          // Zaten durmuş; yoksayılır.
+        }
+        return null;
+      }
+    };
+    const ensureMedia = async () => {
+      if (mediaBusyRef.current) return;
+      mediaBusyRef.current = true;
+      try {
+        if (!prewarmTakenRef.current) {
+          prewarmTakenRef.current = true;
+          prewarmTracksRef.current = await takePrewarmedTracks(call.id);
+        }
+        const tracks = prewarmTracksRef.current ?? [];
+        // Kamera: zaten yayındaysa yalnızca etkinleştir (reconnect'da susturulmuş
+        // olabilir); yoksa ön-hazırlık parçasını yayınla, o da yoksa sıfırdan aç.
+        try {
+          if (localParticipant.getTrackPublication(Track.Source.Camera)) {
+            await localParticipant.setCameraEnabled(true);
+          } else {
+            const video = await revivePrewarm(
+              tracks.find((track) => track.kind === Track.Kind.Video) ?? null
+            ).catch(() => null);
+            if (video) {
+              try {
+                await localParticipant.publishTrack(video);
+              } catch {
+                // Yayınlanamayan ön-hazırlık parçası kamerayı tutmaya devam
+                // edebilir (iOS'ta kamera tektir); bırakıp normal akışa düş.
+                try {
+                  video.stop();
+                } catch {
+                  // Yoksayılır.
+                }
+                await localParticipant.setCameraEnabled(true);
+              }
+            } else {
+              await localParticipant.setCameraEnabled(true);
+            }
+          }
+        } catch {
+          try {
+            await localParticipant.setCameraEnabled(true);
+          } catch {
+            // İzin/donanım hatası LiveKit durumuna yansır.
+          }
+        }
+        // Mikrofon: aynı mantık.
+        try {
+          if (localParticipant.getTrackPublication(Track.Source.Microphone)) {
+            await localParticipant.setMicrophoneEnabled(true);
+          } else {
+            const audio = await revivePrewarm(
+              tracks.find((track) => track.kind === Track.Kind.Audio) ?? null
+            ).catch(() => null);
+            if (audio) {
+              try {
+                await localParticipant.publishTrack(audio);
+              } catch {
+                try {
+                  audio.stop();
+                } catch {
+                  // Yoksayılır.
+                }
+                await localParticipant.setMicrophoneEnabled(true);
+              }
+            } else {
+              await localParticipant.setMicrophoneEnabled(true);
+            }
+          }
+        } catch {
+          try {
+            await localParticipant.setMicrophoneEnabled(true);
+          } catch {
+            // İzin/donanım hatası LiveKit durumuna yansır.
+          }
+        }
+      } finally {
+        mediaBusyRef.current = false;
+      }
+    };
+    const onSignalConnected = () => {
+      void ensureMedia();
+    };
+    room.on(RoomEvent.SignalConnected, onSignalConnected);
+    // Effect geç mount olup sinyal olayı kaçtıysa bağlı durumda hemen yayınla.
+    if (connectionState === ConnectionState.Connected) void ensureMedia();
+    return () => {
+      room.off(RoomEvent.SignalConnected, onSignalConnected);
+    };
+  }, [room, localParticipant, call.id, connectionState]);
+
   // Uygulama arka plana alınırken/ön plana dönerken izlenen durum.
   // iOS'ta kilit ekranı, kontrol merkezi veya bildirim kaydırma 'inactive' üretir;
   // kamera duraklatması bu geçişlerde de devreye girer. iOS'ta ön plana dönüşte
@@ -896,13 +1382,40 @@ function StageRenderer({
   const [resumeNonce, setResumeNonce] = useState(0);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (status) => {
-      setAppActive(status === 'active');
-      if (status === 'active' && Platform.OS === 'ios') {
-        setResumeNonce((n) => n + 1);
+      if (status === 'active') {
+        // Satın alma sırasında askıya alınan kamera duraklatması ön plana
+        // dönüşte (kısa kuyrukla) serbest bırakılır.
+        if (purchaseSuppressRef.current) {
+          purchaseSuppressRef.current = false;
+          endSuppressBackgroundPause();
+        }
+        endPurchasePauseHold();
+        setAppActive(true);
+        if (Platform.OS === 'ios') setResumeNonce((n) => n + 1);
+        return;
       }
+      // Mağaza ödeme sayfası açılırken kamera açık kalır: bu kısa duraklama
+      // gerçek bir arka plana dönüş değil, ödeme sayfasının üstte açılmasıdır.
+      // Duraklatma burada bastırılmazsa kamera kapanır ve görüntü kaybolur.
+      if (purchaseHoldRef.current) {
+        purchaseSuppressRef.current = true;
+        beginSuppressBackgroundPause();
+      }
+      setAppActive(false);
     });
     return () => subscription.remove();
-  }, []);
+  }, [beginSuppressBackgroundPause, endPurchasePauseHold, endSuppressBackgroundPause]);
+
+  // Satın alma akışı sonuçlandıysa (başarı/iptal/hata) ve uygulama ön plandaysa
+  // ödeme sayfası hiç açılmamış olabilir: askı burada bırakılır ki sonraki
+  // gerçek arka plan geçişi kamerayı normal şekilde duraklatsın. Uygulama hâlâ
+  // ön planda değilse askıyı ön plana dönüşte AppState dinleyicisi kaldırır.
+  const purchaseErrorVersion = play.errorEvent?.version ?? 0;
+  useEffect(() => {
+    if (play.buyingCode === null && AppState.currentState === 'active') {
+      endPurchasePauseHold();
+    }
+  }, [endPurchasePauseHold, play.buyingCode, purchaseErrorVersion]);
 
   // iOS: uzak kamera aboneliği gecikmeli bağlanınca VideoView bazen siyah kalır
   // (VideoTrack bileşeni mediaStream'i yalnızca track nesnesi değişince okur).
@@ -955,24 +1468,76 @@ function StageRenderer({
   useEffect(() => {
     isCameraEnabledRef.current = isCameraEnabled;
   }, [isCameraEnabled]);
+  // Kamera aç/kapa işlemleri sıraya sokulur: bekleyen duraklatma (mute)
+  // tamamlanmadan açma denenirse "kamera kapalı kaldı" yarışı doğabilir.
+  const cameraOpRef = useRef<Promise<unknown>>(Promise.resolve());
+  const cameraRestoreTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (cameraRestoreTimerRef.current) clearTimeout(cameraRestoreTimerRef.current);
+      if (pauseSuppressTimerRef.current) clearTimeout(pauseSuppressTimerRef.current);
+      if (purchaseHoldTimerRef.current) clearTimeout(purchaseHoldTimerRef.current);
+    },
+    []
+  );
 
   useEffect(() => {
     if (appActive) {
-      if (!backgroundPauseRef.current) return undefined;
+      if (!backgroundPauseRef.current) {
+        // Bastırılmış geçişte (izin akışı, mağaza ödeme sayfası) kamera hiç
+        // kapatılmamış olabilir; sistem kesintisi parçayı yine de susturulmuş
+        // ya da "ended" bırakmışsa ön plana dönüşte burada kurtarılır.
+        if (isCameraEnabledRef.current) {
+          cameraOpRef.current = cameraOpRef.current
+            .then(async () => {
+              let track = localParticipant.getTrackPublication(Track.Source.Camera)?.track;
+              if (!track) return;
+              if (track.isMuted) {
+                try {
+                  await localParticipant.setCameraEnabled(true);
+                } catch {
+                  // Aşağıdaki yeniden başlatma devralır.
+                }
+                track = localParticipant.getTrackPublication(Track.Source.Camera)?.track;
+              }
+              if (track && track.mediaStreamTrack?.readyState === 'ended') {
+                await track.restartTrack();
+              }
+            })
+            .catch(() => undefined);
+        }
+        return undefined;
+      }
       backgroundPauseRef.current = false;
       if (!cameraBeforeBackgroundRef.current) return undefined;
-      const timer = setTimeout(() => {
+      if (cameraRestoreTimerRef.current) clearTimeout(cameraRestoreTimerRef.current);
+      cameraRestoreTimerRef.current = setTimeout(() => {
+        cameraRestoreTimerRef.current = null;
         void (async () => {
+          // Önce bekleyen duraklatmanın oturması beklenir.
+          await cameraOpRef.current;
           try {
             await localParticipant.setCameraEnabled(true);
           } catch {
-            // Aşağıdaki restart denemesi devralır.
+            // Aşağıdaki kontrol yayını yeniden dener.
+          }
+          let publication = localParticipant.getTrackPublication(Track.Source.Camera);
+          if (!publication) {
+            // Yayın kendiliğinden kalkmışsa sıfırdan açılır.
+            try {
+              await localParticipant.setCameraEnabled(true);
+            } catch {
+              // Sessiz kalınır; kullanıcı kamera düğmesiyle tekrar açabilir.
+            }
+            publication = localParticipant.getTrackPublication(Track.Source.Camera);
           }
           // iOS'ta arka plan dönüşlerinde yakalama borusu bazen açılmaz; yayın
-          // susturulmuş kaldıysa track yeniden başlatılır (kamera yeniden açılır).
-          const publication = localParticipant.getTrackPublication(Track.Source.Camera);
+          // susturulmuş ya da parça kesintiyle "ended" kalmışsa track yeniden
+          // başlatılır (kamera yeniden açılır). Ended parçada unmute() işe
+          // yaramaz; bu kontrol olmadan kamera ölü kalır.
           const cameraTrack = publication?.track;
-          if (cameraTrack && cameraTrack.isMuted) {
+          const mediaTrack = cameraTrack?.mediaStreamTrack;
+          if (cameraTrack && (cameraTrack.isMuted || mediaTrack?.readyState === 'ended')) {
             try {
               await cameraTrack.restartTrack();
             } catch {
@@ -981,17 +1546,67 @@ function StageRenderer({
           }
         })();
       }, 120);
-      return () => clearTimeout(timer);
+      return undefined;
     }
-    if (!backgroundPauseRef.current) {
-      cameraBeforeBackgroundRef.current = isCameraEnabledRef.current;
+    // Mikrofon/izin akışından gelen geçici durum değişiminde (izin diyaloğu,
+    // sistem uyarısı) kamera kapatılmaz.
+    if (suppressBackgroundPauseRef.current) return undefined;
+    if (backgroundPauseRef.current) return undefined;
+    // Ön plana dönüş açması kuyrukta bekliyorsa iptal edilir; yeni duraklatma
+    // onunla yarışmamalı.
+    if (cameraRestoreTimerRef.current) {
+      clearTimeout(cameraRestoreTimerRef.current);
+      cameraRestoreTimerRef.current = null;
     }
+    cameraBeforeBackgroundRef.current = isCameraEnabledRef.current;
     backgroundPauseRef.current = true;
     if (isCameraEnabledRef.current) {
-      void localParticipant.setCameraEnabled(false).catch(() => undefined);
+      cameraOpRef.current = cameraOpRef.current
+        .then(() => localParticipant.setCameraEnabled(false))
+        .catch(() => undefined);
     }
     return undefined;
-  }, [appActive, localParticipant]);
+  }, [appActive, localParticipant, suppressTick]);
+
+  // Nöbetçi: kamera parçası görüşme sırasında canlıdan çıktığında (iOS'ta ses
+  // oturumu kesintisi, kamera sahiği, sistem yakalama duraklatması gibi
+  // nedenlerle) kullanıcı kamerayı kapatmadıysa otomatik yeniden başlatılır.
+  // LiveKit ölü parçayı kendi başına diriltebilmez; bu olmadan karşı taraf
+  // iOS kamerasını kapalı/siyah görür ve kamera bir daha açılmaz.
+  const localCameraTrack = localParticipant.getTrackPublication(Track.Source.Camera)?.track ?? null;
+  const endedRestartRef = useRef({ attempts: 0, lastAt: 0 });
+  useEffect(() => {
+    const track = localCameraTrack;
+    if (!track) return undefined;
+    const onEnded = () => {
+      // Kullanıcı kamerayı kapatmayı seçtiyse müdahale edilmez.
+      if (!isCameraEnabledRef.current) return;
+      // Arka plan/inactive geçişinde kapatma ve toparlanma akışı devralır;
+      // burada yeniden açmak kamerayı arka planda tekrar çalıştırır.
+      if (AppState.currentState !== 'active') return;
+      // Başarısız denemeler sınırlanır: kamera donanımı gerçekten meşgulse
+      // sonsuz döngü yerine kullanıcıya düğme bırakılır.
+      const now = Date.now();
+      if (now - endedRestartRef.current.lastAt < 2_000) return;
+      if (endedRestartRef.current.attempts >= 5) return;
+      endedRestartRef.current = {
+        attempts: endedRestartRef.current.attempts + 1,
+        lastAt: now,
+      };
+      void (async () => {
+        try {
+          await track.restartTrack();
+          endedRestartRef.current.attempts = 0;
+        } catch {
+          // Yeniden başlatma başarısızsa ön plan dönüşü ve ensureMedia dener.
+        }
+      })();
+    };
+    track.on(TrackEvent.Ended, onEnded);
+    return () => {
+      track.off(TrackEvent.Ended, onEnded);
+    };
+  }, [localCameraTrack]);
 
   // Karşı tarafın uygulaması kapandığında LiveKit katılımcısı anında düşer.
   useEffect(() => {
@@ -1053,6 +1668,11 @@ function StageRenderer({
     billing?.isCaller && remainingSeconds !== null
       ? formatDuration(Math.max(0, remainingSeconds ?? 0), locale)
       : null;
+  // Hoş geldin dakikaları: arayan taraf kalan süreyi sunucu anlık görüntüsünden
+  // okur, aranan taraf yalnızca "yeni üye" bilgisini görür (ona faturalama
+  // anlık görüntüsü hiç üretilmez).
+  const iAmCaller = call.callerId === user?.id;
+  const welcomeLeftSeconds = iAmCaller ? billing?.welcomeRemainingSeconds ?? null : null;
 
   // Son 30 saniyeye girince (veya bakiye sıradaki dakikayı karşılamıyorsa) coin
   // paketi kendiliğinden açılır. Kullanıcı kapatırsa bir daha ancak durum
@@ -1067,23 +1687,60 @@ function StageRenderer({
     }
   }, [coinShopOn, callerLowBalance, balanceGraceActive]);
 
+  // Hoş geldin kartlı aramada ücretsiz süreden son 1 dakikaya girilince coin
+  // paketi bir kez kendiliğinden açılır ("1 dakika kaldı, coin yükle").
+  // Kullanıcı kapatırsa ücretsiz süre boyunca tekrar açılmaz; süre bitip
+  // bakiyesi yetmeyen arayanda yukarıdaki düşük bakiye kapanı ayrıca devralır.
+  const welcomeShopDue =
+    iAmCaller &&
+    call.welcomeMinutes > 0 &&
+    welcomeLeftSeconds !== null &&
+    welcomeLeftSeconds > 0 &&
+    welcomeLeftSeconds <= WELCOME_COIN_SHOP_AUTO_OPEN_SECONDS;
+  useEffect(() => {
+    if (!coinShopOn || !welcomeShopDue) {
+      openedFromWelcomeRef.current = false;
+      return;
+    }
+    if (openedFromWelcomeRef.current) return;
+    openedFromWelcomeRef.current = true;
+    setCoinOpen(true);
+  }, [coinShopOn, welcomeShopDue]);
+
+  // Küçük pencere ve daraltılmış çağrı çubuğundaki altın kart işareti:
+  // hoş geldin dakikaları hâlâ geçerli mi (arayan sunucu görüntüsünden,
+  // aranan yerel saatten okur).
+  const welcomeCardActive = useWelcomeCardActive(call, welcomeLeftSeconds);
+
   const reconnecting =
     connectionState === ConnectionState.Reconnecting ||
     connectionState === ConnectionState.SignalReconnecting;
+  // Bağlantı zayıf uyarıları yalnızca KALICI düşüşte gösterilir: canlı katman
+  // bağlandıktan sonra kalite en az 5 saniye üst üste zayıf kalırsa durum
+  // satırı "Bağlantı zayıf" olur ve not görünür. Bağlanma sırası ve kısa
+  // kalite dalgalanmaları uyarı üretmez (önceden bağlantı kurulurken de
+  // "zayıf" sayıldığı için neredeyse her görüşmenin başında uyarı çıkıyordu).
+  const isConnected = connectionState === ConnectionState.Connected;
+  const poorQuality =
+    isConnected && (quality === ConnectionQuality.Poor || quality === ConnectionQuality.Lost);
+  const [sustainedWeak, setSustainedWeak] = useState(false);
+  useEffect(() => {
+    if (!poorQuality) {
+      const timer = setTimeout(() => setSustainedWeak(false), 1_500);
+      return () => clearTimeout(timer);
+    }
+    const timer = setTimeout(() => setSustainedWeak(true), 5_000);
+    return () => clearTimeout(timer);
+  }, [poorQuality]);
+
   const statusLabel = reconnecting
     ? t('calls.status.reconnecting')
-    : connectionState !== ConnectionState.Connected
+    : !isConnected
       ? t('calls.status.connecting')
-      : quality === ConnectionQuality.Poor || quality === ConnectionQuality.Lost
+      : sustainedWeak
         ? t('calls.status.weak')
         : t('calls.onlineLabel');
-  const statusColor =
-    reconnecting ||
-    connectionState !== ConnectionState.Connected ||
-    quality === ConnectionQuality.Poor ||
-    quality === ConnectionQuality.Lost
-      ? colors.warning
-      : colors.success;
+  const statusColor = reconnecting || !isConnected || sustainedWeak ? colors.warning : colors.success;
 
   async function toggleMicrophone() {
     try {
@@ -1185,8 +1842,21 @@ function StageRenderer({
 
   function handleReport() {
     if (!peer) return;
+    // Ekran görüntüsü ve görüşme sohbeti dökümü, görüşme kapanmadan önce
+    // arka planda toplanmaya başlar; yönetici şikayet kaydında görür.
+    const token = newEvidenceToken();
+    const profiles: Record<string, { name: string }> = {};
+    if (localParticipant?.identity) profiles[localParticipant.identity] = { name: t('messages.you') };
+    if (peer) profiles[peer.id] = { name: displayName(peer) };
+    startLiveEvidence(token, {
+      chat: buildChatTranscript(callEvidenceChatRef.current, profiles),
+      screenshotLabel: t('safety.report'),
+    });
     void hangUp().then(() => {
-      router.replace({ pathname: '/report/[userId]', params: { userId: peer.id } });
+      router.replace({
+        pathname: '/report/[userId]',
+        params: { userId: peer.id, evidence: token, surface: 'call' },
+      });
     });
   }
 
@@ -1225,13 +1895,13 @@ function StageRenderer({
       <MiniWindow
         call={call}
         peer={peer}
-        duration={duration}
         micEnabled={isMicrophoneEnabled}
         localTrack={localTrack}
         cameraEnabled={isCameraEnabled}
         remoteTrack={remoteCameraOn ? remoteTrack : null}
         peerName={peer ? displayName(peer) : t('common.user')}
         miniWindowEnabled={prefs.miniWindow}
+        welcomeCardActive={welcomeCardActive}
         onExpand={onExpand}
         onGift={() => {
           onExpand();
@@ -1325,9 +1995,11 @@ function StageRenderer({
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                 <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
-                <AppText variant="small" color="rgba(255,255,255,0.86)">
-                  {statusLabel} · {duration}
-                </AppText>
+                <CallDurationText
+                  startedAt={call.answeredAt}
+                  prefix={statusLabel}
+                  color="rgba(255,255,255,0.86)"
+                />
               </View>
             </View>
           </View>
@@ -1350,7 +2022,7 @@ function StageRenderer({
                 {liveBalance !== null ? formatNumber(liveBalance) : '—'}
               </AppText>
               <AppText variant="small" color="rgba(255,255,255,0.86)" style={{ marginLeft: 2 }}>
-                Coin
+                {t('wallet.coinUnit')}
               </AppText>
               <View style={styles.coinPlus} pointerEvents="none">
                 <Ionicons name="add" size={14} color={colors.background} />
@@ -1367,11 +2039,18 @@ function StageRenderer({
                 onPress={openCoinShop}
               />
             ) : null}
+
+            {call.welcomeMinutes > 0 ? (
+              <WelcomeLine
+                minutes={call.welcomeMinutes}
+                remaining={welcomeLeftSeconds}
+                isCaller={iAmCaller}
+              />
+            ) : null}
           </View>
         </View>
 
-        {/* Sağ: küçült + bildir + kamera kontrolleri; denetim rozeti kontrol
-            şeridinin hemen altında dar bir alanda kalır, başlık genişliğini ezmez. */}
+        {/* Sağ: küçült + bildir + kamera kontrolleri. */}
         <View style={styles.topControlsColumn}>
         <View style={styles.topControls}>
           {minimizeOn ? (
@@ -1439,16 +2118,19 @@ function StageRenderer({
             <Ionicons name="call" size={22} color="#FFFFFF" style={{ transform: [{ rotate: '135deg' }] }} />
           </Pressable>
         </View>
-        {auditObserverPresent ? (
-          <View style={styles.auditBadge} pointerEvents="none">
-            <MaterialCommunityIcons name="robot-outline" size={13} color="#FFFFFF" />
-            <AppText variant="small" color="#FFFFFF" style={styles.auditBadgeText}>
-              {t('calls.auditBadge')}
-            </AppText>
-          </View>
-        ) : null}
         </View>
       </View>
+
+      {/* Bağlantı kalıcı olarak zayıfken bilgilendirme notu; bağlantı
+          düzelince kendiliğinden kalkar. */}
+      {sustainedWeak && !peerWaiting ? (
+        <View style={styles.weakNoteBanner} pointerEvents="none">
+          <Ionicons name="wifi" size={16} color={colors.warning} />
+          <AppText variant="small" color="#FFFFFF" style={{ flex: 1 }}>
+            {t('calls.weakNote')}
+          </AppText>
+        </View>
+      ) : null}
 
       {/* Karşı taraf bağlantısı koptu: kısa tolerans sonrası görüşme kapanır */}
       {peerWaiting ? (
@@ -1619,6 +2301,8 @@ function StageRenderer({
         wallet={wallet}
         onWalletRefresh={onRefreshWallet}
         purchaseVersion={purchaseVersion}
+        callId={call.status === 'accepted' ? call.id : null}
+        onPurchaseStart={beginPurchasePauseHold}
       />
 
       <GiftSheet
@@ -1645,26 +2329,27 @@ function StageRenderer({
 function MiniWindow({
   call,
   peer,
-  duration,
   micEnabled,
   cameraEnabled,
   localTrack,
   remoteTrack,
   peerName,
   miniWindowEnabled,
+  welcomeCardActive,
   onExpand,
   onGift,
   onHide,
 }: {
   call: CallRecord;
   peer: PublicProfile | null;
-  duration: string;
   micEnabled: boolean;
   cameraEnabled: boolean;
   localTrack: ReturnType<typeof useTracks>[number] | undefined;
   remoteTrack: ReturnType<typeof useTracks>[number] | null | undefined;
   peerName: string;
   miniWindowEnabled: boolean;
+  /** Hoş geldin dakikaları geçerliyken sol üstte altın kart işareti çizilir. */
+  welcomeCardActive: boolean;
   onExpand: () => void;
   onGift: () => void;
   onHide: () => void;
@@ -1810,10 +2495,13 @@ function MiniWindow({
       <View style={styles.miniTopLeft} pointerEvents="none">
         <View style={styles.miniChip}>
           <Ionicons name="time-outline" size={11} color="#FFFFFF" />
-          <AppText variant="small" color="#FFFFFF">
-            {duration}
-          </AppText>
+          <CallDurationText startedAt={call.answeredAt} />
         </View>
+        {welcomeCardActive ? (
+          <View style={styles.miniChip}>
+            <Ionicons name="card" size={11} color={WELCOME_GOLD} />
+          </View>
+        ) : null}
         {!micEnabled ? (
           <View style={styles.miniChip}>
             <Ionicons name="mic-off" size={11} color="#FFFFFF" />
@@ -1887,8 +2575,17 @@ function usePeerQuality(peerIdentity: string | undefined): ConnectionQuality {
     [room]
   );
   const getSnapshot = useCallback(() => {
-    if (!peerIdentity) return ConnectionQuality.Unknown;
-    return room.remoteParticipants.get(peerIdentity)?.connectionQuality ?? ConnectionQuality.Unknown;
+    // Hem kendi hem karşı taraf bağlantı kalitesi izlenir; hangisi daha
+    // kötüyse not onu yansıtır.
+    const local = room.localParticipant.connectionQuality;
+    const remote = peerIdentity
+      ? room.remoteParticipants.get(peerIdentity)?.connectionQuality ?? ConnectionQuality.Unknown
+      : ConnectionQuality.Unknown;
+    const severity = (value: ConnectionQuality) =>
+      value === ConnectionQuality.Lost ? 2 : value === ConnectionQuality.Poor ? 1 : 0;
+    if (severity(local) > severity(remote)) return local;
+    if (severity(remote) > severity(local)) return remote;
+    return local !== ConnectionQuality.Unknown ? local : remote;
   }, [peerIdentity, room]);
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
@@ -2006,22 +2703,6 @@ const styles = themedStyles(() =>
     alignItems: 'center',
     gap: spacing.sm,
   },
-  auditBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: radius.full,
-    backgroundColor: 'rgba(139,92,246,0.42)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.28)',
-  },
-  auditBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.2,
-  },
   topControl: {
     width: 44,
     height: 44,
@@ -2096,6 +2777,20 @@ const styles = themedStyles(() =>
     backgroundColor: 'rgba(11,13,16,0.72)',
     borderWidth: 1,
     borderColor: colors.warning,
+  },
+  weakNoteBanner: {
+    zIndex: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: 'rgba(11,13,16,0.78)',
+    borderWidth: 1,
+    borderColor: 'rgba(245,158,11,0.72)',
   },
   localPreview: {
     position: 'absolute',

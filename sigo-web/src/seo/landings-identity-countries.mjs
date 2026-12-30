@@ -5,7 +5,7 @@
 // no two pages read like a template. Pages link to the matching identity hub,
 // the gay/lesbian country identity pages, the worldwide guides, features,
 // download and the legal safety pages. Copy stays honest about the product:
-// 18+ private chat, no orientation filter, no public feed, written-message
+// 18+ private chat, no orientation filter, an optional feed, written-message
 // translation only, consent-only calls and approximate distance.
 import { IDENTITY_COPY } from './identity-copy.mjs';
 import { getLanguage } from './languages/index.mjs';
@@ -51,7 +51,7 @@ const PAGES = [
       ],
       [
         'Cuidar la conversación',
-        'El matrimonio entre personas del mismo sexo es legal en España desde 2005, pero el respeto en cada chat se construye día a día. En Sigo no hay un feed público donde otros lean tus mensajes: la conversación es entre tú y la otra persona. Si algo no encaja, bloquea y sigue; las videollamadas solo empiezan cuando ambas partes aceptan.',
+        'El matrimonio entre personas del mismo sexo es legal en España desde 2005, pero el respeto en cada chat se construye día a día. En Sigo el feed es opcional público donde otros lean tus mensajes: la conversación es entre tú y la otra persona. Si algo no encaja, bloquea y sigue; las videollamadas solo empiezan cuando ambas partes aceptan.',
       ],
     ],
     stepsTitle: 'Tu primera conversación, en tres pasos',
@@ -71,7 +71,7 @@ const PAGES = [
     ],
     faqs: [
       ['¿Sigo sirve para conocer gente gay y lesbiana en España?', 'Sí. Es una app de chat privado para adultos 18+ de todas las identidades. Esta página está pensada para personas gay y lesbianas que buscan conversación; tú eliges con quién hablas.'],
-      ['¿Sigo me empareja según mi orientación?', 'No. Sigo no tiene filtro de orientación ni feed público. Puedes indicar tu género (mujer, hombre, otro o sin especificar) y describirte en tu perfil con tus palabras, pero la conversación la eliges tú.'],
+      ['¿Sigo me empareja según mi orientación?', 'No. Sigo no tiene filtro de orientación y el feed es opcional. Puedes indicar tu género (mujer, hombre, otro o sin especificar) y describirte en tu perfil con tus palabras, pero la conversación la eliges tú.'],
       ['¿Puedo hablar con personas de Latinoamérica?', 'Sí. Puedes escribir a adultos de otros países y usar la traducción de mensajes escritos dentro del chat. La distancia, si está activada, es solo aproximada.'],
       ['¿Se muestra mi ubicación exacta?', 'No. La ubicación es opcional y la búsqueda cercana usa una distancia aproximada. Puedes desactivarla cuando quieras.'],
     ],
@@ -94,7 +94,7 @@ const PAGES = [
     facts: [
       'Conversaciones privadas entre adultos 18+',
       'Traducción de mensajes escritos en el chat',
-      'Sin feed público ni seguidores a la vista',
+      'El feed es opcional y sin seguidores a la vista',
       'Bloqueo y reporte disponibles en todo momento',
     ],
     sections: [
@@ -125,7 +125,7 @@ const PAGES = [
     ],
     faqs: [
       ['¿Es gratis usar Sigo en México?', 'Descargar la app y enviar mensajes es gratis. Las monedas para regalos virtuales y extras son opcionales y se compran a través de la App Store o Google Play; también existe una suscripción VIP donde está disponible.'],
-      ['¿Sigo filtra por orientación?', 'No. No hay filtro de orientación ni feed público. El campo de género es opcional (mujer, hombre, otro o sin especificar) y puedes describirte en tu perfil con tus propias palabras.'],
+      ['¿Sigo filtra por orientación?', 'No. No hay filtro de orientación y el feed es opcional. El campo de género es opcional (mujer, hombre, otro o sin especificar) y puedes describirte en tu perfil con tus propias palabras.'],
       ['¿Mi ubicación exacta aparece en el perfil?', 'No. La ubicación es opcional y la búsqueda cercana muestra solo una distancia aproximada. Puedes desactivarla en cualquier momento.'],
       ['¿Qué pasa si alguien me incomoda?', 'Puedes bloquear a esa persona y reportarla a nuestro equipo de moderación. La conversación termina cuando tú lo decides y no tienes que dar explicaciones.'],
     ],
@@ -148,7 +148,7 @@ const PAGES = [
     facts: [
       'Chats privados para maiores de 18 anos',
       'Tradução de mensagens escritas dentro do chat',
-      'Sem feed público e sem contagem de seguidores',
+      'Feed opcional e sem contagem de seguidores',
       'Localização aproximada e bloqueio disponíveis',
     ],
     sections: [
@@ -194,7 +194,7 @@ const PAGES = [
     meta: {
       title: 'Chat gay e lésbico em Portugal: Lisboa, Porto e conversa',
       description:
-        'Amizade gay e lésbica em Portugal no Sigo: chats privados para adultos 18+, tradução de mensagens escritas e sem feed público. Baixe o app gratuitamente.',
+        'Amizade gay e lésbica em Portugal no Sigo: chats privados para adultos 18+, tradução de mensagens escritas e com feed opcional. Baixe o app gratuitamente.',
     },
     h1: 'Conversa à mesa do café: amizade gay e lésbica em Portugal.',
     intro:
@@ -202,7 +202,7 @@ const PAGES = [
     facts: [
       'Conversas privadas entre adultos 18+',
       'Mensagens escritas com tradução no chat',
-      'Sem feed público nem número de seguidores',
+      'O feed é opcional e não há número de seguidores',
       'Distância aproximada, nunca o teu endereço',
     ],
     sections: [
@@ -255,7 +255,7 @@ const PAGES = [
     meta: {
       title: 'Rencontres gay et lesbiennes en France : discuter sans pression',
       description:
-        'Échangez avec des adultes gay et lesbiennes en France sur Sigo : chats privés 18+, traduction des messages écrits, aucun fil public et blocage facile. Téléchargement gratuit.',
+        'Échangez avec des adultes gay et lesbiennes en France sur Sigo : chats privés 18+, traduction des messages écrits, un fil optionnel et blocage facile. Téléchargement gratuit.',
     },
     h1: 'Discuter vraiment : amitiés gay et lesbiennes en France.',
     intro:
@@ -281,7 +281,7 @@ const PAGES = [
       ],
       [
         'Dire non, bloquer, recommencer',
-        'Le mariage pour tous est légal en France depuis 2013, mais le respect se joue à chaque message. Sigo n’a pas de fil public où d’autres liraient tes échanges : la conversation reste entre toi et ton interlocuteur. Les appels vidéo ou vocaux ne démarrent que si les deux personnes sont d’accord, et tu peux bloquer ou signaler une personne sans avoir à te justifier.',
+        'Le mariage pour tous est légal en France depuis 2013, mais le respect se joue à chaque message. Sigo a un fil optionnel où d’autres liraient tes échanges : la conversation reste entre toi et ton interlocuteur. Les appels vidéo ou vocaux ne démarrent que si les deux personnes sont d’accord, et tu peux bloquer ou signaler une personne sans avoir à te justifier.',
       ],
     ],
     checklistTitle: 'Avant d’écrire « salut »',
@@ -309,7 +309,7 @@ const PAGES = [
     meta: {
       title: 'Gay- und Lesben-Chat in Deutschland: von Berlin bis Köln',
       description:
-        'Gay- und Lesben-Chat in Deutschland auf Sigo: private 18+-Chats, Übersetzung geschriebener Nachrichten, kein öffentlicher Feed und leichtes Blockieren. Kostenlos.',
+        'Gay- und Lesben-Chat in Deutschland auf Sigo: private 18+-Chats, Übersetzung geschriebener Nachrichten, Feed ist optional und leichtes Blockieren. Kostenlos.',
     },
     h1: 'Vom Kiez bis zur Kleinstadt: gay-lesbische Gespräche in Deutschland.',
     intro:
@@ -317,7 +317,7 @@ const PAGES = [
     facts: [
       'Private Chats nur für Erwachsene ab 18',
       'Übersetzung geschriebener Nachrichten im Chat',
-      'Kein öffentlicher Feed, keine Follower-Zahlen',
+      'Feed ist optional, keine Follower-Zahlen',
       'Ungefähre Entfernung und jederzeit blockieren',
     ],
     sections: [
@@ -335,7 +335,7 @@ const PAGES = [
       ],
       [
         'Grenzen respektieren, Nähe selbst bestimmen',
-        'Die Ehe für alle ist in Deutschland seit 2017 möglich, doch Respekt entsteht in jedem einzelnen Chat. Es gibt keinen öffentlichen Feed, in dem andere deine Nachrichten lesen könnten. Anrufe starten nur, wenn beide zustimmen; wenn sich ein Gespräch unangenehm anfühlt, blockiere die Person und melde sie.',
+        'Die Ehe für alle ist in Deutschland seit 2017 möglich, doch Respekt entsteht in jedem einzelnen Chat. Es gibt einen optionalen Feed, in dem andere deine Nachrichten lesen könnten. Anrufe starten nur, wenn beide zustimmen; wenn sich ein Gespräch unangenehm anfühlt, blockiere die Person und melde sie.',
       ],
     ],
     stepsTitle: 'Drei Schritte zum ersten Gespräch',
@@ -355,7 +355,7 @@ const PAGES = [
     ],
     faqs: [
       ['Ist Sigo für gay und lesbische Erwachsene in Deutschland gedacht?', 'Ja. Sigo ist ein privater Chat für Erwachsene ab 18 aller Identitäten. Diese Seite richtet sich an gay und lesbische Erwachsene, die Gespräche und Freundschaft suchen; mit wem du schreibst, entscheidest du selbst.'],
-      ['Gibt es einen Orientierungsfilter?', 'Nein. Sigo hat keinen Orientierungsfilter und keinen öffentlichen Feed. Das Geschlecht ist optional (Frau, Mann, anderes oder nicht angegeben) und im Profil kannst du dich mit eigenen Worten beschreiben.'],
+      ['Gibt es einen Orientierungsfilter?', 'Nein. Sigo hat keinen Orientierungsfilter und einen optionalen Feed. Das Geschlecht ist optional (Frau, Mann, anderes oder nicht angegeben) und im Profil kannst du dich mit eigenen Worten beschreiben.'],
       ['Kann ich auch mit Menschen in anderen Ländern schreiben?', 'Ja. Du kannst mit Erwachsenen aus anderen Ländern chatten und geschriebene Nachrichten im Chat übersetzen lassen. Der Standort, falls aktiviert, zeigt nur eine ungefähre Entfernung.'],
       ['Sind Videoanrufe Pflicht?', 'Nein. Sprach- oder Videoanrufe starten nur, wenn beide Personen zustimmen. Du kannst jederzeit ablehnen.'],
     ],
@@ -370,13 +370,13 @@ const PAGES = [
     meta: {
       title: 'Gay & lesbian chat across the USA — coast to coast | Sigo',
       description:
-        'Meet gay and lesbian adults across the USA on Sigo: private 18+ chats, in-chat translation for written messages, no public feed, block tools and consent-only calls.',
+        'Meet gay and lesbian adults across the USA on Sigo: private 18+ chats, in-chat translation for written messages, block tools and consent-only calls.',
     },
     h1: 'From big-city scenes to small towns: gay and lesbian chat across the USA.',
     intro:
       'The United States is huge, and so is the distance between one person’s everyday life and the next. Sigo gives gay and lesbian adults a private place to talk across that distance — a quiet one-to-one chat where you can be open about who you are, take your time and see where a conversation goes.',
     facts: [
-      'Private 18+ chats with no public feed',
+      'Private 18+ chats, posting optional',
       'Written-message translation inside the chat',
       'Approximate distance only, never your address',
       'Block and report whenever you want',
@@ -413,7 +413,7 @@ const PAGES = [
     ],
     faqs: [
       ['Is Sigo for gay and lesbian adults in the USA?', 'Yes. Sigo is a private chat app for adults 18+ of all identities. This page is for gay and lesbian adults looking for conversation and friendship; you choose who you message.'],
-      ['Does Sigo match people by orientation?', 'No. Sigo has no orientation filter and no public feed. There is an optional gender field (woman, man, other or not specified) and profile text where you describe yourself in your own words, but you choose who to talk to.'],
+      ['Does Sigo match people by orientation?', 'No. Sigo has no orientation filter, and the feed is optional. There is an optional gender field (woman, man, other or not specified) and profile text where you describe yourself in your own words, but you choose who to talk to.'],
       ['Can I chat with people outside the USA?', 'Yes. You can write to adults in other countries and use in-chat translation for written messages while the original stays visible. Spoken audio in calls and voice notes is not auto-translated.'],
       ['Is my exact location shown?', 'No. Location is optional and nearby discovery uses an approximate distance only. You can turn location off at any time.'],
     ],
@@ -428,13 +428,13 @@ const PAGES = [
     meta: {
       title: 'Gay & lesbian chat in the UK — London to Glasgow | Sigo',
       description:
-        'Chat with gay and lesbian adults across the UK on Sigo: private 18+ conversations, written-message translation, no public feed and easy block tools. Free download.',
+        'Chat with gay and lesbian adults across the UK on Sigo: private 18+ conversations, written-message translation, easy block tools. Free download.',
     },
     h1: 'From Brighton to Glasgow: gay and lesbian chat across the UK.',
     intro:
       'A proper conversation over a cup of tea, a walk by the seafront or a late train home — that is how a lot of UK friendships begin. Sigo brings that easy pace to your phone: a private 18+ chat for gay and lesbian adults who want to meet someone new without performing for a crowd.',
     facts: [
-      'Private 18+ chats, no public timeline',
+      'Private 18+ chats, no feed you have to post to',
       'Written messages translated in-chat',
       'Approximate distance only, location optional',
       'Consent-only calls and one-tap block',
@@ -454,7 +454,7 @@ const PAGES = [
       ],
       [
         'Privacy and respect online',
-        'Same-sex marriage has been legal in England, Wales and Scotland since 2014 and in Northern Ireland since 2020, but online respect is still something each of us practises. There is no public feed on Sigo where others can read your chats. Calls start only with both people’s consent, and you can block or report at any time.',
+        'Same-sex marriage has been legal in England, Wales and Scotland since 2014 and in Northern Ireland since 2020, but online respect is still something each of us practises. On Sigo your private chats are never published to a feed. Calls start only with both people’s consent, and you can block or report at any time.',
       ],
     ],
     stepsTitle: 'Three steps to a better first message',
@@ -474,7 +474,7 @@ const PAGES = [
     ],
     faqs: [
       ['Is Sigo for gay and lesbian adults in the UK?', 'Yes. Sigo is a private 18+ chat app for adults of all identities. This page is for gay and lesbian adults looking for friends and conversation; you decide who you talk to.'],
-      ['Is there an orientation filter?', 'No. Sigo has no orientation filter and no public feed. Gender is optional (woman, man, other or not specified) and you can describe yourself in your own words in your profile.'],
+      ['Is there an orientation filter?', 'No. Sigo has no orientation filter, and the feed is optional. Gender is optional (woman, man, other or not specified) and you can describe yourself in your own words in your profile.'],
       ['Can I message people in other countries?', 'Yes. You can chat with adults abroad and translate written messages in-chat while keeping the original visible. Calls and voice notes are not auto-translated.'],
       ['Who can see my location?', 'Nobody sees an exact address. Location is optional and nearby discovery uses an approximate distance only; you can switch it off whenever you like.'],
     ],
@@ -489,14 +489,14 @@ const PAGES = [
     meta: {
       title: 'Gay & lesbian chat in Canada — Toronto to Vancouver | Sigo',
       description:
-        'Meet gay and lesbian adults across Canada on Sigo: private 18+ chats, in-chat translation for written messages, no public feed and consent-only calls. Free to download.',
+        'Meet gay and lesbian adults across Canada on Sigo: private 18+ chats, in-chat translation for written messages, an optional feed and consent-only calls. Free to download.',
     },
     h1: 'Long distances, warm conversations: gay and lesbian chat in Canada.',
     intro:
       'Canada can feel like a very long country on a winter evening, especially when the people you would like to talk to live a few time zones away. Sigo is a private chat for gay and lesbian adults who want to make a real connection from Toronto to Vancouver, in English, French or another language entirely.',
     facts: [
       'Private chats for adults 18+',
-      'No public feed and no follower counts',
+      'An optional feed and no follower counts',
       'Written-message translation in-chat',
       'Approximate distance and consent-only calls',
     ],
@@ -507,7 +507,7 @@ const PAGES = [
       ],
       [
         'Winter evenings and long distances',
-        'When it is dark by four in the afternoon, a good chat can be the best part of the day. There is no public timeline to keep up with and no streak to maintain — just a private conversation that can move at your own speed. A message sent before work might be waiting when you get home, and that is fine.',
+        'When it is dark by four in the afternoon, a good chat can be the best part of the day. There is no feed you have to keep up with and no streak to maintain — just a private conversation that can move at your own speed. A message sent before work might be waiting when you get home, and that is fine.',
       ],
       [
         'Two official languages, many more',
@@ -515,7 +515,7 @@ const PAGES = [
       ],
       [
         'Kind, private, at your pace',
-        'Same-sex marriage has been legal across Canada since 2005, but every conversation still deserves care. There is no public feed where others can browse your messages. Video or voice calls only begin when both people agree, and if someone makes you uncomfortable you can block and report them without explaining yourself.',
+        'Same-sex marriage has been legal across Canada since 2005, but every conversation still deserves care. Sigo never publishes your private messages to a feed. Video or voice calls only begin when both people agree, and if someone makes you uncomfortable you can block and report them without explaining yourself.',
       ],
     ],
     checklistTitle: 'A gentle checklist for your first message',
@@ -528,7 +528,7 @@ const PAGES = [
     ],
     faqs: [
       ['Is Sigo for gay and lesbian adults in Canada?', 'Yes. It is a private chat app for adults 18+ of all identities. This page is for gay and lesbian adults looking for conversation and friendship; you choose who to message.'],
-      ['Does Sigo have an orientation filter?', 'No. Sigo has no orientation filter and no public feed. Gender is optional (woman, man, other or not specified) and your profile text lets you describe yourself in your own words.'],
+      ['Does Sigo have an orientation filter?', 'No. Sigo has no orientation filter, and the feed is optional. Gender is optional (woman, man, other or not specified) and your profile text lets you describe yourself in your own words.'],
       ['Can I chat with people outside Canada?', 'Yes. You can talk to adults in other countries and translate written messages in-chat while the original stays visible. Spoken audio in calls and voice notes is not auto-translated.'],
       ['Is my exact location visible?', 'No. Location is optional and nearby discovery uses an approximate distance only. You can turn it off whenever you want.'],
     ],
@@ -543,13 +543,13 @@ const PAGES = [
     meta: {
       title: 'Gay & lesbian chat in Australia — Sydney to Perth | Sigo',
       description:
-        'Meet gay and lesbian adults across Australia on Sigo: private 18+ chats, translation for written messages, no public feed, block tools and consent-only calls.',
+        'Meet gay and lesbian adults across Australia on Sigo: private 18+ chats, translation for written messages, block tools and consent-only calls.',
     },
     h1: 'From Sydney to Perth: easy, honest gay and lesbian chat in Australia.',
     intro:
-      'Australia is a big country with a relaxed streak, and sometimes the hardest part of making a friend is finding the right moment to say hello. Sigo is a private 18+ chat for gay and lesbian adults who want a calm space to meet someone from the next suburb or across the Nullarbor — without a public feed watching.',
+      'Australia is a big country with a relaxed streak, and sometimes the hardest part of making a friend is finding the right moment to say hello. Sigo is a private 18+ chat for gay and lesbian adults who want a calm space to meet someone from the next suburb or across the Nullarbor — with an optional feed.',
     facts: [
-      'Private 18+ chats, no public profile feed',
+      'Private 18+ chats, an optional profile feed',
       'Written-message translation in-chat',
       'Approximate distance, never an exact address',
       'Consent-only calls, block at any time',
@@ -569,7 +569,7 @@ const PAGES = [
       ],
       [
         'Clear boundaries, friendly vibes',
-        'Same-sex marriage has been legal in Australia since 2017, but respect online is something we build message by message. There is no public feed for others to browse, video and voice calls need both people’s consent, and you can block or report anyone who crosses a line. Take your time and enjoy the chat.',
+        'Same-sex marriage has been legal in Australia since 2017, but respect online is something we build message by message. Sigo never publishes your chats for others to browse, video and voice calls need both people’s consent, and you can block or report anyone who crosses a line. Take your time and enjoy the chat.',
       ],
     ],
     stepsTitle: 'Three easy ways to start',
@@ -589,7 +589,7 @@ const PAGES = [
     ],
     faqs: [
       ['Is Sigo for gay and lesbian adults in Australia?', 'Yes. It is a private chat app for adults 18+ of all identities. This page is for gay and lesbian adults looking for friends and conversation; you choose who to talk to.'],
-      ['Does Sigo match by orientation?', 'No. There is no orientation filter and no public feed. Gender is optional (woman, man, other or not specified) and you describe yourself in your own words in your profile.'],
+      ['Does Sigo match by orientation?', 'No. There is no orientation filter, and the feed is optional. Gender is optional (woman, man, other or not specified) and you describe yourself in your own words in your profile.'],
       ['Can I chat with people in other countries?', 'Yes. Written messages can be translated in-chat while the original stays visible. Spoken audio in calls and voice notes is not auto-translated.'],
       ['Is my location shared?', 'Never as an exact address. Location is optional and nearby discovery uses only an approximate distance; you can switch it off at any time.'],
     ],
@@ -604,7 +604,7 @@ const PAGES = [
     meta: {
       title: 'แชทเกย์และเลสเบี้ยนในไทย: คุยสบาย ๆ กับเพื่อนใหม่',
       description:
-        'คุยกับเกย์และเลสเบี้ยนในไทยบน Sigo แชทส่วนตัวสำหรับผู้ใหญ่ 18+ แปลข้อความที่พิมพ์ได้ ไม่มีฟีดสาธารณะ และบล็อกได้ง่าย ดาวน์โหลดฟรี',
+        'คุยกับเกย์และเลสเบี้ยนในไทยบน Sigo แชทส่วนตัวสำหรับผู้ใหญ่ 18+ แปลข้อความที่พิมพ์ได้ ฟีดสาธารณะเลือกได้ และบล็อกได้ง่าย ดาวน์โหลดฟรี',
     },
     h1: 'กรุงเทพฯ เชียงใหม่ ภูเก็ต และทุกที่ในไทย: คุยเกย์และเลสเบี้ยนแบบสบายใจ',
     intro:
@@ -612,7 +612,7 @@ const PAGES = [
     facts: [
       'แชทส่วนตัวสำหรับผู้ใหญ่อายุ 18 ปีขึ้นไป',
       'แปลข้อความที่พิมพ์ได้ภายในแชท',
-      'ไม่มีฟีดสาธารณะและไม่แสดงจำนวนผู้ติดตาม',
+      'ฟีดสาธารณะเลือกได้และไม่แสดงจำนวนผู้ติดตาม',
       'แสดงเพียงระยะทางโดยประมาณ ไม่บอกที่อยู่',
     ],
     sections: [
@@ -630,7 +630,7 @@ const PAGES = [
       ],
       [
         'ความเป็นส่วนตัวและขอบเขตของตัวเอง',
-        'กฎหมายสมรสเท่าเทียมมีผลบังคับใช้ในไทยตั้งแต่เดือนมกราคม 2025 แต่ทุกบทสนทนายังต้องอาศัยความเคารพ Sigo ไม่มีฟีดสาธารณะให้คนอื่นดูข้อความของคุณ และการโทรด้วยเสียงหรือวิดีโอจะเริ่มเมื่อทั้งสองฝ่ายตกลงกันเท่านั้น ถ้าไม่สบายใจก็บล็อกและรายงานได้ทันที',
+        'กฎหมายสมรสเท่าเทียมมีผลบังคับใช้ในไทยตั้งแต่เดือนมกราคม 2025 แต่ทุกบทสนทนายังต้องอาศัยความเคารพ ใน Sigo การโพสต์เป็นตัวเลือกให้คนอื่นดูข้อความของคุณ และการโทรด้วยเสียงหรือวิดีโอจะเริ่มเมื่อทั้งสองฝ่ายตกลงกันเท่านั้น ถ้าไม่สบายใจก็บล็อกและรายงานได้ทันที',
       ],
     ],
     checklistTitle: 'เช็กสักนิดก่อนทัก “สวัสดี”',
@@ -643,7 +643,7 @@ const PAGES = [
     ],
     faqs: [
       ['Sigo เหมาะกับเกย์และเลสเบี้ยนในไทยไหม?', 'ใช่ Sigo เป็นแอปแชทส่วนตัวสำหรับผู้ใหญ่ 18+ ทุกอัตลักษณ์ หน้านี้เขียนสำหรับคนที่เป็นเกย์และเลสเบี้ยนที่อยากหาเพื่อนคุย คุณเลือกเองว่าจะคุยกับใคร'],
-      ['มีตัวกรองรสนิยมทางเพศไหม?', 'ไม่มี Sigo ไม่มีตัวกรองรสนิยมและไม่มีฟีดสาธารณะ ช่องเพศเป็นตัวเลือก (ผู้หญิง ผู้ชาย อื่น ๆ หรือไม่ระบุ) และคุณเขียนแนะนำตัวในโปรไฟล์ได้ด้วยคำพูดของตัวเอง'],
+      ['มีตัวกรองรสนิยมทางเพศไหม?', 'ไม่มี Sigo ไม่มีตัวกรองรสนิยมและฟีดสาธารณะเลือกได้ ช่องเพศเป็นตัวเลือก (ผู้หญิง ผู้ชาย อื่น ๆ หรือไม่ระบุ) และคุณเขียนแนะนำตัวในโปรไฟล์ได้ด้วยคำพูดของตัวเอง'],
       ['คุยกับคนต่างประเทศได้ไหม?', 'ได้ คุณคุยกับผู้ใหญ่ในประเทศอื่นได้ และแปลข้อความที่พิมพ์ภายในแชทโดยข้อความต้นฉบับยังอยู่ ส่วนเสียงในการโทรหรือข้อความเสียงไม่ได้แปลอัตโนมัติ'],
       ['มีใครเห็นตำแหน่งที่อยู่จริงไหม?', 'ไม่มี ตำแหน่งเป็นตัวเลือกและใช้เพียงระยะทางโดยประมาณเท่านั้น คุณปิดได้ทุกเมื่อ'],
     ],
@@ -658,7 +658,7 @@ const PAGES = [
     meta: {
       title: 'Chat ng gay at lesbian sa Pilipinas: kwentuhan at pagkakaibigan',
       description:
-        'Makipag-chat sa mga gay at lesbian adults sa Pilipinas sa Sigo: pribadong 18+ chat, may translation sa written messages, walang public feed at madaling i-block. Libre.',
+        'Makipag-chat sa mga gay at lesbian adults sa Pilipinas sa Sigo: pribadong 18+ chat, may translation sa written messages, opsyonal ang feed at madaling i-block. Libre.',
     },
     h1: 'Kwentuhan, tawanan at tunay na pagkakaibigan: gay at lesbian chat sa Pilipinas.',
     intro:
@@ -666,7 +666,7 @@ const PAGES = [
     facts: [
       'Pribadong chat para sa mga adultong 18+',
       'May translation sa mga written message sa chat',
-      'Walang public feed at walang follower count',
+      'Opsyonal ang feed at walang follower count',
       'Tinatayang distansya lang, hindi exact address',
     ],
     sections: [
@@ -684,7 +684,7 @@ const PAGES = [
       ],
       [
         'Discretion at kaligtasan',
-        'Marami ang gustong manatiling private lalo na kapag malapit ang pamilya o komunidad. Walang public feed sa Sigo kung saan mababasa ng iba ang usapan ninyo. Nagsisimula lang ang voice o video call kapag parehong pumayag, at puwede kang mag-block o mag-report anumang oras. Igalang ang bilis ng bawat isa — huwag pilitin kung ayaw.',
+        'Marami ang gustong manatiling private lalo na kapag malapit ang pamilya o komunidad. Sa Sigo ay hindi nababasa ng iba ang usapan ninyo; opsyonal ang feed at pribado ang chat. Nagsisimula lang ang voice o video call kapag parehong pumayag, at puwede kang mag-block o mag-report anumang oras. Igalang ang bilis ng bawat isa — huwag pilitin kung ayaw.',
       ],
     ],
     stepsTitle: 'Tatlong hakbang sa unang kwentuhan',
@@ -704,7 +704,7 @@ const PAGES = [
     ],
     faqs: [
       ['Para ba sa gay at lesbian adults sa Pilipinas ang Sigo?', 'Oo. Pribadong chat app ito para sa mga adultong 18+ ng lahat ng identidad. Ang pahinang ito ay para sa mga gay at lesbian na naghahanap ng kaibigan at kwentuhan; ikaw ang pipili kung sino ang kakausapin.'],
-      ['May filter ba ng sexual orientation?', 'Wala. Walang orientation filter at walang public feed ang Sigo. Opsyonal ang gender field (babae, lalaki, iba pa o hindi tinukoy) at puwede mong ilarawan ang sarili sa profile mo.'],
+      ['May filter ba ng sexual orientation?', 'Walang orientation filter ang Sigo, at opsyonal ang feed. Opsyonal ang gender field (babae, lalaki, iba pa o hindi tinukoy) at puwede mong ilarawan ang sarili sa profile mo.'],
       ['Puwede ba akong makipag-chat sa ibang bansa?', 'Oo. Puwede kang makipag-usap sa mga adult sa ibang bansa at gamitin ang translation ng written messages sa chat. Hindi automatic na isinasalin ang audio ng calls at voice notes.'],
       ['Nakikita ba ang exact location ko?', 'Hindi. Opsyonal ang lokasyon at tinatayang distansya lang ang ipinapakita sa nearby discovery. Puwede mo itong patayin anumang oras.'],
     ],

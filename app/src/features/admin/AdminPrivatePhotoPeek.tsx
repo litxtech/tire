@@ -46,7 +46,7 @@ export function AdminPrivatePhotoPeek({
   if (!photoId) return null;
 
   if (query.data) {
-    return <FullscreenImageModal visible uri={query.data} onClose={onClose} />;
+    return <FullscreenImageModal inline visible uri={query.data} onClose={onClose} />;
   }
 
   const busy = query.loading;

@@ -209,6 +209,19 @@ export default function LoginScreen() {
 
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel={t('auth.login.agencyLogin')}
+        hitSlop={8}
+        onPress={() => router.push('/agency/login')}
+        style={({ pressed }) => [styles.agencyLink, pressed ? { opacity: 0.7 } : null]}
+      >
+        <Ionicons name="shield-checkmark-outline" size={16} color="rgba(255,255,255,0.82)" />
+        <AppText variant="caption" color="rgba(255,255,255,0.82)" style={{ fontWeight: '700' }}>
+          {t('auth.login.agencyLogin')}
+        </AppText>
+      </Pressable>
+
+      <Pressable
+        accessibilityRole="button"
         accessibilityLabel={t('auth.login.support')}
         hitSlop={8}
         onPress={() => router.push('/help')}
@@ -233,6 +246,17 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: 'rgba(255,255,255,0.09)',
     marginTop: 0,
+  },
+  agencyLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingVertical: 10,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
   },
   supportButton: {
     flexDirection: 'row',

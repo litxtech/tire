@@ -6,6 +6,7 @@ import { SIGO_BRAND } from '@/constants/brand';
 import { colors, radius, spacing } from '@/constants/theme';
 import type { CoinTransaction } from '@/features/coins/types';
 import { formatUsd } from '@/features/earnings/format';
+import { snapshotDestination } from '@/features/earnings/payoutDisplay';
 import type { EarningsTransaction, Withdrawal } from '@/features/earnings/types';
 import {
   EarningsStatusBadge,
@@ -266,9 +267,10 @@ export function WithdrawalRow({
   const { locale, isRTL } = useI18n();
   const { mode } = useTheme();
   const v = walletVisuals(mode);
-  const descriptor =
-    withdrawal.payoutSnapshot.iban_masked ??
-    `•••• ${withdrawal.payoutSnapshot.account_last4 ?? ''}`;
+  // Ödemesi yapılan (completed) çekimler cüzdanda yeşil görünür: para
+  // hesaba ulaştı/ gönderildi anlamı kullanıcı için net bir onay işareti.
+  const completed = withdrawal.status === 'completed';
+  const descriptor = snapshotDestination(withdrawal.payoutSnapshot);
 
   return (
     <>
@@ -289,19 +291,31 @@ export function WithdrawalRow({
             width: 38,
             height: 38,
             borderRadius: radius.md,
-            backgroundColor: v.soft,
+            backgroundColor: completed ? v.successSoft : v.soft,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <Ionicons name="cash-outline" size={17} color={SIGO_BRAND.primary} />
+          <Ionicons
+            name={completed ? 'checkmark-circle-outline' : 'cash-outline'}
+            size={17}
+            color={completed ? v.success : SIGO_BRAND.primary}
+          />
         </View>
         <View style={{ flex: 1, gap: 1 }}>
-          <AppText variant="body" style={{ fontWeight: '600' }}>
+          <AppText
+            variant="body"
+            style={{ fontWeight: '700', color: completed ? v.success : undefined }}
+          >
+            {completed ? '+' : ''}
             {formatUsd(withdrawal.amountMinor, locale)}
           </AppText>
-          <AppText variant="small" color={colors.muted} numberOfLines={1}>
-            {withdrawal.payoutSnapshot.bank_name} · {descriptor}
+          <AppText
+            variant="small"
+            color={completed ? v.success : colors.muted}
+            numberOfLines={1}
+          >
+            {descriptor}
           </AppText>
           <AppText variant="small" color={colors.muted}>
             #{shortRef(withdrawal.id)} · {formatDateTimeValue(withdrawal.requestedAt, locale)}

@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useScrollPresence } from '@/features/avatarBuilder/useScrollPresence';
 import { useFeature } from '@/features/featureControls';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, useFocusEffect, useRouter } from 'expo-router';
@@ -10,14 +11,14 @@ import {
   AppState,
   Pressable,
   View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
+  type ViewInstance,
 } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { HeaderGlassButton as HeaderButton } from '@/components/ui/HeaderGlassButton';
 import { Screen } from '@/components/ui/Screen';
 import { TextButton } from '@/components/ui/TextButton';
 import { useTabBarBottomInset } from '@/constants/tabBar';
@@ -25,9 +26,18 @@ import { colors, isDarkTheme, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { adminRpc, type AdminMe } from '@/features/admin/api';
 import { useAdminQuery } from '@/features/admin/hooks';
-import { AgencyShortcut } from '@/features/agency/AgencyShortcut';
 import { fetchCoinWallet } from '@/features/coins/api';
-import { publishCoinWallet } from '@/features/coins/walletStore';
+import {
+  getCoinWalletSnapshot,
+  publishCoinWallet,
+  subscribeCoinWallet,
+} from '@/features/coins/walletStore';
+import { fetchEarningsOverview } from '@/features/earnings/api';
+import {
+  getEarningsSummarySnapshot,
+  publishEarningsSummary,
+  subscribeEarningsSummary,
+} from '@/features/earnings/summaryStore';
 import { CountryField } from '@/features/countries/CountryField';
 import {
   deleteFeedPost,
@@ -48,22 +58,48 @@ import type {
   FeedSettings,
 } from '@/features/feed/types';
 import { fetchAvatarFrameStore } from '@/features/frames/api';
+import {
+  LayoutFloatLayer,
+  LayoutZone,
+  portableNodes,
+  resolveLayoutLabel,
+  type LayoutNodeMap,
+} from '@/features/appLayout';
 import { ProfileLevelCard } from '@/features/frames/components/LevelBadge';
-import { useFramesLiveState } from '@/features/frames/live';
+import { markAllFramesSeen, useFramesLiveState } from '@/features/frames/live';
 import type { AvatarFrameStore } from '@/features/frames/types';
+import { useAgencyMe } from '@/features/agency/hooks';
+import { AgencyProfileTag } from '@/features/agencies/components/AgencyProfileTag';
+import { useAgencyProfile } from '@/features/agencies/useAgencyProfile';
 import { BottomSheet } from '@/features/messages/components/BottomSheet';
 import { SheetAction } from '@/features/messages/components/SheetAction';
-import { fetchMyProfile, fetchProfileStats } from '@/features/profile/api';
-import { publishMyAvatar } from '@/features/profile/avatarStore';
+import { ensureMyCharacterProfile } from '@/features/avatarBuilder/autoCharacter';
+import { fetchMyProfile, fetchProfileStats, setCoverCompanionHidden } from '@/features/profile/api';
+import { publishMyAvatar, publishMyCharacter } from '@/features/profile/avatarStore';
 import { AVATAR_REWARD_FEATURE, FIRST_AVATAR_REWARD_COINS } from '@/features/profile/avatarReward';
-import { ProfileFinanceShortcuts } from '@/features/profile/components/ProfileFinanceShortcuts';
+import { ProfileQuickGrid } from '@/features/profile/components/ProfileQuickGrid';
+import {
+  PreviewCardHintEye,
+  PreviewCardHintLayer,
+  useCardMediaHint,
+} from '@/features/profile/components/PreviewCardHint';
+import { ProfileActivityStats } from '@/features/profile/components/ProfileActivityStats';
+import { ProfileRelations } from '@/features/profile/components/ProfileRelations';
+import { ProfileStatsStrip } from '@/features/profile/components/ProfileStatsStrip';
+import { ProfileWalletCard } from '@/features/profile/components/ProfileWalletCard';
 import { PrivateCollectionShortcuts } from '@/features/privatePhotos/components/PrivateCollectionShortcuts';
 import { ProfileHero } from '@/features/profile/components/ProfileHero';
 import { ProfileHeroActions } from '@/features/profile/components/ProfileHeroActions';
 import { profileVisuals } from '@/features/profile/profileVisuals';
 import { useUserPreview } from '@/features/profile/UserPreviewProvider';
 import type { MyProfile, ProfileStats } from '@/features/profile/types';
-import { formatDate, profileCompletion } from '@/features/profile/utils';
+import { profileCompletion } from '@/features/profile/utils';
+import {
+  patchMyProfileCache,
+  readMyProfileCache,
+  writeMyProfileCache,
+} from '@/features/profile/myProfileCache';
+import { patchPublicProfileCache } from '@/features/profile/publicProfileCache';
 import { consumeProfileDirty } from '@/features/profile/refreshFlag';
 import { StarProfileSection } from '@/features/star/StarProfileSection';
 import { useSupportUnread } from '@/features/support/unread';
@@ -72,29 +108,13 @@ import { loadVipStatus, useVipStatusState } from '@/features/vip/statusStore';
 import { DataError } from '@/services/dataErrors';
 import { runWithRetry } from '@/services/retry';
 import { useI18n, type TranslationKey } from '@/i18n';
+import { formatDateValue } from '@/i18n/formatting';
 
 type ProfileTab = 'posts' | FeedProfileTab;
 
-interface ProfileSnapshot {
-  profile: MyProfile | null;
-  stats: ProfileStats | null;
-  posts: FeedPost[];
-  postCount: number | null;
-  hiddenPosts: FeedPost[];
-  hiddenCount: number | null;
-  hiddenLoaded: boolean;
-  archivedPosts: FeedPost[];
-  archivedCount: number | null;
-  archivedLoaded: boolean;
-  feedSettings: FeedSettings | null;
-  frameStore: AvatarFrameStore | null;
-  loadedAt: number;
-  /** Profil ve yan blokların tamamı tamamlandı mı; yarım anlık görüntü taze sayılmaz. */
-  ready: boolean;
-}
-
 // Profil sekmesi verisi sekme geçişlerinde anında görünür; ağ yalnızca bayatta çalışır.
-const profileCache = new Map<string, ProfileSnapshot>();
+// Anlık görüntü paylaşılan önbellekte durur (AsyncStorage ile kalıcı): karakter
+// kaydetme gibi işlemler profili ağ beklemeden oradan güncelleyebilir.
 const PROFILE_REVALIDATE_MS = 30_000;
 // Ağ katmanındaki süre sınırına ek güvenlik: hiçbir istek profili sonsuza
 // kadar iskelet halinde bırakmasın.
@@ -123,102 +143,16 @@ function sortPostsNewestFirst(items: FeedPost[]): FeedPost[] {
   });
 }
 
-const HEADER_GLASS = 'rgba(10,8,16,0.42)';
-const HEADER_GLASS_BORDER = 'rgba(255,255,255,0.32)';
-
-/** Kapak üzerindeki tüm üst düğmeler aynı buzlu cam dilini paylaşır. */
-function HeaderButton({
-  icon,
-  label,
-  onPress,
-  hint,
-  unread = false,
-  size = 38,
-  iconSize,
-}: {
-  icon:
-    | 'add'
-    | 'eye-outline'
-    | 'settings-outline'
-    | 'shield-checkmark-outline'
-    | 'gift-outline'
-    | 'headset-outline';
-  label: string;
-  onPress: () => void;
-  hint?: string;
-  unread?: boolean;
-  size?: number;
-  iconSize?: number;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint={hint}
-      hitSlop={8}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        alignItems: 'center',
-        justifyContent: 'center',
-        // Açık kapak fotoğraflarında beyaz ikonlar kaybolmasın diye koyu cam zemin.
-        backgroundColor: HEADER_GLASS,
-        borderWidth: 1,
-        borderColor: HEADER_GLASS_BORDER,
-        shadowColor: '#000000',
-        shadowOpacity: 0.24,
-        shadowRadius: 7,
-        shadowOffset: { width: 0, height: 2 },
-        elevation: 3,
-        opacity: pressed ? 0.78 : 1,
-        transform: [{ scale: pressed ? 0.94 : 1 }],
-      })}
-    >
-      <Ionicons name={icon} size={iconSize ?? (icon === 'add' ? 21 : 18)} color="#FFFFFF" />
-      {unread ? (
-        <View
-          style={{
-            position: 'absolute',
-            top: 4,
-            end: 4,
-            width: 10,
-            height: 10,
-            borderRadius: 5,
-            backgroundColor: '#FF4FA0',
-            borderWidth: 1.5,
-            borderColor: '#FFFFFF',
-          }}
-        />
-      ) : null}
-    </Pressable>
-  );
-}
-
-function ProfileHeader({
-  onPreview,
-  onSettings,
-  onSupport,
-  onInvite,
-  supportUnread,
-  isAdmin,
-  onAdmin,
-}: {
-  onPreview: () => void;
-  onSettings: () => void;
-  onSupport: () => void;
-  onInvite: () => void;
-  supportUnread: number;
-  isAdmin: boolean;
-  onAdmin: () => void;
-}) {
+/**
+ * Profil başlığı. Kısayol haritasını ana bileşenden alır: tek harita, çok bölge
+ * olduğu için yönetici bir başlık düğmesini bölüm yığınına (ya da tersi)
+ * sürükleyebilir.
+ */
+function ProfileHeader({ nodes }: { nodes: LayoutNodeMap }) {
   const { t } = useI18n();
-  const inviteOn = useFeature('profile.invite');
-  const supportOn = useFeature('profile.support');
-  const adminOn = useFeature('profile.admin');
-  const settingsOn = useFeature('profile.settings');
-  const previewOn = useFeature('profile.preview_card');
+  const { mode } = useTheme();
+  const dark = isDarkTheme(mode);
+
   return (
     <View
       style={{
@@ -230,51 +164,28 @@ function ProfileHeader({
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <AppText
-          color="#FFFFFF"
+          color={dark ? '#FFFFFF' : colors.text}
           numberOfLines={1}
           style={{
             flex: 1,
             fontSize: 26,
             fontWeight: '900',
             letterSpacing: -0.4,
-            textShadowColor: 'rgba(0,0,0,0.32)',
-            textShadowRadius: 10,
-            textShadowOffset: { width: 0, height: 1 },
+            textShadowColor: dark ? 'rgba(0,0,0,0.32)' : 'transparent',
+            textShadowRadius: dark ? 10 : 0,
+            textShadowOffset: { width: 0, height: dark ? 1 : 0 },
           }}
         >
           {t('profile.title')}
         </AppText>
-        {inviteOn ? (
-          <HeaderButton
-            icon="gift-outline"
-            label={t('referral.card.title')}
-            onPress={onInvite}
-            iconSize={19}
-          />
-        ) : null}
-        {supportOn ? (
-          <HeaderButton
-            icon="headset-outline"
-            label={t('support.title')}
-            hint={supportUnread > 0 ? t('support.newReplies', { count: supportUnread }) : undefined}
-            onPress={onSupport}
-            unread={supportUnread > 0}
-            iconSize={19}
-          />
-        ) : null}
-        {isAdmin && adminOn ? (
-          <HeaderButton
-            icon="shield-checkmark-outline"
-            label={t('profile.adminPanel')}
-            onPress={onAdmin}
-          />
-        ) : null}
-        {previewOn ? (
-          <HeaderButton icon="eye-outline" label={t('profile.previewCard')} onPress={onPreview} />
-        ) : null}
-        {settingsOn ? (
-          <HeaderButton icon="settings-outline" label={t('settings.title')} onPress={onSettings} />
-        ) : null}
+        {/* Yerleşim Stüdyosu: kısayol düğmelerinin sırası, görünürlüğü ve adı
+            yayınlanmış belgeden gelir. Belge yoksa yukarıdaki kod sırası geçerli. */}
+        <LayoutZone
+          screen="profile"
+          zone="header"
+          nodes={nodes}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+        />
       </View>
     </View>
   );
@@ -315,7 +226,7 @@ function InviteHeaderButton({ onPress }: { onPress: () => void }) {
 }
 
 export default function ProfileScreen() {
-  const { t, locale, isRTL } = useI18n();
+  const { t, isRTL, locale, language } = useI18n();
   const tabBarBottom = useTabBarBottomInset(spacing.lg);
   const router = useRouter();
   const { mode } = useTheme();
@@ -329,13 +240,12 @@ export default function ProfileScreen() {
   const settingsOn = useFeature('profile.settings');
   const buyCoinsOn = useFeature('profile.buy_coins');
   const walletOn = useFeature('profile.wallet');
-  const tasksOn = useFeature('profile.tasks');
-  const vipOn = useFeature('profile.vip');
+  const walletButtonOn = useFeature('profile.wallet_button');
   const framesOn = useFeature('frames.screen');
-  const agencyOn = useFeature('profile.agency');
   const privatePhotosOn = useFeature('profile.private_photos');
   const levelCardOn = useFeature('profile.level_card');
   const starSectionOn = useFeature('profile.star_section');
+  const previewOn = useFeature('profile.preview_card');
   const postsOn = useFeature('profile.posts');
   const deleteOn = useFeature('post.delete');
   const hidePostOn = useFeature('post.hide_profile');
@@ -346,10 +256,23 @@ export default function ProfileScreen() {
   const tabHiddenOn = useFeature('profile.tab_hidden');
   const tabArchivedOn = useFeature('profile.tab_archived');
   const avatarRewardOn = useFeature(AVATAR_REWARD_FEATURE);
+  const agencyPanelOn = useFeature('profile.agency_panel');
+  // Ajans bağlamı yalnızca profildeki ajans kimliği etiketi için okunur;
+  // ajans girişi artık alt menüdeki Ajans sekmesindedir.
+  const { me: agencyMe } = useAgencyMe();
 
   const { snapshot: vipStatus } = useVipStatusState();
   const initialUserId = user?.id ?? null;
-  const initialCache = initialUserId ? profileCache.get(initialUserId) ?? null : null;
+  // Cüzdan kartı paylaşılan anlık görüntüden beslenir; satın alma/harcama sonra kendini günceller.
+  const [coinWallet, setCoinWallet] = useState(() =>
+    initialUserId ? getCoinWalletSnapshot(initialUserId) : null
+  );
+  // Profildeki kazanç sayacı: son bilinen "Kazanç" değeri anında görünür,
+  // ekran odağa geldikçe sunucudan tazelenir (bkz. earnings/summaryStore).
+  const [earningsBalanceMinor, setEarningsBalanceMinor] = useState<number | null>(() =>
+    initialUserId ? getEarningsSummarySnapshot(initialUserId)?.balanceMinor ?? null : null
+  );
+  const initialCache = initialUserId ? readMyProfileCache(initialUserId) : null;
 
   const [profile, setProfile] = useState<MyProfile | null>(initialCache?.profile ?? null);
   const [stats, setStats] = useState<ProfileStats | null>(initialCache?.stats ?? null);
@@ -378,12 +301,25 @@ export default function ProfileScreen() {
   const [frameStore, setFrameStore] = useState<AvatarFrameStore | null>(
     initialCache?.frameStore ?? null
   );
-  const [overCover, setOverCover] = useState(true);
   const [refreshNonce, setRefreshNonce] = useState(0);
+  // Karakter sahnesi görünürken canlı video oynar; aşağı kaydırınca durur.
+  const heroPresence = useScrollPresence(420);
   const requestRef = useRef(0);
   const loadedAtRef = useRef(initialCache?.loadedAt ?? 0);
   const lastHandledNonceRef = useRef(0);
   const uploadJobs = useUploadJobs();
+
+  // Kullanıcının kendi profilindeki ajans etiketi: aktif ajans üyeliği (sahip
+  // dahil) ya da aktif temsilciliği varsa kendi profil kimliğiyle ajans verisi
+  // çekilir; RPC profili ajansa çözer. İlişki yoksa istek hiç atılmaz.
+  const hasAgencyRelation = Boolean(
+    agencyMe?.memberships?.some((membership) => membership.member_status === 'active') ||
+      agencyMe?.representative_roles?.some((role) => role.status === 'active')
+  );
+  const agencyProfile = useAgencyProfile(
+    agencyPanelOn && hasAgencyRelation ? profile?.id ?? null : null,
+    { enabled: agencyPanelOn && hasAgencyRelation }
+  );
 
   // Profil satırı gelmeden yardımcı istekler başlamaz; ilk açılış yarışı azalır.
   // Listeye eklenmemiş ama sunucuda yetkili yöneticiler de paneli görebilsin.
@@ -398,10 +334,40 @@ export default function ProfileScreen() {
   const currentUserId = user?.id ?? null;
   const framesLive = useFramesLiveState(currentUserId);
   const liveFrameStore = framesLive.store ?? frameStore;
+  // Kart önizleme göz düğmesinin tek seferlik "Resim/video ekle" balonu:
+  // konum ölçümü için düğümün referansı, görünürlük için kart medyası durumu.
+  const previewEyeRef = useRef<ViewInstance | null>(null);
+  const cardMediaHint = useCardMediaHint({ userId: currentUserId, enabled: previewOn });
+
+  // Kapakta yanında duran karakteri ilişkiyi bozmadan kaldırır; onay penceresi
+  // yanlış dokunuşla tek tıkla kaldırmayı engeller. Profili düzenle ekranındaki
+  // anahtarla geri açılır (bkz. setCoverCompanionHidden).
+  const hideCoverCompanion = useCallback(() => {
+    if (!currentUserId) return;
+    Alert.alert(t('profile.companion.hideTitle'), t('profile.companion.hideBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('profile.companion.hideConfirm'),
+        style: 'destructive',
+        onPress: () => {
+          void setCoverCompanionHidden(true)
+            .then((hidden) => {
+              if (!hidden) return;
+              setProfile((prev) => (prev ? { ...prev, coverCompanionHidden: true } : prev));
+              patchMyProfileCache(currentUserId, { coverCompanionHidden: true });
+              patchPublicProfileCache(currentUserId, { coverCompanionHidden: true });
+            })
+            .catch(() => {
+              Alert.alert(t('profile.companion.hideError'));
+            });
+        },
+      },
+    ]);
+  }, [currentUserId, t]);
 
   const [cacheUserId, setCacheUserId] = useState<string | null>(currentUserId);
   if (cacheUserId !== currentUserId) {
-    const next = currentUserId ? profileCache.get(currentUserId) ?? null : null;
+    const next = currentUserId ? readMyProfileCache(currentUserId) : null;
     setCacheUserId(currentUserId);
     setProfile(next?.profile ?? null);
     setStats(next?.stats ?? null);
@@ -424,7 +390,7 @@ export default function ProfileScreen() {
 
   // Ref'ler yalnızca render dışında yazılır; hesap değişiminde önbellek tazeliği sıfırlanır.
   useEffect(() => {
-    loadedAtRef.current = currentUserId ? profileCache.get(currentUserId)?.loadedAt ?? 0 : 0;
+    loadedAtRef.current = currentUserId ? readMyProfileCache(currentUserId)?.loadedAt ?? 0 : 0;
   }, [currentUserId]);
 
   // Arka planda tamamlanan gönderi yüklemesi profildeki gönderileri anında tazeler.
@@ -459,16 +425,10 @@ export default function ProfileScreen() {
     return () => subscription.remove();
   }, [currentUserId, postsOn]);
 
-  // Kapak kaydırılıp yukarı çıkınca durum çubuğu simgeleri zemin rengine döner.
-  const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    setOverCover(event.nativeEvent.contentOffset.y < 120);
-  }, []);
-
   // Başarılı çekimler sonraki açılışlar için önbelleğe yazılır (state tetiklemez).
   useEffect(() => {
     if (!user?.id || !profile || !profileReady) return;
-    profileCache.delete(user.id);
-    profileCache.set(user.id, {
+    writeMyProfileCache(user.id, {
       profile,
       stats,
       posts,
@@ -484,11 +444,6 @@ export default function ProfileScreen() {
       loadedAt: loadedAtRef.current || Date.now(),
       ready: true,
     });
-    while (profileCache.size > 4) {
-      const oldest = profileCache.keys().next().value;
-      if (!oldest) break;
-      profileCache.delete(oldest);
-    }
   }, [
     archivedCount,
     archivedLoaded,
@@ -506,6 +461,20 @@ export default function ProfileScreen() {
     user?.id,
   ]);
 
+  useEffect(() => {
+    if (!user) return;
+    return subscribeCoinWallet((next) => {
+      if (next.userId === user.id) setCoinWallet(next);
+    });
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    return subscribeEarningsSummary((next) => {
+      if (next.userId === user.id) setEarningsBalanceMinor(next.balanceMinor);
+    });
+  }, [user]);
+
   useFocusEffect(
     useCallback(() => {
       if (!user) return;
@@ -517,7 +486,25 @@ export default function ProfileScreen() {
         .catch(() => {
           // Bakiye okunamazsa çip son değeriyle kalır.
         });
-      const cachedNow = profileCache.get(user.id) ?? null;
+      // Güncel kazanç sayacı: profil her odağa gelişte tazelenir; hata olsa
+      // bile son bilinen değer görünür kalır.
+      fetchEarningsOverview()
+        .then((overview) => {
+          publishEarningsSummary({
+            userId: user.id,
+            balanceMinor: overview.eligibility.balanceMinor,
+          });
+        })
+        .catch(() => {
+          // Kazanç okunamazsa sayaç son değeriyle kalır.
+        });
+      const cachedNow = readMyProfileCache(user.id) ?? null;
+      // Başka ekranda (ör. karakter oluşturma) önbelleğe yazılan taze profil
+      // ağ yanıtı beklenmeden anında yansıtılır.
+      const cachedProfile = cachedNow?.profile ?? null;
+      if (cachedProfile) {
+        setProfile((prev) => (prev === cachedProfile ? prev : cachedProfile));
+      }
       const externallyRequested = refreshNonce !== lastHandledNonceRef.current;
       lastHandledNonceRef.current = refreshNonce;
       const profileDirty = consumeProfileDirty();
@@ -667,7 +654,41 @@ export default function ProfileScreen() {
           if (!live()) return;
           setProfile(value);
           publishMyAvatar(user.id, value.avatarUrl);
+          publishMyCharacter(user.id, value.avatarCharacter ?? null);
           setProfileError(null);
+          // Karakteri olmayan veya profil resmi boş olan hesaplarda otomatik
+          // karakter (ve boşsa karakter portresi) oluşturulur; kullanıcı
+          // fotoğrafı varsa korunur, karakteri asla fotoğrafın üzerine yazmaz.
+          if (!value.avatarCharacter || !value.avatarUrl) {
+            void ensureMyCharacterProfile(user.id)
+              .then((result) => {
+                if (!live() || !result) return;
+                publishMyCharacter(user.id, result.character);
+                if (result.avatarUrl) publishMyAvatar(user.id, result.avatarUrl);
+                patchMyProfileCache(user.id, {
+                  avatarCharacter: result.character,
+                  ...(result.avatarUrl
+                    ? { avatarUrl: result.avatarUrl, avatarKey: result.avatarKey ?? null }
+                    : null),
+                });
+                setProfile((current) => {
+                  if (!current || current.id !== user.id) return current;
+                  const nextCharacter =
+                    current.avatarCharacter === value.avatarCharacter
+                      ? result.character
+                      : current.avatarCharacter;
+                  const fillAvatar = !current.avatarUrl?.trim() && Boolean(result.avatarUrl);
+                  return {
+                    ...current,
+                    avatarCharacter: nextCharacter,
+                    ...(fillAvatar
+                      ? { avatarUrl: result.avatarUrl, avatarKey: result.avatarKey ?? null }
+                      : null),
+                  };
+                });
+              })
+              .catch(() => undefined);
+          }
         })
         .catch((caught) => {
           if (!live() || silent) return;
@@ -874,6 +895,7 @@ export default function ProfileScreen() {
       pricePerMinute: profile.pricePerMinute,
       isVip: Boolean(vipStatus?.isVip),
       isRich: profile.isRich === true,
+      isPublisher: profile.isPublisher === true,
       isOnline: true,
       lastSeenAt: new Date().toISOString(),
       inCall: false,
@@ -896,11 +918,144 @@ export default function ProfileScreen() {
   const completion = profile ? profileCompletion(profile) : 0;
   const emailVerified = Boolean(user.email_confirmed_at);
 
+  /**
+   * Profil yerleşim haritası: başlık kısayolları ve bölüm yığını TEK haritada.
+   * Böylece yönetici bir başlık düğmesini bölüm yığınına, bir bölüm kartını
+   * başlığa sürükleyebilir. Haritadaki yazılış sırası ve `zone` alanı
+   * varsayılandır; belge yayınlanmadığı sürece profil bugünkü görünümünü
+   * birebir korur.
+   */
+  const profileNodes: LayoutNodeMap = {
+    'profile.invite': {
+      zone: 'header',
+      render: () =>
+        inviteOn ? (
+          <HeaderButton
+            icon="gift-outline"
+            label={resolveLayoutLabel('profile.invite', t('referral.card.title'), language)}
+            onPress={() => router.push('/invite')}
+            iconSize={19}
+          />
+        ) : null,
+    },
+    'profile.support': {
+      zone: 'header',
+      render: () =>
+        supportOn ? (
+          <HeaderButton
+            icon="headset-outline"
+            label={resolveLayoutLabel('profile.support', t('support.title'), language)}
+            hint={supportUnread > 0 ? t('support.newReplies', { count: supportUnread }) : undefined}
+            onPress={() => router.push('/help')}
+            unread={supportUnread > 0}
+            iconSize={19}
+          />
+        ) : null,
+    },
+    'profile.admin': {
+      zone: 'header',
+      render: () =>
+        isAdmin && adminOn ? (
+          <HeaderButton
+            icon="shield-checkmark-outline"
+            label={resolveLayoutLabel('profile.admin', t('profile.adminPanel'), language)}
+            onPress={() => router.push('/admin')}
+          />
+        ) : null,
+    },
+    'profile.preview_card': {
+      zone: 'header',
+      render: () =>
+        previewOn ? (
+          <PreviewCardHintEye
+            label={resolveLayoutLabel('profile.preview_card', t('profile.previewCard'), language)}
+            active={cardMediaHint.visible}
+            anchorRef={previewEyeRef}
+            onPress={() => {
+              cardMediaHint.dismiss();
+              openCardPreview();
+            }}
+          />
+        ) : null,
+    },
+    'profile.settings': {
+      zone: 'header',
+      render: () =>
+        settingsOn ? (
+          <HeaderButton
+            icon="settings-outline"
+            label={resolveLayoutLabel('profile.settings', t('settings.title'), language)}
+            onPress={() => router.push('/settings')}
+          />
+        ) : null,
+    },
+    'profile.wallet': {
+      zone: 'sections',
+      render: () =>
+        walletOn || buyCoinsOn ? (
+          <ProfileWalletCard
+            balance={coinWallet?.totalCoins ?? null}
+            onWallet={() => router.push('/wallet')}
+            onTopUp={() => router.push({ pathname: '/wallet', params: { tab: 'packages' } })}
+          />
+        ) : null,
+    },
+    'profile.quick_grid': {
+      zone: 'sections',
+      render: () => (
+        <ProfileQuickGrid
+          isVip={Boolean(vipStatus?.isVip)}
+          onTasks={() => router.push('/tasks')}
+          onVip={() => router.push(vipStatus?.isVip ? '/vip/manage' : '/vip')}
+          onCalls={() => router.push('/calls')}
+        />
+      ),
+    },
+    'profile.private_photos': {
+      zone: 'sections',
+      render: () => (profile && privatePhotosOn ? <PrivateCollectionShortcuts /> : null),
+    },
+    'profile.level_card': {
+      zone: 'sections',
+      render: () =>
+        profile && levelCardOn ? (
+          <ProfileLevelCard
+            store={liveFrameStore}
+            newFrameCount={framesLive.newFrameIds.length}
+            onPress={() => router.push('/frames')}
+          />
+        ) : null,
+    },
+    'profile.stats_strip': {
+      zone: 'sections',
+      render: () => (profile ? <ProfileStatsStrip stats={stats} postCount={postCount} /> : null),
+    },
+    // Hareketlerim: görüşme dakikası, hikâye ve canlı yayın süreleri. Veriyi
+    // kendi çeker; yüklenemezse bölüm hiç çizilmez, profil akışı durmaz.
+    'profile.activity_stats': {
+      zone: 'sections',
+      render: () => (profile ? <ProfileActivityStats /> : null),
+    },
+    'profile.star_section': {
+      zone: 'sections',
+      render: () =>
+        profile && starSectionOn ? <StarProfileSection userId={profile.id} /> : null,
+    },
+
+    // Keşfetten taşınabilen kısayollar. `home` bekçisi sayesinde bu girdiler
+    // yönetici öğeyi Profil'e taşımayana dek hiçbir şey çizmez.
+    ...portableNodes('profile', resolveLayoutLabel, language),
+  };
+
   return (
-    <Screen scroll padded={false} edges={[]} onScroll={handleScroll}>
-      <StatusBar
-        style={profile && overCover ? 'light' : isDarkTheme(mode) ? 'light' : 'dark'}
-      />
+    <Screen
+      scroll
+      padded={false}
+      edges={[]}
+      onScroll={heroPresence.onScroll}
+      scrollEventThrottle={64}
+    >
+      <StatusBar style={isDarkTheme(mode) ? 'light' : 'dark'} />
 
       {profileLoading && !profile ? (
         <View
@@ -937,22 +1092,37 @@ export default function ProfileScreen() {
           <ProfileHero
             profile={profile}
             stats={stats}
+            showStats={false}
             postCount={postCount}
             completion={completion}
             verified={profile.identityVerified}
+            liveVideo={heroPresence.present}
+            showCharacterNotices
+            earningsMinor={earningsBalanceMinor}
+            onPressEarnings={() => router.push('/earnings/dashboard')}
+            onDressMe={() => router.push('/profile/avatar-builder')}
+            onHideCompanion={hideCoverCompanion}
             header={
-              <ProfileHeader
-                onPreview={openCardPreview}
-                onSettings={() => router.push('/settings')}
-                onSupport={() => router.push('/help')}
-                onInvite={() => router.push('/invite')}
-                supportUnread={supportUnread}
-                isAdmin={isAdmin}
-                onAdmin={() => router.push('/admin')}
-              />
+              <ProfileHeader nodes={profileNodes} />
+            }
+            coverOverlay={
+              previewOn ? (
+                <PreviewCardHintLayer
+                  visible={cardMediaHint.visible}
+                  anchorRef={previewEyeRef}
+                  onOpen={() => {
+                    cardMediaHint.dismiss();
+                    openCardPreview();
+                  }}
+                  onDismiss={cardMediaHint.dismiss}
+                />
+              ) : null
             }
             meta={
               <>
+                {agencyPanelOn && agencyProfile.agency ? (
+                  <AgencyProfileTag agency={agencyProfile.agency} profileUserId={profile.id} />
+                ) : null}
                 <View
                   style={{
                     flexDirection: 'row',
@@ -968,11 +1138,12 @@ export default function ProfileScreen() {
                 >
                   <CountryField code={profile.countryCode} />
                 </View>
+                {/* Görseldeki katılım rozeti: takvim ikonu + yerelleştirilmiş tarih. */}
                 <View
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
-                    gap: 5,
+                    gap: 4,
                     paddingHorizontal: 10,
                     paddingVertical: 5,
                     borderRadius: radius.full,
@@ -982,8 +1153,12 @@ export default function ProfileScreen() {
                   }}
                 >
                   <Ionicons name="calendar-outline" size={12} color={colors.muted} />
-                  <AppText variant="small" color={colors.textSecondary} style={{ fontWeight: '600' }}>
-                    {t('public.joined', { date: formatDate(profile.createdAt, locale) })}
+                  <AppText
+                    variant="small"
+                    color={colors.textSecondary}
+                    style={{ fontWeight: '600' }}
+                  >
+                    {t('profile.memberSince', { date: formatDateValue(profile.createdAt, locale) })}
                   </AppText>
                 </View>
               </>
@@ -999,15 +1174,30 @@ export default function ProfileScreen() {
           >
             <ProfileHeroActions
               onEdit={() => router.push('/profile/edit')}
-              onFriends={() => router.push('/friends')}
+              onFriends={() => router.push({ pathname: '/friends', params: { tab: 'friends' } })}
+              wallet={
+                walletButtonOn
+                  ? {
+                      label: resolveLayoutLabel('profile.wallet_button', t('wallet.title'), language),
+                      onPress: () => router.push('/wallet'),
+                    }
+                  : null
+              }
+            />
+            <ProfileRelations
+              userId={profile.id}
+              ownerCharacter={profile.avatarCharacter}
+              ownerAvatarUrl={profile.avatarUrl}
+              ownerName={profile.username}
             />
             {framesOn && framesLive.newFrameIds.length > 0 ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${t('frames.newReward')} (${framesLive.newFrameIds.length})`}
-                onPress={() => router.push('/frames')}
-                style={({ pressed }) => ({ opacity: pressed ? 0.88 : 1 })}
-              >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t('frames.newReward')} (${framesLive.newFrameIds.length})`}
+                  onPress={() => router.push('/frames')}
+                  style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.88 : 1 })}
+                >
                 <LinearGradient
                   colors={
                     isDarkTheme(mode) ? ['#3A2A08', '#1E1503'] : ['#FFF3CF', '#FFE3A1']
@@ -1068,21 +1258,47 @@ export default function ProfileScreen() {
                       {framesLive.newFrameIds.length}
                     </AppText>
                   </View>
+                    <Ionicons
+                      name={isRTL ? 'chevron-back' : 'chevron-forward'}
+                      size={14}
+                      color={isDarkTheme(mode) ? '#FDE68A' : '#7A4A00'}
+                    />
+                  </LinearGradient>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.close')}
+                  onPress={() => {
+                    if (currentUserId) markAllFramesSeen(currentUserId);
+                  }}
+                  hitSlop={8}
+                  style={({ pressed }) => ({
+                    width: 28,
+                    height: 28,
+                    borderRadius: 14,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: isDarkTheme(mode)
+                      ? 'rgba(255,224,138,0.16)'
+                      : 'rgba(240,200,106,0.35)',
+                    opacity: pressed ? 0.7 : 1,
+                  })}
+                >
                   <Ionicons
-                    name={isRTL ? 'chevron-back' : 'chevron-forward'}
+                    name="close"
                     size={14}
                     color={isDarkTheme(mode) ? '#FDE68A' : '#7A4A00'}
                   />
-                </LinearGradient>
-              </Pressable>
+                </Pressable>
+              </View>
             ) : null}
           </ProfileHero>
 
-          {!profile.avatarUrl && avatarCtaOn ? (
+          {!profile.avatarCharacter && avatarCtaOn ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${t('profile.avatar.ctaTitle')} · ${t('profile.avatar.ctaButton')}`}
-              onPress={() => router.push('/profile/edit')}
+              accessibilityLabel={`${t('character.ctaTitle')} · ${t('character.ctaButton')}`}
+              onPress={() => router.push('/profile/avatar-builder')}
               style={({ pressed }) => ({
                 marginTop: spacing.md,
                 marginHorizontal: spacing.xl,
@@ -1121,14 +1337,14 @@ export default function ProfileScreen() {
                     justifyContent: 'center',
                   }}
                 >
-                  <Ionicons name="camera" size={16} color="#FFFFFF" />
+                  <Ionicons name="shirt" size={16} color="#FFFFFF" />
                 </LinearGradient>
                 <View style={{ flex: 1, gap: 1 }}>
                   <AppText
                     numberOfLines={1}
                     style={{ fontSize: 13.5, lineHeight: 17, fontWeight: '800' }}
                   >
-                    {t('profile.avatar.ctaTitle')}
+                    {t('character.ctaTitle')}
                   </AppText>
                   <AppText
                     variant="small"
@@ -1137,8 +1353,8 @@ export default function ProfileScreen() {
                     style={{ lineHeight: 14 }}
                   >
                     {avatarRewardOn
-                      ? t('profile.avatar.ctaBodyReward', { count: String(FIRST_AVATAR_REWARD_COINS) })
-                      : t('profile.avatar.ctaBody')}
+                      ? t('character.ctaBodyReward', { count: String(FIRST_AVATAR_REWARD_COINS) })
+                      : t('character.ctaBody')}
                   </AppText>
                 </View>
                 <LinearGradient
@@ -1236,32 +1452,19 @@ export default function ProfileScreen() {
         </View>
       )}
 
-      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>
-        {buyCoinsOn || walletOn || tasksOn || vipOn ? (
-          <ProfileFinanceShortcuts
-            isVip={Boolean(vipStatus?.isVip)}
-            onBuyCoins={() =>
-              router.push({ pathname: '/wallet', params: { tab: 'packages' } })
-            }
-            onTasks={() => router.push('/tasks')}
-            onWallet={() => router.push('/wallet')}
-            onVip={() => router.push(vipStatus?.isVip ? '/vip/manage' : '/vip')}
-          />
-        ) : null}
+      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, gap: spacing.sm }}>
+        {/* Cüzdan odaklı düzen: bakiye + yükleme, ardından 2x2 hızlı erişim
+            ızgarası. Bölgenin sırası Yerleşim Stüdyosundan gelir. */}
+        <LayoutZone
+          screen="profile"
+          zone="sections"
+          nodes={profileNodes}
+          style={{ gap: spacing.sm }}
+        />
 
-        {profile && agencyOn ? <AgencyShortcut /> : null}
-
-        {profile && privatePhotosOn ? <PrivateCollectionShortcuts /> : null}
-
-        {profile && levelCardOn ? (
-          <ProfileLevelCard
-            store={liveFrameStore}
-            newFrameCount={framesLive.newFrameIds.length}
-            onPress={() => router.push('/frames')}
-          />
-        ) : null}
-
-        {profile && starSectionOn ? <StarProfileSection userId={profile.id} /> : null}
+        {/* Serbest katman: bir kart "yüzen pencere"ye dönüştürüldüğünde
+            bölüm yığınının üstüne, kendi oranlı konumuna bindirilir. */}
+        <LayoutFloatLayer screen="profile" nodes={profileNodes} />
 
         {showPostsSection ? (
           <>
@@ -1466,6 +1669,13 @@ export default function ProfileScreen() {
                   ? t('feed.profileTabHiddenEmpty')
                   : t('feed.profileTabArchivedEmpty')}
             </AppText>
+            {activeTab === 'posts' ? (
+              <Button
+                pill
+                label={t('profile.firstPostCta')}
+                onPress={() => router.push('/feed/new')}
+              />
+            ) : null}
           </View>
         </View>
       )}

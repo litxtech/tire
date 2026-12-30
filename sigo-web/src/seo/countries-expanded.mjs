@@ -436,7 +436,7 @@ const COUNTRY_TEMPLATES = {
     title: `Sigo ${name} — private chat with adults nearby`,
     description: `Sigo in ${name}: browse adult profiles nearby, send private messages, translate chats and start video calls only with consent. Free download, 18+.`,
     h1: `Meet adults nearby in ${name}.`,
-    intro: `Across ${name} — including ${cityList} — Sigo offers a calm way to meet adults in your area. No public feed, no follower race: just profiles, private messages and boundaries you set yourself.`,
+    intro: `Across ${name} — including ${cityList} — Sigo offers a calm way to meet adults in your area. No follower race: just profiles, private messages and boundaries you set yourself.`,
     sections: [
       { h: `Nearby discovery in ${name} without your address`, p: `The Discover tab shows an approximate distance, so you can browse people in ${name} while your exact location stays private. You never have to share your street or address, and you can change location permissions in your phone and app settings at any time.` },
       { h: 'Private messages in your own language', p: `Start with a simple hello, and keep photos, videos and voice notes inside the chat. Messages can be translated in the conversation, and you can block or report an account in a few taps.` },
@@ -452,7 +452,7 @@ const COUNTRY_TEMPLATES = {
     title: `Sigo ${name} — yakınındaki yetişkinlerle özel sohbet`,
     description: `Sigo ${name}: yakınındaki 18+ profilleri keşfet, özel mesaj gönder, mesajları çevir ve görüntülü aramayı yalnızca karşılıklı rızayla başlat. Ücretsiz, 18+.`,
     h1: `${name} içinde yakınındaki yetişkinlerle tanış.`,
-    intro: `${name} genelinde — ${cityList} dahil — Sigo, bölgendeki yetişkinlerle tanışmanın sakin bir yolunu sunar. Herkese açık akış yok, takipçi yarışı yok: sadece profiller, özel mesajlar ve kendi koyduğun sınırlar.`,
+    intro: `${name} genelinde — ${cityList} dahil — Sigo, bölgendeki yetişkinlerle tanışmanın sakin bir yolunu sunar. Paylaşım isteğe bağlı, takipçi yarışı yok: sadece profiller, özel mesajlar ve kendi koyduğun sınırlar.`,
     sections: [
       { h: `${name} içinde yakınlık, adresin gizli`, p: `Keşfet ekranı yaklaşık mesafe gösterir; ${name} içindeki insanları bulurken tam konumun gizli kalır. Sokak veya ev adresini paylaşmak zorunda değilsin; konum iznini telefonundan ve uygulama ayarlarından dilediğin zaman değiştirebilirsin.` },
       { h: 'Kendi dilinde özel mesajlar', p: 'Basit bir merhabayla başla; fotoğraf, video ve sesli notlar özel sohbet içinde kalsın. Mesajlar içeride çevrilebilir, rahatsız edici bir hesabı birkaç dokunuşla engelleyebilir veya bildirebilirsin.' },
@@ -468,7 +468,7 @@ const COUNTRY_TEMPLATES = {
     title: `Sigo ${name} — conoce adultos cerca de ti`,
     description: `Sigo en ${name}: descubre perfiles de adultos 18+ cerca de ti, envía mensajes privados, traduce chats y haz videollamadas solo con consentimiento. Gratis.`,
     h1: `Conoce adultos cerca de ti en ${name}.`,
-    intro: `En todo ${name} —incluidas ${cityList}— Sigo ofrece una forma tranquila de conocer adultos de tu zona. Sin feed público ni carrera de seguidores: solo perfiles, mensajes privados y límites que decides tú.`,
+    intro: `En todo ${name} —incluidas ${cityList}— Sigo ofrece una forma tranquila de conocer adultos de tu zona. El feed es opcional y sin carrera de seguidores: solo perfiles, mensajes privados y límites que decides tú.`,
     sections: [
       { h: `Cercanía en ${name} sin mostrar tu dirección`, p: `La pestaña Descubrir muestra una distancia aproximada, así puedes ver personas en ${name} mientras tu ubicación exacta sigue siendo privada. No tienes que compartir tu calle ni tu dirección, y puedes cambiar el permiso de ubicación en los ajustes del teléfono y de la app.` },
       { h: 'Mensajes privados en tu idioma', p: 'Empieza con un saludo sencillo y mantén fotos, vídeos y notas de voz dentro del chat. Los mensajes se pueden traducir en la conversación y puedes bloquear o denunciar una cuenta en unos toques.' },
@@ -484,7 +484,7 @@ const COUNTRY_TEMPLATES = {
     title: `Sigo ${name} — تعرّف على البالغين القريبين منك`,
     description: `Sigo في ${name}: اكتشف ملفات البالغين 18+ القريبين منك، أرسل رسائل خاصة، ترجم المحادثات وابدأ مكالمة فيديو فقط بموافقة الطرفين. مجاني.`,
     h1: `تعرّف على البالغين القريبين منك في ${name}.`,
-    intro: `في جميع أنحاء ${name} — بما في ذلك ${cityList} — يقدّم Sigo طريقة هادئة للتعرّف على البالغين في منطقتك. لا خلاصة عامة ولا سباق متابعين: فقط ملفات شخصية ورسائل خاصة وحدود تضعها بنفسك.`,
+    intro: `في جميع أنحاء ${name} — بما في ذلك ${cityList} — يقدّم Sigo طريقة هادئة للتعرّف على البالغين في منطقتك. الخلاصة اختيارية ولا سباق متابعين: فقط ملفات شخصية ورسائل خاصة وحدود تضعها بنفسك.`,
     sections: [
       { h: `اكتشاف قريب في ${name} دون كشف عنوانك`, p: `يعرض قسم الاستكشاف مسافة تقريبية، لتتصفح الأشخاص في ${name} بينما يبقى موقعك الدقيق خاصًا. لست مضطرًا لمشاركة شارعك أو عنوانك، ويمكنك تغيير إذن الموقع من إعدادات الهاتف والتطبيق في أي وقت.` },
       { h: 'رسائل خاصة بلغتك', p: 'ابدأ بتحية بسيطة، وأبقِ الصور والفيديوهات والرسائل الصوتية داخل المحادثة. يمكن ترجمة الرسائل داخل المحادثة، ويمكنك حظر أي حساب أو الإبلاغ عنه بلمسات قليلة.' },
@@ -516,7 +516,7 @@ const COUNTRY_TEMPLATES = {
     title: `Sigo ${name} — conheça adultos perto de você`,
     description: `Sigo em ${name}: veja perfis de adultos 18+ perto de você, envie mensagens privadas, traduza conversas e faça chamadas de vídeo só com acordo. Grátis.`,
     h1: `Conheça adultos perto de você em ${name}.`,
-    intro: `Em todo o ${name} — incluindo ${cityList} — o Sigo oferece uma forma tranquila de conhecer adultos da sua região. Sem feed público e sem disputa por seguidores: só perfis, mensagens privadas e limites que você mesmo define.`,
+    intro: `Em todo o ${name} — incluindo ${cityList} — o Sigo oferece uma forma tranquila de conhecer adultos da sua região. Feed opcional e sem disputa por seguidores: só perfis, mensagens privadas e limites que você mesmo define.`,
     sections: [
       { h: `Proximidade em ${name} sem mostrar seu endereço`, p: `A aba Descobrir mostra uma distância aproximada, para você ver pessoas em ${name} enquanto sua localização exata fica privada. Você não precisa compartilhar sua rua ou endereço, e pode mudar a permissão de localização nas configurações do celular e do app.` },
       { h: 'Mensagens privadas no seu idioma', p: 'Comece com um oi simples e mantenha fotos, vídeos e áudios dentro da conversa. As mensagens podem ser traduzidas no chat, e você pode bloquear ou denunciar uma conta em poucos toques.' },
@@ -546,9 +546,9 @@ const COUNTRY_TEMPLATES = {
   }),
   de: ({ name, cityList }) => ({
     title: `Sigo ${name} — Erwachsene in der Nähe kennenlernen`,
-    description: `Sigo in ${name}: Profile von Erwachsenen ab 18 in der Nähe, private Nachrichten, Übersetzung und Videoanrufe nur mit Zustimmung. Kostenlos, ohne öffentlichen Feed.`,
+    description: `Sigo in ${name}: Profile von Erwachsenen ab 18 in der Nähe, private Nachrichten, Übersetzung und Videoanrufe nur mit Zustimmung. Kostenlos, mit optionalem Feed.`,
     h1: `Lerne Erwachsene in der Nähe in ${name} kennen.`,
-    intro: `In ganz ${name} — darunter ${cityList} — bietet Sigo einen ruhigen Weg, Erwachsene aus deiner Region kennenzulernen. Kein öffentlicher Feed, kein Follower-Wettbewerb: nur Profile, private Nachrichten und Grenzen, die du selbst setzt.`,
+    intro: `In ganz ${name} — darunter ${cityList} — bietet Sigo einen ruhigen Weg, Erwachsene aus deiner Region kennenzulernen. Feed ist optional, kein Follower-Wettbewerb: nur Profile, private Nachrichten und Grenzen, die du selbst setzt.`,
     sections: [
       { h: `Nähe in ${name}, ohne deine Adresse zu zeigen`, p: `Der Entdecken-Tab zeigt nur eine ungefähre Entfernung, sodass du Menschen in ${name} siehst und dein genauer Standort privat bleibt. Du musst weder Straße noch Adresse teilen und kannst die Standortfreigabe jederzeit in den Telefon- und App-Einstellungen ändern.` },
       { h: 'Private Nachrichten in deiner Sprache', p: 'Starte mit einem einfachen Hallo und lass Fotos, Videos und Sprachnachrichten im Chat. Nachrichten lassen sich im Gespräch übersetzen, und du kannst ein Konto mit wenigen Tipps blockieren oder melden.' },
@@ -562,7 +562,7 @@ const COUNTRY_TEMPLATES = {
   }),
   ru: ({ name, cityList }) => ({
     title: `Sigo ${name} — знакомства со взрослыми рядом`,
-    description: `Sigo — ${name}: взрослые 18+ рядом, личные сообщения, перевод и видеозвонки только с согласия. Бесплатно, без публичной ленты.`,
+    description: `Sigo — ${name}: взрослые 18+ рядом, личные сообщения, перевод и видеозвонки только с согласия. Бесплатно, публичная лента — по желанию.`,
     h1: `${name}: знакомства со взрослыми рядом.`,
     intro: `${name} и окрестности (${cityList} и другие города): Sigo помогает находить взрослых поблизости и начинать личную беседу. Без публичной ленты и гонки за подписчиками — только анкеты, сообщения и звонки в вашем темпе.`,
     sections: [
@@ -580,7 +580,7 @@ const COUNTRY_TEMPLATES = {
     title: `Sigo ${name} — पास के वयस्कों से निजी चैट`,
     description: `Sigo ${name}: ${name} में पास के 18+ वयस्कों की प्रोफ़ाइल देखें, निजी संदेश भेजें, चैट का अनुवाद करें और दोनों की सहमति से वीडियो कॉल करें। मुफ़्त।`,
     h1: `${name} में अपने आस-पास के वयस्कों से मिलिए।`,
-    intro: `${name} भर में — ${cityList} सहित — Sigo आपके क्षेत्र के वयस्कों से मिलने का शांत तरीका देता है। कोई पब्लिक फ़ीड नहीं, फ़ॉलोअर की रेस नहीं: सिर्फ़ प्रोफ़ाइल, निजी संदेश और आपकी तय की हुई सीमाएँ।`,
+    intro: `${name} भर में — ${cityList} सहित — Sigo आपके क्षेत्र के वयस्कों से मिलने का शांत तरीका देता है। पब्लिक फ़ीड वैकल्पिक है, फ़ॉलोअर की रेस नहीं: सिर्फ़ प्रोफ़ाइल, निजी संदेश और आपकी तय की हुई सीमाएँ।`,
     sections: [
       { h: `${name} में पास होना, पता उजागर हुए बिना`, p: `डिस्कवर अनुमानित दूरी दिखाता है, ताकि आप ${name} में लोगों को ढूँढ सकें और आपका सटीक स्थान निजी रहे। आपको अपनी गली या पता साझा नहीं करना होता, और लोकेशन की अनुमति फ़ोन व ऐप की सेटिंग से कभी भी बदल सकते हैं।` },
       { h: 'अपनी भाषा में निजी संदेश', p: 'सीधे नमस्ते से शुरू करें और फ़ोटो, वीडियो व वॉइस नोट चैट के अंदर ही रखें। संदेशों का अनुवाद बातचीत में किया जा सकता है, और कुछ ही टैप में किसी खाते को ब्लॉक या रिपोर्ट किया जा सकता है।' },
@@ -610,9 +610,9 @@ const COUNTRY_TEMPLATES = {
   }),
   th: ({ name, cityList }) => ({
     title: `Sigo ${name} — แชตส่วนตัวกับผู้ใหญ่ใกล้คุณ`,
-    description: `Sigo ใน${name}: ดูโปรไฟล์ผู้ใหญ่ 18+ ใกล้คุณ ส่งข้อความส่วนตัว แปลข้อความ และวิดีโอคอลเมื่อทั้งสองฝ่ายยินยอม ฟรี ไม่มีฟีดสาธารณะ`,
+    description: `Sigo ใน${name}: ดูโปรไฟล์ผู้ใหญ่ 18+ ใกล้คุณ ส่งข้อความส่วนตัว แปลข้อความ และวิดีโอคอลเมื่อทั้งสองฝ่ายยินยอม ฟรี ฟีดสาธารณะเลือกได้`,
     h1: `ทำความรู้จักผู้ใหญ่ใกล้คุณใน${name}`,
-    intro: `ทั่ว${name} — รวมถึง ${cityList} — Sigo ช่วยให้คุณทำความรู้จักผู้ใหญ่ในพื้นที่อย่างสงบ ไม่มีฟีดสาธารณะและไม่มีการไล่ตามผู้ติดตาม มีเพียงโปรไฟล์ ข้อความส่วนตัว และขอบเขตที่คุณกำหนดเอง`,
+    intro: `ทั่ว${name} — รวมถึง ${cityList} — Sigo ช่วยให้คุณทำความรู้จักผู้ใหญ่ในพื้นที่อย่างสงบ ฟีดสาธารณะเลือกได้และไม่มีการไล่ตามผู้ติดตาม มีเพียงโปรไฟล์ ข้อความส่วนตัว และขอบเขตที่คุณกำหนดเอง`,
     sections: [
       { h: `ใกล้คุณใน${name} โดยไม่เปิดเผยที่อยู่`, p: `แท็บสำรวจแสดงระยะทางโดยประมาณ คุณจึงดูผู้คนใน${name}ได้โดยไม่เปิดเผยตำแหน่งที่แน่นอน ไม่ต้องแชร์ถนนหรือที่อยู่ และเปลี่ยนสิทธิ์ตำแหน่งในตั้งค่าโทรศัพท์และแอปได้ทุกเมื่อ` },
       { h: 'ข้อความส่วนตัวในภาษาของคุณ', p: 'เริ่มด้วยคำทักทายง่าย ๆ และเก็บรูปภาพ วิดีโอ และข้อความเสียงไว้ในแชต ข้อความแปลได้ในบทสนทนา และบล็อกหรือรายงานบัญชีได้ในไม่กี่แตะ' },
@@ -658,9 +658,9 @@ const COUNTRY_TEMPLATES = {
   }),
   zh: ({ name, cityList }) => ({
     title: `Sigo ${name}——与附近成年人私密聊天`,
-    description: `Sigo ${name} 页面：浏览附近 18 岁以上成年人的资料，发送私信、翻译消息，并在双方同意后视频通话。应用支持 iOS 和 Android，免费下载，没有公开动态，位置只显示大致距离。`,
+    description: `Sigo ${name} 页面：浏览附近 18 岁以上成年人的资料，发送私信、翻译消息，并在双方同意后视频通话。应用支持 iOS 和 Android，免费下载，公开动态可选，位置只显示大致距离。`,
     h1: `在${name}认识附近的成年人。`,
-    intro: `在${name}各地——包括${cityList}——Sigo 提供一种安静的方式认识所在地区的成年人。没有公开动态，也没有粉丝竞争，只有资料、私信和由你决定的边界。`,
+    intro: `在${name}各地——包括${cityList}——Sigo 提供一种安静的方式认识所在地区的成年人。公开动态可选，也没有粉丝竞争，只有资料、私信和由你决定的边界。`,
     sections: [
       { h: `${name}：显示距离，不暴露住址`, p: `“发现”页面只显示大致距离，你可以在不公开精确位置的情况下浏览${name}的人。无需分享街道或住址，位置权限可随时在手机和应用的设置中更改。` },
       { h: '用自己的语言私信', p: '从简单问候开始，照片、视频和语音都留在聊天中。消息可以在对话中翻译，几次点击就能屏蔽或举报账号。' },
@@ -676,7 +676,7 @@ const COUNTRY_TEMPLATES = {
     title: `Sigo ${name} — sembang peribadi dengan dewasa berdekatan`,
     description: `Sigo di ${name}: lihat profil dewasa 18+ berdekatan, hantar mesej peribadi, terjemah sembang dan buat panggilan video hanya dengan persetujuan. Percuma.`,
     h1: `Kenali orang dewasa berdekatan di ${name}.`,
-    intro: `Di seluruh ${name} — termasuk ${cityList} — Sigo menawarkan cara tenang untuk berkenalan dengan orang dewasa di kawasan kamu. Tiada suapan awam dan tiada perlumbaan pengikut: hanya profil, mesej peribadi dan batas yang kamu tentukan sendiri.`,
+    intro: `Di seluruh ${name} — termasuk ${cityList} — Sigo menawarkan cara tenang untuk berkenalan dengan orang dewasa di kawasan kamu. Suapan adalah pilihan dan tiada perlumbaan pengikut: hanya profil, mesej peribadi dan batas yang kamu tentukan sendiri.`,
     sections: [
       { h: `Berdekatan di ${name} tanpa mendedahkan alamat`, p: `Tab Terokai memaparkan jarak anggaran, jadi kamu boleh melihat orang di ${name} sementara lokasi tepat kekal peribadi. Kamu tidak perlu berkongsi jalan atau alamat, dan kebenaran lokasi boleh ditukar dalam tetapan telefon dan aplikasi.` },
       { h: 'Mesej peribadi dalam bahasa kamu', p: 'Mulakan dengan helo mudah dan simpan foto, video serta nota suara dalam sembang. Mesej boleh diterjemahkan dalam perbualan, dan kamu boleh menyekat atau melaporkan akaun dalam beberapa ketikan.' },
@@ -692,7 +692,7 @@ const COUNTRY_TEMPLATES = {
     title: `Sigo ${name} — گفتگوی خصوصی با بزرگسالان نزدیک`,
     description: `Sigo در ${name}: پروفایل بزرگسالان ۱۸+ نزدیک خود را ببینید، پیام خصوصی بفرستید، گفتگو را ترجمه کنید و فقط با رضایت تماس تصویری بگیرید. رایگان.`,
     h1: `در ${name} با بزرگسالان نزدیک خود آشنا شوید.`,
-    intro: `در سراسر ${name} — از جمله ${cityList} — Sigo راهی آرام برای آشنایی با بزرگسالان منطقه شماست. بدون فید عمومی و رقابت دنبال‌کننده: فقط پروفایل، پیام خصوصی و مرزهایی که خودتان تعیین می‌کنید.`,
+    intro: `در سراسر ${name} — از جمله ${cityList} — Sigo راهی آرام برای آشنایی با بزرگسالان منطقه شماست. فید عمومی اختیاری و رقابت دنبال‌کننده: فقط پروفایل، پیام خصوصی و مرزهایی که خودتان تعیین می‌کنید.`,
     sections: [
       { h: `نزدیکی در ${name} بدون نمایش نشانی`, p: `بخش کاوش فاصله تقریبی را نشان می‌دهد تا افراد در ${name} را ببینید و موقعیت دقیق شما خصوصی بماند. لازم نیست خیابان یا نشانی خود را به اشتراک بگذارید و مجوز مکان را هر زمان در تنظیمات گوشی و برنامه عوض کنید.` },
       { h: 'پیام خصوصی به زبان خودتان', p: 'با سلامی ساده شروع کنید و عکس، ویدیو و پیام صوتی را داخل چت نگه دارید. پیام‌ها داخل گفتگو ترجمه می‌شوند و می‌توانید با چند ضربه حساب را مسدود یا گزارش کنید.' },

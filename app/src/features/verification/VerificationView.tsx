@@ -1,11 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { BackHeader } from '@/components/ui/BackHeader';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { FullscreenImageModal } from '@/components/ui/FullscreenImageModal';
 import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { colors, radius, spacing } from '@/constants/theme';
@@ -16,7 +18,13 @@ import {
   submitKycRequest,
 } from '@/features/earnings/api';
 import { formatDateTime } from '@/features/earnings/format';
-import { pickKycImage, uploadKycDocument, type KycFile, type KycImageSource } from '@/features/earnings/kycDocuments';
+import {
+  createKycPreviewUrl,
+  pickKycImage,
+  uploadKycDocument,
+  type KycFile,
+  type KycImageSource,
+} from '@/features/earnings/kycDocuments';
 import type {
   KycDocument,
   KycDocumentKind,
@@ -121,6 +129,13 @@ export function VerificationView({ scope }: VerificationViewProps) {
   const [notice, setNotice] = useState<TranslationKey | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingKind, setUploadingKind] = useState<KycDocumentKind | null>(null);
+  /** Seçilen belgenin anında yerel önizlemesi (yükleme sürerken de görünür). */
+  const [localPreviews, setLocalPreviews] = useState<Partial<Record<KycDocumentKind, string>>>({});
+  /** Yüklenmiş belgelerin imzalı önizleme bağlantıları (storage_path → url). */
+  const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
+  const signedPathsRef = useRef<Set<string>>(new Set());
+  /** Açık önizlemenin adresi; tam ekran yakınlaştırılabilir görüntüleyicide gösterilir. */
+  const [previewOpen, setPreviewOpen] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -152,6 +167,59 @@ export function VerificationView({ scope }: VerificationViewProps) {
     }, [user, load])
   );
 
+  const latestDocs = useMemo(() => {
+    const map: Partial<Record<KycDocumentKind, KycDocument>> = {};
+    for (const doc of documents) {
+      if (!map[doc.kind]) map[doc.kind] = doc;
+    }
+    return map;
+  }, [documents]);
+
+  // Yüklenmiş her zorunlu belge için kısa ömürlü imzalı önizleme bağlantısı.
+  // Aynı yol için ikinci kez bağlantı istenmez; ekrandan çıkınca durur.
+  useEffect(() => {
+    const pending: KycDocument[] = [];
+    for (const kind of REQUIRED_KINDS) {
+      const doc = latestDocs[kind];
+      if (doc?.storagePath && !signedPathsRef.current.has(doc.storagePath)) {
+        pending.push(doc);
+      }
+    }
+    if (pending.length === 0) return undefined;
+    for (const doc of pending) signedPathsRef.current.add(doc.storagePath);
+    let cancelled = false;
+    void (async () => {
+      const results = await Promise.all(
+        pending.map(async (doc) => ({
+          path: doc.storagePath,
+          url: await createKycPreviewUrl(doc.storagePath, 3600),
+        }))
+      );
+      if (cancelled) {
+        for (const doc of pending) signedPathsRef.current.delete(doc.storagePath);
+        return;
+      }
+      // Bağlantı üretilemeyen yol tekrar denenebilsin diye kümeden çıkarılır.
+      for (const result of results) {
+        if (!result.url) signedPathsRef.current.delete(result.path);
+      }
+      setPreviewUrls((prev) => {
+        const next = { ...prev };
+        let changed = false;
+        for (const result of results) {
+          if (result.url && next[result.path] !== result.url) {
+            next[result.path] = result.url;
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [latestDocs]);
+
   async function handlePick(kind: KycDocumentKind, source: KycImageSource) {
     if (uploadingKind || submitting) return;
     setError(null);
@@ -166,11 +234,22 @@ export function VerificationView({ scope }: VerificationViewProps) {
     }
     if (!file) return;
 
+    // Seçilen görsel beklemeden satırda görünür; yükleme sürerken kullanıcı
+    // doğru belgeyi seçtiğini görür.
+    setLocalPreviews((prev) => ({ ...prev, [kind]: file.uri }));
     setUploadingKind(kind);
     try {
       await uploadKycDocument(kind, file);
       setDocuments(await fetchKycDocuments());
     } catch (err) {
+      // Yükleme başarısız olduysa yeni seçimin önizlemesi geri çekilir
+      // (varsa eski yüklenmiş belge önizlemesi yerinde kalır).
+      setLocalPreviews((prev) => {
+        if (!prev[kind]) return prev;
+        const next = { ...prev };
+        delete next[kind];
+        return next;
+      });
       setError(err instanceof DataError ? err.messageKey : 'earnings.kyc.uploadFailed');
     } finally {
       setUploadingKind(null);
@@ -279,12 +358,6 @@ export function VerificationView({ scope }: VerificationViewProps) {
             style={{ marginTop: spacing.md }}
           />
         </>
-      ) : null}
-      {notice ? <Notice tone="success" message={t(notice)} /> : null}
-      {error ? (
-        <View style={{ marginTop: spacing.sm }}>
-          <Notice tone="error" message={t(error)} />
-        </View>
       ) : null}
 
       <AppText variant="caption" color={colors.textSecondary} style={{ marginTop: spacing.sm }}>
@@ -495,37 +568,147 @@ export function VerificationView({ scope }: VerificationViewProps) {
             {REQUIRED_KINDS.map((kind) => {
               const doc = latestByKind[kind];
               const busy = uploadingKind === kind;
+              const label = t(DOC_LABEL_KEYS[kind]);
+              const placeholderIcon = kind === 'selfie' ? 'camera-outline' : 'images-outline';
+              // Önizleme: taze seçim yerel dosyadan, yüklenmiş belge imzalı
+              // bağlantıdan gösterilir; ikisi de yoksa simgeli yer tutucu çizilir.
+              const previewUri = localPreviews[kind] ?? (doc ? previewUrls[doc.storagePath] : null) ?? null;
               return (
                 <View
                   key={kind}
                   style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: spacing.sm,
-                    backgroundColor: colors.surface,
-                    borderRadius: radius.md,
-                    paddingHorizontal: spacing.md,
-                    paddingVertical: spacing.sm,
+                    borderRadius: radius.lg,
+                    overflow: 'hidden',
+                    backgroundColor: colors.background,
+                    borderWidth: 1,
+                    borderColor: colors.border,
                   }}
                 >
-                  <Ionicons
-                    name={doc ? 'checkmark-circle' : 'ellipse-outline'}
-                    size={18}
-                    color={doc ? colors.success : colors.muted}
-                  />
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <AppText variant="caption">{t(DOC_LABEL_KEYS[kind])}</AppText>
-                    {doc ? (
-                      <AppText variant="small" color={colors.muted}>
-                        {t('earnings.kyc.uploadedAt')} ·{' '}
-                        {formatDateTime(doc.uploadedAt, locale)}
-                      </AppText>
-                    ) : null}
-                  </View>
-                  {canEditDocs ? (
-                    busy ? (
-                      <ActivityIndicator size="small" color={colors.accent} />
+                  <Pressable
+                    accessibilityRole={previewUri ? 'imagebutton' : undefined}
+                    accessibilityLabel={previewUri ? label : undefined}
+                    disabled={!previewUri || busy}
+                    onPress={() => {
+                      if (previewUri) setPreviewOpen(previewUri);
+                    }}
+                    style={{ height: previewUri ? 150 : 92, backgroundColor: colors.background }}
+                  >
+                    {previewUri ? (
+                      <>
+                        <Image
+                          source={{ uri: previewUri }}
+                          style={{ width: '100%', height: '100%' }}
+                          contentFit="cover"
+                          transition={140}
+                        />
+                        {/* Rozetler koyu daire üzerinde: her temada okunur kalır. */}
+                        <View
+                          style={{
+                            position: 'absolute',
+                            top: 10,
+                            right: 10,
+                            width: 30,
+                            height: 30,
+                            borderRadius: 15,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backgroundColor: 'rgba(0,0,0,0.5)',
+                          }}
+                        >
+                          <Ionicons
+                            name={doc ? 'checkmark-circle' : 'ellipse-outline'}
+                            size={17}
+                            color={doc ? '#6EE7A0' : '#FFFFFF'}
+                          />
+                        </View>
+                        {!busy ? (
+                          <View
+                            style={{
+                              position: 'absolute',
+                              bottom: 10,
+                              right: 10,
+                              width: 32,
+                              height: 32,
+                              borderRadius: 16,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              backgroundColor: 'rgba(0,0,0,0.55)',
+                            }}
+                          >
+                            <Ionicons name="expand-outline" size={16} color="#FFFFFF" />
+                          </View>
+                        ) : null}
+                        {busy ? (
+                          <View
+                            style={{
+                              position: 'absolute',
+                              top: 0,
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              backgroundColor: 'rgba(0,0,0,0.45)',
+                            }}
+                          >
+                            <ActivityIndicator color="#FFFFFF" />
+                          </View>
+                        ) : null}
+                      </>
                     ) : (
+                      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                        <View
+                          style={{
+                            width: 46,
+                            height: 46,
+                            borderRadius: 23,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backgroundColor: busy
+                              ? colors.accentSoft
+                              : doc
+                                ? colors.successSoft
+                                : colors.surface,
+                          }}
+                        >
+                          {busy ? (
+                            <ActivityIndicator size="small" color={colors.accent} />
+                          ) : (
+                            <Ionicons
+                              name={doc ? 'checkmark-circle' : placeholderIcon}
+                              size={22}
+                              color={doc ? colors.success : colors.accent}
+                            />
+                          )}
+                        </View>
+                      </View>
+                    )}
+                  </Pressable>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: spacing.sm,
+                      paddingHorizontal: spacing.md,
+                      paddingVertical: 10,
+                      backgroundColor: colors.surface,
+                    }}
+                  >
+                    <View style={{ flex: 1, gap: 1 }}>
+                      <AppText variant="caption" style={{ fontWeight: '700' }} numberOfLines={1}>
+                        {label}
+                      </AppText>
+                      {busy ? (
+                        <AppText variant="small" color={colors.muted}>
+                          {t('earnings.kyc.uploading')}
+                        </AppText>
+                      ) : doc ? (
+                        <AppText variant="small" color={colors.muted} numberOfLines={1}>
+                          {t('earnings.kyc.uploadedAt')} · {formatDateTime(doc.uploadedAt, locale)}
+                        </AppText>
+                      ) : null}
+                    </View>
+                    {canEditDocs && !busy ? (
                       <View style={{ flexDirection: 'row', gap: spacing.xs }}>
                         {kind !== 'selfie' ? (
                           <SourceButton
@@ -542,23 +725,20 @@ export function VerificationView({ scope }: VerificationViewProps) {
                           onPress={() => void handlePick(kind, 'camera')}
                         />
                       </View>
-                    )
-                  ) : null}
+                    ) : null}
+                  </View>
                 </View>
               );
             })}
-
-            {uploadingKind ? (
-              <AppText variant="small" color={colors.muted}>
-                {t('earnings.kyc.uploading')}
-              </AppText>
-            ) : null}
 
             {canSubmit && !allDocsUploaded ? (
               <Notice tone="info" message={t('earnings.kyc.documentsRequired')} />
             ) : null}
           </View>
         ) : null}
+
+        {notice ? <Notice tone="success" message={t(notice)} /> : null}
+        {error ? <Notice tone="error" message={t(error)} /> : null}
 
         {canSubmit ? (
           <Button
@@ -594,6 +774,13 @@ export function VerificationView({ scope }: VerificationViewProps) {
           {t('earnings.kyc.providerNote')}
         </AppText>
       </View>
+
+      {/* Belge önizlemesi: tam ekranda iki parmakla yakınlaştırılıp kaydırılabilir. */}
+      <FullscreenImageModal
+        visible={previewOpen !== null}
+        uri={previewOpen}
+        onClose={() => setPreviewOpen(null)}
+      />
     </Screen>
   );
 }

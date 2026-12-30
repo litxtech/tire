@@ -38,7 +38,7 @@ const COMMON_FAQS = [
   ],
   [
     'May public feed o follower count ba?',
-    'Wala. Walang public timeline at walang follower count ang Sigo. Pribado ang mga usapan at hindi ito nakalathala para makita ng iba.',
+    'Walang follower count ang Sigo, at opsyonal ang feed. Pribado ang mga usapan at hindi ito nakalathala para makita ng iba.',
   ],
   [
     'Puwede ba akong mag-block o mag-report?',
@@ -78,15 +78,15 @@ export const WOMEN_FIL_LANDINGS = [
     meta: {
       title: 'Ligtas na online chat para sa kababaihan sa Pilipinas — Sigo',
       description:
-        'Sigo para sa kababaihan sa Pilipinas: pribadong chat, walang public feed o follower count, approximate distance at madaling block at report. 18+.',
+        'Sigo para sa kababaihan sa Pilipinas: pribadong chat, opsyonal ang feed, walang follower count, approximate distance at madaling block at report. 18+.',
     },
     h1: 'Pribadong chat para sa kababaihan sa Pilipinas.',
     intro:
-      'Hindi kailangang ilagay ang buong buhay mo sa display para makakilala ng tao online. Ang Sigo ay para sa 18 pataas at ginawa para sa pribadong usapan: walang public feed, walang follower race, approximate distance lang ang nakikita at may block at report kapag hindi na komportable ang usapan. Ipinapaliwanag ng pahinang ito kung paano ito gumagana sa Pilipinas at kung ano ang kontrolado mo bago ka mag-first message.',
+      'Hindi kailangang ilagay ang buong buhay mo sa display para makakilala ng tao online. Ang Sigo ay para sa 18 pataas at ginawa para sa pribadong usapan: opsyonal ang feed, walang follower race, approximate distance lang ang nakikita at may block at report kapag hindi na komportable ang usapan. Ipinapaliwanag ng pahinang ito kung paano ito gumagana sa Pilipinas at kung ano ang kontrolado mo bago ka mag-first message.',
     sections: [
       {
-        h: 'Walang public feed at walang popularity contest',
-        p: 'Walang public timeline kung saan nakalathala ang mga mensahe mo at walang follower count na kailangang palakihin. Titingin ka ng malalapit na profile, magbabasa ng sapat na impormasyon bago mag-hello, at mananatiling pribado ang usapan. Kung hindi para sa iyo ang isang profile, lilipat ka lang nang walang pampublikong bakas.',
+        h: 'Opsyonal ang feed at walang popularity contest',
+        p: 'Opsyonal ang feed kung saan nakalathala ang mga mensahe mo at walang follower count na kailangang palakihin. Titingin ka ng malalapit na profile, magbabasa ng sapat na impormasyon bago mag-hello, at mananatiling pribado ang usapan. Kung hindi para sa iyo ang isang profile, lilipat ka lang nang walang pampublikong bakas.',
       },
       {
         h: 'Approximate lang ang iyong lokasyon',
@@ -128,7 +128,7 @@ export const WOMEN_FIL_LANDINGS = [
     sections: [
       {
         h: 'Pumili ng espasyong walang public stage',
-        p: 'Mas mainam ang app kung saan pribado ang usapan at hindi performance ang profile. Walang public timeline at follower count ang Sigo. Lumalabas ang profile mo sa discovery ayon sa settings, at nananatili sa chat ang sinasabi mo sa halip na makita ng audience.',
+        p: 'Mas mainam ang app kung saan pribado ang usapan at hindi performance ang profile. Walang follower count ang Sigo, at opsyonal ang feed. Lumalabas ang profile mo sa discovery ayon sa settings, at nananatili sa chat ang sinasabi mo sa halip na makita ng audience.',
       },
       {
         h: 'Ituring na pribadong datos ang lokasyon',
@@ -166,10 +166,10 @@ export const WOMEN_FIL_LANDINGS = [
     areas: 'Ermita, Malate at Intramuros',
     title: 'Ligtas na chat para sa kababaihan sa Manila — Sigo',
     description:
-      'Pribadong chat sa Manila, walang public feed at approximate distance lang. Ikaw ang magpapasya kung kailan mag-call o makikipagkita. 18+.',
+      'Pribadong chat sa Manila, opsyonal ang feed at approximate distance lang. Ikaw ang magpapasya kung kailan mag-call o makikipagkita. 18+.',
     h1: 'Pag-chat sa Manila nang walang ingay.',
     intro:
-      'Mabilis at abala ang Manila, at halos bawat oras may nagbabagong plano. Pinapanatiling pribado ng Sigo ang usapan: walang public feed na kailangang sundan, walang follower count at walang pressure na gawing call agad ang chat. Puwede kang makakilala ng adulto sa malapit at umalis sa usapan kapag gusto mo.',
+      'Mabilis at abala ang Manila, at halos bawat oras may nagbabagong plano. Pinapanatiling pribado ng Sigo ang usapan: opsyonal ang feed na kailangang sundan, walang follower count at walang pressure na gawing call agad ang chat. Puwede kang makakilala ng adulto sa malapit at umalis sa usapan kapag gusto mo.',
     scene:
       'Mula Ermita hanggang Malate o Intramuros, madalas magsimula ang chat sa pagkain, trapiko o plano sa weekend. Hindi inilalathala ng Sigo ang mensahe mo sa public wall. Puwede mong tingnan muna ang profile, makita ang approximate distance at magpasya kung sulit ang isang hello. Kung hindi tugma ang usapan, tahimik kang lilipat.',
     privacy:
@@ -189,12 +189,12 @@ export const WOMEN_FIL_LANDINGS = [
     areas: 'Katipunan, Tomas Morato at Eastwood',
     title: 'Ligtas na chat para sa kababaihan sa Quezon City — Sigo',
     description:
-      'Pribadong usapan sa Quezon City. Walang public timeline o follower race, approximate distance at block kapag hindi na komportable ang chat.',
+      'Pribadong usapan sa Quezon City. Opsyonal ang feed, walang follower race, approximate distance at block kapag hindi na komportable ang chat.',
     h1: 'Usapan sa Quezon City, ayon sa gusto mo.',
     intro:
       'Maraming kapehan, parke at mahabang commute sa Quezon City, at bagay ang Sigo sa mga tahimik na sandali sa pagitan. Pribado ang usapan, hindi nagpapaligsahan ang mga profile para sa followers at puwede mong pasyahan kung text lang ba o mag-call.',
     scene:
-      'Sa paligid ng Katipunan, Tomas Morato o Eastwood, madalas magsimula ang unang mensahe sa kape, study plans o kainan. Sapat ang context na binibigay ng Sigo para makapagsulat ng totoong mensahe nang hindi inilalathala ang buhay mo. Walang public feed na kailangang alagaan, kaya sarili mong bilis ang usapan.',
+      'Sa paligid ng Katipunan, Tomas Morato o Eastwood, madalas magsimula ang unang mensahe sa kape, study plans o kainan. Sapat ang context na binibigay ng Sigo para makapagsulat ng totoong mensahe nang hindi inilalathala ang buhay mo. Walang feed na kailangang alagaan, kaya sarili mong bilis ang usapan.',
     privacy:
       'Approximate distance ang ipinapakita, hindi ang address mo. Puwede mong iwang off ang location at gamitin pa rin ang chat. Kapag pinipilit ng kausap ang eksaktong lokasyon o schedule mo, puwede kang huminto sa pagsagot, mag-block o mag-report mula sa profile o usapan.',
     first:
@@ -217,7 +217,7 @@ export const WOMEN_FIL_LANDINGS = [
     intro:
       'Pinagsasama ng Cebu ang trabaho, gabi sa tabing dagat at relaxed na pakikisalamuha. Pinapanatiling pribado ng Sigo ang usapan at binibigyan ka ng kontrol sa kung sino ang makakapag-message, gaano kalaking lokasyon ang ibabahagi at kailan okay ang isang tawag.',
     scene:
-      'Sa Lahug, IT Park o paligid ng Ayala, madalas magsimula ang chat sa pagkain, weekend trip o pagtatapos ng workday. Walang public timeline ang Sigo kung saan kailangan mong mag-post para mapansin. Titingin ka ng malalapit na profile, magpapadala ng pribadong mensahe at magpapasya kung itutuloy.',
+      'Sa Lahug, IT Park o paligid ng Ayala, madalas magsimula ang chat sa pagkain, weekend trip o pagtatapos ng workday. Opsyonal ang feed ang Sigo kung saan kailangan mong mag-post para mapansin. Titingin ka ng malalapit na profile, magpapadala ng pribadong mensahe at magpapasya kung itutuloy.',
     privacy:
       'Hindi ipinapakita ang address at eksaktong coordinates mo. Ini-round ng nearby discovery ang distance at opsyonal ang location. Kapag masyadong maaga ang tanong tungkol sa tinitirhan o pinagtatrabahuhan mo, puwede kang tumanggi at mag-block nang walang paliwanag.',
     first:
@@ -235,10 +235,10 @@ export const WOMEN_FIL_LANDINGS = [
     areas: 'Poblacion, Lanang at Matina',
     title: 'Ligtas na chat para sa kababaihan sa Davao — Sigo',
     description:
-      'Pribadong chat sa Davao, walang public feed at follower count. Approximate lang ang lokasyon at may block at report kapag kailangan.',
+      'Pribadong chat sa Davao, opsyonal ang feed at follower count. Approximate lang ang lokasyon at may block at report kapag kailangan.',
     h1: 'Usapan sa Davao, walang minamadali.',
     intro:
-      'Relaxed ang Davao, at ginawa ang Sigo para sa usapang hindi kailangan ng audience. Walang public feed na pagpapakitaan, walang follower count na habulin at walang obligasyong lumipat agad mula chat papuntang call.',
+      'Relaxed ang Davao, at ginawa ang Sigo para sa usapang hindi kailangan ng audience. Walang feed na pagpapakitaan, walang follower count na habulin at walang obligasyong lumipat agad mula chat papuntang call.',
     scene:
       'Mula Poblacion hanggang Lanang o Matina, madalas magsimula ang unang mensahe sa pagkain, parke o plano sa weekend. Ipinapakita ng Sigo ang malalapit na profile nang hindi ito ginagawang popularity contest. Puwede kang maglaan ng oras sa pagbasa ng profile bago mag-hello.',
     privacy:
@@ -258,7 +258,7 @@ export const WOMEN_FIL_LANDINGS = [
     areas: 'Jaro, Mandurriao at City Proper',
     title: 'Ligtas na chat para sa kababaihan sa Iloilo — Sigo',
     description:
-      'Pribadong chat sa Iloilo. Walang public feed o follower race, approximate distance at malinaw na block at report controls. 18+.',
+      'Pribadong chat sa Iloilo. Opsyonal ang feed, walang follower race, approximate distance at malinaw na block at report controls. 18+.',
     h1: 'Mas kalmadong paraan ng pag-chat sa Iloilo.',
     intro:
       'May laid-back food scene ang Iloilo at ritmong hindi kailangang madaliin. Pinapanatiling pribado ng Sigo ang usapan, approximate distance lang ang ipinapakita sa halip na address mo at puwede kang umalis sa chat nang hindi ito nagiging pampublikong pangyayari.',

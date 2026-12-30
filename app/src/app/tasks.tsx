@@ -43,6 +43,12 @@ import { DataError } from '@/services/dataErrors';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 import { formatNumberValue } from '@/i18n/formatting';
+import {
+  DailyTaskBoard,
+  DailyTaskBoardSkeleton,
+  formatCountdown,
+  useServerClock,
+} from '@/features/tasks/components/DailyTaskBoard';
 
 interface TasksSnapshot {
   board: TaskBoard;
@@ -73,25 +79,23 @@ const SECTION_META: Record<
   special: { titleKey: 'tasks.special', icon: 'sparkles-outline', tone: 'warning' },
 };
 
-function useServerClock(serverNow: string | undefined): number {
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    const anchor = Date.now();
-    const base = serverNow ? Date.parse(serverNow) : anchor;
-    const timer = setInterval(() => setNow(base + (Date.now() - anchor)), 1000);
-    return () => clearInterval(timer);
-  }, [serverNow]);
-
-  return now;
-}
-
-function formatCountdown(remainingMs: number): string {
-  const total = Math.max(0, Math.floor(remainingMs / 1000));
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const seconds = total % 60;
-  return [hours, minutes, seconds].map((value) => String(value).padStart(2, '0')).join(':');
+/**
+ * Geri sayım etiketi: saniyelik tazeleme yalnızca bu küçük metinde kalır,
+ * böylece tüm görev ekranı (liste, sekmeler, kartlar) her saniye yeniden çizilmez.
+ */
+function BoardCountdown({
+  serverNow,
+  endsAt,
+}: {
+  serverNow: string | undefined;
+  endsAt: string;
+}) {
+  const now = useServerClock(serverNow);
+  return (
+    <AppText variant="small" color="rgba(255,255,255,0.55)">
+      {formatCountdown(Date.parse(endsAt) - now)}
+    </AppText>
+  );
 }
 
 function SectionHeading({
@@ -423,10 +427,6 @@ function TasksScreenInner() {
     })();
   }, [board, load]);
 
-  const now = useServerClock(board?.serverNow);
-  const dailyRemaining = board ? Date.parse(board.dailyEndsAt) - now : 0;
-  const weeklyRemaining = board ? Date.parse(board.weeklyEndsAt) - now : 0;
-
   async function handleClaim(task: TaskItem) {
     if (claimingId) return;
     setClaimingId(task.id);
@@ -485,6 +485,16 @@ function TasksScreenInner() {
         return;
       case 'invite_verified':
         router.push('/invite');
+        return;
+      case 'first_message':
+        router.push('/(tabs)/messages');
+        return;
+      case 'story_share':
+        router.push('/story/composer');
+        return;
+      case 'feed_comment':
+      case 'feed_like':
+        router.push('/(tabs)');
         return;
       case 'first_call':
       case 'profile_views':
@@ -551,7 +561,7 @@ function TasksScreenInner() {
       <Screen scroll>
         <BackHeader title={t('tasks.title')} />
         <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm, gap: spacing.md }}>
-          <View style={{ height: 118, borderRadius: radius.lg, backgroundColor: colors.surface }} />
+          <DailyTaskBoardSkeleton />
           <View style={{ height: 20, width: '38%', borderRadius: 6, backgroundColor: colors.surface }} />
           {[0, 1].map((slot) => (
             <View
@@ -586,6 +596,7 @@ function TasksScreenInner() {
   };
 
   const tasks = board?.tasks ?? [];
+  const allDailyTasks = tasks.filter((task) => task.taskType === 'daily');
   const dailyTasks = tasks.filter((task) => task.taskType === 'daily' && !task.claimed);
   const weeklyTasks = tasks.filter((task) => task.taskType === 'weekly' && !task.claimed);
   const specialTasks = tasks.filter((task) => task.taskType === 'special' && !task.claimed);
@@ -750,6 +761,18 @@ function TasksScreenInner() {
 
       {board ? (
         <>
+          {/* Günlük pano: legacy anahtarı kapalıyken de görünür (yeni tasarım). */}
+          <View style={{ marginBottom: spacing.lg }}>
+            <DailyTaskBoard
+              tasks={allDailyTasks}
+              serverNow={board.serverNow}
+              endsAt={board.dailyEndsAt}
+              claimingId={claimingId}
+              onClaim={(task) => void handleClaim(task)}
+              onGo={handleGo}
+            />
+          </View>
+
           {legacyOn ? (
           <Pressable
             accessibilityRole="button"
@@ -893,8 +916,8 @@ function TasksScreenInner() {
 
             <View style={{ gap: spacing.sm, marginTop: spacing.xs }}>
               {[
-                { key: 'daily', label: t('tasks.daily'), icon: 'sunny-outline' as IconName, tone: colors.coin, progress: dailyProgress, remaining: dailyRemaining },
-                { key: 'weekly', label: t('tasks.weekly'), icon: 'calendar-outline' as IconName, tone: colors.success, progress: weeklyProgress, remaining: weeklyRemaining },
+                { key: 'daily', label: t('tasks.daily'), icon: 'sunny-outline' as IconName, tone: colors.coin, progress: dailyProgress, endsAt: board.dailyEndsAt },
+                { key: 'weekly', label: t('tasks.weekly'), icon: 'calendar-outline' as IconName, tone: colors.success, progress: weeklyProgress, endsAt: board.weeklyEndsAt },
               ].map((row) => (
                 <View key={row.key} style={{ gap: 5 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -902,9 +925,7 @@ function TasksScreenInner() {
                     <AppText variant="small" color="rgba(255,255,255,0.78)" style={{ flex: 1 }}>
                       {row.label} · {row.progress.done}/{row.progress.total}
                     </AppText>
-                    <AppText variant="small" color="rgba(255,255,255,0.55)">
-                      {formatCountdown(row.remaining)}
-                    </AppText>
+                    <BoardCountdown serverNow={board.serverNow} endsAt={row.endsAt} />
                   </View>
                   <View
                     style={{

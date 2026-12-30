@@ -269,7 +269,7 @@ function buildPage(item, index) {
       },
       {
         h: 'Practise safely and at your own pace',
-        p: 'Sigo is for adults aged 18 and over. Profiles are discovered by approximate distance and interests, not by random roulette, and there is no public feed. Calls are optional: a voice or video call starts only from an existing chat when both people agree, and any per-minute coin rate is shown before connecting. You can keep the camera off, stay in text, or block and report at any time.',
+        p: 'Sigo is for adults aged 18 and over. Profiles are discovered by approximate distance and interests, not by random roulette, and posting stays optional. Calls are optional: a voice or video call starts only from an existing chat when both people agree, and any per-minute coin rate is shown before connecting. You can keep the camera off, stay in text, or block and report at any time.',
       },
     ],
     linksTitle: 'More language practice and chat guides',

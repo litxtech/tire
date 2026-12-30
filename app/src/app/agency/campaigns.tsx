@@ -1,16 +1,10 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AppText } from '@/components/ui/AppText';
-import { BackHeader } from '@/components/ui/BackHeader';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Checkbox } from '@/components/ui/Checkbox';
-import { Input } from '@/components/ui/Input';
-import { Notice } from '@/components/ui/Notice';
-import { Screen } from '@/components/ui/Screen';
-import { colors, radius, spacing } from '@/constants/theme';
+import { AppText, BackHeader, Button, Card, Checkbox, Input, Notice, Screen } from '@/features/agency/shell';
+import { colors, radius, spacing } from '@/features/agency/palette';
 import { CountryField } from '@/features/countries/CountryField';
 import { CountryPicker } from '@/features/countries/CountryPicker';
 import type { CountryOption } from '@/features/countries/data';
@@ -28,6 +22,14 @@ import {
 } from '@/features/agency/ui';
 
 export default function AgencyCampaignsScreen() {
+  return (
+    <FeatureGuard feature="agency.campaigns">
+      <AgencyCampaignsScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyCampaignsScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const params = useLocalSearchParams<{ agencyId?: string }>();
@@ -233,7 +235,7 @@ export default function AgencyCampaignsScreen() {
           )
         ) : null}
 
-        <SectionHeader title={t('agency.campaigns.title')} />
+        <SectionHeader icon='megaphone-outline' title={t('agency.campaigns.title')} />
         {loading && !data ? <LoadingBlock /> : null}
         {data && data.length === 0 ? <EmptyState icon="megaphone-outline" title={t('agency.campaigns.empty')} /> : null}
 

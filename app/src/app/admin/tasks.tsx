@@ -43,6 +43,10 @@ const CONDITION_OPTIONS = [
   { value: 'first_call', label: 'İlk görüşme' },
   { value: 'profile_views', label: 'Keşfet görüntüleme' },
   { value: 'invite_verified', label: 'Davet' },
+  { value: 'first_message', label: 'Günün ilk mesajı' },
+  { value: 'story_share', label: 'Hikâye paylaşımı' },
+  { value: 'feed_comment', label: 'Gönderi yorumu' },
+  { value: 'feed_like', label: 'Gönderi beğenisi' },
 ];
 
 const SEGMENT_OPTIONS = [

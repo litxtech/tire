@@ -16,10 +16,22 @@ export interface AccountNotice {
   /** Süreli işlemlerde bitiş (ISO); kalıcı işlemlerde null. */
   until: string | null;
   reason: string | null;
+  /** Otomatik banlarda gerekçe kodu; uygulama gerekçeyi kendi dilinde yazar. */
+  reasonCode?: string | null;
   createdAt: string;
 }
 
 const KINDS: AccountNoticeKind[] = ['banned', 'suspended', 'closed', 'deleted'];
+
+/**
+ * Sunucunun otomatik güvenlik banları için gönderdiği gerekçe kodları.
+ * Yöneticinin yazdığı serbest gerekçelerde kod yoktur ve metin olduğu gibi kalır.
+ */
+const AUTO_REASON_KEYS: Record<string, TranslationKey> = {
+  call_pattern_auto_ban: 'sessionGuard.autoReasonCallPattern',
+  device_auto_ban: 'sessionGuard.autoReasonDevice',
+  signup_ip_block: 'sessionGuard.autoReasonSignupIpBlock',
+};
 
 function parseNotice(raw: string | null): AccountNotice | null {
   if (!raw) return null;
@@ -33,6 +45,8 @@ function parseNotice(raw: string | null): AccountNotice | null {
       kind: kind as AccountNoticeKind,
       until: typeof record.until === 'string' && record.until ? record.until : null,
       reason: typeof record.reason === 'string' && record.reason ? record.reason : null,
+      reasonCode:
+        typeof record.reasonCode === 'string' && record.reasonCode ? record.reasonCode : null,
       createdAt: typeof record.createdAt === 'string' ? record.createdAt : new Date().toISOString(),
     };
   } catch {
@@ -65,7 +79,7 @@ export interface AccountNoticeText {
  * varsa gövdeye eklenir.
  */
 export function describeAccountNotice(
-  notice: Pick<AccountNotice, 'kind' | 'until' | 'reason'>,
+  notice: Pick<AccountNotice, 'kind' | 'until' | 'reason'> & { reasonCode?: string | null },
   t: (key: TranslationKey, params?: TranslationParams) => string,
   formatDateTime: (iso: string) => string
 ): AccountNoticeText {
@@ -90,7 +104,10 @@ export function describeAccountNotice(
     if (timed && notice.until) params.until = formatDateTime(notice.until);
   }
 
-  const reason = notice.reason?.trim();
+  // Otomatik banlarda gerekçe kodu uygulamanın diline çevrilir; kod yoksa
+  // (yöneticinin yazdığı serbest gerekçe) sunucudan gelen metin aynen gösterilir.
+  const autoKey = notice.reasonCode ? AUTO_REASON_KEYS[notice.reasonCode] : undefined;
+  const reason = autoKey ? t(autoKey) : notice.reason?.trim();
   const body = t(bodyKey, params);
   return {
     title: t(titleKey),

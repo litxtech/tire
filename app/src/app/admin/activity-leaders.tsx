@@ -199,7 +199,7 @@ export default function AdminActivityLeadersScreen() {
           }
           return (
             <SectionCard
-              key={row.user_id}
+              key={`${row.user_id}-${index}`}
               title={`#${offset + index + 1} @${row.username}`}
               subtitle={[row.first_name, row.country_code].filter(Boolean).join(' · ') || undefined}
               right={<Badge label={status.label} tone={status.tone} />}

@@ -9,6 +9,7 @@ import type {
   ReportStatus,
   UserReport,
 } from '@/features/profile/types';
+import type { ReportEvidenceContext } from './reportEvidence';
 
 async function requireUserId(): Promise<string> {
   const {
@@ -96,6 +97,154 @@ export async function createReport(
     details: details.trim() || null,
   });
   if (error) throw toDataError(error, 'errors.unknown');
+}
+
+export type ReportSubmissionStatus = 'received' | 'open' | 'duplicate';
+
+interface RpcIssue {
+  code?: string | null;
+  message?: string | null;
+}
+
+/**
+ * Sunucudaki yeni anlık görüntü RPC'si henüz kurulmadıysa (migration
+ * uygulanmadan önce eski veritabanı) PostgREST PGRST202/42883 döner. Bu
+ * durumda istemci eski çalışan yola düşer, şikayet kaybolmaz.
+ */
+function isMissingFunction(error: RpcIssue | null | undefined): boolean {
+  if (!error) return false;
+  const code = error.code ?? '';
+  if (code === 'PGRST202' || code === '42883') return true;
+  return /could not find the function|function .* does not exist/i.test(error.message ?? '');
+}
+
+function rpcStatus(data: unknown): ReportSubmissionStatus {
+  const status = (data as { status?: string } | null)?.status;
+  if (status === 'duplicate') return 'duplicate';
+  if (status === 'open') return 'open';
+  return 'received';
+}
+
+/** Delil varsa `p_context` gönderilir; yoksa parametre hiç eklenmez. */
+function withContext(
+  context: ReportEvidenceContext | null | undefined
+): { p_context?: ReportEvidenceContext } {
+  if (!context || Object.keys(context).length === 0) return {};
+  return { p_context: context };
+}
+
+/**
+ * Profil şikayeti. Sunucu profilin ve delillerin anlık görüntüsünü şikayete
+ * yazar; eski veritabanında doğrudan `reports` kaydına düşer.
+ */
+export async function reportUser(
+  targetId: string,
+  reason: ReportReason,
+  details: string,
+  context?: ReportEvidenceContext | null
+): Promise<ReportSubmissionStatus> {
+  const userId = await requireUserId();
+  if (userId === targetId) throw toDataError(new Error('self'), 'safety.selfError');
+  const trimmed = details.trim() || null;
+  const { data, error } = await supabase.rpc('report_user', {
+    p_user_id: targetId,
+    p_reason: reason,
+    p_details: trimmed,
+    ...withContext(context),
+  });
+  if (error) {
+    if (isMissingFunction(error)) {
+      await createReport(targetId, reason, details);
+      return 'received';
+    }
+    if (error.code === '23505') return 'duplicate';
+    throw toDataError(error, 'errors.unknown');
+  }
+  return rpcStatus(data);
+}
+
+/** Sohbet (DM) mesajı şikayeti; mesaj sonradan silinse de anlık görüntüsü kalır. */
+export async function reportMessage(
+  targetId: string,
+  messageId: string,
+  reason: ReportReason,
+  details: string,
+  context?: ReportEvidenceContext | null
+): Promise<ReportSubmissionStatus> {
+  const userId = await requireUserId();
+  if (userId === targetId) throw toDataError(new Error('self'), 'safety.selfError');
+  const { data, error } = await supabase.rpc('report_message', {
+    p_message_id: messageId,
+    p_reason: reason,
+    p_details: details.trim() || null,
+    ...withContext(context),
+  });
+  if (error) {
+    if (isMissingFunction(error)) {
+      await createReport(targetId, reason, details);
+      return 'received';
+    }
+    if (error.code === '23505') return 'duplicate';
+    throw toDataError(error, 'errors.unknown');
+  }
+  return rpcStatus(data);
+}
+
+/** Topluluk odası mesajı şikayeti (`group_report_message`). */
+export async function reportRoomMessage(
+  targetId: string,
+  messageId: string,
+  reason: string,
+  details: string,
+  context?: ReportEvidenceContext | null
+): Promise<ReportSubmissionStatus> {
+  const userId = await requireUserId();
+  if (userId === targetId) throw toDataError(new Error('self'), 'safety.selfError');
+  const base = {
+    p_message_id: messageId,
+    p_reason: reason,
+    p_details: details.trim() || null,
+  };
+  let { data, error } = await supabase.rpc('group_report_message', {
+    ...base,
+    ...withContext(context),
+  });
+  if (error && isMissingFunction(error)) {
+    // Eski imza `p_context` almıyor: üç argümanlı çağrıyla tekrar dene.
+    ({ data, error } = await supabase.rpc('group_report_message', base));
+  }
+  if (error) {
+    if (error.code === '23505') return 'duplicate';
+    throw toDataError(error, 'errors.unknown');
+  }
+  return rpcStatus(data);
+}
+
+/** Canlı yayın şikayeti; yayın kapanmış olsa da kayıt ve anlık görüntü alınır. */
+export async function reportLiveStream(
+  targetId: string,
+  liveId: string,
+  reason: ReportReason,
+  details: string,
+  context?: ReportEvidenceContext | null
+): Promise<ReportSubmissionStatus> {
+  const userId = await requireUserId();
+  if (userId === targetId) throw toDataError(new Error('self'), 'safety.selfError');
+  const { data, error } = await supabase.rpc('report_live_stream', {
+    p_live_id: liveId,
+    p_reason: reason,
+    p_details: details.trim() || null,
+    ...withContext(context),
+  });
+  if (error) {
+    if (isMissingFunction(error)) {
+      await createReport(targetId, reason, details);
+      return 'received';
+    }
+    if (error.code === '23505') return 'duplicate';
+    throw toDataError(error, 'errors.unknown');
+  }
+  return rpcStatus(data);
 }
 
 export async function listMyReports(): Promise<UserReport[]> {

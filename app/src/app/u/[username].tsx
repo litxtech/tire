@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Modal, Pressable, View } from 'react-native';
+import { useScrollPresence } from '@/features/avatarBuilder/useScrollPresence';
 import { AppText } from '@/components/ui/AppText';
 import { BackHeader } from '@/components/ui/BackHeader';
 import { Button } from '@/components/ui/Button';
@@ -10,10 +11,18 @@ import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import {
+  AdminProfilePanel,
+  AdminProfileTriggerButton,
+  useAdminProfileMe,
+} from '@/features/admin/AdminProfilePanel';
 import { useCall } from '@/features/calls/CallContext';
 import { fetchCoinWallet } from '@/features/coins/api';
 import { useCoinPurchaseSheet } from '@/features/coins/components/useCoinPurchaseSheet';
 import type { CoinWallet } from '@/features/coins/types';
+import { AgencyProfileTag } from '@/features/agencies/components/AgencyProfileTag';
+import { AgencyProfileSection } from '@/features/agencies/components/AgencyProfileSection';
+import { useAgencyProfile } from '@/features/agencies/useAgencyProfile';
 import { CountryField } from '@/features/countries/CountryField';
 import { fetchProfilePresence } from '@/features/discover/api';
 import type { ProfilePresence } from '@/features/discover/types';
@@ -23,15 +32,19 @@ import { GiftOverlay } from '@/features/gifts/GiftOverlay';
 import { GiftSheet } from '@/features/gifts/GiftSheet';
 import { sendProfileGiftWithRetry } from '@/features/gifts/api';
 import type { ProfileGiftEvent } from '@/features/gifts/types';
-import { fetchProfileStats } from '@/features/profile/api';
+import { PeerNetworkChip } from '@/features/network/PeerNetworkChip';
+import { fetchProfileStats, setCoverCompanionHidden } from '@/features/profile/api';
+import { patchMyProfileCache } from '@/features/profile/myProfileCache';
 import {
   fetchPublicProfileDeduped,
   isPublicProfileFresh,
+  patchPublicProfileCache,
   readPublicProfileCache,
   writePublicProfileCache,
   type PublicProfileSnapshot,
 } from '@/features/profile/publicProfileCache';
 import { ProfileHero } from '@/features/profile/components/ProfileHero';
+import { ProfileRelations } from '@/features/profile/components/ProfileRelations';
 import { fetchFeedPage, fetchFeedSettings, fetchFeedUserSummary } from '@/features/feed/api';
 import { ProfilePostGrid } from '@/features/feed/components/FeedGrid';
 import type { FeedPost, FeedSettings } from '@/features/feed/types';
@@ -40,14 +53,18 @@ import { ProfileLevelBar } from '@/features/frames/components/LevelBadge';
 import { LevelDetailSheet } from '@/features/frames/components/LevelDetailSheet';
 import type { ProfileLevelInfo } from '@/features/frames/types';
 import { FriendButton } from '@/features/friends/FriendButton';
+import type { FriendState } from '@/features/friends/types';
 import { BottomSheet } from '@/features/messages/components/BottomSheet';
 import { SheetAction } from '@/features/messages/components/SheetAction';
 import { recordProfileView } from '@/features/tasks/api';
 import type { ProfileStats, PublicProfile } from '@/features/profile/types';
-import { formatDate } from '@/features/profile/utils';
 import { startDirectConversation } from '@/features/messages/api';
 import { blockUser, isBlocked, unblockUser } from '@/features/safety/api';
 import { StarProfileSection } from '@/features/star/StarProfileSection';
+import { fetchCallAffordance, fetchSupporterTier } from '@/features/supporter/api';
+import { CallAffordChip } from '@/features/supporter/components/CallAffordChip';
+import { SupporterBadge } from '@/features/supporter/components/SupporterBadge';
+import type { CallAffordance, SupporterTier } from '@/features/supporter/types';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 import { runWithRetry } from '@/services/retry';
@@ -56,10 +73,12 @@ export default function PublicProfileScreen() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const { user } = useAuth();
+  const adminMe = useAdminProfileMe(user?.id ?? null);
   const { startCall } = useCall();
   const coins = useCoinPurchaseSheet(user?.id);
   const giftOn = useFeature('profile.gift');
   const framesOn = useFeature('frames.screen');
+  const networkSpeedOn = useFeature('app.network_speed');
   const { username, id } = useLocalSearchParams<{ username: string; id?: string }>();
 
   const cacheKey = id?.trim() ? id.trim() : username ?? '';
@@ -70,6 +89,29 @@ export default function PublicProfileScreen() {
   const [presence, setPresence] = useState<ProfilePresence | null>(cached?.presence ?? null);
   const [loading, setLoading] = useState(!cached);
   const [blocked, setBlocked] = useState(cached?.blocked ?? false);
+  // Arkadaşlık durumu hedef kullanıcıya bağlı tutulur; profil değişince eski
+  // durum kendiliğinden geçersiz sayılır (effect içinde setState gerekmez).
+  const [friendRelation, setFriendRelation] = useState<{
+    userId: string;
+    state: FriendState;
+  } | null>(null);
+  // Destekçi seviyesi + "arayabilir" göstergesi hedefe bağlı tutulur; sunucu
+  // yalnızca kadın görüntüleyen → erkek hedef yönünde doldurur.
+  const [supportInfo, setSupportInfo] = useState<{
+    userId: string;
+    tier: SupporterTier | null;
+    affordance: CallAffordance | null;
+  } | null>(null);
+  const profileId = profile?.id ?? null;
+  const friendState =
+    friendRelation && friendRelation.userId === (profileId ?? '') ? friendRelation.state : null;
+  const handleFriendState = useCallback(
+    (state: FriendState) => {
+      if (!profileId) return;
+      setFriendRelation({ userId: profileId, state });
+    },
+    [profileId]
+  );
   const [busy, setBusy] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [messaging, setMessaging] = useState(false);
@@ -88,6 +130,18 @@ export default function PublicProfileScreen() {
   const [levelOpen, setLevelOpen] = useState(false);
   const [metricsReady, setMetricsReady] = useState(Boolean(cached?.ready));
   const [loadedAt, setLoadedAt] = useState(cached?.loadedAt ?? 0);
+  // Açık yönetici paneli hedef profile bağlıdır; profil değişince kendiliğinden kapanır.
+  const [adminPanelFor, setAdminPanelFor] = useState<string | null>(null);
+  const adminPanelOpen = Boolean(profileId && adminPanelFor === profileId);
+  // Karakter sahnesi görünürken canlı video oynar; aşağı kaydırınca durur.
+  const heroPresence = useScrollPresence(420);
+
+  // Ajans kimliği: kapak resmi profil kapağının yerine geçer, alt panel de aynı
+  // nesneyi paylaşır. Ajans olmayan profilde RPC null döner; tek istek fazladan.
+  const agencyPanelOn = useFeature('profile.agency_panel');
+  const agencyProfile = useAgencyProfile(agencyPanelOn ? profile?.id ?? null : null, {
+    enabled: agencyPanelOn,
+  });
 
   useEffect(() => {
     if (!profile) return;
@@ -271,6 +325,61 @@ export default function PublicProfileScreen() {
   );
 
   const isSelf = Boolean(user && profile && user.id === profile.id);
+
+  // Kendi profilim bu ekranda açıldıysa kapaktaki yan karakteri ilişkiyi
+  // bozmadan kaldırabilirim (profil sekmesindeki "Kaldır" düğmesiyle aynı).
+  const hideCoverCompanion = useCallback(() => {
+    if (!profile || !user || user.id !== profile.id) return;
+    const ownerId = user.id;
+    Alert.alert(t('profile.companion.hideTitle'), t('profile.companion.hideBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('profile.companion.hideConfirm'),
+        style: 'destructive',
+        onPress: () => {
+          void setCoverCompanionHidden(true)
+            .then((hidden) => {
+              if (!hidden) return;
+              setProfile((prev) => (prev ? { ...prev, coverCompanionHidden: true } : prev));
+              patchMyProfileCache(ownerId, { coverCompanionHidden: true });
+              patchPublicProfileCache(ownerId, { coverCompanionHidden: true });
+            })
+            .catch(() => {
+              Alert.alert(t('profile.companion.hideError'));
+            });
+        },
+      },
+    ]);
+  }, [profile, user, t]);
+  useEffect(() => {
+    if (!profileId || !user || profileId === user.id) return undefined;
+    let active = true;
+    void Promise.all([
+      fetchSupporterTier(profileId).catch(() => null),
+      fetchCallAffordance(profileId).catch(() => null),
+    ]).then(([tier, affordance]) => {
+      if (active) setSupportInfo({ userId: profileId, tier, affordance });
+    });
+    return () => {
+      active = false;
+    };
+  }, [profileId, user]);
+  const supportForProfile =
+    supportInfo &&
+    profileId &&
+    supportInfo.userId === profileId &&
+    user &&
+    user.id !== profileId &&
+    !blocked
+      ? supportInfo
+      : null;
+  const agencyData = agencyPanelOn ? agencyProfile.agency : null;
+  // Ajans etiketi ajans sahibi veya aktif üye/temsilci profillerinde; ajans
+  // kimlik hesaplarının kendi vitrin kartı ve kapağı ise yalnız kimlik
+  // profilinde çizilir.
+  const showAgencyTag =
+    Boolean(agencyData && (agencyData.isOwnerProfile || agencyData.isMemberProfile)) && !blocked;
+  const agencyIsIdentityProfile = Boolean(agencyData && agencyData.agencyUserId === profile?.id);
   const lastSeenLabel =
     presence && !presence.isOnline && presence.lastSeenAt
       ? formatLastSeen(presence.lastSeenAt, locale)
@@ -303,6 +412,37 @@ export default function PublicProfileScreen() {
     const event = await sendProfileGiftWithRetry(profile.id, giftId, quantity);
     setOverlayGift(event);
     refreshGiftWallet();
+  }
+
+  function refreshAdminProfile() {
+    const pid = profile?.id;
+    if (!pid) return;
+    void fetchPublicProfileDeduped({ id: pid })
+      .then((next) => {
+        if (!next) return;
+        setProfile(next);
+        fetchProfilePresence(pid)
+          .then((nextPresence) => {
+            if (nextPresence) setPresence(nextPresence);
+          })
+          .catch(() => undefined);
+        agencyProfile.refresh();
+      })
+      .catch(() => undefined);
+  }
+
+  function handleAdminDeleted() {
+    setAdminPanelFor(null);
+    const handle = profile?.username ? `@${profile.username}` : 'Kullanıcı';
+    const leave = () => {
+      if (router.canGoBack()) router.back();
+      else router.replace('/(tabs)');
+    };
+    setTimeout(() => {
+      Alert.alert('Hesap silindi', `${handle} hesabı silindi; kurtarma arşivine taşındı.`, [
+        { text: t('common.ok'), onPress: leave },
+      ]);
+    }, 160);
   }
 
   function handleCall() {
@@ -390,28 +530,45 @@ export default function PublicProfileScreen() {
   }
 
   return (
-    <Screen scroll padded={false}>
+    <View style={{ flex: 1 }}>
+    <Screen
+      scroll
+      padded={false}
+      onScroll={heroPresence.onScroll}
+      scrollEventThrottle={64}
+    >
       <View style={{ paddingHorizontal: spacing.xl }}>
         <BackHeader
           title={profile ? `@${profile.username}` : t('profile.title')}
           right={
             profile && !isSelf && !loading ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('public.profileActions')}
-                hitSlop={10}
-                onPress={() => setActionsOpen(true)}
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
-                  backgroundColor: colors.surface,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Ionicons name="ellipsis-horizontal" size={19} color={colors.text} />
-              </Pressable>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                {adminMe ? (
+                  <AdminProfileTriggerButton
+                    variant="header"
+                    onPress={() => {
+                      setActionsOpen(false);
+                      setAdminPanelFor(profileId);
+                    }}
+                  />
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('public.profileActions')}
+                  hitSlop={10}
+                  onPress={() => setActionsOpen(true)}
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
+                    backgroundColor: colors.surface,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons name="ellipsis-horizontal" size={19} color={colors.text} />
+                </Pressable>
+              </View>
             ) : undefined
           }
         />
@@ -448,7 +605,10 @@ export default function PublicProfileScreen() {
                 profile={profile}
                 stats={stats}
                 postCount={postCount}
-                rounded
+                liveVideo={heroPresence.present}
+                visitShow={!isSelf}
+                showCharacterNotices={isSelf}
+                onHideCompanion={isSelf ? hideCoverCompanion : undefined}
                 online={presence ? presence.isOnline : false}
                 verified={profile.identityVerified}
                 badges={
@@ -464,6 +624,18 @@ export default function PublicProfileScreen() {
                 }
                 meta={
                   <>
+                    {showAgencyTag && agencyData ? (
+                      <AgencyProfileTag agency={agencyData} profileUserId={profile.id} />
+                    ) : null}
+                    {supportForProfile?.tier ? (
+                      <SupporterBadge tier={supportForProfile.tier} size="sm" />
+                    ) : null}
+                    {supportForProfile?.affordance ? (
+                      <CallAffordChip
+                        affordable={supportForProfile.affordance.canAfford}
+                        welcomeCall={supportForProfile.affordance.welcomeCall}
+                      />
+                    ) : null}
                     {presence ? (
                       <View
                         style={{
@@ -494,6 +666,9 @@ export default function PublicProfileScreen() {
                           {presence.isOnline ? t('discover.online') : t('discover.offline')}
                         </AppText>
                       </View>
+                    ) : null}
+                    {!isSelf && networkSpeedOn && presence?.speedMbps != null ? (
+                      <PeerNetworkChip mbps={presence.speedMbps} variant="themed" />
                     ) : null}
                     {lastSeenLabel ? (
                       <View
@@ -530,24 +705,6 @@ export default function PublicProfileScreen() {
                     >
                       <CountryField code={profile.countryCode} />
                     </View>
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 5,
-                        paddingHorizontal: 10,
-                        paddingVertical: 5,
-                        borderRadius: radius.full,
-                        backgroundColor: colors.surface,
-                        borderWidth: 1,
-                        borderColor: colors.border,
-                      }}
-                    >
-                      <Ionicons name="calendar-outline" size={12} color={colors.muted} />
-                      <AppText variant="small" color={colors.textSecondary} style={{ fontWeight: '600' }}>
-                        {t('public.joined', { date: formatDate(profile.createdAt, locale) })}
-                      </AppText>
-                    </View>
                   </>
                 }
               >
@@ -555,18 +712,43 @@ export default function PublicProfileScreen() {
                   <Button pill label={t('public.editProfile')} onPress={() => router.push('/profile/edit')} />
                 ) : blocked ? null : (
                   <>
-                    <FriendButton targetUserId={profile.id} />
-                    <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-                      <Button pill label={t('discover.call')} onPress={handleCall} style={{ flex: 1 }} />
-                      <Button
-                        pill
-                        label={t('messages.startChat')}
-                        variant="secondary"
-                        loading={messaging}
-                        onPress={() => void handleMessage()}
-                        style={{ flex: 1 }}
-                      />
-                    </View>
+                    {/* Buton düzeni: tam genişlik görüşme, altında yan yana
+                        arkadaş + mesaj, en altta tam genişlik hediye. Arkadaşlık
+                        durumu (istek gönderildi/gelen istek/arkadaş) uzun
+                        etiketleriyle yarım genişliğe sığmadığı için o
+                        durumlarda arkadaş kontrolleri tam satıra geçer. */}
+                    <Button pill label={t('discover.call')} onPress={handleCall} />
+                    {friendState && friendState !== 'none' ? (
+                      <>
+                        <FriendButton
+                          targetUserId={profile.id}
+                          onChange={handleFriendState}
+                        />
+                        <Button
+                          pill
+                          label={t('messages.startChat')}
+                          variant="secondary"
+                          loading={messaging}
+                          onPress={() => void handleMessage()}
+                        />
+                      </>
+                    ) : (
+                      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                        <FriendButton
+                          targetUserId={profile.id}
+                          onChange={handleFriendState}
+                          containerStyle={{ flex: 1 }}
+                        />
+                        <Button
+                          pill
+                          label={t('messages.startChat')}
+                          variant="secondary"
+                          loading={messaging}
+                          onPress={() => void handleMessage()}
+                          style={{ flex: 1 }}
+                        />
+                      </View>
+                    )}
                     {giftOn ? (
                       <Pressable
                         accessibilityRole="button"
@@ -601,13 +783,31 @@ export default function PublicProfileScreen() {
                     ) : null}
                   </>
                 )}
+                {!blocked ? (
+                  <ProfileRelations
+                    userId={profile.id}
+                    ownerCharacter={profile.avatarCharacter}
+                    ownerAvatarUrl={profile.avatarUrl}
+                    ownerName={profile.username}
+                  />
+                ) : null}
               </ProfileHero>
             </View>
           </>
         )}
 
         {!loading && profile && user && !blocked ? (
-          <StarProfileSection userId={profile.id} />
+          <>
+            {/* Ajans kimliği için panel; kapılardan geçmezse hiç çizilmez. */}
+            {agencyIsIdentityProfile && agencyData ? (
+              <AgencyProfileSection
+                userId={profile.id}
+                agency={agencyData}
+                onChanged={agencyProfile.refresh}
+              />
+            ) : null}
+            <StarProfileSection userId={profile.id} />
+          </>
         ) : null}
       </View>
 
@@ -751,5 +951,23 @@ export default function PublicProfileScreen() {
       ) : null}
       {coins.sheet}
     </Screen>
+    {adminMe && profile && !isSelf ? (
+      <AdminProfilePanel
+        key={profile.id}
+        me={adminMe}
+        target={{
+          id: profile.id,
+          username: profile.username,
+          name:
+            [profile.firstName, profile.lastName].filter(Boolean).join(' ').trim() || null,
+          avatarUrl: profile.avatarUrl,
+        }}
+        visible={adminPanelOpen}
+        onClose={() => setAdminPanelFor(null)}
+        onChanged={refreshAdminProfile}
+        onDeleted={handleAdminDeleted}
+      />
+    ) : null}
+    </View>
   );
 }

@@ -12,11 +12,11 @@ export const FLIRT_CHAT_LANDINGS = [
     meta: {
       title: 'Flirt chat — Private, flirty conversations for adults 18+',
       description:
-        'Turn a simple hello into real chemistry. Flirt chat on Sigo is private, adult-only and free — no public feed, translation built in, calls only when you both agree.',
+        'Turn a simple hello into real chemistry. Flirt chat on Sigo is private, adult-only and free — an optional feed, translation built in, calls only when you both agree.',
     },
     h1: 'Flirt chat that starts with a spark — and stays between you.',
     intro:
-      'Sigo is a private place for adults 18+ to flirt, tease the conversation along and see where the chemistry goes. No public timeline, no popularity contest and no pressure to jump on camera — just profiles nearby or across the world, a first message and your own pace.',
+      'Sigo is a private place for adults 18+ to flirt, tease the conversation along and see where the chemistry goes. An optional feed, no popularity contest and no pressure to jump on camera — just profiles nearby or across the world, a first message and your own pace.',
     sections: [
       {
         h: 'From "hey" to butterflies',
@@ -34,7 +34,7 @@ export const FLIRT_CHAT_LANDINGS = [
     faqs: [
       {
         q: 'Is Sigo a good place to flirt online?',
-        a: 'Yes — if you are 18 or older and treat people with respect. Sigo gives you real profiles, private messaging and optional calls, with no public feed or follower games to distract from the conversation.',
+        a: 'Yes — if you are 18 or older and treat people with respect. Sigo gives you real profiles, private messaging and optional calls, with no follower games to distract from the conversation.',
       },
       {
         q: 'Do I have to send photos or go on camera?',
@@ -54,7 +54,7 @@ export const FLIRT_CHAT_LANDINGS = [
     meta: {
       title: 'Flört Sohbeti — Özel, Gizli ve Tutkulu Flört Chat | Sigo',
       description:
-        'Sıradan bir "merhaba"yı gerçek bir kıvılcıma dönüştür. Sigo\'da flört sohbeti özel, 18+ ve ücretsiz; herkese açık akış yok, çeviri var, arama sadece iki taraf isteyince.',
+        'Sıradan bir "merhaba"yı gerçek bir kıvılcıma dönüştür. Sigo\'da flört sohbeti özel, 18+ ve ücretsiz; paylaşım isteğe bağlı, çeviri var, arama sadece iki taraf isteyince.',
     },
     h1: 'Kıvılcımla başlayan, aranızda kalan flört sohbeti.',
     intro:
@@ -76,7 +76,7 @@ export const FLIRT_CHAT_LANDINGS = [
     faqs: [
       {
         q: "Sigo'da flört etmek için ne gerekiyor?",
-        a: '18 yaşında veya daha büyük olman ve karşındakine saygı göstermen yeterli. Sigo gerçek profiller, özel mesajlaşma ve isteğe bağlı aramalar sunar; herkese açık akış ya da takipçi yarışı yoktur.',
+        a: '18 yaşında veya daha büyük olman ve karşındakine saygı göstermen yeterli. Sigo gerçek profiller, özel mesajlaşma ve isteğe bağlı aramalar sunar; isteğe bağlı paylaşım ya da takipçi yarışı yoktur.',
       },
       {
         q: 'Fotoğraf göndermek veya kamerayı açmak zorunda mıyım?',
@@ -138,7 +138,7 @@ export const FLIRT_CHAT_LANDINGS = [
     meta: {
       title: 'دردشة غزل — كلام رومانسي وخاص للبالغين 18+ | Sigo',
       description:
-        'حوّل "مرحبًا" البسيطة إلى انجذاب حقيقي. دردشة الغزل على Sigo خاصة، للبالغين 18+ ومجانية: بلا موجز عام، مع ترجمة فورية ومكالمات فقط عندما تتفقان.',
+        'حوّل "مرحبًا" البسيطة إلى انجذاب حقيقي. دردشة الغزل على Sigo خاصة، للبالغين 18+ ومجانية: بموجز اختياري، مع ترجمة فورية ومكالمات فقط عندما تتفقان.',
     },
     h1: 'دردشة غزل تبدأ بشرارة صغيرة وتبقى بينكما.',
     intro:
@@ -180,11 +180,11 @@ export const FLIRT_CHAT_LANDINGS = [
     meta: {
       title: 'Flirty chat — Pribado at kilig na usapan para sa adults 18+',
       description:
-        'Gawing tunay na kilig ang simpleng "hi". Ang flirty chat sa Sigo ay pribado, para sa adults 18+ at libre — walang public feed, may translation, at tawag lang kapag pareho kayong handa.',
+        'Gawing tunay na kilig ang simpleng "hi". Ang flirty chat sa Sigo ay pribado, para sa adults 18+ at libre — opsyonal ang feed, may translation, at tawag lang kapag pareho kayong handa.',
     },
     h1: 'Flirty chat na nagsisimula sa kilig at nananatiling sa inyong dalawa.',
     intro:
-      'Ang Sigo ay pribadong lugar para sa mga adult na 18 pataas na gustong mag-flirt, palawakin ang usapan at tingnan kung saan mapupunta ang chemistry. Walang public timeline, walang follower race at walang pilitang mag-camera — profiles lang na malapit o kahit sa kabilang dulo ng mundo, unang mensahe at sarili ninyong bilis.',
+      'Ang Sigo ay pribadong lugar para sa mga adult na 18 pataas na gustong mag-flirt, palawakin ang usapan at tingnan kung saan mapupunta ang chemistry. Opsyonal ang feed, walang follower race at walang pilitang mag-camera — profiles lang na malapit o kahit sa kabilang dulo ng mundo, unang mensahe at sarili ninyong bilis.',
     sections: [
       {
         h: 'Mula "hi" hanggang kilig',
@@ -202,7 +202,7 @@ export const FLIRT_CHAT_LANDINGS = [
     faqs: [
       {
         q: 'Magandang lugar ba ang Sigo para mag-flirt online?',
-        a: 'Oo, kung 18 pataas ka at nirerespeto mo ang kausap. May totoong profiles, pribadong messaging at opsyonal na tawag ang Sigo, walang public feed o follower games.',
+        a: 'Oo, kung 18 pataas ka at nirerespeto mo ang kausap. May totoong profiles, pribadong messaging at opsyonal na tawag ang Sigo, opsyonal ang feed, walang follower games.',
       },
       {
         q: 'Kailangan ba talaga akong magpadala ng litrato o mag-camera?',
@@ -222,7 +222,7 @@ export const FLIRT_CHAT_LANDINGS = [
     meta: {
       title: 'Chat de flerte — Conversa privada e provocante para adultos 18+',
       description:
-        'Transforme um simples "oi" em química de verdade. O chat de flerte do Sigo é privado, só para adultos 18+ e grátis: sem feed público, com tradução e chamadas só quando os dois quiserem.',
+        'Transforme um simples "oi" em química de verdade. O chat de flerte do Sigo é privado, só para adultos 18+ e grátis: feed opcional, tradução e chamadas só quando os dois quiserem.',
     },
     h1: 'Chat de flerte que começa com um frio na barriga — e fica só entre vocês.',
     intro:
@@ -244,7 +244,7 @@ export const FLIRT_CHAT_LANDINGS = [
     faqs: [
       {
         q: 'O Sigo é um bom lugar para flertar online?',
-        a: 'Sim, desde que você tenha 18 anos ou mais e trate a outra pessoa com respeito. O Sigo oferece perfis reais, mensagens privadas e chamadas opcionais, sem feed público nem jogos de popularidade.',
+        a: 'Sim, desde que você tenha 18 anos ou mais e trate a outra pessoa com respeito. O Sigo oferece perfis reais, mensagens privadas e chamadas opcionais, com o feed opcional e sem jogos de popularidade.',
       },
       {
         q: 'Preciso mandar fotos ou mostrar o rosto na câmera?',
@@ -264,7 +264,7 @@ export const FLIRT_CHAT_LANDINGS = [
     meta: {
       title: 'फ्लर्ट चैट — वयस्कों के लिए निजी और रोमांचक बातचीत | Sigo',
       description:
-        'एक साधारण "हाय" को असली केमिस्ट्री में बदलें। Sigo की फ्लर्ट चैट निजी है, सिर्फ़ 18+ वयस्कों के लिए और मुफ़्त — कोई पब्लिक फ़ीड नहीं, अनुवाद साथ में, और कॉल तभी जब दोनों राज़ी हों.',
+        'एक साधारण "हाय" को असली केमिस्ट्री में बदलें। Sigo की फ्लर्ट चैट निजी है, सिर्फ़ 18+ वयस्कों के लिए और मुफ़्त — पब्लिक फ़ीड वैकल्पिक, अनुवाद साथ में, और कॉल तभी जब दोनों राज़ी हों.',
     },
     h1: 'फ्लर्ट चैट जो एक छोटी चिंगारी से शुरू होकर सिर्फ़ आप दोनों के बीच रहती है।',
     intro:
@@ -286,7 +286,7 @@ export const FLIRT_CHAT_LANDINGS = [
     faqs: [
       {
         q: 'क्या Sigo ऑनलाइन फ़्लर्ट करने की अच्छी जगह है?',
-        a: 'हाँ, बशर्ते आपकी उम्र 18 या उससे ज़्यादा हो और आप दूसरे की इज़्ज़त करें। Sigo में असली प्रोफ़ाइल, निजी मैसेजिंग और वैकल्पिक कॉल हैं — कोई पब्लिक फ़ीड या फ़ॉलोअर का खेल नहीं।',
+        a: 'हाँ, बशर्ते आपकी उम्र 18 या उससे ज़्यादा हो और आप दूसरे की इज़्ज़त करें। Sigo में असली प्रोफ़ाइल, निजी मैसेजिंग और वैकल्पिक कॉल हैं — पब्लिक फ़ीड वैकल्पिक, या फ़ॉलोअर का खेल नहीं।',
       },
       {
         q: 'क्या मुझे फ़ोटो भेजनी ही होगी या कैमरा ऑन करना ही होगा?',
@@ -306,7 +306,7 @@ export const FLIRT_CHAT_LANDINGS = [
     meta: {
       title: 'Chat flirty — Obrolan genit, privat, dan seru untuk dewasa 18+',
       description:
-        'Ubah "hai" sederhana jadi chemistry yang nyata. Chat flirty di Sigo privat, khusus dewasa 18+, dan gratis — tanpa feed publik, ada terjemahan, dan panggilan hanya saat kalian mau.',
+        'Ubah "hai" sederhana jadi chemistry yang nyata. Chat flirty di Sigo privat, khusus dewasa 18+, dan gratis — dengan feed opsional, ada terjemahan, dan panggilan hanya saat kalian mau.',
     },
     h1: 'Chat flirty yang dimulai dari rasa deg-degan dan tetap jadi rahasia kalian berdua.',
     intro:
@@ -328,7 +328,7 @@ export const FLIRT_CHAT_LANDINGS = [
     faqs: [
       {
         q: 'Apakah Sigo tempat yang cocok untuk flirty chat online?',
-        a: 'Ya, selama kamu berusia 18 tahun atau lebih dan menghormati orang lain. Sigo menyediakan profil nyata, pesan pribadi, dan panggilan opsional, tanpa feed publik atau permainan popularitas.',
+        a: 'Ya, selama kamu berusia 18 tahun atau lebih dan menghormati orang lain. Sigo menyediakan profil nyata, pesan pribadi, dan panggilan opsional, dengan feed yang opsional dan tanpa permainan popularitas.',
       },
       {
         q: 'Apakah aku wajib mengirim foto atau menyalakan kamera?',
@@ -348,11 +348,11 @@ export const FLIRT_CHAT_LANDINGS = [
     meta: {
       title: 'Chat flirt — Discussions coquines et privées entre adultes 18+',
       description:
-        'Transformez un simple "salut" en vraie alchimie. Le chat flirt de Sigo est privé, réservé aux adultes 18+ et gratuit : sans fil public, traduction intégrée, appels quand vous voulez.',
+        'Transformez un simple "salut" en vraie alchimie. Le chat flirt de Sigo est privé, réservé aux adultes 18+ et gratuit : fil optionnel, traduction intégrée, appels quand vous voulez.',
     },
     h1: 'Un chat flirt qui commence par une étincelle — et reste entre vous.',
     intro:
-      "Sigo est un espace privé pour les adultes 18+ qui veulent flirter, faire durer la conversation et voir jusqu'où mène l'alchimie. Pas de fil public, pas de course aux abonnés et aucune pression pour allumer la caméra : juste de vrais profils près de chez vous ou à l'autre bout du monde, un premier message et votre rythme à deux.",
+      "Sigo est un espace privé pour les adultes 18+ qui veulent flirter, faire durer la conversation et voir jusqu'où mène l'alchimie. Le fil est optionnel, pas de course aux abonnés et aucune pression pour allumer la caméra : juste de vrais profils près de chez vous ou à l'autre bout du monde, un premier message et votre rythme à deux.",
     sections: [
       {
         h: 'Du "salut" aux papillons dans le ventre',
@@ -370,7 +370,7 @@ export const FLIRT_CHAT_LANDINGS = [
     faqs: [
       {
         q: 'Sigo est-il un bon endroit pour flirter en ligne ?',
-        a: "Oui, à condition d'avoir 18 ans ou plus et de respecter l'autre. Sigo propose de vrais profils, des messages privés et des appels facultatifs, sans fil public ni course à la popularité.",
+        a: "Oui, à condition d'avoir 18 ans ou plus et de respecter l'autre. Sigo propose de vrais profils, des messages privés et des appels facultatifs, avec un fil optionnel ni course à la popularité.",
       },
       {
         q: "Suis-je obligé d'envoyer des photos ou d'allumer la caméra ?",
@@ -390,11 +390,11 @@ export const FLIRT_CHAT_LANDINGS = [
     meta: {
       title: 'Flirtchat — Vertrauliche und prickelnde Gespräche ab 18',
       description:
-        'Mach aus einem "Hi" echte Chemie. Der Flirtchat auf Sigo ist privat, nur ab 18 und kostenlos: kein öffentlicher Feed, Übersetzung inklusive, Anrufe nur wenn beide wollen.',
+        'Mach aus einem "Hi" echte Chemie. Der Flirtchat auf Sigo ist privat, nur ab 18 und kostenlos: Feed ist optional, Übersetzung inklusive, Anrufe nur wenn beide wollen.',
     },
     h1: 'Flirtchat, der mit einem Knistern beginnt — und unter euch bleibt.',
     intro:
-      'Sigo ist ein privater Ort für Erwachsene ab 18, die flirten, das Gespräch am Köcheln halten und sehen wollen, wohin die Chemie führt. Kein öffentlicher Feed, kein Follower-Wettkampf und kein Druck, die Kamera einzuschalten — nur echte Profile in deiner Nähe oder am anderen Ende der Welt, eine erste Nachricht und euer eigenes Tempo.',
+      'Sigo ist ein privater Ort für Erwachsene ab 18, die flirten, das Gespräch am Köcheln halten und sehen wollen, wohin die Chemie führt. Feed ist optional, kein Follower-Wettkampf und kein Druck, die Kamera einzuschalten — nur echte Profile in deiner Nähe oder am anderen Ende der Welt, eine erste Nachricht und euer eigenes Tempo.',
     sections: [
       {
         h: 'Vom "Hi" zum Kribbeln',
@@ -412,7 +412,7 @@ export const FLIRT_CHAT_LANDINGS = [
     faqs: [
       {
         q: 'Ist Sigo ein guter Ort zum Online-Flirten?',
-        a: 'Ja, solange du mindestens 18 Jahre alt bist und andere respektvoll behandelst. Sigo bietet echte Profile, private Nachrichten und optionale Anrufe — ohne öffentlichen Feed oder Beliebtheitswettbewerb.',
+        a: 'Ja, solange du mindestens 18 Jahre alt bist und andere respektvoll behandelst. Sigo bietet echte Profile, private Nachrichten und optionale Anrufe — mit optionalem Feed oder Beliebtheitswettbewerb.',
       },
       {
         q: 'Muss ich Fotos schicken oder mich vor die Kamera setzen?',
@@ -435,11 +435,11 @@ export const INTIMATE_CHAT_LANDINGS = [
     meta: {
       title: 'Intimate chat — Private, flirty and close conversations 18+',
       description:
-        'Keep the closeness between the two of you. Intimate chat on Sigo means private messages, no public feed and room for real attraction — for adults 18+. Flirt, open up, stay in control.',
+        'Keep the closeness between the two of you. Intimate chat on Sigo means private messages and room for real attraction — for adults 18+. Flirt, open up, stay in control.',
     },
     h1: 'Intimate chat: closeness, chemistry and a little mystery — just between you.',
     intro:
-      'Some conversations are not meant for a crowd. When you open a private chat on Sigo, your messages, hints and small confessions never land on a public feed. This space is built for adults 18+ who want to build closeness at their own pace — with someone nearby or someone on the other side of the world.',
+      'Some conversations are not meant for a crowd. When you open a private chat on Sigo, your messages, hints and small confessions never land on the feed. This space is built for adults 18+ who want to build closeness at their own pace — with someone nearby or someone on the other side of the world.',
     sections: [
       {
         h: 'Closeness without the performance',
@@ -457,7 +457,7 @@ export const INTIMATE_CHAT_LANDINGS = [
     faqs: [
       {
         q: 'What counts as intimate chat on Sigo?',
-        a: 'Close, flirty conversations that stay in private — text, voice notes and optional calls. Sigo is for adults 18+ and does not have a public feed or follower count.',
+        a: 'Close, flirty conversations that stay in private — text, voice notes and optional calls. Sigo is for adults 18+, has no follower count and keeps posting optional.',
       },
       {
         q: 'Do intimate chats always turn into video calls?',
@@ -561,7 +561,7 @@ export const INTIMATE_CHAT_LANDINGS = [
     meta: {
       title: 'دردشة حميمية — كلام قريب وجذاب للبالغين 18+ | Sigo',
       description:
-        'خلّ القرب بينكما فقط. الدردشة الحميمية على Sigo خاصة، بلا موجز عام، وفيها مساحة للانجذاب الحقيقي. للبالغين 18+ فقط: غازل، انفتح قليلًا، وابقَ أنت من يحدد الإيقاع.',
+        'خلّ القرب بينكما فقط. الدردشة الحميمية على Sigo خاصة، بموجز اختياري، وفيها مساحة للانجذاب الحقيقي. للبالغين 18+ فقط: غازل، انفتح قليلًا، وابقَ أنت من يحدد الإيقاع.',
     },
     h1: 'دردشة حميمية: قرب، انجذاب وقليل من الغموض — بينكما فقط.',
     intro:
@@ -603,7 +603,7 @@ export const INTIMATE_CHAT_LANDINGS = [
     meta: {
       title: 'Intimate chat — Pribado, malapit at mapang-akit na usapan 18+',
       description:
-        'Sa inyong dalawa lang ang lapit. Ang intimate chat sa Sigo ay pribado, walang public feed at may puwang sa totoong atraksyon—para sa adults 18+ lang. Mag-flirt at ikaw ang may kontrol.',
+        'Sa inyong dalawa lang ang lapit. Ang intimate chat sa Sigo ay pribado, opsyonal ang feed at may puwang sa totoong atraksyon—para sa adults 18+ lang. Mag-flirt at ikaw ang may kontrol.',
     },
     h1: 'Intimate chat: lapit, chemistry at kaunting hiwaga — sa inyong dalawa lang.',
     intro:
@@ -625,7 +625,7 @@ export const INTIMATE_CHAT_LANDINGS = [
     faqs: [
       {
         q: 'Ano ang ibig sabihin ng intimate chat sa Sigo?',
-        a: 'Malapit at malambing na usapan na nananatiling pribado: text, voice note at opsyonal na tawag. Para sa adults 18+ ang Sigo at walang public feed o follower count.',
+        a: 'Malapit at malambing na usapan na nananatiling pribado: text, voice note at opsyonal na tawag. Para sa adults 18+ ang Sigo at opsyonal ang feed, walang follower count.',
       },
       {
         q: 'Lagi bang nagiging video call ang intimate chat?',
@@ -645,7 +645,7 @@ export const INTIMATE_CHAT_LANDINGS = [
     meta: {
       title: 'Chat íntimo — Conversas privadas, próximas e provocantes 18+',
       description:
-        'Deixe a proximidade só entre vocês. O chat íntimo do Sigo é privado, sem feed público e com espaço para atração de verdade — só para adultos 18+. Flerte, abra-se e mantenha o controle.',
+        'Deixe a proximidade só entre vocês. O chat íntimo do Sigo é privado, com feed opcional e com espaço para atração de verdade — só para adultos 18+. Flerte, abra-se e mantenha o controle.',
     },
     h1: 'Chat íntimo: proximidade, química e um pouco de mistério — só entre vocês.',
     intro:

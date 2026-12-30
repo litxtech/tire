@@ -1,0 +1,8 @@
+{
+  "name": "sigo-play-integrity",
+  "version": "1.0.0",
+  "main": "index.ts",
+  "types": "index.ts",
+  "private": true,
+  "description": "Yerel Expo modülü: Play Integrity (klasik istek) token üretimi. Android-only."
+}

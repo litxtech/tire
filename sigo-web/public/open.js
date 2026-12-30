@@ -9,7 +9,8 @@
     notifications: 'notifications',
   };
   var PKG = 'com.sigo.litxtech';
-  var PLAY_URL = 'https://play.google.com/store/apps/details?id=' + PKG;
+  var PLAY_URL = 'https://play.google.com/store/apps/details?id=' + PKG +
+    '?referrer=' + encodeURIComponent('utm_source=web&utm_medium=redirect');
 
   var params = new URLSearchParams(window.location.search);
   var key = params.get('to') || 'home';

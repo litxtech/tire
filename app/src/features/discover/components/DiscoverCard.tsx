@@ -2,16 +2,46 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFeature } from '@/features/featureControls';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useState, type ComponentProps } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
+import { ConnectionChip } from './ConnectionChip';
 import { PulseDot } from '@/components/ui/PulseDot';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
+import { useIsAgencyAccount } from '@/features/agencies/accountKind';
+import { WelcomeCardBadge } from '@/features/calls/components/WelcomeCardBadge';
+import { useWelcomeCardHolder } from '@/features/calls/welcomeCardHolders';
 import { countryName, flagEmoji, getCountry } from '@/features/countries/helpers';
 import type { DiscoverUser } from '@/features/discover/types';
+import { UserName } from '@/features/nameBadges/components/UserName';
 import { fetchProfileAge } from '@/features/profile/preview';
+import type { DeclaredGender } from '@/features/profile/identityBadges';
+import { wasHereRecently } from '../utils';
+import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
+
+type IconName = ComponentProps<typeof Ionicons>['name'];
+
+/**
+ * Karttaki cinsiyet rozeti: kişinin profilinde seçtiği değer. "Belirtmek
+ * istemiyorum" ve boş değer çizilmez; tanımadığımız bir metin gelirse de
+ * çizilmez (veri kaynaği genişlerse sessizce yok sayılır).
+ */
+const GENDER_PRESENTATION: Partial<Record<DeclaredGender, { label: TranslationKey; icon: IconName; tint: string }>> = {
+  female: { label: 'gender.female', icon: 'female', tint: '#F472B6' },
+  male: { label: 'gender.male', icon: 'male', tint: '#60A5FA' },
+  trans_woman: { label: 'gender.transWoman', icon: 'transgender', tint: '#F472B6' },
+  trans_man: { label: 'gender.transMan', icon: 'transgender', tint: '#60A5FA' },
+  lesbian: { label: 'gender.lesbian', icon: 'female', tint: '#F472B6' },
+  gay: { label: 'gender.gay', icon: 'male', tint: '#60A5FA' },
+  bisexual: { label: 'gender.bisexual', icon: 'person-outline', tint: '#E9D5FF' },
+  non_binary: { label: 'gender.nonBinary', icon: 'person-outline', tint: '#E5E7EB' },
+  other: { label: 'gender.other', icon: 'person-outline', tint: '#E5E7EB' },
+};
+
+/** Dakika ücreti rozetinin altın tonu (koyu perdenin üstünde okunur). */
+const COIN_ON_SCRIM = '#FFD34D';
 
 // Alt okunabilirlik için koyu perde biraz yumuşatıldı; görselin üstüne ince
 // bir ışık katmanı eklenerek kart fotoğrafları daha canlı durur.
@@ -35,6 +65,12 @@ interface DiscoverCardProps {
   onAdmin?: () => void;
   /** Seçim önizlemesi gibi etkileşimsiz kullanımlarda şikâyet düğmesini gizler. */
   preview?: boolean;
+  /**
+   * Sabit pencere genişliği (px). Verilmezse kart satırdaki boşluğu paylaşır
+   * (eski davranış). Kişiler ızgarası kart genişliğini sütun sayısına göre
+   * hesaplayıp buradan geçirir.
+   */
+  width?: number;
 }
 
 export const DiscoverCard = memo(function DiscoverCard({
@@ -44,10 +80,15 @@ export const DiscoverCard = memo(function DiscoverCard({
   onReport,
   onAdmin,
   preview = false,
+  width,
 }: DiscoverCardProps) {
   const callEnabled = useFeature('discover.card_call');
   const reportEnabled = useFeature('discover.card_report');
   const adminCardOn = useFeature('discover.card_admin');
+  const pingChipOn = useFeature('discover.card_ping');
+  const metaChipsOn = useFeature('discover.card_meta_chips');
+  const agencyBadgeOn = useFeature('discover.agency_badge');
+  const isAgencyAccount = useIsAgencyAccount(user.id);
   const { t, language } = useI18n();
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
@@ -55,11 +96,33 @@ export const DiscoverCard = memo(function DiscoverCard({
   // olmadığı için önbellekli get_profile_age RPC'sinden gelir.
   const [age, setAge] = useState<number | null>(null);
   const country = getCountry(user.countryCode);
+  // Cinsiyet ve dakika ücreti: ücret keşfet sorgusuyla hemen gelir, cinsiyet
+  // rozetlerle birlikte ikinci toplu sorguda dolar. Yönetici anahtarı kapalıysa
+  // ikisi de çizilmez (kart eski hâline döner).
+  const genderChip =
+    metaChipsOn && user.gender ? GENDER_PRESENTATION[user.gender] ?? null : null;
+  const pricePerMinute = Number(user.pricePerMinute) || 0;
+  const priceLabel =
+    metaChipsOn && pricePerMinute > 0
+      ? t('discover.priceShort', { price: pricePerMinute })
+      : null;
   const displayName = user.firstName?.trim() || `@${user.username}`;
+  // Ajans rozeti: hesap türü Keşfet hidrasyonunda account_kind RPC'sinden gelir;
+  // kişi kartlarında hiçbir ek alan çizilmez.
+  const showAgencyBadge = agencyBadgeOn && isAgencyAccount;
+  // Hoş geldin (2 dk) kartı rozeti: yeni üyenin kartı hâlâ geçerli mi (sunucu
+  // yanıtı toplu önbellekten gelir). Önizleme kopyalarında istek açılmaz.
+  const welcomeCard = useWelcomeCardHolder(preview ? null : user.id);
+  // Çevrimdışı kartta "Buradaydı · Ara" yalnızca son 4 gün içinde görülenlerde
+  // çizilir; 4 gündür girmeyenlerde (veya son görülme gizliyse) etiket boş kalır.
+  const showRecentVisit = !user.inCall && !user.isOnline && wasHereRecently(user.lastSeenAt);
   const avatarUri =
     user.avatarUrl && failedAvatarUrl !== user.avatarUrl ? user.avatarUrl : null;
   const coverUri = user.coverUrl && failedCoverUrl !== user.coverUrl ? user.coverUrl : null;
   const mainUri = coverUri ?? avatarUri;
+  // Üç sütunlu küçük pencerede yazılar ve düğmeler bir tık küçülür; sığmayan
+  // isim zaten tek satırda kısaltılır.
+  const compact = width !== undefined && width < 140;
 
   useEffect(() => {
     let active = true;
@@ -74,140 +137,247 @@ export const DiscoverCard = memo(function DiscoverCard({
   }, [user.id]);
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`@${user.username}`}
-      onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed ? { opacity: 0.94 } : null]}
-    >
-      <View style={styles.media}>
-        {mainUri ? (
-          <Image
-            source={{ uri: mainUri }}
+    // Kabuk `overflow: hidden` TAŞIMAZ: bağlantı rozeti kartın üst kenarının
+    // tam üzerine oturur (pencere dışı), görsel ise media içinde kırpılır.
+    // Sabit genişlikte `flex: 1` KULLANILMAZ: Yoga'da `flex: 1` varken
+    // `flexBasis: 'auto'` es geçilip esnek taban 0'a çekilir; kart 0 genişliğe
+    // düşer, görsel oranı da 0 yükseklik verir ve Kişiler listesi boş görünür.
+    <View style={width === undefined ? styles.shell : [styles.shellFixed, { width }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={[
+          `@${user.username}`,
+          genderChip ? t(genderChip.label) : null,
+          priceLabel,
+          welcomeCard ? t('calls.welcomeCardBadge') : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        onPress={onPress}
+        style={({ pressed }) => [styles.card, pressed ? { opacity: 0.94 } : null]}
+      >
+        <View style={styles.media}>
+          {mainUri ? (
+            <Image
+              source={{ uri: mainUri }}
+              style={StyleSheet.absoluteFill}
+              contentFit="cover"
+              cachePolicy="memory-disk"
+              // Fotoğraf çözülünce ani belirmek yerine kısa bir geçişle akar;
+              // aşağı kaydırırken yeni gelen kartlar sert görünmez.
+              transition={220}
+              onError={() => {
+                if (coverUri) setFailedCoverUrl(coverUri);
+                else if (avatarUri) setFailedAvatarUrl(avatarUri);
+              }}
+            />
+          ) : null}
+
+          <LinearGradient
+            colors={SHEEN_COLORS}
+            locations={[0, 0.42, 1]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0.45, y: 1 }}
             style={StyleSheet.absoluteFill}
-            contentFit="cover"
-            cachePolicy="memory-disk"
-            onError={() => {
-              if (coverUri) setFailedCoverUrl(coverUri);
-              else if (avatarUri) setFailedAvatarUrl(avatarUri);
-            }}
+            pointerEvents="none"
           />
-        ) : null}
 
-        <LinearGradient
-          colors={SHEEN_COLORS}
-          locations={[0, 0.42, 1]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0.45, y: 1 }}
-          style={StyleSheet.absoluteFill}
-          pointerEvents="none"
-        />
+          <LinearGradient
+            colors={SCRIM_COLORS}
+            locations={[0.32, 1]}
+            style={styles.scrim}
+            pointerEvents="none"
+          />
 
-        <LinearGradient
-          colors={SCRIM_COLORS}
-          locations={[0.32, 1]}
-          style={styles.scrim}
-          pointerEvents="none"
-        />
+          {user.inCall || user.isOnline || showRecentVisit || showAgencyBadge || welcomeCard ? (
+            <View style={[styles.topLeftStack, compact ? { top: 6, start: 6 } : null]}>
+              {user.inCall || user.isOnline || showRecentVisit ? (
+                <View style={styles.statusPill}>
+                  {user.inCall ? (
+                    <PulseDot size={6} color={colors.danger} />
+                  ) : user.isOnline ? (
+                    <View style={[styles.statusDot, { backgroundColor: colors.success }]} />
+                  ) : (
+                    <Ionicons name="time-outline" size={10} color="#FFFFFF" />
+                  )}
+                  <AppText variant="small" style={styles.statusText}>
+                    {user.inCall
+                      ? t('discover.inCall')
+                      : user.isOnline
+                        ? t('discover.online')
+                        : t('discover.wasHere')}
+                  </AppText>
+                </View>
+              ) : null}
+              {showAgencyBadge ? (
+                <View style={styles.agencyPill}>
+                  <Ionicons name="business-outline" size={11} color="#FFFFFF" />
+                  <AppText variant="small" style={styles.statusText}>
+                    {t('discover.agencyBadge')}
+                  </AppText>
+                </View>
+              ) : null}
+              {welcomeCard ? <WelcomeCardBadge size={11} /> : null}
+            </View>
+          ) : null}
 
-        {user.inCall || user.isOnline ? (
-          <View style={styles.statusPill}>
-            {user.inCall ? (
-              <PulseDot size={6} color={colors.danger} />
-            ) : (
-              <View style={[styles.statusDot, { backgroundColor: colors.success }]} />
-            )}
-            <AppText variant="small" style={styles.statusText}>
-              {user.inCall ? t('discover.inCall') : t('discover.online')}
-            </AppText>
-          </View>
-        ) : null}
+          {preview ? null : (
+            <View style={styles.topRightActions}>
+              {onAdmin && adminCardOn ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('adminActions.moderationA11y')}
+                  hitSlop={6}
+                  onPress={(event) => {
+                    event.stopPropagation();
+                    onAdmin();
+                  }}
+                  style={({ pressed }) => [styles.adminButton, pressed ? { opacity: 0.75 } : null]}
+                >
+                  <Ionicons name="shield-half-outline" size={14} color="#FFD34D" />
+                </Pressable>
+              ) : null}
+              {reportEnabled ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('safety.reportAction')}
+                  hitSlop={6}
+                  onPress={(event) => {
+                    event.stopPropagation();
+                    onReport();
+                  }}
+                  style={({ pressed }) => [styles.reportButton, pressed ? { opacity: 0.75 } : null]}
+                >
+                  <Ionicons name="ellipsis-horizontal" size={15} color="#FFFFFF" />
+                </Pressable>
+              ) : null}
+            </View>
+          )}
 
-        {preview ? null : (
-          <View style={styles.topRightActions}>
-            {onAdmin && adminCardOn ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Yönetici moderasyonu"
-                hitSlop={6}
-                onPress={(event) => {
-                  event.stopPropagation();
-                  onAdmin();
-                }}
-                style={({ pressed }) => [styles.adminButton, pressed ? { opacity: 0.75 } : null]}
-              >
-                <Ionicons name="shield-half-outline" size={14} color="#FFD34D" />
-              </Pressable>
-            ) : null}
-            {reportEnabled ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('safety.reportAction')}
-                hitSlop={6}
-                onPress={(event) => {
-                  event.stopPropagation();
-                  onReport();
-                }}
-                style={({ pressed }) => [styles.reportButton, pressed ? { opacity: 0.75 } : null]}
-              >
-                <Ionicons name="ellipsis-horizontal" size={15} color="#FFFFFF" />
-              </Pressable>
-            ) : null}
-          </View>
-        )}
-
-        <View style={styles.overlay}>
-          <View style={styles.bottomRow}>
-            <View style={styles.infoColumn}>
-              <View style={styles.nameRow}>
-                <AppText variant="body" numberOfLines={1} style={styles.nameText}>
-                  {age === null ? displayName : `${displayName}, ${age}`}
-                </AppText>
-                {user.identityVerified ? (
-                  <VerifiedBadge size={13} gender={user.identityGender} />
+          <View style={[styles.overlay, compact ? { start: 7, end: 7, bottom: 7 } : null]}>
+            <View style={styles.bottomRow}>
+              <View style={styles.infoColumn}>
+                <View style={styles.nameRow}>
+                  <UserName
+                    name={age === null ? displayName : `${displayName}, ${age}`}
+                    userId={user.id}
+                    surface="list"
+                    badgeSize="sm"
+                    variant="body"
+                    numberOfLines={1}
+                    gap={NAME_ROW_GAP}
+                    style={[
+                      styles.nameText,
+                      compact ? { fontSize: 12.5, lineHeight: 15 } : null,
+                    ]}
+                    trailing={
+                      user.identityVerified ? (
+                        <VerifiedBadge size={13} gender={user.identityGender} />
+                      ) : null
+                    }
+                  />
+                </View>
+                <View style={styles.countryRow}>
+                  {country ? (
+                    <AppText style={styles.flag}>{flagEmoji(country.code)}</AppText>
+                  ) : (
+                    <Ionicons name="earth-outline" size={12} color="rgba(255,255,255,0.82)" />
+                  )}
+                  <AppText
+                    variant="small"
+                    color="rgba(255,255,255,0.92)"
+                    numberOfLines={1}
+                    style={[styles.countryText, compact ? { fontSize: 10, lineHeight: 13 } : null]}
+                  >
+                    {country ? countryName(country, language) : '—'}
+                  </AppText>
+                </View>
+                {genderChip || priceLabel ? (
+                  <View style={styles.chipRow}>
+                    {genderChip ? (
+                      <View style={styles.metaChip}>
+                        <Ionicons name={genderChip.icon} size={10} color={genderChip.tint} />
+                        <AppText
+                          variant="small"
+                          numberOfLines={1}
+                          style={[styles.chipText, { color: genderChip.tint }]}
+                        >
+                          {t(genderChip.label)}
+                        </AppText>
+                      </View>
+                    ) : null}
+                    {priceLabel ? (
+                      <View
+                        style={styles.metaChip}
+                        accessibilityLabel={t('discover.pricePerMinute', { price: pricePerMinute })}
+                      >
+                        <Ionicons name="logo-bitcoin" size={10} color={COIN_ON_SCRIM} />
+                        <AppText variant="small" numberOfLines={1} style={[styles.chipText, { color: COIN_ON_SCRIM }]}>
+                          {priceLabel}
+                        </AppText>
+                      </View>
+                    ) : null}
+                  </View>
                 ) : null}
               </View>
-              <View style={styles.countryRow}>
-                {country ? (
-                  <AppText style={styles.flag}>{flagEmoji(country.code)}</AppText>
-                ) : (
-                  <Ionicons name="earth-outline" size={12} color="rgba(255,255,255,0.82)" />
-                )}
-                <AppText
-                  variant="small"
-                  color="rgba(255,255,255,0.92)"
-                  numberOfLines={1}
-                  style={styles.countryText}
+              {callEnabled ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('discover.call')}
+                  hitSlop={6}
+                  onPress={(event) => {
+                    event.stopPropagation();
+                    onCall();
+                  }}
+                  style={({ pressed }) => [
+                    styles.callButton,
+                    compact ? { width: 26, height: 26 } : null,
+                    pressed ? { opacity: 0.8 } : null,
+                  ]}
                 >
-                  {country ? countryName(country, language) : '—'}
-                </AppText>
-              </View>
+                  <Ionicons name="videocam" size={compact ? 13 : 16} color="#FFFFFF" />
+                </Pressable>
+              ) : null}
             </View>
-            {callEnabled ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('discover.call')}
-                hitSlop={6}
-                onPress={(event) => {
-                  event.stopPropagation();
-                  onCall();
-                }}
-                style={({ pressed }) => [styles.callButton, pressed ? { opacity: 0.8 } : null]}
-              >
-                <Ionicons name="videocam" size={16} color="#FFFFFF" />
-              </Pressable>
-            ) : null}
           </View>
         </View>
-      </View>
-    </Pressable>
+      </Pressable>
+      {pingChipOn && user.pingMs && !preview ? (
+        <View style={styles.chipAnchor} pointerEvents="none">
+          <ConnectionChip pingMs={user.pingMs} />
+        </View>
+      ) : null}
+    </View>
   );
 });
 
 const styles = themedStyles(() =>
   StyleSheet.create({
-    card: {
+    shell: {
+      // Rozet kart kenarının dışına taşabilsin diye burada kırpma YOK.
       flex: 1,
+      minWidth: 0,
+    },
+    shellFixed: {
+      // Yönetici sütun ayarıyla sabitlenen pencere: `flex` yok, yalnızca
+      // genişlik geçerli (esnemez, daralmaz).
+      flexGrow: 0,
+      flexShrink: 0,
+      minWidth: 0,
+    },
+    chipAnchor: {
+      // Kartın üst kenarının tam üzerine oturan yüzen rozet bandı.
+      position: 'absolute',
+      top: -10,
+      left: 0,
+      right: 0,
+      flexDirection: 'row',
+      justifyContent: 'center',
+      zIndex: 4,
+      elevation: 4,
+    },
+    card: {
+      width: '100%',
       borderRadius: radius.lg,
       backgroundColor: colors.surface,
       overflow: 'hidden',
@@ -225,10 +395,14 @@ const styles = themedStyles(() =>
       bottom: 0,
       height: '56%',
     },
-    statusPill: {
+    topLeftStack: {
       position: 'absolute',
       top: spacing.sm,
       start: spacing.sm,
+      alignItems: 'flex-start',
+      gap: 5,
+    },
+    statusPill: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
@@ -236,6 +410,17 @@ const styles = themedStyles(() =>
       paddingVertical: 3,
       borderRadius: radius.full,
       backgroundColor: 'rgba(0,0,0,0.55)',
+    },
+    agencyPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: radius.full,
+      backgroundColor: 'rgba(0,0,0,0.55)',
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.32)',
     },
     statusDot: {
       width: 6,
@@ -320,6 +505,31 @@ const styles = themedStyles(() =>
       fontSize: 11.5,
       lineHeight: 15,
       fontWeight: '600',
+    },
+    chipRow: {
+      // Sığmazsa alt satıra iner; kartın en-boy oranı sabit olduğu için
+      // yalnızca bilgi bloğu yukarı doğru büyür, resim kaymaz.
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      columnGap: 3,
+      rowGap: 3,
+      marginTop: 4,
+    },
+    metaChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 2.5,
+      paddingHorizontal: 5,
+      paddingVertical: 2.5,
+      borderRadius: radius.full,
+      backgroundColor: 'rgba(0,0,0,0.45)',
+    },
+    chipText: {
+      fontSize: 10,
+      lineHeight: 13,
+      fontWeight: '700',
+      color: '#FFFFFF',
     },
     callButton: {
       flexShrink: 0,

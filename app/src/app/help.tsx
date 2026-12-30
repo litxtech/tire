@@ -205,6 +205,7 @@ function HelpScreenInner() {
   const supportUnread = useSupportUnread();
   const whatsappOn = useFeature('support.whatsapp');
   const telegramOn = useFeature('support.telegram');
+  const supportQuickOn = useFeature('support.quick');
   const { telegramUrl } = useSupportChannels();
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [purchases, setPurchases] = useState<MyPurchase[]>([]);
@@ -360,7 +361,7 @@ function HelpScreenInner() {
         {user ? (
           <Pressable
             accessibilityRole="button"
-            onPress={() => openNewTicket()}
+            onPress={() => (supportQuickOn ? router.push('/help/report') : openNewTicket())}
             style={({ pressed }) => ({
               marginTop: spacing.sm,
               height: 44,

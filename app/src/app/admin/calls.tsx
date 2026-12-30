@@ -14,6 +14,7 @@ import {
   ChipBar,
   EmptyBlock,
   ErrorBlock,
+  InfoBanner,
   KeyValueList,
   LoadingBlock,
   Pager,
@@ -44,7 +45,11 @@ export default function AdminCallsScreen() {
 
   return (
     <AdminPage>
-      <AdminHeader title="Görüşme Kayıtları" subtitle="Arama, durum ve faturalama kayıtları" />
+      <AdminHeader title="Görüşmeler" subtitle="Arama, süre ve faturalama kayıtları" />
+      <InfoBanner tone="info">
+        Kaydedilen görüntülü görüşme dosyaları yalnızca seçili kullanıcılar için “Görüşme
+        Kayıtları” ekranında izlenir ve indirilir.
+      </InfoBanner>
       <View style={{ gap: spacing.sm }}>
         <SearchField value={search} onChangeText={(value) => { setSearch(value); setOffset(0); }} placeholder="Kullanıcı, oda veya görüşme no" />
         <ChipBar

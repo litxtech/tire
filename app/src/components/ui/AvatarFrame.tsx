@@ -98,10 +98,15 @@ function startFrameAnimations(): void {
     // Uygulama arka plana alınınca native sürücü animasyonu duraklatabilir;
     // öne dönüşte döngüler sıfırdan yeniden başlatılır.
     appStateSub = AppState.addEventListener('change', (state) => {
-      if (state === 'active' && animatedFrameUsers > 0) {
+      if (state === 'active') {
+        if (animatedFrameUsers > 0) {
+          stopFrameAnimations();
+          resetFrameValues();
+          startFrameAnimations();
+        }
+      } else {
+        // Arka planda döngüler durur; öne dönüşte sıfırdan başlatılır.
         stopFrameAnimations();
-        resetFrameValues();
-        startFrameAnimations();
       }
     });
   }

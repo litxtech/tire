@@ -1,7 +1,7 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** Yüzen (floating) buzlu alt sekme kapsülünün yüksekliği (px). */
-export const TAB_BAR_HEIGHT = 54;
+export const TAB_BAR_HEIGHT = 58;
 
 /** Kapsülün ekran kenarlarına ve alt güvenli alana olan boşluğu (px). */
 export const TAB_BAR_EDGE_GAP = 10;

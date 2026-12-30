@@ -14,7 +14,7 @@ const LEGAL_LINKS = [
 
 const GUIDE_LINKS = [
   { href: '/en/safe-online-chat-for-women-philippines/', label: 'Safe online chat guide' },
-  { href: '/en/make-friends-without-a-public-feed/', label: 'Friends without a public feed' },
+  { href: '/en/make-friends-without-a-public-feed/', label: 'Friends with an optional feed' },
 ];
 
 const HUB_LINK = { href: '/en/philippines-safe-chat-for-women/', label: 'Women in the Philippines' };
@@ -40,7 +40,7 @@ const COMMON_FAQS = [
   ],
   [
     'Is there a public feed or follower count?',
-    'No. Sigo does not have a public timeline or a follower count. Conversations are private and are not published for other people to browse.',
+    'There is no follower count, and posting to the feed is optional. Conversations are private and are not published for other people to browse.',
   ],
   [
     'Can I block or report someone?',
@@ -80,15 +80,15 @@ export const WOMEN_EN_LANDINGS = [
     meta: {
       title: 'Safe online chat for women in the Philippines — Sigo',
       description:
-        'Sigo for women in the Philippines: private chats with adults, no public feed or follower count, approximate distance, blocking and reporting. 18+ only.',
+        'Sigo for women in the Philippines: private chats with adults, no public follower count, approximate distance, blocking and reporting. 18+ only.',
     },
     h1: 'A private chat space for women in the Philippines.',
     intro:
-      'Meeting people online should not require putting your life on display. Sigo is an 18+ app built around private conversations: no public feed, no follower race, approximate distance instead of your address, and blocking or reporting whenever a conversation stops feeling right. This page explains how it works in the Philippines and what you control before you send the first message.',
+      'Meeting people online should not require putting your life on display. Sigo is an 18+ app built around private conversations: no follower race, approximate distance instead of your address, and blocking or reporting whenever a conversation stops feeling right. This page explains how it works in the Philippines and what you control before you send the first message.',
     sections: [
       {
-        h: 'No public feed, no popularity contest',
-        p: 'There is no public timeline where your messages are shown to an audience and no follower count to grow. You browse nearby profiles, read enough context to decide whether to say hello, and keep the conversation private. If a profile is not for you, you move on without leaving a public trace.',
+        h: 'An optional feed, no popularity contest',
+        p: 'Your chat messages are never shown to an audience and no follower count to grow. You browse nearby profiles, read enough context to decide whether to say hello, and keep the conversation private. If a profile is not for you, you move on without leaving a public trace.',
       },
       {
         h: 'Your location stays approximate',
@@ -130,7 +130,7 @@ export const WOMEN_EN_LANDINGS = [
     sections: [
       {
         h: 'Choose a space without a public stage',
-        p: 'Prefer apps where conversations are private and a profile is not a public performance. Sigo has no public timeline and no follower count. Your profile appears in discovery according to your settings, and what you say stays in the chat instead of being shown to an audience.',
+        p: 'Prefer apps where conversations are private and a profile is not a public performance. Sigo has no follower count, and posting to the feed is optional. Your profile appears in discovery according to your settings, and what you say stays in the chat instead of being shown to an audience.',
       },
       {
         h: 'Treat your location as private data',
@@ -166,17 +166,17 @@ export const WOMEN_EN_LANDINGS = [
     topic: 'women-guide-feed',
     slug: 'make-friends-without-a-public-feed',
     meta: {
-      title: 'Make friends without a public feed — Sigo',
+      title: 'Make friends with an optional feed — Sigo',
       description:
         'How to make friends online without performing for a timeline: private conversations, no follower race, clear boundaries and tools to leave a chat.',
     },
     h1: 'Make friends without performing for a feed.',
     intro:
-      'Some apps turn friendship into content: you post, you count likes, you keep an audience entertained. Sigo takes a different approach. There is no public feed and no follower count. You meet adults nearby through private conversations and decide how much to share, at your own pace.',
+      'Some apps turn friendship into content: you post, you count likes, you keep an audience entertained. Sigo takes a different approach. There is no public follower count. You meet adults nearby through private conversations and decide how much to share, at your own pace.',
     sections: [
       {
         h: 'Friendship without an audience',
-        p: 'Without a public timeline, there is nothing to perform for. Your profile exists so another person can decide whether to say hello, not so strangers can score you. Conversations stay between the people in them, and you are not competing for visibility against a feed.',
+        p: 'The feed is optional, so there is no audience to perform for. Your profile exists so another person can decide whether to say hello, not so strangers can score you. Conversations stay between the people in them, and you are not competing for visibility against a feed.',
       },
       {
         h: 'Start from something real',
@@ -195,7 +195,7 @@ export const WOMEN_EN_LANDINGS = [
       ...COMMON_FAQS,
       [
         'Can I make friends on Sigo without posting anything?',
-        'Yes. Sigo has no public feed, so you do not need to post to be discoverable. Your profile and private messages are enough to start a conversation.',
+        'Yes. The Sigo feed is optional, so you do not need to post to be discoverable. Your profile and private messages are enough to start a conversation.',
       ],
     ].map(([q, a]) => ({ q, a })),
     links: linksFor('/en/make-friends-without-a-public-feed/'),
@@ -210,10 +210,10 @@ export const WOMEN_EN_LANDINGS = [
     areas: 'Ermita, Malate and Intramuros',
     title: 'Safe chat for women in Manila — Sigo',
     description:
-      'Chat privately with adults in Manila: no public feed, approximate distance and instant blocking. You decide when a call or meetup makes sense. 18+.',
+      'Chat privately with adults in Manila: an optional feed, approximate distance and instant blocking. You decide when a call or meetup makes sense. 18+.',
     h1: 'Chatting in Manila without the noise.',
     intro:
-      'Manila is fast, crowded and full of plans that change by the hour. Sigo keeps the conversation private: no public feed to keep up with, no follower count and no pressure to turn a chat into a call. You can meet adults nearby and leave a conversation whenever you want.',
+      'Manila is fast, crowded and full of plans that change by the hour. Sigo keeps the conversation private: no follower count and no pressure to turn a chat into a call. You can meet adults nearby and leave a conversation whenever you want.',
     scene:
       'From Ermita to Malate or Intramuros, a chat often starts with food, traffic or a weekend plan. Sigo does not put your messages on a public wall. You can read a profile first, see an approximate distance and decide whether a hello is worth sending. If the conversation does not fit, you move on quietly.',
     privacy:
@@ -233,12 +233,12 @@ export const WOMEN_EN_LANDINGS = [
     areas: 'Katipunan, Tomas Morato and Eastwood',
     title: 'Safe chat for women in Quezon City — Sigo',
     description:
-      'Private conversations with adults in Quezon City. No public timeline or follower race, approximate distance and blocking when a chat stops feeling right.',
+      'Private conversations with adults in Quezon City. An optional feed, no follower race, approximate distance and blocking when a chat stops feeling right.',
     h1: 'Conversations in Quezon City, on your terms.',
     intro:
       'Quezon City has cafes, parks and long commutes, and Sigo fits the quiet moments in between. Conversations are private, profiles do not compete for followers and you can decide whether a chat stays text or becomes a call.',
     scene:
-      'Around Katipunan, Tomas Morato or Eastwood, a first message often starts with coffee, study plans or a place to eat. Sigo gives you enough context to write something real without publishing your life. There is no public feed to maintain, so the conversation can move at the speed you choose.',
+      'Around Katipunan, Tomas Morato or Eastwood, a first message often starts with coffee, study plans or a place to eat. Sigo gives you enough context to write something real without publishing your life. There is no feed you have to maintain, so the conversation can move at the speed you choose.',
     privacy:
       'The app shows an approximate distance, not your address. You can keep location off and still use the chat. If a person pushes for your exact whereabouts or your schedule, you can stop responding, block or report from the profile or the conversation.',
     first:
@@ -261,7 +261,7 @@ export const WOMEN_EN_LANDINGS = [
     intro:
       'Cebu mixes work, coastal evenings and a relaxed social pace. Sigo keeps your conversations private and gives you control over who can reach you, how much location is shared and when a call is welcome.',
     scene:
-      'In Lahug, IT Park or around Ayala, a chat can start with food, a weekend trip or the end of a workday. Sigo has no public timeline where you have to post to be noticed. You browse nearby profiles, send a private message and decide whether to continue.',
+      'In Lahug, IT Park or around Ayala, a chat can start with food, a weekend trip or the end of a workday. Sigo has no feed you have to post in to be noticed. You browse nearby profiles, send a private message and decide whether to continue.',
     privacy:
       'Your address and exact coordinates are not shown. Nearby discovery rounds the distance, and location is optional. If someone asks where you live or where you work too soon, you can decline and block without an explanation.',
     first:
@@ -279,10 +279,10 @@ export const WOMEN_EN_LANDINGS = [
     areas: 'Poblacion, Lanang and Matina',
     title: 'Safe chat for women in Davao — Sigo',
     description:
-      'Private chats with adults in Davao, no public feed and no follower count. Keep your location approximate and block or report whenever you need to.',
+      'Private chats with adults in Davao, no public follower count. Keep your location approximate and block or report whenever you need to.',
     h1: 'Conversations in Davao, without the rush.',
     intro:
-      'Davao feels unhurried, and Sigo is built for conversations that do not need an audience. There is no public feed to perform on, no follower count to chase and no obligation to move from chat to call.',
+      'Davao feels unhurried, and Sigo is built for conversations that do not need an audience. There is no follower count to chase and no obligation to move from chat to call.',
     scene:
       'From Poblacion to Lanang or Matina, a first message often begins with food, a park or a weekend plan. Sigo shows nearby profiles without turning them into a popularity contest. You can take your time reading a profile before deciding to say hello.',
     privacy:
@@ -302,7 +302,7 @@ export const WOMEN_EN_LANDINGS = [
     areas: 'Jaro, Mandurriao and City Proper',
     title: 'Safe chat for women in Iloilo — Sigo',
     description:
-      'Chat privately with adults in Iloilo. No public feed or follower race, approximate distance and clear blocking and reporting controls. 18+.',
+      'Chat privately with adults in Iloilo. An optional feed and no follower race, approximate distance and clear blocking and reporting controls. 18+.',
     h1: 'A calmer way to chat in Iloilo.',
     intro:
       'Iloilo has a laid-back food scene and a social rhythm that does not need to be rushed. Sigo keeps conversations private, shows an approximate distance instead of your address and lets you leave a chat without making it a public event.',

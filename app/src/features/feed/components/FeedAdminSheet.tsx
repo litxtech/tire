@@ -8,67 +8,76 @@ import { colors, radius, spacing } from '@/constants/theme';
 import { adminErrorMessage, adminRpc } from '@/features/admin/api';
 import { feedPostStatus } from '@/features/admin/labels';
 import { InfoBanner, Sheet, StatusBadge } from '@/features/admin/ui';
+import { useI18n, type TranslationKey } from '@/i18n';
 import type { FeedAdminAccess, HiddenFeedWindow } from '../adminAccess';
 import { markFeedDirty } from '../refreshFlag';
 import type { FeedPost } from '../types';
 
 type SheetStep = 'menu' | 'remove' | 'delete' | 'review' | 'restore' | 'feed_hide' | 'feed_show' | 'ban';
 
-const BAN_PRESETS: { label: string; hours: number | null }[] = [
-  { label: '1 saat', hours: 1 },
-  { label: '6 saat', hours: 6 },
-  { label: '24 saat', hours: 24 },
-  { label: '7 gün', hours: 168 },
-  { label: '30 gün', hours: 720 },
-  { label: 'Kalıcı', hours: null },
+const BAN_PRESETS: { labelKey: TranslationKey; hours: number | null }[] = [
+  { labelKey: 'feedAdmin.ban1Hour', hours: 1 },
+  { labelKey: 'feedAdmin.ban6Hours', hours: 6 },
+  { labelKey: 'feedAdmin.ban24Hours', hours: 24 },
+  { labelKey: 'feedAdmin.ban7Days', hours: 168 },
+  { labelKey: 'feedAdmin.ban30Days', hours: 720 },
+  { labelKey: 'feedAdmin.banPermanent', hours: null },
 ];
 
-const STEP_META: Record<Exclude<SheetStep, 'menu'>, { title: string; description: string; confirm: string; reasonRequired: boolean }> = {
+const STEP_META: Record<
+  Exclude<SheetStep, 'menu'>,
+  { title: TranslationKey; description: TranslationKey; confirm: TranslationKey; reasonRequired: boolean }
+> = {
   remove: {
-    title: 'Gönderiyi herkesten gizle',
-    description:
-      'Gönderi tüm kullanıcıların akışlarından ve listelerinden gizlenir; kullanıcıya bildirim gönderilmez. Gerekçe zorunludur ve denetim kaydına yazılır.',
-    confirm: 'Herkesten gizle',
+    title: 'feedAdmin.step.remove.title',
+    description: 'feedAdmin.step.remove.description',
+    confirm: 'feedAdmin.step.remove.confirm',
     reasonRequired: true,
   },
   delete: {
-    title: 'Gönderiyi sil',
-    description: 'Gönderi kalıcı olarak silinir; bu işlem geri alınamaz. Gerekçe zorunludur.',
-    confirm: 'Sil',
+    title: 'feedAdmin.step.delete.title',
+    description: 'feedAdmin.step.delete.description',
+    confirm: 'feedAdmin.step.delete.confirm',
     reasonRequired: true,
   },
   review: {
-    title: 'İncelemeye al',
-    description: 'Gönderi inceleme durumuna alınır; yayından kalkar ve moderasyon kuyruğunda görünür.',
-    confirm: 'İncelemeye al',
+    title: 'feedAdmin.step.review.title',
+    description: 'feedAdmin.step.review.description',
+    confirm: 'feedAdmin.step.review.confirm',
     reasonRequired: false,
   },
   restore: {
-    title: 'Gönderiyi geri yükle',
-    description: 'Gönderi yeniden yayına alınır.',
-    confirm: 'Geri yükle',
+    title: 'feedAdmin.step.restore.title',
+    description: 'feedAdmin.step.restore.description',
+    confirm: 'feedAdmin.step.restore.confirm',
     reasonRequired: false,
   },
   feed_hide: {
-    title: 'Gönderiyi akış ve listeden gizle',
-    description:
-      'Gönderi akıştan ve tüm listelerden gizlenir; kullanıcıya bildirim gitmez, gönderi profilden kalkmaz ve profil kartında görünmeye devam eder. Gerekçe zorunludur.',
-    confirm: 'Akış ve listeden gizle',
+    title: 'feedAdmin.step.feedHide.title',
+    description: 'feedAdmin.step.feedHide.description',
+    confirm: 'feedAdmin.step.feedHide.confirm',
     reasonRequired: true,
   },
   feed_show: {
-    title: 'Gönderiyi akışta göster',
-    description:
-      'Gönderi akışta ve listelerde yeniden görünür; kullanıcıya bildirim gitmez. Gerekçe zorunludur.',
-    confirm: 'Akışta göster',
+    title: 'feedAdmin.step.feedShow.title',
+    description: 'feedAdmin.step.feedShow.description',
+    confirm: 'feedAdmin.step.feedShow.confirm',
     reasonRequired: true,
   },
   ban: {
-    title: 'Kullanıcıyı banla',
-    description: 'Hesap süreli veya kalıcı olarak askıya alınır; oturumlar kapatılır. Gerekçe zorunludur.',
-    confirm: 'Banla',
+    title: 'feedAdmin.step.ban.title',
+    description: 'feedAdmin.step.ban.description',
+    confirm: 'feedAdmin.step.ban.confirm',
     reasonRequired: true,
   },
+};
+
+const STATUS_KEYS: Record<string, TranslationKey> = {
+  visible: 'feedAdmin.status.visible',
+  under_review: 'feedAdmin.status.underReview',
+  removed: 'feedAdmin.status.removed',
+  feed_hidden: 'feedAdmin.status.feedHidden',
+  deleted: 'feedAdmin.status.deleted',
 };
 
 interface FeedAdminSheetProps {
@@ -153,6 +162,7 @@ function FeedAdminSheetInner({
   onHideUserWindows,
   onOpenHidden,
 }: FeedAdminSheetProps & { post: FeedPost }) {
+  const { t } = useI18n();
   const [step, setStep] = useState<SheetStep>('menu');
   const [reason, setReason] = useState('');
   const [banHours, setBanHours] = useState<number | null>(24);
@@ -162,6 +172,8 @@ function FeedAdminSheetInner({
   const media = post.media[0];
   const thumb = media ? media.thumbUrl ?? (media.kind === 'photo' ? media.url : null) : null;
   const statusMeta = feedPostStatus(post.status);
+  const statusKey = STATUS_KEYS[post.status];
+  const statusLabel = statusKey ? t(statusKey) : statusMeta.label;
   const canBanTarget = access.canBan && post.userId !== currentUserId;
   const meta = step === 'menu' ? null : STEP_META[step];
 
@@ -194,7 +206,7 @@ function FeedAdminSheetInner({
     if (!meta || busy) return;
     const trimmed = reason.trim();
     if (meta.reasonRequired && trimmed.length < 3) {
-      setError('Gerekçe en az 3 karakter olmalı.');
+      setError(t('adminActions.reasonMin'));
       return;
     }
     setBusy(true);
@@ -244,11 +256,17 @@ function FeedAdminSheetInner({
   return (
     <Sheet
       visible
-      title={meta ? (step === 'ban' ? `@${post.username} için ban` : meta.title) : 'Yönetici işlemleri'}
+      title={
+        meta
+          ? step === 'ban'
+            ? t('feedAdmin.banSheetTitle', { username: post.username })
+            : t(meta.title)
+          : t('adminActions.title')
+      }
       subtitle={
         meta
-          ? `@${post.username} · ${meta.description}`
-          : `@${post.username} · Yönetici yetkisiyle akıştan doğrudan işlem yap`
+          ? `@${post.username} · ${t(meta.description)}`
+          : `@${post.username} · ${t('adminActions.feedSubtitle')}`
       }
       onClose={close}
       footer={
@@ -260,13 +278,13 @@ function FeedAdminSheetInner({
               </AppText>
             ) : null}
             <Button
-              label={busy ? 'İşleniyor…' : meta.confirm}
+              label={busy ? t('adminActions.processing') : t(meta.confirm)}
               variant="danger"
               loading={busy}
               disabled={meta.reasonRequired && reason.trim().length < 3}
               onPress={() => void submit()}
             />
-            <Button label="Vazgeç" variant="secondary" disabled={busy} onPress={() => setStep('menu')} />
+            <Button label={t('common.cancel')} variant="secondary" disabled={busy} onPress={() => setStep('menu')} />
           </View>
         ) : undefined
       }
@@ -286,55 +304,55 @@ function FeedAdminSheetInner({
                 <AppText variant="caption" style={{ fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>
                   @{post.username}
                 </AppText>
-                <StatusBadge label={statusMeta.label} tone={statusMeta.tone} />
+                <StatusBadge label={statusLabel} tone={statusMeta.tone} />
               </View>
               <AppText variant="small" color={colors.textSecondary} numberOfLines={2}>
-                {post.caption || 'Açıklamasız gönderi'}
+                {post.caption || t('feedAdmin.noCaption')}
               </AppText>
             </View>
           </View>
 
           {access.canModerate ? (
             <>
-              <SectionLabel>GÖNDERİ MODERASYONU</SectionLabel>
+              <SectionLabel>{t('feedAdmin.sectionModeration')}</SectionLabel>
               {post.status !== 'deleted' && post.status !== 'removed' ? (
                 <ActionRow
                   icon="earth-outline"
                   tone="danger"
-                  label="Herkesten gizle"
-                  hint="Tüm kullanıcıların akışlarından ve listelerinden gizlenir; kullanıcıya bildirim gönderilmez"
+                  label={t('discoverAdmin.hideGlobalConfirm')}
+                  hint={t('feedAdmin.hideGlobalHint')}
                   onPress={() => openStep('remove')}
                 />
               ) : null}
               {post.status === 'removed' ? (
                 <ActionRow
                   icon="refresh-outline"
-                  label="Gönderiyi geri yükle"
-                  hint="Gönderi herkese yeniden görünür olur"
+                  label={t('feedAdmin.step.restore.title')}
+                  hint={t('feedAdmin.restoreHint')}
                   onPress={() => openStep('restore')}
                 />
               ) : null}
               {post.status !== 'deleted' && adminFeedHidden === false ? (
                 <ActionRow
                   icon="eye-off-outline"
-                  label="Akış ve listeden gizle"
-                  hint="Akış ve listelerden düşer; kullanıcıya bildirim gitmez, profilden kalkmaz"
+                  label={t('feedAdmin.step.feedHide.confirm')}
+                  hint={t('feedAdmin.feedHideHint')}
                   onPress={() => openStep('feed_hide')}
                 />
               ) : null}
               {post.status !== 'deleted' && adminFeedHidden === true ? (
                 <ActionRow
                   icon="eye-outline"
-                  label="Akışta göster"
-                  hint="Gönderi akışta ve listelerde yeniden görünür"
+                  label={t('feedAdmin.step.feedShow.confirm')}
+                  hint={t('feedAdmin.feedShowHint')}
                   onPress={() => openStep('feed_show')}
                 />
               ) : null}
               {post.status !== 'deleted' && post.status !== 'under_review' && post.status !== 'removed' ? (
                 <ActionRow
                   icon="time-outline"
-                  label="İncelemeye al"
-                  hint="Yayından alıp moderasyon kuyruğuna taşır"
+                  label={t('feedAdmin.step.review.confirm')}
+                  hint={t('feedAdmin.reviewHint')}
                   onPress={() => openStep('review')}
                 />
               ) : null}
@@ -342,19 +360,19 @@ function FeedAdminSheetInner({
                 <ActionRow
                   icon="close-circle-outline"
                   tone="danger"
-                  label="Gönderiyi sil"
-                  hint="Kalıcı olarak silinir; geri alınamaz"
+                  label={t('feedAdmin.step.delete.title')}
+                  hint={t('feedAdmin.deleteHint')}
                   onPress={() => openStep('delete')}
                 />
               ) : null}
             </>
           ) : null}
 
-          <SectionLabel>GİZLENEN İÇERİK (SADECE BEN)</SectionLabel>
+          <SectionLabel>{t('feedAdmin.sectionHidden')}</SectionLabel>
           <ActionRow
             icon="eye-off-outline"
-            label="Sadece benden gizle"
-            hint="Yalnızca senin akışından kaldırır; gönderi herkese görünür kalır"
+            label={t('feedAdmin.hideSelf')}
+            hint={t('feedAdmin.hideSelfHint')}
             onPress={() => {
               onHideWindow(post);
               onClose();
@@ -363,8 +381,8 @@ function FeedAdminSheetInner({
           {onHideUserWindows ? (
             <ActionRow
               icon="layers-outline"
-              label="Kullanıcının pencerelerini sadece benden gizle"
-              hint={`@${post.username} gönderilerini yalnızca kendi akışından gizle`}
+              label={t('feedAdmin.hideUserWindows')}
+              hint={t('feedAdmin.hideUserWindowsHint', { username: post.username })}
               onPress={() => {
                 onHideUserWindows(post);
                 onClose();
@@ -374,8 +392,8 @@ function FeedAdminSheetInner({
           {hiddenCount > 0 && onOpenHidden ? (
             <ActionRow
               icon="albums-outline"
-              label={`Gizlenen içerikler (${hiddenCount})`}
-              hint="Sadece benden gizlediğin pencereleri geri göster"
+              label={t('feedAdmin.hiddenContentLabel', { count: hiddenCount })}
+              hint={t('feedAdmin.hiddenContentHint')}
               onPress={() => {
                 onClose();
                 onOpenHidden();
@@ -385,12 +403,12 @@ function FeedAdminSheetInner({
 
           {canBanTarget ? (
             <>
-              <SectionLabel>KULLANICI</SectionLabel>
+              <SectionLabel>{t('feedAdmin.sectionUser')}</SectionLabel>
               <ActionRow
                 icon="ban-outline"
                 tone="danger"
-                label="Kullanıcıyı banla"
-                hint={`@${post.username} hesabını süreli veya kalıcı askıya al`}
+                label={t('feedAdmin.step.ban.title')}
+                hint={t('feedAdmin.banUserHint', { username: post.username })}
                 onPress={() => openStep('ban')}
               />
             </>
@@ -401,14 +419,14 @@ function FeedAdminSheetInner({
       {step === 'ban' ? (
         <View style={{ gap: spacing.sm }}>
           <AppText variant="caption" color={colors.textSecondary}>
-            Ban süresi
+            {t('feedAdmin.banDuration')}
           </AppText>
           <View style={styles.chipRow}>
             {BAN_PRESETS.map((preset) => {
               const selected = banHours === preset.hours;
               return (
                 <Pressable
-                  key={preset.label}
+                  key={preset.labelKey}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
                   disabled={busy}
@@ -416,21 +434,21 @@ function FeedAdminSheetInner({
                   style={[styles.chip, selected ? styles.chipActive : null]}
                 >
                   <AppText variant="caption" color={selected ? colors.onPrimary : colors.text}>
-                    {preset.label}
+                    {t(preset.labelKey)}
                   </AppText>
                 </Pressable>
               );
             })}
           </View>
-          {hiddenReasonInput(STEP_META.ban, reason, setReason, busy)}
-          <InfoBanner>Bu işlem yönetici denetim kaydına (kim, ne zaman, gerekçe) yazılır.</InfoBanner>
+          {hiddenReasonInput(STEP_META.ban, reason, setReason, busy, t)}
+          <InfoBanner>{t('adminActions.auditNote')}</InfoBanner>
         </View>
       ) : null}
 
       {step !== 'menu' && step !== 'ban' && meta ? (
         <View style={{ gap: spacing.sm }}>
-          {hiddenReasonInput(meta, reason, setReason, busy)}
-          <InfoBanner>Bu işlem yönetici denetim kaydına (kim, ne zaman, gerekçe) yazılır.</InfoBanner>
+          {hiddenReasonInput(meta, reason, setReason, busy, t)}
+          <InfoBanner>{t('adminActions.auditNote')}</InfoBanner>
         </View>
       ) : null}
     </Sheet>
@@ -441,18 +459,19 @@ function hiddenReasonInput(
   meta: { reasonRequired: boolean },
   reason: string,
   setReason: (value: string) => void,
-  busy: boolean
+  busy: boolean,
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string
 ) {
   return (
     <>
       <AppText variant="caption" color={colors.textSecondary}>
-        {meta.reasonRequired ? 'İşlem nedeni (zorunlu)' : 'İşlem nedeni (isteğe bağlı)'}
+        {t(meta.reasonRequired ? 'adminActions.reasonRequired' : 'adminActions.reasonOptional')}
       </AppText>
       <TextInput
         value={reason}
         onChangeText={setReason}
         editable={!busy}
-        placeholder="Nedenini kısaca yazın…"
+        placeholder={t('adminActions.reasonPlaceholder')}
         placeholderTextColor={colors.muted}
         multiline
         maxLength={500}
@@ -477,43 +496,45 @@ export function HiddenWindowsSheet({
   onRestore,
   onRestoreAll,
 }: HiddenWindowsSheetProps) {
+  const { t, locale } = useI18n();
   if (!visible) return null;
+  const unknownUser = t('common.user').toLocaleLowerCase(locale);
   return (
     <Sheet
       visible
-      title="Sizden gizlenen içerikler"
-      subtitle="Sadece benden gizle dediğin gönderiler bu cihazdaki hesabında tutulur. Geri gösterdiğinde akışında yeniden görünürler."
+      title={t('feedAdmin.hiddenSheetTitle')}
+      subtitle={t('feedAdmin.hiddenSheetSubtitle')}
       onClose={onClose}
       footer={
         entries.length > 0 ? (
-          <Button label="Tümünü geri göster" variant="secondary" onPress={onRestoreAll} />
+          <Button label={t('feedAdmin.restoreAll')} variant="secondary" onPress={onRestoreAll} />
         ) : undefined
       }
     >
       {entries.length === 0 ? (
         <AppText variant="caption" color={colors.textSecondary}>
-          Gizlenen pencere yok.
+          {t('feedAdmin.hiddenEmpty')}
         </AppText>
       ) : (
         entries.map((entry) => (
           <View key={entry.id} style={styles.hiddenRow}>
             <View style={{ flex: 1, gap: 2 }}>
               <AppText variant="caption" style={{ fontWeight: '700' }} numberOfLines={1}>
-                @{entry.username || 'kullanıcı'}
+                @{entry.username || unknownUser}
               </AppText>
               <AppText variant="small" color={colors.textSecondary} numberOfLines={2}>
-                {entry.caption || 'Açıklamasız gönderi'}
+                {entry.caption || t('feedAdmin.noCaption')}
               </AppText>
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Pencereyi geri göster"
+              accessibilityLabel={t('feedAdmin.restoreWindowA11y')}
               onPress={() => onRestore(entry.id)}
               style={({ pressed }) => [styles.restoreButton, pressed ? { opacity: 0.75 } : null]}
             >
               <Ionicons name="eye-outline" size={15} color={colors.accent} />
               <AppText variant="caption" color={colors.accent}>
-                Geri göster
+                {t('feedAdmin.restore')}
               </AppText>
             </Pressable>
           </View>

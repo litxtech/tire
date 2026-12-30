@@ -80,6 +80,78 @@ function cleanUuid(value: unknown): string | null {
   return UUID_PATTERN.test(value) ? value : null;
 }
 
+/**
+ * Temizlenmiş sorgu dizesinden (cleanQuery yalnızca utm ve attribution anahtarlarını
+ * bırakır) oturuma yazılacak utm alanlarını çözer. Kanal türetmesi veritabanında
+ * yapılır (acquisition_classify); burada tekrarlanmaz.
+ */
+function utmFields(query: string | null): {
+  utmSource: string | null;
+  utmMedium: string | null;
+  utmCampaign: string | null;
+} {
+  const empty = { utmSource: null, utmMedium: null, utmCampaign: null };
+  if (!query) return empty;
+  try {
+    const params = new URLSearchParams(query);
+    return {
+      utmSource: params.get("utm_source")?.slice(0, 60) || null,
+      utmMedium: params.get("utm_medium")?.slice(0, 60) || null,
+      utmCampaign: params.get("utm_campaign")?.slice(0, 120) || null,
+    };
+  } catch {
+    return empty;
+  }
+}
+
+/** Telegram bildiriminde kullanılan kısa Türkçe kanal adları. */
+const CHANNEL_LABELS: Record<string, string> = {
+  ai_assistant: "Yapay zekâ asistanı",
+  organic_search: "Arama motoru",
+  app_store: "Uygulama mağazası",
+  direct: "Direkt giriş",
+  telegram: "Telegram",
+  whatsapp: "WhatsApp",
+  instagram: "Instagram",
+  tiktok: "TikTok",
+  youtube: "YouTube",
+  facebook: "Facebook",
+  twitter_x: "X",
+  threads: "Threads",
+  linkedin: "LinkedIn",
+  pinterest: "Pinterest",
+  reddit: "Reddit",
+  discord: "Discord",
+  snapchat: "Snapchat",
+  email: "E-posta",
+  paid_ads: "Ücretli reklam",
+  campaign: "Kampanya linki",
+  referral_site: "Başka site",
+  app_open: "Uygulama içi",
+  unknown: "Bilinmiyor",
+};
+
+const AI_SUB_LABELS: Record<string, string> = {
+  chatgpt: "ChatGPT",
+  gemini: "Gemini",
+  perplexity: "Perplexity",
+  copilot: "Copilot",
+  claude: "Claude",
+  grok: "Grok",
+  deepseek: "DeepSeek",
+  meta_ai: "Meta AI",
+  le_chat: "Le Chat",
+  other_ai: "Yapay zekâ",
+};
+
+function channelLabel(channel: string | null | undefined, sub: string | null | undefined): string {
+  if (!channel) return "Bilinmiyor";
+  const base = CHANNEL_LABELS[channel] ?? channel;
+  if (channel === "ai_assistant" && sub) return AI_SUB_LABELS[sub] ?? `${base} · ${sub}`;
+  if (channel === "direct" && sub === "oauth") return "Direkt giriş (oturum yönlendirmesi)";
+  return base;
+}
+
 function geoOf(req: Request): GeoInfo {
   const cf = (req as CfRequest).cf;
   const headerCountry = (req.headers.get("cf-ipcountry") ?? "").toUpperCase();
@@ -536,6 +608,8 @@ interface WebVisitMessageInput {
   path: string;
   referrer: string | null;
   query: string | null;
+  channel?: string | null;
+  subChannel?: string | null;
   visitMs: number | null;
   startedAt?: string | null;
 }
@@ -547,6 +621,7 @@ function buildWebVisitMessage(input: WebVisitMessageInput): string {
       input.total === 1 ? "Yeni ziyaretçi" : `Tekrar ziyaret · toplam ${input.total ?? "?"} giriş`
     }`
   );
+  lines.push(`Nereden: ${channelLabel(input.channel, input.subChannel)}`);
   lines.push(`Ülke: ${input.country ?? "bilinmiyor"}${input.city ? ` · ${input.city}` : ""}`);
   const deviceParts = [
     input.device.osName
@@ -584,6 +659,8 @@ async function notifyWebSessionEntry(
     path: string;
     referrer: string | null;
     query: string | null;
+    channel: string | null;
+    subChannel: string | null;
     country: string | null;
     city: string | null;
     device: { osName: string | null; osVersion: string | null; browser: string | null };
@@ -641,7 +718,7 @@ async function updateWebVisitDuration(
 
   const sessionRes = await rest(
     env,
-    `/visitor_sessions?select=visitor_key,country,city,entry_page,started_at,os_name,os_version,browser&id=eq.${sessionId}&limit=1`,
+    `/visitor_sessions?select=visitor_key,country,city,entry_page,started_at,os_name,os_version,browser,channel,sub_channel&id=eq.${sessionId}&limit=1`,
     { method: "GET" }
   );
   if (!sessionRes || !sessionRes.ok) return;
@@ -655,6 +732,8 @@ async function updateWebVisitDuration(
         os_name?: string | null;
         os_version?: string | null;
         browser?: string | null;
+        channel?: string | null;
+        sub_channel?: string | null;
       }[]
     | null;
   const sessionRow = Array.isArray(sessionRows) ? sessionRows[0] : null;
@@ -700,6 +779,8 @@ async function updateWebVisitDuration(
     path: sessionRow.entry_page ?? "/",
     referrer: typeof pageViewMeta?.referrer === "string" ? pageViewMeta.referrer : null,
     query: typeof pageViewMeta?.query === "string" ? pageViewMeta.query : null,
+    channel: sessionRow.channel ?? null,
+    subChannel: sessionRow.sub_channel ?? null,
     visitMs,
     startedAt: sessionRow.started_at ?? null,
   });
@@ -742,7 +823,9 @@ export async function handleWebActivity(req: Request, env: TelegramEnv): Promise
         ? "leave"
         : body.type === "ping"
           ? "ping"
-          : null;
+          : body.type === "action"
+            ? "action"
+            : null;
   if (!type) return jsonResponse({ error: "invalid_type" }, 400);
   const path = cleanPath(body.path) ?? "/";
   const visitorKey = `web:${visitorRaw}`;
@@ -764,6 +847,8 @@ export async function handleWebActivity(req: Request, env: TelegramEnv): Promise
     { method: "GET" }
   );
   let sessionId: string | null = null;
+  let sessionChannel: string | null = null;
+  let sessionSubChannel: string | null = null;
   if (lookup && lookup.ok) {
     const rows = (await lookup.json().catch(() => null)) as { id?: string }[] | null;
     sessionId = Array.isArray(rows) && rows.length > 0 ? rows[0]?.id ?? null : null;
@@ -771,6 +856,9 @@ export async function handleWebActivity(req: Request, env: TelegramEnv): Promise
 
   let createdSession = false;
   if (type === "view") {
+    const referrer = cleanText(body.referrer, 500);
+    const query = cleanQuery(body.query);
+    const utm = utmFields(query);
     if (!sessionId) {
       // Tek IP'den rastgele ziyaretçi kimlikleriyle sınırsız oturum ve
       // Telegram bildirimi üretilmesini engelle.
@@ -792,13 +880,23 @@ export async function handleWebActivity(req: Request, env: TelegramEnv): Promise
           entry_page: path,
           current_page: path,
           user_agent: ua,
+          referrer,
+          source_query: query,
+          utm_source: utm.utmSource,
+          utm_medium: utm.utmMedium,
+          utm_campaign: utm.utmCampaign,
           started_at: nowIso,
           last_seen_at: nowIso,
         }),
       });
       if (insertRes && insertRes.ok) {
-        const rows = (await insertRes.json().catch(() => null)) as { id?: string }[] | null;
-        sessionId = Array.isArray(rows) && rows.length > 0 ? rows[0]?.id ?? null : null;
+        const rows = (await insertRes.json().catch(() => null)) as
+          | { id?: string; channel?: string | null; sub_channel?: string | null }[]
+          | null;
+        const row = Array.isArray(rows) ? rows[0] : null;
+        sessionId = row?.id ?? null;
+        sessionChannel = row?.channel ?? null;
+        sessionSubChannel = row?.sub_channel ?? null;
       }
       if (sessionId) {
         createdSession = true;
@@ -823,8 +921,6 @@ export async function handleWebActivity(req: Request, env: TelegramEnv): Promise
       });
     }
     if (sessionId) {
-      const referrer = cleanText(body.referrer, 500);
-      const query = cleanQuery(body.query);
       const metadata: Record<string, string> = {};
       if (referrer) metadata.referrer = referrer;
       if (query) metadata.query = query;
@@ -845,6 +941,8 @@ export async function handleWebActivity(req: Request, env: TelegramEnv): Promise
           path,
           referrer,
           query,
+          channel: sessionChannel,
+          subChannel: sessionSubChannel,
           country,
           city,
           device: parsed,
@@ -859,6 +957,60 @@ export async function handleWebActivity(req: Request, env: TelegramEnv): Promise
         headers: { prefer: "return=minimal", "content-type": "application/json" },
         body: JSON.stringify({ last_seen_at: nowIso, current_page: path }),
       });
+    }
+  } else if (type === "action") {
+    // Birinci taraf dönüşüm sinyali (mağaza tıklaması gibi). GA4 ve consent
+    // banner'ından bağımsızdır: sayı kendi veritabanımızda da satır olur.
+    const actionName = cleanText(body.name, 60);
+    if (!actionName || !/^[a-z0-9][a-z0-9_.:-]{0,59}$/.test(actionName)) {
+      return jsonResponse({ error: "invalid_name" }, 400);
+    }
+    if (!allowRate("web-action:global", 6000, 60_000) || !allowRate(`web-action:${ip}`, 120, 60_000)) {
+      return jsonResponse({ ok: true, throttled: true });
+    }
+    if (!sessionId) {
+      // Oturum hareketsizlikten kapandıysa tıklama kaybolmasın: sessiz oturum.
+      if (!allowRate(`web-session:${ip}`, 10, 10 * 60_000)) {
+        return jsonResponse({ ok: true, throttled: true });
+      }
+      const created = await rest(env, "/visitor_sessions", {
+        method: "POST",
+        headers: { prefer: "return=representation", "content-type": "application/json" },
+        body: JSON.stringify({
+          source: "web",
+          visitor_key: visitorKey,
+          country,
+          city,
+          platform: parsed.platform,
+          os_name: parsed.osName,
+          os_version: parsed.osVersion,
+          browser: parsed.browser,
+          entry_page: path,
+          current_page: path,
+          user_agent: ua,
+          started_at: nowIso,
+          last_seen_at: nowIso,
+        }),
+      });
+      if (created && created.ok) {
+        const rows = (await created.json().catch(() => null)) as { id?: string }[] | null;
+        sessionId = Array.isArray(rows) && rows.length > 0 ? rows[0]?.id ?? null : null;
+      }
+    }
+    if (sessionId) {
+      await rest(env, `/visitor_sessions?id=eq.${sessionId}`, {
+        method: "PATCH",
+        headers: { prefer: "return=minimal", "content-type": "application/json" },
+        body: JSON.stringify({ last_seen_at: nowIso, current_page: path }),
+      });
+      await insertEvents(env, sessionId, null, "web", [
+        {
+          type: "action",
+          name: actionName,
+          page: path,
+          metadata: sanitizeMetadata(body.meta ?? body.metadata),
+        },
+      ]);
     }
   } else if (sessionId) {
     await rest(env, `/visitor_sessions?id=eq.${sessionId}`, {

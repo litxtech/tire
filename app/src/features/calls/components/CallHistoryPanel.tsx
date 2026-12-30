@@ -28,6 +28,7 @@ import { BottomSheet } from '@/features/messages/components/BottomSheet';
 import { SheetAction } from '@/features/messages/components/SheetAction';
 import { prefetchPublicProfile } from '@/features/profile/publicProfileCache';
 import { displayName } from '@/features/profile/utils';
+import { subscribeTabReset } from '@/features/tabs/tabReset';
 import { useVipFlags } from '@/features/vip/flagsCache';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
@@ -160,6 +161,11 @@ function HistoryRow({
   const title = peer ? displayName(peer) : t('common.user');
   const details = [formatCallRange(call.createdAt, call.endedAt, locale)];
   if (duration > 0) details.push(formatDuration(duration, locale));
+  // Görüşmede hoş geldin dakikası kullanıldıysa satırda kısa not: kullanıcı
+  // "bu arama bana bir şey düşmedi" gerçeğini geçmişte de görür.
+  if (call.welcomeMinutes > 0) {
+    details.push(t('calls.welcomeHistoryTag', { minutes: call.welcomeMinutes }));
+  }
 
   return (
     <Pressable
@@ -309,6 +315,12 @@ export function CallHistoryPanel() {
   const [actionEntry, setActionEntry] = useState<CallHistoryEntry | null>(null);
   const [busy, setBusy] = useState(false);
   const [loadedAt, setLoadedAt] = useState(initialCache?.loadedAt ?? 0);
+
+  // Mesajlar sekmesinden başka sekmeye geçilince çağrı filtresi varsayılana döner.
+  useEffect(
+    () => subscribeTabReset('messages', () => setFilter('all')),
+    []
+  );
 
   const entriesRef = useRef<CallHistoryEntry[]>(initialCache?.entries ?? []);
   const requestRef = useRef(0);

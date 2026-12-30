@@ -40,11 +40,18 @@ export function fetchPaymentConfig(): Promise<PaymentConfig> {
  * Ödeme sağlayıcısı bağlanana kadar Worker `payment_not_configured` döner.
  * İstemci hiçbir koşulda coin/bakiye eklemez; yalnızca sunucudaki ödeme kaydını başlatır.
  */
-export function startCoinPurchase(packageId: string): Promise<PurchaseStart> {
+export function startCoinPurchase(
+  packageId: string,
+  callId?: string | null
+): Promise<PurchaseStart> {
   return mediaApiFetch<PurchaseStart>('/payments/checkout', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ packageId, platform: currentPaymentPlatform() }),
+    body: JSON.stringify({
+      packageId,
+      platform: currentPaymentPlatform(),
+      ...(callId ? { callId } : {}),
+    }),
   });
 }
 
@@ -69,12 +76,46 @@ async function currentCheckoutLocale(): Promise<string | undefined> {
  * Merkezi sağlayıcı akışı (UTOPAY test). Paket fiyatı sunucuda okunur;
  * istemci tutar veya coin göndermez.
  */
-export function startCoinCharge(packageId: string): Promise<PurchaseStart> {
+export function startCoinCharge(
+  packageId: string,
+  callId?: string | null
+): Promise<PurchaseStart> {
   return currentCheckoutLocale().then((locale) =>
     mediaApiFetch<PurchaseStart>('/payments/charge', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ packageId, method: 'card', ...(locale ? { locale } : {}) }),
+      body: JSON.stringify({
+        packageId,
+        method: 'card',
+        ...(locale ? { locale } : {}),
+        ...(callId ? { callId } : {}),
+      }),
+    })
+  );
+}
+
+export interface SellerOrderPaymentStart {
+  paymentId: string;
+  status: 'pending' | 'requires_action';
+  redirectUrl: string | null;
+  provider: string;
+  mode: 'test' | 'live';
+  test: boolean;
+  orderId: string;
+  orderNo: string;
+}
+
+/**
+ * Sohbetteki Fastcoin siparişi için otomatik ödeme bağlantısını üretir
+ * (kart/kripto). Tutar ve coin sunucuda siparişten okunur; aynı sipariş için
+ * açık bir bağlantı varsa yenisi açılmaz, mevcut bağlantı döner.
+ */
+export function startSellerOrderPayment(orderId: string): Promise<SellerOrderPaymentStart> {
+  return currentCheckoutLocale().then((locale) =>
+    mediaApiFetch<SellerOrderPaymentStart>('/payments/seller-order', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ orderId, ...(locale ? { locale } : {}) }),
     })
   );
 }
@@ -126,6 +167,7 @@ export function verifyAppleCoinPurchase(input: {
   purchaseToken: string;
   transactionId?: string | null;
   environment?: string | null;
+  callId?: string | null;
 }): Promise<CoinPurchaseVerification> {
   return mediaApiFetch<CoinPurchaseVerification>('/payments/apple/verify', {
     method: 'POST',

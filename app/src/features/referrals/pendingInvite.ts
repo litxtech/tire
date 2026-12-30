@@ -3,6 +3,8 @@ import * as Clipboard from 'expo-clipboard';
 import * as Crypto from 'expo-crypto';
 import type { TranslationKey } from '@/i18n';
 import { DataError } from '@/services/dataErrors';
+import { bindPendingAgencyCode } from '@/features/agency/bindReferral';
+import { readAcquisition, savePendingAgencyCode } from '@/features/attribution/capture';
 import { applyReferralCode } from './api';
 import { parseClipboardInvite } from './deepLink';
 import type { ReferralApplyResult, ReferralLinkInfo } from './types';
@@ -90,8 +92,24 @@ export async function savePendingInvite(
   });
 }
 
-export async function loadPendingInvite(): Promise<PendingInviteInfo | null> {
-  const stored = await readStored();
+/**
+ * Play install referrer'ı `invite_code` taşıyorsa (davet açılış sayfasının
+ * mağaza yönlendirmesi) daveti bekleyen davetlere ekler. Bekleyen bir davet
+ * zaten varsa ona dokunulmaz: bağlantıdan gelen kod mağaza referrer'ından
+ * önce gelir. Uygulama yüklü değilken Play'den kurulum yapan davetlinin kodu
+ * böylece ilk oturum açılışında otomatik uygulanır.
+ */
+export async function syncStoreInviteFromAcquisition(): Promise<boolean> {
+  const snapshot = await readAcquisition();
+  const code = (snapshot.invite_code ?? '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{6,12}$/.test(code)) return false;
+  const existing = await readStored();
+  if (existing) return existing.code === code;
+  await savePendingInvite({ code, token: null }, 'store');
+  return true;
+}
+
+export async function loadPendingInvite(): Promise<PendingInviteInfo | null> {  const stored = await readStored();
   if (!stored) return null;
   return {
     code: stored.code,
@@ -140,9 +158,11 @@ export async function captureClipboardInvite(): Promise<ReferralLinkInfo | null>
 }
 
 export interface PendingApplyOutcome {
-  status: 'applied' | 'already' | 'flagged' | 'retry' | 'none';
+  status: 'applied' | 'already' | 'flagged' | 'retry' | 'none' | 'agency';
   result?: ReferralApplyResult;
   errorKey?: TranslationKey;
+  agencyName?: string | null;
+  agencyAlready?: boolean;
 }
 
 const TERMINAL_CODES = new Set([
@@ -182,6 +202,24 @@ export async function applyPendingInvite(
     const code = caught instanceof DataError ? caught.code : undefined;
     if (code && TERMINAL_CODES.has(code)) {
       await clearPendingInvite();
+      // Kullanıcılar ajans davet kodunu kişisel davet alanına/bağlantısına
+      // yazabiliyor. Kod bir kişisel davet kodu değilse (invalid_invite_code)
+      // aynı kodu ajans atfı olarak denemek akışı kurtarır.
+      if (code === 'invalid_invite_code' && /^[A-Z0-9]{6,16}$/.test(stored.code)) {
+        try {
+          await savePendingAgencyCode(stored.code, stored.source);
+          const agency = await bindPendingAgencyCode({ force: true });
+          if (agency.outcome === 'applied' || agency.outcome === 'already') {
+            return {
+              status: 'agency',
+              agencyName: agency.agencyName ?? null,
+              agencyAlready: agency.outcome === 'already',
+            };
+          }
+        } catch {
+          // Ajans denemesi ikincil; sonucu ne olursa olsun davet hatası döner.
+        }
+      }
       return { status: 'none', errorKey };
     }
     await writeStored({

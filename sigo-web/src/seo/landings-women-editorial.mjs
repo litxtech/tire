@@ -2,8 +2,8 @@
 // Each page has its own angle and copy instead of being a template swap of a
 // city page. Copy states the real translation limits (written messages only,
 // original stays visible, spoken audio is not auto-translated), optional
-// coins/VIP and published earning terms (60% creator share, $75 minimum,
-// 72-hour hold, day-5 monthly batch with KYC, no income guarantee).
+// coins/VIP and published earning terms (60% creator share, $20 minimum,
+// 72-hour hold, weekly Monday batch with KYC, no income guarantee).
 
 import { getLanguage } from './languages/index.mjs';
 
@@ -22,12 +22,12 @@ export const WOMEN_EDITORIAL_LANDINGS = [
     meta: {
       title: 'African women, borderless chat: private, translated, on your terms',
       description:
-        'For African women who want private adult chat across borders: translated written messages, consent-only calls, no public feed and honest earning rules.',
+        'For African women who want private adult chat across borders: translated written messages, consent-only calls, an optional feed and honest earning rules.',
     },
     h1: 'African women, borderless chats: talk privately, in your language.',
     intro:
-      'From Lagos and Nairobi to Accra, Johannesburg, Abidjan and Dakar, Sigo connects adults in private conversation — not a public timeline. Written messages can be translated in chat, calls happen only when both people agree, and you decide who stays in your inbox.',
-    quickFacts: ['18+ adults only', 'No public feed', 'Translated written chat', 'Calls only by mutual consent'],
+      'From Lagos and Nairobi to Accra, Johannesburg, Abidjan and Dakar, Sigo connects adults in private conversation, with an optional feed. Written messages can be translated in chat, calls happen only when both people agree, and you decide who stays in your inbox.',
+    quickFacts: ['18+ adults only', 'Feed is optional', 'Translated written chat', 'Calls only by mutual consent'],
     sections: [
       {
         h: 'One app, many languages across the continent',
@@ -35,7 +35,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'Built for women who want privacy first',
-        p: 'There is no public feed to perform for. You browse profiles, open a private chat, share only what you choose, and see an approximate location rather than a pinpoint. If anyone pressures you for money, photos or personal details, block and report them — no explanation owed.',
+        p: 'There is no audience to perform for. You browse profiles, open a private chat, share only what you choose, and see an approximate location rather than a pinpoint. If anyone pressures you for money, photos or personal details, block and report them — no explanation owed.',
       },
       {
         h: 'Calls and voice notes are optional, never automatic translation',
@@ -43,7 +43,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'Free basics, optional extras and clear earning rules',
-        p: 'Downloading, browsing and private written chat are free. Coins are optional in-app credits for gifts and extras, and VIP is an optional subscription; neither is a bank balance. For creators who choose paid calls, the published terms are 60% creator share, a $75 minimum withdrawal after a 72-hour hold, monthly payout batches on day 5 with KYC, and no income guarantee.',
+        p: 'Downloading, browsing and private written chat are free. Coins are optional in-app credits for gifts and extras, and VIP is an optional subscription; neither is a bank balance. For creators who choose paid calls, the published terms are 60% creator share, a $20 minimum withdrawal after a 72-hour hold, weekly payout batches on Monday with KYC, and no income guarantee.',
       },
     ],
     faqs: [
@@ -57,7 +57,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         q: 'How do paid calls and withdrawals work?',
-        a: 'Paid calls are optional and need both adults\' consent. Creators keep 60%; the minimum withdrawal is $75 after a 72-hour hold, payouts are processed monthly on day 5 with KYC, and income is not guaranteed.',
+        a: 'Paid calls are optional and need both adults\' consent. Creators keep 60%; the minimum withdrawal is $20 after a 72-hour hold, payouts are processed weekly on Monday with KYC, and income is not guaranteed.',
       },
       {
         q: 'Which African countries have local pages?',
@@ -93,9 +93,9 @@ export const WOMEN_EDITORIAL_LANDINGS = [
     slug: 'afrique-femmes-chat-prive',
     updated: UPDATED,
     meta: {
-      title: 'Femmes d\'Afrique : chat privé, traduit, sans fil public | Sigo',
+      title: 'Femmes d\'Afrique : chat privé, traduit, avec un fil optionnel | Sigo',
       description:
-        'Pour les femmes d\'Afrique qui veulent un chat privé entre adultes : messages écrits traduits, appels avec consentement, sans fil public et règles de gain claires.',
+        'Pour les femmes d\'Afrique qui veulent un chat privé entre adultes : messages écrits traduits, appels avec consentement, avec un fil optionnel et règles de gain claires.',
     },
     h1: 'Femmes d\'Afrique : converser en privé, dans votre langue.',
     intro:
@@ -108,7 +108,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'La confidentialité avant tout',
-        p: 'Pas de fil public, pas de spectacle. Vous parcourez les profils, ouvrez un chat privé et ne partagez que ce que vous voulez. La localisation reste approximative. Face à une demande d\'argent, de photos intimes ou d\'informations personnelles, bloquez et signalez sans vous justifier.',
+        p: 'Le fil est optionnel, pas de spectacle. Vous parcourez les profils, ouvrez un chat privé et ne partagez que ce que vous voulez. La localisation reste approximative. Face à une demande d\'argent, de photos intimes ou d\'informations personnelles, bloquez et signalez sans vous justifier.',
       },
       {
         h: 'Voix et appels : utiles pour le ton, pas traduits automatiquement',
@@ -116,7 +116,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'Gratuit pour l\'essentiel, options claires et règles de gain publiques',
-        p: 'Télécharger l\'application, parcourir les profils et discuter par écrit est gratuit. Les coins sont des crédits optionnels dans l\'application pour cadeaux et extras, et le VIP un abonnement optionnel. Pour les créatrices qui choisissent les appels payants : 60 % pour elles, retrait minimum de 75 USD après 72 h de rétention, paiements mensuels le 5 avec KYC, sans garantie de revenus.',
+        p: 'Télécharger l\'application, parcourir les profils et discuter par écrit est gratuit. Les coins sont des crédits optionnels dans l\'application pour cadeaux et extras, et le VIP un abonnement optionnel. Pour les créatrices qui choisissent les appels payants : 60 % pour elles, retrait minimum de 20 USD après 72 h de rétention, paiements hebdomadaires le lundi avec KYC, sans garantie de revenus.',
       },
     ],
     faqs: [
@@ -130,7 +130,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         q: 'Comment sont réglés les appels payants ?',
-        a: 'Les appels payants sont optionnels et supposent l\'accord des deux adultes. La créatrice garde 60 %, le retrait minimum est de 75 USD après 72 h, les paiements sont traités le 5 de chaque mois avec KYC, sans garantie de revenu.',
+        a: 'Les appels payants sont optionnels et supposent l\'accord des deux adultes. La créatrice garde 60 %, le retrait minimum est de 20 USD après 72 h, les paiements sont traités chaque lundi avec KYC, sans garantie de revenu.',
       },
       {
         q: 'Quels pays africains sont couverts ?',
@@ -161,14 +161,14 @@ export const WOMEN_EDITORIAL_LANDINGS = [
     slug: 'africa-mulheres-chat-privado',
     updated: UPDATED,
     meta: {
-      title: 'Mulheres de África: chat privado, traduzido, sem feed público | Sigo',
+      title: 'Mulheres de África: chat privado, traduzido, com feed opcional | Sigo',
       description:
-        'Para mulheres africanas que querem chat adulto privado: mensagens escritas traduzidas, chamadas com consentimento, sem feed público e regras de ganho claras.',
+        'Para mulheres africanas que querem chat adulto privado: mensagens escritas traduzidas, chamadas com consentimento, com feed opcional e regras de ganho claras.',
     },
     h1: 'Mulheres de África: conversar em privado, na vossa língua.',
     intro:
       'De Luanda a Maputo, Bissau e Praia, o Sigo junta adultos em conversa privada, longe de uma vitrine pública. As mensagens escritas podem ser traduzidas no chat, as chamadas só acontecem quando ambas as pessoas concordam, e você escolhe quem fica na sua caixa de mensagens.',
-    quickFacts: ['Só adultos 18+', 'Sem feed público', 'Tradução de texto', 'Chamadas com acordo mútuo'],
+    quickFacts: ['Só adultos 18+', 'Feed opcional', 'Tradução de texto', 'Chamadas com acordo mútuo'],
     sections: [
       {
         h: 'Muitas línguas, um espaço privado',
@@ -176,7 +176,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'Privacidade primeiro, sem exposição pública',
-        p: 'Não há feed público para alimentar. Explore perfis, abra um chat privado e partilhe só o que quiser; a localização é aproximada. Se alguém insistir em dinheiro, fotos íntimas ou dados pessoais, bloqueie e denuncie sem ter de explicar nada.',
+        p: 'O feed é opcional para alimentar. Explore perfis, abra um chat privado e partilhe só o que quiser; a localização é aproximada. Se alguém insistir em dinheiro, fotos íntimas ou dados pessoais, bloqueie e denuncie sem ter de explicar nada.',
       },
       {
         h: 'Voz e chamadas: tom real, sem tradução automática de fala',
@@ -184,7 +184,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'Básico grátis, extras opcionais e regras de ganho publicadas',
-        p: 'Baixar o app, explorar perfis e conversar por escrito é grátis. As moedas são créditos opcionais no app para presentes e extras, e o VIP é uma subscrição opcional. Para criadoras que escolhem chamadas pagas: 60% para a criadora, saque mínimo de US$ 75 após retenção de 72 horas, pagamentos mensais no dia 5 com KYC, sem garantia de renda.',
+        p: 'Baixar o app, explorar perfis e conversar por escrito é grátis. As moedas são créditos opcionais no app para presentes e extras, e o VIP é uma subscrição opcional. Para criadoras que escolhem chamadas pagas: 60% para a criadora, saque mínimo de US$ 20 após retenção de 72 horas, pagamentos semanais às segundas-feiras com KYC, sem garantia de renda.',
       },
     ],
     faqs: [
@@ -198,7 +198,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         q: 'Como funcionam chamadas pagas e saques?',
-        a: 'Chamadas pagas são opcionais e exigem acordo das duas pessoas adultas. A criadora fica com 60%, o saque mínimo é US$ 75 após 72 horas de retenção, os pagamentos saem mensalmente no dia 5 com KYC e não há garantia de renda.',
+        a: 'Chamadas pagas são opcionais e exigem acordo das duas pessoas adultas. A criadora fica com 60%, o saque mínimo é US$ 20 após 72 horas de retenção, os pagamentos saem semanalmente às segundas-feiras com KYC e não há garantia de renda.',
       },
       {
         q: 'Quais países africanos têm páginas locais?',
@@ -226,14 +226,14 @@ export const WOMEN_EDITORIAL_LANDINGS = [
     slug: 'africa-nisa-chat-khass',
     updated: UPDATED,
     meta: {
-      title: 'نساء أفريقيا: محادثة خاصة وترجمة دون خلاصة عامة | Sigo',
+      title: 'نساء أفريقيا: محادثة خاصة وترجمة مع خلاصة اختيارية | Sigo',
       description:
-        'لنساء أفريقيا الباحثات عن محادثة خاصة للبالغين: ترجمة للرسائل المكتوبة، مكالمات برضا الطرفين، بلا خلاصة عامة وقواعد ربح واضحة.',
+        'لنساء أفريقيا الباحثات عن محادثة خاصة للبالغين: ترجمة للرسائل المكتوبة، مكالمات برضا الطرفين، بخلاصة اختيارية وقواعد ربح واضحة.',
     },
     h1: 'نساء أفريقيا: تحدثن في الخصوص، وبلغاتكن.',
     intro:
       'من المغرب والجزائر وتونس ومصر إلى السودان والصومال، تجمع Sigo البالغين في محادثة خاصة بعيداً عن الخلاصة العامة. يمكن ترجمة الرسائل المكتوبة داخل المحادثة، والمكالمات لا تبدأ إلا بموافقة الطرفين، وأنتِ تختارين من يبقى في صندوق رسائلكِ.',
-    quickFacts: ['للبالغين 18+ فقط', 'بلا خلاصة عامة', 'ترجمة الرسائل المكتوبة', 'المكالمات برضا الطرفين'],
+    quickFacts: ['للبالغين 18+ فقط', 'بالخلاصة اختيارية', 'ترجمة الرسائل المكتوبة', 'المكالمات برضا الطرفين'],
     sections: [
       {
         h: 'لغات متعددة ومساحة خاصة واحدة',
@@ -241,7 +241,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'الخصوصية أولاً بلا استعراض عام',
-        p: 'لا توجد خلاصة عامة للعرض. تتصفحين الملفات وتفتحين محادثة خاصة وتشاركين ما تختارينه فقط، والموقع يظهر تقريبياً. إذا ألحّ أحد على المال أو الصور الخاصة أو المعلومات الشخصية فاحظريه وأبلغي عنه دون تبرير.',
+        p: 'الخلاصة اختيارية؛ تعرضين ما تريدينه فقط. تتصفحين الملفات وتفتحين محادثة خاصة وتشاركين ما تختارينه فقط، والموقع يظهر تقريبياً. إذا ألحّ أحد على المال أو الصور الخاصة أو المعلومات الشخصية فاحظريه وأبلغي عنه دون تبرير.',
       },
       {
         h: 'الصوت والمكالمات: نبرة حقيقية بلا ترجمة صوتية تلقائية',
@@ -249,7 +249,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'الأساس مجاني والخيارات واضحة وقواعد الربح معلنة',
-        p: 'تحميل التطبيق وتصفح الملفات والمحادثة المكتوبة مجاناً. العملات رصيد اختياري داخل التطبيق للهدايا والإضافات، وVIP اشتراك اختياري. للمنشئات اللواتي يخترن المكالمات المدفوعة: 60% للمنشئة، وحد أدنى للسحب 75 دولاراً بعد احتجاز 72 ساعة، ودفعات شهرية يوم 5 مع KYC، وبلا ضمان للدخل.',
+        p: 'تحميل التطبيق وتصفح الملفات والمحادثة المكتوبة مجاناً. العملات رصيد اختياري داخل التطبيق للهدايا والإضافات، وVIP اشتراك اختياري. للمنشئات اللواتي يخترن المكالمات المدفوعة: 60% للمنشئة، وحد أدنى للسحب 20 دولاراً بعد احتجاز 72 ساعة، ودفعات أسبوعياًة يوم الاثنين مع KYC، وبلا ضمان للدخل.',
       },
     ],
     faqs: [
@@ -263,7 +263,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         q: 'كيف تعمل المكالمات المدفوعة والسحب؟',
-        a: 'المكالمات المدفوعة اختيارية وتتطلب موافقة الطرفين البالغين. تحتفظ المنشئة بـ60%، والحد الأدنى للسحب 75 دولاراً بعد 72 ساعة، وتُعالج الدفعات شهرياً يوم 5 مع KYC، ولا يوجد ضمان للدخل.',
+        a: 'المكالمات المدفوعة اختيارية وتتطلب موافقة الطرفين البالغين. تحتفظ المنشئة بـ60%، والحد الأدنى للسحب 20 دولاراً بعد 72 ساعة، وتُعالج الدفعات أسبوعياً يوم الاثنين مع KYC، ولا يوجد ضمان للدخل.',
       },
       {
         q: 'ما الدول الأفريقية التي لها صفحات محلية؟',
@@ -299,16 +299,16 @@ export const WOMEN_EDITORIAL_LANDINGS = [
     meta: {
       title: 'Lagos women: private chat, translated messages, your own pace | Sigo',
       description:
-        'Lagos women, chat privately on Sigo: translated written messages, no public feed, consent-first calls and optional paid calls with clear rules.',
+        'Lagos women, chat privately on Sigo: translated written messages, an optional feed, consent-first calls and optional paid calls with clear rules.',
     },
     h1: 'Lagos is loud. Your inbox doesn\'t have to be.',
     intro:
       'Between work, traffic and family group chats, Lagos women rarely get a quiet space online. Sigo keeps adult conversations private, lets written messages cross languages, and leaves the volume under your control.',
-    quickFacts: ['No public feed', 'Approximate location', 'Written chat translation', 'Calls are optional'],
+    quickFacts: ['Feed is optional', 'Approximate location', 'Written chat translation', 'Calls are optional'],
     sections: [
       {
         h: 'A private room in a crowded city',
-        p: 'Sigo has no public feed to perform for. You see profiles, choose who you message and keep your distance settings private; location shows only approximately. Block and report are always available, so you never have to argue your way out of an uncomfortable chat.',
+        p: 'Sigo has no audience to perform for. You see profiles, choose who you message and keep your distance settings private; location shows only approximately. Block and report are always available, so you never have to argue your way out of an uncomfortable chat.',
       },
       {
         h: 'Pidgin, Yoruba, Igbo, Hausa, English — translate the text',
@@ -320,7 +320,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'Optional earning, honest numbers',
-        p: 'If you choose to take paid calls, Sigo\'s published rules are a 60% creator share, a $75 minimum withdrawal after a 72-hour hold, monthly payout batches on day 5 and KYC verification. Coins are in-app credits, not cash, and no one should promise you guaranteed income.',
+        p: 'If you choose to take paid calls, Sigo\'s published rules are a 60% creator share, a $20 minimum withdrawal after a 72-hour hold, weekly payout batches on Monday and KYC verification. Coins are in-app credits, not cash, and no one should promise you guaranteed income.',
       },
     ],
     faqs: [
@@ -338,7 +338,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         q: 'How would I get paid if I take paid calls?',
-        a: 'Creators keep 60%, request withdrawal from $75 after a 72-hour hold, complete KYC and receive monthly batch payouts on day 5; income depends on actual calls and is not guaranteed.',
+        a: 'Creators keep 60%, request withdrawal from $20 after a 72-hour hold, complete KYC and receive weekly batch payouts on Monday; income depends on actual calls and is not guaranteed.',
       },
     ],
     linksTitle: 'More for women in Nigeria and across Africa',
@@ -361,14 +361,14 @@ export const WOMEN_EDITORIAL_LANDINGS = [
     slug: 'nairobi-women-private-chat',
     updated: UPDATED,
     meta: {
-      title: 'Nairobi women: chat across languages without a public feed | Sigo',
+      title: 'Nairobi women: chat across languages with an optional feed | Sigo',
       description:
-        'Nairobi women can chat privately on Sigo: translated written messages, no public feed, calls only with mutual consent, optional coins and honest earning terms.',
+        'Nairobi women can chat privately on Sigo: translated written messages, an optional feed, calls only with mutual consent, optional coins and honest earning terms.',
     },
     h1: 'Nairobi women: talk across languages, keep your private space.',
     intro:
       'Nairobi runs on English, Swahili, Sheng and home languages from across the region. Sigo gives women a private space to chat as an adult, read written messages through translation and decide when — or whether — to call.',
-    quickFacts: ['18+ private chats', 'No public feed', 'Approximate location', 'Consent-first calls'],
+    quickFacts: ['18+ private chats', 'Feed is optional', 'Approximate location', 'Consent-first calls'],
     sections: [
       {
         h: 'Swahili, Sheng, English and your inbox',
@@ -376,7 +376,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'Designed around privacy, not popularity',
-        p: 'There is no public feed to build or impress. Profiles, chats and who can contact you stay in your hands; location is only approximate. If someone pushes for money, personal photos or your exact address, use block and report early.',
+        p: 'You never have to build an audience or impress anyone. Profiles, chats and who can contact you stay in your hands; location is only approximate. If someone pushes for money, personal photos or your exact address, use block and report early.',
       },
       {
         h: 'Calls happen when both adults agree',
@@ -384,7 +384,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'If you choose paid calls, know the rules',
-        p: 'Downloading, browsing and written chat are free. Paid calls are optional; creators keep 60%, withdrawals start at $75 after a 72-hour hold, payouts run monthly on day 5 with KYC, and income is never guaranteed. Coins are optional in-app credits for gifts and extras, not cash.',
+        p: 'Downloading, browsing and written chat are free. Paid calls are optional; creators keep 60%, withdrawals start at $20 after a 72-hour hold, payouts run weekly on Monday with KYC, and income is never guaranteed. Coins are optional in-app credits for gifts and extras, not cash.',
       },
     ],
     faqs: [
@@ -402,7 +402,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         q: 'What are the withdrawal terms for paid calls?',
-        a: 'The published terms are a 60% creator share, $75 minimum withdrawal after a 72-hour hold, monthly payout batches on day 5, KYC verification and no guarantee of earnings.',
+        a: 'The published terms are a 60% creator share, $20 minimum withdrawal after a 72-hour hold, weekly payout batches on Monday, KYC verification and no guarantee of earnings.',
       },
     ],
     linksTitle: 'More for women in Kenya and across Africa',
@@ -427,12 +427,12 @@ export const WOMEN_EDITORIAL_LANDINGS = [
     meta: {
       title: 'Accra women: private chat, translated texts and your boundaries | Sigo',
       description:
-        'For women in Accra: private adult chat without a public feed, written-message translation, consent-based calls and clear optional paid-call terms.',
+        'For women in Accra: private adult chat with an optional feed, written-message translation, consent-based calls and clear optional paid-call terms.',
     },
     h1: 'Accra women: your conversation, your boundaries.',
     intro:
-      'Accra moves between English, Twi, Ga, Ewe and more. Sigo gives women a private chat space for adult conversation, with translation for written messages and no public feed to keep up with.',
-    quickFacts: ['No public timeline', 'Written translation', 'Block and report anytime', 'Optional coins and VIP'],
+      'Accra moves between English, Twi, Ga, Ewe and more. Sigo gives women a private chat space for adult conversation, with translation for written messages and no feed you have to keep up with.',
+    quickFacts: ['Feed is optional', 'Written translation', 'Block and report anytime', 'Optional coins and VIP'],
     sections: [
       {
         h: 'Talk in the language you think in',
@@ -448,7 +448,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'Free basics and transparent earning terms',
-        p: 'Downloading, browsing and private written chat are free; coins for gifts and extras and the VIP subscription are optional. If you opt into paid calls as a creator, the rules are 60% creator share, $75 minimum withdrawal after 72 hours, monthly payouts on day 5 with KYC, and no guaranteed income.',
+        p: 'Downloading, browsing and private written chat are free; coins for gifts and extras and the VIP subscription are optional. If you opt into paid calls as a creator, the rules are 60% creator share, $20 minimum withdrawal after 72 hours, weekly payouts on Monday with KYC, and no guaranteed income.',
       },
     ],
     faqs: [
@@ -458,7 +458,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         q: 'Can I keep my profile out of public view?',
-        a: 'Sigo has no public feed; conversations are private. Location is shown approximately, and you can block or report anyone at any time.',
+        a: 'Conversations on Sigo are private, and the feed is optional. Location is shown approximately, and you can block or report anyone at any time.',
       },
       {
         q: 'Are calls free?',
@@ -466,7 +466,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         q: 'How do creator payouts work?',
-        a: 'Creators keep 60% of eligible paid-call earnings, can withdraw from $75 after a 72-hour hold, complete KYC and are paid in monthly batches on day 5. Income is never guaranteed.',
+        a: 'Creators keep 60% of eligible paid-call earnings, can withdraw from $20 after a 72-hour hold, complete KYC and are paid in weekly batches on Monday. Income is never guaranteed.',
       },
     ],
     linksTitle: 'More for women in Ghana and across Africa',
@@ -491,16 +491,16 @@ export const WOMEN_EDITORIAL_LANDINGS = [
     meta: {
       title: 'Johannesburg women: safe private chat without public exposure | Sigo',
       description:
-        'Private adult chat for women in Johannesburg: no public feed, approximate location, translated written messages, consent-first calls and clear safety tools.',
+        'Private adult chat for women in Johannesburg: an optional feed, approximate location, translated written messages, consent-first calls and clear safety tools.',
     },
     h1: 'Johannesburg women: private conversations, practical safety.',
     intro:
-      'In a city of many languages and long commutes, Sigo offers women a private adult chat space with no public feed, translated written messages and straightforward safety tools.',
+      'In a city of many languages and long commutes, Sigo offers women a private adult chat space with an optional feed, translated written messages and straightforward safety tools.',
     quickFacts: ['Private by default', 'Approximate location', 'Written translation', 'Block and report built in'],
     sections: [
       {
         h: 'Personal safety before popularity',
-        p: 'You never post to a public timeline. Browse profiles, open a private chat and share only what you choose; location appears approximately. Block and report are available immediately, and you can leave any conversation without explaining yourself.',
+        p: 'Posting is optional, so you never have to perform for a timeline. Browse profiles, open a private chat and share only what you choose; location appears approximately. Block and report are available immediately, and you can leave any conversation without explaining yourself.',
       },
       {
         h: 'Multilingual written chat, with the original visible',
@@ -512,13 +512,13 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'Optional extras, honest earning figures',
-        p: 'The core experience is free: download, browse, private written chat and written translation. Coins for gifts and extras and VIP are optional. For creators taking paid calls: 60% share, $75 minimum withdrawal after a 72-hour hold, monthly payouts on day 5 with KYC, and no income guarantee.',
+        p: 'The core experience is free: download, browse, private written chat and written translation. Coins for gifts and extras and VIP are optional. For creators taking paid calls: 60% share, $20 minimum withdrawal after a 72-hour hold, weekly payouts on Monday with KYC, and no income guarantee.',
       },
     ],
     faqs: [
       {
         q: 'What safety tools does Sigo offer?',
-        a: 'Block and report are available in chats, location is approximate, and there is no public feed. Never send money, passwords or your exact address to someone you met online.',
+        a: 'Block and report are available in chats, location is approximate, and posting stays optional. Never send money, passwords or your exact address to someone you met online.',
       },
       {
         q: 'Can I translate messages in isiZulu or Afrikaans?',
@@ -530,7 +530,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         q: 'What do creators earn on paid calls?',
-        a: 'Creators keep 60%; withdrawals start at $75 after a 72-hour hold, payouts are monthly on day 5 with KYC, and earnings depend on actual paid calls with no guarantee.',
+        a: 'Creators keep 60%; withdrawals start at $20 after a 72-hour hold, payouts are weekly on Monday with KYC, and earnings depend on actual paid calls with no guarantee.',
       },
     ],
     linksTitle: 'More for women in South Africa and across Africa',
@@ -555,11 +555,11 @@ export const WOMEN_EDITORIAL_LANDINGS = [
     meta: {
       title: 'Abidjan : femmes, chat privé et messages traduits sans pression | Sigo',
       description:
-        'À Abidjan, les femmes trouvent sur Sigo un chat privé entre adultes : messages écrits traduits, appels avec accord, aucun fil public et règles de gain claires.',
+        'À Abidjan, les femmes trouvent sur Sigo un chat privé entre adultes : messages écrits traduits, appels avec accord, un fil optionnel et règles de gain claires.',
     },
     h1: 'Abidjan : converser en privé, sans se justifier.',
     intro:
-      'Entre français, nouchi et langues locales, Sigo offre aux femmes d\'Abidjan un espace de chat privé entre adultes, sans fil public à entretenir et avec une traduction pour les messages écrits.',
+      'Entre français, nouchi et langues locales, Sigo offre aux femmes d\'Abidjan un espace de chat privé entre adultes, avec un fil optionnel à entretenir et avec une traduction pour les messages écrits.',
     quickFacts: ['18+ uniquement', 'Aucun fil public', 'Traduction écrite', 'Appels optionnels'],
     sections: [
       {
@@ -568,7 +568,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'La discrétion d\'abord',
-        p: 'Pas de fil public, pas de spectacle. Vous parcourez les profils, ouvrez un chat privé et décidez de ce que vous partagez. La localisation est approximative et les boutons bloquer et signaler restent à portée de main.',
+        p: 'Le fil est optionnel, pas de spectacle. Vous parcourez les profils, ouvrez un chat privé et décidez de ce que vous partagez. La localisation est approximative et les boutons bloquer et signaler restent à portée de main.',
       },
       {
         h: 'Appels seulement quand les deux veulent',
@@ -576,7 +576,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'Gratuit pour l\'essentiel, règles de gain affichées',
-        p: 'Télécharger, parcourir et discuter par écrit est gratuit. Les coins et le VIP sont optionnels. Pour les créatrices qui acceptent des appels payants : 60 % pour elles, retrait minimum de 75 USD après 72 h de rétention, paiements mensuels le 5 avec KYC, sans garantie de revenus.',
+        p: 'Télécharger, parcourir et discuter par écrit est gratuit. Les coins et le VIP sont optionnels. Pour les créatrices qui acceptent des appels payants : 60 % pour elles, retrait minimum de 20 USD après 72 h de rétention, paiements hebdomadaires le lundi avec KYC, sans garantie de revenus.',
       },
     ],
     faqs: [
@@ -594,7 +594,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         q: 'Comment se passent les paiements des appels ?',
-        a: 'Les créatrices gardent 60 %, demandent un retrait à partir de 75 USD après 72 h, valident leur KYC et sont payées par lot mensuel le 5 ; aucun revenu n\'est garanti.',
+        a: 'Les créatrices gardent 60 %, demandent un retrait à partir de 20 USD après 72 h, valident leur KYC et sont payées par lot mensuel le 5 ; aucun revenu n\'est garanti.',
       },
     ],
     linksTitle: 'Pour aller plus loin à Abidjan et en Afrique',
@@ -618,12 +618,12 @@ export const WOMEN_EDITORIAL_LANDINGS = [
     meta: {
       title: 'Dakar : femmes, chat privé, traduction et limites claires | Sigo',
       description:
-        'Pour les femmes à Dakar : chat privé adulte sans fil public, traduction des messages écrits, appels avec consentement et règles de gain transparentes.',
+        'Pour les femmes à Dakar : chat privé adulte avec un fil optionnel, traduction des messages écrits, appels avec consentement et règles de gain transparentes.',
     },
     h1: 'Dakar : parler librement, garder ses limites.',
     intro:
       'Wolof, français, anglais et d\'autres langues se croisent à Dakar. Sigo donne aux femmes un espace privé pour discuter entre adultes, lire les messages écrits grâce à la traduction et appeler seulement si elles en ont envie.',
-    quickFacts: ['Chat privé 18+', 'Sans fil public', 'Traduction des messages écrits', 'Appels sur accord'],
+    quickFacts: ['Chat privé 18+', 'Fil optionnel', 'Traduction des messages écrits', 'Appels sur accord'],
     sections: [
       {
         h: 'Wolof, français et traduction écrite',
@@ -631,7 +631,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'Un espace privé, loin des regards',
-        p: 'Aucun fil public où publier ou se comparer. Vous choisissez les profils, ouvrez un chat privé et ne donnez que les informations que vous voulez. La localisation est approximative ; bloquez et signalez sans hésiter si quelqu\'un insiste pour de l\'argent ou des photos.',
+        p: 'Le fil est optionnel : rien ne vous oblige à publier ou à vous comparer. Vous choisissez les profils, ouvrez un chat privé et ne donnez que les informations que vous voulez. La localisation est approximative ; bloquez et signalez sans hésiter si quelqu\'un insiste pour de l\'argent ou des photos.',
       },
       {
         h: 'Voix et appels : sans pression et sans traduction vocale automatique',
@@ -639,7 +639,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'Ce qui est gratuit et ce qui reste optionnel',
-        p: 'Téléchargement, navigation, chat écrit privé et traduction des messages écrits sont gratuits. Les coins pour cadeaux et extras et le VIP sont optionnels. Pour les appels payants choisis par la créatrice : 60 % pour elle, retrait minimum de 75 USD après 72 h, paiements mensuels le 5 avec KYC, sans garantie de revenu.',
+        p: 'Téléchargement, navigation, chat écrit privé et traduction des messages écrits sont gratuits. Les coins pour cadeaux et extras et le VIP sont optionnels. Pour les appels payants choisis par la créatrice : 60 % pour elle, retrait minimum de 20 USD après 72 h, paiements hebdomadaires le lundi avec KYC, sans garantie de revenu.',
       },
     ],
     faqs: [
@@ -657,7 +657,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         q: 'Quel est le minimum de retrait ?',
-        a: 'Le retrait minimum est de 75 USD après une rétention de 72 h ; les paiements sont traités mensuellement le 5 avec KYC, sans garantie de revenus.',
+        a: 'Le retrait minimum est de 20 USD après une rétention de 72 h ; les paiements sont traités chaque lundi avec KYC, sans garantie de revenus.',
       },
     ],
     linksTitle: 'Pour aller plus loin à Dakar et en Afrique',
@@ -681,12 +681,12 @@ export const WOMEN_EDITORIAL_LANDINGS = [
     meta: {
       title: 'Luanda: mulheres, chat privado e conversas traduzidas | Sigo',
       description:
-        'Para mulheres em Luanda: chat adulto privado sem feed público, tradução de mensagens escritas, chamadas com consentimento e regras de ganho claras.',
+        'Para mulheres em Luanda: chat adulto privado com feed opcional, tradução de mensagens escritas, chamadas com consentimento e regras de ganho claras.',
     },
     h1: 'Luanda: conversar em privado, com as suas regras.',
     intro:
-      'Em Luanda, o português mistura-se com kimbundu, umbundu e gírias do dia a dia. O Sigo dá às mulheres um espaço de conversa privada entre adultos, com tradução para mensagens escritas e sem feed público.',
-    quickFacts: ['Apenas 18+', 'Sem feed público', 'Tradução de texto', 'Chamadas opcionais'],
+      'Em Luanda, o português mistura-se com kimbundu, umbundu e gírias do dia a dia. O Sigo dá às mulheres um espaço de conversa privada entre adultos, com tradução para mensagens escritas e com feed opcional.',
+    quickFacts: ['Apenas 18+', 'Feed opcional', 'Tradução de texto', 'Chamadas opcionais'],
     sections: [
       {
         h: 'Português, kimbundu e tradução de texto',
@@ -694,7 +694,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'Privacidade sem vitrine pública',
-        p: 'Não há feed público para alimentar. Você explora perfis, abre um chat privado e partilha só o que quiser; a localização é aproximada. Bloquear e denunciar estão disponíveis a qualquer momento, sem precisar de justificar.',
+        p: 'O feed é opcional para alimentar. Você explora perfis, abre um chat privado e partilha só o que quiser; a localização é aproximada. Bloquear e denunciar estão disponíveis a qualquer momento, sem precisar de justificar.',
       },
       {
         h: 'Chamadas só com acordo das duas pessoas',
@@ -702,7 +702,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'Básico grátis e números honestos sobre ganhos',
-        p: 'Baixar, explorar e conversar por escrito é grátis. As moedas e o VIP são opcionais. Para criadoras que aceitam chamadas pagas: 60% para a criadora, saque mínimo de US$ 75 após retenção de 72 horas, pagamentos mensais no dia 5 com KYC, sem garantia de renda.',
+        p: 'Baixar, explorar e conversar por escrito é grátis. As moedas e o VIP são opcionais. Para criadoras que aceitam chamadas pagas: 60% para a criadora, saque mínimo de US$ 20 após retenção de 72 horas, pagamentos semanais às segundas-feiras com KYC, sem garantia de renda.',
       },
     ],
     faqs: [
@@ -720,7 +720,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         q: 'Como funcionam os levantamentos?',
-        a: 'A criadora fica com 60%, o saque mínimo é US$ 75 após 72 horas de retenção, os pagamentos são mensais no dia 5 com KYC e não há garantia de renda.',
+        a: 'A criadora fica com 60%, o saque mínimo é US$ 20 após 72 horas de retenção, os pagamentos são semanais às segundas-feiras com KYC e não há garantia de renda.',
       },
     ],
     linksTitle: 'Mais em Luanda e para mulheres africanas',
@@ -745,15 +745,15 @@ export const WOMEN_EDITORIAL_LANDINGS = [
     meta: {
       title: 'Colombia: mujeres que deciden cómo y cuándo conversar | Sigo',
       description:
-        'Mujeres en Colombia: chat privado entre adultos, sin feed público, con traducción de mensajes escritos, llamadas con consentimiento y reglas claras de ingresos.',
+        'Mujeres en Colombia: chat privado entre adultos, con feed opcional, con traducción de mensajes escritos, llamadas con consentimiento y reglas claras de ingresos.',
     },
     h1: 'Colombia: conversar sin vitrina, con tus reglas.',
     intro:
       'Sigo no es una pasarela pública. Es un espacio de chat privado entre adultos para mujeres que quieren decidir con quién hablan, en qué idioma leen los mensajes escritos y cuándo aceptan una llamada.',
-    quickFacts: ['Solo adultos 18+', 'Sin feed público', 'Traducción escrita', 'Llamadas opcionales'],
+    quickFacts: ['Solo adultos 18+', 'Feed opcional', 'Traducción escrita', 'Llamadas opcionales'],
     sections: [
       {
-        h: 'Sin feed público, sin presión por gustar',
+        h: 'Feed opcional, sin presión por gustar',
         p: 'No publicas para una audiencia ni compites por reacciones. Exploras perfiles, abres chats privados y decides quién sigue en tu bandeja. La ubicación es aproximada y puedes bloquear o reportar en cualquier momento, sin dar explicaciones.',
       },
       {
@@ -766,7 +766,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'Lo básico gratis y reglas de ingreso sin promesas',
-        p: 'Descargar, explorar y chatear por escrito es gratis; las monedas para regalos y extras y el VIP son opcionales. Si como creadora eliges llamadas pagadas: recibes 60 %, el retiro mínimo es de 75 USD tras 72 horas de retención, los pagos se procesan el día 5 de cada mes con KYC y los ingresos nunca están garantizados.',
+        p: 'Descargar, explorar y chatear por escrito es gratis; las monedas para regalos y extras y el VIP son opcionales. Si como creadora eliges llamadas pagadas: recibes 60 %, el retiro mínimo es de 20 USD tras 72 horas de retención, los pagos se procesan el lunes de cada semana con KYC y los ingresos nunca están garantizados.',
       },
     ],
     faqs: [
@@ -780,7 +780,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         q: '¿Cómo funcionan los pagos por llamadas?',
-        a: 'Las llamadas pagadas son opcionales y requieren consentimiento de ambos adultos. La creadora recibe 60 %, el retiro mínimo es 75 USD tras 72 h de retención, los pagos son mensuales el día 5 con KYC y no hay garantía de ingresos.',
+        a: 'Las llamadas pagadas son opcionales y requieren consentimiento de ambos adultos. La creadora recibe 60 %, el retiro mínimo es 20 USD tras 72 h de retención, los pagos son semanales el lunes con KYC y no hay garantía de ingresos.',
       },
       {
         q: '¿Puedo conversar con personas de otros países?',
@@ -809,16 +809,16 @@ export const WOMEN_EDITORIAL_LANDINGS = [
     meta: {
       title: 'Venezuela: conversar y ganar desde casa, con tus reglas | Sigo',
       description:
-        'Venezuela: gana dinero desde casa con llamadas pagadas que tú aceptas. 60% para ti, pagos por transferencia o cripto (USDC), chat privado sin feed público. 18+.',
+        'Venezuela: gana dinero desde casa con llamadas pagadas que tú aceptas. 60% para ti, pagos por transferencia o cripto (USDT o USDC), chat privado con feed opcional. 18+.',
     },
     h1: 'Venezuela: conversa desde casa y gana a tu ritmo.',
     intro:
-      'Desde Caracas, Maracaibo, Valencia o cualquier ciudad de Venezuela, Sigo ofrece un chat privado entre adultos para conversar con calma, entender mensajes escritos en otros idiomas y decidir si quieres una llamada pagada o prefieres seguir escribiendo. Si aceptas llamadas, ganas el 60 % y los pagos se realizan por transferencia bancaria o cripto (USDC), tras KYC y retiro desde 75 USD.',
-    quickFacts: ['Chat privado 18+', '60 % de llamadas para ti', 'Transferencia o cripto (USDC)', 'Sin feed público'],
+      'Desde Caracas, Maracaibo, Valencia o cualquier ciudad de Venezuela, Sigo ofrece un chat privado entre adultos para conversar con calma, entender mensajes escritos en otros idiomas y decidir si quieres una llamada pagada o prefieres seguir escribiendo. Si aceptas llamadas, ganas el 60 % y los pagos se realizan por transferencia bancaria o cripto (USDT o USDC), tras KYC y retiro desde 20 USD.',
+    quickFacts: ['Chat privado 18+', '60 % de llamadas para ti', 'Transferencia o cripto (USDT o USDC)', 'Feed opcional'],
     sections: [
       {
         h: 'Tu espacio, tu privacidad',
-        p: 'No hay feed público donde mostrar tu vida. Exploras perfiles, abres un chat privado y decides qué compartes; la ubicación es aproximada. Si alguien presiona por dinero, fotos o datos personales, bloquéalo y repórtalo sin justificar nada.',
+        p: 'El feed es opcional donde mostrar tu vida. Exploras perfiles, abres un chat privado y decides qué compartes; la ubicación es aproximada. Si alguien presiona por dinero, fotos o datos personales, bloquéalo y repórtalo sin justificar nada.',
       },
       {
         h: 'Mensajes escritos traducidos, con el original visible',
@@ -830,7 +830,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'Opciones claras y ganancias sin garantías',
-        p: 'Descargar, explorar y chatear por escrito es gratis; las monedas son créditos opcionales dentro de la app para regalos y extras, y VIP es una suscripción opcional. Si eliges llamadas pagadas como creadora: 60 % para ti, retiro mínimo de 75 USD tras 72 horas de retención, pagos mensuales el día 5 con KYC y cobro por transferencia bancaria o cripto (USDC), según disponibilidad. Sin ingresos garantizados.',
+        p: 'Descargar, explorar y chatear por escrito es gratis; las monedas son créditos opcionales dentro de la app para regalos y extras, y VIP es una suscripción opcional. Si eliges llamadas pagadas como creadora: 60 % para ti, retiro mínimo de 20 USD tras 72 horas de retención, pagos semanales el lunes con KYC y cobro por transferencia bancaria o cripto (USDT o USDC), según disponibilidad. Sin ingresos garantizados.',
       },
     ],
     faqs: [
@@ -855,7 +855,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
     links: [
       link('/es/ganar-dinero-desde-casa-venezuela-mujeres/', 'Ganar dinero desde casa en Venezuela'),
       link('/es/trabajar-desde-casa-venezuela-mujeres/', 'Trabajar desde casa paso a paso'),
-      link('/es/retiro-ganancias-venezuela-mujeres/', 'Retirar por transferencia o cripto (USDC)'),
+      link('/es/retiro-ganancias-venezuela-mujeres/', 'Retirar por transferencia o cripto (USDT o USDC)'),
       link('/es/venezuela-mujeres/', 'Mujeres en Venezuela: chat seguro'),
       link('/es/venezuela/', 'Venezuela'),
       link('/es/venezuela/caracas/', 'Caracas'),
@@ -875,16 +875,16 @@ export const WOMEN_EDITORIAL_LANDINGS = [
     meta: {
       title: 'سوريا: نساء يبدأن الحديث بأمان وترجمة النصوص | Sigo',
       description:
-        'لنساء سوريا: محادثة خاصة بين البالغين بلا خلاصة عامة، ترجمة للرسائل المكتوبة، مكالمات اختيارية برضا الطرفين وقواعد ربح واضحة بلا وعود.',
+        'لنساء سوريا: محادثة خاصة بين البالغين مع خلاصة اختيارية، ترجمة للرسائل المكتوبة، مكالمات اختيارية برضا الطرفين وقواعد ربح واضحة بلا وعود.',
     },
     h1: 'سوريا: حديث خاص، خطوات هادئة، وحدود واضحة.',
     intro:
       'في سوريا، تفتح Sigo مساحة محادثة خاصة بين البالغين للنساء اللواتي يردن الحديث بهدوء، وفهم الرسائل المكتوبة بلغة أخرى عبر الترجمة، وتحديد متى تقبلن المكالمة أو يبقين على الكتابة.',
-    quickFacts: ['للبالغين 18+', 'بلا خلاصة عامة', 'ترجمة الرسائل المكتوبة', 'المكالمات اختيارية'],
+    quickFacts: ['للبالغين 18+', 'بالخلاصة اختيارية', 'ترجمة الرسائل المكتوبة', 'المكالمات اختيارية'],
     sections: [
       {
         h: 'مساحة خاصة بعيدة عن الخلاصة العامة',
-        p: 'لا توجد خلاصة عامة لعرض الحياة عليها. تتصفحين الملفات، تفتحين محادثة خاصة، وتشاركين ما تختارينه فقط؛ الموقع يظهر تقريبياً. إذا ألحّ أحد على المال أو الصور أو المعلومات الشخصية فاحظريه وأبلغي عنه دون تبرير.',
+        p: 'الخلاصة اختيارية، ولستِ مضطرة لعرض حياتكِ. تتصفحين الملفات، تفتحين محادثة خاصة، وتشاركين ما تختارينه فقط؛ الموقع يظهر تقريبياً. إذا ألحّ أحد على المال أو الصور أو المعلومات الشخصية فاحظريه وأبلغي عنه دون تبرير.',
       },
       {
         h: 'الرسائل المكتوبة مترجمة مع بقاء الأصل ظاهراً',
@@ -896,7 +896,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'الخيارات واضحة والأرباح بلا وعود',
-        p: 'تحميل التطبيق وتصفح الملفات والمحادثة المكتوبة مجاناً؛ العملات رصيد اختياري داخل التطبيق للهدايا والإضافات وVIP اشتراك اختياري. إذا اخترتِ المكالمات المدفوعة كمنشئة: 60% لكِ، وحد أدنى للسحب 75 دولاراً بعد احتجاز 72 ساعة، ودفعات شهرية يوم 5 مع KYC، وبلا ضمان للدخل.',
+        p: 'تحميل التطبيق وتصفح الملفات والمحادثة المكتوبة مجاناً؛ العملات رصيد اختياري داخل التطبيق للهدايا والإضافات وVIP اشتراك اختياري. إذا اخترتِ المكالمات المدفوعة كمنشئة: 60% لكِ، وحد أدنى للسحب 20 دولاراً بعد احتجاز 72 ساعة، ودفعات أسبوعياًة يوم الاثنين مع KYC، وبلا ضمان للدخل.',
       },
     ],
     faqs: [
@@ -914,7 +914,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         q: 'ما شروط المكالمات المدفوعة؟',
-        a: 'المكالمات المدفوعة اختيارية وبموافقة البالغين. تحتفظ المنشئة بـ60%، والحد الأدنى للسحب 75 دولاراً بعد 72 ساعة، والدفع شهري يوم 5 مع KYC، ولا يوجد ضمان للدخل.',
+        a: 'المكالمات المدفوعة اختيارية وبموافقة البالغين. تحتفظ المنشئة بـ60%، والحد الأدنى للسحب 20 دولاراً بعد 72 ساعة، والدفع أسبوعياً يوم الاثنين مع KYC، ولا يوجد ضمان للدخل.',
       },
     ],
     linksTitle: 'صفحات وأدلة لنساء سوريا',
@@ -939,12 +939,12 @@ export const WOMEN_EDITORIAL_LANDINGS = [
     meta: {
       title: 'المغرب: نساء، محادثة خاصة وترجمة دون التزام | Sigo',
       description:
-        'لنساء المغرب: محادثة خاصة بين البالغين بلا خلاصة عامة، ترجمة للرسائل المكتوبة، مكالمات اختيارية برضا الطرفين وقواعد ربح واضحة بلا ضمان.',
+        'لنساء المغرب: محادثة خاصة بين البالغين مع خلاصة اختيارية، ترجمة للرسائل المكتوبة، مكالمات اختيارية برضا الطرفين وقواعد ربح واضحة بلا ضمان.',
     },
     h1: 'المغرب: حديث خاص بالدارجة والفرنسية والعربية.',
     intro:
-      'من الدار البيضاء والرباط ومراكش وطنجة، تقدم Sigo للنساء مساحة محادثة خاصة بين البالغين، مع ترجمة للرسائل المكتوبة، وبلا خلاصة عامة أو التزام بإظهار الحياة الشخصية.',
-    quickFacts: ['للبالغين 18+', 'بلا خلاصة عامة', 'ترجمة النص المكتوب', 'مكالمات برضا الطرفين'],
+      'من الدار البيضاء والرباط ومراكش وطنجة، تقدم Sigo للنساء مساحة محادثة خاصة بين البالغين، مع ترجمة للرسائل المكتوبة، والخلاصة اختيارية بلا التزام بإظهار الحياة الشخصية.',
+    quickFacts: ['للبالغين 18+', 'بالخلاصة اختيارية', 'ترجمة النص المكتوب', 'مكالمات برضا الطرفين'],
     sections: [
       {
         h: 'الدارجة والفرنسية والعربية في مساحة خاصة',
@@ -952,7 +952,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'الخصوصية وحدودكِ أولاً',
-        p: 'لا توجد خلاصة عامة للعرض. تتصفحين الملفات وتفتحين محادثة خاصة وتشاركين ما تريدين فقط؛ الموقع يظهر تقريبياً. إذا ضغط عليكِ أحد للمال أو الصور أو العنوان الدقيق فاحظريه وأبلغي عنه.',
+        p: 'الخلاصة اختيارية؛ تعرضين ما تريدينه فقط. تتصفحين الملفات وتفتحين محادثة خاصة وتشاركين ما تريدين فقط؛ الموقع يظهر تقريبياً. إذا ضغط عليكِ أحد للمال أو الصور أو العنوان الدقيق فاحظريه وأبلغي عنه.',
       },
       {
         h: 'المكالمات اختيارية وبسعر واضح',
@@ -960,7 +960,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'مجاني في الأساس وخيارات واضحة',
-        p: 'تحميل التطبيق وتصفح الملفات والمحادثة المكتوبة مجاناً؛ العملات للهدايا والإضافات وVIP اختيارية. للمنشئات اللواتي يخترن المكالمات المدفوعة: 60% لهنّ، وحد أدنى للسحب 75 دولاراً بعد 72 ساعة، ودفع شهري يوم 5 مع KYC، وبلا ضمان للدخل.',
+        p: 'تحميل التطبيق وتصفح الملفات والمحادثة المكتوبة مجاناً؛ العملات للهدايا والإضافات وVIP اختيارية. للمنشئات اللواتي يخترن المكالمات المدفوعة: 60% لهنّ، وحد أدنى للسحب 20 دولاراً بعد 72 ساعة، ودفع أسبوعياً يوم الاثنين مع KYC، وبلا ضمان للدخل.',
       },
     ],
     faqs: [
@@ -974,11 +974,11 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         q: 'كيف أحمي خصوصيتي؟',
-        a: 'لا خلاصة عامة في التطبيق والموقع تقريبي. لا تشاركي عنوانكِ الدقيق أو بياناتك البنكية أو صوراً خاصة مع شخص تعرفتِ عليه للتو.',
+        a: 'الخلاصة اختيارية في التطبيق والموقع تقريبي. لا تشاركي عنوانكِ الدقيق أو بياناتك البنكية أو صوراً خاصة مع شخص تعرفتِ عليه للتو.',
       },
       {
         q: 'ما قواعد الأرباح؟',
-        a: 'تحتفظ المنشئة بـ60%، والحد الأدنى للسحب 75 دولاراً بعد احتجاز 72 ساعة، والدفعات شهرية يوم 5 مع KYC، ولا يوجد ضمان للدخل.',
+        a: 'تحتفظ المنشئة بـ60%، والحد الأدنى للسحب 20 دولاراً بعد احتجاز 72 ساعة، والدفعات أسبوعياًة يوم الاثنين مع KYC، ولا يوجد ضمان للدخل.',
       },
     ],
     linksTitle: 'صفحات وأدلة لنساء المغرب',
@@ -1003,20 +1003,20 @@ export const WOMEN_EDITORIAL_LANDINGS = [
     meta: {
       title: 'Filipino women: private chat, translated texts, your own pace | Sigo',
       description:
-        'For Filipinas at home and abroad: private adult chat with no public feed, translated written messages, consent-first calls and honest paid-call terms.',
+        'For Filipinas at home and abroad: private adult chat with an optional feed, translated written messages, consent-first calls and honest paid-call terms.',
     },
     h1: 'Filipinas: talk across time zones without losing yourself.',
     intro:
       'Whether you are in Manila, Cebu, Davao or working overseas, Sigo gives Filipinas a private adult chat space for written messages that translate, with calls only when both people agree.',
-    quickFacts: ['Adults 18+ only', 'No public feed', 'Written translation', 'Calls with mutual consent'],
+    quickFacts: ['Adults 18+ only', 'Feed is optional', 'Written translation', 'Calls with mutual consent'],
     sections: [
       {
         h: 'From Manila to the world, in your own words',
         p: 'Write in English, Filipino or the language you are comfortable in and use free in-chat translation for written messages; the original stays visible. Slang and local humour may not carry perfectly, so confirm important details. Photos are not translated and spoken call audio is not auto-translated.',
       },
       {
-        h: 'Private by design, not a public feed',
-        p: 'There is no public timeline to keep up. You choose whose profile to open, who stays in your inbox and what to share; location is shown only approximately. Block and report are available any time someone pressures you for money or personal details.',
+        h: 'Private by design, feed optional',
+        p: 'There is no feed you have to keep up with. You choose whose profile to open, who stays in your inbox and what to share; location is shown only approximately. Block and report are available any time someone pressures you for money or personal details.',
       },
       {
         h: 'Calls on your terms',
@@ -1024,7 +1024,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'Free basics and clear creator terms',
-        p: 'Downloading, browsing, private written chat and written translation are free. Coins for gifts and extras and VIP are optional. For creators taking optional paid calls: 60% creator share, $75 minimum withdrawal after a 72-hour hold, monthly payouts on day 5 with KYC, and no guarantee of income.',
+        p: 'Downloading, browsing, private written chat and written translation are free. Coins for gifts and extras and VIP are optional. For creators taking optional paid calls: 60% creator share, $20 minimum withdrawal after a 72-hour hold, weekly payouts on Monday with KYC, and no guarantee of income.',
       },
     ],
     faqs: [
@@ -1034,7 +1034,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         q: 'Is Sigo safe for OFWs and women abroad?',
-        a: 'Sigo has no public feed, shows only approximate location and provides block and report. Never send money, passwords or your exact address to someone you just met.',
+        a: 'Conversations on Sigo stay private, it shows only approximate location and provides block and report. Never send money, passwords or your exact address to someone you just met.',
       },
       {
         q: 'Are calls required?',
@@ -1042,7 +1042,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         q: 'What are the earning rules for paid calls?',
-        a: 'Creators keep 60%, can withdraw from $75 after a 72-hour hold, complete KYC and are paid monthly on day 5. Earnings depend on actual calls and are not guaranteed.',
+        a: 'Creators keep 60%, can withdraw from $20 after a 72-hour hold, complete KYC and are paid weekly on Monday. Earnings depend on actual calls and are not guaranteed.',
       },
     ],
     linksTitle: 'More for Filipinas in the Philippines and abroad',
@@ -1066,20 +1066,20 @@ export const WOMEN_EDITORIAL_LANDINGS = [
     meta: {
       title: 'Pilipinas: kababaihan, pribadong chat at salin ng teksto | Sigo',
       description:
-        'Para sa kababaihang Pilipina: pribadong adult chat na walang public feed, may salin sa nakasulat na mensahe, tawag na may pahintulot at tapat na patakaran sa kita.',
+        'Para sa kababaihang Pilipina: pribadong adult chat na opsyonal ang feed, may salin sa nakasulat na mensahe, tawag na may pahintulot at tapat na patakaran sa kita.',
     },
     h1: 'Pilipinas: mag-usap nang pribado, sa sariling wika at bilis.',
     intro:
       'Mula Maynila hanggang Cebu, Davao at mga kababaihang nasa ibang bansa, nagbibigay ang Sigo ng pribadong espasyo para sa usapan ng mga adult, may salin sa nakasulat na mensahe at tawag lamang kapag parehong pumayag.',
-    quickFacts: ['Adults 18+ lang', 'Walang public feed', 'May salin sa teksto', 'Opsyonal ang tawag'],
+    quickFacts: ['Adults 18+ lang', 'Opsyonal ang feed', 'May salin sa teksto', 'Opsyonal ang tawag'],
     sections: [
       {
         h: 'Isulat sa sariling wika, unawain ang iba',
         p: 'Maaari kang magsulat sa Filipino, Ingles o sariling wika at gamitin ang libreng salin sa chat para sa nakasulat na mensahe; nananatiling nakikita ang orihinal. Maaaring mawala ang hinagap ng balbal at lokal na biro, kaya pagtibayin ang mahalaga. Hindi isinasalin ang larawan at hindi awtomatikong isinasalin ang boses sa tawag.',
       },
       {
-        h: 'Pribado ang disenyo, hindi public feed',
-        p: 'Walang public timeline na dapat sundan. Ikaw ang pumipili ng profile na buksan, kung sino ang mananatili sa inbox at kung ano ang ibabahagi; tinatayang lokasyon lang ang nakikita. Gamitin ang block at report kapag may pumipilit ng pera o personal na detalye.',
+        h: 'Pribado ang disenyo, opsyonal ang feed',
+        p: 'Opsyonal ang feed na dapat sundan. Ikaw ang pumipili ng profile na buksan, kung sino ang mananatili sa inbox at kung ano ang ibabahagi; tinatayang lokasyon lang ang nakikita. Gamitin ang block at report kapag may pumipilit ng pera o personal na detalye.',
       },
       {
         h: 'Tawag sa iyong mga tuntunin',
@@ -1087,7 +1087,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         h: 'Libre ang basic at malinaw ang patakaran sa kita',
-        p: 'Libre ang pag-download, pag-browse, pribadong nakasulat na chat at salin sa nakasulat na mensahe. Opsyonal ang coins para sa regalo at extra at ang VIP. Para sa creator na pumipili ng opsyonal na bayad na tawag: 60% ang taning, $75 minimum withdrawal pagkatapos ng 72-oras na hold, buwanang payout tuwing ika-5 may KYC, at walang garantiya ng kita.',
+        p: 'Libre ang pag-download, pag-browse, pribadong nakasulat na chat at salin sa nakasulat na mensahe. Opsyonal ang coins para sa regalo at extra at ang VIP. Para sa creator na pumipili ng opsyonal na bayad na tawag: 60% ang taning, $20 minimum withdrawal pagkatapos ng 72-oras na hold, minggu-mingging payout tuwing Lunes may KYC, at walang garantiya ng kita.',
       },
     ],
     faqs: [
@@ -1097,7 +1097,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         q: 'Ligtas ba ang Sigo para sa mga OFW at kababaihang nasa abroad?',
-        a: 'Walang public feed ang Sigo, tinatayang lokasyon lang ang ipinapakita at may block at report. Huwag magpadala ng pera, password o eksaktong address sa bagong kakilala.',
+        a: 'Opsyonal ang feed ang Sigo, tinatayang lokasyon lang ang ipinapakita at may block at report. Huwag magpadala ng pera, password o eksaktong address sa bagong kakilala.',
       },
       {
         q: 'Kailangan ba talagang tumawag?',
@@ -1105,7 +1105,7 @@ export const WOMEN_EDITORIAL_LANDINGS = [
       },
       {
         q: 'Ano ang patakaran sa kita sa bayad na tawag?',
-        a: '60% sa creator, $75 minimum withdrawal pagkatapos ng 72-oras na hold, may KYC at buwanang payout tuwing ika-5. Depende sa totoong tawag ang kita at walang garantiya.',
+        a: '60% sa creator, $20 minimum withdrawal pagkatapos ng 72-oras na hold, may KYC at minggu-mingging payout tuwing Lunes. Depende sa totoong tawag ang kita at walang garantiya.',
       },
     ],
     linksTitle: 'Higit pang gabay para sa kababaihang Pilipina',

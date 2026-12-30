@@ -16,6 +16,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useContentConsent } from '@/features/legal/useContentConsent';
 import { createPrivatePhoto, toPrivatePhotoError } from '@/features/privatePhotos/api';
 import { uploadPrivatePhoto, pickPrivatePhoto, type PickedPrivatePhoto } from '@/features/privatePhotos/media';
+import { useScreenProtection } from '@/features/security/useScreenProtection';
 import {
   PRIVATE_BADGE_GRADIENT,
   PRIVATE_GRADIENT,
@@ -66,6 +67,11 @@ function NewPrivatePhotoScreenInner() {
   const validPrice = Number.isFinite(price) && price >= MIN_PRICE && price <= MAX_PRICE;
   const sellerShare = validPrice ? Math.floor((price * 60) / 100) : 0;
   const commission = validPrice ? price - sellerShare : 0;
+
+  // Seçilen özel fotoğraf önizlemesi ekranda açıkken yakalama engellenir.
+  useScreenProtection('private-photo-new', Boolean(picked), {
+    surface: 'private_photo_detail',
+  });
 
   async function choose(source: 'library' | 'camera') {
     setError(null);

@@ -93,3 +93,15 @@ export function initials(name: string | null | undefined): string {
   if (!name) return '?';
   return name.trim().slice(0, 2).toUpperCase();
 }
+
+/**
+ * Kripto varış adresi maskesi — sunucudaki crypto_address_mask() ile aynı
+ * kural (ilk 6 … son 6). Yalnızca gösterim içindir; ham adres gerektiğinde
+ * yönetim ekranları sunucudan dönen tam değeri kullanır.
+ */
+export function maskCryptoAddress(address: string | null | undefined): string {
+  if (!address) return '—';
+  const value = address.trim();
+  if (value.length <= 12) return value;
+  return `${value.slice(0, 6)}…${value.slice(-6)}`;
+}

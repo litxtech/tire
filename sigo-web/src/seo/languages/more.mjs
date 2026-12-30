@@ -50,7 +50,7 @@ export const FR = {
     h1b: 'à votre rythme.',
     sub: 'Découvrez de vrais profils, lancez une conversation privée et passez à l’appel vidéo uniquement quand vous le souhaitez tous les deux. Vous gardez le contrôle.',
     free: 'Téléchargement gratuit',
-    noFeed: 'Aucun fil public',
+    noFeed: 'Fil optionnel',
     adults: 'Adultes 18+',
     webApp: 'Ouvrir Sigo sur le web',
     webAppNote: 'Le même compte, les mêmes conversations.',
@@ -84,7 +84,7 @@ export const FR = {
   featuresPage: {
     h1: 'Un espace privé pour découvrir, discuter et appeler.',
     intro:
-      'Sigo réunit la découverte à proximité, les conversations privées, la traduction et les appels dans une seule application, sans fil public ni course à la popularité. Voici ce que vous pouvez utiliser et comment chaque partie fonctionne.',
+      'Sigo réunit la découverte à proximité, les conversations privées, la traduction et les appels dans une seule application, avec un fil optionnel ni course à la popularité. Voici ce que vous pouvez utiliser et comment chaque partie fonctionne.',
     sections: [
       {
         h: 'La confidentialité est un réglage, pas une promesse',
@@ -138,7 +138,7 @@ export const FR = {
       },
       {
         title: 'Privé par défaut',
-        body: 'Aucun fil public, aucun nombre d’abonnés. Vos conversations restent entre vous et les personnes que vous choisissez.',
+        body: 'Le fil est optionnel et il n’y a pas de nombre d’abonnés. Vos conversations restent entre vous et les personnes que vous choisissez.',
       },
     ],
     panelBadge: '18+ uniquement',
@@ -287,7 +287,7 @@ export const FR = {
     cookieSettings: 'Paramètres des cookies',
     learnMore: 'En savoir plus',
     free: 'Téléchargement gratuit',
-    noFeed: 'Aucun fil public',
+    noFeed: 'Fil optionnel',
     adults: 'Adultes 18+',
     sameAccount: 'Le même compte, les mêmes conversations.',
     downloadFor: 'Télécharger pour iOS et Android',
@@ -349,7 +349,7 @@ export const DE = {
     h1b: 'zu deinen Bedingungen.',
     sub: 'Entdecke echte Profile, starte ein privates Gespräch und wechsle nur dann zum Videoanruf, wenn ihr beide wollt. Du bestimmst das Tempo.',
     free: 'Kostenloser Download',
-    noFeed: 'Kein öffentlicher Feed',
+    noFeed: 'Feed ist optional',
     adults: 'Nur Erwachsene 18+',
     webApp: 'Sigo im Web öffnen',
     webAppNote: 'Dasselbe Konto, dieselben Gespräche.',
@@ -383,7 +383,7 @@ export const DE = {
   featuresPage: {
     h1: 'Ein privater Ort zum Entdecken, Chatten und Anrufen.',
     intro:
-      'Sigo vereint Umgebungssuche, private Gespräche, Übersetzung und Anrufe in einer App – ohne öffentlichen Feed oder Beliebtheitswettbewerb. Das kannst du nutzen und so funktioniert es.',
+      'Sigo vereint Umgebungssuche, private Gespräche, Übersetzung und Anrufe in einer App – mit optionalem Feed oder Beliebtheitswettbewerb. Das kannst du nutzen und so funktioniert es.',
     sections: [
       {
         h: 'Datenschutz ist eine Einstellung, kein Versprechen',
@@ -437,7 +437,7 @@ export const DE = {
       },
       {
         title: 'Standardmäßig privat',
-        body: 'Kein öffentlicher Feed, keine Follower-Zahlen. Deine Gespräche bleiben zwischen dir und den Menschen, die du auswählst.',
+        body: 'Der Feed ist optional, es gibt keine Follower-Zahlen. Deine Gespräche bleiben zwischen dir und den Menschen, die du auswählst.',
       },
     ],
     panelBadge: 'Nur 18+',
@@ -586,7 +586,7 @@ export const DE = {
     cookieSettings: 'Cookie-Einstellungen',
     learnMore: 'Mehr erfahren',
     free: 'Kostenloser Download',
-    noFeed: 'Kein öffentlicher Feed',
+    noFeed: 'Feed ist optional',
     adults: 'Nur Erwachsene 18+',
     sameAccount: 'Dasselbe Konto, dieselben Gespräche.',
     downloadFor: 'Für iOS und Android herunterladen',
@@ -648,7 +648,7 @@ export const RU = {
     h1b: 'на своих условиях.',
     sub: 'Находите реальные профили, начинайте приватный разговор и переходите к видеозвонку только когда этого хотят оба. Темп задаёте вы.',
     free: 'Бесплатно скачать',
-    noFeed: 'Без публичной ленты',
+    noFeed: 'Лента — по желанию',
     adults: 'Только взрослые 18+',
     webApp: 'Открыть Sigo в вебе',
     webAppNote: 'Тот же аккаунт, те же разговоры.',
@@ -682,7 +682,7 @@ export const RU = {
   featuresPage: {
     h1: 'Одно приватное место для знакомств, чата и звонков.',
     intro:
-      'Sigo объединяет поиск людей рядом, приватные разговоры, перевод и звонки в одном приложении — без публичной ленты и борьбы за популярность. Вот что доступно и как это работает.',
+      'Sigo объединяет поиск людей рядом, приватные разговоры, перевод и звонки в одном приложении — публичная лента — по желанию и борьбы за популярность. Вот что доступно и как это работает.',
     sections: [
       {
         h: 'Приватность — это настройка, а не обещание',
@@ -736,7 +736,7 @@ export const RU = {
       },
       {
         title: 'Приватность по умолчанию',
-        body: 'Без публичной ленты и счётчиков подписчиков. Ваши разговоры остаются между вами и теми, кого вы выбрали.',
+        body: 'Лента — по желанию, счётчиков подписчиков нет. Ваши разговоры остаются между вами и теми, кого вы выбрали.',
       },
     ],
     panelBadge: 'Только 18+',
@@ -885,7 +885,7 @@ export const RU = {
     cookieSettings: 'Настройки cookie',
     learnMore: 'Подробнее',
     free: 'Бесплатно скачать',
-    noFeed: 'Без публичной ленты',
+    noFeed: 'Лента — по желанию',
     adults: 'Только взрослые 18+',
     sameAccount: 'Тот же аккаунт, те же разговоры.',
     downloadFor: 'Скачать для iOS и Android',
@@ -947,7 +947,7 @@ export const HI = {
     h1b: 'अपनी शर्तों पर।',
     sub: 'असली प्रोफाइल खोजें, निजी बातचीत शुरू करें और वीडियो कॉल पर तभी जाएं जब दोनों चाहें। गति आपके हाथ में है।',
     free: 'मुफ्त डाउनलोड',
-    noFeed: 'कोई सार्वजनिक फ़ीड नहीं',
+    noFeed: 'फ़ीड वैकल्पिक है',
     adults: 'केवल 18+',
     webApp: 'Sigo को वेब पर खोलें',
     webAppNote: 'वही खाता, वही बातचीत।',
@@ -1035,7 +1035,7 @@ export const HI = {
       },
       {
         title: 'डिफ़ॉल्ट रूप से निजी',
-        body: 'कोई सार्वजनिक फ़ीड नहीं, फॉलोअर संख्या नहीं। आपकी बातचीत आपके और आपके चुने हुए लोगों के बीच रहती है।',
+        body: 'फ़ीड वैकल्पिक है, फॉलोअर संख्या नहीं। आपकी बातचीत आपके और आपके चुने हुए लोगों के बीच रहती है।',
       },
     ],
     panelBadge: 'केवल 18+',
@@ -1184,7 +1184,7 @@ export const HI = {
     cookieSettings: 'कुकी सेटिंग',
     learnMore: 'अधिक जानें',
     free: 'मुफ्त डाउनलोड',
-    noFeed: 'कोई सार्वजनिक फ़ीड नहीं',
+    noFeed: 'फ़ीड वैकल्पिक है',
     adults: 'केवल 18+',
     sameAccount: 'वही खाता, वही बातचीत।',
     downloadFor: 'iOS और Android के लिए डाउनलोड करें',
@@ -1246,7 +1246,7 @@ export const ID = {
     h1b: 'dengan caramu sendiri.',
     sub: 'Temukan profil asli, mulai percakapan pribadi, dan beralih ke panggilan video hanya saat kalian berdua mau. Kamu yang mengatur tempo.',
     free: 'Gratis diunduh',
-    noFeed: 'Tanpa feed publik',
+    noFeed: 'Feed bersifat opsional',
     adults: 'Hanya dewasa 18+',
     webApp: 'Buka Sigo di web',
     webAppNote: 'Akun sama, percakapan sama.',
@@ -1280,7 +1280,7 @@ export const ID = {
   featuresPage: {
     h1: 'Satu tempat pribadi untuk menemukan, chat, dan menelepon.',
     intro:
-      'Sigo menyatukan penemuan di sekitar, percakapan pribadi, terjemahan, dan panggilan dalam satu aplikasi — tanpa feed publik atau ajang popularitas. Ini yang bisa kamu gunakan dan cara kerjanya.',
+      'Sigo menyatukan penemuan di sekitar, percakapan pribadi, terjemahan, dan panggilan dalam satu aplikasi — dengan feed yang opsional dan tanpa ajang popularitas. Ini yang bisa kamu gunakan dan cara kerjanya.',
     sections: [
       {
         h: 'Privasi adalah pengaturan, bukan janji',
@@ -1334,7 +1334,7 @@ export const ID = {
       },
       {
         title: 'Pribadi secara default',
-        body: 'Tanpa feed publik dan jumlah pengikut. Percakapanmu hanya antara kamu dan orang-orang yang kamu pilih.',
+        body: 'Feed bersifat opsional dan tidak ada penghitung pengikut. Percakapanmu hanya antara kamu dan orang-orang yang kamu pilih.',
       },
     ],
     panelBadge: 'Hanya 18+',
@@ -1483,7 +1483,7 @@ export const ID = {
     cookieSettings: 'Pengaturan cookie',
     learnMore: 'Pelajari lebih lanjut',
     free: 'Gratis diunduh',
-    noFeed: 'Tanpa feed publik',
+    noFeed: 'Feed bersifat opsional',
     adults: 'Hanya dewasa 18+',
     sameAccount: 'Akun sama, percakapan sama.',
     downloadFor: 'Unduh untuk iOS dan Android',
@@ -1545,7 +1545,7 @@ export const TH = {
     h1b: 'ในแบบของคุณ',
     sub: 'ค้นพบโปรไฟล์จริง เริ่มบทสนทนาส่วนตัว และเปลี่ยนเป็นวิดีโอคอลเมื่อทั้งสองฝ่ายต้องการ จังหวะอยู่ในมือคุณ',
     free: 'ดาวน์โหลดฟรี',
-    noFeed: 'ไม่มีฟีดสาธารณะ',
+    noFeed: 'ฟีดเลือกเปิดได้',
     adults: 'ผู้ใหญ่ 18+ เท่านั้น',
     webApp: 'เปิด Sigo บนเว็บ',
     webAppNote: 'บัญชีเดิม บทสนทนาเดิม',
@@ -1579,7 +1579,7 @@ export const TH = {
   featuresPage: {
     h1: 'พื้นที่ส่วนตัวสำหรับค้นพบ แชท และโทร',
     intro:
-      'Sigo รวมการค้นพบคนใกล้คุณ บทสนทนาส่วนตัว การแปล และการโทรไว้ในแอปเดียว โดยไม่มีฟีดสาธารณะหรือการแข่งขันความนิยม นี่คือสิ่งที่คุณใช้ได้และวิธีทำงานของแต่ละส่วน',
+      'Sigo รวมการค้นพบคนใกล้คุณ บทสนทนาส่วนตัว การแปล และการโทรไว้ในแอปเดียว โดยฟีดเลือกเปิดได้หรือการแข่งขันความนิยม นี่คือสิ่งที่คุณใช้ได้และวิธีทำงานของแต่ละส่วน',
     sections: [
       {
         h: 'ความเป็นส่วนตัวคือการตั้งค่า ไม่ใช่คำสัญญา',
@@ -1633,7 +1633,7 @@ export const TH = {
       },
       {
         title: 'ส่วนตัวเป็นค่าเริ่มต้น',
-        body: 'ไม่มีฟีดสาธารณะและจำนวนผู้ติดตาม บทสนทนาของคุณอยู่ระหว่างคุณกับคนที่คุณเลือก',
+        body: 'ฟีดเลือกเปิดได้และไม่มีจำนวนผู้ติดตาม บทสนทนาของคุณอยู่ระหว่างคุณกับคนที่คุณเลือก',
       },
     ],
     panelBadge: '18+ เท่านั้น',
@@ -1782,7 +1782,7 @@ export const TH = {
     cookieSettings: 'การตั้งค่าคุกกี้',
     learnMore: 'เรียนรู้เพิ่มเติม',
     free: 'ดาวน์โหลดฟรี',
-    noFeed: 'ไม่มีฟีดสาธารณะ',
+    noFeed: 'ฟีดเลือกเปิดได้',
     adults: 'ผู้ใหญ่ 18+',
     sameAccount: 'บัญชีเดิม บทสนทนาเดิม',
     downloadFor: 'ดาวน์โหลดสำหรับ iOS และ Android',

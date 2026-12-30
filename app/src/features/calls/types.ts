@@ -52,6 +52,11 @@ export interface CallRecord {
   billedSeconds: number;
   chargedCoins: number;
   callChargeId: string | null;
+  /**
+   * Bu görüşmede platform tarafından karşılanan dakika sayısı (hoş geldin
+   * hakkı). 0 ise hak kullanılmadı; arayanın cüzdanından hiç coin düşmez.
+   */
+  welcomeMinutes: number;
 }
 
 /** Sunucu satırındaki durumlar; istemci bağlantı durumlarını ayrıca izler. */

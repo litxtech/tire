@@ -1,14 +1,19 @@
 import { Ionicons } from '@expo/vector-icons';
 import { FeatureGuard, useFeature } from '@/features/featureControls';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ComponentProps } from 'react';
 import { ActivityIndicator, Alert, AppState, Linking, Platform, Switch, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { BackHeader } from '@/components/ui/BackHeader';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { ListRow } from '@/components/ui/ListRow';
 import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import { adminRpc, type AdminMe } from '@/features/admin/api';
+import { useAdminQuery } from '@/features/admin/hooks';
+import { useCallPreferences } from '@/features/calls/preferences';
 import {
   fetchNotificationSettings,
   updateNotificationSettings,
@@ -25,6 +30,7 @@ import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 
 type SettingKey = keyof NotificationSettings;
+type IconName = ComponentProps<typeof Ionicons>['name'];
 
 interface NotificationSettingsSnapshot {
   settings: NotificationSettings;
@@ -54,6 +60,9 @@ const SECTIONS: {
       { key: 'comments', label: 'notifications.prefs.comments' },
       { key: 'friendRequests', label: 'notifications.prefs.friendRequests' },
       { key: 'profileViews', label: 'notifications.prefs.profileViews' },
+      { key: 'stories', label: 'notifications.prefs.stories' },
+      { key: 'liveStarts', label: 'notifications.prefs.liveStarts' },
+      { key: 'autoMatch', label: 'notifications.prefs.autoMatch' },
     ],
   },
   {
@@ -71,11 +80,25 @@ const SECTIONS: {
       { key: 'privatePhotoSales', label: 'notifications.prefs.privatePhotoSales' },
       { key: 'gifts', label: 'notifications.prefs.gifts' },
       { key: 'weeklyWealth', label: 'notifications.prefs.weeklyWealth' },
+      { key: 'referral', label: 'notifications.prefs.referral' },
+    ],
+  },
+  {
+    title: 'notifications.prefs.agencySection',
+    rows: [
+      { key: 'publisher', label: 'notifications.prefs.publisher' },
+      { key: 'agency', label: 'notifications.prefs.agency' },
     ],
   },
   {
     title: 'notifications.prefs.system',
-    rows: [{ key: 'announcements', label: 'notifications.prefs.announcements' }],
+    rows: [
+      { key: 'announcements', label: 'notifications.prefs.announcements' },
+      { key: 'reengagement', label: 'notifications.prefs.reengagement' },
+      { key: 'accountNotices', label: 'notifications.prefs.accountNotices' },
+      { key: 'adminWarnings', label: 'notifications.prefs.adminWarnings' },
+      { key: 'adminAlerts', label: 'notifications.prefs.adminAlerts' },
+    ],
   },
 ];
 
@@ -89,8 +112,31 @@ export default function NotificationSettingsScreen() {
 
 function NotificationSettingsScreenInner() {
   const { t } = useI18n();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, isAdmin: isListedAdmin } = useAuth();
+  const { prefs, update: updateCallPrefs } = useCallPreferences();
+  // Yönetim içi bildirim anahtarları yalnızca yöneticilere anlamlıdır.
+  const adminCheck = useAdminQuery(
+    useCallback(() => adminRpc<AdminMe>('admin_me').catch(() => null), [])
+  );
+  const isAdmin = isListedAdmin || adminCheck.data !== null;
   const profileViewsOn = useFeature('notifications.profile_views');
+  // Hikâye anahtarı kapalıyken gereksiz bir tercih satırı gösterilmez.
+  const storiesOn = useFeature('stories.enabled');
+  // Canlı yayın başlangıç bildirimleri bayrağı kapalıyken (altyapı hazır,
+  // gönderim kapalı) bu tercih satırı da gösterilmez.
+  const liveStartsOn = useFeature('live.start_notifications');
+  // Ana Ayarlar ekranından buraya taşınan anahtarlar, eski yönetici
+  // kontrolleriyle aynı bayraklara bağlı kalır.
+  const pushWealthOn = useFeature('settings.push_wealth');
+  const pushFriendsOn = useFeature('settings.push_friends');
+  const callIncomingOn = useFeature('settings.call_incoming');
+  const callSystemOn = useFeature('settings.call_system_settings');
+  // Aramalar bölümü de aynı bayraklarla Bildirim ayarları içine taşındı.
+  const callVibOn = useFeature('settings.call_vibration');
+  const callMiniOn = useFeature('settings.call_mini_window');
+  const callDndOn = useFeature('settings.call_dnd');
+  const callRingtoneOn = useFeature('settings.call_ringtone');
+  const callRingbackOn = useFeature('settings.call_ringback');
   const userId = user?.id ?? null;
   const initialCache = userId ? notificationSettingsCache.get(userId) ?? null : null;
   const [settings, setSettings] = useState<NotificationSettings | null>(
@@ -142,6 +188,8 @@ function NotificationSettingsScreenInner() {
         writeNotificationSettingsCache(userId, value);
         setSettings(value);
         setFailed(false);
+        // Gelen arama bildirimi cihazdaki kopyayla da eşitlenir.
+        updateCallPrefs({ incomingCalls: value.calls });
       })
       .catch(() => {
         if (active && !notificationSettingsCache.get(userId)) setFailed(true);
@@ -152,13 +200,14 @@ function NotificationSettingsScreenInner() {
     return () => {
       active = false;
     };
-  }, [authLoading, userId]);
+  }, [authLoading, updateCallPrefs, userId]);
 
   const toggle = async (key: SettingKey) => {
     if (!settings || pending) return;
     const previous = settings;
     const next = !settings[key];
     setSettings({ ...settings, [key]: next });
+    if (key === 'calls') updateCallPrefs({ incomingCalls: next });
     setPending(key);
     try {
       const server = await updateNotificationSettings({
@@ -168,7 +217,15 @@ function NotificationSettingsScreenInner() {
       setSettings(server);
     } catch {
       setSettings(previous);
-      Alert.alert(t('errors.saveFailed'));
+      if (key === 'calls') updateCallPrefs({ incomingCalls: previous.calls });
+      // Taşınan anahtarlar kendi özel hata metnini korur.
+      const message =
+        key === 'weeklyWealth'
+          ? t('wealth.push.error')
+          : key === 'friendRequests'
+            ? t('feed.errors.savePush')
+            : t('errors.saveFailed');
+      Alert.alert(message);
     } finally {
       setPending(null);
     }
@@ -178,6 +235,76 @@ function NotificationSettingsScreenInner() {
     Platform.OS === 'android' &&
     health !== null &&
     (health.permission !== 'granted' || !health.channelReady);
+
+  // Ana Ayarlar'daki "Aramalar" bölümü buraya taşındı: arama bildirimleri
+  // anahtarıyla aynı yerde durur, cihaz tercihleri yine yerel olarak yazılır.
+  const callRows: {
+    key: string;
+    icon: IconName;
+    label: TranslationKey;
+    hint: TranslationKey;
+    value: boolean;
+    onChange?: (value: boolean) => void;
+    disabled?: boolean;
+  }[] = [];
+  if (callVibOn) {
+    callRows.push({
+      key: 'vibration',
+      icon: 'phone-portrait-outline',
+      label: 'settings.vibration',
+      hint: 'settings.vibrationHint',
+      value: prefs.vibration,
+      onChange: (value) => updateCallPrefs({ vibration: value }),
+    });
+  }
+  if (callMiniOn) {
+    callRows.push({
+      key: 'miniWindow',
+      icon: 'browsers-outline',
+      label: 'settings.miniWindow',
+      hint: 'settings.miniWindowHint',
+      value: prefs.miniWindow,
+      onChange: (value) => updateCallPrefs({ miniWindow: value }),
+    });
+  }
+  if (callDndOn) {
+    callRows.push({
+      key: 'dnd',
+      icon: 'moon-outline',
+      label: 'settings.dnd',
+      hint: 'settings.dndHint',
+      value: prefs.dnd,
+      onChange: (value) => updateCallPrefs({ dnd: value }),
+    });
+  }
+  if (callRingtoneOn) {
+    callRows.push({
+      key: 'ringtone',
+      icon: 'musical-notes-outline',
+      label: 'settings.ringtone',
+      hint: 'settings.ringtoneHint',
+      value: prefs.ringtone,
+      onChange: (value) => updateCallPrefs({ ringtone: value }),
+    });
+  }
+  if (callRingbackOn) {
+    callRows.push({
+      key: 'ringback',
+      icon: 'volume-medium-outline',
+      label: 'settings.ringback',
+      hint: 'settings.ringbackHint',
+      value: prefs.ringback,
+      onChange: (value) => updateCallPrefs({ ringback: value }),
+    });
+  }
+  callRows.push({
+    key: 'systemPip',
+    icon: 'albums-outline',
+    label: 'settings.systemPip',
+    hint: 'settings.nativePendingHint',
+    value: prefs.systemPip,
+    disabled: true,
+  });
 
   if (!authLoading && !user) {
     return (
@@ -191,9 +318,29 @@ function NotificationSettingsScreenInner() {
   return (
     <Screen scroll>
       <BackHeader title={t('notifications.settingsTitle')} fallbackHref="/notifications" />
-      <AppText variant="caption" color={colors.textSecondary} style={{ marginBottom: spacing.lg }}>
+      <AppText variant="caption" color={colors.textSecondary} style={{ marginBottom: spacing.md }}>
         {t('notifications.settingsSubtitle')}
       </AppText>
+
+      {/* Küçük bilgilendirme: kullanıcı hangi anahtarların ne işe yaradığını
+          tek bakışta görsün; metin uygulama diline göre çevrilir. */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.sm,
+          borderRadius: radius.md,
+          backgroundColor: colors.accentSoft,
+          paddingHorizontal: spacing.md,
+          paddingVertical: spacing.sm,
+          marginBottom: spacing.lg,
+        }}
+      >
+        <Ionicons name="information-circle-outline" size={16} color={colors.accent} />
+        <AppText variant="caption" color={colors.textSecondary} style={{ flex: 1 }}>
+          {t('notifications.prefs.tip')}
+        </AppText>
+      </View>
 
       {osBlocked ? (
         <View
@@ -232,7 +379,14 @@ function NotificationSettingsScreenInner() {
         <>
           {SECTIONS.map((section) => {
             const rows = section.rows.filter(
-              (row) => row.key !== 'profileViews' || profileViewsOn
+              (row) =>
+                (row.key !== 'profileViews' || profileViewsOn) &&
+                (row.key !== 'weeklyWealth' || pushWealthOn) &&
+                (row.key !== 'friendRequests' || pushFriendsOn) &&
+                (row.key !== 'liveStarts' || liveStartsOn) &&
+                (row.key !== 'calls' || callIncomingOn) &&
+                (!(row.key === 'stories') || storiesOn) &&
+                (!(row.key === 'adminWarnings' || row.key === 'adminAlerts') || isAdmin)
             );
             if (rows.length === 0) return null;
             return (
@@ -284,6 +438,99 @@ function NotificationSettingsScreenInner() {
               </View>
             );
           })}
+
+          {/* Aramalar: ana Ayarlar ekranından taşınan cihaz tercihleri. */}
+          <View style={{ marginBottom: spacing.lg }}>
+            <AppText
+              variant="caption"
+              color={colors.muted}
+              style={{ marginBottom: spacing.sm, fontWeight: '600' }}
+            >
+              {t('settings.calls')}
+            </AppText>
+            <View
+              style={{
+                borderRadius: radius.lg,
+                backgroundColor: colors.surface,
+                overflow: 'hidden',
+              }}
+            >
+              {callRows.map((row, index) => (
+                <View
+                  key={row.key}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: spacing.md,
+                    paddingHorizontal: spacing.lg,
+                    paddingVertical: spacing.md,
+                    opacity: row.disabled ? 0.5 : 1,
+                    borderTopWidth: index === 0 ? 0 : 1,
+                    borderTopColor: colors.border,
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: radius.sm,
+                      backgroundColor: row.disabled ? colors.surfaceStrong : colors.accentSoft,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Ionicons
+                      name={row.icon}
+                      size={17}
+                      color={row.disabled ? colors.muted : colors.accent}
+                    />
+                  </View>
+                  <View style={{ flex: 1, gap: 1 }}>
+                    <AppText variant="body" style={{ fontWeight: '500' }}>
+                      {t(row.label)}
+                    </AppText>
+                    <AppText variant="caption" color={colors.textSecondary}>
+                      {t(row.hint)}
+                    </AppText>
+                  </View>
+                  {row.disabled ? (
+                    <Badge label={t('common.soon')} tone="neutral" />
+                  ) : null}
+                  <Switch
+                    value={row.value}
+                    onValueChange={row.onChange}
+                    disabled={row.disabled}
+                    trackColor={{ false: colors.surfaceStrong, true: colors.accent }}
+                    thumbColor={colors.background}
+                    ios_backgroundColor={colors.surfaceStrong}
+                  />
+                </View>
+              ))}
+            </View>
+          </View>
+
+          {/* Cihaz düzeyindeki bildirim izni: ana Ayarlar ekranından buraya
+              taşındı, tek yerden yönetilir. */}
+          {callSystemOn ? (
+            <View
+              style={{
+                borderRadius: radius.lg,
+                backgroundColor: colors.surface,
+                paddingHorizontal: spacing.lg,
+                marginBottom: spacing.lg,
+              }}
+            >
+              <ListRow
+                icon="phone-portrait-outline"
+                iconBackground={colors.accentSoft}
+                iconColor={colors.accent}
+                title={t('settings.systemNotifications')}
+                subtitle={t('settings.systemNotificationsHint')}
+                showChevron
+                onPress={() => void Linking.openSettings()}
+              />
+            </View>
+          ) : null}
 
           <View
             style={{

@@ -2,7 +2,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -38,6 +38,7 @@ import {
   PRIVATE_PINK_SOFT,
 } from '@/features/privatePhotos/tokens';
 import { markFeedDirty } from '@/features/feed/refreshFlag';
+import { useScreenProtection } from '@/features/security/useScreenProtection';
 import { useTheme } from '@/features/theme/ThemeProvider';
 import { formatDate } from '@/features/profile/utils';
 import { DataError } from '@/services/dataErrors';
@@ -71,13 +72,22 @@ function PrivateSalesScreenInner() {
   const router = useRouter();
   const { mode } = useTheme();
   const dark = isDarkTheme(mode);
+  const { segment: segmentParam } = useLocalSearchParams<{ segment?: string }>();
   const [items, setItems] = useState<PrivatePhotoSaleItem[]>([]);
   const [summary, setSummary] = useState<PrivatePhotoSalesSummary>(EMPTY_SUMMARY);
-  const [segment, setSegment] = useState<Segment>('active');
+  // Profil karosu "Gizli Albüm" olarak satıştan çekilen/kaldırılan kayıtlara getirir.
+  const [segment, setSegment] = useState<Segment>(
+    segmentParam === 'sold' || segmentParam === 'other' ? segmentParam : 'active'
+  );
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
+
+  // Satıcının kendi özel fotoğrafları listelenirken ekran görüntüsü/kayıt engellenir.
+  useScreenProtection('private-photo-sales', true, {
+    surface: 'private_photo_collection',
+  });
 
   const load = useCallback(async (refresh = false) => {
     if (refresh) setRefreshing(true);
@@ -152,7 +162,7 @@ function PrivateSalesScreenInner() {
     {
       key: 'other',
       label: t('privatePhotos.sales.tabOther'),
-      count: summary.withdrawnCount + summary.removedCount,
+      count: summary.withdrawnCount,
       icon: 'archive-outline',
     },
   ];

@@ -1,22 +1,36 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { Image, Linking, Pressable, TextInput, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
 import { colors, radius, spacing } from '@/constants/theme';
+import { ImpersonateIconButton } from '@/features/impersonation/ImpersonateIconButton';
+import { useImpersonationStart } from '@/features/impersonation/useImpersonationStart';
 import {
   SUPPORT_TRANSLATION_LANGUAGES,
   adminErrorMessage,
   adminRpc,
   translateSupportMessages,
   type OfficialThreadAttachment,
-  type SupportPeer,
+  type SupportDossier,
   type SupportThreadKind,
 } from './api';
-import { accountStatus } from './labels';
+import { accountStatus, reportReason, reportStatus } from './labels';
 import { fmtDateTime, fmtNumber, fmtRelative, shortId } from './format';
+import { SUPPORT_CHANNELS } from './supportChannels';
+import {
+  CONTENT_TYPE_LABELS,
+  SCREENSHOT_SURFACE_LABELS,
+  actionLabel,
+  deviceText,
+  durationText,
+  metaText,
+  pageLabel,
+  sourceLabel,
+} from './dossierLabels';
+import { useAdmin } from './AdminContext';
 import { useAdminQuery } from './hooks';
 import {
   ActionPill,
@@ -64,7 +78,9 @@ const LANGUAGE_KEY = 'sigo.admin.supportLang';
 const AUTO_KEY = 'sigo.admin.supportAutoTranslate';
 const DEFAULT_LANGUAGE = 'tr';
 /** Tek açılışta otomatik çevrilecek en yeni balon sayısı. */
-const AUTO_LIMIT = 30;
+const AUTO_LIMIT = 60;
+/** Uzun akışlar Worker'ı bekletmesin diye istekler bu boyutta parçalanır. */
+const TRANSLATE_BATCH = 20;
 
 export interface SupportBubbleData {
   id: string;
@@ -145,23 +161,30 @@ export function useSupportTranslations(
       const key = scopeKey;
       setPending(true);
       patch(key, (base) => ({ ...base, error: null }));
-      translateSupportMessages({ kind, language, items: useful, refresh })
-        .then((result) => {
-          patch(key, (base) => ({
-            ...base,
-            translations: { ...base.translations, ...result.translations },
-          }));
-          if (refresh) {
-            const ids = new Set(useful.map((item) => item.id));
-            patch(key, (base) => {
-              const next = { ...base.hidden };
-              for (const id of ids) delete next[id];
-              return { ...base, hidden: next };
-            });
+      void (async () => {
+        try {
+          for (let index = 0; index < useful.length; index += TRANSLATE_BATCH) {
+            const batch = useful.slice(index, index + TRANSLATE_BATCH);
+            const result = await translateSupportMessages({ kind, language, items: batch, refresh });
+            patch(key, (base) => ({
+              ...base,
+              translations: { ...base.translations, ...result.translations },
+            }));
+            if (refresh) {
+              const ids = new Set(batch.map((item) => item.id));
+              patch(key, (base) => {
+                const next = { ...base.hidden };
+                for (const id of ids) delete next[id];
+                return { ...base, hidden: next };
+              });
+            }
           }
-        })
-        .catch((caught) => patch(key, (base) => ({ ...base, error: adminErrorMessage(caught) })))
-        .finally(() => setPending(false));
+        } catch (caught) {
+          patch(key, (base) => ({ ...base, error: adminErrorMessage(caught) }));
+        } finally {
+          setPending(false);
+        }
+      })();
     },
     [kind, language, scopeKey, patch]
   );
@@ -189,7 +212,7 @@ export function useSupportTranslations(
       requested.current = { key: scopeKey, ids: new Set<string>() };
     }
     for (const item of items) requested.current.ids.add(item.id);
-    run(items.slice(-AUTO_LIMIT), false);
+    run(items, false);
   }, [items, scopeKey, run]);
 
   const setAuto = useCallback(
@@ -544,12 +567,16 @@ export function SupportTranslationBar({ tr }: { tr: SupportTranslations }) {
 /** Balon + çeviri şeridi + sabit yazma alanı olan sohbet ekranı gövdesi. */
 export interface SupportThreadHeaderProps {
   name: string;
+  /** Kanal kimliği: başlığın üstünde "Destek" etiketi gösterir. @sigo sohbetleri normal mesaj gibi görünür (verilmez). */
+  kind?: SupportThreadKind;
   statusText?: string;
   online?: boolean;
   avatarUri?: string | null;
   userId?: string | null;
   fallbackHref?: Href;
   onOpenPeer?: () => void;
+  /** Avatar yanındaki sessiz "Hesabına gir" düğmesi; verilmezse düğme görünmez. */
+  onImpersonate?: () => void;
   onOpenSettings?: () => void;
   onRefresh?: () => void;
   badge?: string;
@@ -560,18 +587,23 @@ export interface SupportThreadHeaderProps {
  * yalnızca simge düğmeler. Künye kartı başlığın altında yer kaplamaz, simgeden
  * alt panele açılır.
  */
+/** Girdi `onOpenPeer` alt paneli ile aynıdır; geçiş sessizdir (kullanıcıya bildirim gitmez). */
 export function SupportThreadHeader({
   name,
+  kind,
   statusText,
   online,
   avatarUri,
   userId,
-  fallbackHref = '/admin/support',
+  fallbackHref = '/destek',
   onOpenPeer,
+  onImpersonate,
   onOpenSettings,
   onRefresh,
   badge,
 }: SupportThreadHeaderProps) {
+  const channel = kind ? SUPPORT_CHANNELS[kind] : null;
+  const channelAccent = kind === 'ticket' ? colors.warning : colors.accent;
   return (
     <View
       style={{
@@ -596,7 +628,20 @@ export function SupportThreadHeader({
       </Pressable>
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         <Avatar uri={avatarUri ?? undefined} name={name.slice(0, 1)} userId={userId ?? undefined} size={38} />
+        {onImpersonate ? <ImpersonateIconButton onPress={onImpersonate} /> : null}
         <View style={{ flex: 1, gap: 1 }}>
+          {channel ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Ionicons name={channel.icon} size={11} color={channelAccent} />
+              <AppText
+                variant="small"
+                color={channelAccent}
+                style={{ fontSize: 10, fontWeight: '700', letterSpacing: 0.4 }}
+              >
+                {channel.badge}
+              </AppText>
+            </View>
+          ) : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <AppText variant="body" numberOfLines={1} style={{ fontWeight: '600', flexShrink: 1 }}>
               {name}
@@ -663,6 +708,10 @@ interface SupportComposerProps {
   note?: string;
   error?: string | null;
   success?: string | null;
+  /** Yazı kutusunun üstüne yerleşen ek şeridi (örn. seçilen fotoğraflar). */
+  extra?: ReactNode;
+  /** Metin boş olsa bile göndermeye izin verir (yalnızca ek gönderimi). */
+  sendEnabled?: boolean;
 }
 
 /** Kalıcı alt yazma çubuğu: balon listesi ekranın tamamını kaplar. */
@@ -677,8 +726,11 @@ export function SupportComposer({
   note,
   error,
   success,
+  extra,
+  sendEnabled,
 }: SupportComposerProps) {
-  const canSend = Boolean(value.trim()) && !sending && !disabled;
+  const hasContent = Boolean(value.trim()) || Boolean(sendEnabled);
+  const canSend = hasContent && !sending && !disabled;
 
   return (
     <View
@@ -704,6 +756,7 @@ export function SupportComposer({
           </AppText>
         </View>
       ) : null}
+      {extra}
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm, paddingBottom: spacing.sm }}>
         <TextInput
           value={value}
@@ -758,9 +811,69 @@ export function SupportComposer({
   );
 }
 
+function DossierSection({
+  title,
+  children,
+}: PropsWithChildren<{ title: string }>) {
+  return (
+    <View style={{ gap: spacing.xs }}>
+      <AppText variant="caption" style={{ fontWeight: '700' }}>
+        {title}
+      </AppText>
+      {children}
+    </View>
+  );
+}
+
+function dossierReportLine(report: {
+  reason: string;
+  status: string;
+  counterpart_username: string;
+  created_at: string;
+  content_type: string | null;
+  content_preview: string | null;
+  details: string | null;
+}) {
+  const status = reportStatus(report.status);
+  const reason = reportReason(report.reason);
+  return (
+    <View
+      key={`${report.reason}-${report.created_at}`}
+      style={{ gap: 2, paddingVertical: 4 }}
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          gap: spacing.xs,
+          flexWrap: 'wrap',
+          alignItems: 'center',
+        }}
+      >
+        <StatusBadge label={status.label} tone={status.tone} />
+        <StatusBadge label={reason.label} tone={reason.tone} />
+        <AppText variant="small" color={colors.textSecondary}>
+          @{report.counterpart_username} · {fmtDateTime(report.created_at)}
+        </AppText>
+      </View>
+      {report.content_type ? (
+        <AppText variant="small" color={colors.textSecondary}>
+          {CONTENT_TYPE_LABELS[report.content_type] ?? report.content_type}:{' '}
+          {report.content_preview ?? 'içerik özeti yok'}
+        </AppText>
+      ) : null}
+      {report.details ? (
+        <AppText variant="small" color={colors.textSecondary}>
+          Açıklama: {report.details}
+        </AppText>
+      ) : null}
+    </View>
+  );
+}
+
 /**
- * Konuşan kullanıcının künyesi alt panelde: yazan kim, ne kadar yüklemiş, VIP
- * mi, kaç talebi var. Sohbet ekranını işgal etmez; tam kayıt oradan açılır.
+ * Destek sohbetindeki "Kullanıcı bilgileri" alt paneli: künye, cihaz, son
+ * tıklanan sekmeler, işlemler, tahmini çökme belirtisi, şikayetler ve ekran
+ * görüntüsü denemeleri (admin_user_dossier).
  */
 export function SupportPeerSheet({
   userId,
@@ -772,48 +885,95 @@ export function SupportPeerSheet({
   onClose: () => void;
 }) {
   const peer = useAdminQuery(
-    useCallback(() => adminRpc<SupportPeer>('admin_support_peer', { p_user_id: userId }), [userId])
+    useCallback(
+      () => adminRpc<SupportDossier>('admin_user_dossier', { p_user_id: userId }),
+      [userId]
+    )
   );
 
+  const { has, me } = useAdmin();
+  const { confirmAndEnter: confirmImpersonation } = useImpersonationStart();
+
   const row = peer.data;
+  const canImpersonate = Boolean(
+    row &&
+      has('users.impersonate') &&
+      row.user_id !== me?.user_id &&
+      (!row.is_admin || me?.role === 'super_admin')
+  );
   const levelName = row?.level ? (row.level.name?.tr ?? row.level.name?.en ?? row.level.code) : '—';
   const status = row ? accountStatus(row.account_status) : null;
+  const activity = row?.activity ?? null;
+  const crash = activity?.crash ?? null;
+  const latestSession = activity?.sessions?.[0] ?? null;
+  const reports = row?.reports ?? null;
 
   return (
     <Sheet
       visible={visible}
-      title="Kullanıcı bilgisi"
-      subtitle={row ? `@${row.username ?? '—'} · ${shortId(row.user_id)}` : 'Künye yükleniyor…'}
+      title="Kullanıcı bilgileri"
+      subtitle={
+        row
+          ? `@${row.username ?? '—'} · ${shortId(row.user_id)}`
+          : 'Kullanıcı bilgileri yükleniyor…'
+      }
       onClose={onClose}
       footer={
         row ? (
-          <ActionPill
-            label="Tam kullanıcı kaydını aç"
-            icon="chevron-forward"
-            tone="accent"
-            onPress={() => {
-              onClose();
-              router.push(`/admin/users/${row.user_id}`);
-            }}
-          />
+          <View style={{ gap: spacing.sm }}>
+            {canImpersonate ? (
+              <ActionPill
+                label="Hesabına gir (sessiz geçiş)"
+                icon="log-in-outline"
+                tone="accent"
+                onPress={() => {
+                  onClose();
+                  confirmImpersonation({
+                    adminUserId: me?.user_id ?? '',
+                    adminEmail: me?.email ?? null,
+                    targetUserId: row.user_id,
+                    targetUsername: row.username,
+                  });
+                }}
+              />
+            ) : null}
+            <ActionPill
+              label="Tam kullanıcı kaydını aç"
+              icon="chevron-forward"
+              tone="accent"
+              onPress={() => {
+                onClose();
+                router.push(`/admin/users/${row.user_id}`);
+              }}
+            />
+          </View>
         ) : null
       }
     >
-      {peer.loading && !row ? <LoadingBlock label="Künye yükleniyor…" /> : null}
+      {peer.loading && !row ? <LoadingBlock label="Kullanıcı bilgileri yükleniyor…" /> : null}
       {peer.error ? <ErrorBlock message={peer.error} onRetry={peer.reload} /> : null}
       {row ? (
         <View style={{ gap: spacing.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            <Avatar uri={row.avatar_url} name={row.first_name ?? row.username ?? '?'} userId={row.user_id} size={48} />
+            <Avatar
+              uri={row.avatar_url}
+              name={row.first_name ?? row.username ?? '?'}
+              userId={row.user_id}
+              size={48}
+            />
             <View style={{ flex: 1, gap: 3 }}>
               <AppText variant="caption">
-                {[row.first_name, row.last_name].filter(Boolean).join(' ').trim() || row.username || '—'}
+                {[row.first_name, row.last_name].filter(Boolean).join(' ').trim() ||
+                  row.username ||
+                  '—'}
               </AppText>
               <View style={{ flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' }}>
                 {status ? <StatusBadge label={status.label} tone={status.tone} /> : null}
                 {row.is_online ? <StatusBadge label="çevrimiçi" tone="success" /> : null}
                 {row.vip?.active ? <StatusBadge label="VIP" tone="accent" /> : null}
-                {row.identity_verified ? <StatusBadge label="doğrulanmış" tone="success" /> : null}
+                {row.identity_verified ? (
+                  <StatusBadge label="doğrulanmış" tone="success" />
+                ) : null}
                 {row.is_admin ? <StatusBadge label="yönetici" tone="warning" /> : null}
               </View>
             </View>
@@ -853,6 +1013,232 @@ export function SupportPeerSheet({
             <InfoBanner tone="info">
               <AppText variant="small">{row.bio}</AppText>
             </InfoBanner>
+          ) : null}
+
+          <DossierSection title="Cihaz ve bağlantı">
+            <KeyValueList
+              rows={[
+                {
+                  label: 'Kayıtlı cihaz',
+                  value: row.client
+                    ? `${deviceText(row.client)} · ${sourceLabel(
+                        row.client.platform === 'web' ? 'web' : 'app'
+                      )} · ${row.client.last_seen_at ? fmtRelative(row.client.last_seen_at) : '—'}`
+                    : 'Cihaz bilgisi kaydedilmemiş',
+                },
+                {
+                  label: 'Son oturum',
+                  value: latestSession
+                    ? `${deviceText(latestSession)} · ${sourceLabel(latestSession.source)}${
+                        latestSession.city || latestSession.country
+                          ? ` · ${[latestSession.country, latestSession.city]
+                              .filter(Boolean)
+                              .join(' / ')}`
+                          : ''
+                      } · ${fmtDateTime(latestSession.started_at)}${
+                        latestSession.is_active
+                          ? ' · şu an aktif'
+                          : latestSession.abrupt
+                            ? ' · kapanış kaydı yok'
+                            : ''
+                      }`
+                    : 'Oturum kaydı yok',
+                },
+                {
+                  label: 'Açtığı sayfa',
+                  value: latestSession
+                    ? `${pageLabel(latestSession.entry_page)} → ${pageLabel(
+                        latestSession.current_page
+                      )}`
+                    : '—',
+                },
+              ]}
+            />
+          </DossierSection>
+
+          {row.permissions.activity ? (
+            <>
+              <DossierSection title="Çökme belirtisi (tahmini)">
+                {crash ? (
+                  <View style={{ gap: spacing.xs }}>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: spacing.xs,
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <StatusBadge
+                        label={crash.suspected ? 'belirti var' : 'belirti yok'}
+                        tone={crash.suspected ? 'danger' : 'success'}
+                      />
+                      {crash.abrupt_sessions_24h > 0 ? (
+                        <StatusBadge label="kesinti var" tone="warning" />
+                      ) : null}
+                      <AppText variant="small" color={colors.textSecondary}>
+                        Son 24 saat: {crash.abrupt_sessions_24h} kesilen oturum ·{' '}
+                        {crash.failure_actions_24h} başarısız işlem
+                      </AppText>
+                    </View>
+                    <KeyValueList
+                      rows={[
+                        {
+                          label: 'Kesilen oturum',
+                          value: `${crash.abrupt_sessions_24h} (24 sa) · ${crash.abrupt_sessions_total} (toplam) · ${crash.open_sessions} açık`,
+                        },
+                        {
+                          label: 'Son kesilme',
+                          value: crash.last_abrupt_at
+                            ? `${fmtDateTime(crash.last_abrupt_at)} (${fmtRelative(
+                                crash.last_abrupt_at
+                              )})`
+                            : '—',
+                        },
+                        {
+                          label: 'Son başarısız işlem',
+                          value: crash.last_failure_action
+                            ? `${actionLabel(crash.last_failure_action.name)}${
+                                crash.last_failure_action.page
+                                  ? ` · ${pageLabel(crash.last_failure_action.page)}`
+                                  : ''
+                              } · ${fmtDateTime(crash.last_failure_action.created_at)}`
+                            : '—',
+                        },
+                      ]}
+                    />
+                    {activity && activity.failures.length > 0 ? (
+                      <View style={{ gap: 2 }}>
+                        {activity.failures.slice(0, 6).map((item, index) => (
+                          <AppText
+                            key={`${item.name}-${item.created_at}-${index}`}
+                            variant="small"
+                            color={colors.textSecondary}
+                          >
+                            • {actionLabel(item.name)} · {fmtDateTime(item.created_at)}
+                            {item.page ? ` · ${pageLabel(item.page)}` : ''}
+                            {metaText(item.metadata) ? ` · ${metaText(item.metadata)}` : ''}
+                          </AppText>
+                        ))}
+                      </View>
+                    ) : null}
+                    <InfoBanner tone="info">
+                      <AppText variant="small">
+                        Uygulamada çökme günlüğü tutulmuyor; belirti kapanış kaydı olmadan kesilen
+                        oturumlar ve başarısız işlem kayıtlarından tahmin edilir.
+                      </AppText>
+                    </InfoBanner>
+                  </View>
+                ) : (
+                  <AppText variant="small" color={colors.textSecondary}>
+                    Veri yok.
+                  </AppText>
+                )}
+              </DossierSection>
+
+              <DossierSection title="En son tıkladığı sekmeler / sayfalar">
+                {activity && activity.pages.length > 0 ? (
+                  <View style={{ gap: 3 }}>
+                    {activity.pages.slice(0, 10).map((page, index) => (
+                      <AppText
+                        key={`${page.name}-${page.created_at}-${index}`}
+                        variant="small"
+                        color={colors.textSecondary}
+                      >
+                        • {pageLabel(page.page ?? page.name)}
+                        {page.duration_ms !== null && page.duration_ms !== undefined
+                          ? ` · ${durationText(page.duration_ms)}`
+                          : ''}{' '}
+                        · {sourceLabel(page.source)} · {fmtRelative(page.created_at)}
+                      </AppText>
+                    ))}
+                  </View>
+                ) : (
+                  <AppText variant="small" color={colors.textSecondary}>
+                    Sayfa kaydı yok.
+                  </AppText>
+                )}
+              </DossierSection>
+
+              <DossierSection title="Yaptığı işlemler">
+                {activity && activity.actions.length > 0 ? (
+                  <View style={{ gap: 3 }}>
+                    {activity.actions.slice(0, 12).map((action, index) => (
+                      <AppText
+                        key={`${action.name}-${action.created_at}-${index}`}
+                        variant="small"
+                        color={colors.textSecondary}
+                      >
+                        • {actionLabel(action.name)}
+                        {action.page ? ` · ${pageLabel(action.page)}` : ''} ·{' '}
+                        {fmtDateTime(action.created_at)}
+                        {metaText(action.metadata) ? ` · ${metaText(action.metadata)}` : ''}
+                      </AppText>
+                    ))}
+                  </View>
+                ) : (
+                  <AppText variant="small" color={colors.textSecondary}>
+                    İşlem kaydı yok.
+                  </AppText>
+                )}
+              </DossierSection>
+            </>
+          ) : (
+            <DossierSection title="Aktivite ve çökme belirtisi">
+              <AppText variant="small" color={colors.textSecondary}>
+                Bu bölümü görmek için activity.view yetkisi gerekir.
+              </AppText>
+            </DossierSection>
+          )}
+
+          <DossierSection title="Şikayetler">
+            {!row.permissions.reports || !reports ? (
+              <AppText variant="small" color={colors.textSecondary}>
+                Bu bölümü görmek için reports.view yetkisi gerekir.
+              </AppText>
+            ) : (
+              <View style={{ gap: spacing.sm }}>
+                <AppText variant="small" style={{ fontWeight: '600' }}>
+                  Şikayet ettiği içerik / kişiler ({reports.filed.length})
+                </AppText>
+                {reports.filed.length === 0 ? (
+                  <AppText variant="small" color={colors.textSecondary}>
+                    Hiç şikayet etmemiş.
+                  </AppText>
+                ) : (
+                  reports.filed.slice(0, 6).map((report) => dossierReportLine(report))
+                )}
+                <AppText variant="small" style={{ fontWeight: '600' }}>
+                  Hakkında yapılan şikayetler ({reports.against.length})
+                </AppText>
+                {reports.against.length === 0 ? (
+                  <AppText variant="small" color={colors.textSecondary}>
+                    Hakkında şikayet yok.
+                  </AppText>
+                ) : (
+                  reports.against.slice(0, 6).map((report) => dossierReportLine(report))
+                )}
+              </View>
+            )}
+          </DossierSection>
+
+          {row.permissions.activity && row.screenshots && row.screenshots.length > 0 ? (
+            <DossierSection title={`Ekran görüntüsü denemeleri (${row.screenshots.length})`}>
+              <View style={{ gap: 3 }}>
+                {row.screenshots.slice(0, 6).map((shot, index) => (
+                  <AppText
+                    key={`${shot.surface}-${shot.created_at}-${index}`}
+                    variant="small"
+                    color={colors.textSecondary}
+                  >
+                    • {SCREENSHOT_SURFACE_LABELS[shot.surface] ?? shot.surface} ·{' '}
+                    {sourceLabel(shot.platform === 'web' ? 'web' : 'app')}
+                    {shot.target_username ? ` · hedef @${shot.target_username}` : ''}
+                    {shot.live_call ? ' · canlı aramada' : ''} · {fmtDateTime(shot.created_at)}
+                  </AppText>
+                ))}
+              </View>
+            </DossierSection>
           ) : null}
         </View>
       ) : null}

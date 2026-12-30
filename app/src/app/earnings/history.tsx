@@ -33,7 +33,7 @@ const RANGE_FILTERS: RangeKey[] = ['7', '30', '90', 'all'];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export default function EarningsHistoryScreen() {
-  const { t, locale, isRTL } = useI18n();
+  const { t, locale, isRTL, formatNumber } = useI18n();
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
 
@@ -215,7 +215,8 @@ export default function EarningsHistoryScreen() {
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                   <AppText variant="small" color={colors.textSecondary}>
-                    {entry.grossCoins} coin · {t('earnings.commission')}: {entry.commissionCoins} coin
+                    {formatNumber(entry.grossCoins)} {t('wallet.coinUnit')} · {t('earnings.commission')}:{' '}
+                    {formatNumber(entry.commissionCoins)} {t('wallet.coinUnit')}
                   </AppText>
                   <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={16} color={colors.muted} />
                 </View>

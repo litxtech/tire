@@ -7,13 +7,13 @@ export const HELP_PT = {
     desc: 'Aprenda a usar o Sigo passo a passo: baixe o app, monte seu perfil, veja adultos por perto, envie uma mensagem privada e faça uma chamada só quando os dois aceitarem.',
     h1: 'Como usar o Sigo passo a passo.',
     intro: 'O Sigo é um app de descoberta social para adultos 18+ com chat privado, tradução de mensagens escritas e chamadas baseadas em consentimento. Este guia curto mostra o caminho do download até a primeira conversa.',
-    quickFacts: ['Download gratuito', 'Sem feed público', 'Somente adultos 18+'],
+    quickFacts: ['Download gratuito', 'Feed opcional', 'Somente adultos 18+'],
     stepsKicker: 'Início rápido',
     stepsTitle: 'Do download ao primeiro chat privado',
     steps: [
       { h: 'Baixe o Sigo', p: 'Instale o app para iOS pela App Store ou o app para Android pela Google Play. Você também pode abrir o app web do Sigo com a mesma conta.' },
       { h: 'Monte seu perfil', p: 'Adicione uma foto, uma bio curta e seus interesses. Um perfil claro ajuda adultos por perto a responder, e você decide o que compartilhar.' },
-      { h: 'Veja perfis por perto', p: 'A descoberta mostra adultos apenas com distância aproximada, nunca sua localização exata. Não há feed público nem contagem de seguidores.' },
+      { h: 'Veja perfis por perto', p: 'A descoberta mostra adultos apenas com distância aproximada, nunca sua localização exata. O feed é opcional e não há contagem de seguidores.' },
       { h: 'Envie uma mensagem privada', p: 'Abra um perfil e escreva um oi curto e gentil. A conversa fica privada entre você e a outra pessoa.' },
       { h: 'Traduza ou inicie uma chamada', p: 'Traduza mensagens escritas dentro do chat enquanto o original continua visível. Chamadas de voz ou vídeo só começam pelo chat e quando os dois adultos concordam.' },
     ],
@@ -124,12 +124,12 @@ export const HELP_PT = {
     ],
     sections: [
       { h: 'Bloquear e denunciar', p: 'Bloqueie alguém em qualquer perfil ou chat para interromper mensagens e chamadas na hora. Denuncie perfis, mensagens ou chamadas inadequadas pelo mesmo menu; as denúncias são revisadas e podem levar à remoção.' },
-      { h: 'Privacidade desde o design', p: 'A descoberta mostra apenas uma distância aproximada, nunca sua localização exata, e não há feed público. Suas conversas, fotos e notas de voz são privadas entre você e a outra pessoa.' },
+      { h: 'Privacidade desde o design', p: 'A descoberta mostra apenas uma distância aproximada, nunca sua localização exata, e o feed é opcional. Suas conversas, fotos e notas de voz são privadas entre você e a outra pessoa.' },
       { h: 'Controles da conta e exclusão', p: 'Gerencie notificações, usuários bloqueados e seu perfil nas configurações. Você pode excluir sua conta dentro do app ou pela página de exclusão de conta, e falar com o suporte sobre qualquer questão de segurança.' },
     ],
     faqs: [
       { q: 'Como bloquear ou denunciar alguém no Sigo?', a: 'Abra o perfil ou o chat, toque no menu e escolha bloquear ou denunciar. O bloqueio interrompe mensagens e chamadas, e a equipe do Sigo revisa as denúncias.' },
-      { q: 'O Sigo mostra minha localização exata?', a: 'Não. A descoberta usa apenas distância aproximada e não há feed público, então ninguém vê seu endereço nem consegue localizar você por um perfil.' },
+      { q: 'O Sigo mostra minha localização exata?', a: 'Não. A descoberta usa apenas distância aproximada e o feed é opcional, então ninguém vê seu endereço nem consegue localizar você por um perfil.' },
       { q: 'Como excluo minha conta do Sigo?', a: 'Você pode iniciar a exclusão nas configurações do app ou na página de exclusão de conta. Após confirmar, seu perfil é removido e você sai da conta.' },
     ],
   },
@@ -157,7 +157,7 @@ export const HELP_PT = {
     faqs: [
       { q: 'O Sigo é o mesmo que SUGO, BIGO Live ou Azar?', a: 'Não. O Sigo é um app separado publicado pela LITXTECH LTD e não tem afiliação com SUGO, BIGO Live, Azar, OmeTV ou qualquer outra marca citada neste site.' },
       { q: 'O que o VIP inclui?', a: 'O VIP é uma assinatura opcional da loja que desbloqueia recursos extras quando disponíveis. Os benefícios exatos são listados no app antes da compra, e a cobrança é feita pela Apple ou Google.' },
-      { q: 'O Sigo é só para namoro?', a: 'O Sigo é para adultos que querem conversa privada, seja amizade, intercâmbio de idiomas ou namoro. Não há feed público nem promessa de romance ou de ganhos.' },
+      { q: 'O Sigo é só para namoro?', a: 'O Sigo é para adultos que querem conversa privada, seja amizade, intercâmbio de idiomas ou namoro. O feed é opcional, e não há promessa de romance nem de ganhos.' },
     ],
   },
 };

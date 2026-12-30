@@ -46,6 +46,24 @@ export const PRIORITY_CITY_SCOPES = new Set([
 // search market of its own for "kızlarla sohbet / erkeklerle sohbet" queries.
 export const CITY_DEPTH_OVERRIDES = new Map([['tr-turkiye', { general: 8, niche: 4 }]]);
 
+// Demand-led exceptions. Search Console shows real, repeated queries for a few
+// smaller Turkish provinces in the niche categories ("eskişehir trans",
+// "uşak trans", "bolu gay", "sivas gay sohbet", "ağrı travesti"), but those
+// provinces sit below the population rank cutoff. Each entry keeps only the
+// categories that have actual queries, so the grid grows by ~17 pages instead
+// of another 400 thin ones.
+export const EXTRA_CITY_IDENTITY_PAGES = new Map([
+  ['tr-turkiye-eskisehir', ['gay', 'lesbian', 'bisexual', 'transWoman', 'transMan']],
+  ['tr-turkiye-usak', ['transWoman', 'transMan']],
+  ['tr-turkiye-giresun', ['transWoman', 'transMan']],
+  ['tr-turkiye-malatya', ['transWoman', 'transMan']],
+  ['tr-turkiye-agri', ['transWoman', 'transMan']],
+  ['tr-turkiye-bolu', ['gay']],
+  ['tr-turkiye-sinop', ['gay']],
+  ['tr-turkiye-siirt', ['gay']],
+  ['tr-turkiye-sivas', ['gay']],
+]);
+
 export function identityCityDepth(countryKey, identityKey) {
   const override = CITY_DEPTH_OVERRIDES.get(countryKey);
   if (override) {
@@ -78,6 +96,8 @@ export function cityRankByCountry() {
  * wider grid than the niche categories because their query volume is broader.
  */
 export function identityCityPageIsLive(city, identityKey) {
+  const extras = EXTRA_CITY_IDENTITY_PAGES.get(city.key);
+  if (extras && extras.includes(identityKey)) return true;
   const rank = cityRankByCountry().get(city.key);
   if (rank === undefined) return false;
   const depth = identityCityDepth(city.countryKey);

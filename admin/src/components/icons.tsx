@@ -10,6 +10,24 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
         <rect x="3" y="16" width="7" height="5" rx="1.5" />
       </>
     ),
+    compass: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="m15.6 8.4-2.2 5-5 2.2 2.2-5 5-2.2Z" />
+      </>
+    ),
+    person: (
+      <>
+        <circle cx="12" cy="8" r="3.6" />
+        <path d="M5.2 20c0-3.6 3-6.2 6.8-6.2s6.8 2.6 6.8 6.2" />
+      </>
+    ),
+    chat: (
+      <>
+        <path d="M20.5 11.5c0 4-3.8 7.2-8.5 7.2-1 0-2-.1-2.9-.4L4 20l1.4-3.6C4 15 3.5 13.3 3.5 11.5 3.5 7.5 7.3 4.3 12 4.3s8.5 3.2 8.5 7.2Z" />
+        <path d="M8.6 11.6h.01M12 11.6h.01M15.4 11.6h.01" />
+      </>
+    ),
     official: (
       <>
         <path d="M12 3l2.1 4.6 5 .7-3.6 3.5.9 5-4.4-2.4-4.4 2.4.9-5L4.9 8.3l5-.7L12 3Z" />
@@ -22,6 +40,12 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
         <path d="M2.5 20c0-3.3 2.9-6 6.5-6s6.5 2.7 6.5 6" />
         <circle cx="17.5" cy="9" r="2.5" />
         <path d="M16.5 14.2c2.5.4 4.5 2.4 4.5 5" />
+      </>
+    ),
+    device: (
+      <>
+        <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+        <path d="M10 5.5h4M11 18.5h2" />
       </>
     ),
     camera: (
@@ -43,6 +67,12 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
         <path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3" />
       </>
     ),
+    shirt: (
+      <>
+        <path d="M8.5 3.5 4 6l1.8 4.2 2.2-.8V20.5h8V9.4l2.2.8L20 6l-4.5-2.5a3.5 3.5 0 0 1-7 0Z" />
+        <path d="M8.5 3.5a3.5 3.5 0 0 0 7 0" />
+      </>
+    ),
     trophy: (
       <>
         <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />
@@ -56,6 +86,12 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
         <rect x="14" y="3" width="7" height="7" rx="1.5" />
         <rect x="3" y="14" width="7" height="7" rx="1.5" />
         <rect x="14" y="14" width="7" height="7" rx="1.5" />
+      </>
+    ),
+    story: (
+      <>
+        <rect x="4" y="3" width="16" height="18" rx="2.5" />
+        <path d="M7.5 3v18M16.5 3v18M4 8.5h3.5M4 15.5h3.5M16.5 8.5H20M16.5 15.5H20" />
       </>
     ),
     policy: (
@@ -76,6 +112,17 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
         <circle cx="7" cy="7" r="2.5" />
         <circle cx="17" cy="17" r="2.5" />
         <path d="M19 5 5 19" />
+      </>
+    ),
+    /* Keşfet yüzey anahtarı (Ionicons flame-outline / business-outline karşılığı). */
+    flame: (
+      <path d="M12 3.2c3.2 2.8 5 5.3 5 8a5 5 0 0 1-10 0c0-1.7.8-3.1 1.9-4.3.2 1.5 1.1 2.4 2.1 2.4 1.1 0 1.7-1.1 1.4-2.7-.3-1.4-.4-2.5-.4-3.4Z" />
+    ),
+    agency: (
+      <>
+        <rect x="3.5" y="4" width="9" height="16" rx="1.5" />
+        <path d="M12.5 9h6a1.5 1.5 0 0 1 1.5 1.5v9.5M3 20.5h18" />
+        <path d="M6.5 8h3M6.5 12h3M6.5 16h3M15.5 13h1.5M15.5 16.5h1.5" />
       </>
     ),
     finance: (
@@ -105,6 +152,14 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
       <>
         <rect x="2.5" y="6" width="13" height="12" rx="2.5" />
         <path d="m15.5 10 6-3v10l-6-3" />
+      </>
+    ),
+    recording: (
+      <>
+        <rect x="2.5" y="6" width="13" height="12" rx="2.5" />
+        <path d="m15.5 10 6-3v10l-6-3" />
+        <circle cx="9" cy="12" r="3" />
+        <circle cx="9" cy="12" r="1" fill="currentColor" stroke="none" />
       </>
     ),
     reports: (
@@ -178,6 +233,13 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
         <path d="M3 4v5h5" />
       </>
     ),
+    history: (
+      <>
+        <path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1" />
+        <path d="M3 4v5h5" />
+        <path d="M12 7.8v4.4l3.2 1.9" />
+      </>
+    ),
     close: <path d="M6 6l12 12M18 6 6 18" />,
     chevronLeft: <path d="m15 5-7 7 7 7" />,
     chevronRight: <path d="m9 5 7 7-7 7" />,
@@ -214,6 +276,12 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
       </>
     ),
     filter: <path d="M4 6h16l-6.2 7.2V19l-3.6-1.8v-4L4 6Z" />,
+    copy: (
+      <>
+        <rect x="9" y="9" width="11" height="11" rx="2" />
+        <path d="M15 5.5H6a2 2 0 0 0-2 2V15" />
+      </>
+    ),
     check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
     clock: (
       <>
@@ -306,6 +374,12 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
         <circle cx="9.5" cy="19" r="1.4" />
         <circle cx="17" cy="19" r="1.4" />
         <path d="M3 4h2.2l2.1 10.4a1.5 1.5 0 0 0 1.5 1.2h8.7a1.5 1.5 0 0 0 1.5-1.2L20.5 8H6" />
+      </>
+    ),
+    feature: (
+      <>
+        <path d="M12 3l1.9 4.6 4.6 1.9-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3Z" />
+        <path d="M18.5 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z" />
       </>
     ),
     announcement: (

@@ -634,6 +634,14 @@ for (const [path, ...types] of contentPages) {
   ok(trApply.text.includes('>Başvuruyu Gönder</button>'), 'TR apply submit localized');
   ok(trApply.text.includes('Ajans başvurusu nasıl yapılır?'), 'TR agency apply steps');
   ok(trApply.text.includes('<h2>Sigo Ajans Programı nedir?</h2>'), 'TR agency apply program section');
+  // Geniş ajans başvurusu: ad/soyad, zorunlu WhatsApp/Telegram, üç kısa soru, fotoğraflar.
+  ok(trApply.text.includes('name="first_name"'), 'TR agency apply asks first name');
+  ok(trApply.text.includes('name="agency_title"'), 'TR agency apply asks agency name');
+  ok(trApply.text.includes('name="whatsapp" required'), 'TR agency apply WhatsApp required');
+  ok(trApply.text.includes('E-posta (opsiyonel)'), 'TR agency apply email optional');
+  ok(trApply.text.includes('<legend>Üç Kısa Soru</legend>'), 'TR agency apply Q&A block');
+  ok(trApply.text.includes('name="photo_selfie"'), 'TR agency apply selfie upload');
+  ok(trApply.text.includes('name="photo_full_body"'), 'TR agency apply full body upload');
   const trApplySchema = jsonLdOf(trApply.text);
   ok(trApplySchema['@graph'].some((node) => node['@type'] === 'FAQPage'), 'TR agency apply FAQPage');
   ok(
@@ -981,7 +989,7 @@ for (const path of [
   ok(llmsWorld.text.includes('https://sigochat.com/en/1v1-video-call/'), 'llms.txt lists 1v1 video call page');
   ok(llmsWorld.text.includes('https://sigochat.com/en/voice-chat/'), 'llms.txt lists voice chat page');
   ok(llmsWorld.text.includes('https://sigochat.com/en/sigo-coins/'), 'llms.txt lists coins page');
-  ok(llmsWorld.text.includes('8,404'), 'llms.txt reports 8,404 pages');
+  ok(llmsWorld.text.includes('8,893'), 'llms.txt reports 8,893 pages');
   ok(llmsWorld.text.includes('3,567'), 'llms.txt reports 3,567 identity pages');
   ok(llmsWorld.text.includes('https://sigochat.com/en/about/'), 'llms.txt lists the company page');
   ok(llmsWorld.text.includes('16745093'), 'llms.txt states the company number');
@@ -996,16 +1004,17 @@ for (const path of [
   ok(llmsWorld.text.includes('https://sigochat.com/th/chat-gay-lesbian-thailand/'), 'llms.txt lists Thailand gay/lesbian guide');
   ok(llmsWorld.text.includes('https://sigochat.com/es/chat-gay-lesbico-argentina/'), 'llms.txt lists Argentina gay/lesbian guide');
   ok(llmsWorld.text.includes('https://sigochat.com/en/gay-lesbian-chat-new-zealand/'), 'llms.txt lists New Zealand gay/lesbian guide');
-  ok(llmsWorld.text.includes('2,653'), 'llms.txt reports 2,653 landing pages');
+  ok(llmsWorld.text.includes('2,928'), 'llms.txt reports 2,928 landing pages');
   ok(llmsWorld.text.includes('https://sigochat.com/es/ganar-dinero-desde-casa-venezuela-mujeres/'), 'llms.txt lists Venezuela earning hub');
   ok(llmsWorld.text.includes('https://sigochat.com/es/retiro-ganancias-venezuela-mujeres/'), 'llms.txt lists Venezuela withdrawal guide');
   ok(seoJs.text.includes('data-earn-calc'), 'seo.js initialises the earnings calculator');
   ok(seoJs.text.includes("data-share"), 'seo.js tracks WhatsApp share clicks');
+  ok(seoJs.text.includes('/apply/upload'), 'seo.js uploads agency application photos');
   const veEarnLive = await get('/es/ganar-dinero-desde-casa-venezuela-mujeres/');
   ok(veEarnLive.status === 200, '/es/ganar-dinero-desde-casa-venezuela-mujeres/ live');
   ok(veEarnLive.text.includes('data-earn-calc'), 'Venezuela hub live calculator markup');
-  ok(veEarnLive.text.includes('transferencia bancaria o cripto (USDC)'), 'Venezuela hub live payout copy');
-  ok(veEarnLive.text.includes('data-calc-creator>$249.41</strong>'), 'Venezuela hub live server-rendered example');
+  ok(veEarnLive.text.includes('transferencia bancaria o cripto (USDT o USDC)'), 'Venezuela hub live payout copy');
+  ok(veEarnLive.text.includes('data-calc-creator>$199.52</strong>'), 'Venezuela hub live server-rendered example');
   const veSafetyLive = await get('/es/barquisimeto-mujeres/');
   ok(veSafetyLive.status === 200, '/es/barquisimeto-mujeres/ live');
   ok(veSafetyLive.text.includes('href="/es/venezuela-barquisimeto-mujeres-ganancias/"'), 'Barquisimeto safety page links city earning page');
@@ -1038,6 +1047,63 @@ for (const path of [
   ok((guideFr.text.match(/rel="alternate" hreflang=/g) || []).length >= 17, 'new guide has 17 language alternates');
   const guideJa = await get('/ja/blog/henji-ga-kuru-shoki-message/');
   ok(guideJa.status === 200, 'Japanese first-message guide live');
+}
+
+// ------------------------------------------------ agency contact band + cross links
+{
+  const province = await get('/tr/ajans-programi/istanbul/');
+  ok(province.status === 200, `/tr/ajans-programi/istanbul/ live (${province.status})`);
+  ok(province.text.includes('id="agency-contact"'), 'live province page renders the contact band');
+  ok(
+    province.text.includes('class="btn btn--primary" href="mailto:support@litxtech.com?subject=Sigo%20Ajans'),
+    'live province page offers the pre-filled Turkish mail draft',
+  );
+  const draftMarker = 'class="btn btn--primary" href="mailto:support@litxtech.com?subject=';
+  const draftStart = province.text.indexOf(draftMarker);
+  const draftRaw = draftStart < 0 ? '' : province.text.slice(draftStart + draftMarker.length).split('"')[0];
+  ok(draftRaw.includes('%C4%B0stanbul'), 'live province subject names the place');
+  ok(
+    decodeURIComponent(draftRaw.split('&amp;body=')[0]).includes('Sigo Ajans Program')
+      && !decodeURIComponent(draftRaw.split('&amp;body=')[0]).includes('{'),
+    'live province subject decodes cleanly with no placeholder',
+  );
+  ok(province.text.includes('href="mailto:support@litxtech.com">'), 'live province page repeats the plain address');
+  ok(province.text.includes('AdministrativeArea'), 'live province page keeps the AdministrativeArea entity');
+
+  const countryPage = await get('/en/agency-program/united-states/');
+  ok(countryPage.status === 200, `/en/agency-program/united-states/ live (${countryPage.status})`);
+  ok(countryPage.text.includes('id="agency-contact"'), 'live country agency page renders the contact band');
+  ok(countryPage.text.includes('Sigo%20Agency%20Program'), 'live country agency page uses the English subject');
+
+  const hub = await get('/tr/ajans-programi/');
+  ok(hub.text.includes('id="agency-contact"'), 'live Turkish agency hub renders the contact band');
+  const jaHub = await get('/ja/agency-program/');
+  ok(jaHub.text.includes('id="agency-contact"'), 'live Japanese agency hub renders the contact band');
+  const agencyApply = await get('/en/apply/agency/');
+  ok(agencyApply.text.includes('id="agency-contact"'), 'live agency application renders the contact band');
+
+  // Cross-cluster authority must be reachable on the live site too.
+  const city = await get('/tr/turkiye/istanbul/');
+  ok(city.text.includes('href="/tr/ajans-programi/istanbul/"'), 'live Istanbul city page links its agency page');
+  const usa = await get('/en/united-states/');
+  ok(usa.text.includes('href="/en/agency-program/united-states/"'), 'live United States page links its agency page');
+
+  const cluster = await get('/sitemaps/agency-local.xml');
+  ok(cluster.status === 200, `/sitemaps/agency-local.xml live (${cluster.status})`);
+  ok((cluster.text.match(/<url>/g) || []).length === 179, 'agency location sitemap ships 179 URLs');
+  const index = await get('/sitemap.xml');
+  ok(index.text.includes('sitemaps/agency-local.xml'), 'sitemap index lists the agency location cluster');
+
+  const policy = await get('/legal/agency');
+  ok(policy.status === 200, '/legal/agency live');
+  ok(policy.text.includes('mailto:support@litxtech.com?subject='), 'live agency policy offers a prefilled mail draft');
+  const llmsAgency = await get('/llms.txt');
+  ok(llmsAgency.text.includes('Agency location pages'), 'llms.txt documents the agency location cluster');
+  ok(llmsAgency.text.includes('support@litxtech.com'), 'llms.txt publishes the agency contact address');
+
+  // The band is agency-scoped; unrelated pages stay clean.
+  const blog = await get('/en/blog/');
+  ok(!blog.text.includes('id="agency-contact"'), 'blog index has no agency contact band');
 }
 
 console.log(`HTTP smoke checks passed: ${checks} against ${base}`);

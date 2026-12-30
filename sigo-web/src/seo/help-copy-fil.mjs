@@ -7,19 +7,19 @@ export const HELP_FIL = {
     desc: 'Alamin kung paano gamitin ang Sigo: i-download ang app, buuin ang profile, mag-browse ng malapit na adult, magpadala ng message at magsimula ng call kapag pareho kayong pumayag.',
     h1: 'Paano gamitin ang Sigo, hakbang-hakbang.',
     intro: 'Ang Sigo ay social discovery app para sa 18+ na may private chat, pagsasalin ng nakasulat na mensahe at consent-based na call. Ito ang maikling gabay mula sa download hanggang sa una mong usapan.',
-    quickFacts: ['Libreng i-download', 'Walang public feed', 'Para sa 18+ lang'],
+    quickFacts: ['Libreng i-download', 'Opsyonal ang feed', 'Para sa 18+ lang'],
     stepsKicker: 'Mabilis na simula',
     stepsTitle: 'Mula sa download hanggang sa unang private chat',
     steps: [
       { h: 'I-download ang Sigo', p: 'Kunin ang iOS app sa App Store, o i-install ang Android app mula sa Google Play. Puwede mo rin buksan ang Sigo web app gamit ang parehong account.' },
       { h: 'Ayusin ang profile', p: 'Magdagdag ng larawan, maikling bio at mga interes. Ang malinaw na profile ay tumutulong sa malapit na adult na mag-reply, at ikaw ang pumipili kung ano ang ibabahagi.' },
-      { h: 'Mag-browse ng malapit na profile', p: 'Ang discovery ay nagpapakita ng adult na may tinatayang distansya lamang, hindi kailanman ang eksaktong lokasyon mo. Walang public feed at walang follower count.' },
+      { h: 'Mag-browse ng malapit na profile', p: 'Ang discovery ay nagpapakita ng adult na may tinatayang distansya lamang, hindi kailanman ang eksaktong lokasyon mo. Opsyonal ang feed at walang follower count.' },
       { h: 'Magpadala ng private message', p: 'Buksan ang isang profile at magsulat ng maikli at magalang na hello. Nananatiling pribado ang usapan ninyo ng kausap mo.' },
       { h: 'Mag-translate o magsimula ng call', p: 'Isalin ang nakasulat na mensahe sa loob ng chat habang nakikita pa rin ang orihinal. Nagsisimula lang ang voice o video call mula sa chat at kapag pareho kayong pumayag.' },
     ],
     sections: [
       { h: 'Ano ang magagawa mo sa Sigo', p: 'Magbasa ng malapit na adult profile, magpadala ng private message, magbahagi ng larawan, video at voice note, magsalin ng nakasulat na mensahe sa chat at lumipat sa one-to-one na voice o video call kapag gusto ng parehong tao.' },
-      { h: 'Ano ang hindi ginagawa ng Sigo', p: 'Walang public feed, follower race o random camera roulette ang Sigo. Hindi nagsisimula ang call nang walang parehong pagpayag, at hindi awtomatikong isinasalin ang spoken audio.' },
+      { h: 'Ano ang hindi ginagawa ng Sigo', p: 'Ang Sigo ay chat-first: opsyonal ang feed, walang follower race, at hindi anonymous ang camera matching. Hindi nagsisimula ang call nang walang parehong pagpayag, at hindi awtomatikong isinasalin ang spoken audio.' },
       { h: 'Libreng core, opsyonal na extra', p: 'Libre ang pag-download ng Sigo, pag-browse ng profile at pagpapadala ng private text message. Ang coins para sa virtual gift at piling extra ay opsyonal at binibili lamang sa loob ng app sa pamamagitan ng store.' },
     ],
     faqs: [
@@ -124,12 +124,12 @@ export const HELP_FIL = {
     ],
     sections: [
       { h: 'Pag-block at pag-report', p: 'I-block ang sinuman mula sa profile o chat para agad tumigil ang mensahe at call. I-report ang hindi angkop na profile, mensahe o call sa parehong menu; sinusuri ang report at puwedeng humantong sa pag-alis ng account.' },
-      { h: 'Privacy sa disenyo', p: 'Tinatayang distansya lang ang ipinapakita sa discovery, hindi kailanman ang eksaktong lokasyon, at walang public feed. Pribado sa pagitan ninyo ng kausap ang usapan, larawan at voice note.' },
+      { h: 'Privacy sa disenyo', p: 'Tinatayang distansya lang ang ipinapakita sa discovery, hindi kailanman ang eksaktong lokasyon, at opsyonal ang feed. Pribado sa pagitan ninyo ng kausap ang usapan, larawan at voice note.' },
       { h: 'Account controls at pag-delete', p: 'Pamahalaan ang notifications, naka-block na user at profile sa settings. Puwede mong i-delete ang account sa loob ng app o sa account deletion page, at makipag-ugnayan sa support sa anumang alalahanin sa kaligtasan.' },
     ],
     faqs: [
       { q: 'Paano mag-block o mag-report sa Sigo?', a: 'Buksan ang profile o chat, i-tap ang menu at piliin ang block o report. Pinapatigil ng block ang mensahe at call, at sinusuri ng Sigo team ang mga report.' },
-      { q: 'Ipinapakita ba ng Sigo ang eksaktong lokasyon ko?', a: 'Hindi. Tinatayang distansya lang ang gamit sa discovery at walang public feed, kaya hindi nakikita ng iba ang address mo o matutukoy ka mula sa profile.' },
+      { q: 'Ipinapakita ba ng Sigo ang eksaktong lokasyon ko?', a: 'Hindi. Tinatayang distansya lang ang gamit sa discovery at opsyonal ang feed, kaya hindi nakikita ng iba ang address mo o matutukoy ka mula sa profile.' },
       { q: 'Paano i-delete ang Sigo account ko?', a: 'Puwede mong simulan ang pag-delete sa app settings o sa account deletion page. Kapag nakumpirma, aalisin ang profile mo at magsi-sign out ka.' },
     ],
   },
@@ -150,14 +150,14 @@ export const HELP_FIL = {
       { h: 'Tinatayang distansya', p: 'Rough na distansya ang ipinapakita sa discovery kaysa eksaktong lokasyon, para makahanap ng malapit na adult nang hindi inilalantad ang address mo.' },
     ],
     sections: [
-      { h: 'Ano ang hindi Sigo', p: 'Hindi public feed, follower network, random video roulette o live-streaming stage ang Sigo. Hindi rin ito para sa wala pang 18 taong gulang, at puwedeng alisin ang account na lumalabag sa rules.' },
+      { h: 'Ano ang hindi Sigo', p: 'Chat-first ang Sigo kaysa broadcast platform: walang follower network o anonymous roulette, at opsyonal ang feed at live rooms. Hindi rin ito para sa wala pang 18 taong gulang, at puwedeng alisin ang account na lumalabag sa rules.' },
       { h: 'Sino ang nag-publish ng Sigo', p: 'Ang Sigo ay ini-publish ng LITXTECH LTD, private limited company na nakarehistro sa England at Wales, company number 16745093, na may registered office sa London. Kontakin ang support sa in-app help o website.' },
       { h: 'Saan makukuha ang app', p: 'Available na ang Sigo sa App Store at Google Play ngayon, at bilang web app gamit ang parehong account. Laging i-download mula sa opisyal na store listing na naka-link sa sigochat.com.' },
     ],
     faqs: [
       { q: 'Pareho ba ang Sigo sa SUGO, BIGO Live o Azar?', a: 'Hindi. Hiwalay na app ang Sigo na ini-publish ng LITXTECH LTD at walang kaugnayan sa SUGO, BIGO Live, Azar, OmeTV o anumang brand na binanggit sa site na ito.' },
       { q: 'Ano ang kasama sa VIP?', a: 'Ang VIP ay opsyonal na store subscription na nagbubukas ng extra features kung available. Nakalista sa app ang eksaktong benepisyo bago bumili, at Apple o Google ang humahawak sa billing.' },
-      { q: 'Para sa dating lang ba ang Sigo?', a: 'Ang Sigo ay para sa adult na gustong ng private na usapan, pagkakaibigan, language exchange o dating. Walang public feed at walang pangako ng pag-ibig o kita.' },
+      { q: 'Para sa dating lang ba ang Sigo?', a: 'Ang Sigo ay para sa adult na gustong ng private na usapan, pagkakaibigan, language exchange o dating. Opsyonal ang feed at walang pangako ng pag-ibig o kita.' },
     ],
   },
 };

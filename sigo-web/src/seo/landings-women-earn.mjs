@@ -8,9 +8,9 @@ const UPDATED = '2026-12-20';
 const TERMS = {
   commissionPct: 40,
   creatorPct: 60,
-  minWithdrawalUsd: 75,
+  minWithdrawalUsd: 20,
   holdHours: 72,
-  payoutDay: 5,
+  payoutDay: 5, // legacy monthly batch day; payouts are weekly on Monday now
   minPriceCoins: 20,
   maxPriceCoins: 70,
 };
@@ -24,7 +24,7 @@ const linksEs = (self) =>
     { href: '/es/ganar-dinero-desde-casa-venezuela-mujeres/', label: 'Ganar dinero desde casa en Venezuela' },
     { href: '/es/trabajar-desde-casa-venezuela-mujeres/', label: 'Trabajar desde casa paso a paso' },
     { href: '/es/videollamadas-pagadas-venezuela-mujeres/', label: 'Videollamadas pagadas' },
-    { href: '/es/retiro-ganancias-venezuela-mujeres/', label: 'Cobrar por transferencia o cripto (USDC)' },
+    { href: '/es/retiro-ganancias-venezuela-mujeres/', label: 'Cobrar por transferencia o cripto (USDT o USDC)' },
     { href: '/es/venezuela-mujeres/', label: 'Mujeres en Venezuela' },
     { href: '/es/venezuela-mujeres-ganancias/', label: 'Ganancias para mujeres en Venezuela' },
     { href: '/es/colombia-mujeres/', label: 'Mujeres en Colombia' },
@@ -40,7 +40,7 @@ const linksEn = (self) =>
   [
     { href: '/en/philippines-safe-chat-for-women/', label: 'Women in the Philippines' },
     { href: '/en/safe-online-chat-for-women-philippines/', label: 'Safe online chat' },
-    { href: '/en/make-friends-without-a-public-feed/', label: 'Friends without a public feed' },
+    { href: '/en/make-friends-without-a-public-feed/', label: 'Friends with an optional feed' },
     { href: '/legal/child-safety', label: 'Safety and minors' },
     { href: '/legal/delete-account', label: 'Delete my account' },
     { href: '/legal/privacy', label: 'Privacy policy' },
@@ -87,21 +87,21 @@ export const WOMEN_EARN_LANDINGS = [
     meta: {
       title: 'Ganar dinero con Sigo en llamadas — condiciones reales',
       description:
-        'Gana en Sigo con llamadas pagadas: 60% para ti, pagos por transferencia o cripto (USDC), retiro desde 75 USD con KYC, retención de 72 h y pago el día 5. Sin ingresos garantizados.',
+        'Gana en Sigo con llamadas pagadas: 60% para ti, pagos por transferencia o cripto, retiro desde 20 USD con KYC, retención de 72 h y pago semanal el lunes. Sin ingresos garantizados.',
     },
     h1: 'Gana dinero desde casa con Sigo: las condiciones reales.',
     intro:
-      'En Sigo puedes cobrar por las llamadas que decidas aceptar. No hay cuota de inscripción ni un botón que genere ingresos: ganas cuando otra persona gasta coins en una llamada contigo y tú completas la verificación necesaria. Esta página explica cuánto se queda la plataforma, cómo cobras por transferencia bancaria o cripto (USDC) y qué no te promete la app.',
+      'En Sigo puedes cobrar por las llamadas que decidas aceptar. No hay cuota de inscripción ni un botón que genere ingresos: ganas cuando otra persona gasta coins en una llamada contigo y tú completas la verificación necesaria. Esta página explica cuánto se queda la plataforma, cómo cobras por transferencia bancaria o cripto (USDT o USDC) y qué no te promete la app.',
     quickFacts: [
       '60 % para ti',
-      'Pago por transferencia bancaria o cripto (USDC)',
-      'Retiro desde 75 USD con KYC',
+      'Pago por transferencia bancaria o cripto (USDT o USDC)',
+      'Retiro desde 20 USD con KYC',
       'Retención de 72 horas',
       'Sin ingresos garantizados',
     ],
     share: {
       label: 'Compartir por WhatsApp',
-      text: 'En Sigo ganas el 60 % de las llamadas pagadas que aceptas, con pagos por transferencia bancaria o cripto (USDC). Mira las condiciones reales.',
+      text: 'En Sigo ganas el 60 % de las llamadas pagadas que aceptas, con pagos por transferencia bancaria o cripto (USDT o USDC). Mira las condiciones reales.',
     },
     sections: [
       {
@@ -114,7 +114,7 @@ export const WOMEN_EARN_LANDINGS = [
       },
       {
         h: 'Cuándo puedes retirar',
-        p: `El retiro mínimo es de ${TERMS.minWithdrawalUsd} USD. Antes de solicitar un pago debes completar la verificación de identidad (KYC) y elegir transferencia bancaria o cripto (USDC) como método de cobro; la disponibilidad puede variar según el país. Tus ganancias se retienen ${TERMS.holdHours} horas antes de poder solicitarse y los pagos se procesan en un lote mensual el día ${TERMS.payoutDay}. Las solicitudes se revisan y solo se marcan como pagadas cuando el pago se realiza de verdad. Si tu método aún no está habilitado, tus ganancias quedan registradas pero no se pueden cobrar todavía.`,
+        p: `El retiro mínimo es de ${TERMS.minWithdrawalUsd} USD. Antes de solicitar un pago debes completar la verificación de identidad (KYC) y elegir transferencia bancaria o cripto (USDT o USDC) como método de cobro; la disponibilidad puede variar según el país. Tus ganancias se retienen ${TERMS.holdHours} horas antes de poder solicitarse y los pagos se procesan en un lote mensual el día ${TERMS.payoutDay}. Las solicitudes se revisan y solo se marcan como pagadas cuando el pago se realiza de verdad. Si tu método aún no está habilitado, tus ganancias quedan registradas pero no se pueden cobrar todavía.`,
       },
       {
         h: 'Lo que esta página no promete',
@@ -132,11 +132,11 @@ export const WOMEN_EARN_LANDINGS = [
       },
       {
         q: '¿Los coins que gano son dinero?',
-        a: 'No. Los coins son créditos dentro de la app. Las ganancias se registran aparte, en dólares, y solo se pueden cobrar mediante una solicitud de retiro aprobada y pagada por transferencia bancaria o cripto (USDC).',
+        a: 'No. Los coins son créditos dentro de la app. Las ganancias se registran aparte, en dólares, y solo se pueden cobrar mediante una solicitud de retiro aprobada y pagada por transferencia bancaria o cripto (USDT o USDC).',
       },
       {
         q: '¿Por qué todavía no puedo retirar?',
-        a: 'El retiro requiere identidad verificada, un método de cobro habilitado (transferencia bancaria o cripto USDC), 75 USD acumulados y cumplir la retención de 72 horas. Las ganancias se procesan en el lote mensual del día 5 y solo se marcan como pagadas cuando el pago se realiza de verdad; después, los tiempos de acreditación dependen de tu banco o de la red de cripto.',
+        a: 'El retiro requiere identidad verificada, un método de cobro habilitado (transferencia bancaria o cripto USDT/USDC), 20 USD acumulados y cumplir la retención de 72 horas. Las ganancias se procesan en el lote semanal del lunes y solo se marcan como pagadas cuando el pago se realiza de verdad; después, los tiempos de acreditación dependen de tu banco o de la red de cripto.',
       },
       {
         q: '¿Sigo garantiza que voy a ganar?',
@@ -157,7 +157,7 @@ export const WOMEN_EARN_LANDINGS = [
     meta: {
       title: 'How women earn coins on Sigo calls — real terms',
       description:
-        'Earn from paid calls on Sigo: you keep 60%, Sigo takes 40%, $75 minimum withdrawal, a 72-hour hold, monthly payout on day 5 and KYC. No income guarantee; coins are not cash.',
+        'Earn from paid calls on Sigo: you keep 60%, Sigo takes 40%, $20 minimum withdrawal, a 72-hour hold, weekly payout on Monday and KYC. No income guarantee; coins are not cash.',
     },
     h1: 'Earning coins on Sigo: the real terms.',
     intro:
@@ -173,7 +173,7 @@ export const WOMEN_EARN_LANDINGS = [
       },
       {
         h: 'When you can withdraw',
-        p: `The minimum withdrawal is $${TERMS.minWithdrawalUsd}. Before requesting a payout you must complete identity verification (KYC) and choose bank transfer or crypto (USDC) as your payout method; availability may vary by country. Earnings are held for ${TERMS.holdHours} hours, processed in a monthly batch on day ${TERMS.payoutDay} and marked paid only when the payout is actually made; bank transfer or crypto network times after that depend on your bank or network. If your method is not enabled yet, your earnings stay recorded but cannot be cashed out.`,
+        p: `The minimum withdrawal is $${TERMS.minWithdrawalUsd}. Before requesting a payout you must complete identity verification (KYC) and choose bank transfer or crypto (USDT or USDC) as your payout method; availability may vary by country. Earnings are held for ${TERMS.holdHours} hours, processed in a monthly batch on Monday and marked paid only when the payout is actually made; bank transfer or crypto network times after that depend on your bank or network. If your method is not enabled yet, your earnings stay recorded but cannot be cashed out.`,
       },
       {
         h: 'What this page does not promise',
@@ -195,7 +195,7 @@ export const WOMEN_EARN_LANDINGS = [
       },
       {
         q: 'Why can I not withdraw yet?',
-        a: 'Withdrawal requires a verified identity, an enabled payout method (bank transfer or crypto USDC), $75 in earned balance and the 72-hour hold. Earnings are processed in the monthly batch on day 5 and marked paid only when the payout is actually made.',
+        a: 'Withdrawal requires a verified identity, an enabled payout method (bank transfer or crypto USDT/USDC), $20 in earned balance and the 72-hour hold. Earnings are processed in the weekly batch on Monday and marked paid only when the payout is actually made.',
       },
       {
         q: 'Does Sigo guarantee I will earn?',
@@ -216,7 +216,7 @@ export const WOMEN_EARN_LANDINGS = [
     meta: {
       title: 'Paano kumita ng coins sa Sigo — totoong kondisyon',
       description:
-        'Kumita sa bayad na tawag sa Sigo: 60% sa iyo, 40% komisyon, $75 minimum withdrawal, 72-oras na hold, payout tuwing ika-5 at KYC. Walang garantiya ng kita; hindi pera ang coins.',
+        'Kumita sa bayad na tawag sa Sigo: 60% sa iyo, 40% komisyon, $20 minimum withdrawal, 72-oras na hold, payout tuwing Lunes at KYC. Walang garantiya ng kita; hindi pera ang coins.',
     },
     h1: 'Kumita ng coins sa Sigo: ang totoong kondisyon.',
     intro:
@@ -232,7 +232,7 @@ export const WOMEN_EARN_LANDINGS = [
       },
       {
         h: 'Kailan ka makakapag-withdraw',
-        p: `Ang minimum withdrawal ay $${TERMS.minWithdrawalUsd}. Bago mag-request ng payout, kailangan mong tapusin ang identity verification (KYC) at magdagdag ng payout method na sinusuportahan sa iyong bansa. Sinusuri ang mga request at minamarkahan lang na bayad kapag nagawa na talaga ang transfer. Depende sa bansa ang mga method at provider; kung hindi pa bukas sa iyo, mananatiling nakatala ang kita pero hindi pa ito maipapalit sa pera. Hinahawakan ang kita nang 72 oras, pinoproseso sa buwanang batch tuwing ika-5 araw at minamarkahan lang na bayad kapag naisagawa na talaga ang transfer; pagkatapos, depende sa bangko ang tagal.`,
+        p: `Ang minimum withdrawal ay $${TERMS.minWithdrawalUsd}. Bago mag-request ng payout, kailangan mong tapusin ang identity verification (KYC) at magdagdag ng payout method na sinusuportahan sa iyong bansa. Sinusuri ang mga request at minamarkahan lang na bayad kapag nagawa na talaga ang transfer. Depende sa bansa ang mga method at provider; kung hindi pa bukas sa iyo, mananatiling nakatala ang kita pero hindi pa ito maipapalit sa pera. Hinahawakan ang kita nang 72 oras, pinoproseso sa minggu-mingging batch tuwing Lunes at minamarkahan lang na bayad kapag naisagawa na talaga ang transfer; pagkatapos, depende sa bangko ang tagal.`,
       },
       {
         h: 'Ano ang hindi ipinapangako ng pahinang ito',
@@ -275,7 +275,7 @@ export const WOMEN_EARN_LANDINGS = [
     meta: {
       title: 'Comment gagner des coins sur Sigo — conditions réelles',
       description:
-        'Gagnez sur les appels payants Sigo : 60 % pour vous, 40 % de commission, retrait 75 USD, rétention 72 h, paiement le 5 et KYC. Aucun revenu garanti ; les coins ne sont pas de l’argent.',
+        'Gagnez sur les appels payants Sigo : 60 % pour vous, 40 % de commission, retrait 20 USD, rétention 72 h, paiement le lundi et KYC. Aucun revenu garanti.',
     },
     h1: 'Gagner des coins sur Sigo : les conditions réelles.',
     intro:
@@ -291,7 +291,7 @@ export const WOMEN_EARN_LANDINGS = [
       },
       {
         h: 'Quand vous pouvez retirer',
-        p: `Le retrait minimum est de ${TERMS.minWithdrawalUsd} USD. Avant de demander un paiement, vous devez terminer la vérification d’identité (KYC) et ajouter un moyen de paiement pris en charge dans votre pays. Les demandes sont examinées et ne sont marquées payées que lorsque le transfert est réellement effectué. Les moyens et les prestataires dépendent du pays ; si le vôtre n’est pas encore activé, vos gains restent enregistrés mais ne peuvent pas être encaissés. Les gains sont retenus 72 heures, traités en un lot mensuel le 5 du mois et marqués payés uniquement lorsque le transfert est réellement effectué ; ensuite, les délais dépendent de votre banque.`,
+        p: `Le retrait minimum est de ${TERMS.minWithdrawalUsd} USD. Avant de demander un paiement, vous devez terminer la vérification d’identité (KYC) et ajouter un moyen de paiement pris en charge dans votre pays. Les demandes sont examinées et ne sont marquées payées que lorsque le transfert est réellement effectué. Les moyens et les prestataires dépendent du pays ; si le vôtre n’est pas encore activé, vos gains restent enregistrés mais ne peuvent pas être encaissés. Les gains sont retenus 72 heures, traités en un lot hebdomadaire du lundi et marqués payés uniquement lorsque le transfert est réellement effectué ; ensuite, les délais dépendent de votre banque.`,
       },
       {
         h: 'Ce que cette page ne promet pas',
@@ -334,7 +334,7 @@ export const WOMEN_EARN_LANDINGS = [
     meta: {
       title: 'كيف تكسبين العملات في Sigo — الشروط الحقيقية',
       description:
-        'اكسبي من المكالمات المدفوعة في Sigo: 60% لك، عمولة 40%، حد سحب 75 دولاراً، احتجاز 72 ساعة، دفع شهري في اليوم الخامس وتحقق KYC. لا ضمان للدخل والعملات ليست نقداً.',
+        'اكسبي من المكالمات المدفوعة في Sigo: 60% لك، عمولة 40%، حد سحب 20 دولاراً، احتجاز 72 ساعة، دفع أسبوعي في اليوم الخامس وتحقق KYC. لا ضمان للدخل والعملات ليست نقداً.',
     },
     h1: 'كسب العملات في Sigo: الشروط الحقيقية.',
     intro:
@@ -350,7 +350,7 @@ export const WOMEN_EARN_LANDINGS = [
       },
       {
         h: 'متى يمكنك السحب',
-        p: `الحد الأدنى للسحب ${TERMS.minWithdrawalUsd} دولاراً. قبل طلب الدفع يجب إكمال التحقق من الهوية (KYC) وإضافة وسيلة دفع مدعومة في بلدك. تُراجع الطلبات ولا تُعتبر مدفوعة إلا عند تنفيذ التحويل فعلاً. تعتمد الوسائل ومزودو الدفع على البلد؛ وإذا لم يكن بلدك مفعّلاً بعد، يبقى كسبك مسجلاً لكن لا يمكن صرفه. تُحتجز الأرباح 72 ساعة وتُعالج في دفعة شهرية يوم 5 ولا تُعتبر مدفوعة إلا عند تنفيذ التحويل فعلاً؛ وبعدها تعتمد المدة على بنكك.`,
+        p: `الحد الأدنى للسحب ${TERMS.minWithdrawalUsd} دولاراً. قبل طلب الدفع يجب إكمال التحقق من الهوية (KYC) وإضافة وسيلة دفع مدعومة في بلدك. تُراجع الطلبات ولا تُعتبر مدفوعة إلا عند تنفيذ التحويل فعلاً. تعتمد الوسائل ومزودو الدفع على البلد؛ وإذا لم يكن بلدك مفعّلاً بعد، يبقى كسبك مسجلاً لكن لا يمكن صرفه. تُحتجز الأرباح 72 ساعة وتُعالج في دفعة أسبوعياًة يوم الاثنين ولا تُعتبر مدفوعة إلا عند تنفيذ التحويل فعلاً؛ وبعدها تعتمد المدة على بنكك.`,
       },
       {
         h: 'ما لا تَعِد به هذه الصفحة',

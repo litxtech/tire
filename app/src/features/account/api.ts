@@ -10,6 +10,8 @@ export interface AccountState {
   suspendedUntil: string | null;
   /** Yöneticinin girdiği ban gerekçesi; yoksa null. */
   suspensionReason: string | null;
+  /** Otomatik ban gerekçe kodu (call_pattern_auto_ban, device_auto_ban, signup_ip_block); yönetici gerekçesinde null. */
+  suspensionCode: string | null;
 }
 
 export interface AccountSession {
@@ -31,6 +33,8 @@ interface AccountStateRow {
   /** Yeni sunucu sürümü döndürür; eski sürümde alan yoktur. */
   suspended_until?: string | null;
   suspension_reason?: string | null;
+  /** Yeni sunucu sürümü döndürür; eski sürümde alan yoktur. */
+  suspension_code?: string | null;
 }
 
 interface SessionRow {
@@ -56,6 +60,7 @@ export async function fetchAccountState(): Promise<AccountState | null> {
     hasProfile: Boolean(row.has_profile),
     suspendedUntil: row.suspended_until ?? null,
     suspensionReason: row.suspension_reason ?? null,
+    suspensionCode: row.suspension_code ?? null,
   };
 }
 

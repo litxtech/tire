@@ -230,6 +230,25 @@ export async function downloadPrivatePhotoFile(
 }
 
 /**
+ * Cihazda kalmış özel fotoğraf kopyasını siler. İlan yönetici tarafından
+ * kaldırıldığında veya görüntüleme ekranından çıkıldığında çağrılır; böylece
+ * silinen içerik alıcının cihaz önbelleğinde kalmaz.
+ */
+export async function clearPrivatePhotoCache(photoId: string): Promise<void> {
+  if (Platform.OS === 'web' || !photoId) return;
+  try {
+    const FileSystem = await import('expo-file-system/legacy');
+    const directory = FileSystem.cacheDirectory ?? FileSystem.documentDirectory ?? '';
+    if (!directory) return;
+    await FileSystem.deleteAsync(`${directory}sigo-private-${photoId}.jpg`, {
+      idempotent: true,
+    });
+  } catch {
+    // Önbellek temizliği başarısız olsa bile erişim sunucuda zaten kapalıdır.
+  }
+}
+
+/**
  * Web'de blob URL, native'de önbellek dosyası üretir. Orijinal görselin
  * uygulama içinde görüntülenebilmesi için kullanılır.
  */
@@ -246,5 +265,6 @@ export async function loadPrivatePhotoLocalUri(photoId: string): Promise<string>
   const FileSystem = await import('expo-file-system/legacy');
   const directory = FileSystem.cacheDirectory ?? FileSystem.documentDirectory ?? '';
   if (!directory) throw new DataError('privatePhotos.errors.download');
+  await clearPrivatePhotoCache(photoId);
   return await downloadPrivatePhotoFile(photoId, `${directory}sigo-private-${photoId}.jpg`);
 }

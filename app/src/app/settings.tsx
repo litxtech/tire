@@ -2,38 +2,37 @@ import { Ionicons } from '@expo/vector-icons';
 import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState, type ComponentProps } from 'react';
-import { Linking, Pressable, Switch, View } from 'react-native';
+import {
+  Children,
+  useCallback,
+  useEffect,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
+import { Pressable, Switch, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
 import { BackHeader } from '@/components/ui/BackHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { ListRow } from '@/components/ui/ListRow';
 import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { env } from '@/config/env';
 import { useAuth } from '@/contexts/AuthContext';
 import { adminRpc, type AdminMe } from '@/features/admin/api';
-import { useAnnouncementUnread } from '@/features/announcements';
 import { useAdminQuery } from '@/features/admin/hooks';
 import { signOutLocal } from '@/features/auth/api';
-import { useCallPreferences } from '@/features/calls/preferences';
 import { checkLivekitStatus } from '@/features/livekit/api';
-import {
-  fetchNotificationSettings,
-  updateNotificationSettings,
-} from '@/features/notifications/api';
 import { unregisterCurrentPushDevice } from '@/features/notifications/push';
 import { fetchRichBadgeState, setRichBadgeHidden, type RichBadgeState } from '@/features/profile/api';
 import { markProfileDirty } from '@/features/profile/refreshFlag';
-import { setFriendRequestPush } from '@/features/friends/api';
-import { fetchPushPreferences, setWeeklyWealthPush } from '@/features/wealth/api';
+import { ThemeModeStrip } from '@/features/theme/ThemeModeStrip';
 import { LANGUAGES, useI18n } from '@/i18n';
 import { openWhatsAppSupport, SUPPORT_WHATSAPP_DISPLAY } from '@/features/support/whatsapp';
 import { openSupportLink, supportLinkDisplay } from '@/features/support/telegram';
+import { openStoreListing } from '@/features/storeReview/prompt';
 import { useSupportChannels } from '@/features/support/SupportChannelsProvider';
 import { mediaApiFetch } from '@/services/apiClient';
 
@@ -52,28 +51,28 @@ const INITIAL_CHECKS = {
   livekit: { state: 'idle' } as CheckResult,
 };
 
-function dotColor(state: CheckState): string {
+function statePalette(state: CheckState): { fg: string; bg: string } {
   switch (state) {
     case 'running':
     case 'needLogin':
-      return colors.warning;
+      return { fg: colors.warning, bg: colors.warningSoft };
     case 'ok':
-      return colors.success;
+      return { fg: colors.success, bg: colors.successSoft };
     case 'error':
-      return colors.danger;
+      return { fg: colors.danger, bg: colors.dangerSoft };
     default:
-      return colors.muted;
+      return { fg: colors.muted, bg: colors.surfaceStrong };
   }
 }
 
 const settingsStyles = themedStyles(() => ({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.lg,
+    overflow: 'hidden' as const,
   },
 }));
 
@@ -90,24 +89,17 @@ function SettingsScreenInner() {
   const editOn = useFeature('profile.edit');
   const langOn = useFeature('settings.language');
   const locOn = useFeature('settings.localization');
-  const callVibOn = useFeature('settings.call_vibration');
-  const callMiniOn = useFeature('settings.call_mini_window');
-  const callDndOn = useFeature('settings.call_dnd');
-  const callIncomingOn = useFeature('settings.call_incoming');
-  const callRingtoneOn = useFeature('settings.call_ringtone');
-  const callRingbackOn = useFeature('settings.call_ringback');
-  const callSystemOn = useFeature('settings.call_system_settings');
-  const pushWealthOn = useFeature('settings.push_wealth');
-  const pushFriendsOn = useFeature('settings.push_friends');
+  const publisherOn = useFeature('settings.publisher');
+  // Tüm bildirim anahtarları Bildirim ayarları ekranında yaşar; burada yalnızca
+  // o ekrana giriş satırı kalır.
   const notifPrefsOn = useFeature('settings.notification_preferences');
   const autoMsgOn = useFeature('settings.auto_message');
   const appearanceOn = useFeature('settings.appearance');
   const sessionsOn = useFeature('settings.sessions');
   const infoRequestsOn = useFeature('settings.info_requests');
   const helpOn = useFeature('settings.help');
-  // Duyuru Merkezi: zil/ayarlar üzerinden ulaşılan tek kalıcı giriş noktası.
-  const announcementsOn = useFeature('discover.announcement_center');
-  const announcementUnread = useAnnouncementUnread(language);
+  const rateStoreOn = useFeature('settings.rate_store');
+  const shareAppOn = useFeature('settings.share_app');
   const logoutOn = useFeature('settings.logout');
   const whatsappOn = useFeature('support.whatsapp');
   const telegramOn = useFeature('support.telegram');
@@ -123,7 +115,6 @@ function SettingsScreenInner() {
   const { telegramUrl } = useSupportChannels();
   const router = useRouter();
   const { user, session, isAdmin: isListedAdmin } = useAuth();
-  const { prefs, update: updatePrefs } = useCallPreferences();
   // Bağlantı durumu yalnızca yöneticilere gösterilir; listede olmayan ama
   // sunucuda yetkili hesaplar da görebilsin diye admin_me ile doğrulanır.
   const adminCheck = useAdminQuery(
@@ -131,50 +122,10 @@ function SettingsScreenInner() {
   );
   const isAdmin = isListedAdmin || adminCheck.data !== null;
   const [checks, setChecks] = useState(INITIAL_CHECKS);
-  const [weeklyWealthPush, setWeeklyWealthPushState] = useState(true);
-  const [friendPush, setFriendPushState] = useState(true);
-  const [callNotifications, setCallNotificationsState] = useState<boolean | null>(null);
-  const [pushError, setPushError] = useState<string | null>(null);
   const [richBadge, setRichBadgeState] = useState<RichBadgeState | null>(null);
   const [richError, setRichError] = useState<string | null>(null);
   const [richSaving, setRichSaving] = useState(false);
-  // Sunucu değeri okunana kadar cihazdaki tercih gösterilir.
-  const callNotificationsValue =
-    user && callNotifications !== null ? callNotifications : prefs.incomingCalls;
   const running = Object.values(checks).some((check) => check.state === 'running');
-
-  useEffect(() => {
-    if (!user) return;
-    let active = true;
-    fetchPushPreferences()
-      .then((prefs) => {
-        if (active) {
-          setWeeklyWealthPushState(prefs.weeklyWealth);
-          setFriendPushState(prefs.friendRequests);
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [user]);
-
-  // Gelen arama bildirimi sunucudaki push tercihine bağlıdır; ekran açılınca
-  // cihazdaki kopya sunucu değeriyle eşitlenir.
-  useEffect(() => {
-    if (!user) return;
-    let active = true;
-    fetchNotificationSettings()
-      .then((settings) => {
-        if (!active) return;
-        setCallNotificationsState(settings.calls);
-        updatePrefs({ incomingCalls: settings.calls });
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [updatePrefs, user]);
 
   useEffect(() => {
     if (!user) return;
@@ -204,45 +155,6 @@ function SettingsScreenInner() {
       setRichError(t('errors.saveFailed'));
     } finally {
       setRichSaving(false);
-    }
-  }
-
-  async function toggleCallNotifications(value: boolean) {
-    const previous = callNotificationsValue;
-    setCallNotificationsState(value);
-    updatePrefs({ incomingCalls: value });
-    setPushError(null);
-    if (!user) return;
-    try {
-      await updateNotificationSettings({ calls: value });
-    } catch {
-      setCallNotificationsState(previous);
-      updatePrefs({ incomingCalls: previous });
-      setPushError(t('errors.saveFailed'));
-    }
-  }
-
-  async function toggleFriendPush(value: boolean) {
-    const previous = friendPush;
-    setFriendPushState(value);
-    setPushError(null);
-    try {
-      await setFriendRequestPush(value);
-    } catch {
-      setFriendPushState(previous);
-      setPushError(t('feed.errors.savePush'));
-    }
-  }
-
-  async function toggleWeeklyWealth(value: boolean) {
-    const previous = weeklyWealthPush;
-    setWeeklyWealthPushState(value);
-    setPushError(null);
-    try {
-      await setWeeklyWealthPush(value);
-    } catch {
-      setWeeklyWealthPushState(previous);
-      setPushError(t('wealth.push.error'));
     }
   }
 
@@ -299,86 +211,132 @@ function SettingsScreenInner() {
 
       {user ? (
         <LinearGradient
+          colors={[colors.accent, colors.lobbyBackgroundAlt]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{
+            borderRadius: radius.xl,
+            padding: spacing.lg,
+            overflow: 'hidden',
+            borderWidth: 1,
+            borderColor: 'rgba(255,255,255,0.14)',
+          }}
+        >
+          {/* Yumuşak ışık lekeleri: düz gradyana derinlik katar. */}
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              width: 190,
+              height: 190,
+              borderRadius: 95,
+              backgroundColor: colors.lobbyGlowAlt,
+              opacity: 0.22,
+              top: -80,
+              right: -60,
+            }}
+          />
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              width: 150,
+              height: 150,
+              borderRadius: 75,
+              backgroundColor: colors.lobbyGlowWarm,
+              opacity: 0.18,
+              bottom: -70,
+              left: -40,
+            }}
+          />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+            <View
+              style={{
+                padding: 2,
+                borderRadius: radius.full,
+                borderWidth: 2,
+                borderColor: 'rgba(255,255,255,0.6)',
+                backgroundColor: 'rgba(255,255,255,0.14)',
+              }}
+            >
+              <Avatar name={user.email?.split('@')[0]} size={56} userId={user.id} />
+            </View>
+            <View style={{ flex: 1, gap: 5 }}>
+              <AppText variant="heading" color={colors.lobbyText} numberOfLines={1}>
+                {user.email ?? t('profile.notSignedIn')}
+              </AppText>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 5,
+                  alignSelf: 'flex-start',
+                  backgroundColor: 'rgba(255,255,255,0.14)',
+                  borderRadius: radius.full,
+                  paddingHorizontal: spacing.sm,
+                  paddingVertical: 3,
+                }}
+              >
+                <Ionicons
+                  name={user.email_confirmed_at ? 'checkmark-circle' : 'alert-circle'}
+                  size={12}
+                  color={user.email_confirmed_at ? '#86EFAC' : '#FCD34D'}
+                />
+                <AppText variant="small" color={colors.lobbyText}>
+                  {user.email_confirmed_at ? t('profile.emailConfirmed') : t('profile.emailUnconfirmed')}
+                </AppText>
+              </View>
+            </View>
+            {editOn ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('profile.edit')}
+                hitSlop={8}
+                onPress={() => router.push('/profile/edit')}
+                style={({ pressed }) => [
+                  {
+                    width: 40,
+                    height: 40,
+                    borderRadius: radius.full,
+                    backgroundColor: 'rgba(255,255,255,0.16)',
+                    borderWidth: 1,
+                    borderColor: 'rgba(255,255,255,0.32)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  },
+                  pressed ? { opacity: 0.7 } : null,
+                ]}
+              >
+                <Ionicons name="create-outline" size={19} color={colors.lobbyText} />
+              </Pressable>
+            ) : null}
+          </View>
+        </LinearGradient>
+      ) : (
+        <LinearGradient
           colors={[colors.accentSoft, colors.surface]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: spacing.md,
             borderRadius: radius.xl,
             borderWidth: 1,
             borderColor: colors.border,
-            padding: spacing.lg,
+            padding: spacing.xl,
+            alignItems: 'center',
+            gap: spacing.md,
           }}
         >
-          <Avatar name={user.email?.split('@')[0]} size={54} userId={user.id} />
-          <View style={{ flex: 1, gap: 4 }}>
-            <AppText variant="heading" numberOfLines={1}>
-              {user.email ?? t('profile.notSignedIn')}
-            </AppText>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 5,
-                alignSelf: 'flex-start',
-                backgroundColor: user.email_confirmed_at ? colors.successSoft : colors.warningSoft,
-                borderRadius: radius.full,
-                paddingHorizontal: spacing.sm,
-                paddingVertical: 2,
-              }}
-            >
-              <Ionicons
-                name={user.email_confirmed_at ? 'checkmark-circle' : 'alert-circle'}
-                size={12}
-                color={user.email_confirmed_at ? colors.success : colors.warning}
-              />
-              <AppText
-                variant="small"
-                color={user.email_confirmed_at ? colors.success : colors.warning}
-              >
-                {user.email_confirmed_at ? t('profile.emailConfirmed') : t('profile.emailUnconfirmed')}
-              </AppText>
-            </View>
-          </View>
-          {editOn ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('profile.edit')}
-            hitSlop={8}
-            onPress={() => router.push('/profile/edit')}
-            style={({ pressed }) => [
-              {
-                width: 38,
-                height: 38,
-                borderRadius: radius.full,
-                backgroundColor: colors.background,
-                borderWidth: 1,
-                borderColor: colors.border,
-                alignItems: 'center',
-                justifyContent: 'center',
-              },
-              pressed ? { opacity: 0.7 } : null,
-            ]}
-          >
-            <Ionicons name="create-outline" size={18} color={colors.text} />
-          </Pressable>
-          ) : null}
-        </LinearGradient>
-      ) : (
-        <Card style={{ alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl }}>
           <View
             style={{
-              width: 56,
-              height: 56,
+              width: 64,
+              height: 64,
               borderRadius: radius.full,
-              backgroundColor: colors.accentSoft,
+              backgroundColor: colors.accent,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <Ionicons name="person-add" size={24} color={colors.accent} />
+            <Ionicons name="person-add" size={26} color={colors.onPrimary} />
           </View>
           <AppText variant="heading">{t('profile.loggedOutTitle')}</AppText>
           <AppText variant="caption" color={colors.textSecondary} style={{ textAlign: 'center' }}>
@@ -386,19 +344,43 @@ function SettingsScreenInner() {
           </AppText>
           <Button
             label={t('profile.signIn')}
+            pill
             onPress={() => router.push('/login')}
-            style={{ alignSelf: 'stretch' }}
+            style={{ alignSelf: 'stretch', marginTop: spacing.xs }}
           />
-        </Card>
+        </LinearGradient>
       )}
 
+      {appearanceOn ? (
+        <>
+          <SectionLabel
+            icon="color-palette-outline"
+            title={t('settings.appearance')}
+            onPress={() => router.push('/settings/appearance')}
+          />
+          <ThemeModeStrip />
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              marginTop: spacing.sm,
+              paddingHorizontal: 4,
+            }}
+          >
+            <Ionicons name="information-circle-outline" size={14} color={colors.muted} />
+            <AppText variant="caption" color={colors.textSecondary} style={{ flex: 1 }}>
+              {t('settings.appearanceHint')}
+            </AppText>
+          </View>
+        </>
+      ) : null}
+
       <SectionLabel icon="language-outline" title={t('localization.title')} />
-      <View style={[settingsStyles.card, { paddingVertical: spacing.md }]}>
+      <RowGroup>
         {langOn ? (
-          <ListRow
+          <SettingsRow
             icon="language"
-            iconColor={colors.accent}
-            iconBackground={colors.accentSoft}
             title={currentLanguage?.nativeName ?? t('settings.language')}
             subtitle={t('settings.language')}
             right={<Badge label={t('localization.current')} tone="accent" />}
@@ -406,11 +388,8 @@ function SettingsScreenInner() {
             onPress={() => router.push('/settings/language')}
           />
         ) : null}
-        {langOn && locOn ? (
-          <View style={{ height: 1, backgroundColor: colors.border, marginVertical: spacing.sm }} />
-        ) : null}
         {locOn ? (
-          <ListRow
+          <SettingsRow
             icon="map-outline"
             title={t('localization.title')}
             subtitle={t('localization.subtitle')}
@@ -418,186 +397,95 @@ function SettingsScreenInner() {
             onPress={() => router.push('/settings/localization')}
           />
         ) : null}
-      </View>
+        {/* Yayıncılık başvurusu dil/bölge kartının altında: kazanç değil,
+            platformda çalışma başvurusu olduğu için ayrı bir bölüm açılmaz. */}
+        {publisherOn ? (
+          <SettingsRow
+            icon="megaphone-outline"
+            title={t('publisher.settingsEntry')}
+            subtitle={t('publisher.settingsEntryHint')}
+            iconColor={colors.warning}
+            iconBackground={colors.warningSoft}
+            showChevron
+            onPress={() => router.push('/publisher')}
+          />
+        ) : null}
+      </RowGroup>
 
-      <SectionLabel icon="call-outline" title={t('settings.calls')} />
-      <View style={settingsStyles.card}>
-        {callVibOn ? (
-        <ToggleRow
-          icon="phone-portrait-outline"
-          title={t('settings.vibration')}
-          hint={t('settings.vibrationHint')}
-          value={prefs.vibration}
-          onChange={(value) => updatePrefs({ vibration: value })}
-          divider
-        />
-        ) : null}
-        {callMiniOn ? (
-        <ToggleRow
-          icon="browsers-outline"
-          title={t('settings.miniWindow')}
-          hint={t('settings.miniWindowHint')}
-          value={prefs.miniWindow}
-          onChange={(value) => updatePrefs({ miniWindow: value })}
-          divider
-        />
-        ) : null}
-        {callDndOn ? (
-        <ToggleRow
-          icon="moon-outline"
-          title={t('settings.dnd')}
-          hint={t('settings.dndHint')}
-          value={prefs.dnd}
-          onChange={(value) => updatePrefs({ dnd: value })}
-          divider
-        />
-        ) : null}
-        {callIncomingOn ? (
-        <ToggleRow
-          icon="notifications-outline"
-          title={t('settings.incomingCalls')}
-          hint={t('settings.incomingCallsHint')}
-          value={callNotificationsValue}
-          onChange={(value) => void toggleCallNotifications(value)}
-          divider
-        />
-        ) : null}
-        {callRingtoneOn ? (
-        <ToggleRow
-          icon="musical-notes-outline"
-          title={t('settings.ringtone')}
-          hint={t('settings.ringtoneHint')}
-          value={prefs.ringtone}
-          onChange={(value) => updatePrefs({ ringtone: value })}
-          divider
-        />
-        ) : null}
-        {callRingbackOn ? (
-        <ToggleRow
-          icon="volume-medium-outline"
-          title={t('settings.ringback')}
-          hint={t('settings.ringbackHint')}
-          value={prefs.ringback}
-          onChange={(value) => updatePrefs({ ringback: value })}
-          divider
-        />
-        ) : null}
-        <ToggleRow
-          icon="albums-outline"
-          title={t('settings.systemPip')}
-          hint={t('settings.nativePendingHint')}
-          value={prefs.systemPip}
-          disabled
-          divider
-        />
-        {callSystemOn ? (
-        <ListRow
-          icon="phone-portrait-outline"
-          iconBackground={colors.accentSoft}
-          iconColor={colors.accent}
-          title={t('settings.systemNotifications')}
-          subtitle={t('settings.systemNotificationsHint')}
-          showChevron
-          onPress={() => void Linking.openSettings()}
-        />
-        ) : null}
-      </View>
-
-      <SectionLabel icon="notifications-outline" title={t('wealth.push.section')} />
-      {pushWealthOn || pushFriendsOn || (user && notifPrefsOn) ? (
-        <View style={settingsStyles.card}>
-          {user && notifPrefsOn ? (
-            <ListRow
+      {user && notifPrefsOn ? (
+        <>
+          <SectionLabel icon="notifications-outline" title={t('wealth.push.section')} />
+          <RowGroup>
+            <SettingsRow
               icon="notifications-outline"
-              iconBackground={colors.accentSoft}
-              iconColor={colors.accent}
               title={t('notifications.settingsTitle')}
               subtitle={t('notifications.settingsSubtitle')}
               showChevron
               onPress={() => router.push('/notification-settings')}
             />
-          ) : null}
-          {pushWealthOn ? (
-            <ToggleRow
-              icon="trophy-outline"
-              title={t('wealth.push.toggle')}
-              hint={t('wealth.push.hint')}
-              value={weeklyWealthPush}
-              onChange={(value) => void toggleWeeklyWealth(value)}
-            />
-          ) : null}
-          {pushFriendsOn ? (
-            <ToggleRow
-              icon="people-outline"
-              title={t('feed.friendsPushToggle')}
-              hint={t('feed.friendsPushHint')}
-              value={friendPush}
-              onChange={(value) => void toggleFriendPush(value)}
-            />
-          ) : null}
-        </View>
-      ) : null}
-      {pushError ? (
-        <View style={{ marginTop: spacing.sm }}>
-          <Notice tone="error" message={pushError} />
-        </View>
+          </RowGroup>
+        </>
       ) : null}
 
       {user && autoMsgOn ? (
         <>
           <SectionLabel icon="chatbubbles-outline" title={t('settings.messaging')} />
-          <View style={settingsStyles.card}>
-            <ListRow
+          <RowGroup>
+            <SettingsRow
               icon="chatbubble-ellipses-outline"
-              iconBackground={colors.accentSoft}
-              iconColor={colors.accent}
               title={t('settings.autoMessage')}
               subtitle={t('settings.autoMessageHint')}
               showChevron
               onPress={() => router.push('/settings/auto-message')}
             />
-          </View>
+          </RowGroup>
         </>
       ) : null}
 
       {blockedOn || reportsOn || friendsOn || (richBadgeOn && richBadge?.active) ? (
         <>
           <SectionLabel icon="shield-checkmark-outline" title={t('settings.privacy')} />
-          <View style={settingsStyles.card}>
+          <RowGroup>
             {blockedOn ? (
-              <ListRow
+              <SettingsRow
                 icon="ban-outline"
                 title={t('settings.blocked')}
+                iconColor={colors.success}
+                iconBackground={colors.successSoft}
                 showChevron
                 onPress={() => router.push('/safety/blocked')}
               />
             ) : null}
             {reportsOn ? (
-              <ListRow
+              <SettingsRow
                 icon="flag-outline"
                 title={t('settings.myReports')}
+                iconColor={colors.warning}
+                iconBackground={colors.warningSoft}
                 showChevron
                 onPress={() => router.push('/safety/reports')}
               />
             ) : null}
             {friendsOn ? (
-              <ListRow
+              <SettingsRow
                 icon="people-outline"
                 title={t('friends.title')}
                 showChevron
-                onPress={() => router.push('/friends')}
+                onPress={() => router.push({ pathname: '/friends', params: { tab: 'friends' } })}
               />
             ) : null}
             {richBadgeOn && richBadge?.active ? (
-              <ToggleRow
+              <SettingsToggleRow
                 icon="cash-outline"
                 title={t('rich.toggleLabel')}
                 hint={t('rich.toggleHint')}
                 value={!richBadge.hidden}
                 onChange={(value) => void toggleRichBadge(value)}
+                iconColor={colors.coin}
+                iconBackground={colors.coinSoft}
               />
             ) : null}
-          </View>
+          </RowGroup>
         </>
       ) : null}
       {richError ? (
@@ -609,14 +497,16 @@ function SettingsScreenInner() {
       {isAdmin ? (
         <>
           <SectionLabel icon="pulse-outline" title={t('settings.connections')} />
-          <View style={[settingsStyles.card, { paddingVertical: spacing.md }]}>
+          <RowGroup dividerInset={58}>
             <StatusRow label="Supabase" result={checks.supabase} />
-            <View style={{ height: 1, backgroundColor: colors.border, marginVertical: spacing.sm }} />
             <StatusRow label="Cloudflare Media API" result={checks.mediaApi} />
-            <View style={{ height: 1, backgroundColor: colors.border, marginVertical: spacing.sm }} />
             <StatusRow label="LiveKit" result={checks.livekit} />
-          </View>
-          <AppText variant="caption" color={colors.textSecondary} style={{ marginTop: spacing.sm }}>
+          </RowGroup>
+          <AppText
+            variant="caption"
+            color={colors.textSecondary}
+            style={{ marginTop: spacing.sm, paddingHorizontal: 4 }}
+          >
             {t('settings.hint')}
           </AppText>
           {adminChecksOn ? (
@@ -625,6 +515,7 @@ function SettingsScreenInner() {
               onPress={runChecks}
               loading={running}
               variant="secondary"
+              pill
               style={{ marginTop: spacing.md }}
             />
           ) : null}
@@ -632,28 +523,19 @@ function SettingsScreenInner() {
       ) : null}
 
       <SectionLabel icon="person-circle-outline" title={t('settings.account')} />
-      <View style={settingsStyles.card}>
-        <ListRow
+      <RowGroup>
+        <SettingsRow
           icon="mail-outline"
           title={user?.email ?? t('profile.notSignedIn')}
-          subtitle={user?.email_confirmed_at ? t('profile.emailConfirmed') : t('profile.emailUnconfirmed')}
+          subtitle={
+            user?.email_confirmed_at
+              ? t('profile.emailConfirmed')
+              : t('profile.emailUnconfirmed')
+          }
         />
-        {appearanceOn ? (
-          <ListRow
-            icon="color-palette-outline"
-            iconBackground={colors.accentSoft}
-            iconColor={colors.accent}
-            title={t('settings.appearance')}
-            subtitle={t('settings.appearanceHint')}
-            showChevron
-            onPress={() => router.push('/settings/appearance')}
-          />
-        ) : null}
         {sessionsOn ? (
-          <ListRow
+          <SettingsRow
             icon="phone-portrait-outline"
-            iconBackground={colors.accentSoft}
-            iconColor={colors.accent}
             title={t('settings.sessions')}
             subtitle={t('settings.sessionsHint')}
             showChevron
@@ -661,10 +543,8 @@ function SettingsScreenInner() {
           />
         ) : null}
         {infoRequestsOn ? (
-          <ListRow
+          <SettingsRow
             icon="document-text-outline"
-            iconBackground={colors.accentSoft}
-            iconColor={colors.accent}
             title={t('infoRequests.title')}
             subtitle={t('infoRequests.trackHint')}
             showChevron
@@ -672,92 +552,93 @@ function SettingsScreenInner() {
           />
         ) : null}
         {infoRequestsOn ? (
-          <ListRow
+          <SettingsRow
             icon="bookmark-outline"
-            iconBackground={colors.accentSoft}
-            iconColor={colors.accent}
             title={t('infoRequests.myInfo.title')}
             subtitle={t('infoRequests.myInfo.hint')}
             showChevron
             onPress={() => router.push('/settings/info-details')}
           />
         ) : null}
-        {announcementsOn ? (
-          <ListRow
-            icon="megaphone-outline"
-            iconBackground={colors.accentSoft}
-            iconColor={colors.accent}
-            title={t('announcements.title')}
-            subtitle={t('announcements.subtitle')}
-            showChevron
-            right={
-              announcementUnread.unread > 0 ? (
-                <Badge
-                  label={t('announcements.banner.newCount', { count: announcementUnread.unread })}
-                  tone="accent"
-                />
-              ) : null
-            }
-            onPress={() => router.push('/announcements')}
-          />
-        ) : null}
         {helpOn ? (
-          <ListRow
+          <SettingsRow
             icon="help-circle-outline"
-            iconBackground={colors.accentSoft}
-            iconColor={colors.accent}
             title={t('settings.help')}
             subtitle={t('settings.helpHint')}
             showChevron
             onPress={() => router.push('/help')}
           />
         ) : null}
+        {shareAppOn ? (
+          <SettingsRow
+            icon="share-social-outline"
+            title={t('settings.shareApp')}
+            subtitle={t('settings.shareAppHint')}
+            iconColor={colors.accent}
+            iconBackground={colors.accentSoft}
+            showChevron
+            onPress={() => router.push('/settings/share-app')}
+          />
+        ) : null}
+        {/* Mağaza kısayolu: native dialog bütçesini harcamadan, kullanıcı
+            kendisi isterse mağaza sayfasını açar. Ödül/puan dayatması yoktur. */}
+        {rateStoreOn ? (
+          <SettingsRow
+            icon="star-outline"
+            title={t('settings.rateStore')}
+            subtitle={t('settings.rateStoreHint')}
+            iconColor={colors.coin}
+            iconBackground={colors.coinSoft}
+            showChevron
+            onPress={() => void openStoreListing('settings')}
+          />
+        ) : null}
         {whatsappOn ? (
-          <ListRow
+          <SettingsRow
             icon="logo-whatsapp"
-            iconBackground="#E7F9EF"
-            iconColor="#128C7E"
             title={t('support.whatsappTitle')}
             subtitle={SUPPORT_WHATSAPP_DISPLAY}
+            iconColor="#128C7E"
+            iconBackground="rgba(18,140,126,0.14)"
             showChevron
             onPress={() => openWhatsAppSupport(t('support.whatsappPrefill'))}
           />
         ) : null}
         {telegramOn ? (
-          <ListRow
+          <SettingsRow
             icon="paper-plane"
-            iconBackground="#E8F5FD"
-            iconColor="#1D8FD0"
             title={t('support.telegramTitle')}
             subtitle={supportLinkDisplay(telegramUrl)}
+            iconColor="#1D8FD0"
+            iconBackground="rgba(29,143,208,0.14)"
             showChevron
             onPress={() => openSupportLink(telegramUrl)}
           />
         ) : null}
         {legalOn ? (
-          <ListRow
+          <SettingsRow
             icon="shield-checkmark-outline"
-            iconBackground={colors.accentSoft}
-            iconColor={colors.accent}
             title={t('legal.allPoliciesTitle')}
             subtitle={t('legal.allPoliciesIntro')}
+            iconColor={colors.success}
+            iconBackground={colors.successSoft}
             showChevron
             onPress={() => router.push('/legal')}
           />
         ) : null}
         {complaintsOn ? (
-          <ListRow
+          <SettingsRow
             icon="document-text-outline"
-            iconBackground={colors.accentSoft}
-            iconColor={colors.accent}
             title={t('legal.complaintsAppealsTitle')}
             subtitle={t('legal.complaintsAppealsSummary')}
+            iconColor={colors.warning}
+            iconBackground={colors.warningSoft}
             showChevron
             onPress={() => router.push('/legal/complaints-appeals')}
           />
         ) : null}
         {user && deleteAccountOn ? (
-          <ListRow
+          <SettingsRow
             icon="trash-outline"
             title={t('settings.deleteAccount')}
             subtitle={t('settings.deleteAccountHint')}
@@ -769,7 +650,7 @@ function SettingsScreenInner() {
         ) : null}
         {user ? (
           logoutOn ? (
-            <ListRow
+            <SettingsRow
               icon="log-out-outline"
               title={t('settings.logout')}
               iconColor={colors.danger}
@@ -777,96 +658,251 @@ function SettingsScreenInner() {
               onPress={() => void handleLogout()}
             />
           ) : null
-        ) : (
-          signInOn ? (
-            <ListRow
-              icon="log-in-outline"
-              title={t('profile.signIn')}
-              iconColor={colors.accent}
-              iconBackground={colors.accentSoft}
-              onPress={() => router.push('/login')}
-            />
-          ) : null
-        )}
-      </View>
+        ) : signInOn ? (
+          <SettingsRow
+            icon="log-in-outline"
+            title={t('profile.signIn')}
+            onPress={() => router.push('/login')}
+          />
+        ) : null}
+      </RowGroup>
 
-      <View style={{ alignItems: 'center', marginTop: spacing.xxl, gap: 2 }}>
-        <AppText variant="small" color={colors.muted} style={{ letterSpacing: 3, fontWeight: '600' }}>
-          SIGO
-        </AppText>
+      <View style={{ alignItems: 'center', marginTop: spacing.xxl }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <View style={{ width: 24, height: 2, borderRadius: 1, backgroundColor: colors.border }} />
+          <AppText
+            variant="small"
+            color={colors.muted}
+            style={{ letterSpacing: 4, fontWeight: '700' }}
+          >
+            SIGO
+          </AppText>
+          <View style={{ width: 24, height: 2, borderRadius: 1, backgroundColor: colors.border }} />
+        </View>
       </View>
       <View style={{ height: spacing.xl }} />
     </Screen>
   );
 }
 
-function SectionLabel({ icon, title }: { icon: IconName; title: string }) {
-  return (
+function SectionLabel({
+  icon,
+  title,
+  onPress,
+}: {
+  icon: IconName;
+  title: string;
+  onPress?: () => void;
+}) {
+  const { isRTL } = useI18n();
+  const content = (
     <View
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 6,
+        gap: spacing.sm,
         marginTop: spacing.xl,
         marginBottom: spacing.sm,
+        paddingHorizontal: 2,
       }}
     >
-      <Ionicons name={icon} size={14} color={colors.muted} />
+      <View
+        style={{
+          width: 22,
+          height: 22,
+          borderRadius: 8,
+          backgroundColor: colors.accentSoft,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Ionicons name={icon} size={13} color={colors.accent} />
+      </View>
       <AppText
-        variant="small"
-        color={colors.muted}
-        style={{ letterSpacing: 1.1, fontWeight: '600', textTransform: 'uppercase' }}
+        variant="caption"
+        color={colors.text}
+        style={{ flex: 1, fontSize: 13, fontWeight: '700', letterSpacing: 0.3 }}
       >
         {title}
       </AppText>
+      {onPress ? (
+        <Ionicons name={isRTL ? 'chevron-back' : 'chevron-forward'} size={14} color={colors.muted} />
+      ) : null}
+    </View>
+  );
+
+  if (!onPress) return content;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => (pressed ? { opacity: 0.7 } : null)}
+    >
+      {content}
+    </Pressable>
+  );
+}
+
+/**
+ * Kart içindeki satırları otomatik ayırır: koşullu satırlar (null) atlanır,
+ * görünür satırların arasına metin hizasından başlayan ince çizgi koyar.
+ */
+function RowGroup({
+  children,
+  dividerInset = 66,
+}: {
+  children: ReactNode;
+  dividerInset?: number;
+}) {
+  const items = Children.toArray(children);
+  return (
+    <View style={settingsStyles.card}>
+      {items.map((child, index) => (
+        <View key={index}>
+          {index > 0 ? (
+            <View
+              style={{
+                height: 1,
+                backgroundColor: colors.border,
+                marginStart: dividerInset,
+              }}
+            />
+          ) : null}
+          {child}
+        </View>
+      ))}
     </View>
   );
 }
 
-function ToggleRow({
+function SettingsRow({
+  icon,
+  title,
+  subtitle,
+  iconColor = colors.accent,
+  iconBackground = colors.accentSoft,
+  right,
+  showChevron = false,
+  onPress,
+}: {
+  icon: IconName;
+  title: string;
+  subtitle?: string;
+  iconColor?: string;
+  iconBackground?: string;
+  right?: ReactNode;
+  showChevron?: boolean;
+  onPress?: () => void;
+}) {
+  const { isRTL } = useI18n();
+  const content = (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.md,
+        paddingVertical: spacing.md + 2,
+      }}
+    >
+      <View
+        style={{
+          width: 38,
+          height: 38,
+          borderRadius: 13,
+          backgroundColor: iconBackground,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Ionicons name={icon} size={19} color={iconColor} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <AppText variant="body" style={{ fontWeight: '600' }}>
+          {title}
+        </AppText>
+        {subtitle ? (
+          <AppText variant="caption" color={colors.textSecondary}>
+            {subtitle}
+          </AppText>
+        ) : null}
+      </View>
+      {right}
+      {showChevron ? (
+        <View
+          style={{
+            width: 26,
+            height: 26,
+            borderRadius: 13,
+            backgroundColor: colors.surfaceStrong,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Ionicons
+            name={isRTL ? 'chevron-back' : 'chevron-forward'}
+            size={14}
+            color={colors.textSecondary}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+
+  if (!onPress) return content;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => (pressed ? { opacity: 0.6 } : null)}
+    >
+      {content}
+    </Pressable>
+  );
+}
+
+function SettingsToggleRow({
   icon,
   title,
   hint,
   value,
   onChange,
-  disabled = false,
-  divider = false,
+  iconColor = colors.accent,
+  iconBackground = colors.accentSoft,
 }: {
   icon: IconName;
   title: string;
   hint?: string;
   value: boolean;
-  onChange?: (value: boolean) => void;
-  disabled?: boolean;
-  divider?: boolean;
+  onChange: (value: boolean) => void;
+  iconColor?: string;
+  iconBackground?: string;
 }) {
-  const { t } = useI18n();
   return (
     <View
       style={{
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing.md,
-        paddingVertical: spacing.sm + 2,
-        opacity: disabled ? 0.5 : 1,
-        borderBottomWidth: divider ? 1 : 0,
-        borderBottomColor: colors.border,
+        paddingVertical: spacing.md + 2,
       }}
     >
       <View
         style={{
-          width: 34,
-          height: 34,
-          borderRadius: radius.sm,
-          backgroundColor: disabled ? colors.surfaceStrong : colors.accentSoft,
+          width: 38,
+          height: 38,
+          borderRadius: 13,
+          backgroundColor: iconBackground,
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        <Ionicons name={icon} size={17} color={disabled ? colors.muted : colors.accent} />
+        <Ionicons name={icon} size={19} color={iconColor} />
       </View>
-      <View style={{ flex: 1, gap: 1 }}>
-        <AppText variant="body" style={{ fontWeight: '500' }}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <AppText variant="body" style={{ fontWeight: '600' }}>
           {title}
         </AppText>
         {hint ? (
@@ -875,13 +911,12 @@ function ToggleRow({
           </AppText>
         ) : null}
       </View>
-      {disabled ? <Badge label={t('common.soon')} tone="neutral" /> : null}
       <Switch
         value={value}
         onValueChange={onChange}
-        disabled={disabled}
         trackColor={{ false: colors.surfaceStrong, true: colors.accent }}
         thumbColor={colors.background}
+        ios_backgroundColor={colors.surfaceStrong}
       />
     </View>
   );
@@ -889,6 +924,7 @@ function ToggleRow({
 
 function StatusRow({ label, result }: { label: string; result: CheckResult }) {
   const { t } = useI18n();
+  const palette = statePalette(result.state);
   const stateLabel =
     result.state === 'running'
       ? t('settings.statusChecking')
@@ -901,25 +937,42 @@ function StatusRow({ label, result }: { label: string; result: CheckResult }) {
             : t('settings.statusIdle');
 
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.md,
+        paddingVertical: spacing.sm + 4,
+      }}
+    >
       <View
         style={{
-          width: 8,
-          height: 8,
-          borderRadius: radius.full,
-          backgroundColor: dotColor(result.state),
+          width: 30,
+          height: 30,
+          borderRadius: 15,
+          backgroundColor: palette.bg,
+          alignItems: 'center',
+          justifyContent: 'center',
         }}
-      />
-      <AppText variant="body" style={{ flex: 1, fontWeight: '500' }}>
+      >
+        <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: palette.fg }} />
+      </View>
+      <AppText variant="body" style={{ flex: 1, fontWeight: '600' }}>
         {label}
       </AppText>
-      <AppText
-        variant="caption"
-        color={result.state === 'error' ? colors.danger : colors.textSecondary}
+      <View
+        style={{
+          backgroundColor: palette.bg,
+          borderRadius: radius.full,
+          paddingHorizontal: spacing.sm + 2,
+          paddingVertical: 3,
+        }}
       >
-        {stateLabel}
-        {result.detail ? ` · ${result.detail}` : ''}
-      </AppText>
+        <AppText variant="small" color={palette.fg} style={{ fontWeight: '700' }}>
+          {stateLabel}
+          {result.detail ? ` · ${result.detail}` : ''}
+        </AppText>
+      </View>
     </View>
   );
 }

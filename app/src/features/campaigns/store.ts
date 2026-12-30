@@ -32,6 +32,10 @@ export interface CampaignBannerRow {
   note_en: string | null;
   /** Yöneticinin yüklediği kampanya görseli; yoksa şablon gradyanı kullanılır. */
   image_url: string | null;
+  /** Medya türü: 'image' (varsayılan) veya 'video'. */
+  media_kind?: string | null;
+  /** Video medyasının https adresi; image_url doluysa kapak resmi olur. */
+  video_url?: string | null;
   title_en: string | null;
   subtitle_en: string | null;
   cta_label_en: string | null;
@@ -67,6 +71,8 @@ const SELECT_COLUMNS = [
   'note',
   'note_en',
   'image_url',
+  'media_kind',
+  'video_url',
   'title_en',
   'subtitle_en',
   'cta_label_en',
@@ -101,14 +107,22 @@ function normalize(value: unknown, limit: number): CampaignBannerRow[] {
   return value
     .filter((item): item is CampaignBannerRow => {
       const row = item as Partial<CampaignBannerRow>;
-      // Hedef ya uygulama içi bir ekran ya da https bir web adresi olmalı;
-      // ikisi de yoksa satır çizilmez (boşa dokunan banner gösterilmez).
+      // Hedef ya uygulama içi bir ekran, ya https bir web adresi, ya da
+      // bağlantısız medya olmalı (dokununca tam ekran açılır). Video satırı
+      // geçerli bir video adresi taşımıyorsa çizilmez.
       const web =
         row.target_kind === 'web' &&
         typeof row.web_url === 'string' &&
         row.web_url.startsWith('https://');
       const route = typeof row.target_route === 'string' && row.target_route.startsWith('/');
-      return typeof row?.id === 'string' && typeof row?.title === 'string' && (web || route);
+      const video =
+        row.media_kind === 'video' &&
+        typeof row.video_url === 'string' &&
+        row.video_url.startsWith('https://');
+      const image = typeof row.image_url === 'string' && row.image_url.startsWith('https://');
+      const mediaOnly = row.target_kind === 'none' && (video || image);
+      const mediaOk = row.media_kind !== 'video' || video;
+      return typeof row?.id === 'string' && typeof row?.title === 'string' && mediaOk && (web || route || mediaOnly);
     })
     .slice(0, limit);
 }

@@ -13,6 +13,7 @@ import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchWithdrawals } from '@/features/earnings/api';
 import { formatDate, formatUsd, shortId } from '@/features/earnings/format';
+import { snapshotDestination } from '@/features/earnings/payoutDisplay';
 import type { Withdrawal, WithdrawalStatus } from '@/features/earnings/types';
 import { WITHDRAWAL_STATUS_KEYS, WithdrawalStatusBadge } from '@/features/earnings/ui';
 import { DataError } from '@/services/dataErrors';
@@ -231,9 +232,7 @@ function WithdrawalsScreenInner() {
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                   <AppText variant="small" color={colors.textSecondary}>
-                    {withdrawal.payoutSnapshot.bank_name} ·{' '}
-                    {withdrawal.payoutSnapshot.iban_masked ??
-                      `•••• ${withdrawal.payoutSnapshot.account_last4 ?? ''}`}
+                    {snapshotDestination(withdrawal.payoutSnapshot)}
                   </AppText>
                   <AppText variant="small" color={colors.muted}>
                     {formatDate(withdrawal.requestedAt, locale)}

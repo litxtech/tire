@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { radius, themedStyles } from '@/constants/theme';
+import { useDecorativeMotion } from '@/hooks/useDecorativeMotion';
 import { useI18n } from '@/i18n';
 
 interface CoinBalanceChipProps {
@@ -18,9 +19,9 @@ interface CoinBalanceChipProps {
   variant?: 'violet' | 'glass';
 }
 
-// Görüşme ekranındaki coin rozetiyle aynı dil: menekşe hap, altın coin diski,
-// nabız atan "+" düğmesi. Başlıkta her temada tok durması için gradyan opak.
-const PILL_COLORS = ['#A78BFA', '#7C3AED', '#4C1D95'] as const;
+// Şeker pembe → lila gradyanı, altın coin diski ve nabız atan "+" düğmesi.
+// Başlıkta her temada tok durması için gradyan opak.
+const PILL_COLORS = ['#FFA7D8', '#F06BB8', '#A46BFF'] as const;
 // Kapak üzerinde menekşe yerine koyu buzlu cam: manzara fotoğrafıyla çakışmaz,
 // yanındaki cam yuvarlak düğmelerle aynı yüzey dilini konuşur.
 const GLASS_COLORS = ['rgba(16,10,24,0.66)', 'rgba(16,10,24,0.46)'] as const;
@@ -52,8 +53,12 @@ export function CoinBalanceChip({ coins, onPress, variant = 'violet' }: CoinBala
   const [plusPulse] = useState(() => new Animated.Value(0));
   const [valuePop] = useState(() => new Animated.Value(1));
   const prevFormattedRef = useRef(formatted);
+  // Süs döngüleri yalnızca ekran odaktayken ve uygulama ön plandayken döner;
+  // başka sekmeye geçince native animasyonlar durur (ısınma/pil).
+  const motionActive = useDecorativeMotion();
 
   useEffect(() => {
+    if (!motionActive) return undefined;
     const shineLoop = Animated.loop(
       Animated.sequence([
         Animated.delay(1300),
@@ -131,7 +136,7 @@ export function CoinBalanceChip({ coins, onPress, variant = 'violet' }: CoinBala
       coinLoop.stop();
       pulseLoop.stop();
     };
-  }, [coinPulse, glow, plusPulse, shine]);
+  }, [coinPulse, glow, plusPulse, shine, motionActive]);
 
   // Bakiye değişince sayı küçük bir "pop" ile yerine oturur.
   useEffect(() => {
@@ -150,8 +155,9 @@ export function CoinBalanceChip({ coins, onPress, variant = 'violet' }: CoinBala
     Animated.spring(scale, {
       toValue,
       useNativeDriver: true,
-      speed: 34,
-      bounciness: 5,
+      // Hızlı dokunuş: yay kısa sürede oturur, zıplamadan yerine gelir.
+      speed: 50,
+      bounciness: 0,
     }).start();
   };
 
@@ -165,6 +171,11 @@ export function CoinBalanceChip({ coins, onPress, variant = 'violet' }: CoinBala
   const coinScale = coinPulse.interpolate({
     inputRange: [0, 1],
     outputRange: [1, 1.1],
+  });
+  // Şeker varyantında altın disk hafifçe sağa-sola yalpalar; cam varyantı sabit kalır.
+  const coinRotate = coinPulse.interpolate({
+    inputRange: [0, 1],
+    outputRange: glass ? ['0deg', '0deg'] : ['-9deg', '9deg'],
   });
   const coinHaloScale = coinPulse.interpolate({
     inputRange: [0, 1],
@@ -246,7 +257,7 @@ export function CoinBalanceChip({ coins, onPress, variant = 'violet' }: CoinBala
                   transform: [{ scale: coinHaloScale }],
                 }}
               />
-              <Animated.View style={{ transform: [{ scale: coinScale }] }}>
+              <Animated.View style={{ transform: [{ scale: coinScale }, { rotate: coinRotate }] }}>
                 <LinearGradient
                   colors={COIN_FACE}
                   start={{ x: 0, y: 0 }}
@@ -272,7 +283,7 @@ export function CoinBalanceChip({ coins, onPress, variant = 'violet' }: CoinBala
                 {formatted}
               </AppText>
               <AppText numberOfLines={1} style={glass ? styles.unitGlass : styles.unit}>
-                Coin
+                {t('wallet.coinUnit')}
               </AppText>
             </Animated.View>
 
@@ -329,10 +340,10 @@ const styles = themedStyles(() =>
       left: -2,
       right: -2,
       borderRadius: radius.full,
-      backgroundColor: 'rgba(124,58,237,0.32)',
-      shadowColor: '#7C3AED',
+      backgroundColor: 'rgba(244,114,182,0.36)',
+      shadowColor: '#F472B6',
       shadowOpacity: 0.85,
-      shadowRadius: 8,
+      shadowRadius: 9,
       shadowOffset: { width: 0, height: 0 },
       elevation: 6,
     },
@@ -404,7 +415,7 @@ const styles = themedStyles(() =>
       fontVariant: ['tabular-nums'],
       letterSpacing: -0.3,
       flexShrink: 1,
-      textShadowColor: 'rgba(30,10,70,0.55)',
+      textShadowColor: 'rgba(80,15,80,0.45)',
       textShadowOffset: { width: 0, height: 1 },
       textShadowRadius: 2,
     },

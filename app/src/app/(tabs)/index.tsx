@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { Redirect, useFocusEffect, useRouter } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Redirect, useFocusEffect, useIsFocused, useRouter } from 'expo-router';
 import {
   memo,
   useCallback,
@@ -14,8 +15,12 @@ import {
 } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Animated,
+  AppState,
+  Easing,
   FlatList,
+  type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Platform,
@@ -23,6 +28,7 @@ import {
   RefreshControl,
   ScrollView,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
@@ -35,7 +41,16 @@ import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCall } from '@/features/calls/CallContext';
 import { CampaignBannerBoard } from '@/features/campaigns';
-import { AnnouncementBanner } from '@/features/announcements';
+import {
+  LayoutFloatLayer,
+  LayoutZone,
+  portableNodes,
+  resolveLayoutLabel,
+  useResetOnLeave,
+  type LayoutNodeMap,
+} from '@/features/appLayout';
+import { PlatformOversightBanner } from '@/features/platformOversight';
+import { FeatureIntroPeopleStrip } from '@/features/featureIntros';
 import { fetchCoinWallet } from '@/features/coins/api';
 import { CoinBalanceChip } from '@/features/coins/components/CoinBalanceChip';
 import { CoinPurchaseSheet } from '@/features/coins/components/CoinPurchaseSheet';
@@ -48,6 +63,7 @@ import {
   fetchDiscoverCountryOrder,
   fetchDiscoverPageBase,
   hydrateDiscoverUsers,
+  recordProfileSearch,
 } from '@/features/discover/api';
 import { useHiddenDiscoverUsers } from '@/features/discover/adminHiddenUsers';
 import {
@@ -58,14 +74,40 @@ import {
   subscribeDiscoverCover,
   updateDiscoverCache,
   writeDiscoverCache,
+  type DiscoverCacheEntry,
 } from '@/features/discover/cache';
+import { computeDiscoverGrid, DISCOVER_GRID_GAP } from '@/features/discover/cardGrid';
+import {
+  loadDiscoverLayoutSettings,
+  useDiscoverCardColumns,
+} from '@/features/discover/layoutSettings';
+import { ActivitySections } from '@/features/discover/components/ActivitySections';
 import {
   DiscoverAdminSheet,
   HiddenDiscoverUsersSheet,
 } from '@/features/discover/components/DiscoverAdminSheet';
 import { DISCOVER_CARD_ASPECT, DiscoverCard } from '@/features/discover/components/DiscoverCard';
 import { DiscoverFiltersModal } from '@/features/discover/components/DiscoverFiltersModal';
+import { LiveStreamsPane } from '@/features/discover/components/LiveStreamsPane';
+import { LivePeopleRail } from '@/features/lives/LivePeopleRail';
+import { MostSearchedRail } from '@/features/discover/components/MostSearchedRail';
+import { NewMembersPane } from '@/features/discover/components/NewMembersPane';
+import { SurfaceAlerts } from '@/features/discover/components/SurfaceAlerts';
+import type { NewMember } from '@/features/discover/newMembers';
+import { fetchAgencyPublicProfile } from '@/features/agencies/api';
+import { AgencyLeaderboardPane } from '@/features/agencies/components/AgencyLeaderboardPane';
+import { AgencySuggestionPanel } from '@/features/agencies/components/AgencySuggestionPanel';
+import {
+  AgencySurfaceToggle,
+  useDiscoverSurface,
+} from '@/features/agencies/components/AgencySurfaceToggle';
+import {
+  getVisitedDiscoverSurfaces,
+  setDiscoverSurface,
+  subscribeDiscoverSurface,
+} from '@/features/agencies/surface';
 import { subscribeDiscoverScrollToTop } from '@/features/discover/scrollToTop';
+import { subscribeTabReset } from '@/features/tabs/tabReset';
 import {
   getDiscoverViewMode,
   setDiscoverViewMode,
@@ -73,6 +115,7 @@ import {
 } from '@/features/discover/viewMode';
 import { consumeDiscoverDirty, subscribeDiscoverRefresh } from '@/features/discover/refreshFlag';
 import {
+  DISCOVER_MORE_PAGE_SIZE,
   DISCOVER_PAGE_SIZE,
   MAX_PRICE_PER_MINUTE,
   MIN_PRICE_PER_MINUTE,
@@ -85,9 +128,13 @@ import type {
 } from '@/features/discover/types';
 import { useFeedAdminAccess } from '@/features/feed/adminAccess';
 import { DiscoverFeedPane } from '@/features/feed/components/DiscoverFeedPane';
+import { StoryTray } from '@/features/stories/components/StoryTray';
+import { startDirectConversation } from '@/features/messages/api';
 import { useFeature } from '@/features/featureControls';
 import { useNotifications } from '@/features/notifications/NotificationsProvider';
 import { StartChatBanner } from '@/features/onboarding/components/StartChatBanner';
+import { WelcomeCallBanner } from '@/features/calls/components/WelcomeCallBanner';
+import { SupportQuickIconButton } from '@/features/support/components/SupportQuickEntry';
 import { GenderPromptBanner } from '@/features/profile/components/GenderPromptBanner';
 import { useUserPreview } from '@/features/profile/UserPreviewProvider';
 import { StarEntryButton } from '@/features/star/StarEntryButton';
@@ -101,9 +148,41 @@ import { useI18n } from '@/i18n';
 import { DataError } from '@/services/dataErrors';
 import { runWithRetry } from '@/services/retry';
 
+/**
+ * Sürekli ayakta duran yüzeyler.
+ *
+ * Keşfet ekranı her yeniden çizildiğinde — sekme odaklanınca gelen tazeleme
+ * patlamasında, arama kutusuna yazılan her tuşta, pull-to-refresh durumunda —
+ * bu bileşenler de çiziliyor; oysa çoğu görünmez durumda ve ekranlarında hiçbir
+ * şey yok. Prop kimlikleri kararlı tutulduğu sürece `memo` onları çizim
+ * dışı bırakır. Tema değişimi `<Tabs key={mode}>` ile tüm ağacı zaten yeniden
+ * kurar, bu yüzden bayram renk riski yoktur.
+ */
+const StaticCampaignBannerBoard = memo(CampaignBannerBoard);
+const StaticPlatformOversightBanner = memo(PlatformOversightBanner);
+const StaticGenderPromptBanner = memo(GenderPromptBanner);
+const StaticStartChatBanner = memo(StartChatBanner);
+const StaticWelcomeCallBanner = memo(WelcomeCallBanner);
+const StaticAgencyLeaderboardPane = memo(AgencyLeaderboardPane);
+const StaticNewMembersPane = memo(NewMembersPane);
+const StaticLiveStreamsPane = memo(LiveStreamsPane);
+const StaticAgencySuggestionPanel = memo(AgencySuggestionPanel);
+const StaticDiscoverFeedPane = memo(DiscoverFeedPane);
+const StaticDiscoverFiltersModal = memo(DiscoverFiltersModal);
+const StaticDiscoverAdminSheet = memo(DiscoverAdminSheet);
+const StaticHiddenDiscoverUsersSheet = memo(HiddenDiscoverUsersSheet);
+const StaticCoinBalanceChip = memo(CoinBalanceChip);
+const StaticStarEntryButton = memo(StarEntryButton);
+
+/** Yalnızca sabit olan başlık stilleri: her çizimde yeni nesne üretilmez. */
+const LIST_HEADER_STYLE = { marginTop: spacing.md } as const;
+const LIST_HEADER_STYLE_XS = { marginTop: spacing.xs } as const;
+
 const SIGO_LOGO = require('../../../assets/images/sigo-logo.png');
 
 const DEFAULT_FILTERS: DiscoverFilters = {  countryCodes: [],
+  // "Yalnızca çevrimiçi" filtresi kaldırıldı: liste her zaman tüm kullanıcıları
+  // gösterir; sunucu sırası çevrimiçileri en başa, ardından diğerlerini dizer.
   onlineOnly: false,
   minPrice: MIN_PRICE_PER_MINUTE,
   maxPrice: MAX_PRICE_PER_MINUTE,
@@ -114,15 +193,93 @@ const DEFAULT_FILTERS: DiscoverFilters = {  countryCodes: [],
   videoReady: false,
 };
 
+/** "Temizle" tüm filtreleri kaldırır; çevrimiçi filtresi de kapanır. */
+const CLEARED_FILTERS: DiscoverFilters = {
+  ...DEFAULT_FILTERS,
+  onlineOnly: false,
+};
+
 // Yönetici sırası yüklenemezse kullanılacak varsayılan ülke çipi sırası.
 const DEFAULT_COUNTRY_ORDER = ['VE', 'CO', 'MA', 'EG', 'PH', 'TR'];
 
 // Liste sekmesi verisi sekmeye her dönüşte değil, bayatladığında sessizce tazelenir.
 const COUNTRY_COUNTS_TTL = 5 * 60_000;
-const DISCOVER_FILTERS_KEY = 'sigo.discover.filters.v1';
+/** Kişiler listesi açıkken çevrimiçi durumun yakalanma aralığı. */
+const DISCOVER_LIVE_REVALIDATE_MS = 10_000;
+const DISCOVER_FILTERS_KEY = 'sigo.discover.filters.v2';
+/** Eski anahtar: v2'ye geçerken diğer filtreler korunur, çevrimiçi varsayılana geçer. */
+const DISCOVER_FILTERS_LEGACY_KEY = 'sigo.discover.filters.v1';
+/** Ülke rayının son oturumdan kalan hali: açılışta çipler anında yerli yerinde olur. */
+const COUNTRY_RAIL_KEY = 'sigo.discover.country-rail.v1';
 
 let countryCountsCache: { at: number; rows: { code: string; count: number }[] } | null = null;
 let countryOrderCache: { at: number; order: string[] } | null = null;
+
+/**
+ * Son oturumun ilk sayfası diskte tutulur: uygulama açılırken iskelet yerine
+ * anında son bilinen kartlar çizilir, ağ tazelemesi arkadan sessizce gelir.
+ * Yalnızca aramasız sorgular yazılır; bayat kayıt tazelenmiş sayılmaz.
+ */
+const DISCOVER_SNAPSHOT_KEY = 'sigo.discover.firstpage.v1';
+
+interface DiscoverSnapshot {
+  key: string;
+  users: DiscoverUser[];
+  cursor: DiscoverCursor | null;
+  mode: DiscoverPaginationMode;
+  hasMore: boolean;
+}
+
+function isSnapshotUser(value: unknown): value is DiscoverUser {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Partial<DiscoverUser>;
+  return typeof row.id === 'string' && typeof row.username === 'string';
+}
+
+function parseDiscoverSnapshot(raw: string): DiscoverSnapshot | null {
+  try {
+    const parsed = JSON.parse(raw) as Partial<DiscoverSnapshot>;
+    if (typeof parsed.key !== 'string' || !Array.isArray(parsed.users)) return null;
+    const users = parsed.users.filter(isSnapshotUser);
+    if (users.length === 0) return null;
+    return {
+      key: parsed.key,
+      users,
+      cursor: parsed.cursor ?? null,
+      mode: parsed.mode === 'cursor' ? 'cursor' : 'offset',
+      hasMore: parsed.hasMore === true,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Önbellek anahtarının arama bölümü boş mu (arama terimi 5. sırada durur). */
+function isSnapshotKey(key: string): boolean {
+  try {
+    const parts = JSON.parse(key) as unknown;
+    return Array.isArray(parts) && parts[4] === '';
+  } catch {
+    return false;
+  }
+}
+
+function saveDiscoverSnapshot(key: string, entry: DiscoverCacheEntry): void {
+  if (!isSnapshotKey(key)) return;
+  if (entry.users.length === 0) {
+    // Görünürlük değişimi gibi boş listeler diskteki eski kartları da siler.
+    void AsyncStorage.removeItem(DISCOVER_SNAPSHOT_KEY).catch(() => undefined);
+    return;
+  }
+  const snapshot: DiscoverSnapshot = {
+    key,
+    users: entry.users,
+    cursor: entry.cursor,
+    mode: entry.mode,
+    hasMore: entry.hasMore,
+  };
+  void AsyncStorage.setItem(DISCOVER_SNAPSHOT_KEY, JSON.stringify(snapshot)).catch(() => undefined);
+}
 
 /** Sunucudan gelen güncel çağrı/rozet bilgisini mevcut satırlara işler. */
 function mergeHydratedUsers(prev: DiscoverUser[], hydrated: DiscoverUser[]): DiscoverUser[] {
@@ -137,7 +294,8 @@ function mergeHydratedUsers(prev: DiscoverUser[], hydrated: DiscoverUser[]): Dis
       !fresh ||
       (user.inCall === fresh.inCall &&
         user.identityVerified === fresh.identityVerified &&
-        user.identityGender === fresh.identityGender)
+        user.identityGender === fresh.identityGender &&
+        user.gender === fresh.gender)
     ) {
       return user;
     }
@@ -147,13 +305,83 @@ function mergeHydratedUsers(prev: DiscoverUser[], hydrated: DiscoverUser[]): Dis
       inCall: fresh.inCall,
       identityVerified: fresh.identityVerified,
       identityGender: fresh.identityGender,
+      // Karttaki cinsiyet rozeti bu ikinci turda dolar (keşfet sorgusu
+      // cinsiyet sütunu döndürmüyor); burada taşınmazsa hiç çizilmez.
+      gender: fresh.gender,
     };
   });
   return changed ? next : prev;
 }
 
+function sameDiscoverUser(a: DiscoverUser, b: DiscoverUser): boolean {
+  const left = a as unknown as Record<string, unknown>;
+  const right = b as unknown as Record<string, unknown>;
+  for (const key of Object.keys(right)) {
+    if (left[key] !== right[key]) return false;
+  }
+  return true;
+}
+
+/**
+ * Sunucudan gelen güncel sırayı uygular; çevrimiçi olanlar en üste taşınır.
+ * İçerik ve sıra aynıysa önceki dizi korunur, böylece gereksiz yeniden çizim
+ * olmaz; değişmeyen kartlar da aynı nesne referansıyla kalır. Hidrasyonla gelen
+ * çağrı/rozet/cinsiyet bilgisi sunucunun boş döndürdüğü alanlarda korunur.
+ */
+function reconcileDiscoverUsers(prev: DiscoverUser[], fresh: DiscoverUser[]): DiscoverUser[] {
+  if (fresh.length === 0) return prev.length === 0 ? prev : [];
+  const prevById = new Map(prev.map((user) => [user.id, user]));
+  let changed = prev.length !== fresh.length;
+  const next = fresh.map((user) => {
+    const old = prevById.get(user.id);
+    if (!old) {
+      changed = true;
+      return user;
+    }
+    const merged: DiscoverUser = {
+      ...user,
+      inCall: old.inCall,
+      pingMs: old.pingMs,
+      gender: old.gender ?? user.gender,
+      identityVerified: old.identityVerified,
+      identityGender: old.identityGender,
+      isPublisher: old.isPublisher,
+    };
+    if (sameDiscoverUser(old, merged)) return old;
+    changed = true;
+    return merged;
+  });
+  if (!changed) {
+    for (let index = 0; index < next.length; index += 1) {
+      if (next[index] !== prev[index]) return next;
+    }
+    return prev;
+  }
+  return next;
+}
+
+/**
+ * Sessiz tazelemede ilk sayfayı yeni sunucu sırasıyla değiştirir. Kullanıcı
+ * birkaç sayfa yüklediyse alttaki kartlar korunur; yalnızca baştaki sıra
+ * (çevrimiçiler önce) güncellenir. Sonuç öncekiyle birebir aynıysa aynı dizi
+ * döner.
+ */
+function applyFreshFirstPage(prev: DiscoverUser[], fresh: DiscoverUser[]): DiscoverUser[] {
+  const head = reconcileDiscoverUsers(prev, fresh);
+  if (fresh.length === 0 || prev.length <= DISCOVER_PAGE_SIZE) return head;
+  const freshIds = new Set(fresh.map((user) => user.id));
+  const tail = prev.filter((user) => !freshIds.has(user.id));
+  // Yeni giren çevrimiçi bir profil başa eklenince liste uzamasın; son kart düşer.
+  const next = [...head, ...tail].slice(0, prev.length);
+  if (next.length === prev.length && next.every((user, index) => user === prev[index])) {
+    return prev;
+  }
+  return next;
+}
+
 interface DiscoverRowsCacheEntry {
   hiddenIds: ReadonlySet<string>;
+  columns: number;
   rows: DiscoverUser[][];
 }
 
@@ -164,36 +392,45 @@ interface DiscoverRowsCacheEntry {
 // çizimlerden kaynaklanıyordu.
 const discoverRowsCache = new WeakMap<DiscoverUser[], DiscoverRowsCacheEntry>();
 let lastDiscoverRows: DiscoverUser[][] = [];
+let lastDiscoverColumns = 2;
 
 function buildDiscoverRows(
   users: DiscoverUser[],
-  hiddenIds: ReadonlySet<string>
+  hiddenIds: ReadonlySet<string>,
+  columns: number
 ): DiscoverUser[][] {
+  const safeColumns = Math.max(1, Math.round(columns));
   const cached = discoverRowsCache.get(users);
-  if (cached && cached.hiddenIds === hiddenIds) return cached.rows;
+  if (cached && cached.hiddenIds === hiddenIds && cached.columns === safeColumns) {
+    return cached.rows;
+  }
 
   const visibleUsers = users.filter((entry) => !hiddenIds.has(entry.id));
-  const previous = lastDiscoverRows;
+  const previous = safeColumns === lastDiscoverColumns ? lastDiscoverRows : [];
   if (
-    previous.length === Math.ceil(visibleUsers.length / 2) &&
-    visibleUsers.every((entry, index) => previous[index >> 1][index & 1] === entry)
+    previous.length === Math.ceil(visibleUsers.length / safeColumns) &&
+    visibleUsers.every(
+      (entry, index) =>
+        previous[Math.floor(index / safeColumns)][index % safeColumns] === entry
+    )
   ) {
     return previous;
   }
 
   const grouped: DiscoverUser[][] = [];
-  for (let index = 0; index < visibleUsers.length; index += 2) {
-    const pair = visibleUsers.slice(index, index + 2);
-    const old = previous[index >> 1];
+  for (let index = 0; index < visibleUsers.length; index += safeColumns) {
+    const slice = visibleUsers.slice(index, index + safeColumns);
+    const old = previous[Math.floor(index / safeColumns)];
     grouped.push(
-      old && old.length === pair.length && old.every((entry, position) => entry === pair[position])
+      old && old.length === slice.length && old.every((entry, position) => entry === slice[position])
         ? old
-        : pair
+        : slice
     );
   }
 
-  discoverRowsCache.set(users, { hiddenIds, rows: grouped });
+  discoverRowsCache.set(users, { hiddenIds, columns: safeColumns, rows: grouped });
   lastDiscoverRows = grouped;
+  lastDiscoverColumns = safeColumns;
   return grouped;
 }
 
@@ -204,6 +441,9 @@ function clampPrice(value: unknown, fallback: number, min: number, max: number):
 
 interface DiscoverRowProps {
   item: DiscoverUser[];
+  /** Yönetici panelinden seçilen sütun sayısına göre hesaplanan pencere genişliği. */
+  cardWidth: number;
+  columns: number;
   adminEnabled: boolean;
   onOpen: (user: DiscoverUser) => void;
   onCall: (user: DiscoverUser) => void;
@@ -215,27 +455,28 @@ function discoverRowKey(item: DiscoverUser[]): string {
   return item.map((entry) => entry.id).join('_');
 }
 
-const DiscoverRow = memo(function DiscoverRow({ item, adminEnabled, onOpen, onCall, onReport, onAdmin }: DiscoverRowProps) {
+const DiscoverRow = memo(function DiscoverRow({ item, cardWidth, columns, adminEnabled, onOpen, onCall, onReport, onAdmin }: DiscoverRowProps) {
   const { t } = useI18n();
   return (
     // paddingTop satırlar arası dikey boşluğu hücre ölçümüne dahil eder; böylece
     // tüm satırlar eşit uzunlukta olur ve kaydırma ofsetleri şaşmaz.
-    <View style={{ flexDirection: 'row', gap: 10, paddingTop: 10 }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'center', gap: DISCOVER_GRID_GAP, paddingTop: 10 }}>
       {item.map((user) => (
         <DiscoverCard
           key={user.id}
           user={user}
+          width={cardWidth}
           onPress={() => onOpen(user)}
           onCall={() => onCall(user)}
           onReport={() => onReport(user)}
           onAdmin={adminEnabled ? () => onAdmin(user) : undefined}
         />
       ))}
-      {item.length === 1 ? (
+      {item.length < columns ? (
         <View
           style={{
-            flex: 1,
-            minHeight: 180,
+            width: cardWidth,
+            aspectRatio: DISCOVER_CARD_ASPECT,
             borderRadius: radius.lg,
             borderWidth: 1,
             borderStyle: 'dashed',
@@ -256,15 +497,23 @@ const DiscoverRow = memo(function DiscoverRow({ item, adminEnabled, onOpen, onCa
   );
 });
 
-function DiscoverSkeleton() {
+function DiscoverSkeleton({ cardWidth, columns }: { cardWidth: number; columns: number }) {
   return (
-    <View style={{ gap: spacing.md, paddingVertical: spacing.xs }}>
+    <View style={{ gap: DISCOVER_GRID_GAP, paddingVertical: spacing.xs }}>
       {[0, 1, 2].map((row) => (
-        <View key={row} style={{ flexDirection: 'row', gap: 10 }}>
-          {[0, 1].map((column) => (
+        <View
+          key={row}
+          style={{ flexDirection: 'row', justifyContent: 'center', gap: DISCOVER_GRID_GAP }}
+        >
+          {Array.from({ length: columns }, (_, column) => (
             <View
               key={column}
-              style={{ flex: 1, aspectRatio: DISCOVER_CARD_ASPECT, borderRadius: radius.lg, backgroundColor: colors.surface }}
+              style={{
+                width: cardWidth,
+                aspectRatio: DISCOVER_CARD_ASPECT,
+                borderRadius: radius.lg,
+                backgroundColor: colors.surface,
+              }}
             />
           ))}
         </View>
@@ -272,6 +521,17 @@ function DiscoverSkeleton() {
     </View>
   );
 }
+
+/** Kişiler listesindeki ülke çekmecesinin açılma/kapanma kaydırma eşikleri (px). */
+const DRAWER_OPEN_AT_PX = 4;
+const DRAWER_CLOSE_AT_PX = 20;
+/**
+ * Çekmece ilk yerleşimde ölçülmeden önceki tahmini yüksekliği: hikâye şeridi
+ * (104 + 8), ülke çipi satırı (~30) ve çekmece iç boşlukları (~20). İlk
+ * ölçüm bunun yerini alır; böylece liste başlığındaki boşluk açılışta
+ * değişmez ve kartlar sonradan aşağı zıplamaz.
+ */
+const DRAWER_ESTIMATED_HEIGHT = 162;
 
 export default function ExploreScreen() {
   const { t, language, locale } = useI18n();
@@ -282,6 +542,15 @@ export default function ExploreScreen() {
   const { user, loading: authLoading } = useAuth();
   const { startCall } = useCall();
   const discoverUserId = user?.id ?? null;
+  // Kişi kartı pencereleri: yönetici panelinden seçilen sütun sayısı (1/2/3)
+  // ekran genişliğiyle birlikte pencere boyutunu belirler. Ayar gelene kadar
+  // varsayılan 2 sütun (bugünkü görünüm) çizilir.
+  const { width: windowWidth } = useWindowDimensions();
+  const discoverCardColumns = useDiscoverCardColumns();
+  const discoverGrid = useMemo(
+    () => computeDiscoverGrid(windowWidth, discoverCardColumns),
+    [windowWidth, discoverCardColumns]
+  );
   const feedAdminAccess = useFeedAdminAccess(discoverUserId);
   const {
     entries: hiddenDiscoverUsers,
@@ -297,6 +566,9 @@ export default function ExploreScreen() {
   const isVip = Boolean(vipSnapshot?.isVip);
   const feedTabOn = useFeature('discover.tab_feed');
   const listTabOn = useFeature('discover.tab_list');
+  // Kişiler listesindeki hikâye şeridi kendi anahtarıyla açılıp kapatılır;
+  // Akıştaki şerit varsayılan discover.stories_tray anahtarını kullanır.
+  const storiesTrayPeopleOn = useFeature('discover.stories_tray_people');
   const coinChipOn = useFeature('discover.coin_chip');
   const starOn = useFeature('discover.star');
   const wealthOn = useFeature('discover.wealth');
@@ -310,24 +582,60 @@ export default function ExploreScreen() {
   } = useCountryNewPosts(user?.id ?? null);
   const searchOn = useFeature('discover.search');
   const countryChipsOn = useFeature('discover.country_chips');
-  const onlineFilterOn = useFeature('discover.online_filter');
   const priceFilterOn = useFeature('discover.price_filter');
   const vipFiltersOn = useFeature('discover.vip_filters');
   const worldClockOn = useFeature('discover.world_clock');
   const campaignBannerOn = useFeature('discover.campaign_banner');
-  // Duyuru şeridi: ülke çiplerinin hemen üstünde, yönetici kapatabilir.
-  const announcementBannerOn = useFeature('discover.announcement_banner');
+  // Platform sahibi denetimde bannerı: yönetici panelinden bir sahip seçilip
+  // mod açıldığında görünür.
+  const platformOversightOn = useFeature('discover.platform_oversight');
   const adminHiddenOn = useFeature('discover.admin_hidden');
+  // Ajanslar sekmesi: Keşfet listesinin üstünde kişi/ajans yüzey anahtarı.
+  const agencyTabOn = useFeature('discover.agency_tab');
+  // Birleşik arama önerisi: arama kutusunda Kişiler ile Ajanslar birlikte.
+  const agencySearchOn = useFeature('discover.agency_search');
 
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  // Arama kutusuna dokunulduğu an arama ekranı açılır; ilk harf beklenmez.
+  const [searchFocused, setSearchFocused] = useState(false);
   const searchInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  // Profil açma geri çağrısı satır belleğini bozmasın diye güncel arama
+  // metni ref'te tutulur; yazar her tuş vuruşunda tüm satırlar yeniden çizilmez.
+  const searchRef = useRef(search);
   const [filters, setFilters] = useState<DiscoverFilters>(DEFAULT_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [coinWallet, setCoinWallet] = useState<CoinWallet | null>(null);
   const [coinSheetOpen, setCoinSheetOpen] = useState(false);
   const closeCoinSheet = useCallback(() => setCoinSheetOpen(false), []);
   const openCoinSheet = useCallback(() => setCoinSheetOpen(true), []);
+
+  // Kararlı geri çağrılar. Aşağıdaki örtü/paneller `memo` ile sarılı; satır içi
+  // ok fonksiyonları belleklemenin faydasını sıfıra indirirdi.
+  const closeFilters = useCallback(() => setFiltersOpen(false), []);
+  const openFilters = useCallback(() => setFiltersOpen(true), []);
+  const closeAdminSheet = useCallback(() => setAdminDiscoverTarget(null), []);
+  const openHiddenSheet = useCallback(() => setHiddenDiscoverOpen(true), []);
+  const closeHiddenSheet = useCallback(() => setHiddenDiscoverOpen(false), []);
+  const openStarPage = useCallback(() => router.push('/star'), [router]);
+  const openProfileFromSuggestion = useCallback(
+    ({ username, id }: { username: string; id: string }) => {
+      // Öneri paneli yalnız arama sırasında görünür; açılan profil sayaca yazılır.
+      void recordProfileSearch(id);
+      router.push({ pathname: '/u/[username]', params: { username, id } });
+    },
+    [router]
+  );
+  // Ajans satırı kişisel profile değil ajansın vitrin sayfasına gider. Dokunuşta
+  // ağ turu başlatılır: sayfa aynı modül önbelleğini paylaştığı için iskelet
+  // görünmeden çizilir.
+  const openAgencyFromSuggestion = useCallback(
+    ({ username, id }: { username: string; id: string }) => {
+      void fetchAgencyPublicProfile(id);
+      router.push({ pathname: '/agencies/[username]', params: { username, id } });
+    },
+    [router]
+  );
 
   // Uygulama açılışı doğrudan kullanıcı listesiyle karşılanır; akış ikinci görünümde.
   // Görünüm alt menüdeki "Keşfet"/"Akış" düğmeleriyle de değiştiği için depoda tutulur.
@@ -341,6 +649,29 @@ export default function ExploreScreen() {
     if (viewMode === 'feed' && !feedTabOn && listTabOn) setDiscoverViewMode('list');
     else if (viewMode === 'list' && !listTabOn && feedTabOn) setDiscoverViewMode('feed');
   }, [viewMode, feedTabOn, listTabOn]);
+
+  // Akış görünümünden çıkılınca arama odağı sıfırlanır: görünüm değişiminde
+  // kutu çizimden kalktığı için eski odak geri dönüşte arama yüzeyini kendi
+  // kendine açık bırakmasın. Temizlik işlevi, kutu sahneye veda ederken çalışır.
+  useEffect(() => {
+    if (viewMode !== 'feed') return undefined;
+    return () => setSearchFocused(false);
+  }, [viewMode]);
+
+  // Kişi kartları ile ajanslar sıralaması aynı Keşfet ekranında yüzey değiştirir.
+  const surface = useDiscoverSurface();
+  const isFocused = useIsFocused();
+  // Açılan her yüzey yerinde tutulur: geri dönünce listeler, görseller ve
+  // videolar baştan yüklenmez, kaydırma konumu korunur.
+  const visitedSurfaces = useSyncExternalStore(
+    subscribeDiscoverSurface,
+    getVisitedDiscoverSurfaces,
+    getVisitedDiscoverSurfaces
+  );
+
+  useEffect(() => {
+    if (!agencyTabOn && surface !== 'people') setDiscoverSurface('people');
+  }, [agencyTabOn, surface]);
 
   // Kullanıcı araması keşfet alanına taşındı; listede yalnızca filtre kalır.
 
@@ -387,13 +718,6 @@ export default function ExploreScreen() {
   const lastLoadedAtRef = useRef(0);
   const listRef = useRef<FlatList<DiscoverUser[]>>(null);
 
-  useEffect(
-    () =>
-      subscribeDiscoverScrollToTop(() => {
-        listRef.current?.scrollToOffset({ offset: 0, animated: true });
-      }),
-    []
-  );
   // Çubuğun alt kenarı kaydırma ilerledikçe belirir. JS sürücülü her kare
   // setValue yerine eşik geçişinde native sürücülü opaklık animasyonu çalışır.
   const [barEdgeOpacity] = useState(() => new Animated.Value(0));
@@ -403,18 +727,353 @@ export default function ExploreScreen() {
     barEdgeOpacity.stopAnimation();
     barEdgeOpacity.setValue(0);
   }, [barEdgeOpacity]);
-  const handleListScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const shown = event.nativeEvent.contentOffset.y > 12;
-      if (shown === barEdgeShownRef.current) return;
-      barEdgeShownRef.current = shown;
-      Animated.timing(barEdgeOpacity, {
-        toValue: shown ? 1 : 0,
-        duration: 160,
+
+  // Liste boş/iskelet durumundan ilk kartlara geçerken içerik kısa ve yumuşak
+  // bir süzülmeyle yerini alır: sert değişim yerine modern, hızlı bir giriş.
+  // Önbellekten anında gelen kartlarda (boş durum hiç görünmediyse) animasyon
+  // çalışmaz; ekran açılışta yenilenmiş gibi görünmez.
+  const [listReveal] = useState(() => new Animated.Value(1));
+  const listRevealStyle = useMemo(
+    () => ({
+      opacity: listReveal,
+      transform: [
+        { translateY: listReveal.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) },
+      ],
+    }),
+    [listReveal]
+  );
+  const hadListRef = useRef(false);
+  const sawEmptyListRef = useRef(false);
+  useEffect(() => {
+    if (loading && users.length === 0) sawEmptyListRef.current = true;
+  }, [loading, users.length]);
+  useEffect(() => {
+    const hasUsers = users.length > 0;
+    if (!hasUsers) {
+      hadListRef.current = false;
+      return undefined;
+    }
+    if (hadListRef.current) return undefined;
+    hadListRef.current = true;
+    if (!sawEmptyListRef.current) return undefined;
+    sawEmptyListRef.current = false;
+    listReveal.setValue(0);
+    const animation = Animated.timing(listReveal, {
+      toValue: 1,
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [users.length, listReveal]);
+
+  // Ülke çipleri ve kişi/ajans rayı, listenin başındaki boşluk şeridinin
+  // üstünde duran bir çekmece katmanıdır. Kişi listesinde çekmecenin dikey
+  // konumu doğrudan native scroll ofsetinden türetilir; böylece parmakla
+  // birlikte aynı karede hareket eder, araya gecikme ya da animasyon sıçraması
+  // girmez. Ajans ve diğer yüzeylerde eşik geçişlerinde native aç/kapa
+  // animasyonu kullanılmaya devam eder.
+  const [drawerHeight, setDrawerHeight] = useState(DRAWER_ESTIMATED_HEIGHT);
+  const [drawerTranslate] = useState(() => new Animated.Value(0));
+  const [peopleScrollY] = useState(() => new Animated.Value(0));
+  const drawerHeightRef = useRef(drawerHeight);
+  const drawerScrollRef = useRef(0);
+  // Programatik başa dönüşten hemen sonra eski konumdan gecikmeli gelen bir
+  // kaydırma olayı çekmeceyi yanlışlıkla kapatmasın diye kısa süreli kilit.
+  const drawerOpenLockRef = useRef(0);
+  // Ajanslar paneli kendi FlatList'ini kaydırır; çekmece kararını bu ofset
+  // besler. Kişi listesinin ofsetinden ayrı tutulur ki yüzeyler arasında
+  // geçerken çekmece bir listenin konumuna değil, görünen listenin konumuna
+  // göre yerleşsin.
+  const agencyScrollRef = useRef(0);
+  const [agencyScrollTopSignal, setAgencyScrollTopSignal] = useState(0);
+  const drawerOpenRef = useRef(true);
+  const drawerAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+  // Programatik başa dönüş kilidi dolunca "kapat" kararını yeniden bakmak
+  // için bekleyen zamanlayıcı; liste başa döndüyse iptal edilir.
+  const pendingDrawerCloseRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Görünen yüzeyin kaydırma olayları çekmeceyi yönetir; gizli kalan yüzeyin
+  // (ör. Ajanslar'dan dönmüşken gizli ajans listesinin) ofset olayları
+  // çekmeceyi kapatıp sayfa başında boş çekmece boşluğu bırakamaz.
+  const surfaceRef = useRef(surface);
+
+  // Kişi listesinin scroll ofseti doğrudan çekmece transformuna bağlanır:
+  // başlıktaki boşluk şeridiyle aynı hızda yukarı kayar, geri dönünce aynı
+  // hızda iner. Değer native sürücüyle güncellendiği için JS tarafındaki geç
+  // kaydırma olayları görünür bir gecikme veya titreme yaratmaz.
+  const peopleDrawerTranslate = useMemo(
+    () =>
+      peopleScrollY.interpolate({
+        inputRange: [0, Math.max(1, drawerHeight)],
+        outputRange: [0, -Math.max(1, drawerHeight)],
+        extrapolate: 'clamp',
+      }),
+    [drawerHeight, peopleScrollY]
+  );
+
+  useEffect(() => {
+    surfaceRef.current = surface;
+  }, [surface]);
+
+  const stopDrawerAnimation = useCallback(() => {
+    drawerAnimRef.current?.stop();
+    drawerAnimRef.current = null;
+  }, []);
+
+  const cancelPendingDrawerClose = useCallback(() => {
+    if (pendingDrawerCloseRef.current !== null) {
+      clearTimeout(pendingDrawerCloseRef.current);
+      pendingDrawerCloseRef.current = null;
+    }
+  }, []);
+
+  // Anında konum (başlangıç, filtre sıfırlama, yüzey değişimi): animasyon yok.
+  const setDrawerOpen = useCallback(
+    (open: boolean) => {
+      drawerOpenRef.current = open;
+      cancelPendingDrawerClose();
+      stopDrawerAnimation();
+      drawerTranslate.setValue(open ? 0 : -Math.max(1, drawerHeightRef.current));
+    },
+    [cancelPendingDrawerClose, drawerTranslate, stopDrawerAnimation]
+  );
+
+  // Kaydırma eşiği geçilince native sürücülü yumuşak aç/kapa.
+  const animateDrawer = useCallback(
+    (open: boolean) => {
+      drawerOpenRef.current = open;
+      if (open) cancelPendingDrawerClose();
+      stopDrawerAnimation();
+      const anim = Animated.timing(drawerTranslate, {
+        toValue: open ? 0 : -Math.max(1, drawerHeightRef.current),
+        duration: 190,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
-      }).start();
+      });
+      drawerAnimRef.current = anim;
+      anim.start(({ finished }) => {
+        if (finished && drawerAnimRef.current === anim) drawerAnimRef.current = null;
+      });
+    },
+    [cancelPendingDrawerClose, drawerTranslate, stopDrawerAnimation]
+  );
+
+  const handleDrawerLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const measured = Math.ceil(event.nativeEvent.layout.height);
+      setDrawerHeight((prev) => (Math.abs(prev - measured) > 1 ? measured : prev));
+      // Liste hâlâ en üstteyken çekmece kapalı kalmışsa (geç gelen bir kaydırma
+      // olayı vb.) yerleşim değişimi anında açık konuma getirir: listenin
+      // başındayken çekmece boşluğu boş kalmaz.
+      if (drawerScrollRef.current < DRAWER_CLOSE_AT_PX && !drawerOpenRef.current) {
+        setDrawerOpen(true);
+      }
+    },
+    [setDrawerOpen]
+  );
+
+  useEffect(() => {
+    drawerHeightRef.current = drawerHeight;
+    // Yükseklik değişince kişi listesinin çekmece interpolasyonu yeniden
+    // kurulur; native animasyon değerinin son gerçek kaydırma ofsetiyle
+    // eşleştiğinden emin ol. Aksi hâlde yeni düğüm eski/sapmış bir değerle
+    // beslenip çekmece yanlış konumda kalabilir.
+    peopleScrollY.setValue(Math.max(0, drawerScrollRef.current));
+    // Yükseklik değişirken çekmece kapalıysa yeni yüksekliğe göre tamamen
+    // görünüm dışında kalmasını sağla (açıkken hedef zaten 0).
+    if (!drawerOpenRef.current) {
+      drawerTranslate.setValue(-Math.max(1, drawerHeight));
+    }
+  }, [drawerHeight, drawerTranslate, peopleScrollY]);
+
+  useEffect(() => stopDrawerAnimation, [stopDrawerAnimation]);
+
+  // Listeyi başa alan işlemler (filtre değişimi, yenileme, sekmeye dönüş)
+  // çekmeceyi de anında açık konuma getirir; liste görünümün başında
+  // olduğundan çekmece kartların üstüne binmez.
+  //
+  // `resetPeopleScroll`: başa dönüş animasyonsuzsa (scrollToOffset animated:false
+  // ya da listenin yeniden kurulması) native kaydırma olayı hiç gelmez. Kişi
+  // listesinin çekmece konumunu süren native animasyon değeri eski kaydırma
+  // konumunda kalırsa çekmece başlığın altına sıkışıp orada takılı kalır:
+  // üstte hikâye etiketlerinin yarısı, altta büyük boşluk. Bu yüzden değer
+  // burada sıfırlanır. Animasyonlu başa dönüşte (sekmeye tekrar dokunma) olaylar
+  // zaten akıp değeri getirdiğinden sıfırlama yapılmaz; çekmece listeyle
+  // birlikte aşağı kayar.
+  const openRailDrawer = useCallback(
+    (resetPeopleScroll = true) => {
+      drawerScrollRef.current = 0;
+      drawerOpenLockRef.current = Date.now() + 400;
+      cancelPendingDrawerClose();
+      if (resetPeopleScroll) peopleScrollY.setValue(0);
+      setDrawerOpen(true);
+    },
+    [cancelPendingDrawerClose, peopleScrollY, setDrawerOpen]
+  );
+
+  // Programatik başa dönüş kilidi dolunca çekmecenin durumunu görünen yüzeyin
+  // son ofsetiyle uzlaştırır. Kilit sırasında liste eşiği geçmiş ve kullanıcı
+  // kaydırmayı bırakmışsa çekmecenin yarı açık kalmasını önler.
+  const scheduleDrawerCloseCheck = useCallback(
+    (waitMs: number) => {
+      cancelPendingDrawerClose();
+      pendingDrawerCloseRef.current = setTimeout(() => {
+        pendingDrawerCloseRef.current = null;
+        const offset =
+          surfaceRef.current === 'agencies' ? agencyScrollRef.current : drawerScrollRef.current;
+        if (drawerOpenRef.current && offset >= DRAWER_CLOSE_AT_PX) animateDrawer(false);
+      }, waitMs + 16);
+    },
+    [animateDrawer, cancelPendingDrawerClose]
+  );
+
+  // Kenar çizgisi eşiği: kişi listesi ve ajans sıralaması aynı mantığı paylaşır.
+  const applyBarEdge = useCallback(
+    (rawY: number) => {
+      const y = Math.max(0, rawY);
+      // Histerezis: 6–16 px arasında gidip gelmek çizgiyi sürekli açıp
+      // kapatmasın.
+      const shown = barEdgeShownRef.current ? y > 6 : y > 16;
+      if (shown !== barEdgeShownRef.current) {
+        barEdgeShownRef.current = shown;
+        Animated.timing(barEdgeOpacity, {
+          toValue: shown ? 1 : 0,
+          duration: 160,
+          useNativeDriver: true,
+        }).start();
+      }
     },
     [barEdgeOpacity]
+  );
+
+  // Ajans listesinde kaydırma olayı kenar çizgisini ve eşik geçişindeki
+  // çekmece animasyonunu yönetir.
+  const applyDrawerScroll = useCallback(
+    (rawY: number) => {
+      const y = Math.max(0, rawY);
+      applyBarEdge(y);
+      // Çekmece histerezisi: 20 px aşağıda tamamen kapanır, ancak liste 4 px
+      // ve üstüne dönünce açılır. Aradaki bölgede mevcut durum korunur; böylece
+      // küçük titrek kaydırmalar çekmeceyi açıp kapatmaz. Kaydırma durunca
+      // `settleDrawer` bu ölü bölgeyi kapatır.
+      const open = drawerOpenRef.current;
+      if (!open && y <= DRAWER_OPEN_AT_PX) animateDrawer(true);
+      else if (open && y >= DRAWER_CLOSE_AT_PX) {
+        const remaining = drawerOpenLockRef.current - Date.now();
+        if (remaining <= 0) animateDrawer(false);
+        else scheduleDrawerCloseCheck(remaining);
+      }
+    },
+    [animateDrawer, applyBarEdge, scheduleDrawerCloseCheck]
+  );
+
+  /**
+   * Parmak kalkınca (ya da momentum bitince) kesin karar: histerezisin 4–20 px
+   * ölü bölgesinde duran liste çekmeceyi kapalı bırakıp başta boş bir boşluk
+   * göstermez. Kilit sırasındaysa programatik başa dönüş tamamlanana kadar
+   * kısa bir süre beklenir.
+   */
+  const settleDrawer = useCallback(
+    (rawY: number) => {
+      const y = Math.max(0, rawY);
+      if (!drawerOpenRef.current) {
+        if (y < DRAWER_CLOSE_AT_PX) animateDrawer(true);
+        return;
+      }
+      if (y >= DRAWER_CLOSE_AT_PX) {
+        const remaining = drawerOpenLockRef.current - Date.now();
+        if (remaining <= 0) animateDrawer(false);
+        else scheduleDrawerCloseCheck(remaining);
+      }
+    },
+    [animateDrawer, scheduleDrawerCloseCheck]
+  );
+
+  const handleListScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const y = Math.max(0, event.nativeEvent.contentOffset.y);
+      drawerScrollRef.current = y;
+      // Gizli kalan yüzeyin (ör. ajans yüzeyindeyken kişi listesinin) geç
+      // gelen kaydırma olayları çekmeceyi yönetmez.
+      if (surfaceRef.current !== 'people') return;
+      applyBarEdge(y);
+      // Çekmecenin konumu native tarafta kaydırma ofsetine bağlı; burada
+      // yalnızca açık/kapalı bayrağı eşikle senkron kalır.
+      if (y >= DRAWER_CLOSE_AT_PX) drawerOpenRef.current = false;
+      else if (y <= DRAWER_OPEN_AT_PX) drawerOpenRef.current = true;
+    },
+    [applyBarEdge]
+  );
+
+  const handleListScrollEnd = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const y = Math.max(0, event.nativeEvent.contentOffset.y);
+      drawerScrollRef.current = y;
+      if (surfaceRef.current !== 'people') return;
+      drawerOpenRef.current = y < DRAWER_CLOSE_AT_PX;
+      // Hareket bittiğinde native çekmece değerini son gerçek ofsetle eşitle:
+      // lastik bant, içerik kısalması ya da sessiz bir sıfırlama sonrası
+      // değer ile listenin gerçek konumu birbirinden ayrı kalmasın.
+      peopleScrollY.setValue(y);
+    },
+    [peopleScrollY]
+  );
+
+  // Çekmeceyi kişi listesinin kaydırmasına native tarafta bağlar; listener
+  // yalnızca kenar çizgisi ve offset bayraklarını günceller.
+  const handleListAnimatedScroll = useMemo(
+    () =>
+      // eslint-disable-next-line react-hooks/refs -- listener yalnızca kaydırma olayında çalışır, render sırasında değil
+      Animated.event([{ nativeEvent: { contentOffset: { y: peopleScrollY } } }], {
+        useNativeDriver: true,
+        listener: handleListScroll,
+      }),
+    [handleListScroll, peopleScrollY]
+  );
+
+  // Ajanslar paneli ofseti: aşağı kaydırınca üstteki ray + arama/sıralama
+  // kartı çekmeceli kapanır, başa dönünce geri açılır.
+  const handleAgencyScroll = useCallback(
+    (y: number) => {
+      const offset = Math.max(0, y);
+      agencyScrollRef.current = offset;
+      if (surfaceRef.current !== 'agencies') return;
+      applyDrawerScroll(offset);
+    },
+    [applyDrawerScroll]
+  );
+
+  const handleAgencyScrollEnd = useCallback(
+    (y: number) => {
+      const offset = Math.max(0, y);
+      agencyScrollRef.current = offset;
+      if (surfaceRef.current !== 'agencies') return;
+      settleDrawer(offset);
+    },
+    [settleDrawer]
+  );
+
+  useEffect(() => cancelPendingDrawerClose, [cancelPendingDrawerClose]);
+
+  useEffect(
+    () =>
+      subscribeDiscoverScrollToTop(() => {
+        // Sekme çubuğundan başa dönüş: liste yukarı akar, çekmece ve kenar
+        // çizgisi anında açık kabul edilir. Kaydırma olayı gelmese bile
+        // Android'de çekmece kapalı kalmaya devam etmez.
+        listRef.current?.scrollToOffset({ offset: 0, animated: true });
+        drawerScrollRef.current = 0;
+        agencyScrollRef.current = 0;
+        resetBarEdge();
+        // Kaydırma animasyonlu: native olaylar akıp kişi çekmecesini listeyle
+        // birlikte yukarı taşır; değer burada aniden sıfırlanmaz.
+        openRailDrawer(false);
+        // Ajanslar paneli de kendi listesini başa alsın (gizliyken bile konumu
+        // sıfırlanır; yüzeye dönüldüğünde çekmece açık konumla uyumlu olur).
+        setAgencyScrollTopSignal((n) => n + 1);
+      }),
+    [openRailDrawer, resetBarEdge]
   );
 
   useEffect(() => {
@@ -428,6 +1087,10 @@ export default function ExploreScreen() {
     return () => clearTimeout(timer);
   }, [search]);
 
+  useEffect(() => {
+    searchRef.current = search;
+  }, [search]);
+
   // Son kullanılan temel filtreleri hatırla; arama ve VIP alanları oturuma özel kalır.
   useEffect(() => {
     let active = true;
@@ -435,28 +1098,56 @@ export default function ExploreScreen() {
     const safetyTimer = setTimeout(() => {
       if (active) setFiltersReady(true);
     }, 3_000);
-    AsyncStorage.getItem(DISCOVER_FILTERS_KEY)
-      .then((raw) => {
-        if (!active) return;
-        if (raw) {
+    let restoredFilters = DEFAULT_FILTERS;
+    AsyncStorage.multiGet([DISCOVER_FILTERS_KEY, DISCOVER_FILTERS_LEGACY_KEY])
+      .then((entries) => {
+        if (!active) return undefined;
+        const readEntry = (key: string): Partial<DiscoverFilters> | null => {
+          const raw = entries.find(([entryKey]) => entryKey === key)?.[1] ?? null;
+          if (!raw) return null;
           try {
-            const parsed = JSON.parse(raw) as Partial<DiscoverFilters>;
-            const minPrice = clampPrice(parsed.minPrice, MIN_PRICE_PER_MINUTE, MIN_PRICE_PER_MINUTE, MAX_PRICE_PER_MINUTE);
-            const maxPrice = clampPrice(parsed.maxPrice, MAX_PRICE_PER_MINUTE, MIN_PRICE_PER_MINUTE, MAX_PRICE_PER_MINUTE);
-            const validRange = minPrice <= maxPrice;
-            setFilters((prev) => ({
-              ...prev,
-              countryCodes: Array.isArray(parsed.countryCodes)
-                ? parsed.countryCodes.filter((code): code is string => typeof code === 'string')
-                : prev.countryCodes,
-              onlineOnly: parsed.onlineOnly === true,
-              minPrice: validRange ? minPrice : prev.minPrice,
-              maxPrice: validRange ? maxPrice : prev.maxPrice,
-            }));
+            return JSON.parse(raw) as Partial<DiscoverFilters>;
           } catch {
-            // Bozuk kayıt varsayılanlarla devam eder.
+            return null;
           }
+        };
+        const storedV2 = readEntry(DISCOVER_FILTERS_KEY);
+        const storedLegacy = storedV2 ? null : readEntry(DISCOVER_FILTERS_LEGACY_KEY);
+        const parsed = storedV2 ?? storedLegacy;
+        if (parsed) {
+          const minPrice = clampPrice(parsed.minPrice, MIN_PRICE_PER_MINUTE, MIN_PRICE_PER_MINUTE, MAX_PRICE_PER_MINUTE);
+          const maxPrice = clampPrice(parsed.maxPrice, MAX_PRICE_PER_MINUTE, MIN_PRICE_PER_MINUTE, MAX_PRICE_PER_MINUTE);
+          const validRange = minPrice <= maxPrice;
+          restoredFilters = {
+            ...DEFAULT_FILTERS,
+            countryCodes: Array.isArray(parsed.countryCodes)
+              ? parsed.countryCodes.filter((code): code is string => typeof code === 'string')
+              : DEFAULT_FILTERS.countryCodes,
+            // "Yalnızca çevrimiçi" filtresi kaldırıldı; liste her zaman
+            // çevrimiçiler başta olacak şekilde tüm kullanıcıları gösterir.
+            onlineOnly: false,
+            minPrice: validRange ? minPrice : DEFAULT_FILTERS.minPrice,
+            maxPrice: validRange ? maxPrice : DEFAULT_FILTERS.maxPrice,
+          };
+          setFilters(restoredFilters);
         }
+        // Son oturumun ilk sayfası bellekteki önbelleğe alınır: kartlar iskelet
+        // göstermeden ilk karede çizilir, bayat kabul edilip arkadan sessizce
+        // tazelenir. Böylece açılışta ekran baştan yenilenmiş gibi olmaz.
+        return AsyncStorage.getItem(DISCOVER_SNAPSHOT_KEY).then((snapshotRaw) => {
+          if (!active || !snapshotRaw) return;
+          const snapshot = parseDiscoverSnapshot(snapshotRaw);
+          const key = discoverCacheKey(restoredFilters, '');
+          if (!snapshot || snapshot.key !== key) return;
+          if (readDiscoverCache(key)) return;
+          writeDiscoverCache(key, {
+            users: snapshot.users,
+            cursor: snapshot.cursor,
+            mode: snapshot.mode,
+            hasMore: snapshot.hasMore,
+            loadedAt: 0,
+          });
+        });
       })
       .catch(() => undefined)
       .finally(() => {
@@ -500,6 +1191,52 @@ export default function ExploreScreen() {
       countryOrderCache = { at: Date.now(), order: orderResult.value };
       setCountryOrder(orderResult.value);
     }
+    if (countryCountsCache && countryOrderCache) {
+      void AsyncStorage.setItem(
+        COUNTRY_RAIL_KEY,
+        JSON.stringify({ counts: countryCountsCache.rows, order: countryOrderCache.order })
+      ).catch(() => undefined);
+    }
+  }, []);
+
+  // Ülke rayı son oturumdan diskten anında boyanır; sunucu tazelemesi
+  // odaklanınca arkadan gelir. Böylece çipler açılışta varsayılan sırayla
+  // durup sonradan değişmez.
+  useEffect(() => {
+    if (countryCountsCache && countryOrderCache) return;
+    let active = true;
+    AsyncStorage.getItem(COUNTRY_RAIL_KEY)
+      .then((raw) => {
+        if (!active || !raw) return;
+        const parsed = JSON.parse(raw) as { counts?: unknown; order?: unknown };
+        if (!countryCountsCache && Array.isArray(parsed.counts)) {
+          const rows = parsed.counts
+            .filter(
+              (row): row is { code: string; count: number } =>
+                typeof row === 'object' &&
+                row !== null &&
+                typeof (row as { code?: unknown }).code === 'string' &&
+                typeof (row as { count?: unknown }).count === 'number'
+            )
+            .map((row) => ({ code: row.code.toUpperCase(), count: row.count }));
+          if (rows.length > 0) {
+            // `at: 0` bayat sayılır: odaklanmadaki tazeleme yeniden çeker.
+            countryCountsCache = { at: 0, rows };
+            setCountryCounts((prev) => (prev.length > 0 ? prev : rows));
+          }
+        }
+        if (!countryOrderCache && Array.isArray(parsed.order)) {
+          const order = parsed.order.filter((code): code is string => typeof code === 'string');
+          if (order.length > 0) {
+            countryOrderCache = { at: 0, order };
+            setCountryOrder((prev) => (prev === DEFAULT_COUNTRY_ORDER ? order : prev));
+          }
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
   }, []);
 
   const refreshCoinWallet = useCallback(async () => {
@@ -540,7 +1277,8 @@ export default function ExploreScreen() {
     previousQueryKeyRef.current = queryKey;
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
     resetBarEdge();
-  }, [queryKey, resetBarEdge]);
+    openRailDrawer();
+  }, [queryKey, openRailDrawer, resetBarEdge]);
 
   // Önbellek isabetinde liste ilk karede çizilsin diye durum senkron uygulanır.
   /* eslint-disable react-hooks/set-state-in-effect */
@@ -571,6 +1309,14 @@ export default function ExploreScreen() {
       }
       revalidatingOwnerRef.current = requestId;
       setRevalidating(true);
+    } else if (debouncedSearch.trim().length > 0 && usersRef.current.length > 0) {
+      // Arama sırasında elde sonuç varken liste boşaltılıp iskelet bir daha
+      // gösterilmez: önceki sonuçlar yeni yanıt gelene dek ekranda kalır,
+      // kutu içindeki küçük gösterge arka plan yüklemesini bildirir.
+      revalidatingOwnerRef.current = requestId;
+      setRevalidating(true);
+      setLoading(false);
+      setError(null);
     } else {
       setLoading(true);
       setRevalidating(false);
@@ -600,20 +1346,23 @@ export default function ExploreScreen() {
         }
         const hasMoreNext = page.rawCount === DISCOVER_PAGE_SIZE;
         const loadedAt = Date.now();
-        setUsers(page.users);
-        usersRef.current = page.users;
+        const nextUsers = reconcileDiscoverUsers(usersRef.current, page.users);
+        setUsers(nextUsers);
+        usersRef.current = nextUsers;
         setCursor(page.nextCursor);
         setPaginationMode(page.mode);
         setHasMore(hasMoreNext);
         setError(null);
         lastLoadedAtRef.current = loadedAt;
-        writeDiscoverCache(queryKey, {
+        const firstPage: DiscoverCacheEntry = {
           users: page.users,
           cursor: page.nextCursor,
           mode: page.mode,
           hasMore: hasMoreNext,
           loadedAt,
-        });
+        };
+        writeDiscoverCache(queryKey, firstPage);
+        saveDiscoverSnapshot(queryKey, firstPage);
         if (page.users.length > 0) {
           hydrateDiscoverUsers(page.users)
             .then((hydrated) => {
@@ -689,19 +1438,23 @@ export default function ExploreScreen() {
       if (page.users.length === 0 && usersRef.current.length > 0) return;
       const hasMoreNext = page.rawCount === DISCOVER_PAGE_SIZE;
       const loadedAt = Date.now();
-      setUsers(page.users);
+      const nextUsers = reconcileDiscoverUsers(usersRef.current, page.users);
+      setUsers(nextUsers);
+      usersRef.current = nextUsers;
       setCursor(page.nextCursor);
       setPaginationMode(page.mode);
       setHasMore(hasMoreNext);
       setError(null);
       lastLoadedAtRef.current = loadedAt;
-      writeDiscoverCache(queryKey, {
+      const refreshedPage: DiscoverCacheEntry = {
         users: page.users,
         cursor: page.nextCursor,
         mode: page.mode,
         hasMore: hasMoreNext,
         loadedAt,
-      });
+      };
+      writeDiscoverCache(queryKey, refreshedPage);
+      saveDiscoverSnapshot(queryKey, refreshedPage);
       if (page.users.length > 0) {
         hydrateDiscoverUsers(page.users)
           .then((hydrated) => {
@@ -723,7 +1476,9 @@ export default function ExploreScreen() {
   }, [user, filters, debouncedSearch, queryKey]);
 
   // Sekmeye dönüşte simge göstermeden tazeler; hata olursa eldeki liste korunur.
-  const silentRefresh = useCallback(async (force = false) => {
+  // `allowEmpty`: cinsiyet seçimi gibi görünürlük değişimlerinde yeni liste boş
+  // olsa bile eski (yanlış cinsten) kartlar ekranda kalmaz.
+  const silentRefresh = useCallback(async (force = false, allowEmpty = false) => {
     if (!user || !filtersReady) return;
     const requestId = ++requestRef.current;
     const query = { ...filters, search: debouncedSearch };
@@ -734,31 +1489,49 @@ export default function ExploreScreen() {
         fallback: 'errors.loadFailed',
       });
       if (requestId !== requestRef.current) return;
-      // Kullanıcı sayfaları ilerletmişse ilk sayfayı değiştirip listeyi kısaltma.
-      // Görünürlük değiştiyse eski listeyi tamamen yenisiyle değiştir.
-      if (!force && usersRef.current.length > DISCOVER_PAGE_SIZE) return;
+      // Görünürlük değişimi gibi zorunlu tazelemede eski listeyi tamamen yenisiyle
+      // değiştir; aksi halde ilk sayfa yeni sunucu sırasına göre başa alınır
+      // (çevrimiçiler önce), kullanıcının yüklediği alt sayfalar korunur.
       if (force) {
         listRef.current?.scrollToOffset({ offset: 0, animated: false });
         resetBarEdge();
+        openRailDrawer();
       }
-      // Görünürlük değişiminde de boş yanıt var olan listeyi silmez; istek
-      // oturum başlığı düştüğünde hatasız sıfır satır döndürüyor.
-      if (page.users.length === 0 && usersRef.current.length > 0) return;
-      const hasMoreNext = page.rawCount === DISCOVER_PAGE_SIZE;
+      // Boş yanıt oturum başlığı düştüğünde de dönebilir; görünürlük değişimi
+      // dışında var olan listeyi silmez.
+      if (!allowEmpty && page.users.length === 0 && usersRef.current.length > 0) return;
+      const prevUsers = usersRef.current;
+      const nextUsers = force
+        ? reconcileDiscoverUsers(prevUsers, page.users)
+        : applyFreshFirstPage(prevUsers, page.users);
       const loadedAt = Date.now();
-      setUsers(page.users);
-      setCursor(page.nextCursor);
-      setPaginationMode(page.mode);
-      setHasMore(hasMoreNext);
-      setError(null);
       lastLoadedAtRef.current = loadedAt;
-      writeDiscoverCache(queryKey, {
+      if (nextUsers === prevUsers && page.users.length > 0) {
+        // Sunucu sırası ve içerik aynı: yeniden çizim, ağ ve disk yazımı yok.
+        return;
+      }
+      const hasMoreNext = page.rawCount === DISCOVER_PAGE_SIZE;
+      // Kullanıcı alt sayfalar yüklediyse imleç/sayfalama durumu korunur;
+      // baş sayfa tazelemesi onu başa sarmamalı (yoksa "daha fazla" hep aynı
+      // tekrar sayfasını ister). Zorunlu tazelemede liste başa döner.
+      const keepPagingCursor = !force && prevUsers.length > page.users.length;
+      setUsers(nextUsers);
+      usersRef.current = nextUsers;
+      if (!keepPagingCursor) {
+        setCursor(page.nextCursor);
+        setPaginationMode(page.mode);
+        setHasMore(hasMoreNext);
+      }
+      setError(null);
+      const silentPage: DiscoverCacheEntry = {
         users: page.users,
         cursor: page.nextCursor,
         mode: page.mode,
         hasMore: hasMoreNext,
         loadedAt,
-      });
+      };
+      writeDiscoverCache(queryKey, silentPage);
+      saveDiscoverSnapshot(queryKey, silentPage);
       if (page.users.length > 0) {
         void hydrateDiscoverUsers(page.users)
           .then((hydrated) => {
@@ -774,7 +1547,15 @@ export default function ExploreScreen() {
     } catch {
       // Sessiz tazeleme başarısızsa ekrandaki liste bozulmaz.
     }
-  }, [user, filtersReady, filters, debouncedSearch, queryKey, resetBarEdge]);
+  }, [
+    user,
+    filtersReady,
+    filters,
+    debouncedSearch,
+    queryKey,
+    openRailDrawer,
+    resetBarEdge,
+  ]);
 
   const handleLoadMore = useCallback(async () => {
     if (
@@ -797,17 +1578,25 @@ export default function ExploreScreen() {
     const pageCursor = paginationMode === 'cursor' ? cursor : null;
     try {
       const page = await runWithRetry(
-        () => fetchDiscoverPageBase(query, DISCOVER_PAGE_SIZE, pageCursor, offset),
+        () => fetchDiscoverPageBase(query, DISCOVER_MORE_PAGE_SIZE, pageCursor, offset),
         { attempts: 2, timeoutMs: 8_000, delayMs: 500, fallback: 'errors.loadFailed' }
       );
       if (requestId !== requestRef.current) return;
-      setUsers((prev) => {
-        const existing = new Set(prev.map((entry) => entry.id));
-        return [...prev, ...page.users.filter((entry) => !existing.has(entry.id))];
-      });
+      // Zaten yüklü kişileri ayıkla. Sayfa tamamen tekrar geldiyse (imleç
+      // ilerlemiyor) uzatmayı denemek sonsuz yükleme döngüsü kurar; liste
+      // sonuna ulaşılmış kabul edilir.
+      const existing = new Set(usersRef.current.map((entry) => entry.id));
+      const freshUsers = page.users.filter((entry) => !existing.has(entry.id));
       setCursor(page.nextCursor);
       setPaginationMode(page.mode);
-      setHasMore(page.rawCount === DISCOVER_PAGE_SIZE);
+      if (freshUsers.length === 0) {
+        setHasMore(false);
+      } else {
+        const nextUsers = [...usersRef.current, ...freshUsers];
+        usersRef.current = nextUsers;
+        setUsers(nextUsers);
+        setHasMore(page.rawCount === DISCOVER_MORE_PAGE_SIZE);
+      }
       lastLoadedAtRef.current = Date.now();
       if (page.users.length > 0) {
         void hydrateDiscoverUsers(page.users)
@@ -852,13 +1641,47 @@ export default function ExploreScreen() {
     if (!user || !filtersReady) return;
     return subscribeDiscoverRefresh(() => {
       consumeDiscoverDirty();
-      void silentRefreshRef.current(true);
+      void silentRefreshRef.current(true, true);
     });
   }, [user, filtersReady]);
+
+  // Kişiler listesi önde ve görünürken çevrimiçi durum canlı kalsın: birkaç
+  // saniyede bir ilk sayfa sessizce yeniden çekilir, sıra ancak sunucudan
+  // farklı geldiyse değişir (çevrimiçi olanlar anında en üste geçer). Sekme
+  // odakta değilken, akış/ajans yüzeyindeyken veya uygulama arka plandayken
+  // istek atılmaz.
+  useEffect(() => {
+    if (!user || !filtersReady || !isFocused || viewMode !== 'list' || surface !== 'people') {
+      return undefined;
+    }
+    let cancelled = false;
+    const tick = () => {
+      if (cancelled || AppState.currentState !== 'active') return;
+      // Kart ızgarası düzeni (sütun sayısı) yönetici değişikliğini en geç bir
+      // dakikada alır; önbellekli olduğundan çoğu turda istek atılmaz.
+      void loadDiscoverLayoutSettings();
+      if (loading || revalidating || refreshing || loadingMoreRef.current) return;
+      // Kullanıcı listeyi aşağı kaydırdıysa üstteki sıra değişince kartlar
+      // gözünün önünde zıplamasın; başa dönünce bir sonraki tur uygular.
+      if (drawerScrollRef.current > 240) return;
+      void silentRefreshRef.current();
+    };
+    const timer = setInterval(tick, DISCOVER_LIVE_REVALIDATE_MS);
+    const appStateSubscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') tick();
+    });
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      appStateSubscription.remove();
+    };
+  }, [user, filtersReady, isFocused, viewMode, surface, loading, revalidating, refreshing]);
 
   useFocusEffect(
     useCallback(() => {
       if (!user) return;
+      // Kişi kartı pencere düzeni (yönetici ayarı) sekme odaklanınca tazelenir.
+      void loadDiscoverLayoutSettings();
       // Ülke sayıları ilk ekranı bekletmesin; keşif akışı önce yüklenir.
       const countryTimer = setTimeout(() => {
         void loadCountryCounts();
@@ -883,6 +1706,9 @@ export default function ExploreScreen() {
 
   const handleOpenProfile = useCallback(
     (target: DiscoverUser) => {
+      // Arama sırasında bir sonuçtan açılan profil "en çok arananlar" sayacına
+      // yazılır; sunucu aynı arayan için günde yalnız bir kez sayar.
+      if (searchRef.current.trim().length > 0) void recordProfileSearch(target.id);
       openUserPreview({
         id: target.id,
         username: target.username,
@@ -896,6 +1722,7 @@ export default function ExploreScreen() {
         pricePerMinute: target.pricePerMinute,
         isVip: target.isVip,
         isRich: target.isRich,
+        isPublisher: target.isPublisher === true,
         isOnline: target.isOnline,
         lastSeenAt: target.lastSeenAt,
         inCall: target.inCall,
@@ -923,6 +1750,38 @@ export default function ExploreScreen() {
     [openCoinSheet, startCall, t]
   );
 
+  const handleNewMemberOpen = useCallback(
+    (member: NewMember) => {
+      router.push({
+        pathname: '/u/[username]',
+        params: { username: member.username, id: member.id },
+      });
+    },
+    [router]
+  );
+
+  const handleNewMemberMessage = useCallback(
+    (member: NewMember) => {
+      void startDirectConversation(member.id)
+        .then((conversationId) => {
+          router.push({ pathname: '/chat/[id]', params: { id: conversationId } });
+        })
+        .catch(() => {
+          Alert.alert(t('messages.errorTitle'), t('messages.startFailed'));
+        });
+    },
+    [router, t]
+  );
+
+  const handleNewMemberCall = useCallback(
+    (member: NewMember) => {
+      startCall(member.id).catch((error) => {
+        alertCallFailure(t, error, openCoinSheet);
+      });
+    },
+    [openCoinSheet, startCall, t]
+  );
+
   const handleReport = useCallback(
     (target: DiscoverUser) => {
       router.push({ pathname: '/report/[userId]', params: { userId: target.id } });
@@ -940,6 +1799,8 @@ export default function ExploreScreen() {
     ({ item }: { item: DiscoverUser[] }) => (
       <DiscoverRow
         item={item}
+        cardWidth={discoverGrid.cardWidth}
+        columns={discoverGrid.columns}
         adminEnabled={feedAdminAccess.available}
         onOpen={handleOpenProfile}
         onCall={handleCall}
@@ -948,6 +1809,8 @@ export default function ExploreScreen() {
       />
     ),
     [
+      discoverGrid.cardWidth,
+      discoverGrid.columns,
       feedAdminAccess.available,
       handleOpenProfile,
       handleCall,
@@ -1020,13 +1883,12 @@ export default function ExploreScreen() {
   }, [countryCounts, countryOrder]);
 
   const rows = useMemo(
-    () => buildDiscoverRows(users, hiddenDiscoverUserIds),
-    [users, hiddenDiscoverUserIds]
+    () => buildDiscoverRows(users, hiddenDiscoverUserIds, discoverGrid.columns),
+    [users, hiddenDiscoverUserIds, discoverGrid.columns]
   );
 
   const activeFilterCount =
     filters.countryCodes.length +
-    (filters.onlineOnly ? 1 : 0) +
     (filters.minPrice !== MIN_PRICE_PER_MINUTE || filters.maxPrice !== MAX_PRICE_PER_MINUTE ? 1 : 0) +
     (isVip
       ? filters.languageCodes.length +
@@ -1039,44 +1901,142 @@ export default function ExploreScreen() {
     [filters, debouncedSearch]
   );
 
-  const handleApplyFilters = (next: DiscoverFilters) => {
+  const handleApplyFilters = useCallback((next: DiscoverFilters) => {
     // Aramayı modal açıkken yazılan değerle koru.
     setFilters({ ...next, search: '' });
     setFiltersOpen(false);
-  };
+  }, []);
 
   const handleClearFilters = () => {
-    setFilters(DEFAULT_FILTERS);
+    setFilters(CLEARED_FILTERS);
   };
+
+  // Sekme unmount olmadığı için arama ve filtreler ekrandan ayrılırken de
+  // taşınıyordu; kullanıcı dönünce yarım filtrelerle boşalmış liste görüyordu.
+  const resetDiscoverQuery = useCallback(() => {
+    setSearch('');
+    setDebouncedSearch('');
+    setFilters(DEFAULT_FILTERS);
+    setFiltersOpen(false);
+  }, []);
+  useResetOnLeave(resetDiscoverQuery);
+  // Keşfet ↔ Akış aynı rotayı paylaştığı için bu geçişte blur oluşmaz;
+  // sekme çubuğundan hangi yöne geçilirse geçilsin arama ve filtreler sıfırlanır.
+  useEffect(() => {
+    const offDiscover = subscribeTabReset('discover', resetDiscoverQuery);
+    const offFeed = subscribeTabReset('feed', resetDiscoverQuery);
+    return () => {
+      offDiscover();
+      offFeed();
+    };
+  }, [resetDiscoverQuery]);
 
   const handleClearCountry = () => {
     setFilters((prev) => ({ ...prev, countryCodes: [] }));
   };
 
   const handleToggleCountry = (code: string) => {
-    setFilters((prev) => ({
-      ...prev,
-      countryCodes: prev.countryCodes.includes(code)
-        ? prev.countryCodes.filter((entry) => entry !== code)
-        : [...prev.countryCodes, code],
-    }));
+    setFilters((prev) => {
+      const selected = prev.countryCodes.includes(code);
+      return {
+        ...prev,
+        countryCodes: selected
+          ? prev.countryCodes.filter((entry) => entry !== code)
+          : [...prev.countryCodes, code],
+        // Liste her zaman çevrimiçiler başta olacak şekilde tüm kullanıcıları
+        // gösterir; ülke seçimi yalnızca ülkeyi daraltır.
+        onlineOnly: false,
+      };
+    });
   };
 
-  // Liste sekmesinde kontrol çubuğu akış dışında (absolute) tutulur; akışta
-  // yalnızca kendi yüksekliği kadar boş yer tutar. Başlık kaldırıldığı için
-  // çubuk en baştan yapışık konumunda durur ve kaydırma başladığında alt
-  // kenarı belirginleşir.
-  const [barHeight, setBarHeight] = useState(188);
-  // Android'de arama kutusu ve ülke çipleri kaydırmayla birlikte kademeli
-  // katlanır: yapışkan çubukta yalnızca marka/sekmeler satırları kalır, geri
-  // kalan filtre satırları listenin başlığı olarak akışta yukarı kayar.
-  const collapseFiltersOnScroll = Platform.OS === 'android';
-  const [topBarHeight, setTopBarHeight] = useState(124);
-
-  // Feed'dan geri dönüldüğünde liste baştan görünür; kenar çizgisi açık kalmasın.
+  // Feed'dan geri dönüldüğünde liste baştan görünür; kenar çizgisi açık
+  // kalmasın, kişi listesinde çekmece de açık konuma gelsin. Ajanslar
+  // yüzeyinde çekmecenin durumu panelin kendi kaydırma ofsetinden gelir;
+  // "Yeni" ve "Canlı" yüzeylerinde ise daima açıktır.
+  //
+  // Liste görünümüne yeni girildiğinde liste baştan monte edilir (ofset 0);
+  // kişi çekmecesi de başa hizalanır. Kişiler ↔ Ajanslar/Yeni/Canlı geçişinde
+  // liste monte kalır, kaydırma konumunu korur; orada ofset sıfırlanmaz, çekmece
+  // konumu aşağıdaki yüzey eşitlemesinden gelir.
+  const prevViewModeRef = useRef(viewMode);
   useEffect(() => {
-    if (viewMode === 'list') resetBarEdge();
-  }, [viewMode, resetBarEdge]);
+    const enteredList = prevViewModeRef.current !== viewMode && viewMode === 'list';
+    prevViewModeRef.current = viewMode;
+    if (viewMode !== 'list') return;
+    resetBarEdge();
+    if (surface === 'people' && enteredList) openRailDrawer();
+  }, [openRailDrawer, resetBarEdge, surface, viewMode]);
+
+  useEffect(() => {
+    if (surface === 'people') {
+      // Kişi listesine dönüldüğünde çekmece listenin son kaydırma konumuna göre
+      // yerleşir: liste baştaysa açık, aşağıdaysa kapalı (kartların üstüne
+      // binmez). Baş eşiği kapatma eşiğiyle aynıdır: 4–20 px arasındaki ölü
+      // bölge yüzey değişiminde çekmeceyi kapalı bırakmaz.
+      setDrawerOpen(drawerScrollRef.current < DRAWER_CLOSE_AT_PX);
+      // Çekmece native konumu doğrudan bu değerden gelir; yüzey değişiminde
+      // gerçek liste ofsetiyle eşitlenir. Aksi hâlde başka bir yüzeydeyken
+      // gelen son ofset ya da sessiz bir sıfırlama değeri sapmış bırakır.
+      const offset = drawerScrollRef.current;
+      peopleScrollY.setValue(offset < DRAWER_CLOSE_AT_PX ? 0 : offset);
+      return;
+    }
+    if (surface === 'agencies') {
+      // Ajanslar paneline dönüldüğünde de aynı kural: panel baştaysa ray ve
+      // kontrol kartı görünür, aşağıdaysa çekmece kapalı kalır.
+      setDrawerOpen(agencyScrollRef.current < DRAWER_CLOSE_AT_PX);
+      return;
+    }
+    // Yeni ve Canlı panelleri sabit başlıklıdır; çekmece onlarda açık kalır.
+    setDrawerOpen(true);
+  }, [peopleScrollY, setDrawerOpen, surface, viewMode]);
+
+  // Veri yeni geldiğinde (liste boştan doluya geçerken içerik boyu değişip
+  // ofset sıfıra yaslanabilir ya da toparlanma sırasında geç bir kaydırma
+  // olayı çekmeceyi kapatmış olabilir) liste gerçekten baştaysa çekmeceyi
+  // açığa al. Boş boşluk ve kapalı çekmece bu durumda kalıcı olamaz.
+  useEffect(() => {
+    if (viewMode !== 'list') return;
+    if (drawerOpenRef.current) return;
+    const offset =
+      surface === 'agencies' ? agencyScrollRef.current : drawerScrollRef.current;
+    if ((surface === 'people' || surface === 'agencies') && offset < DRAWER_CLOSE_AT_PX) {
+      if (surface === 'people') peopleScrollY.setValue(0);
+      animateDrawer(true);
+    }
+  }, [animateDrawer, peopleScrollY, users, loading, error, refreshing, loadingMore, surface, viewMode]);
+
+  // Keşfet alanında arama yapılıyorken içerik ızgarası yerine eşleşen
+  // profiller görünür; ızgara durumu kaybolmasın diye gizli tutulur.
+  const exploreSearching = search.trim().length > 0;
+  // Akış görünümünde arama yüzeyi kutuya dokunulunca başlar; ilk harf
+  // beklenmez. Liste görünümü bu yüzeyi kullanmaz.
+  const searchSurface = viewMode === 'feed' && (exploreSearching || searchFocused);
+
+  // Kişi listesinin başlığı (çekmece boşluğu + tanıtım şeritleri) sabit
+  // kimlikle tutulur; ekran başka bir sebeple yeniden çizildiğinde liste
+  // başlığı yeniden kurulup kaydırma sırasında zıplama yapmaz.
+  const peopleListHeader = useMemo(
+    () => (
+      <View>
+        {/* Çekmecenin kapladığı kadar boşluk; çekmece kaydırmayla şeridin
+            içine çekilir, kartlar onun alt kenarından başlar. */}
+        <View style={{ height: drawerHeight }} />
+        {/* Canlı yayın rayı listenin en üstünde durur: hikâye şeridi ve ülke
+            çiplerinin hemen altındaki ilk yatay şerit odur; hemen altında
+            "En Sevilenler" rayı, onun altında kişi kartlarının pencereleri
+            başlar. */}
+        {exploreSearching ? null : <LivePeopleRail style={LIST_HEADER_STYLE} />}
+        {exploreSearching ? null : <MostSearchedRail style={LIST_HEADER_STYLE} onCall={handleCallUser} />}
+        <StaticGenderPromptBanner style={LIST_HEADER_STYLE_XS} />
+        {exploreSearching ? null : <FeatureIntroPeopleStrip />}
+        <StaticStartChatBanner style={LIST_HEADER_STYLE_XS} />
+        <StaticWelcomeCallBanner style={LIST_HEADER_STYLE_XS} />
+      </View>
+    ),
+    [drawerHeight, exploreSearching, handleCallUser]
+  );
 
   if (authLoading) {
     return (
@@ -1095,7 +2055,7 @@ export default function ExploreScreen() {
 
   const renderCoinChip = () =>
     coinChipOn ? (
-      <CoinBalanceChip
+      <StaticCoinBalanceChip
         coins={coinWallet?.totalCoins ?? null}
         onPress={openCoinSheet}
       />
@@ -1103,104 +2063,174 @@ export default function ExploreScreen() {
 
   // SIGO STAR kartları akıştan kaldırıldı; giriş noktası başlıktaki altın düğme.
   const renderStarAction = () =>
-    starOn ? <StarEntryButton onPress={() => router.push('/star')} /> : null;
+    starOn ? <StaticStarEntryButton onPress={openStarPage} /> : null;
+
+  // Hızlı destek girişi listenin ilk kartı yerine SIGO STAR'ın yanında duran
+  // yuvarlak simge olarak başlıkta yaşar; aynı hızlı bildirim ekranını açar.
+  const renderSupportAction = () => (
+    <SupportQuickIconButton
+      accessibilityLabel={resolveLayoutLabel('discover.support', t('support.quick.button'), language)}
+    />
+  );
 
   // Marka satırı her iki görünümde de aynı yerde durur: solda logo, sağda kısayollar.
   const renderBrand = () => (
     <View style={styles.brandRow}>
-      {/* Açık zeminde koyu, koyu zeminde beyaz logo; her temada tok görünür. */}
+      {/* Koyu temada beyaz, açık/pembe temada tatlı pembe logo; her temada canlı durur. */}
       <Image
         source={SIGO_LOGO}
         style={styles.brandLogo}
         contentFit="contain"
-        tintColor={mode === 'dark' ? '#FFFFFF' : colors.text}
+        tintColor={mode === 'dark' ? '#FFFFFF' : '#EC4899'}
       />
     </View>
   );
 
   // Başlık kısayolları tek boyutta (36×36) durur; coin çipiyle aynı çizgide kalır.
-  const renderQuickActions = () => (
-    <View style={styles.actionGroup}>
-      {wealthOn ? (
+  // Her kısayol ayrı çizim işlevi döndürür: Yerleşim Stüdyosu böylece tek bir
+  // düğmeyi başka bölgeye taşıyabiliyor, tüm grubu değil.
+  // Ray kısayolları (Zenginler, Dünya saati, Hediyeler) 32×32 tatlı gradyan
+  // haplar olarak kişi/ajans/yeni rayının sağında durur; başlıkta yalnızca
+  // bildirim düğmesi kalır, böylece kampanya banner'ı yana doğru uzar.
+  const RAIL_SHORTCUT_GRADIENTS = {
+    wealth: ['#FFE08A', '#FFA726'],
+    clock: ['#9FE6FF', '#38BDF8'],
+    gifts: ['#FFC2DF', '#FF6FAE'],
+  } as const;
+
+  const renderWealthAction = () =>
+    wealthOn ? (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t('wealth.title')}
+        accessibilityLabel={resolveLayoutLabel('discover.wealth', t('wealth.title'), language)}
         hitSlop={8}
         onPress={() => router.push('/wealth')}
-        style={styles.iconButtonQuiet}
+        style={styles.railShortcut}
       >
-        <Ionicons name="trophy-outline" size={18} color={colors.text} />
+        <LinearGradient
+          colors={[...RAIL_SHORTCUT_GRADIENTS.wealth]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.railShortcutFill}
+          pointerEvents="none"
+        />
+        <Ionicons name="trophy-outline" size={16} color="#4A2500" />
       </Pressable>
-      ) : null}
-      {worldClockOn ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            countryNewCount > 0
-              ? `${t('worldClock.title')} · ${t('worldClock.newBadge', { count: countryNewCount })}`
-              : t('worldClock.title')
-          }
-          hitSlop={8}
-          onPressIn={() => prewarmWorldClockItems(language, locale)}
-          onPress={() => {
-            markCountryNewSeen();
-            router.push('/world-clock');
-          }}
-          style={[styles.iconButtonQuiet, { backgroundColor: colors.accentSoft }]}
-        >
-          <Ionicons name="earth-outline" size={18} color={colors.accent} />
-          {countryNewCount > 0 ? (
-            <View style={styles.countryNewBadge}>
-              <AppText
-                color="#FFFFFF"
-                style={styles.countryNewBadgeText}
-                numberOfLines={1}
-              >
-                {countryNewCount > 99 ? '99+' : countryNewCount}
-              </AppText>
-            </View>
-          ) : null}
-        </Pressable>
-      ) : null}
-      {giftsOn ? (
+    ) : null;
+
+  const renderWorldClockAction = () =>
+    worldClockOn ? (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t('wealth.tab.gifts')}
+        accessibilityLabel={
+          countryNewCount > 0
+            ? `${resolveLayoutLabel('discover.world_clock', t('worldClock.title'), language)} · ${t('worldClock.newBadge', { count: countryNewCount })}`
+            : resolveLayoutLabel('discover.world_clock', t('worldClock.title'), language)
+        }
+        hitSlop={8}
+        onPressIn={() => prewarmWorldClockItems(language, locale)}
+        onPress={() => {
+          markCountryNewSeen();
+          router.push('/world-clock');
+        }}
+        style={styles.railShortcut}
+      >
+        <LinearGradient
+          colors={[...RAIL_SHORTCUT_GRADIENTS.clock]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.railShortcutFill}
+          pointerEvents="none"
+        />
+        <Ionicons name="earth-outline" size={16} color="#08324A" />
+        {countryNewCount > 0 ? (
+          <View style={styles.countryNewBadge}>
+            <AppText color="#FFFFFF" style={styles.countryNewBadgeText} numberOfLines={1}>
+              {countryNewCount > 99 ? '99+' : countryNewCount}
+            </AppText>
+          </View>
+        ) : null}
+      </Pressable>
+    ) : null;
+
+  const renderGiftsAction = () =>
+    giftsOn ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={resolveLayoutLabel('discover.gifts', t('wealth.tab.gifts'), language)}
         hitSlop={8}
         onPress={() => router.push({ pathname: '/wealth', params: { tab: 'gifts' } })}
-        style={styles.iconButtonQuiet}
+        style={styles.railShortcut}
       >
-        <Ionicons name="gift-outline" size={18} color={colors.text} />
+        <LinearGradient
+          colors={[...RAIL_SHORTCUT_GRADIENTS.gifts]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.railShortcutFill}
+          pointerEvents="none"
+        />
+        <Ionicons name="gift-outline" size={16} color="#4A0F2E" />
       </Pressable>
-      ) : null}
-      {notificationsOn ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('tabs.notifications')}
-          hitSlop={8}
-          onPress={() => router.push('/notifications')}
-          style={styles.iconButtonQuiet}
-        >
-          <Ionicons
-            name={notificationsUnread > 0 ? 'notifications' : 'notifications-outline'}
-            size={18}
-            color={colors.text}
-          />
-          {notificationsUnread > 0 ? (
-            <View style={styles.actionBadge}>
-              <AppText
-                color={colors.onPrimary}
-                style={{ fontSize: 9, fontWeight: '700' }}
-                numberOfLines={1}
-              >
-                {notificationsUnread > 99 ? '99+' : notificationsUnread}
-              </AppText>
-            </View>
-          ) : null}
-        </Pressable>
-      ) : null}
-    </View>
-  );
+    ) : null;
+
+  const renderNotificationsAction = () =>
+    notificationsOn ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={resolveLayoutLabel('tab.notifications', t('tabs.notifications'), language)}
+        hitSlop={8}
+        onPress={() => router.push('/notifications')}
+        style={styles.notificationsButton}
+      >
+        <LinearGradient
+          colors={['#A78BFA', '#6D4DF2']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.notificationsFill}
+          pointerEvents="none"
+        />
+        <Ionicons
+          name={notificationsUnread > 0 ? 'notifications' : 'notifications-outline'}
+          size={21}
+          color="#FFFFFF"
+        />
+        {notificationsUnread > 0 ? (
+          <View style={styles.notificationsBadge}>
+            <AppText
+              color="#FFFFFF"
+              style={{ fontSize: 10, fontWeight: '800', lineHeight: 12 }}
+              numberOfLines={1}
+            >
+              {notificationsUnread > 99 ? '99+' : notificationsUnread}
+            </AppText>
+          </View>
+        ) : null}
+      </Pressable>
+    ) : null;
+
+  const renderCampaignHero = () =>
+    campaignBannerOn ? <StaticCampaignBannerBoard /> : null;
+
+  const renderOversightBanner = () =>
+    platformOversightOn ? <StaticPlatformOversightBanner /> : null;
+
+  const renderAgencySurface = () =>
+    viewMode === 'list' ? (
+      <View style={styles.surfaceRow}>
+        <AgencySurfaceToggle
+          showToggle={agencyTabOn}
+          trailing={
+            <LayoutZone
+              screen="discover"
+              zone="rail"
+              nodes={discoverNodes}
+              style={styles.railShortcuts}
+              fallback={null}
+            />
+          }
+        />
+      </View>
+    ) : null;
 
   // "Akış"/"Liste" görünüm anahtarı alt menüye taşındı; başlıkta artık durmaz.
 
@@ -1208,45 +2238,57 @@ export default function ExploreScreen() {
   // filtreler ülke çiplerinden ve VIP filtre çipinden yönetilir.
   const renderSearchRow = () => {
     if (!searchOn) return null;
+    // Arama yüzeyinde iskelet çizilmediği için yüklemenin tek işareti kutu
+    // içinde dönen bu küçük göstergedir.
+    const busy = revalidating || (loading && searchSurface);
     return (
-      <View style={styles.searchRow}>
-        <View style={styles.searchBox}>
-          <Ionicons name="search-outline" size={17} color={colors.muted} />
-          <TextInput
-            ref={searchInputRef}
-            placeholder={t('discover.searchPlaceholder')}
-            placeholderTextColor={colors.muted}
-            value={search}
-            onChangeText={setSearch}
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="search"
-            style={{ flex: 1, fontSize: 15, color: colors.text, paddingVertical: 0 }}
-          />
-          {search.length > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('discover.clear')}
-              hitSlop={8}
-              onPress={() => setSearch('')}
-            >
-              <Ionicons name="close-circle" size={17} color={colors.muted} />
-            </Pressable>
-          ) : null}
-          {revalidating ? <ActivityIndicator size="small" color={colors.accent} /> : null}
+      <View style={styles.exploreSearchWrap}>
+        <View style={styles.searchRow}>
+          <View style={styles.searchBox}>
+            <Ionicons name="search-outline" size={17} color={colors.muted} />
+            <TextInput
+              ref={searchInputRef}
+              placeholder={t('discover.searchPlaceholder')}
+              placeholderTextColor={colors.muted}
+              value={search}
+              onChangeText={setSearch}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setSearchFocused(false)}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+              style={{ flex: 1, fontSize: 15, color: colors.text, paddingVertical: 0 }}
+            />
+            {search.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('discover.clear')}
+                hitSlop={8}
+                onPress={() => setSearch('')}
+              >
+                <Ionicons name="close-circle" size={17} color={colors.muted} />
+              </Pressable>
+            ) : null}
+            {busy ? <ActivityIndicator size="small" color={colors.accent} /> : null}
+          </View>
         </View>
       </View>
     );
   };
 
   // Ülke çipleri ile etkin filtreler tek sırada: ayrı bir satır yer kaplamasın.
-  const renderChips = () => (
+  // Ajanslar yüzeyinde yalnızca ülke çipleri kalır; kişi filtreleri orada geçersiz.
+  const renderChips = (agencyMode = false, hidden = false) => {
+    if (hidden) return null;
+    return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       style={{ flexGrow: 0 }}
       contentContainerStyle={{ gap: spacing.sm, alignItems: 'center', paddingRight: spacing.xl }}
     >
+      {/* "Yalnızca çevrimiçi" çipi kaldırıldı: Tümü listesi çevrimiçileri en
+          başta, ardından diğerlerini gösterir. */}
       {countryChipsOn ? (
         <Pressable
           accessibilityRole="button"
@@ -1289,26 +2331,8 @@ export default function ExploreScreen() {
           </Pressable>
         );
       })}
-      {onlineFilterOn ? (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ selected: filters.onlineOnly }}
-        onPress={() => setFilters((prev) => ({ ...prev, onlineOnly: !prev.onlineOnly }))}
-        style={[styles.filterChip, filters.onlineOnly ? styles.filterChipActive : null]}
-      >
-        <View
-          style={{
-            width: 6,
-            height: 6,
-            borderRadius: 3,
-            backgroundColor: filters.onlineOnly ? colors.success : colors.muted,
-          }}
-        />
-        <AppText variant="small" color={filters.onlineOnly ? colors.accent : colors.textSecondary}>
-          {t('discover.online')}
-        </AppText>
-      </Pressable>
-      ) : null}
+      {agencyMode ? null : (
+      <>
       {priceFilterOn && (filters.minPrice !== MIN_PRICE_PER_MINUTE || filters.maxPrice !== MAX_PRICE_PER_MINUTE) ? (
         <Pressable
           accessibilityRole="button"
@@ -1373,7 +2397,7 @@ export default function ExploreScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('vip.filters.badge')}
-          onPress={() => setFiltersOpen(true)}
+          onPress={openFilters}
           style={[styles.filterChip, { borderColor: VIP_COLORS.goldDeep }]}
         >
           <VipBadge size="xs" iconOnly />
@@ -1385,14 +2409,14 @@ export default function ExploreScreen() {
       {adminHiddenOn && viewMode === 'list' && feedAdminAccess.available && hiddenDiscoverUsers.length > 0 ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Gizlenen profiller"
+          accessibilityLabel={t('adminActions.hiddenProfilesA11y')}
           hitSlop={6}
           onPress={() => setHiddenDiscoverOpen(true)}
           style={[styles.filterChip, styles.adminHiddenChip]}
         >
           <Ionicons name="eye-off-outline" size={13} color={colors.accent} />
           <AppText variant="small" color={colors.accent} style={{ fontWeight: '700' }}>
-            {`Gizlenen profiller · ${hiddenDiscoverUsers.length}`}
+            {t('discoverAdmin.hiddenProfilesChip', { count: hiddenDiscoverUsers.length })}
           </AppText>
         </Pressable>
       ) : null}
@@ -1408,11 +2432,19 @@ export default function ExploreScreen() {
           </AppText>
         </Pressable>
       ) : null}
+      </>
+      )}
     </ScrollView>
-  );
+    );
+  };
 
   const renderListEmpty = () => {
-    if (loading) return <DiscoverSkeleton />;
+    if (loading) {
+      // Arama yüzeyinde yükleme iskeleti bir daha gösterilmez; kutudaki küçük
+      // gösterge tek yükleme işaretidir.
+      if (searchSurface) return null;
+      return <DiscoverSkeleton cardWidth={discoverGrid.cardWidth} columns={discoverGrid.columns} />;
+    }
     if (error) {
       return (
         <View style={{ gap: spacing.md, paddingVertical: spacing.md }}>
@@ -1455,34 +2487,131 @@ export default function ExploreScreen() {
     );
   };
 
-  const renderListFooter = () =>
-    loadingMore ? (
-      <View style={{ paddingVertical: spacing.lg, alignItems: 'center' }}>
-        <ActivityIndicator color={colors.accent} />
-      </View>
-    ) : moreError ? (
-      <Pressable
-        accessibilityRole="button"
-        onPress={handleLoadMore}
-        style={{ paddingVertical: spacing.lg, alignItems: 'center' }}
-      >
-        <AppText variant="caption" color={colors.accent}>
-          {t('common.retry')}
-        </AppText>
-      </Pressable>
-    ) : !hasMore && users.length > 0 ? (
-      <AppText
-        variant="small"
-        color={colors.muted}
-        style={{ textAlign: 'center', paddingVertical: spacing.lg }}
-      >
-        {t('discover.endList')}
-      </AppText>
-    ) : undefined;
+  /**
+   * Çevrimdışı aktivite bölümleri yalnızca "Yalnızca çevrimiçi" filtresi açıkken
+   * ve liste gerçekten bittiğinde devreye girer. Arama sonuçlarında ve tam
+   * listede zaten çevrimdışı hesaplar akıyor; orada ikinci bir liste tekrar olur.
+   */
+  const activitySectionsActive =
+    !hasMore && users.length > 0 && filters.onlineOnly && !debouncedSearch.trim();
 
-  // Keşfet alanında arama yapılıyorken içerik ızgarası yerine eşleşen
-  // profiller görünür; ızgara durumu kaybolmasın diye gizli tutulur.
-  const exploreSearching = search.trim().length > 0;
+  const renderListFooter = () => {
+    if (loadingMore) {
+      return (
+        <View style={{ paddingVertical: spacing.lg, alignItems: 'center' }}>
+          <ActivityIndicator color={colors.accent} />
+        </View>
+      );
+    }
+    if (moreError) {
+      return (
+        <Pressable
+          accessibilityRole="button"
+          onPress={handleLoadMore}
+          style={{ paddingVertical: spacing.lg, alignItems: 'center' }}
+        >
+          <AppText variant="caption" color={colors.accent}>
+            {t('common.retry')}
+          </AppText>
+        </Pressable>
+      );
+    }
+    // Çevrimdışı kartlar akışa karışırken ayrıca "liste bitti" etiketi
+    // çizilmez: aynı satır iki kez söylenmiş olur ve blok zıplar. Etiket
+    // yalnızca çevrimdışı doldurma yokken durur.
+    const endLabel =
+      !hasMore && users.length > 0 && !activitySectionsActive ? (
+        <AppText
+          variant="small"
+          color={colors.muted}
+          style={{
+            textAlign: 'center',
+            paddingVertical: spacing.lg,
+          }}
+        >
+          {t('discover.endList')}
+        </AppText>
+      ) : null;
+    if (!endLabel && !activitySectionsActive) return undefined;
+    return (
+      <View>
+        {endLabel}
+        <ActivitySections
+          users={users}
+          filters={filters}
+          hiddenIds={hiddenDiscoverUserIds}
+          active={activitySectionsActive}
+          onOpen={handleOpenProfile}
+          onCall={handleCall}
+          onReport={handleReport}
+          onAdmin={handleAdminDiscoverOpen}
+          adminEnabled={feedAdminAccess.available}
+        />
+      </View>
+    );
+  };
+
+  // Ajanslar / Yeni / Canlı yüzeyleri yalnızca kişi listesinde var olur; akış
+  // ızgarası etkilenmez.
+  const peopleSurfaceOn = agencyTabOn && viewMode === 'list';
+  const showAgencies = peopleSurfaceOn && surface === 'agencies';
+  const showNew = peopleSurfaceOn && surface === 'new';
+  const showLive = peopleSurfaceOn && surface === 'live';
+  const peopleHidden = showAgencies || showNew || showLive;
+  // Daha önce açılmış yüzeyler gizliyken de bağlı kalır; yalnızca hiç
+  // görülmemiş yüzeyler ilk açılışta yüklenir.
+  const mountAgencies = peopleSurfaceOn && (showAgencies || visitedSurfaces.has('agencies'));
+  const mountNew = peopleSurfaceOn && (showNew || visitedSurfaces.has('new'));
+  const mountLive = peopleSurfaceOn && (showLive || visitedSurfaces.has('live'));
+  // "Yeni" ve "Canlı" yüzeyleri kendi başlıklarıyla gelir; üstteki marka /
+  // kampanya / zil başlığı bu sayfalarda gizlenir, yüzey rayı (filtre
+  // düğmeleri: Kişiler / Ajanslar / Yeni / Canlı ve kısayollar) kalır.
+  const hideDiscoverHeader = showNew || showLive;
+
+  /**
+   * Yerleşim Stüdyosu haritası: öğe anahtarı → varsayılan bölge + çizim.
+   *
+   * Buradaki YAZILIŞ SIRASI ve BÖLGE varsayılandır. Yönetici hiçbir şey
+   * yayınlamadığı sürece Keşfet başlığı bugünkü görünümünü birebir korur.
+   * Yeni bir kısayol bu haritaya eklendiği anda hem uygulamada hem editörde
+   * görünür olur; veritabanı göçü veya ayrı yayın gerekmez.
+   */
+  const discoverNodes: LayoutNodeMap = {
+    'discover.brand': { zone: 'brand', render: renderBrand, grow: true },
+    'discover.support': { zone: 'top_actions', render: renderSupportAction },
+    'discover.star': { zone: 'top_actions', render: renderStarAction },
+    'discover.coin_chip': { zone: 'top_actions', render: renderCoinChip },
+
+    'discover.campaign_banner': { zone: 'hero', render: renderCampaignHero, grow: true },
+    // Üç kısayol kişi/ajans/yeni rayının sağına taşındı; başlıkta yalnızca
+    // bildirim düğmesi kalır ve banner bu boşlukta yana doğru uzar.
+    'discover.wealth': { zone: 'rail', render: renderWealthAction },
+    'discover.world_clock': { zone: 'rail', render: renderWorldClockAction },
+    'discover.gifts': { zone: 'rail', render: renderGiftsAction },
+    'tab.notifications': { zone: 'quick', render: renderNotificationsAction },
+    'discover.platform_oversight': { zone: 'strip', render: renderOversightBanner, grow: true },
+    'discover.agency_tab': { zone: 'strip', render: renderAgencySurface, grow: true },
+    'discover.country_chips': {
+      zone: 'filters',
+      render: () => renderChips(showAgencies, showNew || showLive),
+      grow: true,
+    },
+
+    // Profillen taşınabilen kısayollar/kartlar. `home` bekçisi sayesinde bu
+    // girdiler yönetici öğeyi Keşfete taşımayana dek hiçbir şey çizmez.
+    ...portableNodes('discover', resolveLayoutLabel, language),
+  };
+
+  // Akış görünümünün kendi dikey bölgesi: arama satırı ve hikâye şeridi
+  // yalnızca akışta yaşar. Liste görünümündeki bölgeler bu haritayı görmez,
+  // böylece serbest kata taşınan bir öğe diğer görünümde tekrar etmez.
+  const feedNodes: LayoutNodeMap = {
+    'discover.search': { zone: 'feed', render: renderSearchRow },
+    'discover.stories_tray': {
+      zone: 'feed',
+      render: () => (searchSurface ? null : <StoryTray currentUserId={user?.id ?? null} />),
+    },
+  };
 
   return (
     <Screen padded={false} edges={Platform.OS === 'android' ? [] : ['top']}>
@@ -1496,11 +2625,26 @@ export default function ExploreScreen() {
             Platform.OS === 'android' ? { paddingTop: spacing.xl + spacing.xs } : null,
           ]}
         >
-          <View style={styles.exploreSearchWrap}>{renderSearchRow()}</View>
-          <View style={{ flex: 1, display: exploreSearching ? 'none' : 'flex' }}>
-            <DiscoverFeedPane onCallUser={handleCallUser} />
+          <LayoutZone
+            screen="discover"
+            zone="feed"
+            nodes={feedNodes}
+            style={styles.feedZone}
+          />
+          {agencySearchOn && searchSurface ? (
+            // Birleşik öneri: tek kutuda kişi ve ajans eşleşmeleri. Altındaki
+            // filtreli liste akmaya devam eder; öneri yalnızca hızlı sıçramadır.
+            <StaticAgencySuggestionPanel
+              query={search}
+              countries={filters.countryCodes}
+              onOpenProfile={openProfileFromSuggestion}
+              onOpenAgency={openAgencyFromSuggestion}
+            />
+          ) : null}
+          <View style={searchSurface ? styles.surfaceHidden : styles.surfaceFill}>
+            <StaticDiscoverFeedPane onCallUser={handleCallUser} />
           </View>
-          {exploreSearching ? (
+          {searchSurface ? (
             <FlatList
               data={rows}
               keyExtractor={discoverRowKey}
@@ -1510,12 +2654,12 @@ export default function ExploreScreen() {
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               onEndReached={handleLoadMore}
-              onEndReachedThreshold={0.8}
-              initialNumToRender={5}
-              maxToRenderPerBatch={4}
-              windowSize={5}
+              onEndReachedThreshold={1.2}
+              initialNumToRender={6}
+              maxToRenderPerBatch={6}
+              windowSize={7}
               removeClippedSubviews={false}
-              updateCellsBatchingPeriod={60}
+              updateCellsBatchingPeriod={50}
               refreshControl={
                 <RefreshControl
                   refreshing={refreshing}
@@ -1524,132 +2668,255 @@ export default function ExploreScreen() {
                   colors={[colors.accent]}
                 />
               }
-              ListEmptyComponent={renderListEmpty()}
+              ListEmptyComponent={renderListEmpty() ?? undefined}
               ListFooterComponent={renderListFooter()}
             />
           ) : null}
+          <LayoutFloatLayer screen="discover" nodes={feedNodes} />
         </View>
       ) : (
-        <View style={{ flex: 1 }}>
-          {/* Kontrol çubuğu ekranın üstünde sabit durur; akışta yalnızca
-              yüksekliği kadar boşluk bırakır. */}
-          <View
-            style={styles.stickyBar}
-            onLayout={
-              collapseFiltersOnScroll
-                ? undefined
-                : (event) => {
-                    const measured = Math.ceil(event.nativeEvent.layout.height);
-                    setBarHeight((prev) => (Math.abs(prev - measured) > 1 ? measured : prev));
-                  }
-            }
-          >
-            <View
-              style={[
-                styles.stickyBarInner,
-                collapseFiltersOnScroll ? { paddingTop: spacing.xl + spacing.xs } : null,
-              ]}
-              onLayout={
-                collapseFiltersOnScroll
-                  ? (event) => {
-                      const measured = Math.ceil(event.nativeEvent.layout.height);
-                      setTopBarHeight((prev) =>
-                        Math.abs(prev - measured) > 1 ? measured : prev
-                      );
-                    }
-                  : undefined
-              }
-            >
-              <View style={styles.headerActionRow}>
-                {renderBrand()}
-                <View style={styles.actionGroup}>
-                  {renderStarAction()}
-                  {renderCoinChip()}
+        <View style={styles.discoverListRoot}>
+          {/* Marka, üst aksiyonlar ve uyarı kapsülleri sabit kalır; ülke +
+              kişi rayı aşağıda ayrı bir çekmece katmanında durur. "Yeni"
+              yüzeyinde bu üst başlık tamamen gizlenir. */}
+          {hideDiscoverHeader ? null : (
+            <View style={styles.discoverHeaderBase}>
+              <View
+                style={[
+                  styles.stickyBarInner,
+                  Platform.OS === 'android' ? styles.discoverHeaderAndroid : null,
+                ]}
+              >
+                {/*
+                  Altı bölge, tek yayınlanabilir belgeyle yönetilir:
+                  brand / top_actions / hero / quick / strip / filters.
+                  Yönetici bir öğeyi bölgeden bölgeye sürüklediğinde burada
+                  hiçbir şey değişmez — yalnızca belgenin zone alanı değişir.
+                */}
+                <View style={styles.headerActionRow}>
+                  <LayoutZone
+                    screen="discover"
+                    zone="brand"
+                    nodes={discoverNodes}
+                    style={styles.brandZone}
+                    fallback={<View style={{ flex: 1 }} />}
+                  />
+                  <LayoutZone
+                    screen="discover"
+                    zone="top_actions"
+                    nodes={discoverNodes}
+                    style={styles.actionGroup}
+                  />
                 </View>
+                <View style={styles.headerActionRow}>
+                  {/* Kampanya panosu: yayında banner yoksa boşluk düğmeleri sağda tutar. */}
+                  <LayoutZone
+                    screen="discover"
+                    zone="hero"
+                    nodes={discoverNodes}
+                    style={styles.heroZone}
+                    fallback={<View style={{ flex: 1 }} />}
+                  />
+                  <LayoutZone
+                    screen="discover"
+                    zone="quick"
+                    nodes={discoverNodes}
+                    style={styles.actionGroup}
+                  />
+                </View>
+                {/* Canlı yayın uyarı kapsülü başlığın akışında durur: ilk kartın
+                    üstüne binmez. "Yeni" kısayolu ise rayda normal çipiyle
+                    her zaman görünür; yeni üye sayacı rozet olarak durur. */}
+                <SurfaceAlerts />
               </View>
-              <View style={styles.headerActionRow}>
-                {/* Kampanya panosu: yayında banner yoksa boşluk düğmeleri sağda tutar. */}
-                {campaignBannerOn ? (
-                  <CampaignBannerBoard />
-                ) : (
-                  <View style={{ flex: 1 }} />
-                )}
-                {renderQuickActions()}
-              </View>
-              {announcementBannerOn && !collapseFiltersOnScroll ? (
-                <View style={styles.announcementRow}>
-                  <AnnouncementBanner locale={language} />
+              {/* Tam genişlik keskin çizgi yerine ortada kısa, iki ucu
+                  yuvarlatılmış yumuşak bir ayırıcı durur; liste kaydıkça
+                  belirginleşir, ekranı boydan boya kesen çizgi oluşmaz. */}
+              <Animated.View
+                pointerEvents="none"
+                style={[styles.stickyBarEdge, { opacity: barEdgeOpacity }]}
+              >
+                <LinearGradient
+                  colors={['#FF8FC2', '#B9A4FF']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.stickyBarEdgeFill}
+                />
+              </Animated.View>
+            </View>
+          )}
+
+          <View style={styles.discoverBody}>
+            {/* Ülke çipleri + kişi/ajans rayı: liste aşağı kaydıkça yalnızca
+                native transform ile yukarı süzülüp kapanır, yukarı kaydıkça
+                geri iner. Ölçülen yüksekliği listenin başlığına boşluk olur. */}
+            <Animated.View
+              style={[
+                styles.railDrawer,
+                // Başlık gizlenince Android'de durum çubuğu payı rayın
+                // kendisine verilir; iOS güvenli alanı Screen zaten uygular.
+                hideDiscoverHeader && Platform.OS === 'android'
+                  ? styles.discoverHeaderAndroid
+                  : null,
+                {
+                  transform: [
+                    {
+                      translateY: surface === 'people' ? peopleDrawerTranslate : drawerTranslate,
+                    },
+                  ],
+                },
+              ]}
+              onLayout={handleDrawerLayout}
+            >
+              <LayoutZone
+                screen="discover"
+                zone="strip"
+                nodes={discoverNodes}
+                style={styles.stackZone}
+              />
+              {/* Hikâye avatarları: akıştaki şeridin aynısı kişi listesinde
+                  ülke bayraklarının hemen üstünde durur; Ajans/Yeni/Canlı
+                  yüzeylerinde ve aramada gizlenir. Özellik Kontrolündeki
+                  "Hikâye şeridi (Kişiler listesi)" anahtarıyla kapatılır. */}
+              {storiesTrayPeopleOn && (!agencyTabOn || surface === 'people') && !exploreSearching ? (
+                <View style={styles.drawerStories}>
+                  <StoryTray
+                    currentUserId={user?.id ?? null}
+                    featureKey="discover.stories_tray_people"
+                  />
                 </View>
               ) : null}
-              {collapseFiltersOnScroll ? null : (
-                <View style={styles.filterRow}>
-                  <View style={{ flex: 1 }}>{renderChips()}</View>
-                </View>
-              )}
-            </View>
-            <Animated.View style={[styles.stickyBarEdge, { opacity: barEdgeOpacity }]} />
-          </View>
-
-          <View style={{ flex: 1 }}>
-            <FlatList
-              ref={listRef}
-              data={rows}
-              keyExtractor={discoverRowKey}
-              renderItem={renderDiscoverRow}
-              onScroll={handleListScroll}
-              scrollEventThrottle={100}
-              ListHeaderComponent={
-                collapseFiltersOnScroll ? (
-                  // Yapışkan üst satırların yeri + kaydıkça katlanan arama ve
-                  // ülke filtre satırları.
-                  <View>
-                    <View style={{ height: topBarHeight }} />
-                    <View style={{ gap: spacing.sm, paddingTop: spacing.md }}>
-                      {announcementBannerOn ? (
-                        <View style={styles.announcementRow}>
-                          <AnnouncementBanner locale={language} />
-                        </View>
-                      ) : null}
-                      <View style={styles.filterRow}>
-                        <View style={{ flex: 1 }}>{renderChips()}</View>
-                      </View>
-                    </View>
-                    <GenderPromptBanner style={{ marginTop: spacing.md }} />
-                    <StartChatBanner style={{ marginTop: spacing.sm }} />
-                  </View>
-                ) : (
-                  // Yapışkan çubuğun akıştaki yeri
-                  <View>
-                    <View style={{ height: barHeight }} />
-                    <GenderPromptBanner style={{ marginTop: spacing.xs }} />
-                    <StartChatBanner style={{ marginTop: spacing.xs }} />
-                  </View>
-                )
-              }
-              contentContainerStyle={discoverListContentStyle}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
-              onEndReached={handleLoadMore}
-              onEndReachedThreshold={0.8}
-              initialNumToRender={5}
-              maxToRenderPerBatch={4}
-              windowSize={5}
-              // Android'de subview kırpma, hücreler ekran dışına çıkıp geri
-              // geldiğinde yeniden bağlanma titremesine yol açar.
-              removeClippedSubviews={false}
-              updateCellsBatchingPeriod={60}
-              refreshControl={
-                <RefreshControl
-                  refreshing={refreshing}
-                  onRefresh={handleRefresh}
-                  tintColor={colors.accent}
-                  colors={[colors.accent]}
+              <View style={styles.filterRow}>
+                <LayoutZone
+                  screen="discover"
+                  zone="filters"
+                  nodes={discoverNodes}
+                  style={styles.filterZone}
                 />
-              }
-              ListEmptyComponent={renderListEmpty()}
-              ListFooterComponent={renderListFooter()}
-            />
+              </View>
+              <View pointerEvents="none" style={styles.drawerGripWrap}>
+                <LinearGradient
+                  colors={['#FF8FC2', '#B9A4FF']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.drawerGripFill}
+                />
+              </View>
+            </Animated.View>
+
+          <View style={styles.surfaceStack}>
+            {/* Yüzeyler üst üste bağlı tutulur; gizlenen yüzey display:none ile
+                yerleşimden çıkarılmaz, böylece görsel/video yüzeyleri sökülüp
+                yeniden yüklenmez (geri dönüşte titreme olmaz). */}
+            {mountAgencies ? (
+              <View
+                pointerEvents={showAgencies ? 'auto' : 'none'}
+                accessibilityElementsHidden={!showAgencies}
+                importantForAccessibility={showAgencies ? 'auto' : 'no-hide-descendants'}
+                style={[
+                  styles.surfaceLayer,
+                  { opacity: showAgencies ? 1 : 0, zIndex: showAgencies ? 2 : 0 },
+                ]}
+              >
+                <StaticAgencyLeaderboardPane
+                  country={filters.countryCodes[0] ?? null}
+                  topInset={drawerHeight}
+                  bottomInset={tabBarBottom}
+                  active={showAgencies}
+                  onListScroll={handleAgencyScroll}
+                  onListScrollEnd={handleAgencyScrollEnd}
+                  scrollTopSignal={agencyScrollTopSignal}
+                />
+              </View>
+            ) : null}
+            {mountNew ? (
+              <View
+                pointerEvents={showNew ? 'auto' : 'none'}
+                accessibilityElementsHidden={!showNew}
+                importantForAccessibility={showNew ? 'auto' : 'no-hide-descendants'}
+                style={[
+                  styles.surfaceLayer,
+                  { opacity: showNew ? 1 : 0, zIndex: showNew ? 2 : 0 },
+                ]}
+              >
+                <StaticNewMembersPane
+                  currentUserId={user.id}
+                  topInset={drawerHeight}
+                  bottomInset={tabBarBottom}
+                  active={showNew}
+                  onOpen={handleNewMemberOpen}
+                  onMessage={handleNewMemberMessage}
+                  onCall={handleNewMemberCall}
+                />
+              </View>
+            ) : null}
+            {mountLive ? (
+              <View
+                pointerEvents={showLive ? 'auto' : 'none'}
+                accessibilityElementsHidden={!showLive}
+                importantForAccessibility={showLive ? 'auto' : 'no-hide-descendants'}
+                style={[
+                  styles.surfaceLayer,
+                  { opacity: showLive ? 1 : 0, zIndex: showLive ? 2 : 0 },
+                ]}
+              >
+                <StaticLiveStreamsPane
+                  topInset={drawerHeight}
+                  bottomInset={tabBarBottom}
+                  visible={showLive}
+                />
+              </View>
+            ) : null}
+            <View
+              pointerEvents={peopleHidden ? 'none' : 'auto'}
+              accessibilityElementsHidden={peopleHidden}
+              importantForAccessibility={peopleHidden ? 'no-hide-descendants' : 'auto'}
+              style={[
+                styles.surfaceLayer,
+                { opacity: peopleHidden ? 0 : 1, zIndex: peopleHidden ? 0 : 1 },
+              ]}
+            >
+            <Animated.View style={[styles.listReveal, listRevealStyle]}>
+              <Animated.FlatList
+                ref={listRef}
+                data={rows}
+                keyExtractor={discoverRowKey}
+                renderItem={renderDiscoverRow}
+                onScroll={handleListAnimatedScroll}
+                onScrollEndDrag={handleListScrollEnd}
+                onMomentumScrollEnd={handleListScrollEnd}
+                scrollEventThrottle={16}
+                ListHeaderComponent={peopleListHeader}
+                contentContainerStyle={discoverListContentStyle}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                onEndReached={handleLoadMore}
+                // Eşiği görünür alanın üzerine çıkar: liste bitmeden bir önceki
+                // sayfa çekilmeye başlar, kaydırırken bekleme görülmez.
+                onEndReachedThreshold={1.2}
+                // Çizim penceresi genişletildi: hızlı kaydırmda boş hücre ve
+                // ani pencere geçişi (titreme) yerine kartlar önceden hazırlanır.
+                initialNumToRender={6}
+                maxToRenderPerBatch={6}
+                windowSize={7}
+                // Android'de subview kırpma, hücreler ekran dışına çıkıp geri
+                // geldiğinde yeniden bağlanma titremesine yol açar.
+                removeClippedSubviews={false}
+                updateCellsBatchingPeriod={50}
+                refreshControl={
+                  <RefreshControl
+                    refreshing={refreshing}
+                    onRefresh={handleRefresh}
+                    tintColor={colors.accent}
+                    colors={[colors.accent]}
+                  />
+                }
+                ListEmptyComponent={renderListEmpty() ?? undefined}
+                ListFooterComponent={renderListFooter()}
+              />
+            </Animated.View>
+            </View>
             {adminDiscoverNotice ? (
               <View pointerEvents="none" style={styles.adminNoticeWrap}>
                 <View style={styles.adminNotice}>
@@ -1661,14 +2928,18 @@ export default function ExploreScreen() {
               </View>
             ) : null}
           </View>
+            {/* Serbest katman: bir öğe "yüzen pencere"ye dönüştürülünce
+                listenin/başlığın üstüne bindirilir, akışın yerini almaz. */}
+            <LayoutFloatLayer screen="discover" nodes={discoverNodes} />
+          </View>
         </View>
       )}
 
-      <DiscoverFiltersModal
+      <StaticDiscoverFiltersModal
         visible={filtersOpen}
         initialFilters={modalFilters}
         onApply={handleApplyFilters}
-        onClose={() => setFiltersOpen(false)}
+        onClose={closeFilters}
         isVip={isVip}
       />
 
@@ -1679,21 +2950,21 @@ export default function ExploreScreen() {
         onWalletChange={setCoinWallet}
       />
 
-      <DiscoverAdminSheet
+      <StaticDiscoverAdminSheet
         visible={Boolean(adminDiscoverTarget)}
         target={adminDiscoverTarget}
         access={feedAdminAccess}
         currentUserId={discoverUserId}
         hiddenCount={hiddenDiscoverUsers.length}
-        onClose={() => setAdminDiscoverTarget(null)}
+        onClose={closeAdminSheet}
         onLocalHide={handleAdminDiscoverLocalHide}
         onGlobalHidden={handleAdminDiscoverGlobalHidden}
-        onOpenHidden={() => setHiddenDiscoverOpen(true)}
+        onOpenHidden={openHiddenSheet}
       />
-      <HiddenDiscoverUsersSheet
+      <StaticHiddenDiscoverUsersSheet
         visible={hiddenDiscoverOpen}
         entries={hiddenDiscoverUsers}
-        onClose={() => setHiddenDiscoverOpen(false)}
+        onClose={closeHiddenSheet}
         onRestore={restoreDiscoverUserLocal}
         onRestoreAll={restoreAllDiscoverUsersLocal}
       />
@@ -1723,14 +2994,88 @@ const styles = themedStyles(() => ({
     alignItems: 'center' as const,
     gap: 6,
   },
+  // Yerleşim bölgeleri: kod düzeninin sabit_iskeleti. Öğeler bu kabın içinde
+  // yöneticinin sırasına göre dizilir; kap kendi boyutunu içeriğinden alır.
+  brandZone: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: spacing.sm,
+    flexShrink: 1,
+  },
+  heroZone: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    flex: 1,
+  },
+  stackZone: {
+    flexDirection: 'column' as const,
+    gap: spacing.xs,
+  },
+  filterZone: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    flex: 1,
+  },
   filterRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: spacing.sm,
   },
-  // Duyuru şeridi: ülke çiplerinin hemen üstünde, tam genişlik, 52 px.
-  announcementRow: {
-    marginBottom: spacing.sm,
+  // Kişi/ajans yüzey anahtarı: ülke çiplerinin üstünde tek satır.
+  surfaceRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    marginBottom: spacing.xs,
+  },
+  // Rayın sağındaki 32'lik gradyan kısayollar; satır büyümez.
+  railShortcuts: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 5,
+  },
+  railShortcut: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    shadowColor: '#EC4899',
+    shadowOpacity: 0.22,
+    shadowRadius: 5,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
+  railShortcutFill: {
+    position: 'absolute' as const,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.65)',
+  },
+  surfaceFill: {
+    flex: 1 as const,
+  },
+  surfaceHidden: {
+    flex: 1 as const,
+    display: 'none' as const,
+  },
+  surfaceStack: {
+    flex: 1 as const,
+    position: 'relative' as const,
+  },
+  surfaceLayer: {
+    position: 'absolute' as const,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  // Kart listesinin yumuşak giriş sarmalayıcısı; katmanın tamamını kaplar.
+  listReveal: {
+    flex: 1 as const,
   },
   iconButton: {
     width: 36,
@@ -1745,6 +3090,45 @@ const styles = themedStyles(() => ({
     height: 36,
     borderRadius: radius.full,
     backgroundColor: colors.surface,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  // Bildirim zili: başlığın tek kısayolu olduğu için diğer ikonlardan bir tık
+  // büyük (40×40, ikon 21) ve marka moru gradyanla renkli durur. Okunmamış
+  // sayısı kırmızı rozette beyaz yazıyla gösterilir.
+  notificationsButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    shadowColor: '#6D4DF2',
+    shadowOpacity: 0.35,
+    shadowRadius: 7,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 4,
+  },
+  notificationsFill: {
+    position: 'absolute' as const,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.55)',
+  },
+  notificationsBadge: {
+    position: 'absolute' as const,
+    top: -3,
+    end: -3,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: '#FF3B5C',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
@@ -1788,6 +3172,11 @@ const styles = themedStyles(() => ({
     paddingTop: spacing.xs,
     paddingBottom: spacing.sm,
   },
+  feedZone: {
+    flexDirection: 'column' as const,
+    alignItems: 'stretch' as const,
+    gap: 0,
+  },
   searchRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
@@ -1827,14 +3216,59 @@ const styles = themedStyles(() => ({
     justifyContent: 'center' as const,
     marginBottom: spacing.xs,
   },
-  stickyBar: {
+  discoverListRoot: {
+    flex: 1 as const,
+    overflow: 'hidden' as const,
+  },
+  discoverHeaderBase: {
+    backgroundColor: colors.background,
+    zIndex: 8,
+  },
+  discoverHeaderAndroid: {
+    paddingTop: spacing.xl + spacing.xs,
+  },
+  discoverBody: {
+    flex: 1 as const,
+    overflow: 'hidden' as const,
+  },
+  // Ülke + kişi rayı çekmecesi: yalnızca translateY ile oynar; alt köşeleri
+  // yuvarlatılmış, ince gölgeli modern bir çekmece görünümü verir.
+  railDrawer: {
     position: 'absolute' as const,
     top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 5,
-    elevation: 3,
+    start: 0,
+    end: 0,
+    zIndex: 6,
+    elevation: 6,
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.sm,
     backgroundColor: colors.background,
+    borderBottomLeftRadius: 22,
+    borderBottomRightRadius: 22,
+    shadowColor: '#000000',
+    shadowOpacity: 0.14,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+  },
+  // Çekmece içindeki hikâye şeridi: kendi yatay boşluğu zaten var; şeridin
+  // kenarlıklarını çekmece dolgusundan bağımsız tam genişliğe taşır.
+  drawerStories: {
+    marginHorizontal: -spacing.md,
+  },
+  drawerGripWrap: {
+    position: 'absolute' as const,
+    start: 0,
+    end: 0,
+    bottom: 3,
+    alignItems: 'center' as const,
+  },
+  drawerGripFill: {
+    width: 34,
+    height: 3,
+    borderRadius: radius.full,
+    opacity: 0.9,
   },
   stickyBarInner: {
     paddingHorizontal: spacing.md,
@@ -1842,9 +3276,19 @@ const styles = themedStyles(() => ({
     paddingBottom: spacing.sm,
     gap: spacing.sm,
   },
+  // Başlık sınırı: tam genişlik 1 px çizgi yok; ortada kısa, yuvarlatılmış
+  // ve yumuşak degrade bir ayırıcı durur.
   stickyBarEdge: {
-    height: 1,
-    backgroundColor: colors.border,
+    height: 3,
+    marginBottom: 2,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  stickyBarEdgeFill: {
+    width: 56,
+    height: 3,
+    borderRadius: radius.full,
+    opacity: 0.8,
   },
   countryChip: {
     flexDirection: 'row' as const,

@@ -38,6 +38,9 @@ export interface PaymentsEnv {
   PAYMENTS_PRIMARY?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
+  /** Play Billing doğrulaması (androidpublisher) için servis hesabı. */
+  GOOGLE_PLAY_SA_EMAIL?: string;
+  GOOGLE_PLAY_SA_PRIVATE_KEY?: string;
 }
 
 export interface PaymentsAuthUser {
@@ -870,6 +873,18 @@ export async function handlePaymentStatus(env: PaymentsEnv): Promise<Response> {
       reason = "payment_provider_not_configured";
     }
   }
+  // Play satır içi satın alma, web kasasından bağımsız bir kanaldır ve eksik
+  // servis hesabı istemcide "genel hata" olarak görünür. Hazırlık durumu burada
+  // açıkça raporlanır; Aksi halde /payments/play/verify sessizce 503 döner.
+  const playEmail = (env.GOOGLE_PLAY_SA_EMAIL ?? "").trim();
+  const playKey = env.GOOGLE_PLAY_SA_PRIVATE_KEY ?? "";
+  const playReady = Boolean(playEmail && playKey && env.SUPABASE_SERVICE_ROLE_KEY);
+  const playReason = playReady
+    ? null
+    : !playEmail || !playKey
+      ? "google_play_service_account_missing"
+      : "supabase_service_role_missing";
+
   return json({
     configured,
     provider,
@@ -890,6 +905,7 @@ export async function handlePaymentStatus(env: PaymentsEnv): Promise<Response> {
         available: utopayActive,
         mode: utopayProviderMode ?? utopayMode(env),
       },
+      google_play: { configured: playReady, reason: playReason },
     },
   });
 }
@@ -929,7 +945,8 @@ async function createCoinCheckout(
   env: PaymentsEnv,
   user: PaymentsAuthUser,
   packageId: string,
-  origin: ClientOrigin
+  origin: ClientOrigin,
+  callId: string | null = null
 ): Promise<Response> {
   if (!isStripeConfigured(env)) return json({ error: "payment_not_configured" }, 503);
   const packages = await supabaseSelect<CoinPackageRow>(
@@ -963,6 +980,23 @@ async function createCoinCheckout(
     return json({ error: "payment_record_failed" }, 500);
   }
   if (!payment?.id) return json({ error: "payment_record_failed" }, 500);
+
+  if (callId) {
+    // Görüşme sırası paket satışı: ödeme aktif görüşmeye bağlanır. Bağlama
+    // başarısız olsa da ödeme akışı kesilmez; satış sadece atfedilmez.
+    try {
+      await supabaseRpcService(env, "payments_attach_call", {
+        p_payment_id: payment.id,
+        p_call_id: callId,
+        p_user_id: user.id,
+      });
+    } catch (err) {
+      console.warn("stripe_checkout_call_attach_failed", {
+        paymentId: payment.id,
+        message: err instanceof Error ? err.message.slice(0, 200) : "unknown",
+      });
+    }
+  }
 
   const totalCoins = payment.base_coins + payment.bonus_coins;
   const metadata: Record<string, string> = {
@@ -1194,7 +1228,7 @@ export async function handlePaymentCheckout(
   user: PaymentsAuthUser
 ): Promise<Response> {
   const body = (await req.json().catch(() => null)) as
-    | { packageId?: string; productCode?: string; platform?: string }
+    | { packageId?: string; productCode?: string; platform?: string; callId?: string }
     | null;
   const platform = typeof body?.platform === "string" ? body.platform : "";
   if (!["ios", "android", "web"].includes(platform)) {
@@ -1213,8 +1247,12 @@ export async function handlePaymentCheckout(
   }
   if (packageId) {
     if (!UUID_PATTERN.test(packageId)) return json({ error: "valid packageId is required" }, 400);
+    // Görüşme sırası paket satışı: aktif 1:1 görüşmenin kimliği (opsiyonel).
+    // Geçersiz değer yok sayılır; atıf sunucuda ayrıca doğrulanır.
+    const callIdRaw = typeof body?.callId === "string" ? body.callId.trim() : "";
+    const callId = UUID_PATTERN.test(callIdRaw) ? callIdRaw : null;
     try {
-      return await createCoinCheckout(env, user, packageId, origin);
+      return await createCoinCheckout(env, user, packageId, origin, callId);
     } catch (err) {
       console.warn("stripe_coin_checkout_error", {
         message: err instanceof Error ? err.message.slice(0, 300) : "unknown",

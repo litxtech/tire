@@ -12,6 +12,7 @@ import {
 import { AppState, Vibration } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchProfilePresence } from '@/features/discover/api';
+import { isMyLiveActive } from '@/features/lives/liveStore';
 import { dismissIncomingCallNotifications } from '@/features/notifications/push';
 import { fetchPublicProfileById } from '@/features/profile/api';
 import type { PublicProfile } from '@/features/profile/types';
@@ -34,6 +35,14 @@ import {
   timeoutCall,
   type CallRow,
 } from './api';
+import { prewarmCallMedia } from './callMediaPrewarm';
+import {
+  dismissNativeRingingCall,
+  resumeCallTone,
+  silenceCallTone,
+  stopCallTones,
+  stopCallTonesAndWait,
+} from './callToneEngine';
 import {
   isActiveCall,
   type CallPhase,
@@ -41,6 +50,7 @@ import {
   type ClientCallEndReason,
 } from './types';
 import { useCallPreferences } from './preferences';
+import { invalidateWelcomeCardHolder } from './welcomeCardHolders';
 
 export interface OfflineCallNotice {
   callId: string;
@@ -212,6 +222,11 @@ export function CallProvider({ children }: PropsWithChildren) {
         return;
       }
       if (!isActiveCall(next)) rememberEndedCall(next.id);
+      if (!isActiveCall(next) && next.status === 'ended' && next.welcomeMinutes > 0) {
+        // Hoş geldin kartı harcanan arama sunucuda kapanınca keşfet
+        // pencerelerindeki kart rozetinin önbelleği düşürülür.
+        invalidateWelcomeCardHolder(next.callerId);
+      }
       const current = callRef.current;
       if (current && current.id !== next.id && isActiveCall(current)) {
         const currentIsPending = isPendingCallId(current.id);
@@ -374,6 +389,8 @@ export function CallProvider({ children }: PropsWithChildren) {
   const startCall = useCallback(
     async (targetUserId: string) => {
       if (!userId) throw new DataError('errors.sessionRequired');
+      // Yayındayken arama başlatılmaz: kamera ve ses oturumu yayının odasında.
+      if (isMyLiveActive()) throw new DataError('calls.busyLiveStart');
 
       const requestSeq = ++startSeqRef.current;
       noticeRequestRef.current += 1;
@@ -417,6 +434,7 @@ export function CallProvider({ children }: PropsWithChildren) {
         billedSeconds: 0,
         chargedCoins: 0,
         callChargeId: null,
+        welcomeMinutes: 0,
       };
 
       // Ekran ağ isteğini beklemeden anında açılır.
@@ -504,8 +522,8 @@ export function CallProvider({ children }: PropsWithChildren) {
       if (!latest || latest.id !== created.id || latest.status !== 'ringing') return;
 
       if (presence !== null && !presence.isOnline) {
-        // Çevrimdışı aranan için kompakt kart gösterilir; çağrı ekranı kapanır.
-        closeOptimisticRoute(created.id);
+        // Çevrimdışı aranan için çağrı ekranı açık kalır; kullanıcı iptal
+        // edene veya çağrı sonuçlanana kadar bildirim durumu ekranda yazar.
         const requestId = ++noticeRequestRef.current;
         setOfflineWaitCallId(created.id);
         setOfflineNotice({ callId: created.id, notified: null, expired: false });
@@ -530,27 +548,14 @@ export function CallProvider({ children }: PropsWithChildren) {
     ]
   );
 
-  const accept = useCallback(async () => {
-    const current = callRef.current;
-    if (!current || busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
-    setFailure(null);
-    try {
-      const updated = await respondCall(current.id, true);
-      applyServerCall(updated, false);
-    } catch (error) {
-      setFailure(callErrorMessage(error));
-      await refreshCurrent();
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  }, [applyServerCall, refreshCurrent]);
-
   const reject = useCallback(async () => {
     const current = callRef.current;
     if (!current) return;
+    // Butona basıldığı anda hem JS hem native zil kesilir; sunucu yanıtı
+    // beklenmeden sessizlik sağlanır.
+    silenceCallTone(current.id);
+    void dismissNativeRingingCall(current.id);
+    stopCallTones();
     rememberEndedCall(current.id);
     setFailure(null);
     setConnected(false);
@@ -565,9 +570,60 @@ export function CallProvider({ children }: PropsWithChildren) {
     void respondCall(current.id, false).catch(() => undefined);
   }, [commitCall, rememberEndedCall]);
 
+  const accept = useCallback(async () => {
+    const current = callRef.current;
+    if (!current || busyRef.current) return;
+    // Yayıncı kendi yayınındayken görüşme kabul edilmez: iki LiveKit odası
+    // aynı kamerayı ve ortak ses oturumunu paylaşamaz, görüşme sessize veya
+    // siyah ekrana düşerdi. Arayan taraf — eski sürüm dahil — standart
+    // "reddedildi" akışını görür, bağlantı hatası yaşamaz.
+    if (isMyLiveActive()) {
+      await reject();
+      setFailure('calls.busyLiveAccept');
+      return;
+    }
+    busyRef.current = true;
+    setBusy(true);
+    setFailure(null);
+    // Kullanıcı Cevapla'ya bastığı anda hem JS hem native zil tamamen kesilir.
+    // Önce zil oynatıcıları kapanıp süren ses modu ayarı tamamlanır, sonra
+    // LiveKit ses oturumu/kamera açılır: böylece zil sesi görüşmenin ses
+    // yolunu (hoparlör/kulaklık) bozmaz ve görüntü beklemeden akar.
+    silenceCallTone(current.id);
+    void dismissNativeRingingCall(current.id);
+    await stopCallTonesAndWait();
+    const latest = callRef.current;
+    if (!latest || latest.id !== current.id || latest.status !== 'ringing') {
+      // Zil kesilirken çağrı zaten iptal edilmiş/zaman aşımına uğramış.
+      busyRef.current = false;
+      setBusy(false);
+      return;
+    }
+    // Kamera/mikrofon, kabul RPC'siyle paralel olarak şimdiden açılır: oda
+    // bağlandığında kamera zaten hazır olduğu için görüntü beklemeden akar.
+    prewarmCallMedia(current.id);
+    try {
+      const updated = await respondCall(current.id, true);
+      applyServerCall(updated, false);
+    } catch (error) {
+      setFailure(callErrorMessage(error));
+      await refreshCurrent();
+      // Kabul sunucuya ulaşamadıysa ve çağrı hâlâ çalıyorsa zil yeniden duyulsun.
+      const after = callRef.current;
+      if (after?.id === current.id && after.status === 'ringing') {
+        resumeCallTone(current.id);
+      }
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }, [applyServerCall, refreshCurrent, reject]);
+
   const cancel = useCallback(async () => {
     const current = callRef.current;
     if (!current) return;
+    // Arayan iptal ettiği anda geri arama sesi de kesilir.
+    stopCallTones();
     if (isPendingCallId(current.id)) {
       // Sunucu isteği henüz dönmediyse onu geçersiz kıl.
       startSeqRef.current += 1;
@@ -622,6 +678,8 @@ export function CallProvider({ children }: PropsWithChildren) {
         // Kullanıcı Bitir'e bastığı anda canlı katman kapanır: sunucu yanıtı
         // gecikse veya başarısız olsa bile görüşme ekranında kalınmaz.
         rememberEndedCall(current.id);
+        // Hoş geldin kartı harcandıysa keşfet pencerelerindeki rozet hemen kalksın.
+        if (current.welcomeMinutes > 0) invalidateWelcomeCardHolder(current.callerId);
         setConnected(false);
         setReconnecting(false);
         const endedAt = current.endedAt ?? new Date().toISOString();
@@ -660,6 +718,7 @@ export function CallProvider({ children }: PropsWithChildren) {
   }, [hangUp]);
 
   const dismiss = useCallback(() => {
+    stopCallTones();
     startSeqRef.current += 1;
     peerRequestRef.current += 1;
     noticeRequestRef.current += 1;

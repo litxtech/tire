@@ -72,7 +72,9 @@ export function BankAccountsPanel() {
   const load = useCallback(async () => {
     try {
       const data = await fetchPayoutMethods();
-      setMethods(data);
+      // Bu panel yalnızca banka kanallarını düzenler; kripto varışları
+      // /earnings/methods ekranında yönetilir (kanal karışmasını önle).
+      setMethods(data.filter((row) => row.method !== 'crypto'));
       setLoadError(null);
     } catch (err) {
       setLoadError(err instanceof DataError ? err.messageKey : 'errors.loadFailed');
@@ -106,13 +108,13 @@ export function BankAccountsPanel() {
       id: method.id,
       method: method.method,
       accountHolder: method.accountHolder,
-      bankName: method.bankName,
+      bankName: method.bankName ?? '',
       iban: method.iban ? groupIban(method.iban) : '',
       accountNumber: method.accountNumber ?? '',
       bankCountry: method.bankCountry,
       bankAddress: method.bankAddress ?? '',
       isDefault: method.isDefault,
-      manualBank: !banksForCountry(method.bankCountry).includes(method.bankName),
+      manualBank: !banksForCountry(method.bankCountry).includes(method.bankName ?? ''),
     });
     setFormOpen(true);
     setNotice(null);
@@ -194,7 +196,7 @@ export function BankAccountsPanel() {
       id: method.id,
       method: method.method,
       accountHolder: method.accountHolder,
-      bankName: method.bankName,
+      bankName: method.bankName ?? '',
       iban: method.iban ?? undefined,
       accountNumber: method.accountNumber ?? undefined,
       bankCountry: method.bankCountry,

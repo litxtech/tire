@@ -140,9 +140,19 @@ for (const path of ['/fr/candidature/agency/', '/ar/apply/agency/', '/de/bewerbu
     expect(child.status === 200, `child sitemap ${m[1]} 200 (${child.status})`);
     total += [...child.text.matchAll(/<loc>/g)].length;
   }
-  // 8,421 indexable pages minus the 17 announcement indexes, which stay out of
+  // 8,893 indexable pages minus the 17 announcement indexes, which stay out of
   // the sitemap until a locale actually has announcements.
-  expect(total === 8404, `sitemap total 8404 (got ${total})`);
+  expect(total === 8876, `sitemap total 8876 (got ${total})`);
+  const agencyLocal = await hit('/sitemaps/agency-local.xml');
+  expect(agencyLocal.status === 200, 'agency location sitemap 200');
+  expect(
+    [...agencyLocal.text.matchAll(/<loc>/g)].length === 179,
+    `agency location sitemap has 179 URLs (got ${[...agencyLocal.text.matchAll(/<loc>/g)].length})`,
+  );
+  expect(
+    agencyLocal.text.includes('https://sigochat.com/tr/ajans-programi/istanbul/'),
+    'agency location sitemap has the Istanbul province page',
+  );
   const identities = await hit('/sitemaps/identities.xml');
   expect(
     !identities.text.includes('/tr/kadinlarla-sohbet/turkiye/mersin/'),
@@ -150,6 +160,51 @@ for (const path of ['/fr/candidature/agency/', '/ar/apply/agency/', '/de/bewerbu
   );
   const apply = await hit('/sitemaps/apply.xml');
   expect([...apply.text.matchAll(/<loc>/g)].length === 12, 'apply sitemap has 12 URLs');
+}
+
+// ------------------------------------------------------ agency location cluster
+{
+  const place = await hit('/tr/ajans-programi/istanbul/');
+  expect(place.status === 200, `agency province page 200 (got ${place.status} ${place.location || ''})`);
+  expect(
+    place.text.includes('<link rel="canonical" href="https://sigochat.com/tr/ajans-programi/istanbul/">'),
+    'agency province page canonical',
+  );
+  expect((place.text.match(/<h1[\s>]/g) || []).length === 1, 'agency province page has one h1');
+  expect(place.text.includes('href="/tr/basvuru/agency/"'), 'agency province page offers the application form');
+  expect(place.text.includes('href="/legal/agency"'), 'agency province page links the program rules');
+  expect(place.text.includes('/tr/turkiye/istanbul/'), 'agency province page links the Istanbul chat page');
+  expect(place.text.includes('"BreadcrumbList"'), 'agency province page carries a breadcrumb');
+  expect(place.text.includes('"HowTo"'), 'agency province page carries HowTo steps');
+  expect(place.text.includes('"FAQPage"'), 'agency province page carries FAQs');
+  const country = await hit('/en/agency-program/united-states/');
+  expect(country.status === 200, `agency country page 200 (got ${country.status})`);
+  expect(!/undefined|\{name\}/.test(country.text), 'agency country page has no unfilled output');
+  const hub = await hit('/tr/ajans-programi/');
+  expect(hub.status === 200, 'agency hub 200');
+  expect(hub.text.includes('href="/tr/ajans-programi/bilecik/"'), 'agency hub links its province pages');
+  expect(hub.text.includes('"ItemList"'), 'agency hub advertises its location list');
+  expect(place.text.includes('id="agency-contact"'), 'agency province page renders the support band');
+  expect(
+    place.text.includes('href="mailto:support@litxtech.com?subject=Sigo%20Ajans'),
+    'agency province page prefills a Turkish mail draft',
+  );
+  expect(hub.text.includes('id="agency-contact"'), 'agency hub page renders the support band');
+  const agencyApply = await hit('/en/apply/agency/');
+  expect(agencyApply.text.includes('id="agency-contact"'), 'agency application page renders the support band');
+  const istanbulCity = await hit('/tr/turkiye/istanbul/');
+  expect(
+    istanbulCity.text.includes('href="/tr/ajans-programi/istanbul/"'),
+    'Istanbul city page links the Istanbul agency page',
+  );
+  const usPage = await hit('/en/united-states/');
+  expect(
+    usPage.text.includes('href="/en/agency-program/united-states/'),
+    'United States page links the United States agency page',
+  );
+  const guide = await hit('/tr/rehberler/ajans-ve-para-kazanma-rehberi-arkadasini-davet-et/');
+  expect(guide.text.includes('id="agency-contact"'), 'Turkish agency guide renders the support band');
+  expect((await hit('/tr/ajans-programi/not-a-province/')).status === 404, 'unknown agency place is a 404');
 }
 
 // ------------------------------------------------------------- deep links
@@ -192,6 +247,59 @@ for (const path of ['/fr/candidature/agency/', '/ar/apply/agency/', '/de/bewerbu
   expect(landing.text.includes('apps.apple.com/app/sigo-video-call/id6845802520'), 'landing links the App Store');
   expect(landing.text.includes('sigo://') && landing.text.includes('intent://'), 'landing builds scheme and intent targets');
 
+  // Davet açılış sayfası: ziyaretçinin diline göre sunucuda yazılır, metinler
+  // uygulama sözlüğüyle aynıdır; Play bağlantısı davet kodunu referrer taşır.
+  const trLanding = await hit('/sigo/invite/CODE123?cid=friend', { headers: { 'accept-language': 'tr-TR,tr;q=0.9,en;q=0.8' } });
+  expect(
+    trLanding.status === 200 && trLanding.headers.get('content-language') === 'tr',
+    `invite landing is served in the request language (got ${trLanding.headers.get('content-language')})`,
+  );
+  expect(trLanding.text.includes('<html lang="tr" dir="ltr">'), 'invite landing sets html lang');
+  expect(trLanding.text.includes('Sigo’ya davet edildin'), 'invite landing shows the localized heading');
+  expect(trLanding.text.includes('id="invite-code">CODE123<'), 'invite landing shows the invite code');
+  expect(trLanding.text.includes('id="copy-btn"'), 'invite landing offers a copy button');
+  expect(trLanding.text.includes('Ne yapmalısın?'), 'invite landing lists what the invitee must do');
+  expect(trLanding.text.includes('Bilmen gerekenler'), 'invite landing lists the invite conditions');
+  expect(
+    trLanding.text.includes('30 gün') &&
+      !trLanding.text.includes('{days}') &&
+      !trLanding.text.includes('{seconds}') &&
+      !trLanding.text.includes('{coins}'),
+    'invite landing resolves the campaign placeholders',
+  );
+  expect(
+    trLanding.text.includes('referrer=invite_code%3DCODE123'),
+    'Play badge carries the invite code as install referrer',
+  );
+  expect(trLanding.headers.get('vary') === 'Accept-Language', 'landing varies by Accept-Language');
+  const arLanding = await hit('/sigo/invite/CODE123', { headers: { 'accept-language': 'ar-EG,ar;q=0.9' } });
+  expect(arLanding.text.includes('<html lang="ar" dir="rtl">'), 'arabic invite landing is right-to-left');
+  const deLanding = await hit('/sigo/invite/CODE123?lang=de');
+  expect(deLanding.text.includes('Du bist zu Sigo eingeladen'), 'lang query overrides the language');
+  const jaFallback = await hit('/sigo/post/abc', { headers: { 'accept-language': 'ja-JP,ja;q=0.9' } });
+  expect(jaFallback.text.includes('Sigo アプリで開く'), 'generic landing is localized too');
+  const brokenInvite = await hit('/sigo/invite/no!code');
+  expect(
+    brokenInvite.status === 200 && brokenInvite.text.includes('data-app-path=""') && !brokenInvite.text.includes('id="invite-code"'),
+    'unsafe invite segment falls back to the generic landing',
+  );
+  for (const lang of ['en', 'tr', 'de', 'ar', 'es', 'fa', 'fil', 'fr', 'hi', 'id', 'ja', 'ko', 'ms', 'pt', 'ru', 'th', 'zh']) {
+    const r = await hit(`/sigo/invite/CODE123?lang=${lang}`);
+    expect(
+      r.status === 200 && r.text.includes('id="invite-code"') && !/\{days\}|\{seconds\}|\{coins\}/.test(r.text),
+      `${lang} invite landing renders complete copy`,
+    );
+  }
+
+  // Ajans davet bağlantısı: uygulama yoksa Play fallback'i install referrer ile kodu taşır.
+  const agencyLanding = await hit('/sigo/agency?ag=94829953');
+  expect(agencyLanding.status === 200, `/sigo/agency -> 200 (got ${agencyLanding.status})`);
+  expect(
+    SIGO_LANDING_SCRIPT.includes('agency_code=') && SIGO_LANDING_SCRIPT.includes('browser_fallback_url'),
+    'agency Play fallback carries the agency code as install referrer',
+  );
+  expect(agencyLanding.text.includes('id="play-link"'), 'landing Play badge receives the referrer link');
+
   // Satır içi bloklar CSP hash'leriyle izinli olmalı, yoksa otomatik açılış sessizce ölür.
   const digest = async (text) => {
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -225,6 +333,11 @@ for (const path of ['/fr/candidature/agency/', '/ar/apply/agency/', '/de/bewerbu
   expect(known.text.includes('data-app-path="u/hello_world"'), 'profile deep link keeps underscores and case');
   const post = await hit('/sigo/post/9f3a2b');
   expect(post.text.includes('data-app-path="post/9f3a2b"'), 'post deep link resolves');
+  const story = await hit('/sigo/story/343cc34a-ae9a-4be9-95f9-4a151e3c0214');
+  expect(
+    story.text.includes('data-app-path="story/343cc34a-ae9a-4be9-95f9-4a151e3c0214"'),
+    'shared story deep link resolves',
+  );
   const legal = await hit('/sigo/legal/privacy');
   expect(legal.text.includes('data-app-path="legal/privacy"'), 'legal deep link resolves');
   const agency = await hit('/sigo/agency/invite/AB12');

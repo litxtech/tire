@@ -58,7 +58,7 @@ export const LOCAL_INTENT_B = {
         h1: 'Chat malam di {place}: obrolan pribadi 18+ setelah gelap.',
         lead: '{note} Di {place}, Sigo menampilkan profil dewasa terdekat hanya dengan jarak perkiraan, jadi kamu ngobrol pribadi dulu dan memutuskan bersama kapan panggilan pas.',
         sections: [
-          { h: 'Cara chat malam di {place} bekerja', p: 'Buka Sigo di dekat {place}, baca profil dan kirim pesan pertama yang ramah. Tidak ada feed publik atau rolet kamera acak; percakapan tetap pribadi dan kamu bisa memblokir atau melapor kapan saja.' },
+          { h: 'Cara chat malam di {place} bekerja', p: 'Buka Sigo di dekat {place}, baca profil dan kirim pesan pertama yang ramah. Feed bersifat opsional dan kamera tidak menyala otomatis; percakapan tetap pribadi dan kamu bisa memblokir atau melapor kapan saja.' },
           { h: 'Terjemahan dan panggilan saat siap', p: 'Pesan tertulis bisa diterjemahkan di dalam chat dan teks asli tetap terlihat. Suara yang diucapkan tidak diterjemahkan otomatis. Panggilan suara atau video dimulai hanya dari chat yang sudah ada dan saat kedua dewasa setuju; kamera selalu opsional.' },
           { h: 'Konteks lokal tanpa lokasi tepat', p: 'Di sekitar {areas}, profil diurutkan berdasarkan jarak perkiraan, bukan alamat tepatmu. {place} adalah titik awal lokal, bukan siaran lokasi publik; izin lokasi bisa diubah di ponsel dan di aplikasi.' },
         ],
@@ -103,7 +103,7 @@ export const LOCAL_INTENT_B = {
         h1: 'แชทกลางคืนที่ {place}: บทสนทนาส่วนตัว 18+ หลังฟ้ามืด',
         lead: '{note} ที่ {place} Sigo แสดงโปรไฟล์ผู้ใหญ่ใกล้เคียงด้วยระยะทางโดยประมาณเท่านั้น คุณจึงคุยส่วนตัวก่อนแล้วค่อยตกลงกันว่าจะโทรเมื่อไหร่',
         sections: [
-          { h: 'แชทกลางคืนที่ {place} ทำงานอย่างไร', p: 'เปิด Sigo ใกล้ {place} อ่านโปรไฟล์และส่งข้อความแรกอย่างเป็นมิตร ไม่มีฟีดสาธารณะหรือวงล้อกล้องสุ่ม บทสนทนาเป็นส่วนตัวและบล็อกหรือรายงานได้ทุกเมื่อ' },
+          { h: 'แชทกลางคืนที่ {place} ทำงานอย่างไร', p: 'เปิด Sigo ใกล้ {place} อ่านโปรไฟล์และส่งข้อความแรกอย่างเป็นมิตร ฟีดสาธารณะเลือกได้หรือวงล้อกล้องสุ่ม บทสนทนาเป็นส่วนตัวและบล็อกหรือรายงานได้ทุกเมื่อ' },
           { h: 'แปลและโทรเมื่อคุณพร้อม', p: 'ข้อความเขียนแปลในแชทได้โดยข้อความต้นฉบับยังมองเห็น เสียงพูดไม่ได้รับการแปลอัตโนมัติ การโทรด้วยเสียงหรือวิดีโอเริ่มจากแชทที่มีอยู่และเมื่อทั้งสองฝ่ายตกลงเท่านั้น กล้องเป็นตัวเลือกเสมอ' },
           { h: 'บริบทท้องถิ่นโดยไม่เปิดตำแหน่งจริง', p: 'รอบ {areas} โปรไฟล์เรียงตามระยะทางโดยประมาณ ไม่ใช่ที่อยู่จริงของคุณ {place} เป็นจุดเริ่มต้นในท้องถิ่น ไม่ใช่การประกาศตำแหน่งสาธารณะ และเปลี่ยนสิทธิ์ตำแหน่งได้ในโทรศัพท์กับแอป' },
         ],
@@ -238,7 +238,7 @@ export const LOCAL_INTENT_B = {
         h1: '{place} 夜间聊天：深夜里安全的 18+ 私密对话。',
         lead: '{note} 在 {place}，Sigo 只按大致距离显示附近的成年人资料，让你先私聊了解，再一起决定什么时候通话合适。',
         sections: [
-          { h: '{place} 的夜间聊天如何开始', p: '在 {place} 附近打开 Sigo，阅读资料并发送友好的第一条消息。这里没有公开动态，也没有随机摄像头轮盘；对话保持私密，你随时可以屏蔽或举报。' },
+          { h: '{place} 的夜间聊天如何开始', p: '在 {place} 附近打开 Sigo，阅读资料并发送友好的第一条消息。这里公开动态可选，也没有随机摄像头轮盘；对话保持私密，你随时可以屏蔽或举报。' },
           { h: '准备好后再翻译和通话', p: '文字消息可以在聊天内翻译，原文保持可见。说出的语音不会自动翻译。语音或视频通话只能从已有聊天发起，并且需要双方成年人同意；摄像头始终可选。' },
           { h: '不暴露精确位置的本地语境', p: '在 {areas} 附近，资料按大致距离排序，绝不按你的精确地址排序。{place} 只是你的本地起点，不是公开位置广播；位置权限可以在手机和应用中修改。' },
         ],
@@ -283,7 +283,7 @@ export const LOCAL_INTENT_B = {
         h1: 'Sembang malam di {place}: perbualan peribadi 18+ selepas gelap.',
         lead: '{note} Di {place}, Sigo memaparkan profil dewasa berdekatan dengan jarak anggaran sahaja, jadi anda bersembang peribadi dahulu dan memutuskan bersama bila panggilan sesuai.',
         sections: [
-          { h: 'Cara sembang malam di {place} berfungsi', p: 'Buka Sigo berhampiran {place}, baca profil dan hantar mesej pertama yang mesra. Tiada suapan awam atau rolet kamera rawak; perbualan kekal peribadi dan anda boleh menyekat atau melapor pada bila-bila masa.' },
+          { h: 'Cara sembang malam di {place} berfungsi', p: 'Buka Sigo berhampiran {place}, baca profil dan hantar mesej pertama yang mesra. Suapan adalah pilihan atau rolet kamera rawak; perbualan kekal peribadi dan anda boleh menyekat atau melapor pada bila-bila masa.' },
           { h: 'Terjemahan dan panggilan apabila bersedia', p: 'Mesej bertulis boleh diterjemah dalam sembang dan teks asal kekal kelihatan. Suara yang diucapkan tidak diterjemah secara automatik. Panggilan suara atau video bermula hanya dari sembang sedia ada dan apabila kedua-dua dewasa setuju; kamera sentiasa pilihan.' },
           { h: 'Konteks tempatan tanpa lokasi tepat', p: 'Sekitar {areas}, profil disusun mengikut jarak anggaran, bukan alamat tepat anda. {place} ialah titik permulaan tempatan, bukan siaran lokasi awam; kebenaran lokasi boleh diubah di telefon dan dalam aplikasi.' },
         ],

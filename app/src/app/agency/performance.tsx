@@ -1,13 +1,9 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
-import { AppText } from '@/components/ui/AppText';
-import { BackHeader } from '@/components/ui/BackHeader';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Notice } from '@/components/ui/Notice';
-import { Screen } from '@/components/ui/Screen';
-import { colors, spacing } from '@/constants/theme';
+import { AppText, BackHeader, Button, Card, Notice, Screen } from '@/features/agency/shell';
+import { colors, spacing } from '@/features/agency/palette';
 import { useI18n, type TranslationKey } from '@/i18n';
 import { fetchAgencyAttributions } from '@/features/agency/api';
 import { dateLabel, money } from '@/features/agency/format';
@@ -32,6 +28,14 @@ type Filter = 'all' | 'qualified' | 'pending' | 'review';
 const FILTERS: Filter[] = ['all', 'qualified', 'pending', 'review'];
 
 export default function AgencyPerformanceScreen() {
+  return (
+    <FeatureGuard feature="agency.performance">
+      <AgencyPerformanceScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyPerformanceScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const params = useLocalSearchParams<{ agencyId?: string }>();
@@ -65,7 +69,7 @@ export default function AgencyPerformanceScreen() {
 
   if (meLoading && !membership) {
     return (
-      <Screen scroll>
+      <Screen scroll tab="performance">
         <BackHeader title={t('agency.performance.title')} fallbackHref="/agency" />
         <LoadingBlock />
       </Screen>
@@ -73,7 +77,7 @@ export default function AgencyPerformanceScreen() {
   }
   if (meError) {
     return (
-      <Screen scroll>
+      <Screen scroll tab="performance">
         <BackHeader title={t('agency.performance.title')} fallbackHref="/agency" />
         <ErrorBlock message={t(meError)} onRetry={() => void reloadMe()} />
       </Screen>
@@ -81,7 +85,7 @@ export default function AgencyPerformanceScreen() {
   }
   if (!membership || !capabilities.viewDashboard) {
     return (
-      <Screen scroll>
+      <Screen scroll tab="performance">
         <BackHeader title={t('agency.performance.title')} fallbackHref="/agency" />
         <EmptyState
           icon="lock-closed-outline"
@@ -102,7 +106,7 @@ export default function AgencyPerformanceScreen() {
   };
 
   return (
-    <Screen scroll>
+    <Screen scroll tab="performance">
       <BackHeader title={t('agency.performance.title')} fallbackHref="/agency" />
       <View style={{ gap: spacing.lg, paddingBottom: spacing.xxl }}>
         <AppText variant="caption" color={colors.textSecondary}>
@@ -183,7 +187,7 @@ export default function AgencyPerformanceScreen() {
             onPress={() => void loadMore()}
           />
         ) : null}
-        <SectionHeader title={t('agency.performance.title')} />
+        <SectionHeader icon='stats-chart-outline' title={t('agency.performance.title')} />
       </View>
     </Screen>
   );

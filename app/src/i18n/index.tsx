@@ -11,6 +11,7 @@ import {
   type PropsWithChildren,
 } from 'react';
 import {
+  detectDeviceLanguage,
   detectDeviceRegion,
   isAppLanguage,
   isRtlLanguage,
@@ -30,6 +31,11 @@ import {
   type DateFormatPreference,
   type TimeFormatPreference,
 } from './formatting';
+import {
+  ensureLiveContent,
+  getLiveTextOverride,
+  subscribeLiveContent,
+} from '@/features/liveContent/store';
 import { DICTIONARIES } from './locales';
 import { en } from './en';
 import { tr } from './tr';
@@ -134,18 +140,23 @@ function translate(
   params?: TranslationParams
 ): string {
   const dictionary = DICTIONARIES[language] ?? DICTIONARIES.en;
-  let template: string | undefined = dictionary[key];
+  // Yönetim panelindeki "Canlı Metinler" ezmeleri yerleşik sözlüğün önüne geçer.
+  const liveBase = getLiveTextOverride(language, key);
+  let template: string | undefined = liveBase ?? dictionary[key];
 
   if (typeof params?.count === 'number') {
     const rules = pluralRules(languageLocale(language));
     const category = rules?.select(params.count) ?? (params.count === 1 ? 'one' : 'other');
     const pluralKey = `${key}.${category}` as TranslationKey;
     const otherKey = `${key}.other` as TranslationKey;
-    if (dictionary[pluralKey] !== undefined) template = dictionary[pluralKey];
-    else if (dictionary[otherKey] !== undefined) template = dictionary[otherKey];
+    if (dictionary[pluralKey] !== undefined) {
+      template = getLiveTextOverride(language, pluralKey) ?? dictionary[pluralKey];
+    } else if (dictionary[otherKey] !== undefined) {
+      template = getLiveTextOverride(language, otherKey) ?? dictionary[otherKey];
+    }
   }
 
-  return interpolate(template ?? en[key] ?? key, params);
+  return interpolate(template ?? liveBase ?? en[key] ?? key, params);
 }
 
 function parsePreferences(raw: string | null): LocalizationPreferences {
@@ -182,6 +193,29 @@ export async function readStoredLanguage(): Promise<AppLanguage | null> {
   return isAppLanguage(stored) ? stored : null;
 }
 
+/** Kayıtlı elle seçim yoksa cihaz diline göre anında çeviri yapar. */
+export async function translateCurrentLanguage(key: TranslationKey): Promise<string> {
+  const stored = await readStoredLanguage().catch(() => null);
+  return translate(stored ?? detectDeviceLanguage(), key);
+}
+
+/** React ağacı dışında (ör. sistem bildirim eylemleri) verilen dilde çeviri. */
+export function translateForLanguage(language: AppLanguage, key: TranslationKey): string {
+  return translate(language, key);
+}
+
+/** Sağlayıcının o an etkin kıldığı dil; sağlayıcı yoksa cihaz dili. */
+let activeLanguage: AppLanguage | null = null;
+
+export function getActiveLanguage(): AppLanguage {
+  return activeLanguage ?? detectDeviceLanguage();
+}
+
+/** React dışındaki modüller (API hata mesajları vb.) için etkin dilde çeviri. */
+export function translateActive(key: TranslationKey, params?: TranslationParams): string {
+  return translate(getActiveLanguage(), key, params);
+}
+
 export function I18nProvider({ children }: PropsWithChildren) {
   // useLocales, işletim sistemi dili değiştiğinde yeniden render eder; böylece
   // otomatik modda telefon dili değişimi uygulama açıkken de yansır.
@@ -192,10 +226,22 @@ export function I18nProvider({ children }: PropsWithChildren) {
   const [manualLanguage, setManualLanguage] = useState<AppLanguage | null>(null);
   const [preferences, setPreferences] = useState<LocalizationPreferences>(DEFAULT_PREFERENCES);
   const [ready, setReady] = useState(false);
+  const [liveContentRev, setLiveContentRev] = useState(0);
   const preferencesRef = useRef(preferences);
 
   const language = manualLanguage ?? deviceLanguage;
   const languageMode: LanguageMode = manualLanguage ? 'manual' : 'auto';
+
+  useEffect(() => {
+    activeLanguage = language;
+  }, [language]);
+
+  // Sunucudaki canlı metin ezmeleri / modül notları değiştiğinde çeviriyi tazele.
+  useEffect(() => subscribeLiveContent(() => setLiveContentRev((value) => value + 1)), []);
+
+  useEffect(() => {
+    ensureLiveContent(language);
+  }, [language]);
 
   useEffect(() => {
     Promise.all([
@@ -296,7 +342,11 @@ export function I18nProvider({ children }: PropsWithChildren) {
       setDateFormat,
       setTimeFormat,
       setCurrencyDisplay,
-      t: (key, params) => translate(language, key, params),
+      t: (key, params) => {
+        // Canlı metin sürümü değişince tüketicilerin yeniden çizilmesi için value kimliği tazelenir.
+        void liveContentRev;
+        return translate(language, key, params);
+      },
       translateFor: (target, key, params) => translate(target, key, params),
       formatDate: (iso) => formatDateValue(iso, locale),
       formatLongDate: (iso) => formatLongDateValue(iso, locale),
@@ -314,6 +364,7 @@ export function I18nProvider({ children }: PropsWithChildren) {
       ready,
       preferences,
       deviceRegion,
+      liveContentRev,
       setLanguage,
       followDeviceLanguage,
       setRegion,

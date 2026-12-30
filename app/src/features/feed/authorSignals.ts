@@ -2,7 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
-import { fetchInCallUserIds } from '@/features/discover/api';
+import { fetchPresenceSignals, type PresenceSignal } from '@/features/discover/api';
 import { fetchPublicProfilesByIds } from '@/features/profile/api';
 import type { PublicProfile } from '@/features/profile/types';
 import { supabase } from '@/services/supabase';
@@ -138,45 +138,93 @@ export function useFeedAuthorSignals(authorIds: string[]): ReadonlyMap<string, F
   return signals;
 }
 
+/** Yazarların anlık canlı durumu: görüşmede olanlar ve çevrimiçi olanlar. */
+export interface FeedLivePresence {
+  /** Şu anda başkasıyla görüşmede olan yazarlar; pencerede canlı rozeti çizer. */
+  liveIds: ReadonlySet<string>;
+  /** Son 2 dakika içinde çevrimiçi görünen yazarlar; akış sıralamasında öne çıkar. */
+  onlineIds: ReadonlySet<string>;
+}
+
+const EMPTY_PRESENCE: FeedLivePresence = { liveIds: EMPTY_SET, onlineIds: EMPTY_SET };
+
+function sameMembers(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  if (a === b) return true;
+  if (a.size !== b.size) return false;
+  for (const item of a) {
+    if (!b.has(item)) return false;
+  }
+  return true;
+}
+
+/** Sunucu yanıtından iki kümeyi ayırır; izleyicinin kendisi çevrimiçi sayılmaz. */
+function toLivePresence(
+  signals: Map<string, PresenceSignal>,
+  viewerId: string | null
+): FeedLivePresence {
+  const liveIds = new Set<string>();
+  const onlineIds = new Set<string>();
+  for (const [userId, signal] of signals) {
+    if (signal.inCall) liveIds.add(userId);
+    if (signal.isOnline && userId !== viewerId) onlineIds.add(userId);
+  }
+  return { liveIds, onlineIds };
+}
+
 /**
- * Şu anda görüşmede olan yazarlar. Yalnızca pencereleri çizen bileşen
- * kullanır; ekran açıkken periyodik tazelenir, arka planda yoklama yapılmaz.
+ * Şu anda görüşmede olan ve çevrimiçi olan yazarlar. Ekran açıkken periyodik
+ * tazelenir, arka planda yoklama yapılmaz; tek RPC çağrısı (get_users_presence)
+ * hem canlı rozeti hem çevrimiçi sıralamasını besler, ek istek doğurmaz.
  */
-export function useFeedLiveAuthors(authorIds: string[]): ReadonlySet<string> {
+export function useFeedLivePresence(authorIds: string[]): FeedLivePresence {
+  const { user } = useAuth();
+  const viewerId = user?.id ?? null;
   const key = authorKey(authorIds);
   const ids = useMemo(() => (key ? key.split('|') : []), [key]);
-  const [liveIds, setLiveIds] = useState<ReadonlySet<string>>(() => EMPTY_SET);
+  const [presence, setPresence] = useState<FeedLivePresence>(() => EMPTY_PRESENCE);
 
   useEffect(() => {
     if (ids.length === 0) return;
     let active = true;
-    const sync = (live: ReadonlySet<string>) => {
-      if (active) setLiveIds(live);
-    };
-    void fetchInCallUserIds(ids).then(sync);
+    void fetchPresenceSignals(ids).then((signals) => {
+      if (!active) return;
+      const next = toLivePresence(signals, viewerId);
+      setPresence((prev) =>
+        sameMembers(prev.liveIds, next.liveIds) && sameMembers(prev.onlineIds, next.onlineIds)
+          ? prev
+          : next
+      );
+    });
     return () => {
       active = false;
     };
-  }, [ids]);
+  }, [ids, viewerId]);
 
-  // Ekran açıkken rozetler periyodik tazelenir; uygulama arka planda yoklama yapmaz.
+  // Ekran açıkken rozetler ve çevrimiçi sıralaması periyodik tazelenir;
+  // uygulama arka planda yoklama yapmaz.
   useFocusEffect(
     useCallback(() => {
-      if (ids.length === 0) return;
+      if (ids.length === 0) return undefined;
       let active = true;
-      const sync = (live: ReadonlySet<string>) => {
-        if (active) setLiveIds(live);
-      };
       const timer = setInterval(() => {
         if (AppState.currentState !== 'active') return;
-        void fetchInCallUserIds(ids).then(sync);
+        void fetchPresenceSignals(ids).then((signals) => {
+          if (!active) return;
+          const next = toLivePresence(signals, viewerId);
+          setPresence((prev) =>
+            sameMembers(prev.liveIds, next.liveIds) &&
+            sameMembers(prev.onlineIds, next.onlineIds)
+              ? prev
+              : next
+          );
+        });
       }, LIVE_REFRESH_MS);
       return () => {
         active = false;
         clearInterval(timer);
       };
-    }, [ids])
+    }, [ids, viewerId])
   );
 
-  return liveIds;
+  return presence;
 }

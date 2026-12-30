@@ -1,4 +1,5 @@
 import { rpc } from './rpc';
+import type { DeletedAccountInfo } from '../components/DeletedAccount';
 import { resolvePdfImages } from './pdfImages';
 import { formatMoneyMinor, formatNumber } from './format';
 import {
@@ -37,6 +38,15 @@ export interface ReportIdentity {
   updated_at: string | null;
   last_seen_at: string | null;
   online: boolean;
+  /**
+   * Silinmiş hesaplarda 20270230300000_deleted_user_identity_lookup.sql
+   * arşiv kimliğini yukarıdaki alanların üstüne yazar ve bu bloğu ekler.
+   */
+  deletion?: DeletedAccountInfo | null;
+  has_archived_avatar?: boolean;
+  avatar_archive_status?: string | null;
+  identity_erased?: boolean | string | null;
+  registered_at?: string | null;
 }
 
 export interface ReportWallet {

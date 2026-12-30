@@ -3,6 +3,7 @@ import { useFeature } from '@/features/featureControls';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
+import type { ReactNode } from 'react';
 import { AppText } from '@/components/ui/AppText';
 import { Badge } from '@/components/ui/Badge';
 import { colors, isDarkTheme, radius, spacing } from '@/constants/theme';
@@ -12,10 +13,12 @@ import { useAgencyMe } from './hooks';
 import { AGENCY_ROLE_KEYS } from './labels';
 
 /**
- * Profil ekranındaki ajans giriş noktası. Kullanıcının başvuru, ekip veya
+ * Profil ekranındaki tek ajans giriş noktası. Kullanıcının başvuru, ekip veya
  * üretici bağlamına göre başlık değişir; ayrıntılar /agency merkezinde.
+ * `trailing` ile kimlik geçiş düğmesi gibi ikincil bir aksiyon aynı satırın
+ * içine konur: profilde iki ayrı ajans kartı oluşmaz.
  */
-export function AgencyShortcut() {
+export function AgencyShortcut({ trailing }: { trailing?: ReactNode } = {}) {
   const { t, isRTL } = useI18n();
   const router = useRouter();
   const { mode } = useTheme();
@@ -106,7 +109,7 @@ export function AgencyShortcut() {
             justifyContent: 'center',
           }}
         >
-          <Ionicons name="shield-checkmark" size={18} color="#FFFFFF" />
+          <Ionicons name="people" size={18} color="#FFFFFF" />
         </LinearGradient>
         <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
           <AppText style={{ fontSize: 14, fontWeight: '800' }} numberOfLines={1}>
@@ -125,6 +128,7 @@ export function AgencyShortcut() {
         {me && me.unread_notifications > 0 ? (
           <Badge label={String(me.unread_notifications)} tone="danger" />
         ) : null}
+        {trailing}
         <View
           style={{
             width: 26,

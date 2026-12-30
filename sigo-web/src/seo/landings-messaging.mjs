@@ -1,3 +1,4 @@
+import { PRIVACY_AR } from './privacy-copy-ar.mjs';
 // Messaging app, social media alternatives and privacy/security pages (English only).
 // Sigo is positioned as private chat with optional video calls, not as a
 // messaging super-app or social network. These pages compare Sigo to major
@@ -16,7 +17,7 @@ const MESSAGING_ALTS = [
     slug: 'telegram-alternative',
     topic: 'telegramAlt',
     what: 'Telegram is a messaging app with large group chats, public channels, bots and public status updates.',
-    differ: 'Sigo does not have large group chats, public channels or bots. You discover profiles by approximate distance, send private messages and start video calls only from an existing chat when both adults agree. There is no public feed or channel focus.',
+    differ: 'Sigo does not have large group chats, public channels or bots. You discover profiles by approximate distance, send private messages and start video calls only from an existing chat when both adults agree. There is no channel focus.',
   },
   {
     key: 'Signal',
@@ -37,14 +38,14 @@ const MESSAGING_ALTS = [
     slug: 'line-alternative',
     topic: 'lineAlt',
     what: 'Line is a messaging super-app with chat, payments, mini-programs, public timelines and stickers, popular in Asia.',
-    differ: 'Sigo is not a super-app and does not have payments, mini-programs or public timelines. You discover profiles by approximate distance, send private messages and optionally move to video calls from an existing chat. There is no public feed or payment focus.',
+    differ: 'Sigo is not a super-app and has no payments and no mini-programs. You discover profiles by approximate distance, send private messages and optionally move to video calls from an existing chat. There is no payment focus.',
   },
   {
     key: 'WeChat',
     slug: 'wechat-alternative',
     topic: 'wechatAlt',
     what: 'WeChat is a messaging super-app with chat, payments, mini-programs, public moments and services, popular in China.',
-    differ: 'Sigo is not a super-app and does not have payments, mini-programs or public moments. You discover profiles by approximate distance, send private messages and start video calls only from an existing chat when both adults agree. There is no public feed or payment focus.',
+    differ: 'Sigo is not a super-app and has no payments and no mini-programs. You discover profiles by approximate distance, send private messages and start video calls only from an existing chat when both adults agree. There is no payment focus.',
   },
 ];
 
@@ -54,7 +55,7 @@ const SOCIAL_ALTS = [
     slug: 'instagram-alternative',
     topic: 'instagramAlt',
     what: 'Instagram is a social network focused on public photo and video posts, stories, reels and following public accounts.',
-    differ: 'Sigo does not have a public feed, stories or reels. You discover profiles by approximate distance, send private messages and move to video calls only from an existing chat when both adults agree. There is no public posting or following.',
+    differ: 'Sigo is conversation-first, with an optional feed and stories and no endless reel scroll. You discover profiles by approximate distance, send private messages and move to video calls only from an existing chat when both adults agree. There is no public posting or following.',
   },
   {
     key: 'Snapchat',
@@ -68,7 +69,7 @@ const SOCIAL_ALTS = [
     slug: 'tiktok-alternative',
     topic: 'tiktokAlt',
     what: 'TikTok is a short-video social platform with a public for-you feed, live streams and public comments.',
-    differ: 'Sigo does not have a public feed, short videos or live streams. You discover profiles by approximate distance, send private messages and move to video calls only from an existing chat when both adults agree. There is no public content or algorithm-driven feed.',
+    differ: 'Sigo is chat-first, with an optional feed and live rooms you join on purpose. You discover profiles by approximate distance, send private messages and move to video calls only from an existing chat when both adults agree. There is no public content or algorithm-driven feed.',
   },
 ];
 
@@ -77,11 +78,11 @@ const PRIVACY_PAGES = [
     slug: 'sigo-privacy-controls',
     topic: 'privacyControls',
     h1: 'Sigo privacy controls: who sees you and what data you share.',
-    intro: 'Sigo gives you control over who can see your profile and what data you share. You can adjust discoverability, block specific people and delete your account at any time, with no public feed or posts that expose your activity to strangers.',
+    intro: 'Sigo gives you control over who can see your profile and what data you share. You can adjust discoverability, block specific people and delete your account at any time, with no public posts that expose your activity to strangers.',
     sections: [
       {
         h: 'Control who can discover your profile',
-        p: 'Sigo shows your profile to other adults by approximate distance, not by exact location. You can adjust your discoverability settings or hide your profile from specific people. There is no public feed or posts that expose your activity to strangers.',
+        p: 'Sigo shows your profile to other adults by approximate distance, not by exact location. You can adjust your discoverability settings or hide your profile from specific people. There are no public posts that expose your activity to strangers.',
       },
       {
         h: 'Block and report at any time',
@@ -92,8 +93,8 @@ const PRIVACY_PAGES = [
         p: 'You can delete your Sigo account at any time from the app settings. Account deletion removes your profile and data, subject to legal retention requirements. You can also contact support for help with account deletion.',
       },
       {
-        h: 'No public feed or posts',
-        p: 'Sigo does not have a public feed, stories or posts that other people can see. Your conversations are private and stay between the people in the chat. There is no public activity log or timeline that exposes what you do in the app.',
+        h: 'A feed you choose to use',
+        p: 'Sigo is conversation-first: posting to the feed and adding stories is optional, and you decide who sees what. Your conversations are private and stay between the people in the chat. There is no public activity log that exposes what you do in the app.',
       },
     ],
     faqs: [
@@ -103,7 +104,7 @@ const PRIVACY_PAGES = [
       },
       {
         q: 'Does Sigo have a public feed?',
-        a: 'No. Sigo does not have a public feed, stories or posts. Your conversations are private and stay between the people in the chat.',
+        a: 'Yes, but posting is optional and Sigo is built around private chat. Stories exist too. Your conversations are private and stay between the people in the chat.',
       },
       {
         q: 'How do I delete my Sigo account?',
@@ -226,7 +227,7 @@ function buildMessagingAlt(alt) {
     updated: '2026-12-17',
     meta: {
       title: `${alt.key} Alternative — Private Chat on Sigo (18+)`,
-      description: `Looking for a ${alt.key} alternative? Sigo is a private chat app with optional video calls, no public feed and no group chat focus. 18+ only.`,
+      description: `Looking for a ${alt.key} alternative? Sigo is a private chat app with optional video calls, and one-to-one chat comes before group rooms. 18+ only.`,
     },
     h1: `${alt.key} alternative: private chat and optional video calls on Sigo.`,
     intro: `${alt.what} ${alt.differ} Sigo is a communication-first social chat app for adults aged 18 and over, not a messaging super-app.`,
@@ -237,11 +238,11 @@ function buildMessagingAlt(alt) {
       },
       {
         h: 'How Sigo is different',
-        p: `${alt.differ} Sigo is for adults aged 18 and over, and there is no public feed or random roulette.`,
+        p: `${alt.differ} Sigo is for adults aged 18 and over, and there is no random camera roulette.`,
       },
       {
-        h: 'Private messaging without a public feed',
-        p: 'On Sigo, you discover profiles by approximate distance and interests, send a private message and move to a video call only from an existing chat when both adults agree. There is no public feed, stories or group chat focus.',
+        h: 'Private messaging with an optional feed',
+        p: 'On Sigo, you discover profiles by approximate distance and interests, send a private message and move to a video call only from an existing chat when both adults agree. Stories and group rooms are optional, and the focus stays on one-to-one chat.',
       },
       {
         h: 'Video calls that stay optional',
@@ -289,7 +290,7 @@ function buildSocialAlt(alt) {
     updated: '2026-12-17',
     meta: {
       title: `${alt.key} Alternative — Private Chat on Sigo (18+)`,
-      description: `Looking for a ${alt.key} alternative? Sigo is a private chat app with optional video calls, no public feed and no stories. 18+ only.`,
+      description: `Looking for a ${alt.key} alternative? Sigo is a private chat app with optional video calls, no automatic stories. 18+ only.`,
     },
     h1: `${alt.key} alternative: private chat and optional video calls on Sigo.`,
     intro: `${alt.what} ${alt.differ} Sigo is a communication-first social chat app for adults aged 18 and over, not a social network.`,
@@ -300,11 +301,11 @@ function buildSocialAlt(alt) {
       },
       {
         h: 'How Sigo is different',
-        p: `${alt.differ} Sigo is for adults aged 18 and over, and there is no public feed or random roulette.`,
+        p: `${alt.differ} Sigo is for adults aged 18 and over, and there is no random camera roulette.`,
       },
       {
-        h: 'Private messaging without a public feed',
-        p: 'On Sigo, you discover profiles by approximate distance and interests, send a private message and move to a video call only from an existing chat when both adults agree. There is no public feed, stories or reels.',
+        h: 'Private messaging with an optional feed',
+        p: 'On Sigo, you discover profiles by approximate distance and interests, send a private message and move to a video call only from an existing chat when both adults agree. Stories exist but are optional, and there is no endless reel scroll.',
       },
       {
         h: 'Video calls that stay optional',
@@ -318,7 +319,7 @@ function buildSocialAlt(alt) {
     faqs: [
       {
         q: `Is Sigo a ${alt.key} alternative?`,
-        a: `Sigo is a communication-first social chat app, not a social network like ${alt.key}. You can use Sigo for private messaging and optional video calls, but it does not have a public feed, stories or public posts.`,
+        a: `Sigo is a communication-first social chat app, not a social network like ${alt.key}. You can use Sigo for private messaging and optional video calls, but the feed and stories there stay optional rather than the main event.`,
       },
       {
         q: `Is Sigo affiliated with ${alt.key}?`,
@@ -326,7 +327,7 @@ function buildSocialAlt(alt) {
       },
       {
         q: 'Does Sigo have a public feed?',
-        a: 'No. Sigo does not have a public feed, stories or posts. You discover profiles by approximate distance and send private messages.',
+        a: 'Yes, but posting is optional and Sigo is built around private chat. Stories exist too. You discover profiles by approximate distance and send private messages.',
       },
       {
         q: 'Is Sigo free?',
@@ -343,23 +344,44 @@ function buildSocialAlt(alt) {
   };
 }
 
-function buildPrivacyPage(page) {
+/**
+ * Arapça sürüm aynı konunun ikinci dilidir: kopya privacy-copy-ar.mjs içinde,
+ * bağlantılar da Arapça hedeflere gider (İngilizce sayfa kümesine dokunulmaz).
+ */
+const PRIVACY_AR_LINKS = {
+  privacyControls: [
+    { href: '/ar/hal-sigo-amin/', label: 'هل Sigo آمن؟' },
+    { href: '/ar/markaz-al-aman/', label: 'مركز السلامة' },
+    { href: '/ar/sigo-tawakkud-min-al-uumr/', label: 'التحقق من العمر' },
+    { href: '/legal/privacy', label: 'سياسة الخصوصية' },
+  ],
+  ageVerification: [
+    { href: '/ar/markaz-al-aman/', label: 'مركز السلامة' },
+    { href: '/ar/sigo-settingat-al-khususia/', label: 'إعدادات الخصوصية' },
+    { href: '/ar/limadha-sigo/', label: 'لماذا Sigo؟' },
+    { href: '/legal/child-safety', label: 'سلامة الأطفال' },
+  ],
+};
+
+function buildPrivacyPage(page, language = 'en') {
+  const copy = language === 'en' ? page : { ...page, ...PRIVACY_AR[page.topic] };
+  const arabic = language === 'ar';
   return {
-    key: `en-${page.topic}`,
-    language: 'en',
+    key: `${language}-${page.topic}`,
+    language,
     topic: page.topic,
-    slug: page.slug,
-    updated: '2026-12-17',
+    slug: copy.slug,
+    updated: arabic ? '2026-12-26' : '2026-12-17',
     meta: {
-      title: page.h1.replace(/\.$/, '') + ' — Sigo (18+)',
-      description: page.intro.slice(0, 180),
+      title: copy.title || copy.h1.replace(/\.$/, '') + ' — Sigo (18+)',
+      description: copy.desc || copy.intro.slice(0, 180),
     },
-    h1: page.h1,
-    intro: page.intro,
-    sections: page.sections,
-    faqs: page.faqs,
-    linksTitle: 'More Sigo guides',
-    links: [
+    h1: copy.h1,
+    intro: copy.intro,
+    sections: copy.sections,
+    faqs: copy.faqs,
+    linksTitle: arabic ? 'أدلة Sigo أخرى' : 'More Sigo guides',
+    links: arabic ? PRIVACY_AR_LINKS[page.topic] : [
       { href: '/en/why-sigo/', label: 'Why Sigo' },
       { href: '/en/is-sigo-safe/', label: 'Is Sigo safe?' },
       { href: '/en/safety-center/', label: 'Safety centre' },
@@ -370,8 +392,11 @@ function buildPrivacyPage(page) {
 
 export const MESSAGING_ALT_LANDINGS = MESSAGING_ALTS.map(buildMessagingAlt);
 export const SOCIAL_ALT_LANDINGS = SOCIAL_ALTS.map(buildSocialAlt);
-export const PRIVACY_LANDINGS = PRIVACY_PAGES.map(buildPrivacyPage);
+export const PRIVACY_LANDINGS = [
+  ...PRIVACY_PAGES.map((page) => buildPrivacyPage(page)),
+  ...PRIVACY_PAGES.filter((page) => PRIVACY_AR[page.topic]).map((page) => buildPrivacyPage(page, 'ar')),
+];
 
 export const MESSAGING_ALT_TOPICS = MESSAGING_ALT_LANDINGS.map((page) => page.topic);
 export const SOCIAL_ALT_TOPICS = SOCIAL_ALT_LANDINGS.map((page) => page.topic);
-export const PRIVACY_TOPICS = PRIVACY_LANDINGS.map((page) => page.topic);
+export const PRIVACY_TOPICS = [...new Set(PRIVACY_LANDINGS.map((page) => page.topic))];

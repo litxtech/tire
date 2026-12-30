@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import {
   Badge,
@@ -21,8 +22,12 @@ import type { BadgeTone } from '../components/ui';
 import { useAsync, useDebouncedValue, useTabParam } from '../lib/hooks';
 import { friendlyError, rpc } from '../lib/rpc';
 import { supabase } from '../lib/supabase';
-import { formatDateTime, formatMoneyMinor, formatNumber, formatPercentBps } from '../lib/format';
+import { formatCoins, formatDate, formatDateTime, formatMoneyMinor, formatNumber, formatPercentBps, initials } from '../lib/format';
+import { accountStatus, cryptoAssetLabel, cryptoNetworkLabel } from '../lib/labels';
+import { fetchUserReport } from '../lib/userReport';
+import type { UserReport } from '../lib/userReport';
 import { PartnerApplicationsTab } from './PartnerApplications';
+import { SuccessionTab } from './AgencySuccession';
 
 /* ------------------------------------------------------------------ */
 /* Types                                                              */
@@ -93,19 +98,6 @@ interface ApplicationDetail extends ApplicationRow {
   agency_id: string | null;
 }
 
-/** agency_documents satırınınRPC görünümü (tablo doğrudan okunamaz). */
-interface AgencyDocumentRow {
-  id: string;
-  kind: string;
-  storage_path: string;
-  original_name: string | null;
-  mime_type: string | null;
-  size_bytes: number | null;
-  document_status: string;
-  review_note: string | null;
-  created_at: string;
-}
-
 interface AgencyPayoutProfileRow {
   id: string;
   payout_method: string;
@@ -120,41 +112,12 @@ interface AgencyPayoutProfileRow {
   created_at: string;
 }
 
-/** agency_verification_overview RPC'sinin döndürdüğü sözleşme. */
-interface AgencyVerificationOverview {
-  agency_id: string;
-  agency_status: string;
-  verification_status: string;
-  required_kinds: string[];
-  present_kinds: string[];
-  missing_kinds: string[];
-  documents: AgencyDocumentRow[];
-  document_count: number;
-  payout_profiles: AgencyPayoutProfileRow[];
-  payout_ready: boolean;
-  agreement_accepted: boolean;
-  contact_ready: boolean;
-  can_submit: boolean;
-  checklist: { key: string; done: boolean }[];
-}
-
-/** İki kaynaktan (ajans kaydı / başvuru jsonb aynası) gelen tek liste biçimi. */
-interface FlatDocument {
-  id: string | null;
-  kind: string;
-  path: string;
-  mime_type: string | null;
-  size_bytes: number | null;
-  status: string | null;
-  note: string | null;
-  created_at: string | null;
-}
-
 interface AgencyRow {
   id: string;
   name: string;
   slug: string;
   country_code: string;
+  logo_url: string | null;
   status: string;
   verification_status: string;
   agency_level: number;
@@ -219,6 +182,7 @@ interface AgencyDetail {
     member_id: string;
     user_id: string;
     username: string;
+    avatar_url: string | null;
     role: string;
     status: string;
     joined_at: string | null;
@@ -299,6 +263,21 @@ interface PayoutProfileRow {
   currency_code: string;
   verification_status: string;
   created_at: string;
+  /**
+   * Kripto ödeme rayı (20270228860000_crypto_payout_rail.sql): admin onayı ham
+   * adresi görmeden ödeme yapılamaz. Migration öncesi satırlarda alanlar yoktur,
+   * bu yüzden hepsi opsiyonel okunur.
+   */
+  crypto_network?: string | null;
+  crypto_asset?: string | null;
+  crypto_address?: string | null;
+}
+
+const CRYPTO_PAYOUT_METHODS = ['crypto', 'usdt', 'usdc'];
+
+function isCryptoProfile(row: PayoutProfileRow): boolean {
+  const method = (row.payout_method ?? '').trim().toLowerCase();
+  return CRYPTO_PAYOUT_METHODS.includes(method) || Boolean(row.crypto_address);
 }
 
 interface FraudRow {
@@ -359,7 +338,6 @@ interface AgencySettings {
   attribution_window_days: number;
   exclusivity_default: boolean;
   payout_provider: string | null;
-  verification_required_countries: string[] | null;
   applications_open: boolean;
   commission_hold_days: number;
   updated_at: string | null;
@@ -370,6 +348,7 @@ type AgencyTab =
   | 'applications'
   | 'webApplications'
   | 'agencies'
+  | 'succession'
   | 'plans'
   | 'ledger'
   | 'payouts'
@@ -412,30 +391,6 @@ const VERIFICATION: Record<string, { label: string; tone: BadgeTone }> = {
   verified: { label: 'Doğrulandı', tone: 'green' },
   rejected: { label: 'Reddedildi', tone: 'red' },
   expired: { label: 'Süresi doldu', tone: 'slate' },
-};
-
-const DOC_KIND: Record<string, string> = {
-  business_registration: 'Ticaret sicili / şirket kaydı',
-  tax_document: 'Vergi belgesi',
-  id_document: 'Kimlik belgesi',
-  proof_of_address: 'Adres kanıtı',
-  website_screenshot: 'Web sitesi ekran görüntüsü',
-  contract: 'İmzalı sözleşme',
-  other: 'Diğer belge',
-};
-
-const DOC_STATUS: Record<string, { label: string; tone: BadgeTone }> = {
-  submitted: { label: 'İnceleme bekliyor', tone: 'amber' },
-  accepted: { label: 'Kabul edildi', tone: 'green' },
-  rejected: { label: 'Reddedildi', tone: 'red' },
-  removed: { label: 'Geri alındı', tone: 'gray' },
-};
-
-const CHECKLIST_LABEL: Record<string, string> = {
-  documents: 'Zorunlu belgeler yüklendi',
-  payout_profile: 'Doğrulanmış ödeme hesabı',
-  agreement: 'Ajans sözleşmesi onayı',
-  contact: 'Ünvan ve iletişim bilgisi',
 };
 
 const PLAN_STATUS: Record<string, { label: string; tone: BadgeTone }> = {
@@ -716,10 +671,20 @@ function ApplicationModal({
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // Aday analizi: başvuran kişinin hesap, coin, görüşme, hediye ve kazanç özeti.
+  const applicantId = data?.applicant?.user_id ?? null;
+  const canViewApplicant = hasPermission('users.view') && hasPermission('finance.view');
+  const applicant = useAsync<UserReport | null>(
+    () =>
+      applicantId && canViewApplicant
+        ? fetchUserReport(applicantId, undefined, undefined, 1)
+        : Promise.resolve(null),
+    [applicantId, canViewApplicant],
+  );
+
   const pending = data?.status === 'submitted' || data?.status === 'under_review';
-  const appDocuments = useMemo(() => flattenApplicationDocuments(data?.business_documents), [data]);
   const otherApplicationDocuments = useMemo(() => {
-    // Elle doldurulmuş eski başvurular: yol taşımayan girdiler dökümanda kalsın.
+    // Dosya toplama kaldırıldı; yalnızca elle doldurulmuş ek alanlar gösterilir.
     const raw = data?.business_documents as Record<string, unknown> | null;
     if (!raw || typeof raw !== 'object') return null;
     const rest: Record<string, unknown> = {};
@@ -727,7 +692,7 @@ function ApplicationModal({
     return Object.keys(rest).length ? JSON.stringify(rest) : null;
   }, [data]);
 
-  async function review(action: 'approve' | 'reject' | 'request_info') {
+  async function review(action: 'approve' | 'reject') {
     if (action === 'reject' && note.trim().length < 3) {
       setActionError('Reddetmek için en az 3 karakterlik bir gerekçe girin.');
       return;
@@ -742,10 +707,8 @@ function ApplicationModal({
       });
       setNotice(
         action === 'approve'
-          ? 'Başvuru onaylandı ve ajans oluşturuldu.'
-          : action === 'reject'
-            ? 'Başvuru reddedildi; başvuru sahibine bildirim gönderildi.'
-            : 'Bilgi talebi kaydedildi; başvuru sahibine bildirim gönderildi.',
+          ? 'Başvuru onaylandı ve ajans doğrulanmış olarak oluşturuldu. Rozet sahibin panelinde hemen görünür.'
+          : 'Başvuru reddedildi; başvuru sahibine bildirim gönderildi.',
       );
       setNote('');
       reload();
@@ -777,7 +740,6 @@ function ApplicationModal({
               ['Web sitesi', data.website_url || '—'],
               ['İletişim', data.contact_details ? JSON.stringify(data.contact_details) : '—'],
               ['Sosyal bağlantılar', data.social_links ? JSON.stringify(data.social_links) : '—'],
-              ['Belgeler', appDocuments.length ? `${appDocuments.length} yüklü dosya` : otherApplicationDocuments ? 'Eski kayıt' : '—'],
               ['Şartlar kabul', formatDateTime(data.terms_accepted_at)],
               ['Gönderim', formatDateTime(data.submitted_at)],
               ['İnceleme notu', data.review_note || '—'],
@@ -785,21 +747,36 @@ function ApplicationModal({
             ]}
           />
 
-          {(appDocuments.length > 0 || otherApplicationDocuments) && (
+          {applicantId && (
             <Card
-              title="Başvuru belgeleri"
-              subtitle="Dosyalar özel kovadadır; bağlantı 5 dakika geçerli imzalı olarak üretilir."
+              title="Aday analizi"
+              subtitle="Başvuran kişinin hesap, coin, görüşme, hediye ve kazanç özeti."
             >
-              <DocumentList documents={appDocuments} emptyHint="Kayıtlı dosya yok." canReview={false} />
-              {otherApplicationDocuments && (
-                <p className="muted small">Ek alanlar: {otherApplicationDocuments}</p>
-              )}
-              {appDocuments.length > 0 && (
-                <InfoBanner title="Belge kararları" tone="info">
-                  Onay sonrası belgeler ajansa devrolur; kabul/ret kararı
-                  <strong> Ajanslar → Doğrulama ve belgeler</strong> kartından verilir.
-                </InfoBanner>
-              )}
+              {!canViewApplicant ? (
+                <p className="muted small">
+                  Aday analizi için <code>users.view</code> ve <code>finance.view</code> yetkisi gerekir.
+                </p>
+              ) : applicant.loading && !applicant.data ? (
+                <Loading />
+              ) : applicant.error && !applicant.data ? (
+                <ErrorBox error={applicant.error} onRetry={applicant.reload} />
+              ) : applicant.data ? (
+                <ApplicantStats report={applicant.data} />
+              ) : null}
+              <div className="btn-row" style={{ marginTop: 12 }}>
+                <Link className="btn small" to={`/users/${applicantId}/coins`}>
+                  Kullanıcı raporunu aç
+                </Link>
+                <Link className="btn small subtle" to={`/users/${applicantId}`}>
+                  Kullanıcı profili
+                </Link>
+              </div>
+            </Card>
+          )}
+
+          {otherApplicationDocuments && (
+            <Card title="Başvuru ek alanları" subtitle="Yalnızca metin alanları; dosya toplama kaldırıldı.">
+              <p className="muted small">Ek alanlar: {otherApplicationDocuments}</p>
             </Card>
           )}
 
@@ -811,9 +788,6 @@ function ApplicationModal({
               {actionError && <div className="alert error">{actionError}</div>}
               {canReview ? (
                 <div className="btn-row">
-                  <button className="btn" disabled={busy !== null} onClick={() => review('request_info')}>
-                    {busy === 'request_info' ? 'Kaydediliyor…' : 'Bilgi iste'}
-                  </button>
                   <button className="btn danger" disabled={busy !== null} onClick={() => review('reject')}>
                     {busy === 'reject' ? 'Reddediliyor…' : 'Reddet'}
                   </button>
@@ -916,305 +890,6 @@ function ApplicationsTab({ onChanged }: { onChanged: () => void }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Documents / verification                                             */
-/* ------------------------------------------------------------------ */
-
-const DOCUMENT_BUCKET = 'agency-documents';
-
-function docKindLabel(kind: string) {
-  return DOC_KIND[kind] ?? kind;
-}
-
-function documentSize(bytes: number | null | undefined) {
-  if (!bytes) return '—';
-  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
-}
-
-/**
- * Başvuru jsonb aynasındaki kayıtlar (yol + tür) ile ajans kayıt satırlarını
- * tek listede göstermek için düzleştirir. Elle doldurulmuş eski kayıtlar
- * yol taşımadığı için sessizce atlanır; ham değer zaten dökümanda korunur.
- */
-function flattenApplicationDocuments(raw: unknown): FlatDocument[] {
-  const list = (raw as { documents?: unknown } | null)?.documents;
-  if (!Array.isArray(list)) return [];
-  const out: FlatDocument[] = [];
-  for (const entry of list) {
-    if (!entry || typeof entry !== 'object') continue;
-    const row = entry as Record<string, unknown>;
-    const path = typeof row.path === 'string' ? row.path : typeof row.storage_path === 'string' ? row.storage_path : null;
-    if (!path) continue;
-    out.push({
-      id: typeof row.document_id === 'string' ? row.document_id : null,
-      kind: typeof row.kind === 'string' ? row.kind : 'other',
-      path,
-      mime_type: typeof row.mime_type === 'string' ? row.mime_type : null,
-      size_bytes: typeof row.size_bytes === 'number' ? row.size_bytes : null,
-      status: typeof row.document_status === 'string' ? row.document_status : null,
-      note: typeof row.review_note === 'string' ? row.review_note : null,
-      created_at: typeof row.created_at === 'string' ? row.created_at : null,
-    });
-  }
-  return out;
-}
-
-function flattenAgencyDocuments(rows: AgencyDocumentRow[] | undefined): FlatDocument[] {
-  return (rows ?? []).map((row) => ({
-    id: row.id,
-    kind: row.kind,
-    path: row.storage_path,
-    mime_type: row.mime_type,
-    size_bytes: row.size_bytes,
-    status: row.document_status,
-    note: row.review_note,
-    created_at: row.created_at,
-  }));
-}
-
-/**
- * Belgeler özel kovada durur; yönetici yalnızca kısa ömürlü imzalı bağlantıyla
- * görür. Bağlantı, depolama politikasının yönetici okuma dalından geçer.
- */
-function DocumentList({
-  documents,
-  emptyHint,
-  canReview,
-  busyId,
-  onReview,
-}: {
-  documents: FlatDocument[];
-  emptyHint: string;
-  canReview: boolean;
-  busyId?: string | null;
-  onReview?: (doc: FlatDocument, status: 'accepted' | 'rejected') => void;
-}) {
-  const [linkError, setLinkError] = useState<string | null>(null);
-
-  async function open(path: string) {
-    setLinkError(null);
-    const { data, error } = await supabase.storage.from(DOCUMENT_BUCKET).createSignedUrl(path, 300);
-    if (error || !data) {
-      setLinkError(error?.message ?? 'İmzalı bağlantı oluşturulamadı. Belge kaydı yönetici okuma yetkisine takılmış olabilir.');
-      return;
-    }
-    window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
-  }
-
-  if (documents.length === 0) return <p className="muted small">{emptyHint}</p>;
-
-  return (
-    <div className="stack">
-      {linkError && <div className="alert error">{linkError}</div>}
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Belge</th>
-              <th>Tür</th>
-              <th>Dosya</th>
-              <th>Durum</th>
-              <th>İnceleme notu</th>
-              <th>Yükleme</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {documents.map((doc, index) => (
-              <tr key={doc.id ?? `${doc.path}-${index}`}>
-                <td>{docKindLabel(doc.kind)}</td>
-                <td>{doc.mime_type ?? '—'}</td>
-                <td>
-                  <div>{documentSize(doc.size_bytes)}</div>
-                  <div className="mono small muted">{doc.path}</div>
-                </td>
-                <td>{doc.status ? <Status map={DOC_STATUS} value={doc.status} /> : <span className="muted">—</span>}</td>
-                <td className="small">{doc.note || '—'}</td>
-                <td>{doc.created_at ? formatDateTime(doc.created_at) : '—'}</td>
-                <td>
-                  <div className="inline-actions">
-                    <button className="btn small" onClick={() => void open(doc.path)}>Belgeyi aç</button>
-                    {canReview && onReview && doc.id && doc.status !== 'accepted' && (
-                      <button
-                        className="btn small primary"
-                        disabled={busyId === doc.id}
-                        onClick={() => onReview(doc, 'accepted')}
-                      >
-                        Kabul
-                      </button>
-                    )}
-                    {canReview && onReview && doc.id && doc.status !== 'rejected' && (
-                      <button
-                        className="btn small danger"
-                        disabled={busyId === doc.id}
-                        onClick={() => onReview(doc, 'rejected')}
-                      >
-                        Reddet
-                      </button>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Ajans doğrulama kartı: eksik belgeler, belge kararları ve ödeme hesabı
- * durumu. Veri, ajans paneliyle aynı RPC'den (agency_verification_overview)
- * gelir; kabul/ret kararı denetim kaydına ve ajans bildirimine yazılır.
- */
-function VerificationCard({
-  agencyId,
-  canReview,
-  onChanged,
-}: {
-  agencyId: string;
-  canReview: boolean;
-  onChanged: () => void;
-}) {
-  const { data, loading, error, reload } = useAsync<AgencyVerificationOverview>(
-    () => rpc<AgencyVerificationOverview>('agency_verification_overview', { p_agency_id: agencyId }),
-    [agencyId],
-  );
-  const [target, setTarget] = useState<{ doc: FlatDocument; status: 'accepted' | 'rejected' } | null>(null);
-  const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  async function decide() {
-    if (!target?.doc.id) return;
-    if (target.status === 'rejected' && reason.trim().length < 3) {
-      setActionError('Ret için en az 3 karakterlik gerekçe yazın.');
-      return;
-    }
-    setBusy(true);
-    setActionError(null);
-    try {
-      await rpc('admin_review_agency_document', {
-        p_document_id: target.doc.id,
-        p_status: target.status,
-        p_note: reason.trim() || null,
-      });
-      setNotice(target.status === 'accepted' ? 'Belge kabul edildi, ajansa bildirildi.' : 'Belge reddedildi, gerekçe ajansa bildirildi.');
-      setTarget(null);
-      setReason('');
-      reload();
-      onChanged();
-    } catch (caught) {
-      setActionError(friendlyError(caught));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Card
-      title="Doğrulama ve belgeler"
-      subtitle="Ajans paneliyle aynı kaynak: agency_verification_overview. Dosyalar özel kovadadır."
-    >
-      {loading && !data && <Loading />}
-      {error && <ErrorBox error={error} onRetry={reload} />}
-      {notice && <div className="alert success">{notice}</div>}
-      {data && (
-        <div className="stack">
-          <div className="row gap" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
-            <Status map={VERIFICATION} value={data.verification_status} />
-            <Status map={AGENCY_STATUS} value={data.agency_status} />
-            {(data.checklist ?? []).map((item) => (
-              <Badge key={item.key} tone={item.done ? 'green' : 'amber'}>
-                {item.done ? '✓' : '•'} {CHECKLIST_LABEL[item.key] ?? item.key}
-              </Badge>
-            ))}
-          </div>
-
-          {data.missing_kinds.length > 0 && (
-            <InfoBanner title="Eksik belge" tone="warning">
-              Ajans şu türleri henüz yüklememiş: {data.missing_kinds.map(docKindLabel).join(', ')}.
-            </InfoBanner>
-          )}
-
-          <DocumentList
-            documents={flattenAgencyDocuments(data.documents)}
-            emptyHint="Bu ajans için kayıtlı belge yok."
-            canReview={canReview}
-            busyId={target?.doc.id ?? null}
-            onReview={(doc, status) => { setActionError(null); setTarget({ doc, status }); setReason(''); }}
-          />
-
-          <div>
-            <h3>Ödeme hesapları</h3>
-            {data.payout_profiles.length === 0 ? (
-              <p className="muted small">Ajans ödeme hesabı tanımlamamış; ödeme talebi oluşturamaz.</p>
-            ) : (
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Yöntem</th>
-                      <th>Hesap sahibi</th>
-                      <th>Referans</th>
-                      <th>Ülke / para birimi</th>
-                      <th>Durum</th>
-                      <th>Varsayılan</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.payout_profiles.map((profile) => (
-                      <tr key={profile.id}>
-                        <td>{profile.payout_method}</td>
-                        <td>{profile.account_holder_name}</td>
-                        <td className="mono small">{profile.provider_reference_masked ?? '—'}</td>
-                        <td>{[profile.country_code, profile.currency_code].filter(Boolean).join(' / ') || '—'}</td>
-                        <td>
-                          <Status map={PROFILE_STATUS} value={profile.verification_status} />
-                          {!profile.active && <span className="muted small"> · pasif</span>}
-                        </td>
-                        <td>{profile.is_default ? 'Varsayılan' : '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      <Modal
-        open={target !== null}
-        title={target?.status === 'accepted' ? 'Belgeyi kabul et' : 'Belgeyi reddet'}
-        subtitle={target ? docKindLabel(target.doc.kind) : undefined}
-        onClose={() => setTarget(null)}
-      >
-        <Field
-          label="Gerekçe / not"
-          required={target?.status === 'rejected'}
-          hint="Kullanıcıya bildirilir ve denetim kaydına yazılır."
-        >
-          <textarea rows={3} value={reason} onChange={(event) => setReason(event.target.value)} />
-        </Field>
-        {actionError && <div className="alert error">{actionError}</div>}
-        <div className="btn-row">
-          <button className="btn" onClick={() => setTarget(null)}>Vazgeç</button>
-          <button
-            className={target?.status === 'rejected' ? 'btn danger' : 'btn primary'}
-            disabled={busy}
-            onClick={() => void decide()}
-          >
-            {busy ? 'Kaydediliyor…' : 'Onayla'}
-          </button>
-        </div>
-      </Modal>
-    </Card>
-  );
-}
-
-/* ------------------------------------------------------------------ */
 /* Agencies                                                           */
 /* ------------------------------------------------------------------ */
 
@@ -1245,6 +920,51 @@ function AgencyModal({ id, onClose, onChanged }: { id: string; onClose: () => vo
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Üye çıkarma onayı: seçili üye + gerekçe. Onay açıkken ajans penceresi
+  // gizlenir; iki modal üst üste binmez.
+  const [removeTarget, setRemoveTarget] = useState<AgencyDetail['members'][number] | null>(null);
+  const [removeReason, setRemoveReason] = useState('');
+  const [removeBusy, setRemoveBusy] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+
+  function beginRemove(member: AgencyDetail['members'][number]) {
+    setRemoveTarget(member);
+    setRemoveReason('');
+    setRemoveError(null);
+  }
+
+  function cancelRemove() {
+    if (removeBusy) return;
+    setRemoveTarget(null);
+    setRemoveReason('');
+    setRemoveError(null);
+  }
+
+  async function confirmRemove() {
+    if (!removeTarget || removeBusy) return;
+    if (removeReason.trim().length < 3) {
+      setRemoveError('Üyeyi çıkarmak için gerekçe zorunludur (en az 3 karakter).');
+      return;
+    }
+    setRemoveBusy(true);
+    setRemoveError(null);
+    try {
+      await rpc('admin_agency_remove_member', {
+        p_agency_id: id,
+        p_user_id: removeTarget.user_id,
+        p_reason: removeReason.trim(),
+      });
+      setNotice(`@${removeTarget.username} ajandan çıkarıldı.`);
+      setRemoveTarget(null);
+      setRemoveReason('');
+      reload();
+      onChanged();
+    } catch (caught) {
+      setRemoveError(friendlyError(caught));
+    } finally {
+      setRemoveBusy(false);
+    }
+  }
 
   async function save() {
     if (!data) return;
@@ -1285,7 +1005,27 @@ function AgencyModal({ id, onClose, onChanged }: { id: string; onClose: () => vo
   const wallets = data?.wallets ?? [];
 
   return (
-    <Modal open title={agency?.name ?? 'Ajans'} subtitle={agency ? `/${agency.slug}` : undefined} onClose={onClose} wide>
+    <>
+    <Modal
+      open={removeTarget === null}
+      title={
+        agency ? (
+          <span className="user-cell" style={{ gap: 10 }}>
+            {agency.logo_url ? (
+              <img src={agency.logo_url} alt="" className="avatar" />
+            ) : (
+              <span className="avatar placeholder">{initials(agency.name)}</span>
+            )}
+            <span>{agency.name}</span>
+          </span>
+        ) : (
+          'Ajans'
+        )
+      }
+      subtitle={agency ? `/${agency.slug}` : undefined}
+      onClose={onClose}
+      wide
+    >
       {loading && !data && <Loading />}
       {error && <ErrorBox error={error} onRetry={reload} />}
       {data && agency && (
@@ -1308,7 +1048,6 @@ function AgencyModal({ id, onClose, onChanged }: { id: string; onClose: () => vo
             ]}
           />
 
-          <VerificationCard agencyId={id} canReview={canManage} onChanged={reload} />
 
           <Card title="Cüzdanlar" subtitle="Komisyon defterinden türetilir; doğrudan yazılamaz.">
             {wallets.length === 0 ? (
@@ -1339,7 +1078,7 @@ function AgencyModal({ id, onClose, onChanged }: { id: string; onClose: () => vo
             )}
           </Card>
 
-          <Card title="Ekip" padded={false}>
+          <Card title={`Ekip (${data.members.length})`} padded={false}>
             {data.members.length === 0 ? (
               <Empty title="Üye yok" />
             ) : (
@@ -1351,15 +1090,38 @@ function AgencyModal({ id, onClose, onChanged }: { id: string; onClose: () => vo
                       <th>Rol</th>
                       <th>Durum</th>
                       <th>Katılım</th>
+                      {canManage ? <th /> : null}
                     </tr>
                   </thead>
                   <tbody>
                     {data.members.map((member) => (
                       <tr key={member.member_id}>
-                        <td>{member.username}</td>
+                        <td>
+                          <div className="user-cell">
+                            {member.avatar_url ? (
+                              <img src={member.avatar_url} alt="" className="avatar small" loading="lazy" />
+                            ) : (
+                              <span className="avatar small placeholder">{initials(member.username)}</span>
+                            )}
+                            <div>
+                              <strong>@{member.username}</strong>
+                            </div>
+                          </div>
+                        </td>
                         <td>{AGENCY_ROLE[member.role] ?? member.role}</td>
                         <td>{member.status}</td>
                         <td>{formatDateTime(member.joined_at)}</td>
+                        {canManage ? (
+                          <td>
+                            {member.role === 'owner' ? (
+                              <Badge tone="blue">Sahip</Badge>
+                            ) : (
+                              <button className="btn small danger" onClick={() => beginRemove(member)}>
+                                Çıkar
+                              </button>
+                            )}
+                          </td>
+                        ) : null}
                       </tr>
                     ))}
                   </tbody>
@@ -1475,6 +1237,50 @@ function AgencyModal({ id, onClose, onChanged }: { id: string; onClose: () => vo
         </div>
       )}
     </Modal>
+    <Modal
+      open={removeTarget !== null}
+      title={removeTarget ? `Üyeyi çıkar: @${removeTarget.username}` : 'Üyeyi çıkar'}
+      subtitle={agency?.name}
+      onClose={cancelRemove}
+    >
+      {removeTarget && (
+        <div className="user-cell" style={{ marginBottom: 12 }}>
+          {removeTarget.avatar_url ? (
+            <img src={removeTarget.avatar_url} alt="" className="avatar" />
+          ) : (
+            <span className="avatar placeholder">{initials(removeTarget.username)}</span>
+          )}
+          <div>
+            <strong>@{removeTarget.username}</strong>
+            <small className="muted">
+              {AGENCY_ROLE[removeTarget.role] ?? removeTarget.role} · {removeTarget.status}
+            </small>
+          </div>
+        </div>
+      )}
+      <div className="alert" style={{ marginBottom: 12 }}>
+        Üye ajans ekibinden çıkarılır; varsa temsilci kaydı da kapatılır ve ajans grubu odasından otomatik
+        düşürülür. Üyeye ajans bildirimi gider; işlem ajans ve yönetici denetim kaydına yazılır. Ajans sahibi
+        çıkarılamaz.
+      </div>
+      <Field label="Gerekçe" required hint="En az 3 karakter.">
+        <textarea rows={3} value={removeReason} onChange={(event) => setRemoveReason(event.target.value)} />
+      </Field>
+      {removeError && <div className="alert error">{removeError}</div>}
+      <div className="btn-row">
+        <button className="btn" disabled={removeBusy} onClick={cancelRemove}>
+          Vazgeç
+        </button>
+        <button
+          className="btn danger"
+          disabled={removeBusy || removeReason.trim().length < 3}
+          onClick={confirmRemove}
+        >
+          {removeBusy ? 'Çıkarılıyor…' : 'Ajandan çıkar'}
+        </button>
+      </div>
+    </Modal>
+    </>
   );
 }
 
@@ -1549,8 +1355,17 @@ function AgenciesTab({ onChanged }: { onChanged: () => void }) {
                 {data.rows.map((row) => (
                   <tr key={row.id} className="clickable" onClick={() => setOpenId(row.id)}>
                     <td>
-                      <strong>{row.name}</strong>
-                      <div className="muted small">/{row.slug}</div>
+                      <div className="user-cell">
+                        {row.logo_url ? (
+                          <img src={row.logo_url} alt="" className="avatar small" loading="lazy" />
+                        ) : (
+                          <span className="avatar small placeholder">{initials(row.name)}</span>
+                        )}
+                        <div>
+                          <strong>{row.name}</strong>
+                          <div className="muted small">/{row.slug}</div>
+                        </div>
+                      </div>
                     </td>
                     <td>{row.owner_username}</td>
                     <td>{row.country_code}</td>
@@ -2369,7 +2184,7 @@ function ProfilesTab() {
   return (
     <Card
       title="Ödeme profilleri"
-      subtitle="Yalnızca doğrulanmış hesaplara ödeme yapılabilir. Ham banka/kart bilgisi saklanmaz."
+      subtitle="Etkin her hesaba ödeme talep edilebilir; doğrulama alanı isteğe bağlı kayıttır. Ham banka/kart bilgisi saklanmaz; kripto varışlarında adres, ödemenin yapılabilmesi için ham gösterilir."
       padded={false}
       actions={
         <select value={status} onChange={(event) => { setStatus(event.target.value); setOffset(0); }}>
@@ -2397,6 +2212,7 @@ function ProfilesTab() {
                   <th>Hesap sahibi</th>
                   <th>Banka</th>
                   <th>Referans</th>
+                  <th>Varış adresi</th>
                   <th>Para birimi</th>
                   <th>Durum</th>
                   <th />
@@ -2411,6 +2227,24 @@ function ProfilesTab() {
                     <td>{row.account_holder_name}</td>
                     <td>{row.bank_name ?? '—'}</td>
                     <td>{row.provider_reference ?? '—'}</td>
+                    <td>
+                      {isCryptoProfile(row) ? (
+                        <div>
+                          <span className="cell-sub">
+                            {cryptoAssetLabel(row.crypto_asset)} · {cryptoNetworkLabel(row.crypto_network)}
+                          </span>
+                          {row.crypto_address ? (
+                            <span className="mono small">
+                              <CopyText value={row.crypto_address} />
+                            </span>
+                          ) : (
+                            <span className="muted">adres kaydı yok</span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </td>
                     <td>{row.currency_code}</td>
                     <td><Status map={PROFILE_STATUS} value={row.verification_status} /></td>
                     <td>
@@ -2844,7 +2678,6 @@ function SettingsTab() {
     attribution_window_days: string;
     exclusivity_default: boolean;
     payout_provider: string;
-    verification_countries: string;
     applications_open: boolean;
     commission_hold_days: string;
   } | null>(null);
@@ -2871,7 +2704,6 @@ function SettingsTab() {
         attribution_window_days: String(data.attribution_window_days),
         exclusivity_default: data.exclusivity_default,
         payout_provider: data.payout_provider ?? '',
-        verification_countries: (data.verification_required_countries ?? []).join(', '),
         applications_open: data.applications_open ?? true,
         commission_hold_days: String(data.commission_hold_days ?? 14),
       }
@@ -2891,10 +2723,6 @@ function SettingsTab() {
           attribution_window_days: model.attribution_window_days.trim(),
           exclusivity_default: model.exclusivity_default,
           payout_provider: model.payout_provider.trim() || null,
-          verification_required_countries: model.verification_countries
-            .split(',')
-            .map((value) => value.trim().toUpperCase())
-            .filter(Boolean),
           applications_open: model.applications_open,
           commission_hold_days: model.commission_hold_days.trim(),
         },
@@ -3020,12 +2848,6 @@ function SettingsTab() {
                 placeholder="örn. manual"
               />
             </Field>
-            <Field label="Doğrulama zorunlu ülkeler" hint="Virgülle ayrılmış ISO ülke kodları">
-              <input
-                value={model.verification_countries}
-                onChange={(event) => setForm({ ...model, verification_countries: event.target.value })}
-              />
-            </Field>
             <Field label="Ajans başvuruları" hint="Kapalıyken yeni başvurular ve taslak gönderimi engellenir.">
               <select
                 value={model.applications_open ? 'true' : 'false'}
@@ -3110,6 +2932,7 @@ export function Agencies() {
       { id: 'applications', label: 'Başvurular', allowed: hasPermission('agencies.view') },
       { id: 'webApplications', label: 'Web Başvuruları', allowed: hasPermission('agencies.view') },
       { id: 'agencies', label: 'Ajanslar', allowed: hasPermission('agencies.view') },
+      { id: 'succession', label: 'Devralma', allowed: hasPermission('agencies.view') },
       { id: 'plans', label: 'Komisyon Planları', allowed: hasPermission('agencies.view') },
       { id: 'ledger', label: 'Komisyon Defteri', allowed: hasPermission('agencies.finance') },
       { id: 'payouts', label: 'Ödemeler', allowed: hasPermission('agencies.payouts.manage') },
@@ -3124,9 +2947,29 @@ export function Agencies() {
   const tabIds = useMemo(() => tabs.map((item) => item.id), [tabs]);
   const defaultTab: AgencyTab = tabs[0]?.id ?? 'overview';
   const [active, setTab] = useTabParam<AgencyTab>(tabIds, defaultTab);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [refreshKey, setRefreshKey] = useState(0);
   const [openApplication, setOpenApplication] = useState<string | null>(null);
+  const applicationParam = searchParams.get('applicationId');
   const changed = () => setRefreshKey((value) => value + 1);
+
+  // Bildirimden gelen başvuru kimliği varsa ilgili başvuru penceresi açılır.
+  useEffect(() => {
+    if (!applicationParam) return;
+    if (tabs.some((item) => item.id === 'applications')) {
+      setTab('applications');
+      setOpenApplication(applicationParam);
+    }
+  }, [applicationParam, setTab, tabs]);
+
+  const closeApplication = () => {
+    setOpenApplication(null);
+    if (applicationParam) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('applicationId');
+      setSearchParams(next, { replace: true });
+    }
+  };
 
   return (
     <>
@@ -3144,6 +2987,7 @@ export function Agencies() {
         {active === 'applications' && <ApplicationsTab onChanged={changed} />}
         {active === 'webApplications' && <PartnerApplicationsTab />}
         {active === 'agencies' && <AgenciesTab onChanged={changed} />}
+        {active === 'succession' && <SuccessionTab />}
         {active === 'plans' && <PlansTab />}
         {active === 'ledger' && <LedgerTab />}
         {active === 'payouts' && <PayoutsTab />}
@@ -3156,10 +3000,94 @@ export function Agencies() {
       {openApplication && (
         <ApplicationModal
           id={openApplication}
-          onClose={() => setOpenApplication(null)}
+          onClose={closeApplication}
           onChanged={changed}
         />
       )}
     </>
+  );
+}
+
+/** Saniyeyi kısa "sa dk" biçimine çevirir (aday analizi görüşme süresi). */
+function fmtSecondsLabel(total: number | null | undefined): string {
+  const sec = Math.max(0, Math.round(total ?? 0));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  if (h > 0) return `${h} sa ${m} dk`;
+  if (m > 0) return `${m} dk`;
+  return `${sec} sn`;
+}
+
+/** Başvuran adayın özet istatistikleri (tamamı sunucu raporundan). */
+function ApplicantStats({ report }: { report: UserReport }) {
+  const calls = report.summary.calls;
+  const gifts = report.summary.gifts;
+  const earnings = report.summary.earnings;
+  const wallet = report.earnings_wallet;
+  const currency = wallet.currency || 'USD';
+  const account = accountStatus(report.identity.status);
+  return (
+    <div className="stats-grid">
+      <Stat label="Kayıt" value={formatDate(report.identity.created_at)} compact />
+      <Stat
+        label="Son görülme"
+        value={report.identity.online ? 'Çevrimiçi' : formatDateTime(report.identity.last_seen_at)}
+        tone={report.identity.online ? 'positive' : 'default'}
+        compact
+      />
+      <Stat label="Hesap durumu" value={account.label} compact />
+      <Stat
+        label="Satın alınan coin"
+        value={formatCoins(report.wallet.purchased_coins)}
+        hint={`Bonus ${formatCoins(report.wallet.bonus_coins)}`}
+        tone="accent"
+        compact
+      />
+      <Stat
+        label="Harcanan coin"
+        value={formatCoins(report.wallet.spent_coins)}
+        hint={`Kalan ${formatCoins(report.wallet.total_coins)}`}
+        compact
+      />
+      <Stat
+        label="Görüşme"
+        value={formatNumber(calls?.total ?? 0)}
+        hint={`${fmtSecondsLabel(calls?.seconds ?? 0)} · ${formatCoins(calls?.coins_spent ?? 0)} coin`}
+        compact
+      />
+      <Stat
+        label="Gönderilen hediye"
+        value={formatNumber(gifts.sent_count)}
+        hint={`${formatCoins(gifts.sent_coins)} coin`}
+        compact
+      />
+      <Stat
+        label="Alınan hediye"
+        value={formatNumber(gifts.received_count)}
+        hint={`${formatCoins(gifts.received_coins)} coin`}
+        tone="positive"
+        compact
+      />
+      <Stat
+        label="Net kazanç"
+        value={earnings ? formatMoneyMinor(earnings.net_minor, currency) : '—'}
+        hint={
+          earnings
+            ? `${formatNumber(earnings.count)} kayıt · brüt ${formatMoneyMinor(earnings.gross_minor, currency)}`
+            : 'Kazanç kaydı yok'
+        }
+        tone="positive"
+        compact
+      />
+      <Stat
+        label="Çekilebilir bakiye"
+        value={formatMoneyMinor(wallet.available_minor, currency)}
+        hint={`Bekleyen ${formatMoneyMinor(wallet.pending_minor, currency)} · Çekilen ${formatMoneyMinor(
+          wallet.withdrawn_minor,
+          currency,
+        )}`}
+        compact
+      />
+    </div>
   );
 }

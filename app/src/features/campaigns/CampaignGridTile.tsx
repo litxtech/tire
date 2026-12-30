@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useState } from 'react';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { useI18n } from '@/i18n';
@@ -14,11 +15,15 @@ import { campaignTemplate } from './templates';
  *   * window   — tek pencere boyutunda kare.
  *   * portrait — dikdörtgen, iki pencere yüksekliğinde; not uzun yazılabilir.
  * Yönetici görsel yüklediyse görsel tam basar, üzerine okunabilirlik taraması
- * düşer; yüklemediyse şablonun doygun gradyanı zemini doldurur.
+ * düşer; yüklemediyse şablonun doygun gradyanı zemini doldurur. Video medyalı
+ * pencerede karo açılınca video sessizce ilk 3 saniyesini oynatıp durur;
+ * dokununca tam ekran oynatıcıda hemen baştan çalar.
  */
 export type CampaignGridLayout = 'strip' | 'window' | 'portrait';
 
 const SCRIM = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.35)', 'rgba(0,0,0,0.78)'] as const;
+/** Karodaki sessiz video önizlemesinin süresi (milisaniye). */
+const PREVIEW_MS = 3000;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -31,6 +36,7 @@ export function CampaignGridTile({
   height,
   onPress,
   style,
+  autoplay = true,
 }: {
   banner: CampaignBannerContent;
   layout: CampaignGridLayout;
@@ -38,22 +44,111 @@ export function CampaignGridTile({
   height: number;
   onPress: () => void;
   style?: StyleProp<ViewStyle>;
+  /** Video penceresi açılınca ilk 3 saniyeyi sessiz oynatsın mı; yönetici listeleri kapatır. */
+  autoplay?: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const template = campaignTemplate(banner.template);
   const [pressed] = useState(() => new Animated.Value(1));
   const isStrip = layout === 'strip';
   const hasImage = Boolean(banner.image);
+  /** Video medyalı karo: kapak resmi varsa o basar, yoksa koyu zemin + oynat diski. */
+  const isVideo = banner.mediaKind === 'video' && Boolean(banner.videoUrl);
+  /** Bağlantısız resmî paylaşım: "SIGO" rozeti ve tam ekran açma ipucu gösterilir. */
+  const official = Boolean(banner.linkless);
+
+  // Kısa sessiz önizleme: hazır olur olmaz oynar, 3 saniye sonra durur. Hata
+  // olursa ya da yönetici listesindeyse oynatıcı hiç kurulmaz; kapak+dis kalır.
+  const previewUrl = isVideo && autoplay ? banner.videoUrl ?? null : null;
+  const player = useVideoPlayer(previewUrl, (instance) => {
+    instance.muted = true;
+    instance.loop = false;
+    instance.bufferOptions = { preferredForwardBufferDuration: 4, minBufferForPlayback: 1 };
+  });
+  const [previewing, setPreviewing] = useState(false);
+
+  useEffect(() => {
+    if (!previewUrl) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const sub = player.addListener('playingChange', ({ isPlaying }) => {
+      if (cancelled) return;
+      if (!isPlaying) {
+        setPreviewing(false);
+        return;
+      }
+      setPreviewing(true);
+      if (timer == null) {
+        timer = setTimeout(() => {
+          if (cancelled) return;
+          try {
+            player.pause();
+          } catch {
+            // oynatıcı kapanmışsa yoksay
+          }
+          setPreviewing(false);
+        }, PREVIEW_MS);
+      }
+    });
+    try {
+      player.replay();
+      player.play();
+    } catch {
+      // oynatıcı hazır değilse sessizce geç
+    }
+    return () => {
+      cancelled = true;
+      if (timer != null) clearTimeout(timer);
+      try {
+        sub.remove();
+      } catch {
+        // abonelik zaten kapanmışsa yoksay
+      }
+      try {
+        player.pause();
+      } catch {
+        // oynatıcı kapanmışsa yoksay
+      }
+      setPreviewing(false);
+    };
+  }, [player, previewUrl]);
   /** Küçük karolarda yazı ölçeği düşer, tam genişlik bantta yükselir. */
   const scale = clamp(width / (isStrip ? 340 : 150), 0.78, 1.2);
   const titleSize = Math.round(13.5 * scale * 2) / 2;
   const bodySize = Math.round(11.5 * scale * 2) / 2;
   const noteLines = layout === 'portrait' ? 4 : isStrip ? 2 : 1;
   const showNote = Boolean(banner.note) && (layout === 'portrait' || isStrip || !banner.subtitle);
+  const playDisc = isStrip ? 26 : clamp(Math.round(Math.min(width, height) * 0.28), 30, 44);
 
   const press = (toValue: number) => {
-    Animated.spring(pressed, { toValue, speed: 34, bounciness: 4, useNativeDriver: true }).start();
+    // Hızlı dokunuş: yay kısa sürede oturur, zıplamadan yerine gelir.
+    Animated.spring(pressed, { toValue, speed: 50, bounciness: 0, useNativeDriver: true }).start();
   };
+
+  /** Sol üst köşedeki tür rozeti: resmî bağlantısız paylaşımda "SIGO". */
+  const kindTag = official ? (
+    <View style={[styles.tag, styles.officialTag]}>
+      <Ionicons name="shield-checkmark" size={9} color="#FFFFFF" />
+      <AppText style={styles.tagText}>SIGO</AppText>
+    </View>
+  ) : (
+    <View style={styles.tag}>
+      <AppText style={styles.tagText}>{t('campaign.tag')}</AppText>
+    </View>
+  );
+
+  const playBadge = isVideo && !previewing ? (
+    <View pointerEvents="none" style={styles.playCenter}>
+      <View
+        style={[
+          styles.playDisc,
+          { width: playDisc, height: playDisc, borderRadius: playDisc / 2 },
+        ]}
+      >
+        <Ionicons name="play" size={Math.round(playDisc * 0.5)} color="#FFFFFF" />
+      </View>
+    </View>
+  ) : null;
 
   const text = (
     <View style={{ flex: 1, gap: 2 }}>
@@ -77,9 +172,14 @@ export function CampaignGridTile({
       {banner.ctaLabel ? (
         <View style={[styles.cta, { backgroundColor: template.colors[0] }]}>
           <AppText numberOfLines={1} color={template.ink} style={styles.ctaText}>
-            {banner.ctaLabel.toLocaleUpperCase('tr-TR')}
+            {banner.ctaLabel.toLocaleUpperCase(locale)}
           </AppText>
           <Ionicons name="arrow-forward" size={11} color={template.ink} />
+        </View>
+      ) : official ? (
+        // Bağlantısız paylaşımda buton yazısı yoksa yalnızca "tam ekran aç" ipucu durur.
+        <View style={[styles.cta, styles.ctaReveal]}>
+          <Ionicons name={isVideo ? 'play' : 'expand-outline'} size={11} color="#FFFFFF" />
         </View>
       ) : null}
     </View>
@@ -96,6 +196,17 @@ export function CampaignGridTile({
     />
   ) : null;
 
+  /** Sessiz 3 saniyelik önizleme katmanı: kapak/zeminin üstünde, yazı ve rozetlerin altında. */
+  const videoLayer = previewUrl ? (
+    <VideoView
+      player={player}
+      style={StyleSheet.absoluteFill}
+      nativeControls={false}
+      contentFit="cover"
+      pointerEvents="none"
+    />
+  ) : null;
+
   return (
     <Animated.View style={{ transform: [{ scale: pressed }] }}>
       <Pressable
@@ -108,17 +219,33 @@ export function CampaignGridTile({
       >
         {isStrip ? (
           <View style={styles.stripRow}>
-            {hasImage ? (
+            {hasImage || isVideo ? (
               <View style={styles.stripMedia}>
-                {cover}
-                <LinearGradient
-                  colors={['rgba(0,0,0,0.10)', 'rgba(0,0,0,0.45)']}
-                  style={StyleSheet.absoluteFill}
-                  pointerEvents="none"
-                />
-                <View style={styles.stripMediaIcon}>
-                  <Ionicons name={template.icon} size={20} color={template.ink} />
-                </View>
+                {hasImage ? (
+                  <>
+                    {cover}
+                    <LinearGradient
+                      colors={['rgba(0,0,0,0.10)', 'rgba(0,0,0,0.45)']}
+                      style={StyleSheet.absoluteFill}
+                      pointerEvents="none"
+                    />
+                  </>
+                ) : (
+                  <LinearGradient
+                    colors={['#2A3347', '#0C0E14']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                )}
+                {videoLayer}
+                {isVideo ? (
+                  playBadge
+                ) : hasImage ? (
+                  <View style={styles.stripMediaIcon}>
+                    <Ionicons name={template.icon} size={20} color={template.ink} />
+                  </View>
+                ) : null}
               </View>
             ) : (
               <LinearGradient
@@ -139,13 +266,11 @@ export function CampaignGridTile({
             ) : null}
             <View style={styles.stripBody}>
               <View style={styles.tagRowStatic}>
-                <View style={styles.tag}>
-                  <AppText style={styles.tagText}>{t('campaign.tag')}</AppText>
-                </View>
+                {kindTag}
                 {banner.badge ? (
                   <View style={[styles.tag, styles.badgeStrong]}>
                     <AppText style={[styles.tagText, { color: template.ink }]}>
-                      {banner.badge.toLocaleUpperCase('tr-TR')}
+                      {banner.badge.toLocaleUpperCase(locale)}
                     </AppText>
                   </View>
                 ) : null}
@@ -155,34 +280,42 @@ export function CampaignGridTile({
           </View>
         ) : (
           <>
-            {cover ?? (
-              <LinearGradient
-                colors={template.colors as unknown as [string, string, string]}
-                start={{ x: 0, y: 0.1 }}
-                end={{ x: 1, y: 0.9 }}
-                style={StyleSheet.absoluteFill}
-              />
-            )}
+            {cover ??
+              (isVideo ? (
+                <LinearGradient
+                  colors={['#2A3347', '#0C0E14']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+              ) : (
+                <LinearGradient
+                  colors={template.colors as unknown as [string, string, string]}
+                  start={{ x: 0, y: 0.1 }}
+                  end={{ x: 1, y: 0.9 }}
+                  style={StyleSheet.absoluteFill}
+                />
+              ))}
+            {videoLayer}
             {/* Okunabilirlik taraması: görsel olsa da olmasa da yazı altta kalır. */}
             <LinearGradient
-              colors={hasImage ? SCRIM : ['rgba(0,0,0,0)', 'rgba(0,0,0,0.22)']}
-              locations={hasImage ? [0.25, 0.62, 1] : [0, 1]}
+              colors={hasImage || isVideo ? SCRIM : ['rgba(0,0,0,0)', 'rgba(0,0,0,0.22)']}
+              locations={hasImage || isVideo ? [0.25, 0.62, 1] : [0, 1]}
               style={StyleSheet.absoluteFill}
               pointerEvents="none"
             />
-            {!hasImage ? (
+            {!hasImage && !isVideo ? (
               <View pointerEvents="none" style={styles.watermark}>
                 <Ionicons name={template.icon} size={Math.round(width * 0.62)} color="rgba(255,255,255,0.16)" />
               </View>
             ) : null}
+            {!isStrip ? playBadge : null}
             <View pointerEvents="none" style={styles.tagRow}>
-              <View style={styles.tag}>
-                <AppText style={styles.tagText}>{t('campaign.tag')}</AppText>
-              </View>
+              {kindTag}
               {banner.badge ? (
                 <View style={[styles.tag, styles.badgeStrong]}>
                   <AppText style={[styles.tagText, { color: template.ink }]}>
-                    {banner.badge.toLocaleUpperCase('tr-TR')}
+                    {banner.badge.toLocaleUpperCase(locale)}
                   </AppText>
                 </View>
               ) : null}
@@ -197,11 +330,12 @@ export function CampaignGridTile({
 
 const styles = StyleSheet.create({
   frame: {
-    borderRadius: 8,
+    // Izgaranın yumuşak, oval karolarıyla aynı köşe yarıçapı; kenarlık silik.
+    borderRadius: 20,
     overflow: 'hidden',
     backgroundColor: '#0E1116',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderColor: 'rgba(255,255,255,0.06)',
   },
   stripRow: {
     flex: 1,
@@ -245,12 +379,39 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   tag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 999,
     backgroundColor: 'rgba(0,0,0,0.5)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.28)',
+  },
+  /** Resmî (bağlantısız) paylaşım rozeti: çerçevesi daha belirgin. */
+  officialTag: {
+    backgroundColor: 'rgba(0,0,0,0.58)',
+    borderColor: 'rgba(255,255,255,0.55)',
+    paddingHorizontal: 7,
+  },
+  playCenter: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  playDisc: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.46)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.72)',
+    // iOS oynat üçgeninin optik merkezi: iconu hafif sağa iter.
+    paddingLeft: 3,
   },
   tagRowStatic: {
     flexDirection: 'row',
@@ -296,5 +457,12 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '900',
     letterSpacing: 0.2,
+  },
+  /** Bağlantısız paylaşımın "tam ekran aç" ipucu diski. */
+  ctaReveal: {
+    backgroundColor: 'rgba(255,255,255,0.20)',
+    paddingHorizontal: 0,
+    width: 24,
+    justifyContent: 'center',
   },
 });

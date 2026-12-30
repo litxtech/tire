@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { SIGO_BRAND } from '@/constants/brand';
 import { colors, radius, spacing } from '@/constants/theme';
@@ -77,14 +78,61 @@ export function WalletMetric({
   );
 }
 
+/** Bölüm başlığındaki dışa aktarma (PDF) düğmesi. */
+export function WalletExportButton({
+  label,
+  busy = false,
+  onPress,
+}: {
+  label: string;
+  busy?: boolean;
+  onPress: () => void;
+}) {
+  const { mode } = useTheme();
+  const v = walletVisuals(mode);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ busy }}
+      disabled={busy}
+      onPress={onPress}
+      hitSlop={6}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        height: 28,
+        paddingHorizontal: spacing.sm,
+        borderRadius: radius.full,
+        backgroundColor: v.soft,
+        borderWidth: 1,
+        borderColor: v.border,
+        opacity: busy ? 0.7 : pressed ? 0.75 : 1,
+      })}
+    >
+      {busy ? (
+        <ActivityIndicator size="small" color={SIGO_BRAND.primary} />
+      ) : (
+        <Ionicons name="download-outline" size={13} color={SIGO_BRAND.primary} />
+      )}
+      <AppText variant="small" color={SIGO_BRAND.primary} style={{ fontWeight: '700' }}>
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
 export function WalletSectionHeader({
   title,
   actionLabel,
   onAction,
+  trailing,
 }: {
   title: string;
   actionLabel?: string;
   onAction?: () => void;
+  trailing?: ReactNode;
 }) {
   return (
     <View
@@ -99,6 +147,7 @@ export function WalletSectionHeader({
       <AppText variant="heading" style={{ flex: 1 }}>
         {title}
       </AppText>
+      {trailing}
       {actionLabel && onAction ? (
         <Pressable accessibilityRole="button" onPress={onAction} hitSlop={8}>
           <AppText variant="caption" color={SIGO_BRAND.primary} style={{ fontWeight: '600' }}>

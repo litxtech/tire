@@ -24,7 +24,7 @@ export const BEST_VIDEO_APP_LANDINGS = [
     'There is no single best video chat app for everyone. The right choice depends on whether you want public live rooms, random matching or private one-to-one conversation. This guide explains the difference and where Sigo fits.',
     [
       ['Three formats cover most video chat apps', 'Voice and party-room apps are built for groups and shared audio; live-streaming platforms are built for broadcasts and watching; random video roulette pairs you instantly with strangers; chat-first apps such as Sigo put a profile and a private message before any camera. Knowing which format you want avoids disappointing downloads.'],
-      ['Where Sigo fits', 'Sigo is a chat-first app for adults 18+. You browse nearby profiles by approximate distance, open one and message privately. Voice or video calls start only from an existing chat when both people agree, and messages can be translated in the chat when languages differ. There is no public feed, live broadcast, group room or random pairing.'],
+      ['Where Sigo fits', 'Sigo is a chat-first app for adults 18+. You browse nearby profiles by approximate distance, open one and message privately. Voice or video calls start only from an existing chat when both people agree, and messages can be translated in the chat when languages differ. The feed, live broadcast, group rooms and random pairing are all optional.'],
       ['How to judge any video chat app', 'Check the publisher name on the official App Store or Google Play listing, confirm the age rule, read what is free and what costs coins, and look for block and report inside profiles, chats and calls. Sigo is published by LitxTech at sigochat.com; other app names mentioned on this site belong to their owners and Sigo is not affiliated with them.'],
     ],
     [
@@ -40,7 +40,7 @@ export const BEST_VIDEO_APP_LANDINGS = [
     'Herkes için tek bir en iyi görüntülü sohbet uygulaması yoktur. Doğru seçim; herkese açık canlı odalar mı, rastgele eşleşme mi yoksa özel bire bir konuşma mı istediğine bağlıdır. Bu rehber farkı ve Sigo’nun nerede durduğunu anlatır.',
     [
       ['Görüntülü sohbet uygulamaları üç ana formatta toplanır', 'Sesli ve parti odası uygulamaları gruplar ve ortak ses için tasarlanır; canlı yayın platformları yayın açmaya ve izlemeye odaklanır; rastgele görüntülü rulet seni anında bir yabancıyla eşleştirir; Sigo gibi sohbet öncelikli uygulamalar ise kameradan önce profil ve özel mesajı koyar. Hangi formatı istediğini bilmek hayal kırıklığı yaratan indirmeleri önler.'],
-      ['Sigo nerede duruyor?', 'Sigo 18 yaş ve üzeri yetişkinler için sohbet öncelikli bir uygulamadır. Yakınındaki profilleri yaklaşık mesafeye göre görür, birini açar ve özel mesaj yazarsın. Sesli veya görüntülü arama yalnızca mevcut sohbet içinden ve iki taraf da istediğinde başlar; dil farklıysa mesajlar sohbette çevrilebilir. Herkese açık akış, canlı yayın, grup odası veya rastgele eşleşme yoktur.'],
+      ['Sigo nerede duruyor?', 'Sigo 18 yaş ve üzeri yetişkinler için sohbet öncelikli bir uygulamadır. Yakınındaki profilleri yaklaşık mesafeye göre görür, birini açar ve özel mesaj yazarsın. Sesli veya görüntülü arama yalnızca mevcut sohbet içinden ve iki taraf da istediğinde başlar; dil farklıysa mesajlar sohbette çevrilebilir. Akış, canlı yayın ve grup odası isteğe bağlıdır; rastgele eşleşme yoktur.'],
       ['Her görüntülü sohbet uygulaması nasıl değerlendirilir?', 'Resmi App Store veya Google Play sayfasında yayıncı adını kontrol et, yaş kuralını doğrula, nelerin ücretsiz olduğunu ve coin’in nereye harcandığını oku; profil, sohbet ve aramalarda engelle ve bildir araçlarını ara. Sigo, LitxTech tarafından sigochat.com’da yayımlanır; bu sitede adı geçen diğer uygulamalar sahiplerine aittir ve Sigo onlarla bağlantılı değildir.'],
     ],
     [
@@ -72,7 +72,7 @@ export const BEST_VIDEO_APP_LANDINGS = [
     'لا يوجد أفضل تطبيق دردشة فيديو واحد للجميع. الاختيار الصحيح يعتمد على ما إذا كنت تريد غرفاً عامة مباشرة أو مطابقة عشوائية أو محادثة خاصة فردية. يشرح هذا الدليل الفرق وموقع Sigo.',
     [
       ['ثلاث صيغ تجمع معظم التطبيقات', 'تطبيقات الصوت وغرف الحفلات مبنية للمجموعات والصوت المشترك؛ منصات البث المباشر مبنية للبث والمشاهدة؛ عجلة الفيديو العشوائية تربطك فوراً بغرباء؛ التطبيقات التي تبدأ بالدردشة مثل Sigo تضع الملف والرسالة الخاصة قبل الكاميرا. معرفة الصيغة المطلوبة توفر عليك تنزيلات مخيبة.'],
-      ['أين يقع Sigo؟', 'Sigo تطبيق للبالغين 18+ يبدأ بالدردشة. ترى الملفات القريبة حسب المسافة التقريبية، تفتح ملفاً وترسل رسالة خاصة. تبدأ المكالمات الصوتية أو المرئية فقط من دردشة موجودة وعندما يوافق الطرفان، ويمكن ترجمة الرسائل داخل الدردشة عند اختلاف اللغة. لا يوجد حائط عام أو بث مباشر أو غرفة جماعية أو مطابقة عشوائية.'],
+      ['أين يقع Sigo؟', 'Sigo تطبيق للبالغين 18+ يبدأ بالدردشة. ترى الملفات القريبة حسب المسافة التقريبية، تفتح ملفاً وترسل رسالة خاصة. تبدأ المكالمات الصوتية أو المرئية فقط من دردشة موجودة وعندما يوافق الطرفان، ويمكن ترجمة الرسائل داخل الدردشة عند اختلاف اللغة. الحائط العام اختياري أو بث مباشر أو غرفة جماعية أو مطابقة عشوائية.'],
       ['كيف تقيّم أي تطبيق دردشة فيديو؟', 'تحقق من اسم الناشر في صفحة App Store أو Google Play الرسمية، وتأكد من شرط العمر، واقرأ ما هو مجاني وما يستهلك العملات، وابحث عن الحظر والإبلاغ داخل الملفات والدردشات والمكالمات. يصدر Sigo من LitxTech على sigochat.com؛ أسماء التطبيقات الأخرى المذكورة هنا تخص أصحابها وSigo غير مرتبط بها.'],
     ],
     [
@@ -88,7 +88,7 @@ export const BEST_VIDEO_APP_LANDINGS = [
     'Walang isang pinakamahusay na video chat app para sa lahat. Depende ang tamang pili kung gusto mo ng pampublikong live rooms, random matching o pribadong 1-on-1 na usapan. Ipinapaliwanag dito ang pagkakaiba at kung saan bagay ang Sigo.',
     [
       ['Tatlong format ang sumasaklaw sa halos lahat ng app', 'Ang voice at party-room apps ay para sa grupo at shared audio; ang live-streaming platforms ay para sa broadcast at panonood; ang random video roulette ay agad kang ipapares sa isang estranghero; ang chat-first apps tulad ng Sigo ay inuuna ang profile at pribadong mensahe bago ang camera. Alam ang format na gusto mo ay nakakaiwas sa disappointing na download.'],
-      ['Saan bagay ang Sigo', 'Ang Sigo ay chat-first app para sa mga adultong 18+. Tinitingnan mo ang malalapit na profile ayon sa approximate distance, bubuksan ang isa at magme-message nang pribado. Ang voice o video call ay nagsisimula lamang sa existing chat kapag parehong pumayag, at maaaring i-translate ang mga mensahe sa chat kapag magkaiba ang wika. Walang public feed, live broadcast, group room o random pairing.'],
+      ['Saan bagay ang Sigo', 'Ang Sigo ay chat-first app para sa mga adultong 18+. Tinitingnan mo ang malalapit na profile ayon sa approximate distance, bubuksan ang isa at magme-message nang pribado. Ang voice o video call ay nagsisimula lamang sa existing chat kapag parehong pumayag, at maaaring i-translate ang mga mensahe sa chat kapag magkaiba ang wika. Ang feed, ang live rooms at ang group rooms ay opsyonal, at opt-in lang ang pairing.'],
       ['Paano suriin ang anumang video chat app', 'Tingnan ang pangalan ng publisher sa opisyal na App Store o Google Play listing, siguraduhin ang age rule, basahin kung ano ang libre at ano ang may coins, at hanapin ang block at report sa profile, chat at call. Ang Sigo ay inilalathala ng LitxTech sa sigochat.com; ang ibang app names sa site na ito ay pag-aari ng kanilang may-ari at walang kaugnayan ang Sigo sa kanila.'],
     ],
     [
@@ -120,7 +120,7 @@ export const BEST_VIDEO_APP_LANDINGS = [
     'Il n’existe pas une seule meilleure app de chat vidéo pour tout le monde. Le bon choix dépend de votre envie : salons publics en direct, mise en relation aléatoire ou conversation privée en tête-à-tête. Ce guide explique la différence et la place de Sigo.',
     [
       ['Trois formats regroupent presque toutes les apps', 'Les apps vocales et salons de fête servent les groupes et l’audio partagé ; les plateformes de streaming visent la diffusion et le visionnage ; la roulette vidéo aléatoire vous associe aussitôt à un inconnu ; les apps qui privilégient le chat, comme Sigo, placent le profil et le message privé avant la caméra. Savoir quel format vous voulez évite les téléchargements décevants.'],
-      ['La place de Sigo', 'Sigo est une app pour adultes 18+ qui commence par le chat. Vous parcourez des profils proches par distance approximative, en ouvrez un et écrivez en privé. Les appels vocaux ou vidéo démarrent uniquement depuis un chat existant et quand les deux personnes sont d’accord ; les messages peuvent être traduits dans le chat si les langues diffèrent. Pas de fil public, de direct, de salon de groupe ni de mise en relation aléatoire.'],
+      ['La place de Sigo', 'Sigo est une app pour adultes 18+ qui commence par le chat. Vous parcourez des profils proches par distance approximative, en ouvrez un et écrivez en privé. Les appels vocaux ou vidéo démarrent uniquement depuis un chat existant et quand les deux personnes sont d’accord ; les messages peuvent être traduits dans le chat si les langues diffèrent. Le fil est optionnel, de direct, de salon de groupe ni de mise en relation aléatoire.'],
       ['Comment évaluer une app de chat vidéo', 'Vérifiez le nom de l’éditeur sur la fiche officielle App Store ou Google Play, contrôlez la limite d’âge, lisez ce qui est gratuit et ce qui coûte des pièces, et repérez bloquer et signaler dans les profils, chats et appels. Sigo est éditée par LitxTech sur sigochat.com ; les noms d’autres apps cités ici appartiennent à leurs propriétaires et Sigo n’y est pas affiliée.'],
     ],
     [
@@ -136,7 +136,7 @@ export const BEST_VIDEO_APP_LANDINGS = [
     'Es gibt nicht die eine beste Videochat-App für alle. Die richtige Wahl hängt davon ab, ob du öffentliche Live-Räume, Zufalls-Matching oder ein privates Eins-zu-eins-Gespräch suchst. Dieser Leitfaden erklärt die Unterschiede und die Rolle von Sigo.',
     [
       ['Drei Formate decken fast alle Apps ab', 'Sprach- und Party-Apps sind für Gruppen und gemeinsames Audio gedacht; Streaming-Plattformen für Sendungen und Zuschauen; die Zufalls-Videorulette verbindet dich sofort mit Fremden; chat-first Apps wie Sigo setzen Profil und private Nachricht vor die Kamera. Wer sein Format kennt, vermeidet enttäuschende Downloads.'],
-      ['Wo Sigo hineinpasst', 'Sigo ist eine chat-first App für Erwachsene ab 18. Du siehst Profile in der Nähe nach ungefährer Entfernung, öffnest eines und schreibst privat. Sprach- oder Videoanrufe starten nur aus einem bestehenden Chat und wenn beide zustimmen; Nachrichten können im Chat übersetzt werden, wenn die Sprachen verschieden sind. Es gibt keinen öffentlichen Feed, keine Live-Sendung, keine Gruppenräume und kein Zufalls-Matching.'],
+      ['Wo Sigo hineinpasst', 'Sigo ist eine chat-first App für Erwachsene ab 18. Du siehst Profile in der Nähe nach ungefährer Entfernung, öffnest eines und schreibst privat. Sprach- oder Videoanrufe starten nur aus einem bestehenden Chat und wenn beide zustimmen; Nachrichten können im Chat übersetzt werden, wenn die Sprachen verschieden sind. Es gibt einen optionalen Feed, optionale Live-Sendungen und Gruppenräume, aber kein Zufalls-Matching.'],
       ['So bewertest du jede Videochat-App', 'Prüfe den Herausgeber im offiziellen App-Store- oder Google-Play-Eintrag, die Altersregel, was kostenlos ist und wofür Coins gelten, und suche Blockieren und Melden in Profilen, Chats und Anrufen. Sigo wird von LitxTech auf sigochat.com herausgegeben; Namen anderer Apps auf dieser Seite gehören ihren Inhabern und Sigo ist mit ihnen nicht verbunden.'],
     ],
     [
@@ -152,7 +152,7 @@ export const BEST_VIDEO_APP_LANDINGS = [
     'Единого лучшего приложения для видеочата для всех нет. Правильный выбор зависит от того, что вам нужно: публичные комнаты, случайный подбор или приватный разговор один на один. Здесь мы объясняем разницу и место Sigo.',
     [
       ['Три формата охватывают почти все приложения', 'Голосовые и party-приложения созданы для групп и общего аудио; платформы прямых трансляций — для эфиров и просмотра; случайная видеорулетка сразу соединяет с незнакомцем; приложения с приоритетом чата, как Sigo, ставят профиль и личное сообщение перед камерой. Понимание формата избавляет от разочаровывающих установок.'],
-      ['Место Sigo', 'Sigo — приложение для взрослых 18+, где всё начинается с чата. Вы смотрите профили поблизости по примерному расстоянию, открываете один и пишете приватно. Голосовые и видеозвонки начинаются только из существующего чата и при согласии обоих, а сообщения можно переводить в чате при разных языках. Здесь нет публичной ленты, прямых эфиров, групповых комнат и случайного подбора.'],
+      ['Место Sigo', 'Sigo — приложение для взрослых 18+, где всё начинается с чата. Вы смотрите профили поблизости по примерному расстоянию, открываете один и пишете приватно. Голосовые и видеозвонки начинаются только из существующего чата и при согласии обоих, а сообщения можно переводить в чате при разных языках. Здесь публичная лента необязательна, прямых эфиров, групповых комнат и случайного подбора.'],
       ['Как оценить любое приложение для видеочата', 'Проверьте имя разработчика в официальной карточке App Store или Google Play, возрастное правило, что бесплатно и на что уходят монеты, а также блокировку и жалобы в профилях, чатах и звонках. Sigo выпускает LitxTech на sigochat.com; названия других приложений на сайте принадлежат их владельцам, и Sigo с ними не связан.'],
     ],
     [
@@ -168,7 +168,7 @@ export const BEST_VIDEO_APP_LANDINGS = [
     'सभी के लिए एक ही सर्वश्रेष्ठ वीडियो चैट ऐप नहीं है। सही चुनाव इस पर निर्भर करता है कि आप सार्वजनिक लाइव रूम, रैंडम मैचिंग या प्राइवेट वन-टू-वन बातचीत चाहते हैं। यह गाइड अंतर और Sigo की भूमिका समझाती है।',
     [
       ['लगभग सभी ऐप तीन फ़ॉर्मैट में आते हैं', 'वॉइस और पार्टी-रूम ऐप समूहों और साझा ऑडियो के लिए हैं; लाइव स्ट्रीमिंग प्लेटफ़ॉर्म प्रसारण और देखने के लिए; रैंडम वीडियो रूलेट आपको तुरंत अजनबी से जोड़ता है; Sigo जैसे चैट-फ़र्स्ट ऐप कैमरे से पहले प्रोफ़ाइल और प्राइवेट संदेश रखते हैं। फ़ॉर्मैट पहले जानने से निराश करने वाले डाउनलोड से बचाव होता है।'],
-      ['Sigo की जगह', 'Sigo 18+ वयस्कों के लिए चैट-फ़र्स्ट ऐप है। आप आसपास की प्रोफ़ाइल अनुमानित दूरी से देखते हैं, एक खोलते हैं और प्राइवेट मैसेज करते हैं। वॉइस या वीडियो कॉल केवल मौजूदा चैट से और दोनों की सहमति पर शुरू होते हैं; भाषा अलग होने पर संदेश चैट में अनुवाद किए जा सकते हैं। कोई पब्लिक फ़ीड, लाइव प्रसारण, ग्रुप रूम या रैंडम पेयरिंग नहीं है।'],
+      ['Sigo की जगह', 'Sigo 18+ वयस्कों के लिए चैट-फ़र्स्ट ऐप है। आप आसपास की प्रोफ़ाइल अनुमानित दूरी से देखते हैं, एक खोलते हैं और प्राइवेट मैसेज करते हैं। वॉइस या वीडियो कॉल केवल मौजूदा चैट से और दोनों की सहमति पर शुरू होते हैं; भाषा अलग होने पर संदेश चैट में अनुवाद किए जा सकते हैं। पब्लिक फ़ीड, लाइव प्रसारण और ग्रुप रूम वैकल्पिक हैं; रैंडम पेयरिंग नहीं है।'],
       ['किसी भी वीडियो चैट ऐप को कैसे परखें', 'आधिकारिक App Store या Google Play लिस्टिंग में प्रकाशक का नाम, उम्र का नियम, क्या मुफ़्त है और सिक्के कहाँ लगते हैं, यह देखें और प्रोफ़ाइल, चैट व कॉल में ब्लॉक और रिपोर्ट खोजें। Sigo को LitxTech sigochat.com पर प्रकाशित करता है; इस साइट पर अन्य ऐप्स के नाम उनके मालिकों के हैं और Sigo उनसे जुड़ा नहीं है।'],
     ],
     [
@@ -184,7 +184,7 @@ export const BEST_VIDEO_APP_LANDINGS = [
     'Tidak ada satu aplikasi video chat terbaik untuk semua orang. Pilihan tepat bergantung pada apakah Anda ingin ruang publik langsung, pencocokan acak, atau percakapan privat satu lawan satu. Panduan ini menjelaskan bedanya dan posisi Sigo.',
     [
       ['Tiga format mencakup hampir semua aplikasi', 'Aplikasi suara dan party room dibuat untuk grup dan audio bersama; platform siaran langsung untuk broadcast dan menonton; rolet video acak langsung memasangkan Anda dengan orang asing; aplikasi chat-first seperti Sigo menempatkan profil dan pesan privat sebelum kamera. Mengetahui format yang diinginkan mencegah unduhan yang mengecewakan.'],
-      ['Posisi Sigo', 'Sigo adalah aplikasi chat-first untuk dewasa 18+. Anda melihat profil terdekat berdasarkan jarak perkiraan, membuka satu, dan mengirim pesan privat. Panggilan suara atau video hanya dimulai dari chat yang ada dan saat kedua orang setuju; pesan dapat diterjemahkan di chat jika bahasa berbeda. Tidak ada feed publik, siaran langsung, ruang grup, atau pencocokan acak.'],
+      ['Posisi Sigo', 'Sigo adalah aplikasi chat-first untuk dewasa 18+. Anda melihat profil terdekat berdasarkan jarak perkiraan, membuka satu, dan mengirim pesan privat. Panggilan suara atau video hanya dimulai dari chat yang ada dan saat kedua orang setuju; pesan dapat diterjemahkan di chat jika bahasa berbeda. Feed, siaran langsung, dan ruang grup bersifat opsional, dan pencocokan berjalan opt-in.'],
       ['Cara menilai aplikasi video chat apa pun', 'Periksa nama pengembang di halaman resmi App Store atau Google Play, pastikan aturan usia, baca apa yang gratis dan apa yang memakai koin, serta cari blokir dan laporkan di profil, chat, dan panggilan. Sigo diterbitkan LitxTech di sigochat.com; nama aplikasi lain di situs ini milik pemiliknya dan Sigo tidak berafiliasi dengan mereka.'],
     ],
     [
@@ -199,7 +199,7 @@ export const BEST_VIDEO_APP_LANDINGS = [
     'แอปวิดีโอแชทที่ดีที่สุด 2026: เลือกตามรูปแบบ ไม่ใช่กระแส',
     'ไม่มีแอปวิดีโอแชทที่ดีที่สุดเพียงหนึ่งเดียวสำหรับทุกคน ตัวเลือกที่เหมาะสมขึ้นอยู่กับว่าคุณต้องการห้องไลฟ์สาธารณะ การจับคู่แบบสุ่ม หรือการสนทนาส่วนตัวหนึ่งต่อหนึ่ง บทความนี้อธิบายความต่างและตำแหน่งของ Sigo',
     [
-      ['สามรูปแบบครอบคลุมแอปส่วนใหญ่', 'แอปเสียงและปาร์ตี้รูมสร้างมาสำหรับกลุ่มและเสียงร่วม; แพลตฟอร์มไลฟ์สดเน้นการออกอากาศและการรับชม; รูเล็ตวิดีโอสุ่มจับคู่คุณกับคนแปลกหน้าทันที; แอปที่เริ่มจากแชทอย่าง Sigo วางโปรไฟล์และข้อความส่วนตัวก่อนกล้อง ไม่มีฟีดสาธารณะ ไม่มีไลฟ์ ไม่มีห้องกลุ่ม และไม่มีการจับคู่สุ่ม'],
+      ['สามรูปแบบครอบคลุมแอปส่วนใหญ่', 'แอปเสียงและปาร์ตี้รูมสร้างมาสำหรับกลุ่มและเสียงร่วม; แพลตฟอร์มไลฟ์สดเน้นการออกอากาศและการรับชม; รูเล็ตวิดีโอสุ่มจับคู่คุณกับคนแปลกหน้าทันที; แอปที่เริ่มจากแชทอย่าง Sigo วางโปรไฟล์และข้อความส่วนตัวก่อนกล้อง ฟีดสาธารณะและไลฟ์เป็นตัวเลือก, ห้องกลุ่มก็เป็นตัวเลือก และไม่มีการจับคู่สุ่ม'],
       ['Sigo อยู่ตรงไหน', 'Sigo เป็นแอปสำหรับผู้ใหญ่อายุ 18 ปีขึ้นไปที่เริ่มจากแชท คุณดูโปรไฟล์ใกล้เคียงตามระยะทางโดยประมาณ เปิดหนึ่งโปรไฟล์ แล้วส่งข้อความส่วนตัว วิดีโอคอลหรือเสียงเริ่มจากแชทที่มีอยู่และเมื่อทั้งสองฝ่ายตกลงกันเท่านั้น และแปลข้อความในแชทได้เมื่อภาษาต่างกัน'],
       ['วิธีประเมินแอปวิดีโอแชทใด ๆ', 'ตรวจชื่อผู้เผยแพร่ในหน้าร้าน App Store หรือ Google Play ยืนยันเงื่อนไขอายุ อ่านว่าอะไรฟรีและเหรียญใช้กับอะไร และดูฟีเจอร์บล็อกกับรายงานในโปรไฟล์ แชท และคอล Sigo เผยแพร่โดย LitxTech ที่ sigochat.com ชื่อแอปอื่นในเว็บนี้เป็นของเจ้าของรายนั้น และ Sigo ไม่มีความเกี่ยวข้อง'],
     ],
@@ -248,7 +248,7 @@ export const BEST_VIDEO_APP_LANDINGS = [
     '并不存在适合所有人的唯一最佳视频聊天应用。正确选择取决于你想要公开直播房间、随机匹配，还是私密的一对一对话。本文解释这些区别以及 Sigo 的定位。',
     [
       ['大多数应用属于三种形式', '语音和派对房间应用面向群组与共享语音；直播平台侧重开播与观看；随机视频轮盘会立刻把你与陌生人配对；Sigo 这类聊天优先的应用把资料和私信放在镜头之前。先明确想要的形式，可以避免令人失望的下载。'],
-      ['Sigo 的定位', 'Sigo 是面向 18 岁以上成年人的聊天优先应用。你按大致距离浏览附近的成人资料，打开一个并发送私密消息。语音或视频通话只能从已有聊天中发起，并且需要双方同意；语言不同时可以在聊天内翻译消息。这里没有公开动态、直播、群组房间或随机匹配。'],
+      ['Sigo 的定位', 'Sigo 是面向 18 岁以上成年人的聊天优先应用。你按大致距离浏览附近的成人资料，打开一个并发送私密消息。语音或视频通话只能从已有聊天中发起，并且需要双方同意；语言不同时可以在聊天内翻译消息。动态、直播和群组房间在这里都是可选功能，匹配也基于真实资料。'],
       ['如何评估任何视频聊天应用', '在官方 App Store 或 Google Play 页面核对开发者名称和年龄规定，阅读哪些功能免费、金币用在哪里，并查看资料、聊天和通话中的屏蔽与举报。Sigo 由 LitxTech 在 sigochat.com 提供；本网站提到的其他应用名称归各自所有者所有，Sigo 与它们没有关联。'],
     ],
     [
@@ -264,7 +264,7 @@ export const BEST_VIDEO_APP_LANDINGS = [
     'Tiada satu apl sembang video terbaik untuk semua orang. Pilihan tepat bergantung pada sama ada anda mahu bilik langsung awam, padanan rawak atau perbualan peribadi satu lawan satu. Panduan ini menerangkan perbezaan dan kedudukan Sigo.',
     [
       ['Tiga format merangkumi hampir semua apl', 'Apl suara dan bilik parti dibina untuk kumpulan dan audio bersama; platform strim langsung untuk siaran dan tontonan; rolet video rawak memadankan anda serta-merta dengan orang asing; apl chat-first seperti Sigo meletakkan profil dan mesej peribadi sebelum kamera. Mengetahui format yang diingini mengelak muat turun yang mengecewakan.'],
-      ['Kedudukan Sigo', 'Sigo ialah apl chat-first untuk dewasa 18+. Anda melihat profil berdekatan mengikut jarak anggaran, membuka satu dan menghantar mesej peribadi. Panggilan suara atau video hanya bermula daripada chat sedia ada dan apabila kedua-dua orang bersetuju; mesej boleh diterjemah dalam chat jika bahasa berbeza. Tiada suapan awam, siaran langsung, bilik kumpulan atau padanan rawak.'],
+      ['Kedudukan Sigo', 'Sigo ialah apl chat-first untuk dewasa 18+. Anda melihat profil berdekatan mengikut jarak anggaran, membuka satu dan menghantar mesej peribadi. Panggilan suara atau video hanya bermula daripada chat sedia ada dan apabila kedua-dua orang bersetuju; mesej boleh diterjemah dalam chat jika bahasa berbeza. Suapan adalah pilihan, siaran langsung, bilik kumpulan atau padanan rawak.'],
       ['Cara menilai mana-mana apl sembang video', 'Semak nama penerbit pada halaman rasmi App Store atau Google Play, sahkan peraturan umur, baca apa yang percuma dan kegunaan syiling, serta cari sekat dan lapor dalam profil, chat dan panggilan. Sigo diterbitkan oleh LitxTech di sigochat.com; nama apl lain di laman ini milik pemiliknya dan Sigo tidak bergabung dengannya.'],
     ],
     [

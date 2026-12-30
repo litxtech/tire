@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import {
   Badge,
@@ -23,6 +23,14 @@ import {
   reportStatus,
 } from '../lib/labels';
 import type { Paged } from '../lib/types';
+import {
+  CONTENT_STATUS_META,
+  CONTENT_TYPE_META,
+  SnapshotPanel,
+  statusMeta,
+  typeMeta,
+  type ReportSnapshot,
+} from './reportSnapshot';
 
 interface ReportRow {
   id: string;
@@ -44,6 +52,8 @@ interface ReportRow {
   content_id: string | null;
   content_status: string | null;
   content_preview: string | null;
+  has_snapshot?: boolean;
+  snapshot_type?: string | null;
   priority: string | null;
   due_at: string | null;
   first_response_at: string | null;
@@ -80,23 +90,10 @@ interface ReportDetail extends ReportRow {
   reporter_country: string | null;
   reported_country: string | null;
   content: ReportContent | null;
+  content_snapshot?: ReportSnapshot | null;
 }
 
-const CONTENT_TYPE_META: Record<string, { label: string; tone: 'blue' | 'violet' }> = {
-  feed_post: { label: 'Gönderi', tone: 'blue' },
-  feed_comment: { label: 'Yorum', tone: 'violet' },
-  private_photo: { label: 'Özel Fotoğraf', tone: 'violet' },
-};
-
-const CONTENT_STATUS_META: Record<string, { label: string; tone: 'green' | 'amber' | 'red' | 'gray' }> = {
-  visible: { label: 'Yayında', tone: 'green' },
-  active: { label: 'Yayında', tone: 'green' },
-  sold: { label: 'Satıldı', tone: 'green' },
-  under_review: { label: 'İncelemede', tone: 'amber' },
-  withdrawn: { label: 'Çekildi', tone: 'gray' },
-  removed: { label: 'Gizlendi', tone: 'red' },
-  deleted: { label: 'Silindi', tone: 'gray' },
-};
+const SUPPORTED_DECISION_TYPES = ['feed_post', 'feed_comment', 'private_photo'];
 
 const LIMIT = 25;
 
@@ -104,6 +101,8 @@ export function Reports() {
   const { hasPermission } = useAuth();
   const canManage = hasPermission('reports.manage');
   const canModerateContent = hasPermission('feed.moderate');
+  const canMessage = hasPermission('official_messages.send');
+  const canViewChats = hasPermission('chats.view');
   const [status, setStatus] = useState('open');
   const [reason, setReason] = useState('');
   const [search, setSearch] = useState('');
@@ -120,9 +119,22 @@ export function Reports() {
       }),
     [status, reason, debounced, offset],
   );
-  const [selected, setSelected] = useState<string | null>(null);
-  const sla = useAsync<ReportSlaOverview>(() => rpc('admin_report_sla_overview', {}), []);
+  /**
+   * Derin bağlantı: Komuta Merkezindeki şikâyet avatarı `?report=<id>` ile açar.
+   * Detay istemi kimlikle doğrudan çekildiği için listenin filtresinden bağımsızdır.
+   */
+  const [params, setParams] = useSearchParams();
+  const [selected, setSelected] = useState<string | null>(() => params.get('report'));
 
+  function closeDetail() {
+    setSelected(null);
+    if (!params.has('report')) return;
+    const next = new URLSearchParams(params);
+    next.delete('report');
+    setParams(next, { replace: true });
+  }
+
+  const sla = useAsync<ReportSlaOverview>(() => rpc('admin_report_sla_overview', {}), []);
   return (
     <>
       <PageHeader
@@ -249,11 +261,16 @@ export function Reports() {
                           <Badge tone={rs.tone}>{rs.label}</Badge>
                         </td>
                         <td>
-                          {row.content_type ? (
+                          {row.content_type || row.snapshot_type ? (
                             <>
-                              <Badge tone={CONTENT_TYPE_META[row.content_type]?.tone ?? 'gray'}>
-                                {CONTENT_TYPE_META[row.content_type]?.label ?? row.content_type}
+                              <Badge tone={typeMeta(row.snapshot_type ?? row.content_type).tone}>
+                                {typeMeta(row.snapshot_type ?? row.content_type).label}
                               </Badge>
+                              {(row.snapshot_type ?? row.content_type) !== 'user' && statusMeta(row.content_status) ? (
+                                <Badge tone={statusMeta(row.content_status)!.tone}>
+                                  {statusMeta(row.content_status)!.label}
+                                </Badge>
+                              ) : null}
                               <div className="muted small clamp">{row.content_preview || '—'}</div>
                             </>
                           ) : (
@@ -311,7 +328,9 @@ export function Reports() {
           reportId={selected}
           canManage={canManage}
           canModerateContent={canModerateContent}
-          onClose={() => setSelected(null)}
+          canMessage={canMessage}
+          canViewChats={canViewChats}
+          onClose={closeDetail}
           onChanged={() => reload()}
         />
       )}
@@ -323,12 +342,16 @@ function ReportModal({
   reportId,
   canManage,
   canModerateContent,
+  canMessage,
+  canViewChats,
   onClose,
   onChanged,
 }: {
   reportId: string;
   canManage: boolean;
   canModerateContent: boolean;
+  canMessage: boolean;
+  canViewChats: boolean;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -344,8 +367,20 @@ function ReportModal({
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Taraflara @sigo resmî hesabından mesaj: şikâyetin durumunu anlamak için
+  // şikâyetçi ya da şikâyet edilenle doğrudan yazışma.
+  const [messageTarget, setMessageTarget] = useState<{
+    userId: string;
+    username: string;
+    role: string;
+  } | null>(null);
+  const [messageBody, setMessageBody] = useState('');
+  const [messageBusy, setMessageBusy] = useState(false);
+  const [messageError, setMessageError] = useState<string | null>(null);
+  const [messageNotice, setMessageNotice] = useState<{ name: string; conversationId: string } | null>(null);
   const pendingContentReport =
-    Boolean(data?.content_type) && (data?.status === 'open' || data?.status === 'reviewing');
+    Boolean(data && SUPPORTED_DECISION_TYPES.includes(data.content_type ?? '')) &&
+    (data?.status === 'open' || data?.status === 'reviewing');
 
   async function save() {
     if (!status) {
@@ -377,6 +412,55 @@ function ReportModal({
       setActionError(friendlyError(caught));
     } finally {
       setBusy(false);
+    }
+  }
+
+  function openMessage(userId: string | null | undefined, username: string | null | undefined, role: string) {
+    if (!userId) return;
+    setMessageError(null);
+    setMessageBody('');
+    setMessageTarget({ userId, username: username || 'kullanıcı', role });
+  }
+
+  function cancelMessage() {
+    if (messageBusy) return;
+    setMessageTarget(null);
+    setMessageBody('');
+    setMessageError(null);
+  }
+
+  async function sendMessage() {
+    if (!messageTarget || messageBusy) return;
+    const body = messageBody.trim();
+    if (!body) {
+      setMessageError('Mesaj metni girin.');
+      return;
+    }
+    if (body.length > 4000) {
+      setMessageError('Mesaj en fazla 4000 karakter olabilir.');
+      return;
+    }
+    setMessageBusy(true);
+    setMessageError(null);
+    try {
+      const result = await rpc<{
+        message_id: string | null;
+        conversation_id: string | null;
+        target_username: string | null;
+      }>('admin_send_official_message', {
+        p_target_user_id: messageTarget.userId,
+        p_body: body,
+      });
+      setMessageNotice({
+        name: `@${result.target_username ?? messageTarget.username}`,
+        conversationId: result.conversation_id ?? '',
+      });
+      setMessageTarget(null);
+      setMessageBody('');
+    } catch (caught) {
+      setMessageError(friendlyError(caught));
+    } finally {
+      setMessageBusy(false);
     }
   }
 
@@ -454,9 +538,105 @@ function ReportModal({
               ['Sonuçlanma', formatDateTime(data.resolved_at)],
             ]}
           />
+          {canMessage ? (
+            <div className="sub-block bordered">
+              <h3>Taraflarla yazışma</h3>
+              <p className="muted small">
+                Mesaj @sigo resmî hesabından iletilir; kullanıcı bildirim alır. Yanıtı uygulamadaki
+                Mesajlar &gt; Destek kutusunda görünür.
+              </p>
+              {messageNotice && (
+                <div className="alert success">
+                  {messageNotice.name} kullanıcısına mesaj gönderildi. Yanıtı uygulamadaki Destek
+                  kutusunda açılır.
+                </div>
+              )}
+              {messageTarget ? (
+                <div className="stack">
+                  <div className="muted small">
+                    <strong>
+                      Mesaj · @{messageTarget.username}
+                    </strong>{' '}
+                    ({messageTarget.role})
+                  </div>
+                  <Field label="Mesajınız" hint="En fazla 4000 karakter.">
+                    <textarea
+                      rows={4}
+                      maxLength={4000}
+                      autoFocus
+                      placeholder="Kullanıcıya sormak istediğiniz durumu yazın…"
+                      value={messageBody}
+                      onChange={(event) => setMessageBody(event.target.value)}
+                    />
+                  </Field>
+                  {messageError && <div className="alert error">{messageError}</div>}
+                  <div className="row gap end">
+                    <button className="btn subtle" onClick={cancelMessage} disabled={messageBusy}>
+                      Vazgeç
+                    </button>
+                    <button
+                      className="btn primary"
+                      onClick={() => void sendMessage()}
+                      disabled={messageBusy || messageBody.trim().length === 0}
+                    >
+                      {messageBusy ? 'Gönderiliyor…' : 'Mesajı gönder'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="row gap wrap">
+                  <button
+                    className="btn small"
+                    onClick={() => openMessage(data.reporter_id, data.reporter_username, 'Şikayet eden')}
+                  >
+                    Mesaj · @{data.reporter_username}
+                  </button>
+                  <button
+                    className="btn small"
+                    onClick={() => openMessage(data.reported_user_id, data.reported_username, 'Şikayet edilen')}
+                  >
+                    Mesaj · @{data.reported_username}
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : null}
+          {canViewChats ? (
+            <div className="sub-block bordered">
+              <h3>Tarafların tüm sohbetleri</h3>
+              <p className="muted small">
+                Şikâyet eden veya şikâyet edilenin katıldığı bütün sohbetleri Sohbet Denetimi&apos;nde salt
+                okunur görün; sohbet açılışı denetim kaydına yazılır.
+              </p>
+              <div className="row gap wrap">
+                <Link
+                  className="btn small"
+                  to={`/chats?user=${data.reporter_id}`}
+                  onClick={onClose}
+                >
+                  Sohbetleri gör · @{data.reporter_username}
+                </Link>
+                <Link
+                  className="btn small"
+                  to={`/chats?user=${data.reported_user_id}`}
+                  onClick={onClose}
+                >
+                  Sohbetleri gör · @{data.reported_username}
+                </Link>
+              </div>
+            </div>
+          ) : null}
+          {data.content_snapshot ? (
+            <SnapshotPanel
+              snapshot={data.content_snapshot}
+              reportedUserId={data.reported_user_id}
+              reportedUsername={data.reported_username}
+              onClose={onClose}
+            />
+          ) : null}
           {data.content ? (
             <div className="sub-block bordered">
-              <h3>Şikâyet edilen içerik</h3>
+              <h3>{data.content_snapshot ? 'Canlı içerik (şu anki durum)' : 'Şikâyet edilen içerik'}</h3>
               <KeyValue
                 rows={[
                   [

@@ -25,7 +25,7 @@ export const BRAND_EXTRA_LANDINGS = [
     'Sigo Chat : un chat privé 18+ entre adultes à proximité.',
     'Sigo Chat est une application de discussion privée pour adultes de 18 ans et plus. Les profils se découvrent par distance approximative, les messages restent en tête-à-tête et les appels vidéo ou vocaux ne démarrent que si les deux personnes sont d’accord.',
     [
-      ['Des profils à proximité, pas un fil public', 'Tu parcoures des profils d’adultes à proximité triés par distance approximative et par dernière activité. Il n’y a ni fil public, ni diffusion en direct, ni salons de groupe : quand tu ouvres un profil, la conversation reste entre vous deux.'],
+      ['Des profils à proximité, pas l’obligation d’un fil public', 'Tu parcoures des profils d’adultes à proximité triés par distance approximative et par dernière activité. Il n’y a ni fil public, ni diffusion en direct, ni salons de groupe : quand tu ouvres un profil, la conversation reste entre vous deux.'],
       ['Messages privés et traduction intégrée', 'Chaque conversation est privée et en tête-à-tête. Si vous ne parlez pas la même langue, les messages peuvent être traduits dans le chat pour éviter les malentendus. Les photos et vidéos partagées dans le chat restent dans la conversation.'],
       ['Appels optionnels et limites claires', 'Les appels vocaux et vidéo sont facultatifs et commencent depuis le chat, avec l’accord de l’autre personne. Certains appels vidéo ont un tarif par minute en pièces affiché avant l’appel ; tu peux rester écrire ou refuser l’appel. La position exacte n’est jamais montrée et bloquer ou signaler est accessible partout.'],
       ['Une app distincte, sans lien avec Sugo', 'Sigo Chat est éditée par LitxTech sur sigochat.com. Sigo n’est pas Sugo : SUGO est une autre application, éditée par une autre société, orientée salons vocaux et soirées. Sigo n’a aucun lien, partenariat ou parrainage avec SUGO ni avec ses marques ; les noms cités appartiennent à leurs propriétaires.'],
@@ -33,7 +33,7 @@ export const BRAND_EXTRA_LANDINGS = [
     [
       ['Sigo Chat est-il le même que Sugo ?', 'Non. Sigo Chat est une application distincte éditée par LitxTech, sans lien d’affiliation, d’approbation ou de parrainage avec SUGO.'],
       ['Sigo Chat est-il gratuit ?', 'Oui. Parcourir les profils, envoyer des messages et lancer un appel est gratuit. Les pièces sont optionnelles et servent aux cadeaux virtuels et à certaines options.'],
-      ['Sigo Chat a-t-il des salons de groupe ou un fil public ?', 'Non. Sigo Chat se concentre sur les messages privés 1v1 et les appels optionnels, sans fil public ni salons de groupe.'],
+      ['Sigo Chat a-t-il des salons de groupe ou un fil public ?', 'Non. Sigo Chat se concentre sur les messages privés 1v1 et les appels optionnels, avec un fil optionnel ni salons de groupe.'],
     ]
   ),
   page(
@@ -69,7 +69,7 @@ export const BRAND_EXTRA_LANDINGS = [
     [
       ['Sigo est-il une copie de Sugo ?', 'Non. Sigo est une application indépendante de LitxTech, avec son propre éditeur et son propre format de chat privé 1v1 ; elle n’est pas affiliée à SUGO.'],
       ['Puis-je utiliser Sigo gratuitement ?', 'Oui. Discuter et lancer un appel ne coûte rien ; les pièces sont optionnelles et servent aux cadeaux virtuels et à certains extras.'],
-      ['Sigo a-t-il des salons vocaux de groupe ?', 'Non. Sigo n’a ni salons de groupe ni fil public : les conversations sont privées en tête-à-tête et les appels sont facultatifs.'],
+      ['Sigo a-t-il des salons vocaux de groupe ?', 'Non. Sigo privilégie la conversation privée, avec des salons et un fil optionnels : les conversations sont privées en tête-à-tête et les appels sont facultatifs.'],
     ]
   ),
 
@@ -81,7 +81,7 @@ export const BRAND_EXTRA_LANDINGS = [
     'Sigo Chat: privater Chat für Erwachsene in der Nähe.',
     'Sigo Chat ist eine private Chat-App für Erwachsene ab 18 Jahren. Profile werden nach ungefährer Entfernung entdeckt, Nachrichten bleiben privat unter vier Augen und Video- oder Sprachanrufe starten nur, wenn beide zustimmen.',
     [
-      ['Profile in der Nähe statt öffentlicher Feed', 'Du siehst Profile von Erwachsenen in der Nähe, sortiert nach ungefährer Entfernung und letzter Aktivität. Es gibt keinen öffentlichen Feed, keine Live-Übertragung und keine Gruppenräume: Sobald du ein Profil öffnest, bleibt das Gespräch zwischen euch beiden.'],
+      ['Profile in der Nähe statt öffentlicher Feed', 'Du siehst Profile von Erwachsenen in der Nähe, sortiert nach ungefährer Entfernung und letzter Aktivität. Es gibt einen optionalen Feed, und Live-Übertragungen sowie Gruppenräume sind optional: Sobald du ein Profil öffnest, bleibt das Gespräch zwischen euch beiden.'],
       ['Private Nachrichten und Übersetzung', 'Jeder Chat ist privat und eins zu eins. Wenn ihr unterschiedliche Sprachen sprecht, können Nachrichten im Chat übersetzt werden, damit Missverständnisse seltener werden. Fotos und Videos, die du im Chat teilst, bleiben in der Unterhaltung.'],
       ['Optionale Anrufe und klare Grenzen', 'Sprach- und Videoanrufe sind optional und starten aus dem Chat mit Zustimmung der anderen Person. Manche Videoanrufe zeigen vor Beginn einen Minutenpreis in Coins; du kannst beim Schreiben bleiben oder den Anruf ablehnen. Der genaue Standort wird nie angezeigt, und Melden oder Blockieren ist überall verfügbar.'],
       ['Eigene App, keine Verbindung zu SUGO', 'Sigo Chat wird von LitxTech auf sigochat.com veröffentlicht. Sigo ist nicht SUGO: SUGO ist eine andere App eines anderen Unternehmens mit Fokus auf Sprach-Räume und Party-Rooms. Sigo hat keine Verbindung, Partnerschaft oder Sponsoring durch SUGO oder deren Marken; genannte Namen gehören ihren Inhabern.'],
@@ -89,7 +89,7 @@ export const BRAND_EXTRA_LANDINGS = [
     [
       ['Ist Sigo Chat dasselbe wie SUGO?', 'Nein. Sigo Chat ist eine eigene App von LitxTech und weder mit SUGO verbunden noch unterstützt oder gesponsert.'],
       ['Ist Sigo Chat kostenlos?', 'Ja. Stöbern, Nachrichten und das Starten eines Anrufs sind kostenlos. Coins sind optional und dienen virtuellen Geschenken und ausgewählten Extras.'],
-      ['Hat Sigo Chat Gruppenräume oder einen öffentlichen Feed?', 'Nein. Sigo Chat setzt auf private 1v1-Nachrichten und optionale Anrufe, ohne öffentlichen Feed und ohne Gruppenräume.'],
+      ['Hat Sigo Chat Gruppenräume oder einen öffentlichen Feed?', 'Nein. Sigo Chat setzt auf private 1v1-Nachrichten und optionale Anrufe, mit optionalem Feed und optionalen Gruppenräumen.'],
     ]
   ),
   page(
@@ -100,7 +100,7 @@ export const BRAND_EXTRA_LANDINGS = [
     'Die Namen klingen ähnlich, aber Sigo und SUGO sind getrennte Anwendungen mit unterschiedlichen Formaten. Hier erfährst du, worin sie sich unterscheiden und warum Sigo keine Verbindung zu SUGO hat.',
     [
       ['Zwei ähnliche Namen, zwei getrennte Produkte', 'Sigo Chat wird von LitxTech (sigochat.com) herausgegeben. SUGO ist eine separate App eines anderen Unternehmens; Name und Logo gehören ihren jeweiligen Inhabern. Sigo ist nicht SUGO und hat keine Verbindung, Unterstützung oder Sponsoring durch SUGO.'],
-      ['Zwei Formate, zwei Nutzungen', 'Laut den offiziellen Store-Einträgen ist SUGO eine App für Sprach-Chat und thematische Party-Rooms, in denen man Gruppen-Gesprächen beitritt. Sigo geht einen anderen Weg: Profile von Erwachsenen in der Nähe, private 1v1-Nachrichten und optionale Video- oder Sprachanrufe, ohne öffentliche Räume und ohne öffentlichen Feed.'],
+      ['Zwei Formate, zwei Nutzungen', 'Laut den offiziellen Store-Einträgen ist SUGO eine App für Sprach-Chat und thematische Party-Rooms, in denen man Gruppen-Gesprächen beitritt. Sigo geht einen anderen Weg: Profile von Erwachsenen in der Nähe, private 1v1-Nachrichten und optionale Video- oder Sprachanrufe, mit optionalen Räumen und mit optionalem Feed.'],
       ['Privatsphäre im 1v1', 'Auf Sigo beginnt ein Gespräch über ein Profil und bleibt privat. Die angezeigte Entfernung ist ungefähr, der Zugang ist ab 18 Jahren und die integrierte Übersetzung hilft bei verschiedenen Sprachen. Blockieren und Melden funktioniert in Profilen, Chats und Anrufen.'],
       ['So wählst du ohne Verwechslung', 'Wenn du thematische Sprach-Räume und Gruppen-Partys suchst, schau dir die offizielle SUGO-App an. Wenn du private Gespräche zu zweit mit Erwachsenen in der Nähe und optionale Anrufe bevorzugst, teste Sigo Chat. Prüfe vor der Installation immer den Namen des Herausgebers.'],
     ],
@@ -125,7 +125,7 @@ export const BRAND_EXTRA_LANDINGS = [
     [
       ['Ist Sigo eine Kopie von SUGO?', 'Nein. Sigo ist eine eigenständige App von LitxTech mit eigenem Herausgeber und eigenem 1v1-Chat-Format; sie ist nicht mit SUGO verbunden.'],
       ['Kann ich Sigo kostenlos nutzen?', 'Ja. Chatten und Anrufstart sind kostenlos; Coins sind optional und dienen virtuellen Geschenken und einigen Extras.'],
-      ['Hat Sigo Gruppen-Sprach-Räume?', 'Nein. Sigo hat keine Gruppenräume und keinen öffentlichen Feed: Gespräche bleiben privat unter vier Augen und Anrufe sind optional.'],
+      ['Hat Sigo Gruppen-Sprach-Räume?', 'Nein. Sigo ist chat-first: Gruppenräume und Feed sind optional: Gespräche bleiben privat unter vier Augen und Anrufe sind optional.'],
     ]
   ),
 
@@ -137,7 +137,7 @@ export const BRAND_EXTRA_LANDINGS = [
     'Sigo Chat: приватный чат для взрослых рядом.',
     'Sigo Chat — приложение для приватного общения взрослых 18+. Профили находятся по примерному расстоянию, сообщения остаются личными один на один, а видео- и голосовые звонки начинаются только по согласию обоих.',
     [
-      ['Профили рядом, а не публичная лента', 'Вы смотрите профили взрослых рядом, отсортированные по примерному расстоянию и последней активности. Здесь нет публичной ленты, прямых трансляций и групповых комнат: открыв профиль, вы общаетесь только вдвоём.'],
+      ['Профили рядом, а не публичная лента', 'Вы смотрите профили взрослых рядом, отсортированные по примерному расстоянию и последней активности. Здесь публичная лента необязательна, прямых трансляций и групповых комнат: открыв профиль, вы общаетесь только вдвоём.'],
       ['Личные сообщения и перевод', 'Каждый чат приватный и ведётся один на один. Если вы говорите на разных языках, сообщения можно перевести прямо в чате, чтобы реже возникало недопонимание. Фото и видео, отправленные в чате, остаются внутри беседы.'],
       ['Необязательные звонки и понятные границы', 'Голосовые и видеозвонки необязательны и начинаются из чата с согласия собеседника. У некоторых видеозвонков до начала показана цена за минуту в монетах; вы можете продолжить переписку или отклонить звонок. Точное местоположение не показывается, а жалоба и блокировка доступны везде.'],
       ['Отдельное приложение, без связи с SUGO', 'Sigo Chat выпускает LitxTech на sigochat.com. Sigo — не SUGO: SUGO это другое приложение другой компании с фокусом на голосовых комнатах и вечеринках. Sigo не связан, не поддерживается и не спонсируется SUGO или её брендами; упомянутые названия принадлежат их владельцам.'],
@@ -145,7 +145,7 @@ export const BRAND_EXTRA_LANDINGS = [
     [
       ['Sigo Chat — это то же самое, что SUGO?', 'Нет. Sigo Chat — отдельное приложение LitxTech, не связанное с SUGO, не поддерживаемое и не спонсируемое ею.'],
       ['Sigo Chat бесплатный?', 'Да. Просмотр, сообщения и начало звонка бесплатны. Монеты необязательны и нужны для виртуальных подарков и отдельных дополнений.'],
-      ['Есть ли в Sigo Chat групповые комнаты или публичная лента?', 'Нет. Sigo Chat сосредоточен на приватных сообщениях 1 на 1 и необязательных звонках, без публичной ленты и групповых комнат.'],
+      ['Есть ли в Sigo Chat групповые комнаты или публичная лента?', 'Нет. Sigo Chat сосредоточен на приватных сообщениях 1 на 1 и необязательных звонках, публичная лента — по желанию и групповых комнат.'],
     ]
   ),
   page(
@@ -156,7 +156,7 @@ export const BRAND_EXTRA_LANDINGS = [
     'Названия звучат похоже, но Sigo и SUGO — отдельные приложения с разными форматами. Разберём, чем они отличаются и почему Sigo не имеет отношения к SUGO.',
     [
       ['Похожие названия, разные продукты', 'Sigo Chat выпускает LitxTech (sigochat.com). SUGO — отдельное приложение другой компании; его название и логотип принадлежат соответствующим владельцам. Sigo — не SUGO и не имеет связи, поддержки или спонсорства со стороны SUGO.'],
-      ['Два формата, два сценария', 'В официальных магазинных описаниях SUGO представлен как приложение голосового чата и тематических вечеринок, где присоединяются к групповым беседам. Sigo идёт другим путём: профили взрослых рядом, приватные сообщения 1 на 1 и необязательные видеозвонки или голосовые вызовы, без публичных комнат и ленты.'],
+      ['Два формата, два сценария', 'В официальных магазинных описаниях SUGO представлен как приложение голосового чата и тематических вечеринок, где присоединяются к групповым беседам. Sigo идёт другим путём: профили взрослых рядом, приватные сообщения 1 на 1 и необязательные видеозвонки или голосовые вызовы; комнаты и лента — по желанию.'],
       ['Приватность один на один', 'В Sigo разговор начинается с профиля и остаётся приватным. Показанное расстояние приблизительное, доступ с 18 лет, а встроенный перевод помогает при разных языках. Блокировка и жалоба работают в профилях, чатах и звонках.'],
       ['Как выбрать и не перепутать', 'Если вам нужны тематические голосовые комнаты и групповые вечеринки, смотрите официальное приложение SUGO. Если вы предпочитаете приватный разговор вдвоём со взрослыми рядом и необязательные звонки, попробуйте Sigo Chat. Перед установкой всегда проверяйте имя разработчика.'],
     ],
@@ -193,7 +193,7 @@ export const BRAND_EXTRA_LANDINGS = [
     'Sigo Chat: chat privat untuk orang dewasa terdekat.',
     'Sigo Chat adalah aplikasi obrolan privat untuk orang dewasa 18+. Profil ditemukan berdasarkan jarak perkiraan, pesan tetap privat satu lawan satu, dan panggilan video atau suara hanya dimulai jika keduanya setuju.',
     [
-      ['Profil terdekat, bukan feed publik', 'Kamu menjelajahi profil orang dewasa terdekat yang diurutkan berdasarkan jarak perkiraan dan aktivitas terakhir. Tidak ada feed publik, siaran langsung, atau ruang grup: setelah membuka profil, obrolan tetap hanya antara kalian berdua.'],
+      ['Profil terdekat, bukan feed publik', 'Kamu menjelajahi profil orang dewasa terdekat yang diurutkan berdasarkan jarak perkiraan dan aktivitas terakhir. Feed bersifat opsional, siaran langsung, atau ruang grup: setelah membuka profil, obrolan tetap hanya antara kalian berdua.'],
       ['Pesan privat dan terjemahan', 'Setiap obrolan bersifat privat dan satu lawan satu. Jika bahasa kalian berbeda, pesan bisa diterjemahkan di dalam chat agar lebih sedikit salah paham. Foto dan video yang dibagikan di chat tetap berada di dalam percakapan.'],
       ['Panggilan opsional dan batas jelas', 'Panggilan suara dan video bersifat opsional dan dimulai dari chat dengan persetujuan orang lain. Beberapa panggilan video menampilkan tarif per menit dalam koin sebelum dimulai; kamu bisa tetap menulis atau menolak panggilan. Lokasi persis tidak pernah ditampilkan, dan blokir atau laporkan tersedia di mana saja.'],
       ['Aplikasi terpisah, tanpa hubungan dengan SUGO', 'Sigo Chat diterbitkan oleh LitxTech di sigochat.com. Sigo bukan SUGO: SUGO adalah aplikasi lain dari perusahaan berbeda yang berfokus pada ruang suara dan pesta. Sigo tidak memiliki hubungan, kemitraan, atau sponsor dari SUGO maupun mereknya; nama yang disebut milik pemiliknya masing-masing.'],
@@ -201,7 +201,7 @@ export const BRAND_EXTRA_LANDINGS = [
     [
       ['Apakah Sigo Chat sama dengan SUGO?', 'Tidak. Sigo Chat adalah aplikasi terpisah dari LitxTech dan tidak berafiliasi, didukung, atau disponsori oleh SUGO.'],
       ['Apakah Sigo Chat gratis?', 'Ya. Menjelajah profil, mengirim pesan, dan memulai panggilan gratis. Koin opsional dan hanya untuk hadiah virtual serta fitur tambahan tertentu.'],
-      ['Apakah Sigo Chat punya ruang grup atau feed publik?', 'Tidak. Sigo Chat berfokus pada pesan privat 1v1 dan panggilan opsional, tanpa feed publik dan tanpa ruang grup.'],
+      ['Apakah Sigo Chat punya ruang grup atau feed publik?', 'Tidak. Sigo Chat berfokus pada pesan privat 1v1 dan panggilan opsional, dengan feed dan ruang grup yang opsional.'],
     ]
   ),
   page(
@@ -212,7 +212,7 @@ export const BRAND_EXTRA_LANDINGS = [
     'Namanya mirip, tetapi Sigo dan SUGO adalah dua aplikasi terpisah dengan format berbeda. Berikut perbedaannya dan alasan Sigo tidak memiliki hubungan dengan SUGO.',
     [
       ['Nama mirip, produk terpisah', 'Sigo Chat diterbitkan oleh LitxTech (sigochat.com). SUGO adalah aplikasi terpisah dari perusahaan lain; nama dan logonya milik pemilik masing-masing. Sigo bukan SUGO dan tidak memiliki hubungan, dukungan, atau sponsor dari SUGO.'],
-      ['Dua format, dua kegunaan', 'Daftar resmi di toko aplikasi menggambarkan SUGO sebagai aplikasi chat suara dan ruang pesta bertema tempat orang bergabung dalam obrolan grup. Sigo mengambil jalur lain: profil orang dewasa terdekat, pesan privat 1v1, dan panggilan video atau suara opsional, tanpa ruang publik dan tanpa feed publik.'],
+      ['Dua format, dua kegunaan', 'Daftar resmi di toko aplikasi menggambarkan SUGO sebagai aplikasi chat suara dan ruang pesta bertema tempat orang bergabung dalam obrolan grup. Sigo mengambil jalur lain: profil orang dewasa terdekat, pesan privat 1v1, dan panggilan video atau suara opsional, dengan ruang serta feed yang opsional.'],
       ['Privasi satu lawan satu', 'Di Sigo, percakapan dimulai dari profil dan tetap privat. Jarak yang ditampilkan bersifat perkiraan, akses 18+, dan terjemahan bawaan membantu saat bahasa berbeda. Blokir dan laporkan berfungsi di profil, chat, dan panggilan.'],
       ['Cara memilih tanpa tertukar', 'Jika kamu mencari ruang suara bertema dan pesta grup, lihat aplikasi resmi SUGO. Jika kamu lebih suka percakapan privat berdua dengan orang dewasa terdekat dan panggilan opsional, coba Sigo Chat. Selalu periksa nama pengembang sebelum memasang aplikasi.'],
     ],
@@ -249,7 +249,7 @@ export const BRAND_EXTRA_LANDINGS = [
     'Sigo Chat: แชทส่วนตัวสำหรับผู้ใหญ่ที่อยู่ใกล้เคียง',
     'Sigo Chat เป็นแอปสนทนาส่วนตัวสำหรับผู้ใหญ่อายุ 18 ปีขึ้นไป ค้นพบโปรไฟล์ตามระยะทางโดยประมาณ ข้อความยังเป็นส่วนตัวแบบหนึ่งต่อหนึ่ง และวิดีโอหรือเสียงคอลจะเริ่มเมื่อทั้งสองฝ่ายตกลงเท่านั้น',
     [
-      ['โปรไฟล์ใกล้เคียง ไม่ใช่ฟีดสาธารณะ', 'คุณดูโปรไฟล์ผู้ใหญ่ใกล้เคียงที่เรียงตามระยะทางโดยประมาณและกิจกรรมล่าสุด ไม่มีฟีดสาธารณะ ไม่มีการไลฟ์ และไม่มีห้องรวม เมื่อเปิดโปรไฟล์ บทสนทนาจะอยู่ระหว่างคุณสองคนเท่านั้น'],
+      ['โปรไฟล์ใกล้เคียง ไม่ใช่ฟีดสาธารณะ', 'คุณดูโปรไฟล์ผู้ใหญ่ใกล้เคียงที่เรียงตามระยะทางโดยประมาณและกิจกรรมล่าสุด ฟีดสาธารณะและห้องรวมเป็นตัวเลือก, ไลฟ์ก็เปิดได้เมื่อต้องการ เมื่อเปิดโปรไฟล์ บทสนทนาจะอยู่ระหว่างคุณสองคนเท่านั้น'],
       ['ข้อความส่วนตัวและการแปลภาษา', 'ทุกแชทเป็นส่วนตัวแบบหนึ่งต่อหนึ่ง หากคุณพูดคนละภาษา สามารถแปลข้อความในแชทเพื่อลดความเข้าใจผิด รูปและวิดีโอที่แชร์ในแชทจะยังอยู่ในบทสนทนา'],
       ['การโทรเสริมและขอบเขตที่ชัดเจน', 'เสียงและวิดีโอคอลเป็นตัวเลือกเสริมและเริ่มจากแชทเมื่ออีกฝ่ายยินยอม วิดีโอคอลบางรายการแสดงอัตราต่อเหรียญต่อนาทีก่อนเริ่ม คุณเลือกคุยข้อความต่อหรือปฏิเสธสายได้ ตำแหน่งที่แน่นอนไม่แสดง และบล็อกหรือรายงานได้ทุกที่'],
       ['แอปแยกต่างหาก ไม่เกี่ยวข้องกับ SUGO', 'Sigo Chat เผยแพร่โดย LitxTech ที่ sigochat.com Sigo ไม่ใช่ SUGO: SUGO เป็นแอปอีกตัวจากอีกบริษัทที่เน้นห้องเสียงและปาร์ตี้ Sigo ไม่มีความเกี่ยวข้อง ความร่วมมือ หรือการสนับสนุนจาก SUGO หรือแบรนด์ของ SUGO ชื่อที่กล่าวถึงเป็นของเจ้าของแต่ละราย'],
@@ -257,7 +257,7 @@ export const BRAND_EXTRA_LANDINGS = [
     [
       ['Sigo Chat เหมือนกับ SUGO ไหม', 'ไม่ Sigo Chat เป็นแอปแยกต่างหากของ LitxTech และไม่มีความเกี่ยวข้อง ไม่ได้รับการสนับสนุนหรือสปอนเซอร์จาก SUGO'],
       ['Sigo Chat ฟรีไหม', 'ฟรี การดูโปรไฟล์ ส่งข้อความ และเริ่มคอลไม่มีค่าใช้จ่าย เหรียญเป็นตัวเลือกเสริมและใช้สำหรับของขวัญเสมือนกับฟีเจอร์เพิ่มเติมบางอย่างเท่านั้น'],
-      ['Sigo Chat มีห้องรวมหรือฟีดสาธารณะไหม', 'ไม่มี Sigo Chat เน้นข้อความส่วนตัว 1 ต่อ 1 และการโทรเสริม โดยไม่มีฟีดสาธารณะและไม่มีห้องรวม'],
+      ['Sigo Chat มีห้องรวมหรือฟีดสาธารณะไหม', 'ไม่มี Sigo Chat เน้นข้อความส่วนตัว 1 ต่อ 1 และการโทรเสริม โดยฟีดสาธารณะและห้องรวมเป็นตัวเลือก'],
     ]
   ),
   page(
@@ -268,7 +268,7 @@ export const BRAND_EXTRA_LANDINGS = [
     'ชื่อฟังดูคล้ายกัน แต่ Sigo และ SUGO เป็นคนละแอปที่มีรูปแบบต่างกัน มาดูความต่างและเหตุผลที่ Sigo ไม่มีความเกี่ยวข้องกับ SUGO',
     [
       ['ชื่อคล้ายกัน แต่เป็นคนละผลิตภัณฑ์', 'Sigo Chat เผยแพร่โดย LitxTech (sigochat.com) ส่วน SUGO เป็นแอปแยกต่างหากของอีกบริษัท ชื่อและโลโก้เป็นของเจ้าของแต่ละราย Sigo ไม่ใช่ SUGO และไม่มีความเกี่ยวข้อง การสนับสนุน หรือการสปอนเซอร์จาก SUGO'],
-      ['คนละรูปแบบ คนละการใช้งาน', 'หน้าร้านอย่างเป็นทางการอธิบาย SUGO ว่าเป็นแอปแชทเสียงและห้องปาร์ตี้ตามธีมที่ผู้คนเข้าร่วมบทสนทนากลุ่ม Sigo ไปอีกทาง: โปรไฟล์ผู้ใหญ่ใกล้เคียง ข้อความส่วนตัว 1 ต่อ 1 และวิดีโอหรือเสียงคอลเสริม โดยไม่มีห้องสาธารณะและไม่มีฟีดสาธารณะ'],
+      ['คนละรูปแบบ คนละการใช้งาน', 'หน้าร้านอย่างเป็นทางการอธิบาย SUGO ว่าเป็นแอปแชทเสียงและห้องปาร์ตี้ตามธีมที่ผู้คนเข้าร่วมบทสนทนากลุ่ม Sigo ไปอีกทาง: โปรไฟล์ผู้ใหญ่ใกล้เคียง ข้อความส่วนตัว 1 ต่อ 1 และวิดีโอหรือเสียงคอลเสริม โดยห้องสาธารณะและฟีดเป็นเรื่องเลือกเอง'],
       ['ความเป็นส่วนตัวแบบหนึ่งต่อหนึ่ง', 'บน Sigo บทสนทนาเริ่มจากโปรไฟล์และเป็นส่วนตัว ระยะทางที่แสดงเป็นเพียงค่าประมาณ ใช้งานได้ตั้งแต่อายุ 18 ปี และระบบแปลช่วยเมื่อคนละภาษา การบล็อกและรายงานใช้ได้กับโปรไฟล์ แชท และการโทร'],
       ['เลือกอย่างไรไม่ให้สับสน', 'หากต้องการห้องเสียงตามธีมและปาร์ตี้กลุ่ม ให้ดูแอป SUGO ทางการ หากชอบคุยส่วนตัวสองต่อสองกับผู้ใหญ่ใกล้เคียงและการโทรเสริม ลอง Sigo Chat และตรวจชื่อผู้พัฒนาทุกครั้งก่อนติดตั้ง'],
     ],
@@ -293,7 +293,7 @@ export const BRAND_EXTRA_LANDINGS = [
     [
       ['Sigo เป็นสำเนาของ SUGO ไหม', 'ไม่ Sigo เป็นแอปอิสระของ LitxTech ที่มีผู้พัฒนาและรูปแบบแชทส่วนตัว 1 ต่อ 1 ของตัวเอง และไม่เกี่ยวข้องกับ SUGO'],
       ['ใช้ Sigo ฟรีไหม', 'ฟรี การแชทและเริ่มคอลไม่มีค่าใช้จ่าย เหรียญเป็นตัวเลือกเสริมและใช้สำหรับของขวัญเสมือนกับฟีเจอร์เพิ่มเติมบางอย่าง'],
-      ['Sigo มีห้องเสียงรวมไหม', 'ไม่มี Sigo ไม่มีห้องรวมและฟีดสาธารณะ บทสนทนายังเป็นส่วนตัวแบบสองต่อสองและการโทรเป็นตัวเลือกเสริม'],
+      ['Sigo มีห้องเสียงรวมไหม', 'ไม่มี Sigo มีห้องรวมได้ถ้าคุณเปิดเอง และฟีดก็เป็นตัวเลือก บทสนทนายังเป็นส่วนตัวแบบสองต่อสองและการโทรเป็นตัวเลือกเสริม'],
     ]
   ),
 
@@ -349,7 +349,7 @@ export const BRAND_EXTRA_LANDINGS = [
     [
       ['SigoはSUGOのコピーですか？', 'いいえ。SigoはLitxTechの独立したアプリで、独自の開発者と1対1非公開チャットの形式を持ち、SUGOと提携関係はありません。'],
       ['Sigoは無料で使えますか？', 'はい。チャットと通話開始は無料で、コインは任意です。バーチャルギフトと一部の追加機能に使います。'],
-      ['Sigoにグループ音声ルームはありますか？', 'いいえ。Sigoにグループルームや公開フィードはなく、会話は二人だけの非公開で、通話は任意です。'],
+      ['Sigoにグループ音声ルームはありますか？', 'いいえ。Sigoではグループルームも公開フィードも任意で、会話は二人だけの非公開です。'],
     ]
   ),
 
@@ -405,7 +405,7 @@ export const BRAND_EXTRA_LANDINGS = [
     [
       ['Sigo는 SUGO의 복사본인가요?', '아니요. Sigo는 LitxTech의 독자 앱으로 자체 개발자와 비공개 1대1 채팅 형식을 가지며 SUGO와 제휴하지 않습니다.'],
       ['Sigo를 무료로 쓸 수 있나요?', '네. 채팅과 통화 시작은 무료이고 코인은 선택입니다. 가상 선물과 일부 추가 기능에 사용합니다.'],
-      ['Sigo에 그룹 음성 방이 있나요?', '없습니다. Sigo에는 그룹 방과 공개 피드가 없고, 대화는 둘만의 비공개로 유지되며 통화는 선택입니다.'],
+      ['Sigo에 그룹 음성 방이 있나요?', '없습니다. Sigo에는 그룹 방과 공개 피드는 선택이고, 대화는 둘만의 비공개로 유지되며 통화는 선택입니다.'],
     ]
   ),
 
@@ -417,7 +417,7 @@ export const BRAND_EXTRA_LANDINGS = [
     'Sigo Chat：与附近成年人进行私密聊天。',
     'Sigo Chat 是面向 18 岁以上成年人的私密聊天应用。资料按大致距离发现，消息保持一对一的私密状态，视频或语音通话只有在双方同意后才开始。',
     [
-      ['附近资料，而非公开动态', '你按大致距离和最近活跃时间浏览附近成年人的资料。这里没有公开动态、直播或群组房间：打开资料后，对话只属于你们两个人。'],
+      ['附近资料，而非公开动态', '你按大致距离和最近活跃时间浏览附近成年人的资料。这里的动态、直播和群组房间都是可选功能：打开资料后，对话只属于你们两个人。'],
       ['私密消息与翻译功能', '每个聊天都是一对一的私密对话。如果语言不同，可以在聊天中翻译消息，减少误解。在聊天中分享的照片和视频会保留在该对话里。'],
       ['可选通话与清晰边界', '语音和视频通话是可选的，需经对方同意并从聊天中发起。部分视频通话在开始前显示每分钟金币费率；你可以继续文字聊天或拒接。精确位置从不显示，屏蔽和举报在资料、聊天和通话中都可用。'],
       ['独立应用，与 SUGO 没有关联', 'Sigo Chat 由 LitxTech 在 sigochat.com 提供。Sigo 不是 SUGO：SUGO 是另一家公司以语音房间和派对为主的另一款应用。Sigo 与 SUGO 及其品牌没有关联、背书或赞助关系；文中提及的名称归各自所有者所有。'],
@@ -425,7 +425,7 @@ export const BRAND_EXTRA_LANDINGS = [
     [
       ['Sigo Chat 和 SUGO 是同一个应用吗？', '不是。Sigo Chat 是 LitxTech 的独立应用，与 SUGO 没有关联、背书或赞助关系。'],
       ['Sigo Chat 免费吗？', '免费。浏览资料、发送消息和发起通话均免费。金币是可选功能，用于虚拟礼物和部分额外功能。'],
-      ['Sigo Chat 有群组房间或公开动态吗？', '没有。Sigo Chat 专注于私密一对一的聊天和可选通话，没有公开动态和群组房间。'],
+      ['Sigo Chat 有群组房间或公开动态吗？', '没有。Sigo Chat 专注于私密一对一的聊天和可选通话，动态和群组房间都是可选功能。'],
     ]
   ),
   page(
@@ -449,7 +449,7 @@ export const BRAND_EXTRA_LANDINGS = [
   page(
     'zh', 'sugoAlt', 'sugo-tidao',
     'SUGO 替代选择 — Sigo 上的私密一对一聊天与可选通话',
-    '在找 SUGO 的替代品吗？Sigo 是与 SUGO 没有关联的独立应用，提供附近成年人资料、私密一对一聊天、可选通话和内置翻译功能，仅限 18 岁以上成年人使用，没有公开动态或群组房间。',
+    '在找 SUGO 的替代品吗？Sigo 是与 SUGO 没有关联的独立应用，提供附近成年人资料、私密一对一聊天、可选通话和内置翻译功能，仅限 18 岁以上成年人使用，Sigo 的动态和群组房间都是可选功能。',
     'SUGO 的替代选择：在 Sigo 进行私密一对一聊天。',
     '如果语音房间和群组派对不符合你的风格，Sigo 提供了认识附近成年人的另一种方式：附近资料、两人私密消息，以及只在你愿意时开始的通话。',
     [
@@ -461,7 +461,7 @@ export const BRAND_EXTRA_LANDINGS = [
     [
       ['Sigo 是 SUGO 的复制品吗？', '不是。Sigo 是 LitxTech 的独立应用，拥有自己的开发者和私密一对一聊天形式，与 SUGO 没有关联。'],
       ['可以免费使用 Sigo 吗？', '可以。聊天和发起通话免费；金币是可选的，仅用于虚拟礼物和部分额外功能。'],
-      ['Sigo 有群组语音房间吗？', '没有。Sigo 没有群组房间和公开动态：对话保持两人私密，通话是可选的。'],
+      ['Sigo 有群组语音房间吗？', '群组房间和动态都是可选功能：对话默认保持两人私密，通话也是可选的。'],
     ]
   ),
 
@@ -473,7 +473,7 @@ export const BRAND_EXTRA_LANDINGS = [
     'Sigo Chat: chat peribadi untuk orang dewasa berdekatan.',
     'Sigo Chat ialah apl perbualan peribadi untuk orang dewasa 18+. Profil ditemui mengikut jarak anggaran, mesej kekal peribadi satu lawan satu, dan panggilan video atau suara hanya bermula apabila kedua-duanya bersetuju.',
     [
-      ['Profil berdekatan, bukan suapan awam', 'Anda melayari profil orang dewasa berdekatan mengikut jarak anggaran dan aktiviti terakhir. Tiada suapan awam, siaran langsung atau bilik kumpulan: selepas membuka profil, perbualan kekal antara anda berdua sahaja.'],
+      ['Profil berdekatan, bukan suapan awam', 'Anda melayari profil orang dewasa berdekatan mengikut jarak anggaran dan aktiviti terakhir. Suapan adalah pilihan, siaran langsung atau bilik kumpulan: selepas membuka profil, perbualan kekal antara anda berdua sahaja.'],
       ['Mesej peribadi dan terjemahan', 'Setiap sembang adalah peribadi dan satu lawan satu. Jika bahasa anda berbeza, mesej boleh diterjemah dalam chat untuk mengurangkan salah faham. Foto dan video yang dikongsi dalam chat kekal dalam perbualan itu.'],
       ['Panggilan pilihan dan sempadan jelas', 'Panggilan suara dan video adalah pilihan dan bermula dari chat dengan persetujuan orang lain. Sesetengah panggilan video memaparkan kadar seminit dalam syiling sebelum bermula; anda boleh terus menaip atau menolak panggilan. Lokasi tepat tidak pernah dipaparkan, dan sekat atau lapor tersedia di semua tempat.'],
       ['Apl berasingan, tiada kaitan dengan SUGO', 'Sigo Chat diterbitkan oleh LitxTech di sigochat.com. Sigo bukan SUGO: SUGO ialah apl lain daripada syarikat berbeza yang memfokuskan bilik suara dan parti. Sigo tiada kaitan, perkongsian atau tajaan daripada SUGO atau jenamanya; nama yang disebut milik pemilik masing-masing.'],
@@ -481,7 +481,7 @@ export const BRAND_EXTRA_LANDINGS = [
     [
       ['Adakah Sigo Chat sama dengan SUGO?', 'Tidak. Sigo Chat ialah apl berasingan daripada LitxTech dan tidak bergabung, disokong atau ditaja oleh SUGO.'],
       ['Adakah Sigo Chat percuma?', 'Ya. Melayari profil, menghantar mesej dan memulakan panggilan adalah percuma. Syiling adalah pilihan dan hanya untuk hadiah maya serta tambahan terpilih.'],
-      ['Adakah Sigo Chat mempunyai bilik kumpulan atau suapan awam?', 'Tidak. Sigo Chat memberi tumpuan pada mesej peribadi 1v1 dan panggilan pilihan, tanpa suapan awam dan tanpa bilik kumpulan.'],
+      ['Adakah Sigo Chat mempunyai bilik kumpulan atau suapan awam?', 'Tidak. Sigo Chat memberi tumpuan pada mesej peribadi 1v1 dan panggilan pilihan, dengan suapan dan bilik kumpulan yang boleh dipilih.'],
     ]
   ),
   page(
@@ -492,7 +492,7 @@ export const BRAND_EXTRA_LANDINGS = [
     'Nama kedengaran serupa, tetapi Sigo dan SUGO ialah dua apl berasingan dengan format berbeza. Ini perbezaannya dan sebab Sigo tiada kaitan dengan SUGO.',
     [
       ['Nama serupa, produk berasingan', 'Sigo Chat diterbitkan oleh LitxTech (sigochat.com). SUGO ialah apl berasingan daripada syarikat lain; nama dan logonya milik pemilik masing-masing. Sigo bukan SUGO dan tiada kaitan, sokongan atau tajaan daripada SUGO.'],
-      ['Dua format, dua kegunaan', 'Penyenaraian rasmi di kedai menerangkan SUGO sebagai apl sembang suara dan bilik parti bertema tempat orang menyertai perbualan kumpulan. Sigo memilih jalan lain: profil orang dewasa berdekatan, mesej peribadi 1v1 dan panggilan video atau suara pilihan, tanpa bilik awam dan tanpa suapan awam.'],
+      ['Dua format, dua kegunaan', 'Penyenaraian rasmi di kedai menerangkan SUGO sebagai apl sembang suara dan bilik parti bertema tempat orang menyertai perbualan kumpulan. Sigo memilih jalan lain: profil orang dewasa berdekatan, mesej peribadi 1v1 dan panggilan video atau suara pilihan, dengan bilik serta suapan yang boleh dipilih.'],
       ['Privasi satu lawan satu', 'Di Sigo, perbualan bermula daripada profil dan kekal peribadi. Jarak yang dipaparkan adalah anggaran, akses 18+, dan terjemahan terbina membantu apabila bahasa berbeza. Sekat dan lapor berfungsi dalam profil, chat dan panggilan.'],
       ['Cara memilih tanpa keliru', 'Jika anda mencari bilik suara bertema dan parti kumpulan, lihat apl rasmi SUGO. Jika anda lebih suka perbualan peribadi berdua dengan orang dewasa berdekatan dan panggilan pilihan, cuba Sigo Chat. Sentiasa semak nama pembangun sebelum memasang apl.'],
     ],
@@ -517,7 +517,7 @@ export const BRAND_EXTRA_LANDINGS = [
     [
       ['Adakah Sigo tiruan SUGO?', 'Tidak. Sigo ialah apl bebas daripada LitxTech dengan pembangun dan format chat peribadi 1v1 sendiri; ia tidak bergabung dengan SUGO.'],
       ['Bolehkah menggunakan Sigo secara percuma?', 'Ya. Bersembang dan memulakan panggilan adalah percuma; syiling adalah pilihan dan hanya untuk hadiah maya serta beberapa tambahan.'],
-      ['Adakah Sigo mempunyai bilik suara kumpulan?', 'Tidak. Sigo tiada bilik kumpulan dan suapan awam: perbualan kekal peribadi berdua dan panggilan adalah pilihan.'],
+      ['Adakah Sigo mempunyai bilik suara kumpulan?', 'Tidak. Sigo bilik kumpulan adalah pilihan dan suapan awam: perbualan kekal peribadi berdua dan panggilan adalah pilihan.'],
     ]
   ),
 
@@ -548,7 +548,7 @@ export const BRAND_EXTRA_LANDINGS = [
     'نام‌ها شبیه هم به نظر می‌رسند، اما Sigo و SUGO دو برنامه جداگانه با قالب‌های متفاوت‌اند. تفاوت‌ها و دلیل نداشتن ارتباط Sigo با SUGO را ببینید.',
     [
       ['نام‌های مشابه، محصولات جداگانه', 'Sigo Chat را LitxTech در sigochat.com منتشر می‌کند. SUGO برنامه‌ای جداگانه از شرکتی دیگر است؛ نام و نشان آن متعلق به مالکان خود است. Sigo همان SUGO نیست و هیچ ارتباط، حمایت یا حمایت مالی از SUGO ندارد.'],
-      ['دو قالب، دو کاربرد', 'صفحات رسمی فروشگاه SUGO را برنامه چت صوتی و اتاق‌های مهمانی موضوعی توصیف می‌کنند که افراد در گفت‌وگوهای گروهی به آن می‌پیوندند. Sigo راه دیگری می‌رود: پروفایل بزرگسالان نزدیک، پیام خصوصی ۱ به ۱ و تماس ویدیویی یا صوتی اختیاری، بدون اتاق عمومی و بدون فید عمومی.'],
+      ['دو قالب، دو کاربرد', 'صفحات رسمی فروشگاه SUGO را برنامه چت صوتی و اتاق‌های مهمانی موضوعی توصیف می‌کنند که افراد در گفت‌وگوهای گروهی به آن می‌پیوندند. Sigo راه دیگری می‌رود: پروفایل بزرگسالان نزدیک، پیام خصوصی ۱ به ۱ و تماس ویدیویی یا صوتی اختیاری، بدون اتاق عمومی و فید عمومی اختیاری.'],
       ['حریم خصوصی یک‌به‌یک', 'در Sigo گفت‌وگو از پروفایل شروع می‌شود و خصوصی می‌ماند. فاصله نمایش‌داده‌شده تقریبی است، دسترسی از ۱۸ سال به بالاست و ترجمه داخلی در زبان‌های متفاوت کمک می‌کند. مسدودسازی و گزارش در پروفایل، چت و تماس کار می‌کند.'],
       ['چگونه بدون اشتباه انتخاب کنیم', 'اگر اتاق‌های صوتی موضوعی و مهمانی گروهی می‌خواهید، برنامه رسمی SUGO را ببینید. اگر گفت‌وگوی خصوصی دو نفره با بزرگسالان نزدیک و تماس اختیاری را ترجیح می‌دهید، Sigo Chat را امتحان کنید. پیش از نصب همیشه نام توسعه‌دهنده را بررسی کنید.'],
     ],
@@ -573,7 +573,7 @@ export const BRAND_EXTRA_LANDINGS = [
     [
       ['آیا Sigo کپی SUGO است؟', 'نه. Sigo برنامه‌ای مستقل از LitxTech با توسعه‌دهنده و قالب چت خصوصی ۱ به ۱ خودش است و با SUGO ارتباط ندارد.'],
       ['آیا می‌توان از Sigo رایگان استفاده کرد؟', 'بله. چت و شروع تماس رایگان است؛ سکه‌ها اختیاری‌اند و برای هدایای مجازی و برخی امکانات اضافه به کار می‌روند.'],
-      ['آیا Sigo اتاق صوتی گروهی دارد؟', 'نه. Sigo اتاق گروهی و فید عمومی ندارد: گفت‌وگوها خصوصی دو نفره می‌مانند و تماس اختیاری است.'],
+      ['آیا Sigo اتاق صوتی گروهی دارد؟', 'نه. Sigo اتاق گروهی و فید عمومی اختیاری است: گفت‌وگوها خصوصی دو نفره می‌مانند و تماس اختیاری است.'],
     ]
   ),
 ];

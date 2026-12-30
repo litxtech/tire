@@ -12,6 +12,7 @@ import { fmtDateTime, fmtNumber, shortId } from '@/features/admin/format';
 import { useAdminQuery, useDebouncedValue } from '@/features/admin/hooks';
 import type { Tone } from '@/features/admin/labels';
 import {
+  adminDeletePrivatePhoto,
   adminGetPrivatePhoto,
   adminListPrivatePhotos,
   adminSetPrivatePhotoFeedHidden,
@@ -41,12 +42,13 @@ import {
 
 /**
  * Özel Koleksiyon denetimi: ilanları listeler, detayını açar ve orijinal
- * içeriği salt okunur gösterir. Tek yazma işlemi "akış görünürlüğü" kararıdır:
- * ilan diğer kullanıcıların Keşfet akışından ve özel fotoğraf listesinden
- * düşer veya kilitli kart olarak geri gelir. Satıcıya bildirim gitmez, ilan
- * satıcıda görünmeye devam eder. Karar, detayın başındaki kartta gerekçeyle
- * birlikte satır içi onaylanır — ikinci bir pencere açılmaz. Kaldırma kararı
- * Şikâyet ekranındaki karar akışında verilmeye devam eder.
+ * içeriği salt okunur gösterir. Yazma işlemleri: "akış görünürlüğü" kararı
+ * (feed.moderate) ilanı diğer kullanıcıların Keşfet akışından ve özel fotoğraf
+ * listesinden düşürür veya geri getirir; "ilanı sil" kararı
+ * (private_photos.delete) ilanı satıcı, alıcı ve diğer tüm kullanıcılar için
+ * erişime kapatır (status='removed') ve açık şikâyetleri kapatır. Satıcıya
+ * bildirim gitmez; orijinal dosya arşivde kalır. Kararlar detayın içindeki
+ * kartta gerekçeyle birlikte satır içi onaylanır — ikinci bir pencere açılmaz.
  */
 
 const LIMIT = 20;
@@ -87,6 +89,8 @@ export default function AdminPrivatePhotosScreen() {
   const canView = has('reports.view');
   // Gizleme bir moderasyon kararıdır: gönderilerdeki gibi feed.moderate ister.
   const canModerate = has('feed.moderate');
+  // İlanı silme (kullanıcı erişimini kapatma) ayrı ve açıkça verilebilen bir izindir.
+  const canDelete = has('private_photos.delete');
 
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
@@ -123,6 +127,12 @@ export default function AdminPrivatePhotosScreen() {
   const [hideBusy, setHideBusy] = useState(false);
   const [hideError, setHideError] = useState<string | null>(null);
 
+  // İlanı silme: gerekçe zorunlu; satıcıya bildirim gitmez, orijinal arşivde kalır.
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   // Denetim ekranı da ekran görüntüsü/kayıt koruması altında tutulur;
   // yöneticinin denemesi aynı şekilde raporlanır.
   useScreenProtection(`admin:private-photo:${openId ?? 'none'}`, Boolean(openId), {
@@ -140,16 +150,22 @@ export default function AdminPrivatePhotosScreen() {
     setHideAction(null);
     setHideReason('');
     setHideError(null);
+    setDeleteConfirm(false);
+    setDeleteReason('');
+    setDeleteError(null);
     setOpenId(photoId);
   };
 
   const closeSheet = () => {
     if (detail.loading && !photo) return;
-    if (hideBusy) return;
+    if (hideBusy || deleteBusy) return;
     setFullscreen(false);
     setHideAction(null);
     setHideReason('');
     setHideError(null);
+    setDeleteConfirm(false);
+    setDeleteReason('');
+    setDeleteError(null);
     setOpenId(null);
   };
 
@@ -158,6 +174,13 @@ export default function AdminPrivatePhotosScreen() {
     setHideAction(null);
     setHideReason('');
     setHideError(null);
+  };
+
+  const cancelDelete = () => {
+    if (deleteBusy) return;
+    setDeleteConfirm(false);
+    setDeleteReason('');
+    setDeleteError(null);
   };
 
   const applyHide = async () => {
@@ -174,6 +197,24 @@ export default function AdminPrivatePhotosScreen() {
     } catch (caught) {
       setHideBusy(false);
       setHideError(caught instanceof Error ? caught.message : 'İşlem tamamlanamadı.');
+    }
+  };
+
+  const applyDelete = async () => {
+    if (!openId || deleteBusy) return;
+    setDeleteBusy(true);
+    setDeleteError(null);
+    try {
+      await adminDeletePrivatePhoto(openId, deleteReason.trim());
+      setDeleteBusy(false);
+      setDeleteConfirm(false);
+      setDeleteReason('');
+      setDeleteError(null);
+      detail.reload();
+      list.reload();
+    } catch (caught) {
+      setDeleteBusy(false);
+      setDeleteError(caught instanceof Error ? caught.message : 'İşlem tamamlanamadı.');
     }
   };
 
@@ -207,7 +248,8 @@ export default function AdminPrivatePhotosScreen() {
   }
 
   return (
-    <AdminPage>
+    <View style={{ flex: 1 }}>
+      <AdminPage>
       <AdminHeader
         title="Özel Fotoğraflar"
         subtitle="İlanları ve içeriklerini denetle — inceleme ilana dokunmaz"
@@ -238,10 +280,12 @@ export default function AdminPrivatePhotosScreen() {
           İndirme veya paylaşım seçeneği yoktur; her açılış denetim kaydına işlenir. İlanı diğer
           kullanıcıların Keşfet akışından gizlemek için detay penceresinin başındaki “Akış
           görünürlüğü” kartını kullanın — satıcıya bildirim gitmez, ilan satıcıda görünmeye devam
-          eder ve “Akışta göster” ile kilitli kart olarak geri gelir. Aynı karar Keşfet → Özel
-          ızgarasındaki kartın sağındaki göz düğmesinden de verilebilir; gizlenen ilan burada
-          yöneticiye “GİZLİ” işaretiyle görünmeye devam eder. Tam kaldırma kararı için
-          Şikâyet ekranındaki karar akışını kullanın.
+          eder ve “Akışta göster” ile kilitli kart olarak geri gelir. “Özel fotoğraf ilanı silme”
+          yetkisi olan yöneticiler detaydaki “İlanı sil” kartından ilanı satıcı, alıcı ve diğer tüm
+          kullanıcılar için erişime kapatabilir; ilan alıcı koleksiyonundan ve satıcı satış
+          listesinden düşer, orijinal dosya arşivde kalır, açık şikâyetler kapatılır ve karar
+          denetim kaydına yazılır. Şikâyet üzerinden kaldırma kararı Şikâyet ekranındaki karar
+          akışında da verilebilir.
         </InfoBanner>
 
         <SearchField
@@ -366,8 +410,10 @@ export default function AdminPrivatePhotosScreen() {
           />
         ) : null}
       </ScrollView>
+      </AdminPage>
 
       <Sheet
+        inline
         visible={Boolean(openId)}
         title="İlan incelemesi"
         subtitle={openId ? shortId(openId) : undefined}
@@ -502,6 +548,84 @@ export default function AdminPrivatePhotosScreen() {
               </SectionCard>
             ) : null}
 
+            {canDelete && photo.status !== 'removed' ? (
+              <SectionCard
+                title="İlanı sil"
+                subtitle="İlan satıcı, alıcı ve diğer tüm kullanıcılar için erişime kapanır."
+              >
+                {deleteConfirm ? (
+                  <View style={{ gap: spacing.sm }}>
+                    <AppText variant="small" color={colors.textSecondary}>
+                      Bu işlem ilanı kalıcı olarak kullanıcı erişimine kapatır. Orijinal dosya arşivde
+                      kalır; satıcıya bildirim gitmez. İlana ait açık şikâyetler kapatılır ve karar
+                      denetim kaydına yazılır.
+                    </AppText>
+                    <AppText variant="caption" color={colors.textSecondary}>
+                      Silme nedeni (zorunlu, en az 3 karakter)
+                    </AppText>
+                    <TextInput
+                      value={deleteReason}
+                      onChangeText={setDeleteReason}
+                      placeholder="Nedenini kısaca yazın…"
+                      placeholderTextColor={colors.muted}
+                      multiline
+                      maxLength={500}
+                      style={{
+                        minHeight: 68,
+                        borderRadius: radius.md,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        backgroundColor: colors.background,
+                        padding: spacing.md,
+                        fontSize: 15,
+                        color: colors.text,
+                        textAlignVertical: 'top',
+                      }}
+                    />
+                    {deleteError ? (
+                      <AppText variant="caption" color={colors.danger}>
+                        {deleteError}
+                      </AppText>
+                    ) : null}
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                      <ActionPill
+                        label="Vazgeç"
+                        tone="neutral"
+                        disabled={deleteBusy}
+                        onPress={cancelDelete}
+                      />
+                      <ActionPill
+                        label={deleteBusy ? 'Siliniyor…' : 'İlanı sil'}
+                        icon="trash-outline"
+                        tone="danger"
+                        disabled={deleteBusy || deleteReason.trim().length < 3}
+                        onPress={() => void applyDelete()}
+                      />
+                    </View>
+                  </View>
+                ) : (
+                  <>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                      <ActionPill
+                        label="İlanı sil"
+                        icon="trash-outline"
+                        tone="danger"
+                        onPress={() => {
+                          setDeleteError(null);
+                          setDeleteReason('');
+                          setDeleteConfirm(true);
+                        }}
+                      />
+                    </View>
+                    <AppText variant="small" color={colors.muted}>
+                      İlan tüm kullanıcılar için erişime kapanır; orijinal dosya arşivde kalır ve
+                      karar gerekçesiyle birlikte denetim kaydına işlenir. Satıcıya bildirim gitmez.
+                    </AppText>
+                  </>
+                )}
+              </SectionCard>
+            ) : null}
+
             <KeyValueList
               rows={[
                 { label: 'Satıcı', value: `@${photo.seller.username ?? shortId(photo.seller_id)}` },
@@ -630,10 +754,11 @@ export default function AdminPrivatePhotosScreen() {
       </Sheet>
 
       <FullscreenImageModal
+        inline
         visible={fullscreen && Boolean(originalUri)}
         uri={originalUri ?? ''}
         onClose={() => setFullscreen(false)}
       />
-    </AdminPage>
+    </View>
   );
 }

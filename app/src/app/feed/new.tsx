@@ -6,11 +6,12 @@ import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   View,
   type ScrollViewInstance,
@@ -40,6 +41,7 @@ import {
   useUploadJobs,
   type QueueAsset,
 } from '@/features/feed/uploadQueue';
+import { STORY_ROUTE } from '@/features/stories/routes';
 import { createPrivatePhoto, toPrivatePhotoError } from '@/features/privatePhotos/api';
 import {
   pickPrivatePhoto,
@@ -87,10 +89,22 @@ const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const PICKER_IMAGE_TYPES = [...IMAGE_TYPES, 'image/heic', 'image/heif', 'image/avif'];
 const VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/webm', 'video/x-m4v', 'video/3gpp'];
 
+/** Açıklama kutusunun yükseklik aralığı: boşken davet, dolarken satır satır büyür. */
+const CAPTION_MIN_HEIGHT = 110;
+const CAPTION_MAX_HEIGHT = 260;
+
 const MIN_PRIVATE_PRICE = 10;
 const MAX_PRIVATE_PRICE = 1_000_000;
 const MAX_PRIVATE_CAPTION = 500;
 const PRIVATE_PRICE_PRESETS = [250, 400, 500, 1000];
+/** Canlı yayının mor–pembe rozeti; `/live` ekranındaki başlık kartıyla aynı dil. */
+const LIVE_GRADIENT = ['#7C3AED', '#DB2777'] as const;
+/** Gönderimin altına dizilen politika bağlantıları: tek satırda, yan yana. */
+const POLICY_LINKS = [
+  { slug: 'image-consent', titleKey: 'legal.imageConsentTitle' },
+  { slug: 'adult-content', titleKey: 'legal.adultContentTitle' },
+  { slug: 'complaints-appeals', titleKey: 'legal.complaintsAppealsTitle' },
+] as const;
 
 function extensionOf(nameOrUri: string): string {
   const clean = nameOrUri.split('?')[0];
@@ -227,6 +241,12 @@ function NewPostScreenInner() {
   );
   const galleryCountryCode = galleryCountry?.code ?? null;
   const privateEnabled = useFeature('private_photos.new') && !galleryCountry;
+  // Hikâye ve canlı yayın kısayolları: hedef ekran kendi bayrağı kapalıysa
+  // oraya giden düğme hiç gösterilmez, kullanıcı boş bir ekranla karşılaşmaz.
+  const storyOn = useFeature('stories.enabled');
+  const liveDirectoryOn = useFeature('live.directory');
+  const liveStartOn = useFeature('live.start');
+  const liveOn = liveDirectoryOn && liveStartOn;
   const [mode, setMode] = useState<'public' | 'private'>('public');
   const scrollRef = useRef<ScrollViewInstance | null>(null);
 
@@ -234,6 +254,9 @@ function NewPostScreenInner() {
   const [settings, setSettings] = useState<FeedSettings | null>(null);
   const [assets, setAssets] = useState<DraftAsset[]>([]);
   const [caption, setCaption] = useState('');
+  // Açıklama kutusu yazıyla birlikte büyür: kısa not için dev bir alan, uzun
+  // not için ise kaybolan satırlar yerine ekrana göre şekillenen bir yükseklik.
+  const [captionHeight, setCaptionHeight] = useState(CAPTION_MIN_HEIGHT);
   const jobs = useUploadJobs();
   const activeJob = latestUnfinishedJob(jobs);
 
@@ -263,6 +286,13 @@ function NewPostScreenInner() {
   const hasVideo = Boolean(videoDraft);
   const hasAssets = assets.length > 0;
   const countLimit = hasVideo ? 1 : limits.maxPhotos;
+  // Karışım kuralı (tek gönderide video + fotoğraf yok) yüzünden seçim yolları
+  // seçime göre daralır: fotoğraf varken video yolları, video varken fotoğraf
+  // yolları gösterilmez — aksi hâlde dokunuş diğer türü sessizce siliyor.
+  const photoCount = assets.filter((asset) => asset.kind === 'photo').length;
+  const photosFull = photoCount >= limits.maxPhotos;
+  const canAddPhoto = !hasVideo && !photosFull;
+  const showVideoPaths = hasVideo || !hasAssets;
 
   const price = Number(priceText.replace(/[^\d]/g, ''));
   const validPrice = Number.isFinite(price) && price >= MIN_PRIVATE_PRICE && price <= MAX_PRIVATE_PRICE;
@@ -336,6 +366,21 @@ function NewPostScreenInner() {
     setAssets((prev) => prev.filter((asset) => asset.id !== id));
   }
 
+  /**
+   * Kapağı değiştirir: gönderinin ilk karesi akış kartında kapak olarak
+   * çizildiği için sıralamanın başına almak, kullanıcıya "hangisi görünsün"
+   * sorusunun tek dokunuşluk yanıtını verir.
+   */
+  function moveToFront(id: string) {
+    setAssets((prev) => {
+      const index = prev.findIndex((asset) => asset.id === id);
+      if (index <= 0) return prev;
+      const next = prev.slice();
+      const [picked] = next.splice(index, 1);
+      return [picked, ...next];
+    });
+  }
+
   function validate(): TranslationKey | null {
     if (!limits.enabled) return 'feed.errors.disabled';
     if (assets.length === 0) return 'feed.errors.mediaRequired';
@@ -371,10 +416,8 @@ function NewPostScreenInner() {
       router.push('/login');
       return;
     }
-    if (!consent.accepted) {
-      setError('legal.contentConsentError');
-      return;
-    }
+    // Onay kutusu kaldırıldı: gönderim, hesabın ilk rıza beyanıdır ve beyan
+    // aşağıdaki politikaların kabulü sayılarak aynı istekte sunucuya yazılır.
     setConsentBusy(true);
     setError(null);
     try {
@@ -481,8 +524,24 @@ function NewPostScreenInner() {
   function scrollFieldIntoView() {
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 250);
   }
-  const canPublish =
-    hasAssets && limits.enabled && activeMode === 'public' && !consentBusy && consent.accepted;
+  const canPublish = hasAssets && limits.enabled && activeMode === 'public' && !consentBusy;
+  // Soluk ve dokununca hiçbir şey olmayan düğme yerine: eksik adım düğmenin
+  // üstünde yazılı, düğme de basıldığında ya gönderir ya da hatayı gösterir.
+  const missingHint = consentBusy
+    ? null
+    : !limits.enabled
+      ? t('feed.disabled')
+      : !hasAssets
+        ? t('feed.errors.mediaRequired')
+        : null;
+
+  function tapPublish() {
+    const validation = validate();
+    void publish();
+    // Hata bandı ekranın başında: görülmeyen bir uyarı, uyarısız dokunuşla aynı.
+    if (validation) setTimeout(() => scrollRef.current?.scrollTo({ y: 0, animated: true }), 60);
+  }
+
   const limitsHint = mediaCompressionAvailable()
     ? t('feed.limits', { photos: limits.maxPhotos })
     : t('feed.limitsNoCompress', { photos: limits.maxPhotos });
@@ -643,16 +702,15 @@ function NewPostScreenInner() {
       {activeMode === 'public' ? (
         <>
           <View style={styles.card}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-              <LinearGradient colors={PRIVATE_BADGE_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.cardIconCircle}>
-                <Ionicons name="sparkles" size={20} color="#FFFFFF" />
-              </LinearGradient>
-              <View style={{ flex: 1, gap: 2 }}>
-                <AppText variant="heading">{t('feed.pickHint')}</AppText>
-                <AppText variant="small" color={colors.textSecondary} numberOfLines={2}>
-                  {limitsHint}
-                </AppText>
+            {/* Bölüm başlığı yalnızca adı taşır: seçim daveti ve limit bilgisi
+                tek yerde (boş medya alanının içinde) yazar, iki kez tekrarlanmaz. */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <View style={styles.sectionIcon}>
+                <Ionicons name="images-outline" size={16} color={PRIVATE_PINK} />
               </View>
+              <AppText variant="caption" color={colors.text} style={{ flex: 1, fontWeight: '800', fontSize: 13.5 }}>
+                {t('feed.mediaSection')}
+              </AppText>
               <View style={styles.countPill}>
                 <AppText variant="small" color={hasAssets ? colors.accent : colors.muted} style={{ fontWeight: '800' }}>
                   {assets.length}/{countLimit}
@@ -698,7 +756,20 @@ function NewPostScreenInner() {
                       <View style={styles.coverBadge}>
                         <Ionicons name="star" size={10} color="#FFD34D" />
                       </View>
-                    ) : null}
+                    ) : (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t('feed.makeCover')}
+                        hitSlop={6}
+                        onPress={() => moveToFront(asset.id)}
+                        style={({ pressed }) => [
+                          styles.coverPick,
+                          pressed ? { backgroundColor: 'rgba(0,0,0,0.8)' } : null,
+                        ]}
+                      >
+                        <Ionicons name="star-outline" size={13} color="#FFFFFF" />
+                      </Pressable>
+                    )}
                     <View style={styles.tileIndexBadge}>
                       <AppText style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>{index + 1}</AppText>
                     </View>
@@ -713,7 +784,7 @@ function NewPostScreenInner() {
                     </Pressable>
                   </View>
                 ))}
-                {assets.length < limits.maxPhotos ? (
+                {canAddPhoto ? (
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t('feed.galleryPhotos')}
@@ -723,9 +794,6 @@ function NewPostScreenInner() {
                     <View style={styles.addTileCircle}>
                       <Ionicons name="add" size={22} color={PRIVATE_PINK} />
                     </View>
-                    <AppText variant="small" color={colors.muted} style={{ fontWeight: '700' }}>
-                      {assets.length}/{limits.maxPhotos}
-                    </AppText>
                   </Pressable>
                 ) : null}
               </View>
@@ -745,45 +813,49 @@ function NewPostScreenInner() {
                 <AppText variant="small" color={colors.muted} style={{ textAlign: 'center' }}>
                   {limitsHint}
                 </AppText>
-                <View style={styles.softPill}>
-                  <Ionicons name="images-outline" size={13} color={colors.accent} />
-                  <AppText variant="small" color={colors.accent} style={{ fontWeight: '700' }}>
-                    {t('feed.galleryPhotos')}
-                  </AppText>
-                </View>
               </Pressable>
             )}
 
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-              <MediaAction
-                icon="images-outline"
-                label={t('feed.galleryPhotos')}
-                primary
-                onPress={() => void pickFromLibrary('photo')}
-              />
-              <MediaAction
-                icon="camera-outline"
-                label={t('feed.cameraPhoto')}
-                onPress={() => void captureWithCamera('photo')}
-              />
-              <MediaAction
-                icon="film-outline"
-                label={t('feed.pickVideo')}
-                onPress={() => void pickFromLibrary('video')}
-              />
-              <MediaAction
-                icon="videocam-outline"
-                label={t('feed.recordVideo')}
-                onPress={() => void captureWithCamera('video')}
-              />
-            </View>
+            {hasAssets && !hasVideo ? (
+              <AppText variant="small" color={colors.muted}>
+                {t('feed.coverHint')}
+              </AppText>
+            ) : null}
+
+            {canAddPhoto || showVideoPaths ? (
+              <View style={styles.sourceRow}>
+                {canAddPhoto ? (
+                  <MediaAction
+                    icon="camera-outline"
+                    label={t('feed.cameraPhoto')}
+                    onPress={() => void captureWithCamera('photo')}
+                  />
+                ) : null}
+                {showVideoPaths ? (
+                  <>
+                    <MediaAction
+                      icon="film-outline"
+                      label={t('feed.pickVideo')}
+                      onPress={() => void pickFromLibrary('video')}
+                    />
+                    <MediaAction
+                      icon="videocam-outline"
+                      label={t('feed.recordVideo')}
+                      onPress={() => void captureWithCamera('video')}
+                    />
+                  </>
+                ) : null}
+              </View>
+            ) : null}
           </View>
 
           <View style={[styles.card, { marginTop: spacing.md }]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Ionicons name="create-outline" size={15} color={colors.accent} />
-              <AppText variant="caption" color={colors.textSecondary} style={{ flex: 1, fontWeight: '700' }}>
-                {t('feed.captionPlaceholder')}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <View style={styles.sectionIcon}>
+                <Ionicons name="create-outline" size={15} color={colors.accent} />
+              </View>
+              <AppText variant="caption" color={colors.text} style={{ flex: 1, fontWeight: '800', fontSize: 13.5 }}>
+                {t('feed.captionSection')}
               </AppText>
               <AppText variant="small" color={counterColor} style={{ fontWeight: '700' }}>
                 {caption.length}/{limits.maxCaptionLength}
@@ -796,57 +868,97 @@ function NewPostScreenInner() {
               onFocus={scrollFieldIntoView}
               multiline
               maxLength={limits.maxCaptionLength}
-              style={styles.captionInput}
+              onContentSizeChange={(event) =>
+                setCaptionHeight(
+                  Math.min(
+                    CAPTION_MAX_HEIGHT,
+                    Math.max(CAPTION_MIN_HEIGHT, event.nativeEvent.contentSize.height + spacing.lg)
+                  )
+                )
+              }
+              style={[styles.captionInput, { height: captionHeight }]}
             />
           </View>
 
-          {/* Rıza beyanı hesap başına bir kez: sunucuda kayıtlıysa kart gelmez. */}
-          {consent.needsPrompt ? (
+          {/* Gönderinin yanı sıra iki paylaşım yolu daha var: hikâye ve canlı
+              yayın kendi ekranında açılır, bu taslak onlara taşınmaz. */}
+          {storyOn || liveOn ? (
             <View style={[styles.card, { marginTop: spacing.md, gap: spacing.sm }]}>
-              <Checkbox
-                checked={consent.accepted}
-                disabled={consentBusy}
-                onToggle={consent.toggle}
-                label={
-                  <View style={{ gap: 4 }}>
-                    <AppText variant="caption" color={colors.text} style={{ fontWeight: '700' }}>
-                      {t('legal.contentConsentLinks')}
-                    </AppText>
-                    <AppText variant="small" color={colors.textSecondary}>
-                      {t('legal.contentConsentLabel')}
-                    </AppText>
-                  </View>
-                }
-              />
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, paddingStart: 30 }}>
-                {(['image-consent', 'adult-content', 'complaints-appeals'] as const).map((slug) => (
-                  <Pressable
-                    key={slug}
-                    accessibilityRole="link"
-                    hitSlop={8}
-                    onPress={() => router.push(`/legal/${slug}` as never)}
-                  >
-                    <AppText variant="caption" color={colors.accent} style={{ fontWeight: '600', textDecorationLine: 'underline' }}>
-                      {t(
-                        slug === 'image-consent'
-                          ? 'legal.imageConsentTitle'
-                          : slug === 'adult-content'
-                            ? 'legal.adultContentTitle'
-                            : 'legal.complaintsAppealsTitle'
-                      )}
-                    </AppText>
-                  </Pressable>
-                ))}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                <View style={styles.sectionIcon}>
+                  <Ionicons name="share-social-outline" size={15} color={colors.textSecondary} />
+                </View>
+                <AppText variant="caption" color={colors.text} style={{ fontWeight: '800', fontSize: 13.5 }}>
+                  {t('feed.otherWays')}
+                </AppText>
               </View>
+              {storyOn ? (
+                <ShareTarget
+                  ramp={PRIVATE_BADGE_GRADIENT}
+                  icon={<MaterialCommunityIcons name="filmstrip" size={15} color="#FFFFFF" />}
+                  title={t('feed.storyTile')}
+                  hint={t('feed.storyTileHint')}
+                  onPress={() => router.push(STORY_ROUTE.composer)}
+                />
+              ) : null}
+              {liveOn ? (
+                <ShareTarget
+                  ramp={LIVE_GRADIENT}
+                  icon={<Ionicons name="videocam" size={14} color="#FFFFFF" />}
+                  title={t('feed.liveTile')}
+                  hint={t('feed.liveTileHint')}
+                  onPress={() => router.push('/live')}
+                />
+              ) : null}
             </View>
           ) : null}
 
+          {/* Onay kutusu yok: rıza beyanı hesap başına bir kez alınır ve
+              gönderim sırasında sunucuya yazılır. Ekranda yalnızca politikaların
+              yan yana dizilmiş küçük bağlantıları ile kabul varsayımı duruyor. */}
+          <View style={{ marginTop: spacing.md, gap: spacing.xs }}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.policyRail}
+              contentContainerStyle={styles.policyRailContent}
+            >
+              {POLICY_LINKS.map((policy) => (
+                <Pressable
+                  key={policy.slug}
+                  accessibilityRole="link"
+                  hitSlop={8}
+                  onPress={() => router.push(`/legal/${policy.slug}` as never)}
+                  style={({ pressed }) => [styles.policyChip, pressed ? { opacity: 0.6 } : null]}
+                >
+                  <Ionicons name="document-text-outline" size={12} color={colors.textSecondary} />
+                  <AppText
+                    variant="small"
+                    color={colors.textSecondary}
+                    numberOfLines={1}
+                    style={{ fontWeight: '600' }}
+                  >
+                    {t(policy.titleKey)}
+                  </AppText>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <AppText variant="small" color={colors.muted}>
+              {t('feed.policyAcceptHint')}
+            </AppText>
+          </View>
+
           <View style={{ gap: spacing.sm, marginTop: spacing.lg, paddingBottom: spacing.xxl }}>
+            {missingHint ? (
+              <AppText variant="small" color={colors.muted} style={{ textAlign: 'center' }}>
+                {missingHint}
+              </AppText>
+            ) : null}
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ disabled: !canPublish }}
-              onPress={canPublish ? () => void publish() : undefined}
-              style={({ pressed }) => [{ opacity: !canPublish ? 0.45 : pressed ? 0.88 : 1 }]}
+              onPress={() => tapPublish()}
+              style={({ pressed }) => [{ opacity: !canPublish ? 0.55 : pressed ? 0.88 : 1 }]}
             >
               <LinearGradient
                 colors={PRIVATE_GRADIENT}
@@ -854,9 +966,13 @@ function NewPostScreenInner() {
                 end={{ x: 1, y: 0 }}
                 style={styles.primaryCta}
               >
-                <Ionicons name="paper-plane" size={18} color="#FFFFFF" />
+                <Ionicons
+                  name={consentBusy ? 'cloud-upload-outline' : 'paper-plane'}
+                  size={18}
+                  color="#FFFFFF"
+                />
                 <AppText style={{ color: '#FFFFFF', fontSize: 16, fontWeight: '800' }}>
-                  {t('feed.publish')}
+                  {t(consentBusy ? 'feed.publishing' : 'feed.publish')}
                 </AppText>
               </LinearGradient>
             </Pressable>
@@ -985,9 +1101,11 @@ function NewPostScreenInner() {
           </View>
 
           <View style={[styles.card, { marginTop: spacing.md }]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Ionicons name="create-outline" size={15} color={colors.accent} />
-              <AppText variant="caption" color={colors.textSecondary} style={{ flex: 1, fontWeight: '700' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <View style={styles.sectionIcon}>
+                <Ionicons name="create-outline" size={15} color={colors.accent} />
+              </View>
+              <AppText variant="caption" color={colors.text} style={{ flex: 1, fontWeight: '800', fontSize: 13.5 }}>
                 {t('privatePhotos.sell.captionLabel')}
               </AppText>
               <AppText variant="small" color={colors.muted} style={{ fontWeight: '700' }}>
@@ -1222,6 +1340,49 @@ function SmallAction({ label, onPress, primary }: { label: string; onPress: () =
   );
 }
 
+/**
+ * Diğer paylaşım yollarının satırı: rozet + başlık + tek satır açıklama.
+ * Kartın içine gömülü düğme değil, sınırsız satır: basınçta yalnızca
+ * opaklığı değişir, gölge biriktirmez.
+ */
+function ShareTarget({
+  ramp,
+  icon,
+  title,
+  hint,
+  onPress,
+}: {
+  ramp: readonly [string, string];
+  icon: ReactNode;
+  title: string;
+  hint: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${hint}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.shareTarget, pressed ? { opacity: 0.82 } : null]}
+    >
+      <LinearGradient colors={ramp} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.shareIconCircle}>
+        {icon}
+      </LinearGradient>
+      {/* Başlık ve bilgi tek satırda: kart iki satır yükseklik kaybediyor,
+          ekranın altına Yayınla düğmesi çıkmadan duruyor. */}
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+        <AppText variant="caption" color={colors.text} style={{ fontWeight: '800', fontSize: 13 }}>
+          {title}
+        </AppText>
+        <AppText variant="small" color={colors.textSecondary} numberOfLines={1} style={{ flexShrink: 1 }}>
+          {hint}
+        </AppText>
+      </View>
+      <Ionicons name="chevron-forward" size={15} color={colors.muted} />
+    </Pressable>
+  );
+}
+
 function MediaAction({
   icon,
   label,
@@ -1243,23 +1404,16 @@ function MediaAction({
       onPress={onPress}
       style={({ pressed }) => [
         styles.mediaAction,
-        primary ? { borderColor: PRIVATE_PINK, backgroundColor: colors.background } : null,
+        primary ? styles.mediaActionPrimary : null,
         pressed ? { opacity: 0.75 } : null,
         disabled ? { opacity: 0.5 } : null,
       ]}
     >
-      <View
-        style={[
-          styles.mediaActionIcon,
-          { backgroundColor: primary ? PRIVATE_PINK : colors.surface },
-        ]}
-      >
-        <Ionicons name={icon} size={16} color={primary ? '#FFFFFF' : colors.textSecondary} />
-      </View>
+      <Ionicons name={icon} size={15} color={primary ? PRIVATE_PINK : colors.textSecondary} />
       <AppText
         variant="caption"
         color={primary ? PRIVATE_PINK : colors.text}
-        style={{ flexShrink: 1, fontWeight: primary ? '800' : '600', fontSize: 12.5 }}
+        style={{ flexShrink: 1, fontWeight: '700', fontSize: 12.5 }}
         numberOfLines={2}
       >
         {label}
@@ -1375,13 +1529,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     elevation: 3,
   },
-  cardIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   countPill: {
     paddingHorizontal: 10,
     height: 28,
@@ -1438,18 +1585,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 2,
   },
-  softPill: {
-    marginTop: 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: spacing.md,
-    height: 32,
-    borderRadius: 999,
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
   photoTile: {
     width: '31%',
     aspectRatio: 1,
@@ -1463,7 +1598,6 @@ const styles = StyleSheet.create({
     borderColor: PRIVATE_PINK,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
   },
   addTileCircle: {
     width: 34,
@@ -1493,6 +1627,18 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 11,
     backgroundColor: 'rgba(0,0,0,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  /** Kapak olmayan karenin sol üstündeki "kapak yap" hedefi. */
+  coverPick: {
+    position: 'absolute',
+    top: 5,
+    start: 5,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(0,0,0,0.5)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1536,27 +1682,68 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.62)',
   },
   mediaAction: {
-    flexBasis: '48%',
-    flexGrow: 1,
-    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 36,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+  },
+  mediaActionPrimary: {
+    backgroundColor: 'rgba(255,22,133,0.10)',
+  },
+  sourceRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  sectionIcon: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceStrong,
+  },
+  shareTarget: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    minHeight: 46,
     paddingHorizontal: spacing.md,
     borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
   },
-  mediaActionIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+  /** Politika bağlantılarının tek satırlık rayı: yer kaplamaz, kaydırılarak okunur. */
+  policyRail: {
+    flexGrow: 0,
+  },
+  policyRailContent: {
+    gap: spacing.xs,
+    alignItems: 'center',
+    paddingVertical: 2,
+  },
+  policyChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    height: 28,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+  },
+  shareIconCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
   captionInput: {
-    height: 118,
+    height: CAPTION_MIN_HEIGHT,
     borderWidth: 0,
     borderRadius: 16,
     backgroundColor: colors.surface,

@@ -1,28 +1,22 @@
+import { Ionicons } from '@expo/vector-icons';
+import { FeatureGuard } from '@/features/featureControls';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, View } from 'react-native';
-import { AppText } from '@/components/ui/AppText';
-import { BackHeader } from '@/components/ui/BackHeader';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Checkbox } from '@/components/ui/Checkbox';
-import { Notice } from '@/components/ui/Notice';
-import { Screen } from '@/components/ui/Screen';
-import { colors, spacing } from '@/constants/theme';
+import { AppText, BackHeader, Button, Card, Checkbox, Notice, Screen } from '@/features/agency/shell';
+import { colors, spacing } from '@/features/agency/palette';
 import { useI18n, type TranslationKey } from '@/i18n';
 import {
-  fetchAgencyCreatorPlans,
   fetchAgencyCreators,
   inviteCreator,
   updateCreatorMembership,
 } from '@/features/agency/api';
 import { InviteUserSearch } from '@/features/agency/InviteUserSearch';
-import { dateLabel, dateTimeLabel, money } from '@/features/agency/format';
+import { dateLabel, dateTimeLabel, money, numberLabel, numericIsolate } from '@/features/agency/format';
 import { startDirectConversation } from '@/features/messages/api';
 import { useAgencyContext, useAgencyResource } from '@/features/agency/hooks';
 import { CREATOR_STATUS_KEYS, CREATOR_STATUS_TONES } from '@/features/agency/labels';
 import {
-  ChoiceChip,
   EmptyState,
   ErrorBlock,
   LoadingBlock,
@@ -31,24 +25,27 @@ import {
 } from '@/features/agency/ui';
 
 export default function AgencyCreatorsScreen() {
-  const { t, locale } = useI18n();
+  return (
+    <FeatureGuard feature="agency.creators">
+      <AgencyCreatorsScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyCreatorsScreenInner() {
+  const { t, locale, isRTL } = useI18n();
   const router = useRouter();
   const params = useLocalSearchParams<{ agencyId?: string }>();
   const { agencyId, membership, capabilities, loading: meLoading, error: meError, reload: reloadMe } =
     useAgencyContext(params.agencyId ?? null);
 
   const loader = useCallback(async () => {
-    if (!agencyId) return { creators: [], plans: [] };
-    const [creators, plans] = await Promise.all([
-      fetchAgencyCreators(agencyId),
-      fetchAgencyCreatorPlans(agencyId).catch(() => []),
-    ]);
-    return { creators, plans };
+    if (!agencyId) return [];
+    return fetchAgencyCreators(agencyId);
   }, [agencyId]);
   const { data, loading, error, reload } = useAgencyResource(loader);
 
   const [username, setUsername] = useState('');
-  const [planId, setPlanId] = useState<string | null>(null);
   const [exclusive, setExclusive] = useState(false);
   const [inviteBusy, setInviteBusy] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
@@ -56,9 +53,7 @@ export default function AgencyCreatorsScreen() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [chatBusy, setChatBusy] = useState<string | null>(null);
 
-  const creators = data?.creators ?? [];
-  const plans = data?.plans ?? [];
-  const effectivePlanId = planId ?? plans[0]?.id ?? null;
+  const creators = data ?? [];
 
   const openChat = async (userId: string) => {
     setChatBusy(userId);
@@ -79,9 +74,10 @@ export default function AgencyCreatorsScreen() {
     setInviteError(null);
     setNotice(null);
     try {
+      // Komisyon planı seçimi kaldırıldı: davet plandan bağımsız gider
+      // (sunucu p_data.commission_plan_id alanını isteğe bağlı kabul eder).
       await inviteCreator(agencyId, {
         username: username.trim().replace(/^@/, ''),
-        commission_plan_id: effectivePlanId,
         exclusive,
       });
       setUsername('');
@@ -95,13 +91,18 @@ export default function AgencyCreatorsScreen() {
     }
   };
 
-  const update = async (membershipId: string, action: 'pause' | 'resume' | 'terminate') => {
+  const update = async (
+    membershipId: string,
+    action: 'pause' | 'resume' | 'terminate',
+    confirm?: { title: string; body: string; confirmLabel: string },
+    noticeKey: TranslationKey = 'agency.creators.updated'
+  ) => {
     const run = async () => {
       setBusyId(membershipId);
       setNotice(null);
       try {
         await updateCreatorMembership(membershipId, action);
-        setNotice(t('agency.creators.updated'));
+        setNotice(t(noticeKey));
         await reload();
       } catch (err) {
         setNotice(t((err as { messageKey?: TranslationKey }).messageKey ?? 'agency.errors.generic'));
@@ -109,14 +110,40 @@ export default function AgencyCreatorsScreen() {
         setBusyId(null);
       }
     };
-    if (action !== 'terminate') {
+    if (!confirm && action !== 'terminate') {
       await run();
       return;
     }
-    Alert.alert(t('agency.creators.terminate'), t('agency.terminateConfirm'), [
+    const dialog = confirm ?? {
+      title: t('agency.creators.terminate'),
+      body: t('agency.terminateConfirm'),
+      confirmLabel: t('agency.creators.terminate'),
+    };
+    Alert.alert(dialog.title, dialog.body, [
       { text: t('common.cancel'), style: 'cancel' },
-      { text: t('agency.creators.terminate'), style: 'destructive', onPress: () => void run() },
+      { text: dialog.confirmLabel, style: 'destructive', onPress: () => void run() },
     ]);
+  };
+
+  /** Bekleyen üretici davetini geri al: sunucuda sözleşme sonlanır, kullanıcı artık kabul edemez. */
+  const cancelCreatorInvite = (membershipId: string) =>
+    void update(
+      membershipId,
+      'terminate',
+      {
+        title: t('agency.creators.cancelInvite'),
+        body: t('agency.creators.cancelInviteConfirm'),
+        confirmLabel: t('agency.creators.cancelInvite'),
+      },
+      'agency.creators.inviteCancelled'
+    );
+
+  const openAgreement = (kind: 'agency' | 'creator') => {
+    router.push(
+      agencyId
+        ? { pathname: '/agency/agreements', params: { agencyId, kind } }
+        : { pathname: '/agency/agreements', params: { kind } }
+    );
   };
 
   if (meLoading && !membership) {
@@ -190,26 +217,6 @@ export default function AgencyCreatorsScreen() {
               onToggle={() => setExclusive((value) => !value)}
               label={`${t('agency.creators.exclusive')} — ${t('agency.creators.exclusiveHint')}`}
             />
-            {plans.length > 0 ? (
-              <View style={{ gap: spacing.xs }}>
-                <AppText variant="caption" color={colors.textSecondary}>
-                  {t('agency.creators.plan')}
-                </AppText>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-                  {plans.map((plan) => (
-                    <ChoiceChip
-                      key={plan.id}
-                      label={plan.name}
-                      active={effectivePlanId === plan.id}
-                      onPress={() => setPlanId(plan.id)}
-                    />
-                  ))}
-                </View>
-              </View>
-            ) : null}
-            <AppText variant="caption" color={colors.muted}>
-              {t('agency.creators.planHint')}
-            </AppText>
             <Button
               label={t('agency.creators.invite')}
               onPress={() => void sendInvite()}
@@ -221,7 +228,7 @@ export default function AgencyCreatorsScreen() {
           <Notice tone="info" message={t('agency.creators.onlyManagers')} />
         )}
 
-        <SectionHeader title={t('agency.creators.title')} />
+        <SectionHeader icon='star-outline' title={t('agency.creators.title')} />
         {hasUnplannedCreator ? <Notice tone="info" message={t('agency.creators.noPlan')} /> : null}
         {loading && !data ? <LoadingBlock /> : null}
         {data && creators.length === 0 ? <EmptyState icon="star-outline" title={t('agency.creators.empty')} /> : null}
@@ -269,7 +276,8 @@ export default function AgencyCreatorsScreen() {
 
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
               <AppText variant="caption" color={colors.textSecondary}>
-                {t('agency.creators.gifts30d')}: {creator.gifts_30d_count} ({creator.gifts_30d_coins} coin)
+                {t('agency.creators.gifts30d')}: {creator.gifts_30d_count} ({creator.gifts_30d_coins}{' '}
+                {t('wallet.coinUnit')})
               </AppText>
               <AppText variant="caption" color={colors.textSecondary}>
                 {t('agency.creators.calls30d')}: {creator.calls_30d}
@@ -278,6 +286,41 @@ export default function AgencyCreatorsScreen() {
                 {t('agency.creators.minutes30d')}: {creator.minutes_30d}
               </AppText>
             </View>
+
+            {/* İçerik geçmişi: hikâye ve canlı yayın. Sunucu alanı yeni olduğu
+                için eski sürümde gelmez; o durumda bölüm hiç çizilmez. */}
+            {creator.stories_all !== undefined && creator.live_minutes_all !== undefined ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
+                <AppText variant="caption" color={colors.textSecondary}>
+                  {t('agency.creators.stories30d')}:{' '}
+                  {numericIsolate(numberLabel(creator.stories_30d ?? 0, locale))} ·{' '}
+                  {t('agency.creators.storiesAll')}:{' '}
+                  {numericIsolate(numberLabel(creator.stories_all ?? 0, locale))}
+                </AppText>
+                <AppText variant="caption" color={colors.textSecondary}>
+                  {t('agency.creators.live30d')}:{' '}
+                  {numericIsolate(
+                    t('agency.creators.minutesShort', {
+                      minutes: numberLabel(creator.live_minutes_30d ?? 0, locale),
+                    })
+                  )}{' '}
+                  · {numericIsolate(numberLabel(creator.lives_30d ?? 0, locale))}
+                </AppText>
+                <AppText variant="caption" color={colors.textSecondary}>
+                  {t('agency.creators.liveAll')}:{' '}
+                  {numericIsolate(
+                    t('agency.creators.minutesShort', {
+                      minutes: numberLabel(creator.live_minutes_all ?? 0, locale),
+                    })
+                  )}
+                  {(creator.live_peak_viewers ?? 0) > 0
+                    ? ` · ${t('agency.creators.livePeak')}: ${numericIsolate(
+                        numberLabel(creator.live_peak_viewers ?? 0, locale)
+                      )}`
+                    : ''}
+                </AppText>
+              </View>
+            ) : null}
 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
               <AppText variant="caption" color={colors.textSecondary} style={{ flex: 1 }}>
@@ -296,28 +339,76 @@ export default function AgencyCreatorsScreen() {
 
             {canManage && !['terminated', 'rejected'].includes(creator.creator_status) ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-                {creator.creator_status === 'paused' ? (
+                {creator.creator_status === 'invited' || creator.creator_status === 'pending_acceptance' ? (
+                  /* Bekleyen davet: tek işlem daveti iptal etmek. */
                   <Button
-                    label={t('agency.creators.resume')}
-                    variant="secondary"
+                    label={t('agency.creators.cancelInvite')}
+                    variant="danger"
                     loading={busyId === creator.membership_id}
-                    onPress={() => void update(creator.membership_id, 'resume')}
+                    onPress={() => cancelCreatorInvite(creator.membership_id)}
                   />
-                ) : creator.creator_status === 'active' ? (
-                  <Button
-                    label={t('agency.creators.pause')}
-                    variant="secondary"
-                    loading={busyId === creator.membership_id}
-                    onPress={() => void update(creator.membership_id, 'pause')}
-                  />
-                ) : null}
-                <Button
-                  label={t('agency.creators.terminate')}
-                  variant="danger"
-                  onPress={() => void update(creator.membership_id, 'terminate')}
-                />
+                ) : (
+                  <>
+                    {creator.creator_status === 'paused' ? (
+                      <Button
+                        label={t('agency.creators.resume')}
+                        variant="secondary"
+                        loading={busyId === creator.membership_id}
+                        onPress={() => void update(creator.membership_id, 'resume')}
+                      />
+                    ) : creator.creator_status === 'active' ? (
+                      <Button
+                        label={t('agency.creators.pause')}
+                        variant="secondary"
+                        loading={busyId === creator.membership_id}
+                        onPress={() => void update(creator.membership_id, 'pause')}
+                      />
+                    ) : null}
+                    <Button
+                      label={t('agency.creators.terminate')}
+                      variant="danger"
+                      onPress={() => void update(creator.membership_id, 'terminate')}
+                    />
+                  </>
+                )}
               </View>
             ) : null}
+          </Card>
+        ))}
+
+        {/* Sözleşmeler: davet formunun içinde buton değil; listenin altında
+            tek tek dizilir. Satıra dokununca sözleşme doğrudan açılır,
+            onay istenmez. */}
+        <SectionHeader icon="document-text-outline" title={t('agency.agreements.title')} />
+        {(
+          [
+            { kind: 'agency' as const, label: t('agency.agreements.agency') },
+            { kind: 'creator' as const, label: t('agency.agreements.creator') },
+          ]
+        ).map(({ kind, label }) => (
+          <Card key={kind} onPress={() => openAgreement(kind)}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <View
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 10,
+                  backgroundColor: colors.accentSoft,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="document-text-outline" size={17} color={colors.accent} />
+              </View>
+              <AppText variant="body" style={{ flex: 1, fontWeight: '600' }} numberOfLines={1}>
+                {label}
+              </AppText>
+              <Ionicons
+                name={isRTL ? 'chevron-back' : 'chevron-forward'}
+                size={18}
+                color={colors.muted}
+              />
+            </View>
           </Card>
         ))}
       </View>

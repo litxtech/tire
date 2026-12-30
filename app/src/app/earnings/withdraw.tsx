@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { FeatureGuard, useFeature } from '@/features/featureControls';
+import { FeatureGuard } from '@/features/featureControls';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
@@ -17,9 +17,15 @@ import {
   fetchEarningsOverview,
   fetchPayoutMethods,
 } from '@/features/earnings/api';
-import { formatDate, formatUsd, maskIban, parseUsdToMinor } from '@/features/earnings/format';
+import {
+  accountKindKey,
+  accountMask,
+  accountTitle,
+} from '@/features/earnings/payoutDisplay';
+import { formatDate, formatUsd, parseUsdToMinor } from '@/features/earnings/format';
 import type { EarningsOverview, PayoutMethod } from '@/features/earnings/types';
 import { KycStatusBadge } from '@/features/earnings/ui';
+import { EarningsSummaryCard } from '@/features/wallet/components/EarningsSummaryCard';
 import { DataError } from '@/services/dataErrors';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
@@ -164,7 +170,9 @@ function WithdrawScreenInner() {
 
   const kycBlocked = overview?.kycStatus !== 'verified';
   const providerBlocked = !overview?.withdrawal.payoutProviderConfigured;
-  const canSubmit = !kycBlocked && !providerBlocked && methods.length > 0;
+  // Çekim uygunluğu yalnızca sunucunun verdiği durumdan okunur.
+  const canSubmit =
+    overview?.eligibility.state === 'eligible' && methods.length > 0;
   const displayError = formError ?? liveError;
 
   return (
@@ -188,69 +196,44 @@ function WithdrawScreenInner() {
       </AppText>
 
       {overview ? (
-        <Card style={{ marginTop: spacing.lg, gap: spacing.md }}>
-          <View style={{ flexDirection: 'row' }}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <AppText variant="small" color={colors.muted}>
-                {t('earnings.withdrawScreen.available')}
+        <View style={{ marginTop: spacing.lg }}>
+          <EarningsSummaryCard overview={overview}>
+            <View style={{ gap: spacing.xs }}>
+              <AppText variant="small" color={colors.textSecondary}>
+                {t('earnings.withdrawScreen.min', {
+                  amount: formatUsd(overview.withdrawal.minMinor, locale),
+                })}
               </AppText>
-              <AppText variant="title" color={colors.success}>
-                {formatUsd(overview.wallet.availableMinor, locale)}
+              <AppText variant="small" color={colors.textSecondary}>
+                {overview.withdrawal.maxMinor !== null
+                  ? t('earnings.withdrawScreen.max', {
+                      amount: formatUsd(overview.withdrawal.maxMinor, locale),
+                    })
+                  : t('earnings.withdrawScreen.noMax')}
+              </AppText>
+              <AppText variant="small" color={colors.textSecondary}>
+                {t('earnings.withdrawTab.nextPayout', {
+                  date: formatDate(`${overview.withdrawal.nextPayoutDate}T12:00:00Z`, locale),
+                })}
+              </AppText>
+              <AppText variant="small" color={colors.muted}>
+                {t('earnings.withdrawScreen.bankTiming')}
               </AppText>
             </View>
-            <View style={{ flex: 1, gap: 2, alignItems: 'flex-end' }}>
-              <AppText variant="small" color={colors.muted}>
-                {t('earnings.withdrawScreen.inTransaction')}
-              </AppText>
-              <AppText variant="heading" color={colors.textSecondary}>
-                {formatUsd(overview.wallet.inTransactionMinor, locale)}
+            <View style={{ height: 1, backgroundColor: colors.border }} />
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs }}>
+              <Ionicons
+                name="information-circle-outline"
+                size={14}
+                color={colors.muted}
+                style={{ marginTop: 1 }}
+              />
+              <AppText variant="small" color={colors.muted} style={{ flex: 1 }}>
+                {t('earnings.withdrawScreen.commissionNote')}
               </AppText>
             </View>
-          </View>
-          <View style={{ height: 1, backgroundColor: colors.border }} />
-          <View style={{ gap: spacing.xs }}>
-            <AppText variant="small" color={colors.textSecondary}>
-              {t('earnings.withdrawScreen.min', {
-                amount: formatUsd(overview.withdrawal.minMinor, locale),
-              })}
-            </AppText>
-            <AppText variant="small" color={colors.textSecondary}>
-              {overview.withdrawal.maxMinor !== null
-                ? t('earnings.withdrawScreen.max', {
-                    amount: formatUsd(overview.withdrawal.maxMinor, locale),
-                  })
-                : t('earnings.withdrawScreen.noMax')}
-            </AppText>
-            <AppText variant="small" color={colors.muted}>
-              {overview.withdrawal.holdHours !== null
-                ? t('earnings.withdrawScreen.holdNote', {
-                    hours: String(overview.withdrawal.holdHours),
-                  })
-                : t('earnings.withdrawScreen.holdUnset')}
-            </AppText>
-            <AppText variant="small" color={colors.textSecondary}>
-              {t('earnings.withdrawScreen.payoutCycle', {
-                day: String(overview.withdrawal.payoutBatchDay),
-                date: formatDate(`${overview.withdrawal.nextPayoutDate}T12:00:00Z`, locale),
-              })}
-            </AppText>
-            <AppText variant="small" color={colors.muted}>
-              {t('earnings.withdrawScreen.bankTiming')}
-            </AppText>
-          </View>
-          <View style={{ height: 1, backgroundColor: colors.border }} />
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs }}>
-            <Ionicons
-              name="information-circle-outline"
-              size={14}
-              color={colors.muted}
-              style={{ marginTop: 1 }}
-            />
-            <AppText variant="small" color={colors.muted} style={{ flex: 1 }}>
-              {t('earnings.withdrawScreen.commissionNote')}
-            </AppText>
-          </View>
-        </Card>
+          </EarningsSummaryCard>
+        </View>
       ) : null}
 
       {kycBlocked && overview ? (
@@ -320,10 +303,7 @@ function WithdrawScreenInner() {
           ) : (
             methods.map((method) => {
               const active = method.id === selectedMethodId;
-              const descriptor =
-                method.method === 'iban'
-                  ? maskIban(method.iban)
-                  : `•••• ${method.accountNumber?.slice(-4) ?? ''}`;
+              const descriptor = accountMask(method);
               return (
                 <Pressable
                   key={method.id}
@@ -351,7 +331,7 @@ function WithdrawScreenInner() {
                   />
                   <View style={{ flex: 1, gap: 2 }}>
                     <AppText variant="body" style={{ fontWeight: '600' }}>
-                      {method.bankName}
+                      {accountTitle(method) || t(accountKindKey(method.method))}
                     </AppText>
                     <AppText variant="small" color={colors.textSecondary}>
                       {method.accountHolder} · {descriptor}

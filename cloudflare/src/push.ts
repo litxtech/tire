@@ -46,6 +46,11 @@ interface DirectDevice {
 interface DeviceRow extends DirectDevice {
   /** Silinen hesapta cihaz satırı yoktur; yalnızca gönderim için kullanılır. */
   id: string | null;
+  /**
+   * Android yapıda native tam ekran gelen çağrı bildirimi var mı? Eski
+   * yapılarda false; onlara eski `notification` bloklu payload gider.
+   */
+  native_fullscreen_calls?: boolean;
 }
 
 type SendResult =
@@ -61,6 +66,55 @@ type SendResult =
     };
 
 const MAX_ATTEMPTS = 5;
+
+/**
+ * "Sigo Yayıncılar" gibi sistem odalarının bildirimleri normal sohbetlerden ayrı
+ * bir Android kanalına ve kendi çalmasına yönlendirilir. Sunucu, oda
+ * `settings.notify_channel/notify_sound` değerlerini push yüküne `data.channel`
+ * ve `data.sound` olarak yazar. Buradaki iki liste güvenlik beyaz listesidir:
+ * sunucudan gelen rastgele bir metin doğrudan sisteme yazılmaz, yalnızca
+ * istemcide gerçekten oluşturulmuş kanal/paket içi ses kabul edilir.
+ */
+const QUIET_ANDROID_CHANNELS = new Set(["publishers"]);
+const BUNDLED_PUSH_SOUNDS = new Set(["publisher_chime.wav"]);
+
+function quietChannelOf(data: Record<string, unknown> | undefined): string | null {
+  const channel = typeof data?.channel === "string" ? data.channel.trim() : "";
+  return QUIET_ANDROID_CHANNELS.has(channel) ? channel : null;
+}
+
+/** iOS ses dosyası adı; beyaz listede yoksa null (bildirim "default" ile çalar). */
+function pushSoundOf(data: Record<string, unknown> | undefined): string | null {
+  const sound = typeof data?.sound === "string" ? data.sound.trim() : "";
+  return BUNDLED_PUSH_SOUNDS.has(sound) ? sound : null;
+}
+
+/** İstemcide kayıtlı mesaj hızlı yanıt kategorisi (app/src/features/notifications/push.ts). */
+const MESSAGE_REPLY_CATEGORY = "sigo_message_reply";
+
+/** İstemcide kayıtlı gelen arama kategorisi: "Cevapla" / "Reddet" eylemleri. */
+const INCOMING_CALL_CATEGORY = "sigo_incoming_call";
+
+/**
+ * Android'de gelen arama tam ekran bildirimini kuran yerel servisin kanalı
+ * (app/android/.../SigoFirebaseMessagingService.kt). Kanal adı tek yerde tutulur ki
+ * JS'teki eski `incoming_call` kanalından ayrı kalsın.
+ */
+const ANDROID_INCOMING_CALL_CHANNEL = "incoming_call_v2";
+
+/**
+ * Yalnızca bir sohbete ait mesaj push'larına hızlı yanıt kategorisi eklenir.
+ * iOS bunu `aps.category`, Android `data.categoryId` alanından okur; kategori
+ * istemcide kayıtlı değilse sistem eylemsiz normal bildirim gösterir.
+ */
+function messageReplyCategory(data: Record<string, unknown>): string {
+  const type = typeof data.type === "string" ? data.type : "";
+  if (type !== "message") return "";
+  const conversationId =
+    typeof data.conversation_id === "string" ? data.conversation_id.trim() : "";
+  const deepLink = typeof data.deep_link === "string" ? data.deep_link : "";
+  return conversationId || deepLink.startsWith("/chat/") ? MESSAGE_REPLY_CATEGORY : "";
+}
 
 function base64Url(bytes: Uint8Array): string {
   let binary = "";
@@ -177,6 +231,9 @@ async function sendApns(
 
     const data = payload.data ?? {};
     const type = typeof data.type === "string" ? data.type : "";
+    // Gelen arama iOS'ta "Cevapla"/"Reddet" aksiyon butonlarıyla gelir; kategori
+    // istemcide PushBridge/push.ts içinde kayıtlıdır.
+    const category = type === "incoming_call" ? INCOMING_CALL_CATEGORY : messageReplyCategory(data);
     const collapseKey = typeof data.collapse_key === "string" ? data.collapse_key : "";
     const expiration =
       type === "incoming_call"
@@ -188,7 +245,11 @@ async function sendApns(
     const body: Record<string, unknown> = {
       aps: {
         alert: { title: payload.title ?? "Sigo", body: payload.body ?? "" },
-        sound: "default",
+        // Sessiz kanal işaretli (yayıncı odası) bildirimler paket içindeki
+        // kısa çalma ile çalar; diğer her şey eskisi gibi "default".
+        sound: pushSoundOf(data) ?? "default",
+        // Mesaj bildirimlerinde "Yanıtla" metin girişi eylemini gösterir.
+        ...(category ? { category } : {}),
         // Rozet gönderilmezse uygulama arka plandayken ikon sayısı hiç değişmez.
         ...(badge !== null ? { badge } : {}),
       },
@@ -356,8 +417,74 @@ async function sendFcm(
     }
 
     const type = data.type ?? "";
+    const category = messageReplyCategory(payload.data ?? {});
+    if (category && !data.categoryId) data.categoryId = category;
     const collapseKey = data.collapse_key ?? "";
     const ttl = type === "incoming_call" ? "45s" : type === "missed_call" ? "3600s" : undefined;
+    const isIncomingCall = type === "incoming_call";
+
+    // Android'de gelen arama bildirimi yalnızca native tam ekran bildirimi
+    // destekleyen yeni yapılarda `notification` bloğu OLMADAN (data-only,
+    // yüksek öncelik) gönderilir. Sistem tepeden bildirimi doğrudan gösterse
+    // full-screen intent ve özel zil sesi kanalı uygulanamaz; data-only mesaj
+    // uygulamayı uyandırır ve SigoFirebaseMessagingService tam ekran arama
+    // bildirimini (zil sesi + yanıtla/reddet) kendisi kurar. Eski yapılarda bu
+    // servis/kanal olmadığından onlara eski `notification` bloklu payload gider
+    // (arka planda sistem bildirimi ve zili çalışır).
+    const nativeFullscreen = isIncomingCall && device.native_fullscreen_calls === true;
+    // Sessiz kanal yalnızca sistem odası mesajlarında gelir; çağrı bildirimleri
+    // her zaman kendi yüksek öncelikli kanalını kullanır.
+    const quietChannel = nativeFullscreen || isIncomingCall ? null : quietChannelOf(data);
+    const androidMessage = nativeFullscreen
+      ? {
+          data: {
+            ...data,
+            title: payload.title ?? "Sigo",
+            message: payload.body ?? "",
+            channelId: ANDROID_INCOMING_CALL_CHANNEL,
+            // Yeni istemcilerdeki SigoFirebaseMessagingService tam ekran çağrı
+            // bildirimini yalnızca bu bayraklı data-only mesajlarda kurar.
+            fullscreen: "1",
+          },
+          android: {
+            priority: "high",
+            ttl: "45s",
+          },
+        }
+      : {
+          notification: {
+            title: payload.title ?? "Sigo",
+            body: payload.body ?? "",
+          },
+          data,
+          android: {
+            // Sessiz kanal bildirimi arka planda sakin kalsın diye normal
+            // öncelikle gider; çağrı/normal mesaj davranışı değişmez.
+            priority: quietChannel ? "normal" : "high",
+            ...(collapseKey ? { collapse_key: collapseKey } : {}),
+            ...(ttl ? { ttl } : {}),
+            notification: quietChannel
+              ? {
+                  // Kanal, ses ve titreşim istemcideki `publishers` kanalının
+                  // kendi tanımıdır: alçak önem, kısa çalma, titreşimsiz.
+                  channel_id: quietChannel,
+                  default_sound: true,
+                  default_vibrate_timings: false,
+                  notification_priority: "PRIORITY_LOW",
+                  ...(badge !== null && badge > 0 ? { notification_count: badge } : {}),
+                }
+              : {
+                  // Kanal ve öncelik AndroidNotification altında olmalı; üst
+                  // seviye notification alanına yazılırsa FCM bu alanları yok sayar
+                  // ve 8+ sürümlerde tepeden bildirim (heads-up) çıkmaz.
+                  channel_id: type === "incoming_call" ? "incoming_call" : "default",
+                  sound: "default",
+                  default_vibrate_timings: true,
+                  notification_priority: "PRIORITY_MAX",
+                  ...(badge !== null && badge > 0 ? { notification_count: badge } : {}),
+                },
+          },
+        };
 
     const res = await fetch(
       `https://fcm.googleapis.com/v1/projects/${config.project_id}/messages:send`,
@@ -371,26 +498,7 @@ async function sendFcm(
           ...(options?.validateOnly ? { validate_only: true } : {}),
           message: {
             token: device.token,
-            notification: {
-              title: payload.title ?? "Sigo",
-              body: payload.body ?? "",
-            },
-            data,
-            android: {
-              priority: "high",
-              ...(collapseKey ? { collapse_key: collapseKey } : {}),
-              ...(ttl ? { ttl } : {}),
-              notification: {
-                // Kanall ve öncelik AndroidNotification altında olmalı; üst
-                // seviye notification alanına yazılırsa FCM bu alanları yok sayar
-                // ve 8+ sürümlerde tepeden bildirim (heads-up) çıkmaz.
-                channel_id: type === "incoming_call" ? "incoming_call" : "default",
-                sound: "default",
-                default_vibrate_timings: true,
-                notification_priority: "PRIORITY_MAX",
-                ...(badge !== null && badge > 0 ? { notification_count: badge } : {}),
-              },
-            },
+            ...androidMessage,
           },
         }),
       }
@@ -409,6 +517,51 @@ async function sendFcm(
     // Kimlik doğrulama (imza/izin) hataları yapılandırma sayılır.
     const configMissing = message.startsWith("fcm_oauth_");
     return { ok: false, invalid: false, configMissing, error: `fcm_error:${message}` };
+  }
+}
+
+/**
+ * Yeni Android yapılarında native tam ekran zil bildirimini susturur. Data-only
+ * ve yüksek öncelikli mesajdır; uygulama kapalıyken SigoFirebaseMessagingService
+ * `incoming_call_cancel` tipini yakalayıp yalnızca o çağrının bildirimini
+ * kapatır, kullanıcıya bildirim göstermez. En iyi çaba: başarısız olsa da çağrı
+ * zili 45 saniyelik timeout ile zaten sonlanır.
+ */
+async function sendFcmCallCancel(
+  env: PushEnv,
+  device: DeviceRow,
+  callId: string
+): Promise<void> {
+  const config = fcmConfig(env);
+  if (!config) return;
+  try {
+    const accessToken = await fcmAccessToken(config);
+    await fetch(
+      `https://fcm.googleapis.com/v1/projects/${config.project_id}/messages:send`,
+      {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${accessToken}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          message: {
+            token: device.token,
+            data: {
+              type: "incoming_call_cancel",
+              call_id: callId,
+              collapse_key: `call:${callId}`,
+            },
+            android: {
+              priority: "high",
+              ttl: "10s",
+            },
+          },
+        }),
+      }
+    );
+  } catch {
+    // İptal sinyali gönderilemedi; zil timeout ile susar.
   }
 }
 
@@ -481,7 +634,7 @@ async function updateDeviceEnvironment(
 async function loadDevices(env: PushEnv, userId: string): Promise<DeviceRow[]> {
   const key = env.SUPABASE_SERVICE_ROLE_KEY as string;
   const res = await fetch(
-    `${env.SUPABASE_URL}/rest/v1/push_devices?user_id=eq.${userId}&disabled=eq.false&select=id,token,platform,environment`,
+    `${env.SUPABASE_URL}/rest/v1/push_devices?user_id=eq.${userId}&disabled=eq.false&select=id,token,platform,environment,native_fullscreen_calls`,
     { headers: serviceHeaders(key) }
   );
   if (!res.ok) throw new Error(`push_devices_${res.status}`);
@@ -502,6 +655,7 @@ function directDevices(row: QueueRow): DeviceRow[] {
       token,
       platform,
       environment: item.environment === "sandbox" ? "sandbox" : "production",
+      native_fullscreen_calls: false,
     });
   }
   return devices;
@@ -605,8 +759,22 @@ export async function dispatchPushQueue(
     let success = 0;
     let configMissing = 0;
     const errors: string[] = [];
+    const payloadType =
+      typeof row.payload.data?.type === "string" ? row.payload.data.type : "";
+    const payloadCallId =
+      typeof row.payload.data?.call_id === "string" ? row.payload.data.call_id.trim() : "";
 
     for (const device of devices) {
+      if (
+        device.platform === "android" &&
+        device.native_fullscreen_calls === true &&
+        payloadType === "missed_call" &&
+        payloadCallId
+      ) {
+        // Cevapsız/iptal edilen çağrının native tam ekran zili hâlâ çalıyorsa
+        // cevapsız çağrı bildiriminden önce susturulur.
+        await sendFcmCallCancel(env, device, payloadCallId);
+      }
       let result =
         device.platform === "ios"
           ? await sendApns(env, device, row.payload, badge)
@@ -868,7 +1036,7 @@ export async function runPushDiagnostics(env: PushEnv): Promise<unknown> {
   if (fcmCfg) {
     try {
       const res = await fetch(
-        `${env.SUPABASE_URL}/rest/v1/push_devices?disabled=eq.false&platform=eq.android&select=id,token,platform,environment&limit=1`,
+        `${env.SUPABASE_URL}/rest/v1/push_devices?disabled=eq.false&platform=eq.android&select=id,token,platform,environment,native_fullscreen_calls&limit=1`,
         { headers }
       );
       const rows = (await res.json().catch(() => [])) as DeviceRow[];

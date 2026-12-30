@@ -101,7 +101,16 @@ function truncateToWidth(text, max) {
 }
 
 function fill(text, vars) {
-  return String(text).replace(/\{(phrase|label|country|city|areas|note|cities)\}/g, (_, key) => vars[key] || '');
+  return String(text).replace(/\{(phrase|label|country|city|areas|note|cities|hook)\}/g, (_, key) => vars[key] || '');
+}
+
+// The hub title already carries the value phrase ("— private 18+ chat"). Geo
+// pages reuse it as {hook} so their titles say what the page offers instead of
+// ending in a bare "· Country" fragment, which is what Search Console showed as
+// a click-through drag on the identity country and city pages.
+function geoHook(copy) {
+  const match = String(copy.hubTitle || '').match(/—\s*(.+?)\s*\|\s*Sigo$/);
+  return match ? match[1] : '';
 }
 
 function trimText(value, max) {
@@ -333,6 +342,7 @@ function ensureBuilt() {
         areas: '',
         note: '',
         cities: '',
+        hook: geoHook(copy),
       };
       const path = `/${lang.code}/${idc.slug}/`;
       const fallbackTitle = fill(copy.hubTitleShort, vars);
@@ -397,6 +407,7 @@ function ensureBuilt() {
         areas: '',
         note: '',
         cities: cityNames,
+        hook: geoHook(copy),
       };
       const path = `/${country.language}/${idc.slug}/${country.slug}/`;
       const hubPath = identityHubPath(country.language, identityKey);
@@ -485,6 +496,7 @@ function ensureBuilt() {
         areas: city.areas,
         note: city.note,
         cities: '',
+        hook: geoHook(copy),
       };
       const path = `/${city.language}/${idc.slug}/${city.countrySlug}/${city.slug}/`;
       const hubPath = identityHubPath(city.language, identityKey);

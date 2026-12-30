@@ -11,15 +11,21 @@ import {
 import { AppState, Platform } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { trackAction } from '@/features/activity/tracker';
-import { fetchCoinWallet } from '@/features/coins/api';
+import { fetchCoinPackages, fetchCoinWallet } from '@/features/coins/api';
 import type { CoinPackage } from '@/features/coins/packages';
+import {
+  hasStorePrice,
+  storeCatalogLoaded,
+} from '@/features/coins/useCoinPackagePricing';
 import { creditCoinWallet, publishCoinWallet } from '@/features/coins/walletStore';
 import { ApiError } from '@/services/errors';
 import { verifyAppleCoinPurchase, type CoinPurchaseVerification } from './api';
 import { verifyPlayPurchase, type PlayPurchaseVerification } from './playApi';
+import { scheduleCoinPurchaseReviewPrompt } from '@/features/storeReview/prompt';
 import {
-  COIN_PRODUCT_ID_LIST,
   coinProductIdFor,
+  coinProductIdList,
+  isCoinStoreSku,
   packageCodeForCoinProductId,
 } from './coinProducts';
 
@@ -84,7 +90,16 @@ interface CoinBillingContextValue extends CoinBillingEvents {
   verifying: boolean;
   buyingCode: string | null;
   priceByCode: Record<string, CoinPriceInfo>;
-  buy: (pkg: CoinPackage) => void;
+  buy: (pkg: CoinPackage, options?: CoinBuyOptions) => void;
+}
+
+/**
+ * Mağaza satın alma seçenekleri. `callId` yalnızca görüşme içi mağazadan
+ * gelir: sunucu doğrulamasında paket satışını görüşmenin karşı tarafına
+ * (satışı yaptıran taraf) atfetmek için kullanılır. Diğer yüzeylerde boştur.
+ */
+export interface CoinBuyOptions {
+  callId?: string | null;
 }
 
 const CoinBillingContext = createContext<CoinBillingContextValue | null>(null);
@@ -92,6 +107,8 @@ const CoinBillingContext = createContext<CoinBillingContextValue | null>(null);
 /** Bağlantı kurulumu takılırsa kullanıcıyı süresiz bekletmemek için üst sınır. */
 const CONNECT_TIMEOUT_MS = 8_000;
 const PRODUCTS_TIMEOUT_MS = 4_000;
+/** Katalog eşlemesi için beklenecek üst sınır; sonrası "ödeme bekliyor" denir. */
+const CATALOG_WAIT_MS = 20_000;
 
 function after(ms: number): Promise<void> {
   return new Promise((resolve) => {
@@ -116,6 +133,25 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
     accountIdRef.current = accountId;
   }, [accountId]);
 
+  // Mağaza SKU listesi sunucudaki `coin_packages.store_product_id` değerinden
+  // gelir: admin'de eklenen yeni paket, uygulamanın mağazadan fiyatını
+  // çekebilmesi için ayrıca derleme gerektirmez. Katalog inene kadar kod içinde
+  // sabitlenmiş yedek liste kullanılır.
+  const [catalogVersion, setCatalogVersion] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    void fetchCoinPackages()
+      .then(() => {
+        if (alive) setCatalogVersion((v) => v + 1);
+      })
+      .catch(() => {
+        // Katalog okunamazsa yedek eşlemeyle devam edilir; satın alma yine çalışır.
+      });
+    return () => {
+      alive = false;
+    };
+  }, [accountId]);
+
   const [buyingCode, setBuyingCode] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [creditEvent, setCreditEvent] = useState<CoinBillingEvents['creditEvent']>(null);
@@ -124,18 +160,24 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
   const creditVersionRef = useRef(0);
   const errorVersionRef = useRef(0);
   const pendingPackageRef = useRef<CoinPackage | null>(null);
+  /** Aktif görüşme içi satın almada satış atfı için görüşme kimliği. */
+  const pendingCallIdRef = useRef<string | null>(null);
   const connectingRef = useRef<Promise<boolean> | null>(null);
 
-  const publishError = useCallback((code: CoinPurchaseError) => {
+  const publishError = useCallback(
+    (code: CoinPurchaseError, extra: Record<string, string | number | boolean | null> = {}) => {
     // Satın alma hunisi: mağaza bağlantısı, kullanıcı iptali ve doğrulama
     // adımları ayrı ayrı ölçülür; hangi paketin yarıda kaldığı pendingPackageRef'ten gelir.
     trackAction(`purchase_${code}`, {
       packageCode: pendingPackageRef.current?.code ?? null,
       platform: Platform.OS,
+      ...extra,
     });
     errorVersionRef.current += 1;
     setErrorEvent({ version: errorVersionRef.current, code });
-  }, []);
+    },
+    []
+  );
 
   const publishCredit = useCallback((credit: CoinCredit) => {
     creditVersionRef.current += 1;
@@ -144,6 +186,11 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
 
   /** Aynı jetonun (oturum içinde) ikinci kez doğrulanmasını engeller. */
   const pendingTokensRef = useRef(new Set<string>());
+  /** Bildirilmiş doğrulanamaz işlemler: StoreKit aynı işlemi her ön plana
+   *  geçişte yeniden ilettiği için olay satırı başına değil oturumda bir kez. */
+  const reportedRef = useRef(new Set<string>());
+  /** Katalog inmeden gelen coin işlemleri; katalog gelince yeniden denenir. */
+  const parkedRef = useRef<{ purchase: Purchase; silent: boolean }[]>([]);
   const [recoveryTick, setRecoveryTick] = useState(0);
 
   const handlePurchase = useCallback(
@@ -151,13 +198,54 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
       const productId = typeof purchase?.productId === 'string' ? purchase.productId : '';
       const token = typeof purchase?.purchaseToken === 'string' ? purchase.purchaseToken : '';
       const code = packageCodeForCoinProductId(productId);
-      if (!token || !code) {
-        if (!options.silent) {
-          publishError('failed');
-          setBuyingCode(null);
+
+      // expo-iap satın alınmaları tüm dinleyicilere iletir: VIP/abonelik işlemi
+      // bu kancanın işi değil, sahibi doğrulayıp bitirir. Burada hata yayınlamak
+      // ve işlemi bitirmeden dönmek, kurucunun iOS cihazında iki günde 553
+      // `purchase_failed` satırı üreten döngüydü (hata ayıklama notu:
+      // docs/odeme-sizintisi-2026-12-25.md §1).
+      if (!code && !isCoinStoreSku(productId)) return;
+
+      if (!code) {
+        // Coin SKU'su, ama sunucu kataloğu henüz inmemiş: işlemi bitirme,
+        // katalog geldiğinde aynı satın almayı yeniden işleme.
+        if (!parkedRef.current.some((entry) => entry.purchase === purchase)) {
+          parkedRef.current.push({ purchase, silent: Boolean(options.silent) });
+          if (!options.silent) {
+            // Katalog bir türlü inmezse işlem kaybolmaz (mağazada açık kalır,
+            // sonraki açılışta doğrulanır); sadece arayüzü bekletme.
+            setTimeout(() => {
+              if (!parkedRef.current.some((entry) => entry.purchase === purchase)) return;
+              publishError('pending', { productId, reason: 'catalog_pending' });
+              setBuyingCode(null);
+              setVerifying(false);
+            }, CATALOG_WAIT_MS);
+          }
         }
         return;
       }
+
+      if (!token) {
+        // Jeton yoksa doğrulama imkânsız; açık kalan işlem her ön plana
+        // geçişte geri gelir. Oturumda bir kez bildir, sonra mağazadan al.
+        if (!reportedRef.current.has(productId)) {
+          reportedRef.current.add(productId);
+          if (!options.silent) {
+            publishError('failed', { productId, reason: 'missing_token' });
+            setBuyingCode(null);
+          }
+        }
+        try {
+          await finishTransaction({ purchase, isConsumable: true });
+        } catch {
+          // Mağaza tüketimi başarısız: sonraki açılışta yine denenir.
+        }
+        return;
+      }
+
+      // Sessiz kurtarma (açılışta bekleyen işlem) görüşme bağlamı taşımaz;
+      // atıf yalnızca kullanıcının o an başlattığı satın almada iletilir.
+      const callId = options.silent ? null : pendingCallIdRef.current;
 
       // Aynı satın alma birkaç kanaldan (anlık olay + kurtarma) gelebilir.
       const tokenKey = `${productId}:${token}`;
@@ -172,6 +260,7 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
         publishError('pending');
         setBuyingCode(null);
         pendingPackageRef.current = null;
+        pendingCallIdRef.current = null;
         return;
       }
 
@@ -184,9 +273,10 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
             purchaseToken: token,
             transactionId: purchase.transactionId ?? null,
             environment: purchase.environmentIOS ?? null,
+            ...(callId ? { callId } : {}),
           });
         } else {
-          result = await verifyPlayPurchase(productId, token);
+          result = await verifyPlayPurchase(productId, token, callId);
         }
         // Sunucu coinleri ekledi: bakiye anında yansıtılır, mağaza tüketimi
         // başarısız olsa bile kullanıcıya kredisi görünür.
@@ -214,6 +304,10 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
           publishCredit(credit);
           if (!options.silent) {
             trackAction('purchase_completed', { coins, packageCode: code ?? null });
+            // Kredi kesinleştikten sonra değerlendirme anı: kazanılan bakiye
+            // ekrana oturdu, sheet kapandı. Ortak 90 gün / 2 istek defterini
+            // görüşme akışıyla paylaşır, yalnız Android'de zamanlayıcı kurar.
+            scheduleCoinPurchaseReviewPrompt({ packageCode: code ?? null, coins });
           }
           // Kesin değerler (satın alınan/bonus kırılımı) arkada uzlaştırılır.
           fetchCoinWallet()
@@ -244,6 +338,7 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
         }
       } finally {
         pendingPackageRef.current = null;
+        pendingCallIdRef.current = null;
         if (!options.silent) {
           setVerifying(false);
           setBuyingCode(null);
@@ -254,12 +349,19 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
   );
 
   const { connected, products, availablePurchases, fetchProducts, getAvailablePurchases, requestPurchase, reconnect } = useIAP({
+    // Google Play External Content Links programı, bağlantının Play Billing
+    // API'siyle açılmasını şart koşuyor; o API'ler yalnızca istemci bağlantısı
+    // kurulurken program bildirilirse çalışıyor (BİL 8.2.1+). Satın alma
+    // akışını değiştirmez: Play uygun olmayan cihaz/hesap için API'leri
+    // reddeder, coin satın alımı aynen devam eder.
+    ...(isAndroid ? { enableBillingProgramAndroid: 'external-content-link' } : {}),
     onPurchaseSuccess: (purchase: any) => {
       void handlePurchase(purchase);
     },
     onPurchaseError: (purchaseError: any) => {
       setBuyingCode(null);
       pendingPackageRef.current = null;
+      pendingCallIdRef.current = null;
       if (purchaseError?.code === ErrorCode.UserCancelled) {
         publishError('cancelled');
         return;
@@ -336,15 +438,24 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
     refreshAvailablePurchases();
   }, [recoveryTick, connected, refreshAvailablePurchases]);
 
+  // Sunucu kataloğu indi: eşleme için bekletilen coin işlemleri şimdi çözülür.
+  useEffect(() => {
+    if (!catalogVersion) return;
+    const parked = parkedRef.current.splice(0);
+    for (const entry of parked) {
+      void handlePurchase(entry.purchase, { silent: entry.silent });
+    }
+  }, [catalogVersion, handlePurchase]);
+
   // Ürünler mağazada hazır olduğunda fiyatlar arka planda çekilir.
   useEffect(() => {
     if (!supported || !connected) return;
     void Promise.resolve(
-      fetchProductsRef.current({ skus: COIN_PRODUCT_ID_LIST, type: 'in-app' })
+      fetchProductsRef.current({ skus: coinProductIdList(), type: 'in-app' })
     ).catch(() => {
       // Ürünler mağazada yayında değilse fiyatlar sunucudan gösterilir.
     });
-  }, [connected, supported]);
+  }, [connected, supported, catalogVersion]);
 
   // Mağaza ürünleri geldiği anda fiyatlar hazır olur; ayrı bir durum/effect yok.
   const priceByCode = useMemo<Record<string, CoinPriceInfo>>(() => {
@@ -359,16 +470,25 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
   }, [products, supported]);
 
   const buy = useCallback(
-    (pkg: CoinPackage) => {
+    (pkg: CoinPackage, options?: CoinBuyOptions) => {
       if (!supported) {
         publishError('failed');
         return;
       }
       // Aynı anda ikinci bir mağaza isteği açılmasın (çift dokunma).
       if (buyingCode) return;
-      const productId = coinProductIdFor(pkg.code);
+      // SKU önce sunucudaki paket kaydından alınır; kod içindeki sabit eşleme
+      // yalnızca yedektir.
+      const productId = coinProductIdFor(pkg.code, pkg.storeProductId);
       if (!productId) {
         publishError('failed');
+        return;
+      }
+      // Mağaza kataloğu yüklendiği halde bu SKU'nun fiyatı yoksa ürün Play/App
+      // Store'da satışta değildir; isteği yollamak "ürün kullanılamıyor" hatası
+      // üretir. Burada düşür, kart zaten kilitli gösterir.
+      if (storeCatalogLoaded(priceByCode) && !hasStorePrice(priceByCode, pkg.code)) {
+        publishError('failed', { productId, reason: 'product_not_on_sale' });
         return;
       }
       if (isIOS && !accountIdRef.current) {
@@ -377,6 +497,7 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
       }
 
       pendingPackageRef.current = pkg;
+      pendingCallIdRef.current = options?.callId ?? null;
       setBuyingCode(pkg.code);
       trackAction('purchase_tapped', {
         packageCode: pkg.code,
@@ -405,6 +526,7 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
             publishError('failed');
             setBuyingCode(null);
             pendingPackageRef.current = null;
+            pendingCallIdRef.current = null;
             return;
           }
 
@@ -412,7 +534,7 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
           if (Object.keys(priceByCode).length === 0) {
             await Promise.race([
               Promise.resolve(
-                fetchProductsRef.current({ skus: COIN_PRODUCT_ID_LIST, type: 'in-app' })
+                fetchProductsRef.current({ skus: coinProductIdList(), type: 'in-app' })
               ).catch(() => undefined),
               after(PRODUCTS_TIMEOUT_MS),
             ]);
@@ -434,25 +556,34 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
           publishError('failed');
           setBuyingCode(null);
           pendingPackageRef.current = null;
+          pendingCallIdRef.current = null;
         }
       })();
     },
     [buyingCode, isIOS, priceByCode, publishError, supported]
   );
 
+  // Bağlam değeri bellekte tutulur: sağlayıcı herhangi bir nedenle yeniden
+  // çizildiğinde (mağaza ürünü geldiğinde, AppState olayında) içerideki
+  // tüketiciler — coin satın alma sayfası, çağrı içi mağaza, cüzdan — boşuna
+  // yeniden çizilmez. Alanların kendisi zaten durum/memo olduğundan davranış
+  // aynıdır; yalnızca nesne kimliği kararlı hale gelir.
+  const contextValue = useMemo<CoinBillingContextValue>(
+    () => ({
+      available: supported,
+      connected,
+      verifying,
+      buyingCode,
+      priceByCode,
+      creditEvent,
+      errorEvent,
+      buy,
+    }),
+    [buy, connected, creditEvent, errorEvent, priceByCode, supported, verifying, buyingCode]
+  );
+
   return (
-    <CoinBillingContext.Provider
-      value={{
-        available: supported,
-        connected,
-        verifying,
-        buyingCode,
-        priceByCode,
-        creditEvent,
-        errorEvent,
-        buy,
-      }}
-    >
+    <CoinBillingContext.Provider value={contextValue}>
       {children}
     </CoinBillingContext.Provider>
   );

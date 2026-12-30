@@ -7,7 +7,7 @@ export const HELP_TR = {
     desc: 'Sigo nasıl kullanılır: uygulamayı indirin, profilinizi oluşturun, yakındaki yetişkinlere göz atın, özel mesaj gönderin ve karşılıklı onayla arama başlatın.',
     h1: 'Sigo nasıl kullanılır? Adım adım rehber.',
     intro: 'Sigo, 18 yaş üstü yetişkinler için özel sohbet, yazılı mesaj çevirisi ve karşılıklı onaya dayalı aramalar sunan bir sosyal keşif uygulamasıdır. Bu kısa rehber indirmeden ilk sohbetinize kadar yol gösterir.',
-    quickFacts: ['Ücretsiz indirme', 'Herkese açık akış yok', 'Yalnızca 18+ yetişkinler'],
+    quickFacts: ['Ücretsiz indirme', 'Paylaşım isteğe bağlı', 'Yalnızca 18+ yetişkinler'],
     stepsKicker: 'Hızlı başlangıç',
     stepsTitle: 'İndirmeden ilk özel sohbete',
     steps: [
@@ -19,7 +19,7 @@ export const HELP_TR = {
     ],
     sections: [
       { h: 'Sigo’da neler yapabilirsiniz?', p: 'Yakındaki yetişkin profillerini okuyun, özel mesaj gönderin, fotoğraf, video ve sesli not paylaşın, yazılı mesajları çevirin ve iki taraf istediğinde bire bir sesli veya görüntülü aramaya geçin.' },
-      { h: 'Sigo neler yapmaz?', p: 'Sigo’da herkese açık akış, takipçi yarışı veya rastgele kamera ruleti yoktur. Aramalar çift taraflı onay olmadan başlamaz ve konuşulan ses otomatik çevrilmez.' },
+      { h: 'Sigo neler yapmaz?', p: 'Sigo’da isteğe bağlı paylaşım, takipçi yarışı veya rastgele kamera ruleti yoktur. Aramalar çift taraflı onay olmadan başlamaz ve konuşulan ses otomatik çevrilmez.' },
       { h: 'Temel özellikler ücretsiz, ekstralar isteğe bağlı', p: 'Sigo’yu indirmek, profillere göz atmak ve özel yazılı mesaj göndermek ücretsizdir. Sanal hediyeler ve seçili ekstralar için coin isteğe bağlıdır ve yalnızca uygulama içinden mağaza üzerinden alınır.' },
     ],
     faqs: [
@@ -124,12 +124,12 @@ export const HELP_TR = {
     ],
     sections: [
       { h: 'Engelleme ve bildirme', p: 'Herhangi bir profilden veya sohbetten birini engelleyerek mesaj ve aramaları anında durdurun. Uygunsuz profilleri, mesajları veya aramaları aynı menüden bildirin; bildirimler incelenir ve hesap kaldırmaya kadar gidebilir.' },
-      { h: 'Tasarımda gizlilik', p: 'Keşif yalnızca yaklaşık mesafe gösterir, tam konumunuzu asla göstermez ve herkese açık akış yoktur. Sohbetleriniz, fotoğraflarınız ve sesli notlarınız sizinle karşınızdaki kişi arasında özeldir.' },
+      { h: 'Tasarımda gizlilik', p: 'Keşif yalnızca yaklaşık mesafe gösterir, tam konumunuzu asla göstermez ve paylaşım isteğe bağlıtur. Sohbetleriniz, fotoğraflarınız ve sesli notlarınız sizinle karşınızdaki kişi arasında özeldir.' },
       { h: 'Hesap kontrolleri ve silme', p: 'Bildirimleri, engellenen kullanıcıları ve profilinizi ayarlardan yönetin. Hesabınızı uygulama içinden veya hesap silme sayfasından silebilir, her türlü güvenlik endişesi için desteğe yazabilirsiniz.' },
     ],
     faqs: [
       { q: 'Sigo’da birini nasıl engellerim veya bildiririm?', a: 'Profilini veya sohbetinizi açın, menüye dokunup engelle ya da bildir seçeneğini seçin. Engellemek mesaj ve aramaları durdurur; bildirimler Sigo ekibi tarafından incelenir.' },
-      { q: 'Sigo tam konumumu gösteriyor mu?', a: 'Hayır. Keşif yalnızca yaklaşık mesafe kullanır ve herkese açık akış yoktur; yabancılar adresinizi göremez veya sizi profilden tespit edemez.' },
+      { q: 'Sigo tam konumumu gösteriyor mu?', a: 'Hayır. Keşif yalnızca yaklaşık mesafe kullanır ve paylaşım isteğe bağlıtur; yabancılar adresinizi göremez veya sizi profilden tespit edemez.' },
       { q: 'Sigo hesabımı nasıl silerim?', a: 'Silme işlemini uygulama ayarlarından veya hesap silme sayfasından başlatabilirsiniz. Onaydan sonra profiliniz kaldırılır ve oturumunuz kapanır.' },
     ],
   },
@@ -157,7 +157,7 @@ export const HELP_TR = {
     faqs: [
       { q: 'Sigo SUGO, BIGO Live veya Azar ile aynı mı?', a: 'Hayır. Sigo, LITXTECH LTD tarafından yayımlanan ayrı bir uygulamadır; SUGO, BIGO Live, Azar, OmeTV veya bu sitede adı geçen diğer markalarla bağlantılı değildir.' },
       { q: 'VIP neleri kapsar?', a: 'VIP, varsa ek özelliklerin kilidini açan isteğe bağlı bir mağaza aboneliğidir. Tam faydalar satın almadan önce uygulamada listelenir ve faturalandırma Apple veya Google tarafından yapılır.' },
-      { q: 'Sigo yalnızca flört için mi?', a: 'Sigo arkadaşlık, dil değişimi veya flört fark etmeksizin özel sohbet isteyen yetişkinler içindir. Herkese açık akış yoktur; aşk veya kazanç vaadi verilmez.' },
+      { q: 'Sigo yalnızca flört için mi?', a: 'Sigo arkadaşlık, dil değişimi veya flört fark etmeksizin özel sohbet isteyen yetişkinler içindir. Paylaşım isteğe bağlıtur; aşk veya kazanç vaadi verilmez.' },
     ],
   },
 };

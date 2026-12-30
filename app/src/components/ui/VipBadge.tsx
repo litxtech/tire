@@ -1,7 +1,7 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
-import { Animated, Easing, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, AppState, Easing, View, type StyleProp, type ViewStyle } from 'react-native';
 import { AppText } from './AppText';
 import { VIP_COLORS, VIP_GOLD_GRADIENT } from '@/features/vip/vipTheme';
 
@@ -23,47 +23,94 @@ const SIZES: Record<VipBadgeSize, { icon: number; font: number; padH: number; pa
 };
 
 // Tek paylaşılan animasyon saati: aynı ekrandaki tüm animasyonlu VIP
-// rozetleri tek native-driver döngüsünü kullanır (JS/CPU yükü yok).
+// rozetleri tek native-driver döngüsünü kullanır (JS/CPU yükü yok). Döngüler
+// yalnızca animasyonlu rozet ekranda varken ve uygulama ön plandayken çalışır.
 const pulse = new Animated.Value(0);
 const shimmer = new Animated.Value(0);
 const sparkleSpin = new Animated.Value(0);
-let animationsStarted = false;
+let vipBadgeUsers = 0;
+let vipLoops: Animated.CompositeAnimation[] = [];
+let vipAnimationsRunning = false;
+let vipAppStateSub: { remove: () => void } | null = null;
 
-function ensureVipAnimations(): void {
-  if (animationsStarted) return;
-  animationsStarted = true;
-  Animated.loop(
-    Animated.sequence([
-      Animated.timing(pulse, {
+function resetVipValues(): void {
+  pulse.setValue(0);
+  shimmer.setValue(0);
+  sparkleSpin.setValue(0);
+}
+
+function startVipAnimations(): void {
+  if (vipAnimationsRunning) return;
+  vipAnimationsRunning = true;
+  vipLoops = [
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 1500,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulse, {
+          toValue: 0,
+          duration: 1500,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    ),
+    Animated.loop(
+      Animated.timing(shimmer, {
         toValue: 1,
-        duration: 1500,
-        easing: Easing.inOut(Easing.sin),
+        duration: 2300,
+        easing: Easing.linear,
         useNativeDriver: true,
-      }),
-      Animated.timing(pulse, {
-        toValue: 0,
-        duration: 1500,
-        easing: Easing.inOut(Easing.sin),
+      })
+    ),
+    Animated.loop(
+      Animated.timing(sparkleSpin, {
+        toValue: 1,
+        duration: 6500,
+        easing: Easing.linear,
         useNativeDriver: true,
-      }),
-    ])
-  ).start();
-  Animated.loop(
-    Animated.timing(shimmer, {
-      toValue: 1,
-      duration: 2300,
-      easing: Easing.linear,
-      useNativeDriver: true,
-    })
-  ).start();
-  Animated.loop(
-    Animated.timing(sparkleSpin, {
-      toValue: 1,
-      duration: 6500,
-      easing: Easing.linear,
-      useNativeDriver: true,
-    })
-  ).start();
+      })
+    ),
+  ];
+  for (const loop of vipLoops) loop.start();
+  if (!vipAppStateSub) {
+    // Uygulama arka plana alınınca döngüler durur; öne dönüşte sıfırdan başlar.
+    vipAppStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        if (vipBadgeUsers > 0) {
+          stopVipAnimations();
+          resetVipValues();
+          startVipAnimations();
+        }
+      } else {
+        stopVipAnimations();
+      }
+    });
+  }
+}
+
+function stopVipAnimations(): void {
+  if (!vipAnimationsRunning) return;
+  vipAnimationsRunning = false;
+  for (const loop of vipLoops) loop.stop();
+  vipLoops = [];
+}
+
+function retainVipAnimations(): void {
+  vipBadgeUsers += 1;
+  startVipAnimations();
+}
+
+function releaseVipAnimations(): void {
+  vipBadgeUsers = Math.max(0, vipBadgeUsers - 1);
+  if (vipBadgeUsers === 0) {
+    stopVipAnimations();
+    resetVipValues();
+  }
 }
 
 /**
@@ -74,7 +121,9 @@ export function VipBadge({ size = 'sm', iconOnly = false, animated = false, styl
   const dims = SIZES[size];
 
   useEffect(() => {
-    if (animated) ensureVipAnimations();
+    if (!animated) return undefined;
+    retainVipAnimations();
+    return () => releaseVipAnimations();
   }, [animated]);
 
   const badge = (

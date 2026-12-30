@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Linking,
@@ -24,9 +25,14 @@ import {
 import { coinValuePercentByCode } from '@/features/coins/packageValue';
 import type { CoinPackage } from '@/features/coins/packages';
 import type { CoinWallet } from '@/features/coins/types';
-import { useCoinPackagePricing } from '@/features/coins/useCoinPackagePricing';
+import {
+  hasStorePrice,
+  storeCatalogLoaded,
+  useCoinPackagePricing,
+} from '@/features/coins/useCoinPackagePricing';
 import { publishCoinWallet } from '@/features/coins/walletStore';
-import { fetchPaymentConfig, startCoinPurchase, type PaymentConfig } from '@/features/payments/api';
+import { fetchPaymentConfig, type PaymentConfig } from '@/features/payments/api';
+import { startCardCheckout } from '@/features/payments/checkoutFlow';
 import { useCoinBilling } from '@/features/payments/useCoinBilling';
 import {
   canOfferWebCoinStore,
@@ -38,7 +44,6 @@ import { useFeature } from '@/features/featureControls';
 import { useSupportChannels } from '@/features/support/SupportChannelsProvider';
 import { openSupportLink } from '@/features/support/telegram';
 import { walletVisuals } from '@/features/wallet/walletVisuals';
-import { DataError } from '@/services/dataErrors';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 import { formatNumberValue } from '@/i18n/formatting';
@@ -97,6 +102,16 @@ function SheetContent({
   const [buyingId, setBuyingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<PurchaseNotice | null>(null);
   const [storefront, setStorefront] = useState<string | null>(null);
+  const router = useRouter();
+
+  // Ödeme hatası = en yüksek 1★ riski. Kullanıcıyı mağazaya değil destek
+  // ekranına yönlendiriyoruz; sheet kapanır, sonra yönlendirme yapılır ki
+  // modalın üstünde yarıda kalan bir geçiş olmasın.
+  const openPurchaseHelp = useCallback(() => {
+    trackAction('coins.support_cta', { notice: notice?.message ?? 'error' });
+    onClose();
+    setTimeout(() => router.push('/help'), 250);
+  }, [notice?.message, onClose, router]);
 
   // Paket kartları aktif temanın vurgu rengini kullanır; kart zemini cüzdan
   // görsel dilinden gelir (açık temalarda beyaz, koyu temada koyu).
@@ -197,6 +212,11 @@ function SheetContent({
   }, [visible, refreshWallet, loading]);
 
   const configured = paymentConfig?.configured === true || play.available;
+  // Mağaza kataloğu geldiği halde fiyatı olmayan SKU satışta değildir; kart
+  // basılınca "Ödeme başlatılamadı" yerine kilitli görünür.
+  const storeCatalogReady = storeCatalogLoaded(play.priceByCode);
+  const isOnSale = (pkg: CoinPackage) =>
+    !storeCatalogReady || hasStorePrice(play.priceByCode, pkg.code);
   const storeCurrency =
     Object.values(play.priceByCode)
       .map((entry) => entry.currency?.trim().toUpperCase())
@@ -209,13 +229,14 @@ function SheetContent({
   // Hero seçimi DB'deki `highlighted` bayrağından geldiği için hangi paketin
   // öne çıkacağı build gerektirmeden değiştirilebilir.
   const valueByCode = useMemo(() => coinValuePercentByCode(packages), [packages]);
-  const hero = useMemo(() => packages.find((pkg) => pkg.highlighted) ?? packages[0] ?? null, [
-    packages,
-  ]);
-  const gridPackages = useMemo(
-    () => (hero ? packages.filter((pkg) => pkg.id !== hero.id) : packages),
-    [hero, packages]
-  );
+  // Vitrin, mağazada gerçekten satılabilen paketlerden seçilir; fiyatı olmayan
+  // SKU hero olurca ekranın en görünür yeri kilitli kalır.
+  const hero =
+    packages.find((pkg) => pkg.highlighted && isOnSale(pkg)) ??
+    packages.find((pkg) => isOnSale(pkg)) ??
+    packages[0] ??
+    null;
+  const gridPackages = hero ? packages.filter((pkg) => pkg.id !== hero.id) : packages;
 
   useEffect(() => {
     if (!visible || Platform.OS !== 'ios') return;
@@ -273,38 +294,19 @@ function SheetContent({
         return;
       }
       setBuyingId(pkg.id);
-      trackAction('purchase_tapped', {
-        packageCode: pkg.code,
-        coins: pkg.totalCoins,
-        channel: 'web',
-        provider: paymentConfig.provider ?? null,
-        surface: 'discover_sheet',
-      });
+      // Sipariş + sağlayıcı sayfası + durum kuyruğu ortak akışta: bağlantıyı
+      // açmayan yüzey kullanıcıya "ödeme başladı" deyip hiçbir şey olmuyordu.
       try {
-        await startCoinPurchase(pkg.id);
-        setNotice({ tone: 'info', message: 'wallet.paymentStartedBody' });
-        trackAction('checkout_started', {
-          packageCode: pkg.code,
-          coins: pkg.totalCoins,
-          channel: 'web',
-          surface: 'discover_sheet',
-        });
-      } catch (error) {
-        setNotice({
-          tone: 'error',
-          message: error instanceof DataError ? error.messageKey : 'wallet.paymentFailed',
-        });
-        trackAction('checkout_failed', {
-          packageCode: pkg.code,
-          coins: pkg.totalCoins,
-          channel: 'web',
-          reason: error instanceof DataError ? error.messageKey : 'request_failed',
-        });
+        await startCardCheckout(
+          pkg,
+          { surface: 'discover_sheet', provider: paymentConfig.provider ?? null },
+          { onNotice: setNotice, onPaid: () => void refreshWallet() }
+        );
       } finally {
         setBuyingId(null);
       }
     },
-    [paymentConfig, play]
+    [paymentConfig, play, refreshWallet]
   );
 
   return (
@@ -371,6 +373,23 @@ function SheetContent({
           </View>
 
           {notice ? <Notice tone={notice.tone} message={t(notice.message)} /> : null}
+          {notice?.tone === 'error' ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={t('wallet.purchaseHelpCta')}
+              hitSlop={8}
+              onPress={openPurchaseHelp}
+              style={({ pressed }) => [styles.supportLink, pressed ? { opacity: 0.65 } : null]}
+            >
+              <Ionicons name="chatbubbles-outline" size={12} color={colors.accent} />
+              <AppText variant="small" color={colors.textSecondary} style={styles.supportText}>
+                {t('wallet.purchaseHelpCta')}{' '}
+                <AppText variant="small" color={colors.accent} style={styles.supportLinkLabel}>
+                  {t('settings.help')}
+                </AppText>
+              </AppText>
+            </Pressable>
+          ) : null}
           {!configured && !loading ? (
             <Notice
               tone="info"
@@ -404,6 +423,7 @@ function SheetContent({
                 <CoinHeroPackage
                   pkg={hero}
                   configured={configured}
+                  unavailable={!isOnSale(hero)}
                   buying={buyingId === hero.id || play.buyingCode === hero.code}
                   displayPrice={
                     pricing.formatPrice(hero, play.priceByCode[hero.code] ?? null).primary
@@ -426,6 +446,7 @@ function SheetContent({
                         key={pkg.id}
                         pkg={pkg}
                         configured={configured}
+                        unavailable={!isOnSale(pkg)}
                         buying={buyingId === pkg.id || play.buyingCode === pkg.code}
                         displayPrice={
                           pricing.formatPrice(pkg, play.priceByCode[pkg.code] ?? null).primary

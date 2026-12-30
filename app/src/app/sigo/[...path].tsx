@@ -1,36 +1,22 @@
 import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
 
+import { SIGO_LEGAL_ROUTES } from '@/features/legal/appLinkRoutes';
+
 /**
- * litxtech.com/sigo/* evrensel bağlantılarını uygulama rotalarına çevirir:
- * /sigo/u/<kullanıcı> → /u/<kullanıcı>, /sigo/post/<id> → /post/<id>,
- * /sigo/invite/<KOD>?cid=… → /invite/<KOD>?cid=…
+ * sigochat.com/sigo/* ve litxtech.com/sigo/* evrensel bağlantılarını uygulama
+ * rotalarına çevirir: /sigo/u/<kullanıcı> → /u/<kullanıcı>,
+ * /sigo/post/<id> → /post/<id>, /sigo/invite/<KOD>?cid=… → /invite/<KOD>?cid=…,
+ * /sigo/agency?ag=KOD → /agency?ag=KOD
  *
- * Sorgu parametreleri (ör. davet tıklama token'ı `cid`) korunur; aksi halde
- * website üzerinden gelen davet atfı kaybolur.
+ * Sorgu parametreleri (ör. davet tıklama token'ı `cid`, ajans kodu `ag`)
+ * korunur; aksi halde website üzerinden gelen davet atfı kaybolur.
  */
 /**
- * litxtech.com/sigo/* legal sayfaları uygulamada farklı rotalarda yaşıyor.
+ * sigochat.com/sigo/* legal sayfaları uygulamada farklı rotalarda yaşıyor.
  * Eşleme olmadan /sigo/privacy gibi bağlantılar /privacy'ye düşüp
- * "Unmatched Route" ekranı gösteriyordu.
+ * "Unmatched Route" ekranı gösteriyordu. Tablo, sohbet balonundaki tıklamalarla
+ * aynı kaynaktan gelir: `@/features/legal/appLinkRoutes`.
  */
-const LEGAL_REDIRECTS: Record<string, string> = {
-  privacy: '/legal/privacy',
-  terms: '/legal/terms',
-  'child-safety': '/legal/child-safety',
-  'refund-policy': '/legal/refund-policy',
-  refunds: '/legal/refund-policy',
-  'delete-account': '/settings/delete-account',
-  'adult-content': '/legal/adult-content',
-  'age-verification': '/legal/age-verification',
-  'image-consent': '/legal/image-consent',
-  'anti-trafficking': '/legal/anti-trafficking',
-  'moderation-enforcement': '/legal/moderation-enforcement',
-  'complaints-appeals': '/legal/complaints-appeals',
-  'virtual-coins': '/legal/virtual-coins',
-  'earnings-payout': '/legal/earnings-payout',
-  marketing: '/legal/marketing',
-  legal: '/legal',
-};
 
 export default function SigoUniversalLinkRedirect() {
   const params = useLocalSearchParams<{ path?: string | string[] }>();
@@ -51,7 +37,13 @@ export default function SigoUniversalLinkRedirect() {
     }
   }
   const suffix = search.toString();
-  const legalTarget = safe.length === 1 ? LEGAL_REDIRECTS[safe[0]] : undefined;
+  // Paylaşılan tanıtım bağlantısı (sigochat.com/sigo/app) uygulama içinde
+  // aynı içerikli uygulamayı paylaş sayfasını açar; `?lang` gibi sorgu
+  // parametreleri bu ekranda kullanılmaz, düşürülür.
+  if (safe.length === 1 && safe[0] === 'app') {
+    return <Redirect href="/settings/share-app" />;
+  }
+  const legalTarget = safe.length === 1 ? SIGO_LEGAL_ROUTES[safe[0]] : undefined;
   const href = legalTarget || (safe.length > 0 ? `/${safe.join('/')}${suffix ? `?${suffix}` : ''}` : '/');
   return <Redirect href={href as Href} />;
 }

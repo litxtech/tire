@@ -13,12 +13,15 @@ export function money(minor: number | null | undefined, currency: string | null 
 export function RowCard({
   title,
   subtitle,
+  leading,
   right,
   footer,
   onPress,
 }: {
   title: string;
   subtitle?: string;
+  /** Başlığın solundaki slot (örn. ajans/kullanıcı avatarı). */
+  leading?: ReactNode;
   right?: ReactNode;
   footer?: ReactNode;
   onPress?: () => void;
@@ -33,6 +36,7 @@ export function RowCard({
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm }}>
+        {leading}
         <View style={{ flex: 1, gap: 2 }}>
           <AppText variant="heading" numberOfLines={1}>
             {title}

@@ -7,6 +7,7 @@ import { resolveBadgeGender, VerifiedBadge } from '@/components/ui/VerifiedBadge
 import { colors, radius, spacing } from '@/constants/theme';
 import { formatLastSeen } from '@/features/discover/utils';
 import { peerName } from '@/features/messages/utils';
+import { UserName } from '@/features/nameBadges/components/UserName';
 import { useI18n } from '@/i18n';
 import type { MessageContact } from '../contacts';
 
@@ -42,14 +43,22 @@ export const ContactRow = memo(function ContactRow({ contact, starting = false, 
     >
       <Avatar uri={contact.avatarUrl} name={name} size={46} userId={contact.id} />
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <AppText variant="body" numberOfLines={1} style={{ fontWeight: '600', flexShrink: 1 }}>
-            {name}
-          </AppText>
-          {contact.identityVerified ? (
-            <VerifiedBadge gender={resolveBadgeGender(contact.gender)} size={14} />
-          ) : null}
-        </View>
+        <UserName
+          name={name}
+          userId={contact.id}
+          surface="message"
+          badgeSize="sm"
+          variant="body"
+          numberOfLines={1}
+          gap={4}
+          style={{ fontWeight: '600', flexShrink: 1 }}
+          rowStyle={{ flexShrink: 1, minWidth: 0 }}
+          trailing={
+            contact.identityVerified ? (
+              <VerifiedBadge gender={resolveBadgeGender(contact.gender)} size={14} />
+            ) : null
+          }
+        />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <AppText variant="caption" color={colors.textSecondary} numberOfLines={1} style={{ flexShrink: 1 }}>
             @{contact.username}

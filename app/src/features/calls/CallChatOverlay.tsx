@@ -22,6 +22,7 @@ import { displayName } from '@/features/profile/utils';
 import type { PublicProfile } from '@/features/profile/types';
 import { GIFT_BY_ID, GIFT_IMAGES, GIFT_NAME_KEYS } from '@/features/gifts/catalog';
 import { NEEDS_MANUAL_LIFT, useKeyboardLift } from '@/features/messages/useKeyboardLift';
+import { LinkedText } from '@/features/messages/components/LinkedText';
 import type { CallChatMessage } from './useCallChat';
 import { CALL_VOICE_UNLOCK_COINS } from './api';
 import { formatNumberValue } from '@/i18n/formatting';
@@ -55,6 +56,9 @@ interface CallChatOverlayProps {
 }
 
 const PANEL_RATIO = 0.34;
+// Balonlar yarı saydam koyu zeminde; bağlantı rengi hem siyah hem indigo
+// balon üzerinde beyaz metinden ayrışacak kadar açık olmalı.
+const LINK_ON_CALL = '#A5B4FC';
 // Mesaj yazarken panel ekranın yarısına kadar yükselir (TikTok canlı sohbeti).
 const COMPOSING_RATIO = 0.5;
 const PANEL_MIN = 208;
@@ -97,9 +101,12 @@ export function CallChatOverlay({
   const insets = useSafeAreaInsets();
   const { height: screen } = useWindowDimensions();
   const { t, language } = useI18n();
-  const { lift, height: keyboard } = useKeyboardLift();
+  // Klavyeye yükselmeyi panel kendi NATIVE sürücülü transform'uyla yapar;
+  // ortak kancanın JS sürücülü `lift` animasyonu burada çalıştırılmaz (aşağıda).
+  const { height: keyboard, duration: keyboardDuration } = useKeyboardLift({ animate: false });
   const [composing, setComposing] = useState(false);
   const heightAnim = useRef(new Animated.Value(0)).current;
+  const liftAnim = useRef(new Animated.Value(0)).current;
 
   // Sohbet kartı kapalıyken gelen son mesaj kısa süreli bir baloncuk olarak
   // videonun üzerinde belirip kaybolur; kart açılınca mesaj listede zaten var.
@@ -149,17 +156,39 @@ export function CallChatOverlay({
     168,
     Math.min(composing ? panelHeight : clamp(panelHeight, PANEL_MIN, PANEL_MAX), available)
   );
-  const bottomSafe = raised > 0 ? 0 : insets.bottom;
+  // Panel alt kenarı güvenli alan çizgisinden başlar; klavye açılınca klavye üstü
+  // ile güvenli alan arasındaki fark kadar yukarı taşınır. Composer'ın alt
+  // boşluğu sabit kalır: eskiden `bottomSafe` aniden sıfırlanıp 30+ px'lik
+  // zıplama yapıyordu.
+  const liftTarget = -Math.max(0, raised - insets.bottom);
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) {
+      // Panel gizliyken kaldırma sıfıra döner; sonraki açılış doğru konumdan başlar.
+      liftAnim.stopAnimation();
+      liftAnim.setValue(0);
+      return;
+    }
+    const duration = Math.max(keyboardDuration || 0, 180);
+    const easing = Easing.out(Easing.cubic);
+    // İki animasyon tek efektte, aynı süre ve eğriyle başlatılır: alt kenar
+    // (klavye kaldırması) native transform ile UI thread'de, üst kenar (panel
+    // yüksekliği) aynı ritimde ilerler. Daha önce `bottom` ve `height` ayrı
+    // JS sürücülü iki animasyondu; videolu görüşmede kare gecikince baloncuklar
+    // yukarı kayıp inerken titriyordu.
+    Animated.timing(liftAnim, {
+      toValue: liftTarget,
+      duration,
+      easing,
+      useNativeDriver: true,
+    }).start();
     Animated.timing(heightAnim, {
       toValue: boundedHeight,
-      duration: 180,
-      easing: Easing.out(Easing.quad),
+      duration,
+      easing,
       useNativeDriver: false,
     }).start();
-  }, [boundedHeight, heightAnim, visible]);
+  }, [boundedHeight, liftTarget, keyboardDuration, heightAnim, liftAnim, visible]);
 
   // Sohbet kartı kapalıyken katman yalnızca yeni gelen mesajın kısa süreli
   // baloncuğunu gösterir; altta tek satırlık mesaj input çubuğu kalır.
@@ -208,9 +237,13 @@ export function CallChatOverlay({
                 {label}
               </AppText>
             ) : null}
-            <AppText variant="body" color="#FFFFFF" style={styles.chatText}>
-              {peekMessage.body}
-            </AppText>
+            <LinkedText
+              body={peekMessage.body}
+              variant="body"
+              color="#FFFFFF"
+              linkColor={LINK_ON_CALL}
+              style={styles.chatText}
+            />
             {translated ? (
               <View style={styles.translationBox}>
                 <AppText
@@ -234,29 +267,40 @@ export function CallChatOverlay({
   return (
     <Animated.View
       pointerEvents="box-none"
-      style={[styles.overlay, { height: heightAnim, bottom: lift }]}
+      style={[
+        styles.overlay,
+        {
+          bottom: insets.bottom,
+          transform: [{ translateY: liftAnim }],
+        },
+      ]}
     >
-      <View style={styles.panel}>
-        <ChatBody
-          peer={peer}
-          viewerId={viewerId}
-          messages={messages}
-          peerLanguage={peerLanguage}
-          translatingIds={translatingIds}
-          onSend={onSend}
-          onRetry={onRetry}
-          onOpenGift={onOpenGift}
-          canSend={canSend}
-          speechListening={speechListening}
-          speechBusy={speechBusy}
-          speechLocked={speechLocked}
-          speechPaying={speechPaying}
-          speechTranscript={speechTranscript}
-          onToggleSpeech={onToggleSpeech}
-          bottomSafe={bottomSafe}
-          onComposingChange={setComposing}
-        />
-      </View>
+      {/* Kaldırma (native transform) ile yükseklik (JS) AYRI görünümlerde
+          sürülür: aynı Animated.View'de birleşince native animasyon tüm düğümü
+          native'e çevirir ve hemen başlayan JS yükseklik animasyonu "moved to
+          native" hatası fırlatır — panel input'a dokununca açılırken çökerdi. */}
+      <Animated.View style={{ height: heightAnim }}>
+        <View style={styles.panel}>
+          <ChatBody
+            peer={peer}
+            viewerId={viewerId}
+            messages={messages}
+            peerLanguage={peerLanguage}
+            translatingIds={translatingIds}
+            onSend={onSend}
+            onRetry={onRetry}
+            onOpenGift={onOpenGift}
+            canSend={canSend}
+            speechListening={speechListening}
+            speechBusy={speechBusy}
+            speechLocked={speechLocked}
+            speechPaying={speechPaying}
+            speechTranscript={speechTranscript}
+            onToggleSpeech={onToggleSpeech}
+            onComposingChange={setComposing}
+          />
+        </View>
+      </Animated.View>
     </Animated.View>
   );
 }
@@ -266,7 +310,6 @@ function ChatBody({
   viewerId,
   messages,
   peerLanguage,
-  translatingIds,
   onSend,
   onRetry,
   onOpenGift,
@@ -277,13 +320,16 @@ function ChatBody({
   speechPaying,
   speechTranscript,
   onToggleSpeech,
-  bottomSafe,
   onComposingChange,
 }: {
   peer: PublicProfile | null;
   viewerId: string | null;
   messages: CallChatMessage[];
   peerLanguage: string | null;
+  /**
+   * Çevirisi süren mesaj kimlikleri. Balonda ayrı "çevriliyor" satırı
+   * çizilmez; çeviri hazır olduğunda tek adımda ve yeşil tikle belirir.
+   */
   translatingIds: Set<string>;
   onSend: (text: string) => void;
   onRetry: (id: string) => void;
@@ -295,7 +341,6 @@ function ChatBody({
   speechPaying: boolean;
   speechTranscript: string;
   onToggleSpeech: () => void;
-  bottomSafe: number;
   onComposingChange: (composing: boolean) => void;
 }) {
   const { t, language, locale } = useI18n();
@@ -415,7 +460,6 @@ function ChatBody({
               const translated = translationTarget
                 ? message.translations[translationTarget] ?? null
                 : null;
-              const translating = translatingIds.has(message.id);
               const gift = message.gift;
               const giftDefinition = gift ? GIFT_BY_ID[gift.giftId] : null;
               const giftImage = giftDefinition ? GIFT_IMAGES[giftDefinition.id] : null;
@@ -491,21 +535,26 @@ function ChatBody({
                         </View>
                       </View>
                     ) : message.body ? (
-                      <AppText variant="body" color="#FFFFFF" style={styles.chatText}>
-                        {message.body}
-                      </AppText>
-                    ) : null}
-                    {translating ? (
-                      <AppText variant="small" color="rgba(255,255,255,0.9)" style={styles.chatMeta}>
-                        {t('calls.chatTranslating')}
-                      </AppText>
+                      <LinkedText
+                        body={message.body}
+                        variant="body"
+                        color="#FFFFFF"
+                        linkColor={LINK_ON_CALL}
+                        style={styles.chatText}
+                      />
                     ) : null}
                     {translated ? (
                       <View style={styles.translationBox}>
-                        <AppText variant="small" color="rgba(255,255,255,0.9)" style={styles.chatMeta}>
-                          {t('calls.chatTranslated')}
-                          {peerCountryFlag ? ` ${peerCountryFlag}` : ''}
-                        </AppText>
+                        <View
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                          accessibilityLabel={t('messages.translation')}
+                        >
+                          <Ionicons name="checkmark-circle" size={11} color="#4ADE80" />
+                          <AppText variant="small" color="rgba(255,255,255,0.9)" style={styles.chatMeta}>
+                            {t('calls.chatTranslated')}
+                            {peerCountryFlag ? ` ${peerCountryFlag}` : ''}
+                          </AppText>
+                        </View>
                         <AppText variant="body" color="#FFFFFF" style={styles.chatText}>
                           {translated}
                         </AppText>
@@ -526,7 +575,7 @@ function ChatBody({
         )}
       </View>
 
-      <View style={[styles.composer, { paddingBottom: bottomSafe + spacing.sm }]}>
+      <View style={styles.composer}>
         <TextInput
           value={speechListening ? speechTranscript : draft}
           onChangeText={setDraft}
@@ -808,3 +857,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 });
+
+/** Canlı yayın sohbet kartı aynı baloncuk dilini kullanır. */
+export { styles as chatStyles };

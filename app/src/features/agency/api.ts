@@ -1,16 +1,28 @@
 import { supabase } from '@/services/supabase';
 import { DataError } from '@/services/dataErrors';
 import type { TranslationKey } from '@/i18n';
+import { mapAgencyMemberInsights } from './command';
+import type { AgencyMemberInsights } from './command';
 import type {
   AgencyAgreements,
   AgencyApplication,
   AgencyAttributionPage,
   AgencyCampaign,
   AgencyCode,
+  AgencyContactCategory,
+  AgencyContactRequest,
+  AgencyContactRequestPage,
+  AgencyCreatorEarningsBreakdown,
   AgencyCreatorMembershipRow,
+  AgencyCreatorSuggestionsPage,
+  AgencyCreatorSuggestionsQuery,
   AgencyDashboard,  AgencyLedgerPage,
   AgencyEarningsSummary,
+  AgencyInCallSalesPage,
+  AgencyInCallSalesQuery,
   AgencyInviteCandidate,
+  AgencyLiveMonitor,
+  AgencyLiveMonitorQuery,
   AgencyMe,
   AgencyNotificationPage,
   AgencyPayoutPage,
@@ -18,7 +30,6 @@ import type {
   AgencyReport,
   AgencySettings,
   AgencyTeamMember,
-  AgencyVerificationOverview,
   AgencyWalletData,
   CommissionPlan,
   CreatorDashboard,
@@ -46,8 +57,6 @@ const RPC_ERROR_KEYS: Record<string, TranslationKey> = {
   invalid_action: 'agency.errors.invalidAction',
   agency_not_active: 'agency.errors.agencyNotActive',
   applications_closed: 'agency.errors.applicationsClosed',
-  agency_verification_required: 'agency.errors.verificationRequired',
-  payout_profile_not_verified: 'agency.errors.profileNotVerified',
   payout_profile_not_found: 'agency.errors.profileNotFound',
   payout_profile_exists: 'agency.errors.profileExists',
   below_minimum_payout: 'agency.errors.belowMinimum',
@@ -65,6 +74,8 @@ const RPC_ERROR_KEYS: Record<string, TranslationKey> = {
   representative_not_found: 'agency.errors.repNotFound',
   invalid_valid_days: 'agency.errors.invalidDays',
   invalid_referral_code: 'agency.errors.invalidCode',
+  referral_code_not_found: 'agency.errors.notFound',
+  referral_country_mismatch: 'agency.errors.countryMismatch',
   referral_code_exists: 'agency.errors.codeExists',
   referral_code_limit: 'agency.errors.codeLimit',
   invalid_commission_plan: 'agency.errors.invalidPlan',
@@ -75,22 +86,24 @@ const RPC_ERROR_KEYS: Record<string, TranslationKey> = {
   plan_requires_approval: 'agency.errors.planApproval',
   self_referral_not_allowed: 'agency.errors.selfReferral',
   payout_currency_mismatch: 'agency.errors.currencyMismatch',
-  invalid_document_kind: 'agency.verification.invalidKind',
-  invalid_mime_type: 'agency.verification.invalidMime',
-  invalid_file_size: 'agency.verification.invalidSize',
-  invalid_document_path: 'agency.verification.invalidPath',
-  document_not_uploaded: 'agency.verification.notUploadedRecord',
-  document_target_required: 'agency.verification.targetRequired',
-  document_already_registered: 'agency.verification.duplicate',
-  document_limit_reached: 'agency.verification.limitReached',
-  document_locked: 'agency.verification.lockedDoc',
   application_closed: 'agency.errors.invalidState',
   owner_only: 'agency.verification.ownerOnly',
-  missing_documents: 'agency.verification.missingDocs',
-  verification_already_submitted: 'agency.verification.alreadySubmitted',
-  verification_already_approved: 'agency.verification.alreadyApproved',
-  verification_expired: 'agency.verification.expiredSubmit',
   payout_profile_in_use: 'agency.verification.payoutInUse',
+  invalid_range: 'agency.live.errorRange',
+  range_too_large: 'agency.live.errorRangeLarge',
+  agency_not_found: 'agency.errors.notFound',
+  creator_not_found: 'agency.errors.notFound',
+  invalid_category: 'agency.contact.errors.category',
+  invalid_subject: 'agency.contact.errors.subject',
+  invalid_message: 'agency.contact.errors.message',
+  contact_rate_limited: 'agency.contact.errors.rateLimited',
+  contact_request_not_found: 'agency.contact.errors.notFound',
+  contact_email_in_use: 'agency.errors.contactEmailInUse',
+  contact_email_required: 'agency.errors.contactEmailRequired',
+  invalid_contact_email: 'agency.errors.invalidContactEmail',
+  contact_email_locked: 'agency.errors.contactEmailLocked',
+  invalid_portal_user: 'agency.errors.credentialsFailed',
+  credentials_failed: 'agency.errors.credentialsFailed',
 };
 
 function agencyError(error: { message?: string; code?: string } | null, fallback: TranslationKey): DataError {
@@ -171,12 +184,80 @@ export function withdrawAgencyApplication(applicationId: string): Promise<Agency
   );
 }
 
+/**
+ * Başvuruda verilen e-postaya ajans paneli giriş şifresini oluşturur,
+ * kaydeder ve e-posta ile gönderir. Edge Function yanıt gövdesindeki hata
+ * kodunu DataError mesaj anahtarına çevirir.
+ */
+export async function requestAgencyPortalCredentials(
+  applicationId: string
+): Promise<AgencyApplication | null> {
+  const { data, error } = await supabase.functions.invoke<{
+    ok?: boolean;
+    error?: string;
+    application?: AgencyApplication;
+  }>('agency-portal-credentials', {
+    body: { action: 'invite', application_id: applicationId },
+  });
+  if (error) {
+    let code = '';
+    const context = (error as unknown as {
+      context?: { json?: () => Promise<unknown>; body?: unknown };
+      message?: string;
+    }).context;
+    if (context?.json) {
+      try {
+        const parsed = (await context.json()) as { error?: string } | null;
+        if (parsed?.error) code = parsed.error;
+      } catch {
+        // yanıt gövdesi okunamazsa genel hata kullanılır
+      }
+    } else if (context?.body && typeof context.body === 'object' && 'error' in context.body) {
+      code = String((context.body as { error?: unknown }).error ?? '');
+    }
+    if (!code) {
+      const message = (error.message ?? '').toLowerCase();
+      if (/network request failed|failed to fetch/.test(message)) {
+        throw new DataError('errors.network', undefined, error);
+      }
+      code = 'credentials_failed';
+    }
+    const key = RPC_ERROR_KEYS[code.toLowerCase()] ?? 'agency.errors.credentialsFailed';
+    throw new DataError(key, code, error);
+  }
+  if (data && data.ok === false) {
+    const code = (data.error ?? 'credentials_failed').toLowerCase();
+    throw new DataError(RPC_ERROR_KEYS[code] ?? 'agency.errors.credentialsFailed', code, data);
+  }
+  return data?.application ?? null;
+}
+
 export function fetchAgencyDashboard(agencyId: string): Promise<AgencyDashboard> {
   return rpc<AgencyDashboard>('agency_dashboard', { p_agency_id: agencyId }, 'agency.dashboard.loadError');
 }
 
 export function fetchAgencyTeam(agencyId: string): Promise<AgencyTeamMember[]> {
   return rpc<AgencyTeamMember[]>('agency_team', { p_agency_id: agencyId }, 'agency.errors.generic');
+}
+
+/**
+ * Üye karnesi: kazanç dağılımı (üye / ajans / platform) ve görev durumu
+ * (20270521000000_agency_power_member_insights.sql). Üye kendi karnesini,
+ * ekip rolleri (owner/admin/manager/finance/viewer) herhangi bir üyeyi görür;
+ * kapı sunucudadır (agency_member_insights).
+ */
+export async function fetchAgencyMemberInsights(
+  agencyId: string,
+  userId: string,
+  days = 14
+): Promise<AgencyMemberInsights> {
+  const { data, error } = await supabase.rpc('agency_member_insights', {
+    p_agency_id: agencyId,
+    p_user_id: userId,
+    p_days: days,
+  });
+  if (error) throw agencyError(error, 'agency.errors.generic');
+  return mapAgencyMemberInsights(data as Record<string, unknown> | null, agencyId, userId);
 }
 
 export function inviteAgencyMember(
@@ -218,11 +299,25 @@ export function updateAgencyMember(
   );
 }
 
-export function applyAgencyReferralCode(
+export async function applyAgencyReferralCode(
   code: string,
   source = 'mobile'
-): Promise<{ agency_id: string; code: string }> {
-  return rpc('agency_apply_code', { p_code: code, p_source: source }, 'agency.errors.generic');
+): Promise<{
+  already_attributed?: boolean;
+  agency_id?: string;
+  agency_name?: string | null;
+  attribution_id?: string | null;
+}> {
+  try {
+    return await rpc('agency_apply_code', { p_code: code, p_source: source }, 'agency.errors.generic');
+  } catch (error) {
+    // Kullanıcı kodu uygularken bu hata "format yanlış" değil, kodun
+    // bulunamadığı / süresinin dolduğu / duraklatıldığı anlamına gelir.
+    if (error instanceof DataError && error.messageKey === 'agency.errors.invalidCode') {
+      throw new DataError('agency.hub.referralInvalid', error.code, error);
+    }
+    throw error;
+  }
 }
 
 export function fetchAgencyCampaigns(agencyId: string): Promise<AgencyCampaign[]> {
@@ -348,39 +443,11 @@ export function removeAgencyPayoutProfile(
   return rpc('agency_remove_payout_profile', { p_profile_id: profileId }, 'agency.errors.generic');
 }
 
-/** Doğrulama panosu: eksik belgeler, ödeme profili durumu, gönderim kapısı. */
-export function fetchAgencyVerificationOverview(agencyId: string): Promise<AgencyVerificationOverview> {
-  return rpc<AgencyVerificationOverview>(
-    'agency_verification_overview',
-    { p_agency_id: agencyId },
-    'agency.verification.loadError'
-  ).then((data) => ({
-    ...data,
-    required_kinds: data.required_kinds ?? [],
-    present_kinds: data.present_kinds ?? [],
-    missing_kinds: data.missing_kinds ?? [],
-    documents: data.documents ?? [],
-    payout_profiles: data.payout_profiles ?? [],
-    checklist: data.checklist ?? [],
-    document_count: Number(data.document_count ?? 0),
-  }));
-}
-
-export function submitAgencyVerification(
-  agencyId: string,
-  declaration: Record<string, string>,
-  note?: string
-): Promise<{ verification_status: string; documents: number }> {
-  return rpc(
-    'agency_submit_verification',
-    {
-      p_agency_id: agencyId,
-      p_declaration: declaration ?? {},
-      p_note: note && note.trim() ? note.trim() : null,
-    },
-    'agency.errors.generic'
-  );
-}
+/**
+ * Ajans doğrulama akışı istemciden kaldırıldı (26 Aralık 2026): yönetici
+ * başvuruyu onayladığında ajans zaten 'verified' doğar. agency_submit_verification
+ * RPC'si yalnızca mağazalardaki eski sürümler için sunucuda yaşar.
+ */
 
 export function requestAgencyPayout(
   agencyId: string,
@@ -423,8 +490,12 @@ export function updateAgencySettings(
   return rpc('agency_update_settings', { p_agency_id: agencyId, p_patch: patch }, 'agency.errors.generic');
 }
 
-export function fetchAgencyAgreements(agencyId: string): Promise<AgencyAgreements> {
-  return rpc<AgencyAgreements>('agency_agreements_for', { p_agency_id: agencyId }, 'agency.errors.generic');
+export function fetchAgencyAgreements(agencyId: string, locale?: string | null): Promise<AgencyAgreements> {
+  return rpc<AgencyAgreements>(
+    'agency_agreements_for',
+    { p_agency_id: agencyId, p_locale: locale ?? null },
+    'agency.errors.generic'
+  );
 }
 
 export function acceptAgencyAgreement(
@@ -470,6 +541,80 @@ export function fetchAgencyCreators(agencyId: string): Promise<AgencyCreatorMemb
     { p_agency_id: agencyId },
     'agency.errors.generic'
   ).then((rows) => rows ?? []);
+}
+
+/**
+ * Ajans üyelerinin görüntülü görüşme sırasında sattırdığı coin paketleri.
+ * Sunucu yalnızca ödenmiş ve gerçek (live) satışları döndürür; özet toplamları
+ * tüm zamanı kapsar, satırlar tarihe göre yeniden eskiye sıralıdır.
+ */
+export function fetchAgencyInCallSales(
+  agencyId: string,
+  query: AgencyInCallSalesQuery = {}
+): Promise<AgencyInCallSalesPage> {
+  const search = query.search?.trim();
+  return rpc<Omit<AgencyInCallSalesPage, 'rows' | 'summary'> & {
+    rows?: AgencyInCallSalesPage['rows'] | null;
+    summary?: Partial<AgencyInCallSalesPage['summary']> | null;
+  }>(
+    'agency_in_call_sales',
+    {
+      p_agency_id: agencyId,
+      p_from: query.from ?? null,
+      p_to: query.to ?? null,
+      p_search: search ? search : null,
+      p_limit: query.limit ?? 25,
+      p_offset: query.offset ?? 0,
+    },
+    'agency.callSales.loadError'
+  ).then((data) => ({
+    agency_id: data.agency_id,
+    currency: data.currency ?? 'USD',
+    summary: {
+      paid_count: Number(data.summary?.paid_count ?? 0),
+      paid_amount_minor: Number(data.summary?.paid_amount_minor ?? 0),
+      paid_coins: Number(data.summary?.paid_coins ?? 0),
+      paid_count_30d: Number(data.summary?.paid_count_30d ?? 0),
+      paid_amount_minor_30d: Number(data.summary?.paid_amount_minor_30d ?? 0),
+      paid_coins_30d: Number(data.summary?.paid_coins_30d ?? 0),
+      creator_count: Number(data.summary?.creator_count ?? 0),
+      currency: data.summary?.currency ?? data.currency ?? 'USD',
+    },
+    total: Number(data.total ?? 0),
+    limit: Number(data.limit ?? query.limit ?? 25),
+    offset: Number(data.offset ?? query.offset ?? 0),
+    rows: data.rows ?? [],
+  }));
+}
+
+/**
+ * Ajans paneli önerileri: ajansı olmayan aktif kadın kullanıcılar. Rol kapısı
+ * sunucudadır (owner/admin/manager); temsilci bu listeyi göremez.
+ */
+export function fetchAgencyCreatorSuggestions(
+  agencyId: string,
+  query: AgencyCreatorSuggestionsQuery = {}
+): Promise<AgencyCreatorSuggestionsPage> {
+  const search = query.search?.trim();
+  return rpc<Omit<AgencyCreatorSuggestionsPage, 'rows'> & {
+    rows?: AgencyCreatorSuggestionsPage['rows'] | null;
+  }>(
+    'agency_creator_suggestions',
+    {
+      p_agency_id: agencyId,
+      p_search: search ? search : null,
+      p_online_only: Boolean(query.onlineOnly),
+      p_limit: query.limit ?? 20,
+      p_offset: query.offset ?? 0,
+    },
+    'agency.suggestions.loadError'
+  ).then((data) => ({
+    agency_id: data.agency_id,
+    total: Number(data.total ?? 0),
+    limit: Number(data.limit ?? query.limit ?? 20),
+    offset: Number(data.offset ?? query.offset ?? 0),
+    rows: data.rows ?? [],
+  }));
 }
 
 export function fetchAgencyCreatorPlans(agencyId: string): Promise<CommissionPlan[]> {
@@ -540,4 +685,100 @@ export function fetchAgencyReport(agencyId: string, from?: string, to?: string):
   if (from) args.p_from = from;
   if (to) args.p_to = to;
   return rpc('agency_report', args, 'agency.errors.generic');
+}
+
+/**
+ * Canlı yayın izleme: üreticilerin sunucu doğrulamalı oturum durumu, hedef
+ * ilerlemesi ve doğrulanmış defter kazançları. Rol kapısı sunucudadır
+ * (owner/admin/manager/finance/viewer); temsilci bu ekranı göremez.
+ */
+export function fetchAgencyLiveMonitor(
+  agencyId: string,
+  query: AgencyLiveMonitorQuery = {}
+): Promise<AgencyLiveMonitor> {
+  const search = query.search?.trim();
+  return rpc<AgencyLiveMonitor>(
+    'agency_live_monitor',
+    {
+      p_agency_id: agencyId,
+      p_from: query.from ?? null,
+      p_to: query.to ?? null,
+      p_status: query.status ?? null,
+      p_search: search ? search : null,
+      p_limit: query.limit ?? 50,
+      p_offset: query.offset ?? 0,
+    },
+    'agency.live.loadError'
+  ).then((data) => ({
+    ...data,
+    currency: data.currency ?? 'USD',
+    filtered_total: Number(data.filtered_total ?? 0),
+    creators: (data.creators ?? []).map((row) => ({
+      ...row,
+      currency: row.currency ?? 'USD',
+    })),
+  }));
+}
+
+/** Bir üreticinin doğrulanmış kazanç kırılımı (yalnızca earnings_ledger kaynakları). */
+export function fetchAgencyCreatorEarningsBreakdown(
+  agencyId: string,
+  creatorUserId: string,
+  from?: string | null,
+  to?: string | null
+): Promise<AgencyCreatorEarningsBreakdown> {
+  return rpc<AgencyCreatorEarningsBreakdown>(
+    'agency_creator_earnings_breakdown',
+    {
+      p_agency_id: agencyId,
+      p_creator_user_id: creatorUserId,
+      p_from: from ?? null,
+      p_to: to ?? null,
+    },
+    'agency.live.breakdownError'
+  ).then((data) => ({
+    ...data,
+    currency: data.currency ?? 'USD',
+    sources: data.sources ?? [],
+    unpriced_entries: Number(data.unpriced_entries ?? 0),
+    agency_commission_minor: Number(data.agency_commission_minor ?? 0),
+  }));
+}
+
+// ---------------------------------------------------------------- İletişim
+// Ajans iletişim talepleri (20270228850000_agency_portal.sql). `p_agency_id`
+// null ise talep kullanıcının kendi hesabına, doluysa ajans kapsamına yazılır.
+// Banka bilgileri bu formda istenmez; ekip güvenli kanaldan iletişime geçer.
+
+export async function submitAgencyContactRequest(input: {
+  agencyId?: string | null;
+  category: AgencyContactCategory;
+  subject: string;
+  message: string;
+  source?: string;
+}): Promise<AgencyContactRequest> {
+  await requireUserId();
+  return rpc<AgencyContactRequest>(
+    'agency_contact_request_submit',
+    {
+      p_agency_id: input.agencyId ?? null,
+      p_category: input.category,
+      p_subject: input.subject.trim(),
+      p_message: input.message.trim(),
+      p_source: input.source ?? 'app',
+    },
+    'agency.contact.errors.generic'
+  );
+}
+
+export async function fetchAgencyContactRequests(
+  agencyId?: string | null
+): Promise<AgencyContactRequestPage> {
+  await requireUserId();
+  const page = await rpc<AgencyContactRequestPage>(
+    'agency_contact_requests',
+    { p_agency_id: agencyId ?? null },
+    'agency.contact.loadError'
+  );
+  return { rows: page?.rows ?? [], total: Number(page?.total ?? 0) };
 }

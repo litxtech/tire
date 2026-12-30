@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -11,20 +10,27 @@ import { BackHeader } from '@/components/ui/BackHeader';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { FullscreenImageModal } from '@/components/ui/FullscreenImageModal';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { TextButton } from '@/components/ui/TextButton';
-import { colors, isDarkTheme, radius, spacing } from '@/constants/theme';
+import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { isUsernameAvailable, signInWithEmail, updatePassword } from '@/features/auth/api';
 import { resolvePasswordAccess } from '@/features/auth/passwordAccess';
 import { AuthError } from '@/features/auth/errors';
-import { isStrongPassword, isValidUsername, normalizeUsername } from '@/features/auth/validation';
+import { isStrongPassword, isValidUsername, normalizeUsername, isAtLeast18 } from '@/features/auth/validation';
+import { BirthDateField } from '@/features/auth/components/BirthDateField';
 import { CountryPicker } from '@/features/countries/CountryPicker';
 import { countryName, flagEmoji, getCountry } from '@/features/countries/helpers';
 import { GenderSelector } from '@/features/profile/components/GenderSelector';
+import { CharacterLiveStage } from '@/features/avatarBuilder/components/CharacterLiveStage';
+import { CHARACTER_LIVE_BACKDROP } from '@/features/avatarBuilder/catalog';
+import { saveAvatarCharacter } from '@/features/avatarBuilder/api';
+import { ensureMyCharacterProfile, keepCharacterPhoto } from '@/features/avatarBuilder/autoCharacter';
+import { restoreCharacterPortrait } from '@/features/avatarBuilder/save';
+import type { AvatarCharacterConfig } from '@/features/avatarBuilder/types';
+import { useScrollPresence } from '@/features/avatarBuilder/useScrollPresence';
 import { profileVisuals } from '@/features/profile/profileVisuals';
 import { useTheme } from '@/features/theme/ThemeProvider';
 import { savePreferredCountryCode } from '@/features/localization/countryPreference';
@@ -35,30 +41,33 @@ import {
   MAX_PRICE_PER_MINUTE,
   MIN_PRICE_PER_MINUTE,
 } from '@/features/discover/constants';
-import { AvatarPickError, pickAvatar, pickCover } from '@/features/profile/avatar';
 import {
   AVATAR_REWARD_FEATURE,
   FIRST_AVATAR_REWARD_COINS,
   claimFirstAvatarBonus,
   refreshWalletAfterReward,
 } from '@/features/profile/avatarReward';
-import { clearMyVipCover, setMyVipCover } from '@/features/vip/api';
-import { loadVipStatus, refreshVipStatus, useVipStatusState } from '@/features/vip/statusStore';
+import { AvatarPickError, pickAvatar } from '@/features/profile/avatar';
+import { publishMyCharacter } from '@/features/profile/avatarStore';
 import { fetchKycVerification } from '@/features/earnings/api';
 import type { KycStatus } from '@/features/earnings/types';
 import {
   deleteAvatarObject,
   fetchMyProfile,
+  setCoverCompanionHidden,
   updateAvatar,
+  updateMyBirthDate,
   updateMyProfile,
   updatePrivacy,
 } from '@/features/profile/api';
+import { patchMyProfileCache } from '@/features/profile/myProfileCache';
+import { patchPublicProfileCache } from '@/features/profile/publicProfileCache';
 import type { AccountStatus, AgeVerificationStatus, Gender, MyProfile } from '@/features/profile/types';
 import { formatDate, profileCompletion } from '@/features/profile/utils';
 import { markProfileDirty } from '@/features/profile/refreshFlag';
 import { clearDiscoverCache } from '@/features/discover/cache';
 import { markDiscoverDirty } from '@/features/discover/refreshFlag';
-import { clearFeedPaneCache } from '@/features/feed/components/DiscoverFeedPane';
+import { clearFeedPaneCache } from '@/features/feed/paneCache';
 import { markFeedDirty } from '@/features/feed/refreshFlag';
 import { ApiError } from '@/services/errors';
 import { DataError } from '@/services/dataErrors';
@@ -97,81 +106,48 @@ const KYC_LABEL: Record<KycStatus, TranslationKey> = {
   resubmission_required: 'earnings.kyc.status.resubmission',
 };
 
+/** Daire avatarın uygulamanın ürettiği karakter portresi olduğunu işaretler. */
+function withCharacterPortrait(config: AvatarCharacterConfig): AvatarCharacterConfig {
+  const { keepPhoto: _kept, ...rest } = config;
+  return { ...rest, characterPortrait: true };
+}
+
 function SectionCard({ icon, title, children }: { icon: IconName; title: string; children: ReactNode }) {
   const { mode } = useTheme();
   const visual = profileVisuals(mode);
-  const dark = isDarkTheme(mode);
-  const surfaceGradient: [string, string] =
-    mode === 'pink'
-      ? ['#FFFFFF', '#FFF0F7']
-      : dark
-        ? ['#1A1A1A', '#101010']
-        : ['#FFFFFF', '#F2F5FA'];
-  const borderColor = mode === 'pink' ? '#F8D7E7' : dark ? '#242424' : '#E4E9F1';
 
   return (
     <View
       style={{
-        marginTop: spacing.md + 2,
-        borderRadius: radius.lg,
-        shadowColor: dark ? '#000000' : '#231A3D',
-        shadowOpacity: dark ? 0.4 : 0.06,
-        shadowRadius: 14,
-        shadowOffset: { width: 0, height: 6 },
-        elevation: 2,
+        marginTop: spacing.md,
+        borderRadius: radius.xl,
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: colors.surface,
+        padding: spacing.md + 2,
+        gap: 12,
       }}
     >
-      <LinearGradient
-        colors={surfaceGradient}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{
-          borderRadius: radius.lg,
-          borderWidth: 1,
-          borderColor,
-          padding: spacing.md + 2,
-          gap: 10,
-          overflow: 'hidden',
-        }}
-      >
-        <View
-          pointerEvents="none"
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <LinearGradient
+          colors={visual.brandGradient}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
           style={{
-            position: 'absolute',
-            top: -46,
-            end: -36,
-            width: 124,
-            height: 124,
-            borderRadius: 62,
-            backgroundColor: dark ? 'rgba(255,22,133,0.09)' : 'rgba(255,22,133,0.05)',
+            width: 30,
+            height: 30,
+            borderRadius: radius.sm,
+            alignItems: 'center',
+            justifyContent: 'center',
           }}
-        />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <LinearGradient
-            colors={visual.brandGradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: radius.sm,
-              alignItems: 'center',
-              justifyContent: 'center',
-              shadowColor: '#FF1685',
-              shadowOpacity: 0.22,
-              shadowRadius: 8,
-              shadowOffset: { width: 0, height: 3 },
-              elevation: 2,
-            }}
-          >
-            <Ionicons name={icon} size={15} color="#FFFFFF" />
-          </LinearGradient>
-          <AppText style={{ fontSize: 15, fontWeight: '800', flex: 1 }} numberOfLines={1}>
-            {title}
-          </AppText>
-        </View>
-        {children}
-      </LinearGradient>
+        >
+          <Ionicons name={icon} size={15} color="#FFFFFF" />
+        </LinearGradient>
+        <AppText style={{ fontSize: 15, fontWeight: '800', flex: 1 }} numberOfLines={1}>
+          {title}
+        </AppText>
+      </View>
+      {children}
     </View>
   );
 }
@@ -231,15 +207,14 @@ export default function EditProfileScreen() {
 function EditProfileScreenInner() {
   const { t, language, locale } = useI18n();
   const router = useRouter();
+  const { mode } = useTheme();
+  const visual = profileVisuals(mode);
   const verificationOn = useFeature('profile_edit.verification');
   const avatarRewardOn = useFeature(AVATAR_REWARD_FEATURE);
+  // Küçük önizleme kartı kaydırınca ekrandan çıkınca canlı video duraklatılır.
+  const previewPresence = useScrollPresence(360);
   const { user, loading: authLoading } = useAuth();
   const passwordAccess = resolvePasswordAccess(user);
-  const { snapshot: vipSnapshot } = useVipStatusState();
-  const isVip = Boolean(vipSnapshot?.isVip);
-  const coverEnabled = isVip && Boolean(vipSnapshot?.entitlements.includes('vip_themes'));
-  const coverUrl = vipSnapshot?.coverUrl ?? null;
-
   const [profile, setProfile] = useState<MyProfile | null>(null);
   const [kycStatus, setKycStatus] = useState<KycStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -251,8 +226,9 @@ function EditProfileScreenInner() {
   const [bio, setBio] = useState('');
   const [countryCode, setCountryCode] = useState<string | null>(null);
   const [gender, setGender] = useState<Gender | null>(null);
+  const [birthDate, setBirthDate] = useState('');
+  const [birthError, setBirthError] = useState<TranslationKey | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [coverOpen, setCoverOpen] = useState(false);
   const [price, setPrice] = useState(DEFAULT_PRICE_PER_MINUTE);
   const [discoverable, setDiscoverable] = useState(true);
   const [showLastSeen, setShowLastSeen] = useState(true);
@@ -277,7 +253,28 @@ function EditProfileScreenInner() {
   const [error, setError] = useState<TranslationKey | null>(null);
   const [saving, setSaving] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
-  const [coverBusy, setCoverBusy] = useState(false);
+  const [companionBusy, setCompanionBusy] = useState(false);
+
+  // Kapakta yanında duran karakteri (sevgili/dost/arkadaşın kendi karakteri)
+  // gösterir/gizler. İlişki türü ve dostluk değişmez; değer sunucudaki
+  // cover_companion_hidden bayrağından okunur ve seçim anında kaydedilir.
+  const toggleCoverCompanion = async (visible: boolean) => {
+    if (!user || companionBusy) return;
+    setCompanionBusy(true);
+    setError(null);
+    try {
+      const hidden = await setCoverCompanionHidden(!visible);
+      setProfile((prev) => (prev ? { ...prev, coverCompanionHidden: hidden } : prev));
+      patchMyProfileCache(user.id, { coverCompanionHidden: hidden });
+      patchPublicProfileCache(user.id, { coverCompanionHidden: hidden });
+      markProfileDirty();
+      setNotice(hidden ? 'profile.companion.hiddenNotice' : 'profile.companion.shownNotice');
+    } catch (err) {
+      setError(err instanceof DataError ? err.messageKey : 'errors.saveFailed');
+    } finally {
+      setCompanionBusy(false);
+    }
+  };
 
   const load = useCallback(async (userId: string) => {
     setLoading(true);
@@ -291,6 +288,8 @@ function EditProfileScreenInner() {
       setBio(data.bio ?? '');
       setCountryCode(data.countryCode);
       setGender(data.gender);
+      setBirthDate(data.birthDate);
+      setBirthError(null);
       setPrice(data.pricePerMinute);
       setDiscoverable(data.discoverable);
       setShowLastSeen(data.showLastSeen);
@@ -323,7 +322,6 @@ function EditProfileScreenInner() {
           if (active) setKycStatus(row?.status ?? null);
         })
         .catch(() => {});
-      void loadVipStatus();
       return () => {
         active = false;
       };
@@ -367,11 +365,16 @@ function EditProfileScreenInner() {
       setError('validation.country');
       return;
     }
+    if (!birthDate || !isAtLeast18(birthDate)) {
+      setBirthError(birthDate ? 'validation.underage' : 'validation.birthDate');
+      return;
+    }
     if (price < MIN_PRICE_PER_MINUTE || price > MAX_PRICE_PER_MINUTE) {
       setError('validation.price');
       return;
     }
     setFieldError(null);
+    setBirthError(null);
     setSaving(true);
     try {
       if (normalized !== profile.username) {
@@ -382,6 +385,8 @@ function EditProfileScreenInner() {
         }
       }
       const genderChanged = gender !== profile.gender;
+      const birthChanged = birthDate !== profile.birthDate;
+      if (birthChanged) await updateMyBirthDate(birthDate);
       await updateMyProfile(user.id, {
         username: normalized,
         firstName,
@@ -401,12 +406,13 @@ function EditProfileScreenInner() {
         bio: bio.trim() || null,
         countryCode: countryCode.toUpperCase(),
         gender,
+        birthDate,
         pricePerMinute: price,
         discoverable,
         showLastSeen,
       });
       markProfileDirty();
-      if (genderChanged) {
+      if (genderChanged || birthChanged) {
         clearDiscoverCache();
         markDiscoverDirty();
         clearFeedPaneCache();
@@ -416,9 +422,140 @@ function EditProfileScreenInner() {
     } catch (err) {
       const next = err instanceof DataError ? err.messageKey : 'errors.saveFailed';
       if (next === 'errors.usernameTaken') setFieldError('validation.usernameTaken');
+      else if (next === 'validation.underage' || next === 'validation.birthDate') setBirthError(next);
       else setError(next);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleChangeAvatar() {
+    if (!user || !profile) return;
+    setError(null);
+    setNotice(null);
+    setRewardNotice(null);
+    setAvatarBusy(true);
+    try {
+      const picked = await pickAvatar();
+      if (picked.status === 'cancelled') return;
+      const uploaded = await uploadMedia(picked.file, `avatars/${user.id}`);
+      // Kullanıcı kendi fotoğrafını yüklüyor: mevcut karakter varsa fotoğraf
+      // avatarına yazılmadan ÖNCE korumaya alınır; sonraki karakter
+      // düzenlemeleri veya otomatik portre yenilemeleri fotoğrafı ezmez.
+      let nextCharacter: AvatarCharacterConfig | null = profile.avatarCharacter ?? null;
+      if (nextCharacter) {
+        const protectedCharacter = await keepCharacterPhoto(user.id);
+        if (protectedCharacter) {
+          nextCharacter = protectedCharacter;
+        } else {
+          const flagged = { ...nextCharacter, keepPhoto: true };
+          delete flagged.characterPortrait;
+          nextCharacter = flagged;
+          try {
+            await saveAvatarCharacter(user.id, flagged);
+            publishMyCharacter(user.id, flagged);
+          } catch {
+            // Kayıt yazılamadı; avatar anahtarı fotoğraf olduğu için otomatik
+            // eşitleme bir sonraki profil açılışında yine fotoğrafı korur.
+          }
+        }
+      }
+      await updateAvatar(user.id, uploaded.url, uploaded.key);
+      if (profile.avatarKey) {
+        deleteAvatarObject(profile.avatarKey).catch(() => undefined);
+      }
+      setProfile({
+        ...profile,
+        avatarUrl: uploaded.url,
+        avatarKey: uploaded.key,
+        avatarCharacter: nextCharacter,
+      });
+      markProfileDirty();
+      setNotice('profile.avatar.uploaded');
+      if (avatarRewardOn) {
+        try {
+          const reward = await claimFirstAvatarBonus();
+          if (reward.claimed && reward.amount > 0) {
+            setRewardNotice(t('profile.avatar.rewardEarned', { amount: String(reward.amount) }));
+            void refreshWalletAfterReward();
+          }
+        } catch {
+          // ödül talebi başarısız olsa da fotoğraf yüklemesi tamamlanmıştır
+        }
+      }
+    } catch (err) {
+      if (err instanceof AvatarPickError) {
+        setError(
+          err.code === 'permission'
+            ? 'profile.avatar.permission'
+            : err.code === 'size'
+              ? 'errors.fileTooLarge'
+              : 'errors.fileType'
+        );
+      } else if (err instanceof DataError) {
+        setError(err.messageKey);
+      } else if (err instanceof ApiError) {
+        setError('errors.uploadFailed');
+      } else {
+        setError('errors.uploadFailed');
+      }
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
+  async function handleRemoveAvatar() {
+    if (!user || !profile || (!profile.avatarKey && !profile.avatarUrl)) return;
+    setError(null);
+    setNotice(null);
+    setRewardNotice(null);
+    setAvatarBusy(true);
+    try {
+      await updateAvatar(user.id, null, null);
+      if (profile.avatarKey) deleteAvatarObject(profile.avatarKey).catch(() => undefined);
+      // Karakteri olan hesapta fotoğraf kaldırılınca daire avatarlar boş
+      // kalmasın: karakterin kendi portresi yeniden yazılır. Karakteri
+      // olmayan hesap içinse otomatik karakter + portresi oluşturulur.
+      let nextAvatarUrl: string | null = null;
+      let nextAvatarKey: string | null = null;
+      let nextCharacter: AvatarCharacterConfig | null = profile.avatarCharacter ?? null;
+      if (nextCharacter) {
+        nextCharacter = withCharacterPortrait(nextCharacter);
+        try {
+          await saveAvatarCharacter(user.id, nextCharacter);
+        } catch {
+          // karakter kaydı korunur; sonraki karakter kaydında güncellenir
+        }
+        try {
+          const restored = await restoreCharacterPortrait(user.id, nextCharacter, null);
+          if (restored) {
+            nextAvatarUrl = restored.url;
+            nextAvatarKey = restored.key;
+          }
+        } catch {
+          // portre üretilemedi; karakter yine de korunur
+        }
+        publishMyCharacter(user.id, nextCharacter);
+      } else {
+        const auto = await ensureMyCharacterProfile(user.id);
+        if (auto) {
+          nextCharacter = auto.character;
+          nextAvatarUrl = auto.avatarUrl;
+          nextAvatarKey = auto.avatarKey;
+        }
+      }
+      setProfile({
+        ...profile,
+        avatarUrl: nextAvatarUrl,
+        avatarKey: nextAvatarKey,
+        avatarCharacter: nextCharacter,
+      });
+      markProfileDirty();
+      setNotice('profile.avatar.removed');
+    } catch (err) {
+      setError(err instanceof DataError ? err.messageKey : 'errors.uploadFailed');
+    } finally {
+      setAvatarBusy(false);
     }
   }
 
@@ -480,131 +617,6 @@ function EditProfileScreenInner() {
     }
   }
 
-  async function handleChangeAvatar() {
-    if (!user || !profile) return;
-    setError(null);
-    setNotice(null);
-    setRewardNotice(null);
-    setAvatarBusy(true);
-    try {
-      const picked = await pickAvatar();
-      if (picked.status === 'cancelled') return;
-      const uploaded = await uploadMedia(picked.file, `avatars/${user.id}`);
-      await updateAvatar(user.id, uploaded.url, uploaded.key);
-      if (profile.avatarKey) {
-        deleteAvatarObject(profile.avatarKey).catch(() => undefined);
-      }
-      setProfile({ ...profile, avatarUrl: uploaded.url, avatarKey: uploaded.key });
-      markProfileDirty();
-      setNotice('profile.avatar.uploaded');
-      if (avatarRewardOn) {
-        try {
-          const reward = await claimFirstAvatarBonus();
-          if (reward.claimed && reward.amount > 0) {
-            setRewardNotice(t('profile.avatar.rewardEarned', { amount: String(reward.amount) }));
-            void refreshWalletAfterReward();
-          }
-        } catch {
-          // ödül talebi başarısız olsa da fotoğraf yüklemesi tamamlanmıştır
-        }
-      }
-    } catch (err) {
-      if (err instanceof AvatarPickError) {
-        setError(
-          err.code === 'permission'
-            ? 'profile.avatar.permission'
-            : err.code === 'size'
-              ? 'errors.fileTooLarge'
-              : 'errors.fileType'
-        );
-      } else if (err instanceof DataError) {
-        setError(err.messageKey);
-      } else if (err instanceof ApiError) {
-        setError('errors.uploadFailed');
-      } else {
-        setError('errors.uploadFailed');
-      }
-    } finally {
-      setAvatarBusy(false);
-    }
-  }
-
-  function coverErrorKey(err: unknown): TranslationKey {
-    if (err instanceof AvatarPickError) {
-      return err.code === 'permission'
-        ? 'profile.avatar.permission'
-        : err.code === 'size'
-          ? 'errors.fileTooLarge'
-          : 'errors.fileType';
-    }
-    if (err instanceof DataError) return err.messageKey;
-    if (err instanceof ApiError) return 'errors.uploadFailed';
-    return 'vip.error.coverSave';
-  }
-
-  async function handleChangeCover() {
-    if (!user || coverBusy || !coverEnabled) return;
-    setError(null);
-    setNotice(null);
-    setCoverBusy(true);
-    let uploadedKey: string | null = null;
-    try {
-      const picked = await pickCover();
-      if (picked.status === 'cancelled') return;
-      const uploaded = await uploadMedia(picked.file, `avatars/${user.id}`);
-      uploadedKey = uploaded.key;
-      const result = await setMyVipCover(uploaded.url, uploaded.key);
-      if (result.previousCoverKey && result.previousCoverKey !== result.coverKey) {
-        deleteAvatarObject(result.previousCoverKey).catch(() => undefined);
-      }
-      uploadedKey = null;
-      await refreshVipStatus();
-      markProfileDirty();
-      setNotice('vip.cover.uploaded');
-    } catch (err) {
-      if (uploadedKey) deleteAvatarObject(uploadedKey).catch(() => undefined);
-      setError(coverErrorKey(err));
-    } finally {
-      setCoverBusy(false);
-    }
-  }
-
-  async function handleRemoveCover() {
-    if (!user || coverBusy || !coverUrl) return;
-    setError(null);
-    setNotice(null);
-    setCoverBusy(true);
-    try {
-      const removedKey = await clearMyVipCover();
-      if (removedKey) deleteAvatarObject(removedKey).catch(() => undefined);
-      await refreshVipStatus();
-      markProfileDirty();
-      setNotice('vip.cover.removed');
-    } catch (err) {
-      setError(coverErrorKey(err));
-    } finally {
-      setCoverBusy(false);
-    }
-  }
-
-  async function handleRemoveAvatar() {
-    if (!user || !profile || !profile.avatarKey) return;
-    setError(null);
-    setNotice(null);
-    setAvatarBusy(true);
-    try {
-      await updateAvatar(user.id, null, null);
-      deleteAvatarObject(profile.avatarKey).catch(() => undefined);
-      setProfile({ ...profile, avatarUrl: null, avatarKey: null });
-      markProfileDirty();
-      setNotice('profile.avatar.removed');
-    } catch (err) {
-      setError(err instanceof DataError ? err.messageKey : 'errors.uploadFailed');
-    } finally {
-      setAvatarBusy(false);
-    }
-  }
-
   if (authLoading || loading) {
     return (
       <Screen scroll>
@@ -661,14 +673,14 @@ function EditProfileScreenInner() {
   const requiresCurrentPassword = passwordAccess.requiresCurrentPassword;
 
   return (
-    <Screen scroll>
+    <Screen scroll onScroll={previewPresence.onScroll} scrollEventThrottle={64}>
       <BackHeader
         title={t('profile.edit.title')}
         right={
           <TextButton
             label={saving ? t('common.saving') : t('common.save')}
             onPress={() => void handleSave()}
-            disabled={saving || avatarBusy || coverBusy}
+            disabled={saving || avatarBusy}
           />
         }
       />
@@ -677,209 +689,268 @@ function EditProfileScreenInner() {
       {rewardNotice ? <Notice tone="success" message={rewardNotice} /> : null}
       {error ? <Notice tone="error" message={t(error)} /> : null}
 
-      {isVip ? (
-        <Card style={{ gap: spacing.md }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-            <View
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 17,
-                backgroundColor: colors.accentSoft,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Ionicons name="image-outline" size={18} color={colors.accent} />
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <AppText variant="heading" style={{ fontSize: 16 }}>
-                {t('vip.cover.title')}
-              </AppText>
-              <AppText variant="small" color={colors.muted}>
-                {t('vip.cover.subtitle')}
-              </AppText>
-            </View>
-          </View>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('vip.cover.view')}
-            disabled={!coverUrl}
-            onPress={() => {
-              if (coverUrl) setCoverOpen(true);
-            }}
+      {/* Karakter kartı: solda canlı önizleme, sağda kimlik ve tamamlanma;
+          tek bakışta durum görünür, form çok aşağı itilmez. */}
+      <Card
+        style={{
+          marginTop: spacing.sm,
+          gap: spacing.md,
+          padding: spacing.md + 2,
+          borderRadius: radius.xl,
+          borderWidth: 1,
+          borderColor: colors.border,
+          backgroundColor: colors.surface,
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <LinearGradient
+            colors={['#FF3DC8', '#A855F7']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
             style={{
-              width: '100%',
-              aspectRatio: 16 / 9,
-              borderRadius: radius.lg,
-              overflow: 'hidden',
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: colors.surfaceStrong,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            {coverUrl ? (
-              <Image
-                source={{ uri: coverUrl }}
-                style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-                contentFit="cover"
-                contentPosition="center"
-                cachePolicy="memory-disk"
-                transition={180}
-              />
-            ) : (
-              <View style={{ alignItems: 'center', gap: 6, padding: spacing.md }}>
-                <Ionicons name="images-outline" size={28} color={colors.muted} />
-                <AppText variant="small" color={colors.muted} style={{ textAlign: 'center' }}>
-                  {t('vip.cover.empty')}
-                </AppText>
-              </View>
-            )}
-          </Pressable>
-
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Button
-              label={coverUrl ? t('vip.cover.change') : t('vip.cover.upload')}
-              onPress={handleChangeCover}
-              loading={coverBusy}
-              disabled={!coverEnabled}
-              variant="secondary"
-              style={{ flex: 1, height: 42 }}
-            />
-            {coverUrl ? (
-              <Button
-                label={t('vip.cover.remove')}
-                onPress={handleRemoveCover}
-                disabled={coverBusy}
-                variant="danger"
-                style={{ height: 42, paddingHorizontal: spacing.lg }}
-              />
-            ) : null}
-          </View>
-
-          {!coverEnabled ? (
-            <AppText variant="small" color={colors.muted}>
-              {t('vip.cover.disabled')}
-            </AppText>
-          ) : null}
-        </Card>
-      ) : null}
-
-      <Card style={{ alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('profile.avatar.change')}
-          disabled={avatarBusy}
-          onPress={handleChangeAvatar}
-        >
-          <Avatar
-            uri={profile.avatarUrl}
-            name={profile.firstName ?? profile.username}
-            size={104}
-            userId={profile.id}
-          />
-          <View
-            style={{
-              position: 'absolute',
-              right: 0,
-              bottom: 0,
               width: 32,
               height: 32,
-              borderRadius: 16,
-              borderWidth: 3,
-              borderColor: colors.surface,
-              backgroundColor: colors.accent,
+              borderRadius: 10,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            {avatarBusy ? (
-              <ActivityIndicator size="small" color={colors.onPrimary} />
-            ) : (
-              <Ionicons name="camera" size={15} color={colors.onPrimary} />
-            )}
+            <Ionicons name="shirt" size={16} color="#FFFFFF" />
+          </LinearGradient>
+          <View style={{ flex: 1, gap: 1 }}>
+            <AppText style={{ fontSize: 15.5, fontWeight: '800' }}>
+              {t('character.editCardTitle')}
+            </AppText>
+            <AppText variant="small" color={colors.muted} numberOfLines={2}>
+              {t('character.editCardBody')}
+            </AppText>
           </View>
-        </Pressable>
-
-        <View style={{ alignItems: 'center', gap: 2 }}>
-          <AppText variant="heading" numberOfLines={1}>
-            {displayNameValue}
-          </AppText>
-          <AppText variant="caption" color={colors.textSecondary}>
-            @{username}
-          </AppText>
         </View>
 
-        <View style={{ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <View
+        <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: spacing.md }}>
+          {/* Önizleme: profil kapağındaki temiz dikey geçişin küçük hali.
+              Açık/pembe temada canlı klip zeminiyle aynı gradyan kullanılır. */}
+          <LinearGradient
+            colors={
+              mode === 'dark'
+                ? [visual.brandSoft, colors.surface]
+                : [CHARACTER_LIVE_BACKDROP[0], CHARACTER_LIVE_BACKDROP[1]]
+            }
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
             style={{
-              flex: 1,
-              height: 6,
-              borderRadius: radius.full,
-              backgroundColor: colors.surfaceStrong,
+              width: 118,
+              height: 154,
+              borderRadius: radius.lg + 2,
+              borderWidth: 1,
+              borderColor: visual.brandBorder,
               overflow: 'hidden',
             }}
           >
-            <View
-              style={{
-                width: `${completion}%`,
-                height: 6,
-                borderRadius: radius.full,
-                backgroundColor: completion === 100 ? colors.success : colors.accent,
-              }}
-            />
+            {profile.avatarCharacter ? (
+              <CharacterLiveStage
+                config={profile.avatarCharacter}
+                height={154}
+                animate
+                active={previewPresence.present}
+                accessibilityLabel={t('character.preview')}
+              />
+            ) : (
+              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                <Avatar
+                  uri={profile.avatarUrl}
+                  name={profile.firstName ?? profile.username}
+                  size={64}
+                  userId={profile.id}
+                />
+              </View>
+            )}
+          </LinearGradient>
+
+          <View style={{ flex: 1, justifyContent: 'center', gap: 3 }}>
+            <AppText style={{ fontSize: 17, fontWeight: '800', letterSpacing: -0.2 }} numberOfLines={1}>
+              {displayNameValue}
+            </AppText>
+            <AppText variant="small" color={colors.textSecondary} numberOfLines={1}>
+              @{username}
+            </AppText>
+
+            <View style={{ marginTop: 10, gap: 5 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                <AppText variant="small" color={colors.muted} numberOfLines={1} style={{ flex: 1 }}>
+                  {t('profile.edit.completion')}
+                </AppText>
+                <AppText
+                  variant="small"
+                  style={{
+                    fontWeight: '800',
+                    color: completion === 100 ? colors.success : colors.accent,
+                  }}
+                >
+                  {completion}%
+                </AppText>
+              </View>
+              <View
+                style={{
+                  height: 6,
+                  borderRadius: radius.full,
+                  backgroundColor: colors.surfaceStrong,
+                  overflow: 'hidden',
+                }}
+              >
+                <View
+                  style={{
+                    width: `${completion}%`,
+                    height: 6,
+                    borderRadius: radius.full,
+                    backgroundColor: completion === 100 ? colors.success : colors.accent,
+                  }}
+                />
+              </View>
+            </View>
+
+            {!profile.avatarCharacter ? (
+              <AppText
+                variant="small"
+                color={colors.muted}
+                numberOfLines={2}
+                style={{ marginTop: 4, lineHeight: 14 }}
+              >
+                {t('character.editCardEmpty')}
+              </AppText>
+            ) : null}
           </View>
-          <AppText variant="small" color={colors.textSecondary}>
-            {t('profile.edit.completion')} · {completion}%
-          </AppText>
         </View>
 
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <Button
-            label={t('profile.avatar.change')}
-            onPress={handleChangeAvatar}
-            loading={avatarBusy}
-            variant="secondary"
-            style={{ height: 38, paddingHorizontal: spacing.lg }}
+        <Button
+          pill
+          label={profile.avatarCharacter ? t('character.editCardButton') : t('character.ctaButton')}
+          onPress={() => router.push('/profile/avatar-builder')}
+        />
+
+        {/* Kapakta yanında duran karakter anahtarı: yalnız karakteri olan
+            hesapta görünür. Kapatınca kapağında yalnız kendi karakterin kalır;
+            dostluk/sevgililik ilişkisi ve "Dostlar" listesi değişmez. */}
+        {profile.avatarCharacter ? (
+          <ToggleRow
+            title={t('profile.companion.toggleTitle')}
+            hint={t('profile.companion.toggleHint')}
+            value={!profile.coverCompanionHidden}
+            onChange={(value) => void toggleCoverCompanion(value)}
+            disabled={companionBusy}
           />
-          {profile.avatarUrl ? (
-            <Button
-              label={t('profile.avatar.remove')}
-              onPress={handleRemoveAvatar}
-              disabled={avatarBusy}
-              variant="danger"
-              style={{ height: 38, paddingHorizontal: spacing.lg }}
-            />
-          ) : null}
-        </View>
-        <AppText variant="small" color={colors.muted} style={{ textAlign: 'center' }}>
-          {t('profile.avatar.hint')}
-        </AppText>
-        <AppText variant="small" color={colors.muted} style={{ textAlign: 'center' }}>
-          {t('profile.avatar.privacyHint')}
-        </AppText>
-        {!profile.avatarUrl && avatarRewardOn ? (
+        ) : null}
+
+        {!profile.avatarCharacter && avatarRewardOn ? (
           <View
             style={{
               alignSelf: 'stretch',
               flexDirection: 'row',
               alignItems: 'center',
               gap: spacing.sm,
-              padding: spacing.md,
+              paddingHorizontal: spacing.md,
+              paddingVertical: spacing.sm + 1,
               borderRadius: radius.md,
               backgroundColor: colors.coinSoft,
             }}
           >
-            <Ionicons name="logo-bitcoin" size={16} color={colors.coin} />
-            <AppText variant="caption" color={colors.coin} style={{ flex: 1 }}>
-              {t('profile.avatar.rewardHint', { count: String(FIRST_AVATAR_REWARD_COINS) })}
+            <Ionicons name="logo-bitcoin" size={15} color={colors.coin} />
+            <AppText variant="small" color={colors.coin} style={{ flex: 1 }}>
+              {t('character.ctaBodyReward', { count: String(FIRST_AVATAR_REWARD_COINS) })}
             </AppText>
           </View>
         ) : null}
       </Card>
+
+      {/* Profil fotoğrafı: kullanıcının kendi yüklediği daire avatar. Karakter
+          varsa da değiştirilebilir; sonraki karakter kayıtları fotoğrafı ezmez. */}
+      <SectionCard icon="image-outline" title={t('profile.edit.sectionPhoto')}>
+        <View style={{ alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xs }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t(
+              profile.avatarUrl ? 'profile.avatar.change' : 'profile.avatar.ctaButton'
+            )}
+            disabled={avatarBusy}
+            onPress={() => void handleChangeAvatar()}
+          >
+            <Avatar
+              uri={profile.avatarUrl}
+              name={profile.firstName ?? profile.username}
+              size={96}
+              userId={profile.id}
+            />
+            <View
+              style={{
+                position: 'absolute',
+                right: 0,
+                bottom: 0,
+                width: 32,
+                height: 32,
+                borderRadius: 16,
+                borderWidth: 3,
+                borderColor: colors.surface,
+                backgroundColor: colors.accent,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {avatarBusy ? (
+                <ActivityIndicator size="small" color={colors.onPrimary} />
+              ) : (
+                <Ionicons name="camera" size={15} color={colors.onPrimary} />
+              )}
+            </View>
+          </Pressable>
+
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <Button
+              label={t(
+                profile.avatarUrl ? 'profile.avatar.change' : 'profile.avatar.ctaButton'
+              )}
+              onPress={() => void handleChangeAvatar()}
+              loading={avatarBusy}
+              variant="secondary"
+              style={{ height: 40, paddingHorizontal: spacing.lg }}
+            />
+            {profile.avatarUrl ? (
+              <Button
+                label={t('profile.avatar.remove')}
+                onPress={() => void handleRemoveAvatar()}
+                disabled={avatarBusy}
+                variant="danger"
+                style={{ height: 40, paddingHorizontal: spacing.lg }}
+              />
+            ) : null}
+          </View>
+
+          <AppText variant="small" color={colors.muted} style={{ textAlign: 'center' }}>
+            {t('profile.avatar.hint')}
+          </AppText>
+          <AppText variant="small" color={colors.muted} style={{ textAlign: 'center' }}>
+            {t('profile.avatar.privacyHint')}
+          </AppText>
+
+          {!profile.avatarUrl && avatarRewardOn ? (
+            <View
+              style={{
+                alignSelf: 'stretch',
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: spacing.sm,
+                padding: spacing.md,
+                borderRadius: radius.md,
+                backgroundColor: colors.coinSoft,
+              }}
+            >
+              <Ionicons name="logo-bitcoin" size={16} color={colors.coin} />
+              <AppText variant="small" color={colors.coin} style={{ flex: 1 }}>
+                {t('profile.avatar.rewardHint', { count: String(FIRST_AVATAR_REWARD_COINS) })}
+              </AppText>
+            </View>
+          ) : null}
+        </View>
+      </SectionCard>
 
       <SectionCard icon="person-outline" title={t('profile.edit.sectionBasics')}>
         <Input
@@ -949,12 +1020,12 @@ function EditProfileScreenInner() {
             accessibilityRole="button"
             onPress={() => setPickerOpen(true)}
             style={{
-              height: 42,
+              height: 48,
               borderRadius: radius.md,
               borderWidth: 1,
               borderColor: colors.border,
               backgroundColor: colors.background,
-              paddingHorizontal: spacing.md,
+              paddingHorizontal: spacing.lg,
               flexDirection: 'row',
               alignItems: 'center',
               gap: spacing.sm,
@@ -978,9 +1049,14 @@ function EditProfileScreenInner() {
 
         <GenderSelector value={gender} onChange={setGender} />
 
-        <InfoRow
-          label={t('profile.edit.birthDate')}
-          right={<AppText variant="body">{profile.birthDate.split('-').reverse().join('.')}</AppText>}
+        <BirthDateField
+          valueISO={birthDate || null}
+          onChange={(iso) => {
+            setBirthDate(iso);
+            setBirthError(null);
+          }}
+          error={birthError ? t(birthError) : undefined}
+          variant="plain"
         />
         <AppText variant="small" color={colors.muted}>
           {t('profile.edit.birthDateNote')}
@@ -1197,11 +1273,6 @@ function EditProfileScreenInner() {
         style={{ marginTop: spacing.lg, marginBottom: spacing.xxl }}
       />
 
-      <FullscreenImageModal
-        visible={coverOpen}
-        uri={coverUrl}
-        onClose={() => setCoverOpen(false)}
-      />
 
       <CountryPicker
         visible={pickerOpen}

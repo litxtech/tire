@@ -6,6 +6,8 @@ import { Avatar } from '@/components/ui/Avatar';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { VipBadge } from '@/components/ui/VipBadge';
 import { colors, radius, spacing } from '@/constants/theme';
+import { UserName } from '@/features/nameBadges/components/UserName';
+import { SupporterBadge } from '@/features/supporter/components/SupporterBadge';
 import { useVipFlags } from '@/features/vip/flagsCache';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
@@ -24,6 +26,9 @@ function previewFor(
   conversation: ConversationSummary,
   t: (key: TranslationKey) => string
 ): string {
+  // Arama kaydının listedeki özeti her zaman görüntüleyenin dilinde olur;
+  // eski istemciler için saklanan yedek metin burada kullanılmaz.
+  if (conversation.lastMessageKind === 'call') return t('messages.callRecord');
   const rawPreview = conversation.lastMessagePreview?.trim() ?? '';
   if (rawPreview && rawPreview !== `[${conversation.lastMessageKind ?? ''}]`) return rawPreview;
   switch (conversation.lastMessageKind) {
@@ -53,7 +58,11 @@ export const ConversationRow = memo(function ConversationRow({
 }: ConversationRowProps) {
   const { t, formatTime, formatShortDate } = useI18n();
   const vip = useVipFlags(conversation.peer.id);
-  const name = peerName(conversation.peer);
+  // Oda satırlarında `peer` odanın kendisiyle eşlenmiş gösterim nesnesidir;
+  // kişiye özgü hiçbir gösterge (VIP, çevrimiçi, fiyat) oda için çizilmez.
+  const room = conversation.room;
+  const isRoom = conversation.kind !== 'direct';
+  const name = (isRoom ? room?.title : null) || peerName(conversation.peer);
   const preview = previewFor(conversation, t);
   const unread = conversation.unreadCount > 0;
 
@@ -82,7 +91,12 @@ export const ConversationRow = memo(function ConversationRow({
       })}
     >
       <View>
-        <Avatar uri={conversation.peer.avatarUrl} name={name} size={52} userId={conversation.peer.id} />
+        <Avatar
+          uri={isRoom ? room?.avatarUrl ?? room?.agencyLogoUrl ?? null : conversation.peer.avatarUrl}
+          name={name}
+          size={52}
+          userId={isRoom ? null : conversation.peer.id}
+        />
         {selectable ? (
           <View
             style={{
@@ -99,7 +113,7 @@ export const ConversationRow = memo(function ConversationRow({
               color={selected ? colors.accent : colors.muted}
             />
           </View>
-        ) : conversation.online ? (
+        ) : !isRoom && conversation.online ? (
           <View
             style={{
               position: 'absolute',
@@ -118,17 +132,38 @@ export const ConversationRow = memo(function ConversationRow({
 
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <AppText
+          <UserName
+            name={name}
+            userId={isRoom ? null : conversation.peer.id}
+            surface="message"
+            badgeSize="sm"
             variant="body"
-            style={{ fontWeight: unread ? '700' : '600', flexShrink: 1 }}
             numberOfLines={1}
-          >
-            {name}
-          </AppText>
-          {conversation.peer.identityVerified ? (
-            <VerifiedBadge size={13} gender={conversation.peer.identityGender} />
-          ) : null}
-          {vip.showBadge ? <VipBadge size="xs" /> : null}
+            gap={4}
+            style={{ fontWeight: unread ? '700' : '600', flexShrink: 1 }}
+            rowStyle={{ flexShrink: 1, minWidth: 0 }}
+            trailing={
+              <>
+                {isRoom ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                    <Ionicons name="people-outline" size={12} color={colors.muted} />
+                    <AppText variant="small" color={colors.muted}>
+                      {room?.memberCount ?? 0}
+                    </AppText>
+                  </View>
+                ) : conversation.peer.identityVerified ? (
+                  <VerifiedBadge size={13} gender={conversation.peer.identityGender} />
+                ) : null}
+                {!isRoom && conversation.peer.supporterTier ? (
+                  <SupporterBadge tier={conversation.peer.supporterTier} size="xs" iconOnly />
+                ) : null}
+                {!isRoom && vip.showBadge ? <VipBadge size="xs" /> : null}
+                {isRoom && room?.kind === 'agency' ? (
+                  <Ionicons name="ribbon-outline" size={12} color={colors.accent} />
+                ) : null}
+              </>
+            }
+          />
           {conversation.pinned ? (
             <Ionicons name="pin" size={12} color={colors.muted} />
           ) : null}

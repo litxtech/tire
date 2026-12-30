@@ -1,7 +1,7 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
-import { Animated, Easing, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, AppState, Easing, View, type StyleProp, type ViewStyle } from 'react-native';
 import { AppText } from './AppText';
 import { useI18n } from '@/i18n';
 
@@ -30,65 +30,113 @@ const RICH_INK = '#FFF8EC';
 const RICH_GOLD = '#FFD86B';
 
 // Tek paylaşılan animasyon saati: ekrandaki tüm Zengin etiketleri aynı
-// native-driver döngülerini paylaşır (JS/CPU yükü yok).
+// native-driver döngülerini paylaşır (JS/CPU yükü yok). Döngüler yalnızca
+// animasyonlu rozet ekranda varken ve uygulama ön plandayken çalışır.
 const pulse = new Animated.Value(0);
 const sheen = new Animated.Value(0);
 const coinBob = new Animated.Value(0);
 const twinkle = new Animated.Value(0);
-let animationsStarted = false;
+let richBadgeUsers = 0;
+let richLoops: Animated.CompositeAnimation[] = [];
+let richAnimationsRunning = false;
+let richAppStateSub: { remove: () => void } | null = null;
 
-function ensureRichAnimations(): void {
-  if (animationsStarted) return;
-  animationsStarted = true;
-  Animated.loop(
-    Animated.sequence([
-      Animated.timing(pulse, {
+function resetRichValues(): void {
+  pulse.setValue(0);
+  sheen.setValue(0);
+  coinBob.setValue(0);
+  twinkle.setValue(0);
+}
+
+function startRichAnimations(): void {
+  if (richAnimationsRunning) return;
+  richAnimationsRunning = true;
+  richLoops = [
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 1300,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulse, {
+          toValue: 0,
+          duration: 1300,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    ),
+    // Parlama süpürmesi döngünün ilk ~1/3'ünde eğik akar, kalanında rozet sakin dinlenir.
+    Animated.loop(
+      Animated.timing(sheen, {
         toValue: 1,
-        duration: 1300,
-        easing: Easing.inOut(Easing.sin),
+        duration: 3000,
+        easing: Easing.linear,
         useNativeDriver: true,
-      }),
-      Animated.timing(pulse, {
-        toValue: 0,
-        duration: 1300,
-        easing: Easing.inOut(Easing.sin),
-        useNativeDriver: true,
-      }),
-    ])
-  ).start();
-  // Parlama süpürmesi döngünün ilk ~1/3'ünde eğik akar, kalanında rozet sakin dinlenir.
-  Animated.loop(
-    Animated.timing(sheen, {
-      toValue: 1,
-      duration: 3000,
-      easing: Easing.linear,
-      useNativeDriver: true,
-    })
-  ).start();
-  Animated.loop(
-    Animated.sequence([
-      Animated.timing(coinBob, {
+      })
+    ),
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(coinBob, {
+          toValue: 1,
+          duration: 640,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(coinBob, {
+          toValue: 0,
+          duration: 640,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: true,
+        }),
+      ])
+    ),
+    Animated.loop(
+      Animated.timing(twinkle, {
         toValue: 1,
-        duration: 640,
-        easing: Easing.inOut(Easing.quad),
+        duration: 3600,
+        easing: Easing.linear,
         useNativeDriver: true,
-      }),
-      Animated.timing(coinBob, {
-        toValue: 0,
-        duration: 640,
-        easing: Easing.inOut(Easing.quad),
-        useNativeDriver: true,
-      }),
-    ])
-  ).start();
-  Animated.loop(
-    Animated.timing(twinkle, {
-      toValue: 1,
-      duration: 3600,
-      easing: Easing.linear,
-      useNativeDriver: true,
-    })
-  ).start();
+      })
+    ),
+  ];
+  for (const loop of richLoops) loop.start();
+  if (!richAppStateSub) {
+    // Uygulama arka plana alınınca döngüler durur; öne dönüşte sıfırdan başlar.
+    richAppStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        if (richBadgeUsers > 0) {
+          stopRichAnimations();
+          resetRichValues();
+          startRichAnimations();
+        }
+      } else {
+        stopRichAnimations();
+      }
+    });
+  }
+}
+
+function stopRichAnimations(): void {
+  if (!richAnimationsRunning) return;
+  richAnimationsRunning = false;
+  for (const loop of richLoops) loop.stop();
+  richLoops = [];
+}
+
+function retainRichAnimations(): void {
+  richBadgeUsers += 1;
+  startRichAnimations();
+}
+
+function releaseRichAnimations(): void {
+  richBadgeUsers = Math.max(0, richBadgeUsers - 1);
+  if (richBadgeUsers === 0) {
+    stopRichAnimations();
+    resetRichValues();
+  }
 }
 
 /**
@@ -102,7 +150,9 @@ export function RichBadge({ size = 'sm', iconOnly = false, animated = true, styl
   const label = t('rich.badge');
 
   useEffect(() => {
-    if (animated) ensureRichAnimations();
+    if (!animated) return undefined;
+    retainRichAnimations();
+    return () => releaseRichAnimations();
   }, [animated]);
 
   // Parlama bandı, yazı uzunluğuna göre tahmini rozet genişliğini aşıp sağdan çıkar.

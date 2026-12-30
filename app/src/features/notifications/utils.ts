@@ -33,6 +33,11 @@ function groupKeyOf(item: NotificationItem): string {
   if (item.kind === 'like') {
     return `like:${dataString(item.data, 'post_id') ?? item.id}`;
   }
+  // Aynı hikâyeyi beğenenler tek satırda birleşir (gönderi beğenileriyle aynı
+  // davranış); sunucu tarafında da tekrar engellendiği için sayı büyür.
+  if (item.kind === 'story_like') {
+    return `story_like:${dataString(item.data, 'story_id') ?? item.id}`;
+  }
   if (item.kind === 'message') {
     return `message:${dataString(item.data, 'conversation_id') ?? item.id}`;
   }

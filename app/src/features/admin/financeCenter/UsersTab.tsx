@@ -90,12 +90,12 @@ export function UsersTab({ state, drillExtra }: FinanceTabProps & { drillExtra?:
             {rows.length === 0 ? (
               <EmptyBlock title="Kullanıcı bulunamadı" hint="Seçilen filtrelerle eşleşen finansal hareket yok." />
             ) : null}
-            {rows.map((r) => {
+            {rows.map((r, index) => {
               const netVerified =
                 r.verified_net_contribution_status === 'complete' || r.verified_net_contribution_status === 'verified';
               return (
                 <ListRow
-                  key={String(r.user_id)}
+                  key={`${String(r.user_id)}-${index}`}
                   onPress={() => setDetailId(String(r.user_id))}
                   title={`@${fText(r.username)} · ${fText(r.country_code)}`}
                   subtitle={`Brüt ödeme: ${fMin(r.gross_payments_minor)} (${fNum(r.payment_count)} ödeme) · İade: ${fMin(r.refunds_minor)}\nCoin: alınan ${fNum(r.coins_purchased)} · harcanan ${fNum(r.coins_spent)} · bonus ${fNum(r.coins_bonus)}\nGörüşme: ${fNum(r.call_count_total)} · ${fDur(r.call_duration_seconds)} · Üretici net: ${fMin(r.creator_net_minor)}${r.agency_name ? ` · Ajans: ${fText(r.agency_name)}` : ''}`}

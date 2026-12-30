@@ -6,7 +6,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
 import { adminRpc, type Paged } from '@/features/admin/api';
-import { fmtCoins, fmtDateTime, fmtNumber } from '@/features/admin/format';
+import { fmtCoins, fmtDateTime, fmtMoney, fmtNumber } from '@/features/admin/format';
 import { useAdminQuery, useDebouncedValue } from '@/features/admin/hooks';
 import {
   ActionPill,
@@ -48,6 +48,8 @@ const STATUSES = [
   'FIRST_CALL_COMPLETED',
   'SPENDING_PENDING',
   'SPENDING_COMPLETED',
+  'PURCHASE_COMPLETED',
+  'SALE_COMPLETED',
   'FINAL_REVIEW',
   'COMPLETED',
   'REWARD_DISTRIBUTED',
@@ -66,6 +68,8 @@ const STATUS_LABELS: Record<string, string> = {
   FIRST_CALL_COMPLETED: 'Görüşme tamamlandı',
   SPENDING_PENDING: 'Harcama bekliyor',
   SPENDING_COMPLETED: 'Harcama tamamlandı',
+  PURCHASE_COMPLETED: 'Paket alımı tamamlandı',
+  SALE_COMPLETED: 'Görüşme satışı tamamlandı',
   FINAL_REVIEW: 'Son inceleme',
   COMPLETED: 'Tamamlandı',
   REWARD_DISTRIBUTED: 'Ödül dağıtıldı',
@@ -96,6 +100,8 @@ const REWARD_KIND_LABELS: Record<string, string> = {
   first_call: 'İlk görüşme',
   spending: 'Harcama',
   final: 'Final bonusu',
+  purchase: 'İlk paket alımı',
+  sale: 'Görüşmede paket satışı',
 };
 
 const MILESTONE_LABELS: Record<string, string> = {
@@ -103,12 +109,17 @@ const MILESTONE_LABELS: Record<string, string> = {
   first_call: 'İlk görüşme',
   spending: 'Coin harcaması',
   final: 'Final bonusu',
+  purchase: 'İlk paket alımı',
+  sale: 'Görüşmede paket satışı',
 };
 
 const MILESTONE_STATUS_LABELS: Record<string, string> = {
   pending: 'Bekliyor',
   completed: 'Tamamlandı',
+  held: 'Onay bekliyor',
+  review: 'İncelemede',
   awarded: 'Ödendi',
+  cancelled: 'İptal edildi',
   expired: 'Süresi doldu',
   invalidated: 'Geçersiz',
 };
@@ -146,6 +157,8 @@ const REWARD_KIND_FILTERS = [
   { value: 'first_call', label: 'İlk görüşme' },
   { value: 'spending', label: 'Harcama' },
   { value: 'final', label: 'Final' },
+  { value: 'purchase', label: 'Paket alımı' },
+  { value: 'sale', label: 'Satış' },
 ];
 
 function statusTone(status: string): Tone {
@@ -170,6 +183,29 @@ function rewardTone(status: string): Tone {
   return 'neutral';
 }
 
+/** Ödül tutarını USD (minor) ve eski coin değeriyle birlikte gösterir. */
+function rewardValue(minor: number | null | undefined, coins: number | null | undefined): string {
+  const money = fmtMoney(Number(minor ?? 0));
+  const legacy = Number(coins ?? 0);
+  return legacy > 0 ? money + ' + ' + fmtCoins(legacy) : money;
+}
+
+function minorInput(minor: number | null | undefined): string {
+  return (Number(minor ?? 0) / 100).toFixed(2);
+}
+
+/** Dolar girişini (0.05, 0,05, 1) cent değerine çevirir; 0 kabul edilir. */
+function parseRewardMinor(input: string): number | null {
+  const value = input.trim().replace(',', '.');
+  if (value === '') return 0;
+  if (!/^\d+(\.\d{0,2})?$/.test(value)) return null;
+  const [whole, fraction = ''] = value.split('.');
+  const cents = (fraction + '00').slice(0, 2);
+  const minor = Number(whole) * 100 + Number(cents);
+  if (!Number.isSafeInteger(minor) || minor < 0 || minor > 100000) return null;
+  return minor;
+}
+
 interface Campaign {
   id: string;
   code: string;
@@ -183,6 +219,16 @@ interface Campaign {
   spending_reward_coins: number;
   final_bonus_coins: number;
   total_reward_coins: number;
+  registration_reward_minor: number;
+  first_call_reward_minor: number;
+  spending_reward_minor: number;
+  final_bonus_minor: number;
+  total_reward_minor: number;
+  purchase_reward_minor?: number;
+  sale_reward_minor?: number;
+  min_purchase_minor?: number;
+  min_sale_minor?: number;
+  reward_hold_hours?: number;
   min_call_seconds: number;
   min_spend_coins: number;
   max_referral_age_days: number;
@@ -209,6 +255,7 @@ interface Summary {
     new_30d: number;
     completed_30d: number;
     coins_awarded: number;
+    minor_awarded: number;
   };
   review: Record<string, number>;
   rewards: {
@@ -217,6 +264,9 @@ interface Summary {
     failed_count: number;
     pending_count: number;
     reversed_coins: number;
+    credited_minor: number;
+    held_minor: number;
+    reversed_minor: number;
     by_kind: Record<string, number>;
   };
   clicks_30d: number;
@@ -226,6 +276,7 @@ interface Summary {
     avatar_url: string | null;
     completed: number;
     coins: number;
+    minor: number;
   }[];
 }
 
@@ -248,10 +299,13 @@ interface ReferralRow {
   review_status: string;
   reward_hold: boolean;
   flagged: boolean;
+  unlinked_at?: string | null;
+  unlinked_by?: string | null;
   total_reward_coins: number;
+  total_reward_minor: number;
   progress: number;
   stages: Record<string, string>;
-  rewards: Record<string, { status: string; coins: number }>;
+  rewards: Record<string, { status: string; coins: number; amount_minor: number }>;
 }
 
 interface RewardRow {
@@ -262,6 +316,7 @@ interface RewardRow {
   invitee_username: string | null;
   kind: string;
   coins: number;
+  amount_minor: number;
   status: string;
   attempts: number;
   last_error: string | null;
@@ -287,6 +342,7 @@ interface ReferralDetail {
     flagged: boolean;
     flag_reason: string | null;
     total_reward_coins: number;
+    total_reward_minor: number;
   };
   invitee: {
     id: string;
@@ -312,6 +368,7 @@ interface ReferralDetail {
     id: string;
     kind: string;
     coins: number;
+    amount_minor: number;
     status: string;
     attempts: number;
     last_error: string | null;
@@ -354,7 +411,7 @@ function Field({ label, value, onChange, keyboardType }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  keyboardType?: 'number-pad';
+  keyboardType?: 'number-pad' | 'decimal-pad';
 }) {
   return (
     <View style={{ gap: spacing.xs }}>
@@ -390,11 +447,10 @@ function SummaryView({ summary, canManage, onEdit }: {
         >
           <KeyValueList
             rows={[
-              { label: 'Toplam ödül', value: `${fmtCoins(campaign.total_reward_coins)} coin` },
-              { label: 'Kayıt', value: `${fmtCoins(campaign.registration_reward_coins)} coin` },
-              { label: 'İlk görüşme', value: `${fmtCoins(campaign.first_call_reward_coins)} coin · min ${campaign.min_call_seconds} sn` },
-              { label: 'Harcama', value: `${fmtCoins(campaign.spending_reward_coins)} coin · min ${fmtCoins(campaign.min_spend_coins)} coin` },
-              { label: 'Final bonusu', value: `${fmtCoins(campaign.final_bonus_coins)} coin` },
+              { label: 'Toplam ödül', value: rewardValue(campaign.total_reward_minor, campaign.total_reward_coins) },
+              { label: 'İlk paket alımı', value: `${rewardValue(campaign.purchase_reward_minor ?? 40, 0)} · min ${fmtMoney(campaign.min_purchase_minor ?? 499)}` },
+              { label: 'Görüşmede paket satışı', value: `${rewardValue(campaign.sale_reward_minor ?? 20, 0)} · min ${fmtMoney(campaign.min_sale_minor ?? 199)}` },
+              { label: 'Ödül onay süresi', value: `${campaign.reward_hold_hours ?? 72} saat` },
               { label: 'Paylaşım adresi', value: campaign.share_base_url },
             ]}
           />
@@ -408,6 +464,7 @@ function SummaryView({ summary, canManage, onEdit }: {
         <StatTile label="Tamamlanan" value={fmtNumber(summary.totals.completed)} hint={`${fmtNumber(summary.totals.completed_30d)} son 30 gün`} tone="success" />
         <StatTile label="İnceleme bekleyen" value={fmtNumber(summary.totals.review_pending)} tone={summary.totals.review_pending > 0 ? 'danger' : 'default'} />
         <StatTile label="Şüpheli" value={fmtNumber(summary.totals.suspicious)} tone={summary.totals.suspicious > 0 ? 'danger' : 'default'} />
+        <StatTile label="Dağıtılan para" value={fmtMoney(summary.totals.minor_awarded)} tone="success" />
         <StatTile label="Dağıtılan coin" value={fmtCoins(summary.totals.coins_awarded)} tone="accent" />
         <StatTile label="Tıklama (30 gün)" value={fmtNumber(summary.clicks_30d)} />
       </StatGrid>
@@ -433,11 +490,11 @@ function SummaryView({ summary, canManage, onEdit }: {
       <SectionCard>
         <KeyValueList
           rows={[
-            { label: 'Ödenen coin', value: fmtCoins(summary.rewards.credited_coins) },
-            { label: 'Beklemede', value: fmtCoins(summary.rewards.held_coins) },
+            { label: 'Ödenen', value: rewardValue(summary.rewards.credited_minor, summary.rewards.credited_coins) },
+            { label: 'Beklemede', value: rewardValue(summary.rewards.held_minor, summary.rewards.held_coins) },
             { label: 'Bekleyen kayıt', value: fmtNumber(summary.rewards.pending_count) },
             { label: 'Başarısız', value: fmtNumber(summary.rewards.failed_count) },
-            { label: 'Geri alınan', value: fmtCoins(summary.rewards.reversed_coins) },
+            { label: 'Geri alınan', value: rewardValue(summary.rewards.reversed_minor, summary.rewards.reversed_coins) },
           ]}
         />
       </SectionCard>
@@ -453,7 +510,7 @@ function SummaryView({ summary, canManage, onEdit }: {
               <Avatar uri={row.avatar_url} name={row.username} size={32} />
               <AppText variant="caption" style={{ flex: 1 }}>{row.username}</AppText>
               <AppText variant="small" color={colors.textSecondary}>{fmtNumber(row.completed)} davet</AppText>
-              <AppText variant="small" color={colors.accent}>{fmtCoins(row.coins)}</AppText>
+              <AppText variant="small" color={colors.accent}>{rewardValue(row.minor, row.coins)}</AppText>
             </View>
           ))
         )}
@@ -488,7 +545,7 @@ function RewardList({
         <SectionCard key={row.id}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
             <View style={{ flex: 1 }}>
-              <AppText variant="body">{REWARD_KIND_LABELS[row.kind] ?? row.kind} · {fmtCoins(row.coins)} coin</AppText>
+              <AppText variant="body">{REWARD_KIND_LABELS[row.kind] ?? row.kind} · {rewardValue(row.amount_minor, row.coins)}</AppText>
               <AppText variant="caption" color={colors.textSecondary}>
                 {row.inviter_username}{row.invitee_username ? ` → ${row.invitee_username}` : ''}
               </AppText>
@@ -632,7 +689,7 @@ function ReferralDetailSheet({
                 { label: 'Kayıt', value: fmtDateTime(invite.registered_at) },
                 { label: 'Bitiş', value: fmtDateTime(invite.expires_at) },
                 { label: 'Tamamlanma', value: invite.completed_at ? fmtDateTime(invite.completed_at) : '—' },
-                { label: 'Kazanılan coin', value: fmtCoins(invite.total_reward_coins) },
+                { label: 'Kazanılan ödül', value: rewardValue(invite.total_reward_minor, invite.total_reward_coins) },
                 { label: 'Risk puanı', value: `${invite.risk_score}` },
               ]}
             />
@@ -671,7 +728,7 @@ function ReferralDetailSheet({
                 <AppText variant="caption" color={colors.textSecondary}>Ödül kaydı yok.</AppText>
               ) : (
                 detail.data.rewards.map((reward) => (
-                  <DetailRow key={reward.id} label={`${REWARD_KIND_LABELS[reward.kind] ?? reward.kind} · ${fmtCoins(reward.coins)}`}>
+                  <DetailRow key={reward.id} label={`${REWARD_KIND_LABELS[reward.kind] ?? reward.kind} · ${rewardValue(reward.amount_minor, reward.coins)}`}>
                     <AppText variant="caption" color={rewardTone(reward.status) === 'success' ? colors.success : colors.textSecondary}>
                       {REWARD_STATUS_LABELS[reward.status] ?? reward.status}
                       {reward.last_error ? ` (${reward.last_error})` : ''}
@@ -769,30 +826,53 @@ function CampaignEditor({ campaign, onClose, onSaved }: {
   onSaved: () => void;
 }) {
   const [status, setStatus] = useState(campaign.status);
-  const [registration, setRegistration] = useState(String(campaign.registration_reward_coins));
-  const [firstCall, setFirstCall] = useState(String(campaign.first_call_reward_coins));
-  const [spending, setSpending] = useState(String(campaign.spending_reward_coins));
-  const [finalBonus, setFinalBonus] = useState(String(campaign.final_bonus_coins));
-  const [minCall, setMinCall] = useState(String(campaign.min_call_seconds));
-  const [minSpend, setMinSpend] = useState(String(campaign.min_spend_coins));
+  const [purchaseReward, setPurchaseReward] = useState(minorInput(campaign.purchase_reward_minor ?? 40));
+  const [saleReward, setSaleReward] = useState(minorInput(campaign.sale_reward_minor ?? 20));
+  const [minPurchase, setMinPurchase] = useState(minorInput(campaign.min_purchase_minor ?? 499));
+  const [minSale, setMinSale] = useState(minorInput(campaign.min_sale_minor ?? 199));
+  const [holdHours, setHoldHours] = useState(String(campaign.reward_hold_hours ?? 72));
   const [expiration, setExpiration] = useState(String(campaign.expiration_days));
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const save = async () => {
-    setBusy(true);
     setError(null);
+    const purchaseMinor = parseRewardMinor(purchaseReward);
+    const saleMinor = parseRewardMinor(saleReward);
+    const minPurchaseMinor = parseRewardMinor(minPurchase);
+    const minSaleMinor = parseRewardMinor(minSale);
+    const hours = Number(holdHours);
+    if (purchaseMinor === null || saleMinor === null || minPurchaseMinor === null || minSaleMinor === null) {
+      setError('Tutarları dolar olarak girin (örn. 0.40, 4.99). En fazla 2 ondalık, en çok 1000 USD.');
+      return;
+    }
+    if (!Number.isInteger(hours) || hours < 1 || hours > 720) {
+      setError('Onay süresi 1 ile 720 saat arasında bir tam sayı olmalı.');
+      return;
+    }
+    if (minPurchaseMinor < 1 || minSaleMinor < 1) {
+      setError('Minimum tutarlar en az 0.01 USD olmalı.');
+      return;
+    }
+    setBusy(true);
     try {
       await adminRpc('admin_update_referral_campaign', {
         p_patch: {
           status,
-          registration_reward_coins: Number(registration),
-          first_call_reward_coins: Number(firstCall),
-          spending_reward_coins: Number(spending),
-          final_bonus_coins: Number(finalBonus),
-          min_call_seconds: Number(minCall),
-          min_spend_coins: Number(minSpend),
+          registration_reward_coins: 0,
+          first_call_reward_coins: 0,
+          spending_reward_coins: 0,
+          final_bonus_coins: 0,
+          registration_reward_minor: 0,
+          first_call_reward_minor: 0,
+          spending_reward_minor: 0,
+          final_bonus_minor: 0,
+          purchase_reward_minor: purchaseMinor,
+          sale_reward_minor: saleMinor,
+          min_purchase_minor: minPurchaseMinor,
+          min_sale_minor: minSaleMinor,
+          reward_hold_hours: hours,
           expiration_days: Number(expiration),
         },
         p_reason: reason.trim(),
@@ -838,12 +918,14 @@ function CampaignEditor({ campaign, onClose, onSaved }: {
         value={status}
         onChange={(value) => setStatus(value as Campaign['status'])}
       />
-      <Field label="Kayıt ödülü (coin)" value={registration} onChange={setRegistration} keyboardType="number-pad" />
-      <Field label="İlk görüşme ödülü (coin)" value={firstCall} onChange={setFirstCall} keyboardType="number-pad" />
-      <Field label="Harcama ödülü (coin)" value={spending} onChange={setSpending} keyboardType="number-pad" />
-      <Field label="Final bonusu (coin)" value={finalBonus} onChange={setFinalBonus} keyboardType="number-pad" />
-      <Field label="Minimum görüşme (saniye)" value={minCall} onChange={setMinCall} keyboardType="number-pad" />
-      <Field label="Minimum harcama (coin)" value={minSpend} onChange={setMinSpend} keyboardType="number-pad" />
+      <AppText variant="caption" color={colors.textSecondary}>
+        Ödüller dolar (USD) olarak girilir ve onay süresi dolunca kullanıcının çekilebilir kazanç bakiyesine eklenir. İlk paket alımı + görüşmede paket satışı.
+      </AppText>
+      <Field label="İlk paket alımı ödülü (USD)" value={purchaseReward} onChange={setPurchaseReward} keyboardType="decimal-pad" />
+      <Field label="İlk paket alımı eşiği (USD)" value={minPurchase} onChange={setMinPurchase} keyboardType="decimal-pad" />
+      <Field label="Görüşmede paket satışı ödülü (USD)" value={saleReward} onChange={setSaleReward} keyboardType="decimal-pad" />
+      <Field label="Satış eşiği (USD)" value={minSale} onChange={setMinSale} keyboardType="decimal-pad" />
+      <Field label="Ödül onay süresi (saat)" value={holdHours} onChange={setHoldHours} keyboardType="number-pad" />
       <Field label="Tamamlama penceresi (gün)" value={expiration} onChange={setExpiration} keyboardType="number-pad" />
       <AppText variant="caption" color={colors.textSecondary}>Değişiklik nedeni (en az 10 karakter)</AppText>
       <TextInput
@@ -1027,10 +1109,11 @@ export default function AdminInviteScreen() {
                       </View>
                     </View>
                     <AppText variant="small" color={colors.textSecondary}>%{row.progress}</AppText>
-                    <AppText variant="small" color={colors.accent}>{fmtCoins(row.total_reward_coins)}</AppText>
+                    <AppText variant="small" color={colors.accent}>{rewardValue(row.total_reward_minor, row.total_reward_coins)}</AppText>
                     {row.review_status === 'pending' || row.review_status === 'hold' ? (
                       <StatusBadge label="İncele" tone="warning" />
                     ) : null}
+                    {row.unlinked_at ? <StatusBadge label="Bağlantı kesildi" tone="neutral" /> : null}
                     {row.risk_score > 0 ? <AppText variant="small" color={colors.danger}>Risk {row.risk_score}</AppText> : null}
                   </View>
                 </SectionCard>
@@ -1099,11 +1182,10 @@ export default function AdminInviteScreen() {
                     { label: 'Başlangıç', value: fmtDateTime(summary.data.campaign.starts_at) },
                     { label: 'Bitiş', value: summary.data.campaign.ends_at ? fmtDateTime(summary.data.campaign.ends_at) : 'Süresiz' },
                     { label: 'Pencere', value: `${summary.data.campaign.expiration_days} gün` },
-                    { label: 'Kayıt ödülü', value: `${fmtCoins(summary.data.campaign.registration_reward_coins)} coin` },
-                    { label: 'İlk görüşme', value: `${fmtCoins(summary.data.campaign.first_call_reward_coins)} coin · min ${summary.data.campaign.min_call_seconds} sn` },
-                    { label: 'Harcama', value: `${fmtCoins(summary.data.campaign.spending_reward_coins)} coin · min ${fmtCoins(summary.data.campaign.min_spend_coins)} coin` },
-                    { label: 'Final bonusu', value: `${fmtCoins(summary.data.campaign.final_bonus_coins)} coin` },
-                    { label: 'Toplam', value: `${fmtCoins(summary.data.campaign.total_reward_coins)} coin` },
+                    { label: 'İlk paket alımı', value: `${rewardValue(summary.data.campaign.purchase_reward_minor ?? 40, 0)} · min ${fmtMoney(summary.data.campaign.min_purchase_minor ?? 499)}` },
+                    { label: 'Görüşmede paket satışı', value: `${rewardValue(summary.data.campaign.sale_reward_minor ?? 20, 0)} · min ${fmtMoney(summary.data.campaign.min_sale_minor ?? 199)}` },
+                    { label: 'Ödül onay süresi', value: `${summary.data.campaign.reward_hold_hours ?? 72} saat` },
+                    { label: 'Toplam', value: rewardValue(summary.data.campaign.total_reward_minor, summary.data.campaign.total_reward_coins) },
                     { label: 'Maks. hesap yaşı', value: `${summary.data.campaign.max_referral_age_days} gün` },
                     { label: 'Liderlik tablosu', value: summary.data.campaign.leaderboard_enabled ? 'Açık' : 'Kapalı' },
                     { label: 'Paylaşım adresi', value: summary.data.campaign.share_base_url },
@@ -1144,7 +1226,7 @@ export default function AdminInviteScreen() {
       <ReasonSheet
         visible={Boolean(retryRow)}
         title="Ödülü yeniden dene"
-        description={retryRow ? `${REWARD_KIND_LABELS[retryRow.kind] ?? retryRow.kind} · ${fmtCoins(retryRow.coins)} coin` : undefined}
+        description={retryRow ? `${REWARD_KIND_LABELS[retryRow.kind] ?? retryRow.kind} · ${rewardValue(retryRow.amount_minor, retryRow.coins)}` : undefined}
         reason={retryReason}
         onChangeReason={setRetryReason}
         confirmLabel="Yeniden dene"

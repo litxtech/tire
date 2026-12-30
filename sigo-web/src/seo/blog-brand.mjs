@@ -28,14 +28,14 @@ export const BRAND_POSTS = [
     'What is Sigo Chat? The private 18+ chat app explained.',
     'Sigo Chat is the name many people use for Sigo, an adult social discovery app built around private one-to-one conversations. This guide covers what it does, what it deliberately leaves out and how to tell the official app apart from similar names.',
     [
-      ['What Sigo is designed for', 'Sigo is for adults 18 and over who want to meet people nearby without a public feed or follower competition. You browse profiles by approximate distance, open one that interests you and start a private chat. Messages, photos, videos and voice notes stay inside that conversation.'],
+      ['What Sigo is designed for', 'Sigo is for adults 18 and over who want to meet people nearby with an optional feed and no follower competition. You browse profiles by approximate distance, open one that interests you and start a private chat. Messages, photos, videos and voice notes stay inside that conversation.'],
       ['Features that shape the experience', 'Built-in translation helps when you speak different languages, and optional voice or video calls start only from inside an existing chat. The same account works on iOS, Android and the web app, while location stays approximate rather than an exact address.'],
       ['How to confirm it is the official app', 'Download only from the links on sigochat.com. On iOS the listing is "Sigo Video Call" by LitxTech; on Android the package is com.sigo.litxtech. Similar-sounding names such as SUGO belong to separate apps from other developers.'],
     ],
     [
       'Look for LitxTech as the publisher in the store listing.',
       'Download from sigochat.com rather than search ads.',
-      'Remember Sigo has no public feed or follower ranking.',
+      'Remember Sigo has no follower ranking.',
       'Check that the Android package is com.sigo.litxtech.',
     ],
   ),
@@ -66,7 +66,7 @@ export const BRAND_POSTS = [
     [
       ['One conversation instead of a crowded room', 'Sigo replaces party rooms with a single private chat. You open a profile, read the bio and send a message. Photos, voice notes and translations remain between the two of you instead of being shared with a room.'],
       ['Calls with consent built in', 'Voice and video calls start from inside a chat, never from a public profile or room invitation. Either person can decline, end the call or stay on text, and blocking or reporting takes only a few taps.'],
-      ['Privacy and distance by default', 'Nearby discovery uses approximate distance rather than an exact address, and there is no public feed or follower count. Download is free on iOS and Android, and the same account opens in the web app.'],
+      ['Privacy and distance by default', 'Nearby discovery uses approximate distance rather than an exact address, and there is no public follower count. Download is free on iOS and Android, and the same account opens in the web app.'],
     ],
     [
       'Choose Sigo if private 1v1 messaging is your priority.',
@@ -109,7 +109,7 @@ export const BRAND_POSTS = [
     [
       'Mağazada yayıncı olarak LitxTech adını kontrol et.',
       'Reklam yerine sigochat.com bağlantısını kullan.',
-      'Sigo\'da herkese açık akış veya takipçi sıralaması yoktur.',
+      'Sigo\'da isteğe bağlı paylaşım veya takipçi sıralaması yoktur.',
       'Android paket adının com.sigo.litxtech olduğunu doğrula.',
     ],
   ),
@@ -140,7 +140,7 @@ export const BRAND_POSTS = [
     [
       ['Kalabalık oda yerine tek bir sohbet', 'Sigo parti odalarının yerine tek bir özel sohbeti koyar. Bir profili açar, biyografiyi okur ve mesaj gönderirsin. Fotoğraf, sesli not ve çeviri odada değil, sadece ikinizin arasında kalır.'],
       ['Rıza üzerine kurulu arama', 'Sesli ve görüntülü aramalar herkese açık profilden veya oda davetinden değil, sohbetin içinden başlar. İki taraftan biri reddedebilir, bitirebilir ya da yazışmada kalabilir; engelleme ve bildirme birkaç dokunuş sürer.'],
-      ['Varsayılan gizlilik ve yaklaşık mesafe', 'Yakındaki kişiler ekranı tam adres yerine yaklaşık mesafe kullanır; herkese açık akış veya takipçi sayısı yoktur. iOS ve Android indirmesi ücretsizdir, aynı hesap web uygulamasında da açılır.'],
+      ['Varsayılan gizlilik ve yaklaşık mesafe', 'Yakındaki kişiler ekranı tam adres yerine yaklaşık mesafe kullanır; isteğe bağlı paylaşım veya takipçi sayısı yoktur. iOS ve Android indirmesi ücretsizdir, aynı hesap web uygulamasında da açılır.'],
     ],
     [
       'Önceliğin özel 1v1 mesajlaşmaysa Sigo\'yu seç.',
@@ -183,7 +183,7 @@ export const BRAND_POSTS = [
     [
       'Comprueba que LitxTech aparece como editor en la tienda.',
       'Descarga desde sigochat.com y no desde anuncios de búsqueda.',
-      'Recuerda que Sigo no tiene feed público ni ranking de seguidores.',
+      'Recuerda que en Sigo el feed es opcional y no hay ranking de seguidores.',
       'Verifica que el paquete de Android es com.sigo.litxtech.',
     ],
   ),
@@ -324,14 +324,14 @@ export const BRAND_POSTS = [
     'Ano ang Sigo Chat? Gabay sa pribadong 18+ chat app.',
     'Ang Sigo Chat ay ang pangalang madalas gamitin sa Sigo, isang social discovery app para sa mga adulto na nakabatay sa pribadong isa-sa-isang usapan. Ipaliwanag dito ang ginagawa nito, ang sadyang hindi kasama at kung paano makikilala ang opisyal na app sa mga katunog na pangalan.',
     [
-      ['Para saan ang Sigo?', 'Ang Sigo ay para sa 18 pataas na gustong makakilala ng malapit na tao nang walang public feed o follower competition. Mag-browse ka ng profile sa tinatayang distansya, buksan ang interesado at magsimula ng pribadong chat. Ang mensahe, litrato, video at voice note ay nasa loob lang ng usapang iyon.'],
+      ['Para saan ang Sigo?', 'Ang Sigo ay para sa 18 pataas na gustong makakilala ng malapit na tao nang opsyonal ang feed, walang follower competition. Mag-browse ka ng profile sa tinatayang distansya, buksan ang interesado at magsimula ng pribadong chat. Ang mensahe, litrato, video at voice note ay nasa loob lang ng usapang iyon.'],
       ['Mga tampok na humuhubog sa karanasan', 'Nakakatulong ang built-in translation kapag magkaiba ang wika, at ang opsyonal na voice o video call ay nagsisimula lang sa loob ng kasalukuyang chat. Gumagana ang parehong account sa iOS, Android at web app, at tinatayang distansya lang ang lokasyon.'],
       ['Paano makumpirmang opisyal na app ito', 'Mag-download lang mula sa mga link sa sigochat.com. Sa iOS ang listing ay "Sigo Video Call" ng LitxTech; sa Android ang package ay com.sigo.litxtech. Ang mga katunog na pangalan tulad ng SUGO ay hiwalay na app ng ibang developer.'],
     ],
     [
       'Tingnan kung LitxTech ang publisher sa store listing.',
       'Mag-download mula sa sigochat.com, hindi sa search ads.',
-      'Walang public feed o follower ranking ang Sigo.',
+      'Opsyonal ang feed, walang follower ranking ang Sigo.',
       'I-verify na com.sigo.litxtech ang Android package.',
     ],
   ),
@@ -362,7 +362,7 @@ export const BRAND_POSTS = [
     [
       ['Isang usapan sa halip na siksikang room', 'Pinapalitan ng Sigo ang party rooms ng isang pribadong chat. Magbubukas ka ng profile, babasahin ang bio at magpapadala ng mensahe. Ang litrato, voice note at translation ay nananatili sa inyong dalawa, hindi sa isang shared room.'],
       ['Tawag na may consent', 'Nagsisimula ang voice at video call sa loob ng kasalukuyang chat, hindi sa public profile o room invite. Puwedeng tumanggi, ibaba o manatili sa text ang sinuman, at ang block o report ay ilang tap lang.'],
-      ['Pribado at tinatayang distansya bilang default', 'Gumagamit ang nearby discovery ng tinatayang distansya, hindi eksaktong address, at walang public feed o follower count. Libre ang download sa iOS at Android, at bumubukas ang parehong account sa web app.'],
+      ['Pribado at tinatayang distansya bilang default', 'Gumagamit ang nearby discovery ng tinatayang distansya, hindi eksaktong address, at opsyonal ang feed, walang follower count. Libre ang download sa iOS at Android, at bumubukas ang parehong account sa web app.'],
     ],
     [
       'Piliin ang Sigo kung pribadong 1v1 mensahe ang prayoridad mo.',
@@ -398,7 +398,7 @@ export const BRAND_POSTS = [
     'O que é o Sigo Chat? Guia do app de chat privado 18+.',
     'Sigo Chat é o nome que muita gente usa para buscar o Sigo, um app de descoberta social para adultos baseado em conversas privadas um a um. Este guia explica o que ele faz, o que deixa de fora de propósito e como diferenciar o app oficial de nomes parecidos.',
     [
-      ['Para que o Sigo foi criado', 'O Sigo é para maiores de 18 anos que querem conhecer pessoas por perto sem feed público nem disputa por seguidores. Você explora perfis por distância aproximada, abre um que interessa e começa um chat privado. Mensagens, fotos, vídeos e notas de voz ficam dentro daquela conversa.'],
+      ['Para que o Sigo foi criado', 'O Sigo é para maiores de 18 anos que querem conhecer pessoas por perto com feed opcional e sem disputa por seguidores. Você explora perfis por distância aproximada, abre um que interessa e começa um chat privado. Mensagens, fotos, vídeos e notas de voz ficam dentro daquela conversa.'],
       ['Recursos que definem a experiência', 'A tradução integrada ajuda quando os idiomas são diferentes, e chamadas de voz ou vídeo só começam de dentro de um chat já aberto. A mesma conta funciona no iOS, Android e web, enquanto a localização aparece como distância aproximada, não como endereço exato.'],
       ['Como confirmar que é o app oficial', 'Baixe apenas pelos links de sigochat.com. No iOS a ficha é "Sigo Video Call" da LitxTech; no Android o pacote é com.sigo.litxtech. Nomes parecidos como SUGO pertencem a apps separados de outros desenvolvedores.'],
     ],
@@ -436,7 +436,7 @@ export const BRAND_POSTS = [
     [
       ['Uma conversa em vez de uma sala cheia', 'O Sigo troca as salas de festa por um único chat privado. Você abre um perfil, lê a bio e envia uma mensagem. Fotos, notas de voz e traduções ficam entre vocês dois, não em uma sala compartilhada.'],
       ['Chamadas com consentimento', 'Chamadas de voz e vídeo começam de dentro de um chat existente, nunca de um perfil público ou convite de sala. Qualquer pessoa pode recusar, encerrar ou continuar no texto, e bloquear ou denunciar leva poucos toques.'],
-      ['Privacidade e distância como padrão', 'A descoberta próxima usa distância aproximada, não endereço exato, e não existe feed público nem contador de seguidores. O download é grátis no iOS e Android, e a mesma conta abre no app web.'],
+      ['Privacidade e distância como padrão', 'A descoberta próxima usa distância aproximada, não endereço exato, e o feed é opcional e não há contador de seguidores. O download é grátis no iOS e Android, e a mesma conta abre no app web.'],
     ],
     [
       'Escolha o Sigo se mensagens privadas 1 a 1 são prioridade.',
@@ -472,7 +472,7 @@ export const BRAND_POSTS = [
     'Sigo Chat क्या है? 18+ प्राइवेट चैट ऐप की पूरी जानकारी।',
     'Sigo Chat उस ऐप को कहने का आम तरीका है जिसे लोग Sigo नाम से भी जानते हैं — वयस्कों के लिए प्राइवेट एक-से-एक बातचीत पर बना सोशल डिस्कवरी ऐप। यह गाइड बताती है कि यह क्या करता है, क्या जानबूझकर नहीं करता और असली ऐप को मिलते-जुलते नामों से कैसे अलग करें।',
     [
-      ['Sigo किसके लिए बना है', 'Sigo 18 वर्ष या अधिक के वयस्कों के लिए है जो बिना पब्लिक फीड और फॉलोअर मुकाबले के आसपास के लोगों से मिलना चाहते हैं। आप अनुमानित दूरी से प्रोफाइल देखते हैं, पसंद आने वाली प्रोफाइल खोलते हैं और प्राइवेट चैट शुरू करते हैं। मैसेज, फोटो, वीडियो और वॉइस नोट उसी बातचीत में रहते हैं।'],
+      ['Sigo किसके लिए बना है', 'Sigo 18 वर्ष या अधिक के वयस्कों के लिए है जो वैकल्पिक पब्लिक फीड और फॉलोअर मुकाबले के आसपास के लोगों से मिलना चाहते हैं। आप अनुमानित दूरी से प्रोफाइल देखते हैं, पसंद आने वाली प्रोफाइल खोलते हैं और प्राइवेट चैट शुरू करते हैं। मैसेज, फोटो, वीडियो और वॉइस नोट उसी बातचीत में रहते हैं।'],
       ['अनुभव को आकार देने वाले फीचर', 'अलग भाषाओं में बिल्ट-इन ट्रांसलेशन मदद करता है, और वैकल्पिक वॉइस या वीडियो कॉल मौजूदा चैट के अंदर से ही शुरू होती हैं। वही अकाउंट iOS, Android और वेब ऐप पर चलता है, और लोकेशन सटीक पते की जगह अनुमानित दूरी के रूप में दिखती है।'],
       ['आधिकारिक ऐप की पुष्टि कैसे करें', 'केवल sigochat.com के लिंक से डाउनलोड करें। iOS पर लिस्टिंग "Sigo Video Call" (LitxTech) है और Android पर पैकेज com.sigo.litxtech है। SUGO जैसे मिलते-जुलते नाम दूसरे डेवलपर्स के अलग ऐप हैं।'],
     ],
@@ -510,7 +510,7 @@ export const BRAND_POSTS = [
     [
       ['भीड़भाड़ वाले रूम की जगह एक बातचीत', 'Sigo पार्टी रूम की जगह एक प्राइवेट चैट देता है। आप प्रोफाइल खोलते हैं, बायो पढ़ते हैं और मैसेज भेजते हैं। फोटो, वॉइस नोट और ट्रांसलेशन साझा रूम के बजाय सिर्फ आप दोनों के बीच रहते हैं।'],
       ['सहमति पर आधारित कॉल', 'वॉइस और वीडियो कॉल मौजूदा चैट के अंदर से शुरू होती हैं, किसी पब्लिक प्रोफाइल या रूम निमंत्रण से नहीं। कोई भी मना कर सकता है, कॉल खत्म कर सकता है या टेक्स्ट पर रह सकता है; ब्लॉक और रिपोर्ट कुछ टैप दूर हैं।'],
-      ['डिफ़ॉल्ट प्राइवेसी और अनुमानित दूरी', 'नियरबाय डिस्कवरी सटीक पते की जगह अनुमानित दूरी दिखाती है, और कोई पब्लिक फीड या फॉलोअर काउंट नहीं है। iOS और Android पर डाउनलोड मुफ़्त है और वही अकाउंट वेब ऐप में खुलता है।'],
+      ['डिफ़ॉल्ट प्राइवेसी और अनुमानित दूरी', 'नियरबाय डिस्कवरी सटीक पते की जगह अनुमानित दूरी दिखाती है, और पब्लिक फीड वैकल्पिक है, फॉलोअर काउंट नहीं है। iOS और Android पर डाउनलोड मुफ़्त है और वही अकाउंट वेब ऐप में खुलता है।'],
     ],
     [
       'प्राइवेट 1-1 मैसेज ज़रूरी हो तो Sigo चुनें।',

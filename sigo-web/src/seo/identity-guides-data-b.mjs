@@ -19,12 +19,12 @@ export const IDENTITY_GUIDE_PACKS_B = {
       slug: 'gay-dost-chat',
       title: 'दुनिया भर के गे दोस्त — Sigo पर प्राइवेट चैट',
       description:
-        'Sigo पर दुनिया भर के गे वयस्कों से मिलें। प्राइवेट 18+ चैट, चैट में लिखे संदेश का अनुवाद, कोई पब्लिक फ़ीड नहीं, ब्लॉक और रिपोर्ट। मुफ़्त डाउनलोड।',
+        'Sigo पर दुनिया भर के गे वयस्कों से मिलें। प्राइवेट 18+ चैट, चैट में लिखे संदेश का अनुवाद, पब्लिक फ़ीड वैकल्पिक है, ब्लॉक और रिपोर्ट। मुफ़्त डाउनलोड।',
       h1: 'दुनिया के दूसरे छोर पर गे दोस्त, बस एक प्राइवेट चैट की दूरी पर।',
       intro:
         'सबसे अच्छी बातचीत अक्सर दुनिया के दूसरे छोर पर रहने वाले किसी इंसान से शुरू होती है। Sigo 18 वर्ष से अधिक उम्र के वयस्कों के लिए एक चैट ऐप है, जहाँ आप अलग-अलग देशों के लोगों से मिल सकते हैं, अपने बारे में जितना चाहें बता सकते हैं और अपनी गति से सुकून भरी प्राइवेट बातचीत का आनंद ले सकते हैं।',
       facts: [
-        'प्राइवेट 18+ चैट, कोई पब्लिक फ़ीड नहीं',
+        'प्राइवेट 18+ चैट, पब्लिक फ़ीड वैकल्पिक है',
         'चैट में लिखे संदेशों का अनुवाद',
         'सिर्फ़ अनुमानित दूरी, आपका पता नहीं',
         'जब चाहें ब्लॉक और रिपोर्ट करें',
@@ -74,7 +74,7 @@ export const IDENTITY_GUIDE_PACKS_B = {
       slug: 'lesbian-saheliyan-chat',
       title: 'दुनिया भर की लेस्बियन सहेलियाँ — Sigo पर प्राइवेट चैट',
       description:
-        'Sigo पर दुनिया भर की लेस्बियन महिलाओं से मिलें। प्राइवेट 18+ चैट, चैट में अनुवाद, कोई पब्लिक फ़ीड नहीं और सहमति से कॉल। मुफ़्त डाउनलोड।',
+        'Sigo पर दुनिया भर की लेस्बियन महिलाओं से मिलें। प्राइवेट 18+ चैट, चैट में अनुवाद, पब्लिक फ़ीड वैकल्पिक है और सहमति से कॉल। मुफ़्त डाउनलोड।',
       h1: 'दुनिया भर की लेस्बियन सहेलियाँ, एक सच्ची बातचीत के लिए तैयार।',
       intro:
         'आपकी दुनिया को समझने वाले लोगों को ढूँढना आसान और सुरक्षित होना चाहिए। Sigo 18 वर्ष से अधिक उम्र की महिलाओं और अन्य वयस्कों के लिए प्राइवेट चैट और सहमति वाली कॉल का ऐप है, जहाँ आप अलग-अलग देशों से जुड़ सकती हैं, जो मायने रखता है उस पर बात कर सकती हैं और बिना किसी दर्शक के दोस्ताना बातचीत का आनंद ले सकती हैं।',
@@ -86,8 +86,8 @@ export const IDENTITY_GUIDE_PACKS_B = {
       ],
       sections: [
         [
-          'बिना पब्लिक दीवार के दोस्ती',
-          'Sigo में कोई पब्लिक फ़ीड और फ़ॉलोअर की होड़ नहीं है। आपकी बातचीत आपके और आपके चुने हुए लोगों के बीच रहती है। अपनी कहानी तब साझा करें जब आप तैयार हों, अपनी गति से, और जो बातें निजी रखनी हों उन्हें अपने पास रखें।',
+          'दोस्ती, बिना फॉलोअर होड़',
+          'Sigo में फ़ीड वैकल्पिक है और फ़ॉलोअर की होड़ नहीं है। आपकी बातचीत आपके और आपके चुने हुए लोगों के बीच रहती है। अपनी कहानी तब साझा करें जब आप तैयार हों, अपनी गति से, और जो बातें निजी रखनी हों उन्हें अपने पास रखें।',
         ],
         [
           'चैट अनुवाद के साथ सीमाओं के पार बात करें',
@@ -143,12 +143,12 @@ export const IDENTITY_GUIDE_PACKS_B = {
       slug: 'teman-gay-chat',
       title: 'Teman gay dari seluruh dunia — chat privat di Sigo',
       description:
-        'Kenalan dengan pria gay dari seluruh dunia di Sigo. Chat privat 18+, terjemahan di dalam chat, tanpa feed publik, bisa blokir dan lapor. Unduh gratis.',
+        'Kenalan dengan pria gay dari seluruh dunia di Sigo. Chat privat 18+, terjemahan di dalam chat, dengan feed opsional, bisa blokir dan lapor. Unduh gratis.',
       h1: 'Teman gay dari ujung dunia lain, cukup satu chat privat jaraknya.',
       intro:
         'Percakapan terbaik sering dimulai dengan seseorang di belahan dunia lain. Sigo adalah aplikasi chat untuk dewasa 18+, tempat kamu bisa berkenalan dengan orang dari berbagai negara, bercerita tentang dirimu dengan nyaman, dan menikmati obrolan privat yang santai dengan ritmemu sendiri.',
       facts: [
-        'Chat privat 18+, tanpa feed publik',
+        'Chat privat 18+, dengan feed opsional',
         'Terjemahan pesan tertulis di chat',
         'Hanya jarak perkiraan, bukan alamatmu',
         'Blokir dan lapor kapan saja',
@@ -198,7 +198,7 @@ export const IDENTITY_GUIDE_PACKS_B = {
       slug: 'teman-lesbian-chat',
       title: 'Teman lesbian dari seluruh dunia — chat privat di Sigo',
       description:
-        'Kenalan dengan perempuan lesbian dari seluruh dunia di Sigo. Chat privat 18+, terjemahan di chat, tanpa feed publik, dan panggilan dengan persetujuan. Unduh gratis.',
+        'Kenalan dengan perempuan lesbian dari seluruh dunia di Sigo. Chat privat 18+, terjemahan di chat, dengan feed opsional, dan panggilan dengan persetujuan. Unduh gratis.',
       h1: 'Teman lesbian dari seluruh dunia, siap untuk percakapan yang tulus.',
       intro:
         'Menemukan orang yang memahami duniamu seharusnya mudah dan aman. Sigo adalah aplikasi untuk dewasa 18+ dengan chat privat dan panggilan yang disetujui bersama, tempat kamu bisa berkenalan dengan perempuan dan orang dewasa lain dari berbagai negara, membicarakan hal yang penting bagimu, dan menikmati obrolan ramah tanpa penonton.',
@@ -267,12 +267,12 @@ export const IDENTITY_GUIDE_PACKS_B = {
       slug: 'phuan-gay-chat',
       title: 'เพื่อนเกย์ทั่วโลก — แชตส่วนตัวบน Sigo',
       description:
-        'ทำความรู้จักผู้ใหญ่ที่เป็นเกย์จากทั่วโลกบน Sigo แชตส่วนตัว 18+ แปลข้อความในแชต ไม่มีฟีดสาธารณะ บล็อกและรายงานได้ ดาวน์โหลดฟรี',
+        'ทำความรู้จักผู้ใหญ่ที่เป็นเกย์จากทั่วโลกบน Sigo แชตส่วนตัว 18+ แปลข้อความในแชต ฟีดสาธารณะเลือกได้ บล็อกและรายงานได้ ดาวน์โหลดฟรี',
       h1: 'เพื่อนเกย์จากอีกซีกโลก ห่างเพียงแชตส่วนตัวหนึ่งครั้ง',
       intro:
         'บทสนทนาที่ดีมักเริ่มจากใครสักคนที่อยู่อีกฟากหนึ่งของโลก Sigo คือแอปแชตสำหรับผู้ใหญ่ 18 ปีขึ้นไป ที่คุณสามารถทำความรู้จักผู้คนจากต่างประเทศ เล่าเรื่องตัวเองได้ตามสบาย และเพลิดเพลินกับบทสนทนาส่วนตัวที่ผ่อนคลายในจังหวะของคุณเอง',
       facts: [
-        'แชตส่วนตัว 18+ ไม่มีฟีดสาธารณะ',
+        'แชตส่วนตัว 18+ ฟีดสาธารณะเลือกได้',
         'แปลข้อความที่พิมพ์ในแชต',
         'แสดงเพียงระยะทางประมาณ ไม่ใช่ที่อยู่ของคุณ',
         'บล็อกและรายงานได้ทุกเมื่อ',
@@ -288,7 +288,7 @@ export const IDENTITY_GUIDE_PACKS_B = {
         ],
         [
           'ความเป็นส่วนตัวอยู่ในมือคุณ',
-          'ไม่มีฟีดสาธารณะที่คนอื่นเข้ามาดูข้อความของคุณได้ ตำแหน่งที่ตั้งเป็นทางเลือก และการค้นหาคนใกล้เคียงแสดงเพียงระยะทางประมาณ คุณตัดสินใจเองว่าจะเปิดกล้องหรือรับสายเสียง และการโทรจะเริ่มเมื่อทั้งสองฝ่ายตกลงกันเท่านั้น',
+          'ฟีดสาธารณะเลือกได้ที่คนอื่นเข้ามาดูข้อความของคุณได้ ตำแหน่งที่ตั้งเป็นทางเลือก และการค้นหาคนใกล้เคียงแสดงเพียงระยะทางประมาณ คุณตัดสินใจเองว่าจะเปิดกล้องหรือรับสายเสียง และการโทรจะเริ่มเมื่อทั้งสองฝ่ายตกลงกันเท่านั้น',
         ],
         [
           'วิธีสร้างมิตรภาพที่สงบและให้เกียรติกัน',
@@ -302,7 +302,7 @@ export const IDENTITY_GUIDE_PACKS_B = {
         ],
         [
           'Sigo จับคู่ตามรสนิยมทางเพศหรือไม่',
-          'ไม่ Sigo ไม่มีตัวกรองรสนิยมทางเพศและไม่มีฟีดสาธารณะ มีช่องเพศแบบไม่บังคับ (หญิง ชาย อื่น ๆ หรือไม่ระบุ) และข้อความโปรไฟล์ให้คุณบรรยายตัวเอง แต่คุณเป็นคนเลือกว่าจะคุยกับใคร',
+          'ไม่ Sigo ไม่มีตัวกรองรสนิยมทางเพศและฟีดสาธารณะเลือกได้ มีช่องเพศแบบไม่บังคับ (หญิง ชาย อื่น ๆ หรือไม่ระบุ) และข้อความโปรไฟล์ให้คุณบรรยายตัวเอง แต่คุณเป็นคนเลือกว่าจะคุยกับใคร',
         ],
         [
           'ฉันสามารถแชตกับคนที่พูดภาษาอื่นได้ไหม',
@@ -322,12 +322,12 @@ export const IDENTITY_GUIDE_PACKS_B = {
       slug: 'phuan-lesbian-chat',
       title: 'เพื่อนเลสเบี้ยนทั่วโลก — แชตส่วนตัวบน Sigo',
       description:
-        'ทำความรู้จักผู้หญิงเลสเบี้ยนจากทั่วโลกบน Sigo แชตส่วนตัว 18+ แปลข้อความในแชต ไม่มีฟีดสาธารณะ และโทรเมื่อทั้งสองฝ่ายยินยอม ดาวน์โหลดฟรี',
+        'ทำความรู้จักผู้หญิงเลสเบี้ยนจากทั่วโลกบน Sigo แชตส่วนตัว 18+ แปลข้อความในแชต ฟีดสาธารณะเลือกได้ และโทรเมื่อทั้งสองฝ่ายยินยอม ดาวน์โหลดฟรี',
       h1: 'เพื่อนเลสเบี้ยนจากทั่วโลก พร้อมสำหรับบทสนทนาจริงใจ',
       intro:
         'การค้นหาคนที่เข้าใจโลกของคุณควรง่ายและปลอดภัย Sigo คือแอปสำหรับผู้ใหญ่ 18 ปีขึ้นไปสำหรับแชตส่วนตัวและการโทรที่ต้องได้รับความยินยอม พบปะผู้หญิงและผู้ใหญ่อื่น ๆ จากต่างประเทศ พูดคุยเรื่องสำคัญ และสนุกกับบทสนทนาแบบเป็นมิตรโดยไม่มีผู้ชม',
       facts: [
-        'แชตส่วนตัว ไม่มีไทม์ไลน์สาธารณะ',
+        'แชตส่วนตัว ไทม์ไลน์สาธารณะเป็นตัวเลือก',
         'แปลข้อความที่พิมพ์',
         'โทรเฉพาะเมื่อยินยอม',
         'แสดงเพียงระยะทางประมาณ',
@@ -335,7 +335,7 @@ export const IDENTITY_GUIDE_PACKS_B = {
       sections: [
         [
           'มิตรภาพโดยไม่มีกำแพงสาธารณะ',
-          'Sigo ไม่มีฟีดสาธารณะและไม่มีการแข่งขันเรื่องผู้ติดตาม บทสนทนาของคุณอยู่ระหว่างคุณกับคนที่คุณเลือก เล่าเรื่องของคุณเมื่อรู้สึกพร้อม ในจังหวะของคุณเอง และเก็บรายละเอียดที่อยากให้เป็นความลับไว้กับตัว',
+          'ใน Sigo การโพสต์เป็นตัวเลือกและไม่มีการแข่งขันเรื่องผู้ติดตาม บทสนทนาของคุณอยู่ระหว่างคุณกับคนที่คุณเลือก เล่าเรื่องของคุณเมื่อรู้สึกพร้อม ในจังหวะของคุณเอง และเก็บรายละเอียดที่อยากให้เป็นความลับไว้กับตัว',
         ],
         [
           'คุยข้ามพรมแดนด้วยการแปลในแชต',
@@ -357,7 +357,7 @@ export const IDENTITY_GUIDE_PACKS_B = {
         ],
         [
           'มีฟีดสาธารณะหรือจำนวนผู้ติดตามไหม',
-          'ไม่มี Sigo ไม่มีไทม์ไลน์สาธารณะและจำนวนผู้ติดตาม แชต รูปภาพ และข้อความเสียงอยู่ในบทสนทนาส่วนตัว',
+          'ไม่มี Sigo ไทม์ไลน์สาธารณะเป็นตัวเลือกและจำนวนผู้ติดตาม แชต รูปภาพ และข้อความเสียงอยู่ในบทสนทนาส่วนตัว',
         ],
         [
           'ฉันต้องรับสายหรือแชร์ตำแหน่งที่ตั้งไหม',
@@ -391,12 +391,12 @@ export const IDENTITY_GUIDE_PACKS_B = {
       slug: 'gei-tomodachi-chatto',
       title: '世界中のゲイの友達 — Sigoのプライベートチャット',
       description:
-        'Sigoで世界中のゲイの大人と出会いましょう。18歳以上限定のプライベートチャット、チャット内での翻訳機能、公開フィードなし、いつでも使えるブロックと通報機能。無料でダウンロードできます。',
+        'Sigoで世界中のゲイの大人と出会いましょう。18歳以上限定のプライベートチャット、チャット内での翻訳機能、公開フィードは任意、いつでも使えるブロックと通報機能。無料でダウンロードできます。',
       h1: '世界の反対側にいるゲイの友達も、プライベートチャット一つで。',
       intro:
         '最高の会話は、地球の反対側にいる誰かから始まることもあります。Sigoは18歳以上の大人向けチャットアプリ。いろいろな国の人と出会い、自分について話したい分だけ話し、自分のペースで落ち着いたプライベートな会話を楽しめます。',
       facts: [
-        '18+限定のプライベートチャット、公開フィードなし',
+        '18+限定のプライベートチャット、公開フィードは任意',
         'チャット内で書いたメッセージを翻訳',
         '表示はおおよその距離だけ、住所は非公開',
         'いつでもブロック・通報できます',
@@ -446,7 +446,7 @@ export const IDENTITY_GUIDE_PACKS_B = {
       slug: 'rezubian-tomodachi-chatto',
       title: '世界中のレズビアンの友達 — Sigoのプライベートチャット',
       description:
-        'Sigoで世界中のレズビアンの女性と出会いましょう。18歳以上限定のプライベートチャット、チャット内翻訳、公開フィードなし、同意の上での通話。無料でダウンロードできます。',
+        'Sigoで世界中のレズビアンの女性と出会いましょう。18歳以上限定のプライベートチャット、チャット内翻訳、公開フィードは任意、同意の上での通話。無料でダウンロードできます。',
       h1: '世界中のレズビアンの友達が、本当の会話を待っています。',
       intro:
         '自分の世界をわかってくれる人を見つけることは、もっと簡単で安全であるべきです。Sigoは18歳以上の大人向け、プライベートチャットと同意制の通話のアプリです。いろいろな国の女性やほかの大人と出会い、大切なことを話し、誰にも見られずに気軽な会話を楽しめます。',
@@ -515,12 +515,12 @@ export const IDENTITY_GUIDE_PACKS_B = {
       slug: 'gei-chingu-chaeting',
       title: '전 세계 게이 친구 — Sigo 프라이빗 채팅',
       description:
-        'Sigo에서 전 세계의 게이 성인과 만나 보세요. 18세 이상만 이용하는 프라이빗 채팅, 채팅 안에서 메시지 번역, 공개 피드 없음, 언제든 차단과 신고가 가능합니다. 무료로 다운로드하세요.',
+        'Sigo에서 전 세계의 게이 성인과 만나 보세요. 18세 이상만 이용하는 프라이빗 채팅, 채팅 안에서 메시지 번역, 공개 피드는 선택, 언제든 차단과 신고가 가능합니다. 무료로 다운로드하세요.',
       h1: '세계 반대편의 게이 친구, 프라이빗 채팅 하나면 충분합니다.',
       intro:
         '좋은 대화는 지구 반대편에 있는 누군가와 시작되기도 합니다. Sigo는 18세 이상 성인을 위한 채팅 앱으로, 여러 나라의 사람들과 만나고 자신에 대해 편한 만큼 이야기하며 내 속도에 맞춰 편안한 프라이빗 대화를 즐길 수 있습니다.',
       facts: [
-        '18세 이상 프라이빗 채팅, 공개 피드 없음',
+        '18세 이상 프라이빗 채팅, 공개 피드는 선택',
         '채팅에서 글 메시지 번역',
         '대략적인 거리만 표시, 주소 비공개',
         '언제든 차단·신고 가능',
@@ -550,7 +550,7 @@ export const IDENTITY_GUIDE_PACKS_B = {
         ],
         [
           'Sigo가 성적 지향으로 매칭하나요?',
-          '아니요. Sigo에는 성적 지향 필터나 공개 피드가 없습니다. 성별 항목은 선택 사항(여성, 남성, 기타, 미응답)이며 프로필 문구로 자신을 소개할 수 있지만 누구와 대화할지는 직접 고릅니다.',
+          '아니요. Sigo에는 성적 지향 필터가 없고, 공개 피드는 선택 사항입니다. 성별 항목은 선택 사항(여성, 남성, 기타, 미응답)이며 프로필 문구로 자신을 소개할 수 있지만 누구와 대화할지는 직접 고릅니다.',
         ],
         [
           '다른 언어를 쓰는 사람과 채팅할 수 있나요?',
@@ -570,7 +570,7 @@ export const IDENTITY_GUIDE_PACKS_B = {
       slug: 'lejeubieon-chingu-chaeting',
       title: '전 세계 레즈비언 친구 — Sigo 프라이빗 채팅',
       description:
-        'Sigo에서 전 세계의 레즈비언 여성과 만나 보세요. 18세 이상만 이용하는 프라이빗 채팅, 채팅 안에서 번역, 공개 피드 없음, 동의할 때만 시작되는 통화. 무료로 다운로드하세요.',
+        'Sigo에서 전 세계의 레즈비언 여성과 만나 보세요. 18세 이상만 이용하는 프라이빗 채팅, 채팅 안에서 번역, 공개 피드는 선택, 동의할 때만 시작되는 통화. 무료로 다운로드하세요.',
       h1: '전 세계의 레즈비언 친구, 진솔한 대화를 기다리고 있습니다.',
       intro:
         '나의 세계를 이해하는 사람을 찾는 일은 쉽고 안전해야 합니다. Sigo는 18세 이상 성인을 위한 프라이빗 채팅과 동의 기반 통화 앱으로, 여러 나라의 여성과 다른 성인들을 만나 중요한 이야기를 나누고 시선 없는 편안한 대화를 즐길 수 있습니다.',
@@ -639,12 +639,12 @@ export const IDENTITY_GUIDE_PACKS_B = {
       slug: 'tongzhi-pengyou-liaotian',
       title: '世界各地的同志朋友 — Sigo 私密聊天',
       description:
-        '在 Sigo 结识世界各地的同志成年人。仅限 18 岁以上的私密聊天，聊天内翻译，没有公开动态，随时可以屏蔽和举报。免费下载 Sigo，在手机上或网页里开始自在聊天。',
+        '在 Sigo 结识世界各地的同志成年人。仅限 18 岁以上的私密聊天，聊天内翻译，公开动态可选，随时可以屏蔽和举报。免费下载 Sigo，在手机上或网页里开始自在聊天。',
       h1: '世界另一端的同志朋友，只隔一个私密聊天。',
       intro:
         '最好的对话，往往从地球另一端的人开始。Sigo 是面向 18 岁以上成年人的聊天应用：你可以认识不同国家的人，按自己舒服的程度介绍自己，并按自己的节奏享受轻松、私密的对话。',
       facts: [
-        '18+ 私密聊天，没有公开动态',
+        '18+ 私密聊天，公开动态可选',
         '聊天内翻译文字消息',
         '只显示大致距离，不显示地址',
         '随时屏蔽和举报',
@@ -674,7 +674,7 @@ export const IDENTITY_GUIDE_PACKS_B = {
         ],
         [
           'Sigo 会按性取向匹配吗？',
-          '不会。Sigo 没有性取向筛选，也没有公开动态。性别栏是可选的（女性、男性、其他或未填写），个人简介可以用自己的话介绍自己，但和谁聊天由你决定。',
+          '不会。Sigo 没有性取向筛选，动态也是可选的。性别栏是可选的（女性、男性、其他或未填写），个人简介可以用自己的话介绍自己，但和谁聊天由你决定。',
         ],
         [
           '可以和说其他语言的人聊天吗？',
@@ -694,12 +694,12 @@ export const IDENTITY_GUIDE_PACKS_B = {
       slug: 'nvtong-pengyou-liaotian',
       title: '世界各地的女同朋友 — Sigo 私密聊天',
       description:
-        '在 Sigo 结识世界各地的女同女性。仅限 18 岁以上的私密聊天，聊天内翻译，没有公开动态，通话需双方同意。免费下载 Sigo，随时屏蔽和举报，按自己的节奏自在聊天。',
+        '在 Sigo 结识世界各地的女同女性。仅限 18 岁以上的私密聊天，聊天内翻译，公开动态可选，通话需双方同意。免费下载 Sigo，随时屏蔽和举报，按自己的节奏自在聊天。',
       h1: '世界各地的女同朋友，等待一场真诚的对话。',
       intro:
         '找到理解你世界的人，应该既简单又安全。Sigo 是面向 18 岁以上成年人的私密聊天和同意制通话应用：认识不同国家的女性和其他成年人，聊你在意的事，在没有旁观者的环境里享受友好交流。',
       facts: [
-        '私密聊天，没有公开动态',
+        '私密聊天，公开动态可选',
         '文字消息可翻译',
         '通话需双方同意',
         '只显示大致距离',
@@ -707,7 +707,7 @@ export const IDENTITY_GUIDE_PACKS_B = {
       sections: [
         [
           '没有公开墙的友谊',
-          'Sigo 没有公开动态，也没有粉丝竞争。你的对话只留在你和自己选择的人之间。准备好了再分享你的故事，按自己的节奏来，想保留的细节就留在心里。',
+          'Sigo 公开动态可选，也没有粉丝竞争。你的对话只留在你和自己选择的人之间。准备好了再分享你的故事，按自己的节奏来，想保留的细节就留在心里。',
         ],
         [
           '用聊天内翻译跨越国界',
@@ -763,12 +763,12 @@ export const IDENTITY_GUIDE_PACKS_B = {
       slug: 'kawan-gay-chat',
       title: 'Kawan gay dari seluruh dunia — chat peribadi di Sigo',
       description:
-        'Kenali lelaki gay dari seluruh dunia di Sigo. Chat peribadi 18+, terjemahan dalam chat, tiada suapan awam, boleh sekat dan lapor. Muat turun percuma.',
+        'Kenali lelaki gay dari seluruh dunia di Sigo. Chat peribadi 18+, terjemahan dalam chat, suapan adalah pilihan, boleh sekat dan lapor. Muat turun percuma.',
       h1: 'Kawan gay dari hujung dunia lain, hanya satu chat peribadi jauhnya.',
       intro:
         'Perbualan terbaik sering bermula dengan seseorang di seberang dunia. Sigo ialah aplikasi chat untuk dewasa 18+, tempat anda boleh berkenalan dengan orang dari pelbagai negara, bercerita tentang diri anda setakat yang selesa, dan menikmati perbualan peribadi yang tenang mengikut rentak sendiri.',
       facts: [
-        'Chat peribadi 18+, tiada suapan awam',
+        'Chat peribadi 18+, suapan adalah pilihan',
         'Terjemahan mesej bertulis dalam chat',
         'Hanya jarak anggaran, bukan alamat anda',
         'Sekat dan lapor bila-bila masa',
@@ -798,7 +798,7 @@ export const IDENTITY_GUIDE_PACKS_B = {
         ],
         [
           'Adakah Sigo memadankan mengikut orientasi?',
-          'Tidak. Sigo tiada penapis orientasi dan tiada suapan awam. Terdapat ruangan jantina pilihan (wanita, lelaki, lain-lain atau tidak dinyatakan) dan teks profil untuk menerangkan diri anda, tetapi anda yang pilih siapa untuk diajak berbual.',
+          'Tidak. Sigo tiada penapis orientasi dan suapan yang boleh dipilih. Terdapat ruangan jantina pilihan (wanita, lelaki, lain-lain atau tidak dinyatakan) dan teks profil untuk menerangkan diri anda, tetapi anda yang pilih siapa untuk diajak berbual.',
         ],
         [
           'Bolehkah saya berchat dengan orang yang berbahasa lain?',
@@ -818,7 +818,7 @@ export const IDENTITY_GUIDE_PACKS_B = {
       slug: 'kawan-lesbian-chat',
       title: 'Kawan lesbian dari seluruh dunia — chat peribadi di Sigo',
       description:
-        'Kenali wanita lesbian dari seluruh dunia di Sigo. Chat peribadi 18+, terjemahan dalam chat, tiada suapan awam dan panggilan dengan persetujuan. Muat turun percuma.',
+        'Kenali wanita lesbian dari seluruh dunia di Sigo. Chat peribadi 18+, terjemahan dalam chat, suapan adalah pilihan dan panggilan dengan persetujuan. Muat turun percuma.',
       h1: 'Kawan lesbian dari seluruh dunia, sedia untuk perbualan yang jujur.',
       intro:
         'Mencari orang yang memahami dunia anda sepatutnya mudah dan selamat. Sigo ialah aplikasi untuk dewasa 18+ dengan chat peribadi dan panggilan yang perlu persetujuan, tempat anda boleh berkenalan dengan wanita dan dewasa lain dari pelbagai negara, bercakap tentang perkara penting dan menikmati perbualan mesra tanpa penonton.',
@@ -831,7 +831,7 @@ export const IDENTITY_GUIDE_PACKS_B = {
       sections: [
         [
           'Persahabatan tanpa dinding awam',
-          'Sigo tiada suapan awam dan tiada persaingan pengikut. Perbualan anda kekal antara anda dan orang yang anda pilih. Kongsi kisah anda apabila sudah bersedia, mengikut rentak sendiri, dan simpan butiran yang mahu dirahsiakan.',
+          'Sigo suapan adalah pilihan dan tiada persaingan pengikut. Perbualan anda kekal antara anda dan orang yang anda pilih. Kongsi kisah anda apabila sudah bersedia, mengikut rentak sendiri, dan simpan butiran yang mahu dirahsiakan.',
         ],
         [
           'Berbual merentas sempadan dengan terjemahan chat',
@@ -887,12 +887,12 @@ export const IDENTITY_GUIDE_PACKS_B = {
       slug: 'dustan-hamjensgara',
       title: 'دوستان همجنس‌گرا از سراسر جهان — چت خصوصی در Sigo',
       description:
-        'در Sigo با بزرگسالان همجنس‌گرا از سراسر جهان آشنا شوید. چت خصوصی ۱۸+، ترجمه داخل چت، بدون فید عمومی، مسدود و گزارش کردن. دانلود رایگان.',
+        'در Sigo با بزرگسالان همجنس‌گرا از سراسر جهان آشنا شوید. چت خصوصی ۱۸+، ترجمه داخل چت، فید عمومی اختیاری، مسدود و گزارش کردن. دانلود رایگان.',
       h1: 'دوستان همجنس‌گرا از آن سوی دنیا، فقط یک چت خصوصی دورتر.',
       intro:
         'بهترین گفتگوها اغلب با کسی در آن سوی دنیا شروع می‌شود. Sigo یک اپلیکیشن چت برای بزرگسالان بالای ۱۸ سال است؛ جایی که می‌توانید با افراد کشورهای مختلف آشنا شوید، به اندازه‌ای که راحت هستید از خودتان بگویید و از گفتگوهای خصوصی و آرام با سرعت خودتان لذت ببرید.',
       facts: [
-        'چت خصوصی ۱۸+، بدون فید عمومی',
+        'چت خصوصی ۱۸+، فید عمومی اختیاری',
         'ترجمه پیام‌های نوشتاری در چت',
         'فقط فاصله تقریبی، هرگز نشانی شما',
         'هر زمان مسدود و گزارش کنید',
@@ -942,7 +942,7 @@ export const IDENTITY_GUIDE_PACKS_B = {
       slug: 'dustan-lezbiyan',
       title: 'دوستان لزبین از سراسر جهان — چت خصوصی در Sigo',
       description:
-        'در Sigo با زنان لزبین از سراسر جهان آشنا شوید. چت خصوصی ۱۸+، ترجمه داخل چت، بدون فید عمومی و تماس با رضایت دو طرف. دانلود رایگان.',
+        'در Sigo با زنان لزبین از سراسر جهان آشنا شوید. چت خصوصی ۱۸+، ترجمه داخل چت، فید عمومی اختیاری و تماس با رضایت دو طرف. دانلود رایگان.',
       h1: 'دوستان لزبین از سراسر جهان، آماده برای یک گفتگوی واقعی.',
       intro:
         'پیدا کردن کسانی که دنیای شما را درک کنند باید آسان و امن باشد. Sigo اپلیکیشنی برای بزرگسالان بالای ۱۸ سال با چت خصوصی و تماس با رضایت دو طرف است تا با زنان و بزرگسالان دیگر از کشورهای مختلف آشنا شوید، درباره چیزهای مهم صحبت کنید و بدون تماشاگر از گفتگوی دوستانه لذت ببرید.',

@@ -1,21 +1,32 @@
 import { trackAction } from '@/features/activity/tracker';
 import { parseLocationMetadata } from '@/features/maps/api';
+import { parseSellerOffer } from '@/features/sellers/parse';
+import { parseSupporterTier } from '@/features/supporter/types';
 import { fetchIdentityBadges } from '@/features/profile/identityBadges';
 import { mediaApiFetch } from '@/services/apiClient';
+import { ApiError } from '@/services/errors';
 import { DataError, toDataError } from '@/services/dataErrors';
 import { supabase } from '@/services/supabase';
 import type { TranslationKey } from '@/i18n';
+import { announceConversationRead } from './readSignal';
+import type { CallEndReason, CallStatus } from '@/features/calls/types';
 import type {
+  AgencyAuthorStamp,
   ChatMessage,
   ChatPeer,
+  ChatRoom,
+  ConversationKind,
   ConversationSummary,
   MessageAttachment,
   MessageKind,
+  MessageMentions,
   MessageReceipt,
   MessageReaction,
   MessageStatus,
   OutgoingAttachment,
   QueuedMessage,
+  RoomNotifMode,
+  RoomRole,
 } from './types';
 
 interface RawPeer {
@@ -26,6 +37,7 @@ interface RawPeer {
   avatar_url: string | null;
   country_code: string | null;
   language?: string | null;
+  supporter_tier?: string | null;
 }
 
 interface RawMessage {
@@ -47,6 +59,16 @@ interface RawMessage {
     total_coins: number;
     rarity: string | null;
   } | null;
+  call?: {
+    call_id?: string;
+    caller_id?: string;
+    callee_id?: string;
+    status?: string;
+    end_reason?: string | null;
+    duration_seconds?: number | null;
+    answered_at?: string | null;
+    ended_at?: string | null;
+  } | null;
   attachments: {
     id: string;
     kind: MessageAttachment['kind'];
@@ -62,11 +84,69 @@ interface RawMessage {
   reactions: { user_id: string; emoji: string }[];
   receipts: { user_id: string; delivered_at: string | null; read_at: string | null }[];
   translations: Record<string, string>;
+  /** Oda göçünden sonra gelir; DM satırlarında yok/null. */
+  mentions?: { all?: boolean; users?: string[] } | null;
+  read_count?: number | null;
+  pinned_at?: string | null;
+  forwarded_from?: string | null;
+  /** Yetkili satıcı teklif/sipariş kartı yükü (`messaging_message_json`). */
+  seller_offer?: unknown;
+  sent_as_agency?: string | null;
+  sent_by_person?: string | null;
+  as_agency?: {
+    id: string;
+    name: string | null;
+    slug: string | null;
+    logo_url: string | null;
+    username: string | null;
+    by_person?: { id: string; username: string | null; first_name: string | null } | null;
+  } | null;
+}
+
+/** `messaging_room_of` çıktısının istemci karşılığı (sunucu politikasının aynası). */
+interface RawRoom {
+  conversation_id?: string;
+  kind?: string;
+  title?: string | null;
+  avatar_url?: string | null;
+  owner_user_id?: string | null;
+  agency_id?: string | null;
+  is_primary?: boolean;
+  is_platform?: boolean;
+  archived?: boolean;
+  settings?: Record<string, unknown> | null;
+  created_at?: string | null;
+  role?: string | null;
+  banned?: boolean;
+  left?: boolean;
+  notif_mode?: string | null;
+  mute_until?: string | null;
+  muted?: boolean;
+  member_count?: number;
+  member_limit?: number;
+  overflow?: boolean;
+  can_send?: boolean;
+  slow_mode_seconds?: number;
+  invite_code?: string | null;
+  my_rank?: number;
+  agency_name?: string | null;
+  agency_slug?: string | null;
+  agency_username?: string | null;
+  agency_logo_url?: string | null;
+  agency_cover_url?: string | null;
+  platform_room?: boolean;
+  last_message_at?: string | null;
 }
 
 interface RawConversation {
   id: string;
-  peer: RawPeer;
+  /** Odalarda null gelir (karşı kişi tanımsız, §11.2/2). */
+  peer: RawPeer | null;
+  kind?: string | null;
+  room?: RawRoom | null;
+  first_unread_at?: string | null;
+  notif_mode?: string | null;
+  mute_until?: string | null;
   online: boolean;
   last_seen_at: string | null;
   unread_count: number;
@@ -79,7 +159,24 @@ interface RawConversation {
   last_message_kind: MessageKind | null;
 }
 
-function parsePeer(raw: RawPeer): ChatPeer {
+/**
+ * Ne DM eşi ne oda politikası çözülebilmiş: liste satırını çökertmemek için
+ * boş bir gösterim nesnesi. Tüketiciler `kind !== 'direct'` ile ayırır.
+ */
+const EMPTY_PEER: ChatPeer = {
+  id: '',
+  username: '',
+  firstName: null,
+  lastName: null,
+  avatarUrl: null,
+  countryCode: null,
+  identityVerified: false,
+  identityGender: null,
+  language: null,
+};
+
+function parsePeer(raw: RawPeer | null | undefined): ChatPeer {
+  if (!raw) return EMPTY_PEER;
   return {
     id: raw.id,
     username: raw.username,
@@ -90,6 +187,7 @@ function parsePeer(raw: RawPeer): ChatPeer {
     identityVerified: false,
     identityGender: null,
     language: raw.language ?? null,
+    supporterTier: parseSupporterTier(raw.supporter_tier),
   };
 }
 
@@ -142,6 +240,148 @@ function parseGift(raw: RawMessage['gift']): ChatMessage['gift'] {
   };
 }
 
+const CALL_STATUSES: CallStatus[] = [
+  'ringing',
+  'accepted',
+  'rejected',
+  'cancelled',
+  'timeout',
+  'ended',
+  'failed',
+];
+
+const CALL_END_REASONS: CallEndReason[] = [
+  'completed',
+  'callee_rejected',
+  'caller_cancelled',
+  'timeout',
+  'connection_lost',
+  'failed',
+  'blocked',
+  'unavailable',
+  'insufficient_balance',
+];
+
+function parseCall(raw: RawMessage['call']): ChatMessage['call'] {
+  if (!raw || typeof raw.call_id !== 'string' || !raw.call_id) return null;
+  if (typeof raw.caller_id !== 'string' || typeof raw.callee_id !== 'string') return null;
+  if (!raw.caller_id || !raw.callee_id) return null;
+  const status = CALL_STATUSES.includes(raw.status as CallStatus)
+    ? (raw.status as CallStatus)
+    : 'failed';
+  const endReason = CALL_END_REASONS.includes(raw.end_reason as CallEndReason)
+    ? (raw.end_reason as CallEndReason)
+    : null;
+  const duration = raw.duration_seconds == null ? null : Number(raw.duration_seconds);
+  return {
+    callId: raw.call_id,
+    callerId: raw.caller_id,
+    calleeId: raw.callee_id,
+    status,
+    endReason,
+    durationSeconds: duration != null && Number.isFinite(duration) ? Math.max(0, Math.floor(duration)) : null,
+    answeredAt: raw.answered_at ?? null,
+    endedAt: raw.ended_at ?? null,
+  };
+}
+
+export const ROOM_ROLES: RoomRole[] = ['owner', 'admin', 'member', 'guest'];
+const NOTIF_MODES: RoomNotifMode[] = ['all', 'mentions', 'mute'];
+
+function roomRole(value: string | null | undefined): RoomRole | null {
+  return ROOM_ROLES.includes((value ?? '') as RoomRole) ? (value as RoomRole) : null;
+}
+
+function notifMode(value: string | null | undefined, fallback: RoomNotifMode = 'all'): RoomNotifMode {
+  return NOTIF_MODES.includes((value ?? '') as RoomNotifMode) ? (value as RoomNotifMode) : fallback;
+}
+
+function conversationKind(value: string | null | undefined): ConversationKind {
+  return value === 'group' || value === 'agency' ? value : 'direct';
+}
+
+/**
+ * Oda kartı. Sunucu politikayı (can_send, rol, taşma) çözer; istemci yalnız
+ * gösterir — bu yüzden varsayılanlar "engelli" yönde değil, sunucudan gelen
+ * alana sadık tutulur.
+ */
+export function parseRoom(raw: RawRoom | null | undefined, fallbackId: string): ChatRoom | null {
+  if (!raw) return null;
+  const settings = (raw.settings ?? {}) as Record<string, unknown>;
+  const canSendRaw = String(settings.can_send ?? 'all');
+  const slow = Number(settings.slow_mode_seconds ?? raw.slow_mode_seconds ?? 0);
+  return {
+    conversationId: String(raw.conversation_id ?? fallbackId),
+    kind: raw.kind === 'agency' ? 'agency' : 'group',
+    title: String(raw.title ?? '').trim() || 'Oda',
+    avatarUrl: raw.avatar_url ? String(raw.avatar_url) : null,
+    ownerUserId: raw.owner_user_id ? String(raw.owner_user_id) : null,
+    agencyId: raw.agency_id ? String(raw.agency_id) : null,
+    isPrimary: Boolean(raw.is_primary),
+    isPlatform: Boolean(raw.is_platform ?? raw.platform_room),
+    archived: Boolean(raw.archived),
+    role: roomRole(raw.role),
+    myRank: Number(raw.my_rank ?? 0),
+    banned: Boolean(raw.banned),
+    left: Boolean(raw.left),
+    notifMode: notifMode(raw.notif_mode),
+    muteUntil: raw.mute_until ? String(raw.mute_until) : null,
+    muted: Boolean(raw.muted),
+    memberCount: Number(raw.member_count ?? 0),
+    memberLimit: Number(raw.member_limit ?? 0),
+    overflow: Boolean(raw.overflow),
+    canSend: Boolean(raw.can_send),
+    slowModeSeconds: Number.isFinite(slow) && slow > 0 ? Math.floor(slow) : 0,
+    inviteCode: raw.invite_code ? String(raw.invite_code) : null,
+    settings: {
+      canSend: canSendRaw === 'members' || canSendRaw === 'admins' ? (canSendRaw as 'members' | 'admins') : 'all',
+      allowMedia: settings.allow_media === undefined ? true : Boolean(settings.allow_media),
+      allowMemberList: settings.allow_member_list === undefined ? true : Boolean(settings.allow_member_list),
+      announcementOnly: Boolean(settings.announcement_only),
+      publisherSuggestions: settings.publisher_suggestions !== false,
+      slowModeSeconds: Number.isFinite(slow) && slow > 0 ? Math.floor(slow) : 0,
+      bubbleColor: settings.bubble_color ? String(settings.bubble_color) : 'default',
+      oversight: settings.oversight === true,
+      court: settings.court === true,
+      // Sistem odası işaretleri: sunucu `system_room` yazan odayı yönetir;
+      // kanal/ses alanları yalnız bildirim yönlendirmesini gösterir.
+      systemRoom:
+        settings.system_room === 'publishers' ? 'publishers' : settings.system_room
+          ? String(settings.system_room)
+          : null,
+      notifyChannel: settings.notify_channel ? String(settings.notify_channel) : null,
+      notifySound: settings.notify_sound ? String(settings.notify_sound) : null,
+    },
+    agencyName: raw.agency_name ? String(raw.agency_name) : null,
+    agencySlug: raw.agency_slug ? String(raw.agency_slug) : null,
+    agencyUsername: raw.agency_username ? String(raw.agency_username) : null,
+    agencyLogoUrl: raw.agency_logo_url ? String(raw.agency_logo_url) : null,
+    agencyCoverUrl: raw.agency_cover_url ? String(raw.agency_cover_url) : null,
+    createdAt: raw.created_at ? String(raw.created_at) : null,
+    lastMessageAt: raw.last_message_at ? String(raw.last_message_at) : null,
+  };
+}
+
+/**
+ * Oda için DM uyumlu "karşı taraf" üretir. Ekrandaki eski tüketiciler
+ * (sohbet listesi satırı, ilerletme hedefi) `peer` alanını boş saymaz; oda
+ * başlığı ve logosu buradan akar. Gerçek kişi kimliği değildir: id, odanın
+ * kendi id'sidir ve hiçbir DM/arama akışına taşınmaz.
+ */
+function roomPeer(conversationId: string, room: ChatRoom): ChatPeer {
+  return {
+    id: conversationId,
+    username: room.agencyUsername ?? '',
+    firstName: room.title,
+    lastName: null,
+    avatarUrl: room.avatarUrl ?? room.agencyLogoUrl,
+    countryCode: null,
+    identityVerified: Boolean(room.agencyId),
+    identityGender: null,
+    language: null,
+  };
+}
+
 export function parseMessage(raw: RawMessage, viewerId?: string | null): ChatMessage {
   const message: ChatMessage = {
     id: raw.id,
@@ -157,24 +397,68 @@ export function parseMessage(raw: RawMessage, viewerId?: string | null): ChatMes
     createdAt: raw.created_at,
     sender: parsePeer(raw.sender),
     gift: parseGift(raw.gift),
+    call: parseCall(raw.call),
+    sellerOffer: parseSellerOffer(raw.seller_offer),
     attachments: (raw.attachments ?? []).map(parseAttachment),
     reactions: (raw.reactions ?? []).map(parseReaction),
     receipts: (raw.receipts ?? []).map(parseReceipt),
     translations: raw.translations ?? {},
     status: 'sent',
+    asAgency: parseAgencyStamp(raw),
+    sentByPerson: raw.sent_by_person ? String(raw.sent_by_person) : null,
+    mentions: parseMentions(raw.mentions),
+    readCount: raw.read_count == null ? null : Number(raw.read_count),
+    pinnedAt: raw.pinned_at ? String(raw.pinned_at) : null,
   };
   message.status = resolveStatus(message, viewerId ?? null);
   return message;
 }
 
+function parseMentions(raw: RawMessage['mentions']): MessageMentions | null {
+  if (!raw || typeof raw !== 'object') return null;
+  return {
+    all: Boolean(raw.all),
+    users: Array.isArray(raw.users) ? raw.users.map((u) => String(u)) : [],
+  };
+}
+
+/** Ajans adına yazma damgası; sunucu `as_agency` nesnesi tek doğruluk kaynağı. */
+function parseAgencyStamp(raw: RawMessage): AgencyAuthorStamp | null {
+  const stamp = raw.as_agency;
+  if (!stamp || !stamp.id) return null;
+  return {
+    id: String(stamp.id),
+    name: stamp.name ? String(stamp.name) : null,
+    slug: stamp.slug ? String(stamp.slug) : null,
+    logoUrl: stamp.logo_url ? String(stamp.logo_url) : null,
+    username: stamp.username ? String(stamp.username) : null,
+    byPerson: stamp.by_person?.id
+      ? {
+          id: String(stamp.by_person.id),
+          username: stamp.by_person.username ? String(stamp.by_person.username) : null,
+          firstName: stamp.by_person.first_name ? String(stamp.by_person.first_name) : null,
+        }
+      : null,
+  };
+}
+
 function parseConversation(raw: RawConversation): ConversationSummary {
+  const kind = conversationKind(raw.kind);
+  const room = kind === 'direct' ? null : parseRoom(raw.room, raw.id);
   return {
     id: raw.id,
-    peer: parsePeer(raw.peer),
+    kind,
+    room,
+    peer: raw.peer ? parsePeer(raw.peer) : room ? roomPeer(raw.id, room) : EMPTY_PEER,
+    firstUnreadAt: raw.first_unread_at ?? null,
+    notifMode: raw.notif_mode ? notifMode(raw.notif_mode) : room?.notifMode,
+    muteUntil: raw.mute_until ? String(raw.mute_until) : room?.muteUntil ?? null,
     online: Boolean(raw.online),
     lastSeenAt: raw.last_seen_at,
     unreadCount: Number(raw.unread_count ?? 0),
     pinned: Boolean(raw.pinned),
+    // Sistem odası listenin başına sabitlenir; sabitleme kullanıcıya bırakılmaz.
+    systemRoom: room?.settings.systemRoom === 'publishers' ? 'publishers' : null,
     archived: Boolean(raw.archived),
     muted: Boolean(raw.muted),
     lastReadAt: raw.last_read_at,
@@ -186,17 +470,39 @@ function parseConversation(raw: RawConversation): ConversationSummary {
 
 function errorKeyFor(message: string): TranslationKey | null {
   if (message.includes('blocked')) return 'messages.blocked';
+  if (message.includes('restricted')) return 'messages.restricted';
   if (message.includes('message_daily_limit_reached')) return 'messages.dailyLimitReached';
-  if (message.includes('rate_limited')) return 'messages.rateLimited';
+  if (message.includes('agency_daily_limit')) return 'rooms.agencyDailyLimit';
+  if (message.includes('rate_limited') || message.includes('slow_down')) return 'messages.rateLimited';
   if (message.includes('peer_unavailable')) return 'messages.peerUnavailable';
-  if (message.includes('empty_message')) return 'messages.emptyMessage';
+  if (message.includes('empty_message') || message.includes('invalid_body')) {
+    return 'messages.emptyMessage';
+  }
+  // Oda hataları: sunucu politika token'ları (§11.4) kullanıcıya tek dille döner.
+  if (message.includes('room_read_only')) return 'rooms.readOnly';
+  if (message.includes('room_archived') || message.includes('room_closed')) return 'rooms.archived';
+  if (message.includes('room_media_disabled')) return 'rooms.mediaDisabled';
+  if (message.includes('slow_mode')) return 'rooms.slowModeError';
+  if (message.includes('room_full')) return 'rooms.full';
+  if (message.includes('banned_from_room') || message.includes('room_banned')) return 'rooms.banned';
+  if (message.includes('mention_all_denied')) return 'rooms.mentionAllDenied';
+  if (message.includes('not_a_member')) return 'rooms.notMember';
+  if (message.includes('group_limit_reached')) return 'rooms.limitReached';
+  // Ajans adına yazma: kota ayrı söylenir, yetki reddi tek dile düşer.
+  if (message.includes('agency_daily_limit')) return 'rooms.agencyDailyLimit';
+  if (message.includes('agency_identity_banned')) return 'rooms.banned';
+  if (message.includes('agency_posting_disabled') || message.includes('not_room_admin')
+      || message.includes('agency_identity_missing') || message.includes('not_agency_room')) {
+    return 'rooms.asAgencyDenied';
+  }
+  if (message.includes('feature_disabled')) return 'rooms.featureDisabled';
   if (message.includes('invalid_reply')) return 'messages.sendFailed';
   if (message.includes('restore_window_expired')) return 'messages.undoExpired';
   if (message.includes('no_edit_history')) return 'messages.noEditHistory';
   return null;
 }
 
-function toMessageError(error: unknown, fallback: TranslationKey) {
+export function toMessageError(error: unknown, fallback: TranslationKey) {
   const message = (error as { message?: string } | null)?.message ?? '';
   const key = errorKeyFor(message);
   return toDataError(error, key ?? fallback);
@@ -234,10 +540,14 @@ export async function listConversations(
 export async function hydrateConversationIdentities(
   conversations: ConversationSummary[]
 ): Promise<ConversationSummary[]> {
-  if (conversations.length === 0) return conversations;
-  const badges = await fetchIdentityBadges(conversations.map((item) => item.peer.id));
+  // Rozet istekleri Kişi içindir; oda satırları (peer = conversation id)
+  // sorguya taşınırsa gereksiz id'ler için bakılır ve hiçbir şey bulunamaz.
+  const dmIds = conversations.filter((item) => item.kind === 'direct').map((item) => item.peer.id);
+  if (dmIds.length === 0) return conversations;
+  const badges = await fetchIdentityBadges(dmIds);
   if (badges.size === 0) return conversations;
   return conversations.map((conversation) => {
+    if (conversation.kind !== 'direct') return conversation;
     const badge = badges.get(conversation.peer.id);
     if (!badge) return conversation;
     return {
@@ -317,7 +627,32 @@ function attachmentPayload(attachment: OutgoingAttachment) {
   };
 }
 
+/**
+ * Ajans adına metin yazar (`group_post_as_agency`). Sunucu karar verir: oda
+ * sahibi/yöneticisi + ajans kadrosu + `agencies.posting_enabled`; gönderen
+ * ajans hesabı olarak yazılır, anahtarı çeviren kişi denetim satırına işlenir.
+ * Kuyruktan geçen mesajlar da bu yoldan gider, böylece çevrimdışıyken yazılan
+ * bir ajans mesajı sonradan kişi kimliğine dönmez.
+ */
+export async function postAgencyMessage(
+  item: QueuedMessage,
+  viewerId?: string | null
+): Promise<ChatMessage> {
+  const { data, error } = await supabase.rpc('group_post_as_agency', {
+    p_conversation_id: item.conversationId,
+    p_client_id: item.clientId,
+    p_body: item.body ?? '',
+    p_reply_to: item.replyToId ?? null,
+  });
+  if (error) throw toMessageError(error, 'rooms.asAgencyFailed');
+  trackAction('message_sent', { kind: 'text', agency: true });
+  return parseMessage(data as RawMessage, viewerId ?? null);
+}
+
 export async function sendMessage(item: QueuedMessage): Promise<ChatMessage> {
+  // Ajans kimlikli yazı ayrı sözleşmeden geçer (metin-only; medya kişiye aittir).
+  if (item.asAgency) return postAgencyMessage(item);
+
   const attachments =
     item.attachments && item.attachments.length > 0
       ? item.attachments
@@ -373,6 +708,11 @@ export async function markMessagesRead(conversationId: string, upTo?: string): P
   if (upTo) args.p_up_to = upTo;
   const { error } = await supabase.rpc('mark_messages_read', args);
   if (error) throw toDataError(error, 'errors.unknown');
+  // Okuma yalnızca veritabanında kalmasın: Mesajlar listesindeki okunmadı
+  // rozeti aynı anda sıfırlansın (okunduktan sonra "okunmadı" görünüyordu).
+  const { data: auth } = await supabase.auth.getSession();
+  const readerId = auth.session?.user?.id;
+  if (readerId) announceConversationRead(readerId, conversationId);
 }
 
 export async function editMessage(messageId: string, body: string): Promise<ChatMessage> {
@@ -468,6 +808,15 @@ export async function restoreConversations(conversationIds: string[]): Promise<n
   return Number((data as { restored?: number } | null)?.restored ?? 0);
 }
 
+/** Sohbet geçmişini yalnız bu kullanıcı için temizler; sohbet listede kalır. */
+export async function clearConversationHistory(conversationId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('clear_conversation_history', {
+    p_conversation_id: conversationId,
+  });
+  if (error) throw toDataError(error, 'rooms.clearHistoryFailed');
+  return Number((data as { cleared?: number } | null)?.cleared ?? 0);
+}
+
 export async function searchMessages(
   query: string,
   conversationId?: string
@@ -493,18 +842,43 @@ export async function putTranslation(messageId: string, language: string, body: 
   if (error) throw toDataError(error, 'messages.translateFailed');
 }
 
-export async function translateText(text: string, target: string): Promise<string> {
+/** Worker'da hiç çeviri sağlayıcısı kullanılamıyor (bakiye/kota/timeout). */
+export class TranslationUnavailableError extends Error {
+  constructor() {
+    super('translation_unavailable');
+    this.name = 'TranslationUnavailableError';
+  }
+}
+
+export async function translateText(
+  text: string,
+  target: string,
+  context?: string[],
+  options?: { force?: boolean }
+): Promise<string> {
   try {
     const data = await mediaApiFetch<{ translation?: string }>('/messages/translate', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text, target }),
+      body: JSON.stringify({
+        text,
+        target,
+        ...(context && context.length > 0 ? { context } : {}),
+        // Kullanıcının kendi dokunuşu: sunucu tarafındaki önbellekler kırılır ve
+        // taze çeviri onların yerine yazılır.
+        ...(options?.force ? { force: true } : {}),
+      }),
     });
     if (!data.translation) throw new DataError('messages.translateFailed');
     return data.translation;
   } catch (error) {
-    if (error instanceof Error && error.message.includes('translation_quota_exceeded')) {
-      throw new DataError('messages.translationLimit');
+    // Kapasite hatası ayrı tipte döner: çağıran kuyruğu durdurup bekler,
+    // diğer hatalar tek mesajlık başarısızlıktır.
+    if (
+      error instanceof ApiError &&
+      (error.status === 503 || error.status === 429 || error.message === 'translation_unavailable')
+    ) {
+      throw new TranslationUnavailableError();
     }
     throw toDataError(error, 'messages.translateFailed');
   }

@@ -17,7 +17,7 @@ export const NIGHT_CHAT_LANDINGS = [
     sections: [
       {
         h: 'A calmer rhythm after dark',
-        p: 'Sigo has no public timeline, no follower count and no popularity contest to keep up with at night. You see nearby adult profiles, read what you have in common and start a private conversation. If a reply does not come straight away, the timing belongs to both of you.',
+        p: 'Sigo has an optional feed, no follower count and no popularity contest to keep up with at night. You see nearby adult profiles, read what you have in common and start a private conversation. If a reply does not come straight away, the timing belongs to both of you.',
       },
       {
         h: 'Late-night calls, only by agreement',
@@ -152,7 +152,7 @@ export const NIGHT_CHAT_LANDINGS = [
     sections: [
       {
         h: 'Mas kalmadong ritmo kapag gabi na',
-        p: 'Walang public timeline, follower count o popularity contest na kailangang habulin sa Sigo kapag gabi. Makikita mo ang mga profile ng adult na malapit, mababasa ang mga hilig na pareho kayo at makakapagsimula ng private na usapan. Kung hindi agad dumating ang sagot, pag-aari ninyong dalawa ang timing.',
+        p: 'Opsyonal ang feed, follower count o popularity contest na kailangang habulin sa Sigo kapag gabi. Makikita mo ang mga profile ng adult na malapit, mababasa ang mga hilig na pareho kayo at makakapagsimula ng private na usapan. Kung hindi agad dumating ang sagot, pag-aari ninyong dalawa ang timing.',
       },
       {
         h: 'Late-night call, kapag pareho kayong pumayag',

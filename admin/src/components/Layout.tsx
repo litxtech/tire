@@ -21,8 +21,16 @@ export function Layout() {
   const [open, setOpen] = useState(false);
   const [pendingTaskEarn, setPendingTaskEarn] = useState(0);
   const [pendingInfoRequests, setPendingInfoRequests] = useState(0);
+  const [pendingPublishers, setPendingPublishers] = useState(0);
+  const [pendingSellerMessages, setPendingSellerMessages] = useState(0);
   const canViewTaskEarn = hasPermission('tasks.view');
   const canViewInfoRequests = hasPermission('users.info_requests.view');
+  const canViewPublishers = hasPermission('publishers.view');
+  const canViewSellers =
+    hasPermission('sellers.view') ||
+    hasPermission('sellers.reply') ||
+    hasPermission('sellers.orders') ||
+    hasPermission('sellers.manage');
 
   useEffect(() => {
     setOpen(false);
@@ -76,8 +84,76 @@ export function Layout() {
     };
   }, [location.pathname, canViewInfoRequests, me?.user_id]);
 
+  useEffect(() => {
+    if (!canViewPublishers) {
+      setPendingPublishers(0);
+      return;
+    }
+    let active = true;
+    rpc<{ pending?: number }>('admin_publisher_counts')
+      .then((result) => {
+        if (active) setPendingPublishers(Number(result?.pending) || 0);
+      })
+      .catch(() => {
+        if (active) setPendingPublishers(0);
+      });
+    return () => {
+      active = false;
+    };
+  }, [location.pathname, canViewPublishers, me?.user_id]);
+
+  // Fastcoin gelen kutusu: yetkili satıcılara gelen okunmamış mesaj toplamı.
+  // Menüdeki düğmenin rozetine yazılır; satıcı listesi ve sayaç RPC'leri
+  // yetkiyi sunucuda zaten doğrular. Panel açıkken dakikada bir tazelenir.
+  useEffect(() => {
+    if (!canViewSellers) {
+      setPendingSellerMessages(0);
+      return;
+    }
+    let active = true;
+    const load = () => {
+      rpc<{ id: string }[]>('admin_list_sellers')
+        .then((sellers) =>
+          Promise.all(
+            (sellers ?? []).map((seller) =>
+              rpc<{ unread_total?: number } | null>('admin_seller_inbox_stats', {
+                p_seller_id: seller.id,
+              }).catch(() => null),
+            ),
+          ),
+        )
+        .then((rows) => {
+          if (!active) return;
+          setPendingSellerMessages(
+            rows.reduce((sum, row) => sum + (Number(row?.unread_total) || 0), 0),
+          );
+        })
+        .catch(() => {
+          if (active) setPendingSellerMessages(0);
+        });
+    };
+    load();
+    const timer = window.setInterval(load, 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [location.pathname, canViewSellers, me?.user_id]);
+
   const nav: NavItem[] = [
+    {
+      to: '/command',
+      label: 'Komuta Merkezi',
+      icon: 'compass',
+      visible: hasPermission('users.view'),
+    },
     { to: '/', label: 'Genel Bakış', icon: 'dashboard', visible: hasPermission('dashboard.view') },
+    {
+      to: '/platform-health',
+      label: 'Platform Sağlığı',
+      icon: 'shield',
+      visible: hasPermission('platform.health'),
+    },
     {
       to: '/today',
       label: 'Bugün',
@@ -92,12 +168,36 @@ export function Layout() {
     },
     { to: '/ai', label: 'Yapay Zekâ', icon: 'ai', visible: hasPermission('dashboard.view') },
     {
+      to: '/traffic',
+      label: 'Trafik Kaynağı',
+      icon: 'external',
+      visible: hasPermission('activity.view'),
+    },
+    {
       to: '/activity',
       label: 'Ziyaretçiler',
       icon: 'activity',
       visible: hasPermission('activity.view'),
     },
     { to: '/users', label: 'Kullanıcılar', icon: 'users', visible: hasPermission('users.view') },
+    {
+      to: '/problem-accounts',
+      label: 'Sorunlu Hesaplar',
+      icon: 'shield',
+      visible: hasPermission('users.view'),
+    },
+    {
+      to: '/device-accounts',
+      label: 'Aynı Cihazdaki Hesaplar',
+      icon: 'device',
+      visible: hasPermission('users.view'),
+    },
+    {
+      to: '/bans',
+      label: 'Ban Merkezi',
+      icon: 'policy',
+      visible: hasPermission('users.view'),
+    },
     {
       to: '/user-mails',
       label: "Kullanıcı Mail'leri",
@@ -123,6 +223,12 @@ export function Layout() {
       visible: hasPermission('users.info_requests.view'),
     },
     {
+      to: '/character-notices',
+      label: 'Karakter Bildirimleri',
+      icon: 'bell',
+      visible: hasPermission('users.view'),
+    },
+    {
       to: '/screenshot-attempts',
       label: 'Ekran Görüntüsü Denemeleri',
       icon: 'camera',
@@ -145,6 +251,16 @@ export function Layout() {
       label: 'Sigo Hesabı',
       icon: 'official',
       visible: hasPermission('official_messages.view'),
+    },
+    {
+      to: '/sellers',
+      label: 'Yetkili Satıcılar',
+      icon: 'pricing',
+      visible:
+        hasPermission('sellers.view') ||
+        hasPermission('sellers.reply') ||
+        hasPermission('sellers.orders') ||
+        hasPermission('sellers.manage'),
     },
     {
       to: '/tasks',
@@ -177,9 +293,27 @@ export function Layout() {
       visible: hasPermission('frames.view'),
     },
     {
+      to: '/avatar-wardrobe',
+      label: 'Karakter Gardırobu',
+      icon: 'shirt',
+      visible: hasPermission('wardrobe.view'),
+    },
+    {
+      to: '/name-badges',
+      label: 'Unvan ve Tikler',
+      icon: 'official',
+      visible: hasPermission('name_badges.view'),
+    },
+    {
       to: '/invite',
       label: 'SIGO INVITE',
       icon: 'gift',
+      visible: hasPermission('invite.view'),
+    },
+    {
+      to: '/user-invites',
+      label: 'Kullanıcı Davetleri',
+      icon: 'users',
       visible: hasPermission('invite.view'),
     },
     {
@@ -195,6 +329,18 @@ export function Layout() {
       visible: hasPermission('feed.view'),
     },
     {
+      to: '/private-photos',
+      label: 'Özel Fotoğraflar',
+      icon: 'camera',
+      visible: hasPermission('reports.view'),
+    },
+    {
+      to: '/stories',
+      label: 'Hikâyeler',
+      icon: 'story',
+      visible: hasPermission('story.view'),
+    },
+    {
       to: '/star',
       label: 'SIGO STAR',
       icon: 'trophy',
@@ -207,6 +353,12 @@ export function Layout() {
       visible: hasPermission('agencies.view'),
     },
     {
+      to: '/publishers',
+      label: 'Sigo Yayıncıları',
+      icon: 'video',
+      visible: hasPermission('publishers.view'),
+    },
+    {
       to: '/policies',
       label: 'Politikalar',
       icon: 'policy',
@@ -217,6 +369,18 @@ export function Layout() {
       label: 'Web Duyuruları',
       icon: 'announcement',
       visible: hasPermission('announcements.view'),
+    },
+    {
+      to: '/feature-intros',
+      label: 'Özellik Tanıtımı',
+      icon: 'feature',
+      visible: hasPermission('feature_intros.view'),
+    },
+    {
+      to: '/oversight',
+      label: 'Platform Sahibi Denetimi',
+      icon: 'shield',
+      visible: hasPermission('platform_oversight.view'),
     },
     {
       to: '/pricing',
@@ -246,6 +410,30 @@ export function Layout() {
     { to: '/kyc', label: 'KYC', icon: 'kyc', visible: hasPermission('kyc.view') },
     { to: '/calls', label: 'Görüşmeler', icon: 'calls', visible: hasPermission('calls.view') },
     {
+      to: '/call-recordings',
+      label: 'Görüşme Kayıtları',
+      icon: 'recording',
+      visible: hasPermission('calls.recordings.manage'),
+    },
+    {
+      to: '/call-package-sales',
+      label: 'Görüşme İçi Satışlar',
+      icon: 'cart',
+      visible: hasPermission('call_sales.view'),
+    },
+    {
+      to: '/chats',
+      label: 'Sohbet Denetimi',
+      icon: 'chat',
+      visible: hasPermission('chats.view'),
+    },
+    {
+      to: '/platform-invites',
+      label: 'Platform Yönlendirmesi',
+      icon: 'shield',
+      visible: hasPermission('chats.view'),
+    },
+    {
       to: '/live-calls',
       label: 'Görüntülü Görüşenler',
       icon: 'live',
@@ -261,12 +449,6 @@ export function Layout() {
       visible: hasPermission('reports.view'),
     },
     {
-      to: '/support',
-      label: 'Destek',
-      icon: 'support',
-      visible: hasPermission('support.view') || hasPermission('official_messages.view'),
-    },
-    {
       to: '/localization',
       label: 'Yerelleştirme',
       icon: 'localization',
@@ -277,6 +459,23 @@ export function Layout() {
       label: 'Özellik Kontrolü',
       icon: 'toggle',
       visible: hasPermission('settings.view'),
+    },
+    {
+      to: '/designer',
+      label: 'Yerleşim Stüdyosu',
+      icon: 'drag',
+      visible: hasPermission('layout.view'),
+    },
+    {
+      to: '/system-center',
+      label: 'Sistem Merkezi',
+      icon: 'feature',
+      visible:
+        hasPermission('settings.view') ||
+        hasPermission('localization.view') ||
+        hasPermission('invite.view') ||
+        hasPermission('agencies.view') ||
+        hasPermission('finance.view'),
     },
     { to: '/settings', label: 'Ayarlar', icon: 'settings', visible: hasPermission('settings.view') },
     { to: '/audit', label: 'Denetim Kaydı', icon: 'audit', visible: hasPermission('audit.view') },
@@ -321,6 +520,16 @@ export function Layout() {
               {item.to === '/info-requests' && pendingInfoRequests > 0 ? (
                 <span className="nav-badge">
                   {pendingInfoRequests > 99 ? '99+' : pendingInfoRequests}
+                </span>
+              ) : null}
+              {item.to === '/publishers' && pendingPublishers > 0 ? (
+                <span className="nav-badge">
+                  {pendingPublishers > 99 ? '99+' : pendingPublishers}
+                </span>
+              ) : null}
+              {item.to === '/sellers' && pendingSellerMessages > 0 ? (
+                <span className="nav-badge">
+                  {pendingSellerMessages > 99 ? '99+' : pendingSellerMessages}
                 </span>
               ) : null}
             </NavLink>

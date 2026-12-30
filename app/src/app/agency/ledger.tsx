@@ -1,16 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
-import { AppText } from '@/components/ui/AppText';
-import { BackHeader } from '@/components/ui/BackHeader';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Notice } from '@/components/ui/Notice';
-import { Screen } from '@/components/ui/Screen';
-import { colors, spacing } from '@/constants/theme';
+import { AppText, BackHeader, Button, Card, Notice, Screen } from '@/features/agency/shell';
+import { colors, spacing } from '@/features/agency/palette';
 import { useI18n, type TranslationKey } from '@/i18n';
 import { fetchAgencyLedger } from '@/features/agency/api';
-import { dateLabel, money, percentFromBps } from '@/features/agency/format';
+import { dateLabel, money, numericIsolate, percentFromBps } from '@/features/agency/format';
 import { useAgencyContext, useAgencyResource } from '@/features/agency/hooks';
 import { COMMISSION_TYPE_KEYS, LEDGER_STATUS_KEYS, LEDGER_STATUS_TONES } from '@/features/agency/labels';
 import type { AgencyLedgerPage } from '@/features/agency/types';
@@ -134,7 +129,7 @@ export default function AgencyLedgerScreen() {
               </AppText>
               {row.commission_rate_bps != null ? (
                 <AppText variant="caption" color={colors.textSecondary}>
-                  {t('agency.wallet.rate')}: {percentFromBps(row.commission_rate_bps)}
+                  {t('agency.wallet.rate')}: {numericIsolate(percentFromBps(row.commission_rate_bps, locale))}
                 </AppText>
               ) : null}
               <AppText variant="caption" color={colors.textSecondary}>
@@ -175,7 +170,7 @@ export default function AgencyLedgerScreen() {
             onPress={() => void loadMore()}
           />
         ) : null}
-        <SectionHeader title={t('agency.wallet.title')} />
+        <SectionHeader icon='swap-vertical-outline' title={t('agency.wallet.title')} />
       </View>
     </Screen>
   );

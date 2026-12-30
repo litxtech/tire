@@ -2816,6 +2816,42 @@ ul {
   font-weight: 600;
 }
 
+/* Kart kanalı sağlayıcı tarafından askıya alındığında paket kartındaki rozet. */
+.bonus-pill--warn {
+  border-color: rgba(255, 212, 0, 0.32);
+  background: rgba(255, 212, 0, 0.1);
+  color: #ffe67a;
+}
+
+/* Kripto birincil seçenekken kart ödemesini denemek için ikincil satır. */
+.coin-card__alt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 11px;
+  background: transparent;
+  color: var(--muted-2);
+  cursor: pointer;
+  font-size: 11px;
+  line-height: 1.35;
+  text-align: center;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.coin-card__alt:hover:not(:disabled) {
+  border-color: rgba(255, 61, 154, 0.4);
+  color: var(--muted);
+}
+
+.coin-card__alt:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .coin-methods {
   color: var(--muted-2);
   font-size: 11px;
@@ -2869,6 +2905,12 @@ ul {
 .coin-methods-note svg {
   flex: 0 0 auto;
   margin-top: 2px;
+}
+
+.coin-methods-note--warn {
+  border-color: rgba(255, 212, 0, 0.26);
+  background: rgba(255, 212, 0, 0.05);
+  color: var(--muted);
 }
 
 .coin-footnote {

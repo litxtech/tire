@@ -6,15 +6,19 @@ import { AppText } from '@/components/ui/AppText';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import {
   bannerImageErrorMessage,
+  campaignVideoErrorMessage,
   CAMPAIGN_PRESETS,
   CAMPAIGN_TEMPLATE_LIST,
   CampaignBannerPreview,
   CampaignGridTile,
   invalidateCampaignBanners,
+  openCampaignMedia,
   openCampaignWebSheet,
   pickCampaignBannerImage,
+  pickCampaignBannerVideo,
   refreshCampaignBanners,
   uploadCampaignBannerImage,
+  uploadCampaignBannerVideo,
   type CampaignBannerContent,
   type CampaignGridLayout,
 } from '@/features/campaigns';
@@ -40,7 +44,8 @@ import { ALL_FEATURES } from '@/features/featureControls/catalog';
 
 type BannerStatus = 'draft' | 'live' | 'paused' | 'expired';
 type Placement = 'discover_header' | 'discover_grid';
-type TargetKind = 'route' | 'web';
+type TargetKind = 'route' | 'web' | 'none';
+type MediaKind = 'image' | 'video';
 
 interface AdminBanner {
   id: string;
@@ -56,6 +61,8 @@ interface AdminBanner {
   note: string | null;
   note_en: string | null;
   image_url: string | null;
+  media_kind: string | null;
+  video_url: string | null;
   title_en: string | null;
   subtitle_en: string | null;
   cta_label_en: string | null;
@@ -86,6 +93,8 @@ interface Draft {
   note: string;
   noteEn: string;
   imageUrl: string;
+  mediaKind: MediaKind;
+  videoUrl: string;
   titleEn: string;
   subtitleEn: string;
   ctaLabelEn: string;
@@ -141,13 +150,36 @@ const SLOT_OPTIONS = [
 ];
 
 const TARGET_KIND_OPTIONS: { value: TargetKind; label: string; hint: string }[] = [
-  { value: 'route', label: 'Uygulama ekranı', hint: 'Sekme, sayfa veya özellik seç; uygulama içinde açılır.' },
+  { value: 'route', label: 'Uygulama ekranı', hint: 'Sekme, sayfa veya özellik seç; dokununca uygulama içinde açılır.' },
   {
     value: 'web',
     label: 'Web sayfası',
     hint: 'Adresi yaz; dokununca ekranın altından UYGULAMA İÇİNDE sayfa yükselir, harici tarayıcı açılmaz.',
   },
+  {
+    value: 'none',
+    label: 'Bağlantı yok',
+    hint: 'Bağlantı eklenmez; dokununca görsel veya video uygulama içinde TAM EKRAN açılır. Karo "SIGO" rozetiyle Sigo adına paylaşım olarak görünür.',
+  },
 ];
+
+const MEDIA_KIND_OPTIONS: { value: MediaKind; label: string; hint: string }[] = [
+  {
+    value: 'image',
+    label: 'Görsel',
+    hint: 'Resim yükle; karo resmi kaplar. Bağlantı yoksa dokununca tam ekran açılır.',
+  },
+  {
+    value: 'video',
+    label: 'Video',
+    hint: 'En fazla 1 dakikalık, 120 MB altı video yükle. Karo sessizce ilk 3 saniyeyi oynatıp durur; dokununca tam ekran hemen oynar.',
+  },
+];
+
+function isValidVideoUrl(value: string): boolean {
+  const url = value.trim();
+  return /^https:\/\/\S+$/.test(url) && url.length >= 12 && url.length <= 1000;
+}
 
 const STATUS_TONES: Record<BannerStatus, 'success' | 'warning' | 'neutral'> = {
   live: 'success',
@@ -295,6 +327,8 @@ function emptyDraft(): Draft {
     note: '',
     noteEn: '',
     imageUrl: '',
+    mediaKind: 'image',
+    videoUrl: '',
     titleEn: '',
     subtitleEn: '',
     ctaLabelEn: '',
@@ -326,11 +360,13 @@ function toDraft(row: AdminBanner): Draft {
     note: row.note ?? '',
     noteEn: row.note_en ?? '',
     imageUrl: row.image_url ?? '',
+    mediaKind: row.media_kind === 'video' ? 'video' : 'image',
+    videoUrl: row.video_url ?? '',
     titleEn: row.title_en ?? '',
     subtitleEn: row.subtitle_en ?? '',
     ctaLabelEn: row.cta_label_en ?? '',
     badgeEn: row.badge_en ?? '',
-    targetKind: row.target_kind === 'web' ? 'web' : 'route',
+    targetKind: row.target_kind === 'web' ? 'web' : row.target_kind === 'none' ? 'none' : 'route',
     targetKey: row.target_key,
     targetRoute: row.target_route ?? '',
     webUrl: row.web_url ?? '',
@@ -391,6 +427,9 @@ export default function AdminBannersScreen() {
   const [targetSearch, setTargetSearch] = useState('');
   const [imageBusy, setImageBusy] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
+  const [videoBusy, setVideoBusy] = useState(false);
+  const [videoProgress, setVideoProgress] = useState(0);
+  const [videoError, setVideoError] = useState<string | null>(null);
 
   const patch = (changes: Partial<Draft>) => setDraft((current) => (current ? { ...current, ...changes } : current));
 
@@ -405,6 +444,9 @@ export default function AdminBannersScreen() {
     setReason('');
     setImageError(null);
     setImageBusy(false);
+    setVideoError(null);
+    setVideoProgress(0);
+    setVideoBusy(false);
     setTargetGroup(TARGET_GROUPS[0]?.title ?? '');
     setTargetSearch('');
     setDraft(emptyDraft());
@@ -415,6 +457,9 @@ export default function AdminBannersScreen() {
     setReason('');
     setImageError(null);
     setImageBusy(false);
+    setVideoError(null);
+    setVideoProgress(0);
+    setVideoBusy(false);
     const group = TARGET_BY_KEY.get(row.target_key)?.groupTitle;
     setTargetGroup(group && TARGET_GROUPS.some((item) => item.title === group) ? group : (TARGET_GROUPS[0]?.title ?? ''));
     setTargetSearch('');
@@ -461,6 +506,26 @@ export default function AdminBannersScreen() {
     }
   };
 
+  /** Videoyu galeriden seçer, sıkıştırıp herkese açık kovaya yükler. */
+  const chooseVideo = async () => {
+    setVideoError(null);
+    setVideoProgress(0);
+    setVideoBusy(true);
+    try {
+      const file = await pickCampaignBannerVideo();
+      if (!file) {
+        setVideoBusy(false);
+        return;
+      }
+      const url = await uploadCampaignBannerVideo(file, (ratio) => setVideoProgress(ratio));
+      patch({ videoUrl: url });
+      setVideoBusy(false);
+    } catch (caught) {
+      setVideoBusy(false);
+      setVideoError(campaignVideoErrorMessage(caught));
+    }
+  };
+
   const save = async () => {
     if (!draft) return;
     const title = draft.title.trim();
@@ -479,8 +544,17 @@ export default function AdminBannersScreen() {
         setError('Web adresini tam yazın: https:// ile başlar, boşluk içermez, en fazla 500 karakter.');
         return;
       }
-    } else if (!draft.targetRoute) {
+    } else if (draft.targetKind === 'route' && !draft.targetRoute) {
       setError('Bannerın dokununca açacağı sekmeyi veya özelliği seçin.');
+      return;
+    }
+    const mediaKind: MediaKind = draft.placement === 'discover_grid' ? draft.mediaKind : 'image';
+    if (mediaKind === 'video' && !isValidVideoUrl(draft.videoUrl)) {
+      setError('Önce galeriden bir video yükleyin.');
+      return;
+    }
+    if (draft.targetKind === 'none' && mediaKind !== 'video' && !draft.imageUrl.trim()) {
+      setError('Bağlantı olmadan yayınlamak için önce bir görsel yükleyin ya da medyayı videoya çevirin.');
       return;
     }
     const endsAt =
@@ -512,13 +586,20 @@ export default function AdminBannersScreen() {
         p_note: note || null,
         p_note_en: optionalText(draft.noteEn),
         p_image_url: draft.imageUrl.trim() || null,
+        p_media_kind: mediaKind,
+        p_video_url: mediaKind === 'video' ? draft.videoUrl.trim() : null,
         p_title_en: optionalText(draft.titleEn),
         p_subtitle_en: optionalText(draft.subtitleEn),
         p_cta_label_en: optionalText(draft.ctaLabelEn, 1),
         p_badge_en: optionalText(draft.badgeEn, 1),
         p_target_kind: draft.targetKind,
-        p_target_key: draft.targetKind === 'web' ? draft.targetKey || WEB_TARGET_KEY : draft.targetKey,
-        p_target_route: draft.targetKind === 'web' ? null : draft.targetRoute,
+        p_target_key:
+          draft.targetKind === 'web'
+            ? WEB_TARGET_KEY
+            : draft.targetKind === 'none'
+              ? 'none'
+              : draft.targetKey,
+        p_target_route: draft.targetKind === 'route' ? draft.targetRoute : null,
         p_web_url: draft.targetKind === 'web' ? webUrl : null,
         p_status: draft.status,
         p_priority: Number(draft.priority) || 100,
@@ -527,10 +608,16 @@ export default function AdminBannersScreen() {
         p_reason: reason.trim() || null,
       });
       setBusy(false);
+      const reveal =
+        draft.targetKind === 'none'
+          ? mediaKind === 'video'
+            ? ' Bağlantı yok: dokununca video tam ekran oynar.'
+            : ' Bağlantı yok: dokununca görsel tam ekran açılır.'
+          : '';
       const where =
-        draft.placement === 'discover_grid'
+        (draft.placement === 'discover_grid'
           ? `Keşfet penceresinde ${slotLabel(clampSlot(draft.slot))} sırasına yerleşir.`
-          : 'Keşfet başlığında birkaç saniye içinde görünür.';
+          : 'Keşfet başlığında birkaç saniye içinde görünür.') + reveal;
       setDraft(null);
       setNotice(
         draft.status === 'live'
@@ -603,9 +690,10 @@ export default function AdminBannersScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl, gap: spacing.sm }} keyboardShouldPersistTaps="handled">
         {notice ? <InfoBanner tone="info">{notice}</InfoBanner> : null}
         <InfoBanner>
-          Bannerın metnini, görselini, şeklini ve dokununca açacağı ekranı buradan seçin. Kod veya bağlantı adresi
-          yazmanıza gerek yok; hazır kampanyalardan birini seçip metni değiştirmeniz yeterli. Web adresi verdiğinizde
-          sayfa harici tarayıcıda değil, uygulamanın içinde alttan açılır.
+          Keşfet penceresine istediğiniz zaman görsel veya video koyup yayınlayabilirsiniz. Bağlantı eklerseniz
+          dokununca oraya gider (web adresi uygulama içinde açılır); “Bağlantı yok” derseniz dokununca görsel veya
+          video tam ekran açılır ve karo “SIGO” rozetiyle Sigo adına paylaşım olarak görünür. Dilediğiniz an
+          düzenleyebilir, duraklatabilir veya silebilirsiniz.
         </InfoBanner>
 
         {canManage ? (
@@ -630,6 +718,9 @@ export default function AdminBannersScreen() {
             badge: row.badge,
             note: row.note,
             image: row.image_url,
+            mediaKind: row.media_kind === 'video' && row.video_url ? 'video' : 'image',
+            videoUrl: row.video_url,
+            linkless: row.target_kind === 'none',
           };
           const size = gridPreviewSize(layout);
           return (
@@ -639,7 +730,11 @@ export default function AdminBannersScreen() {
               subtitle={
                 grid
                   ? `${placementLabel(row.placement)} · ${slotLabel(row.slot)} · ${
-                      row.target_kind === 'web' ? `web: ${hostOf(row.web_url ?? '')}` : targetLabel(row.target_key, row.target_route)
+                      row.target_kind === 'web'
+                        ? `web: ${hostOf(row.web_url ?? '')}`
+                        : row.target_kind === 'none'
+                          ? `${row.media_kind === 'video' ? 'video' : 'görsel'} · bağlantı yok (tam ekran)`
+                          : targetLabel(row.target_key, row.target_route)
                     }`
                   : `${targetLabel(row.target_key, row.target_route)} · ${priorityLabel(row.priority)}`
               }
@@ -647,7 +742,7 @@ export default function AdminBannersScreen() {
             >
               {grid ? (
                 <View style={{ gap: spacing.xs }}>
-                  <CampaignGridTile banner={content} layout={layout} width={size.width} height={size.height} onPress={() => undefined} />
+                  <CampaignGridTile banner={content} layout={layout} width={size.width} height={size.height} autoplay={false} onPress={() => undefined} />
                   <AppText variant="small" color={colors.muted}>
                     {LAYOUT_OPTIONS.find((option) => option.value === layout)?.label} · ızgarada {slotLabel(row.slot)}
                   </AppText>
@@ -700,7 +795,7 @@ export default function AdminBannersScreen() {
             <ActionPill
               label={draft?.status === 'live' ? 'Kaydet ve yayında tut' : 'Kaydet'}
               icon={busy ? 'hourglass-outline' : 'checkmark'}
-              disabled={busy || imageBusy}
+              disabled={busy || imageBusy || videoBusy}
               onPress={save}
             />
           </View>
@@ -732,7 +827,13 @@ export default function AdminBannersScreen() {
                       key={option.value}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
-                      onPress={() => patch({ placement: option.value })}
+                      onPress={() =>
+                        patch(
+                          option.value === 'discover_header' && draft.targetKind === 'none'
+                            ? { placement: option.value, targetKind: 'route' }
+                            : { placement: option.value }
+                        )
+                      }
                       style={[styles.chip, selected ? styles.chipSelected : null]}
                     >
                       {selected ? <Ionicons name="checkmark-circle" size={13} color={colors.accent} /> : null}
@@ -858,6 +959,7 @@ export default function AdminBannersScreen() {
                           layout="window"
                           width={150}
                           height={Math.round(150 * TILE_RATIO)}
+                          autoplay={false}
                           onPress={() => undefined}
                         />
                       ) : (
@@ -885,9 +987,69 @@ export default function AdminBannersScreen() {
 
             {draft.placement === 'discover_grid' ? (
               <Block
-                title="Banner görseli (isteğe bağlı)"
-                hint="Kendi resminizi yükleyin; yüklemezseniz şablonun parıltılı zemini kullanılır. Resim ızgarada olduğu gibi kırpılır."
+                title="Medya"
+                hint="Pencereye görsel ya da video koyun. Video en fazla 1 dakika ve 120 MB; dikey (9:16) en iyi görünür."
               >
+                <View style={styles.chipWrap}>
+                  {MEDIA_KIND_OPTIONS.map((option) => {
+                    const selected = draft.mediaKind === option.value;
+                    return (
+                      <Pressable
+                        key={option.value}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        onPress={() => patch({ mediaKind: option.value })}
+                        style={[styles.chip, selected ? styles.chipSelected : null]}
+                      >
+                        {selected ? <Ionicons name="checkmark-circle" size={13} color={colors.accent} /> : null}
+                        <AppText variant="small" color={selected ? colors.accent : colors.text}>
+                          {option.label}
+                        </AppText>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <AppText variant="small" color={colors.muted}>
+                  {(MEDIA_KIND_OPTIONS.find((option) => option.value === draft.mediaKind) ?? MEDIA_KIND_OPTIONS[0]).hint}
+                </AppText>
+
+                {draft.mediaKind === 'video' ? (
+                  <View style={{ gap: spacing.xs }}>
+                    <ActionPill
+                      label={
+                        videoBusy
+                          ? `Yükleniyor… %${Math.round(videoProgress * 100)}`
+                          : draft.videoUrl
+                            ? 'Videoyu değiştir'
+                            : 'Galeriden video yükle'
+                      }
+                      icon={videoBusy ? 'hourglass-outline' : 'videocam-outline'}
+                      tone={draft.videoUrl ? 'neutral' : 'accent'}
+                      disabled={videoBusy}
+                      onPress={() => void chooseVideo()}
+                    />
+                    {draft.videoUrl && !videoBusy ? (
+                      <ActionPill
+                        label="Videoyu kaldır"
+                        icon="close-circle-outline"
+                        tone="neutral"
+                        disabled={videoBusy}
+                        onPress={() => {
+                          setVideoError(null);
+                          setVideoProgress(0);
+                          patch({ videoUrl: '' });
+                        }}
+                      />
+                    ) : null}
+                    <AppText variant="small" color={videoError ? colors.danger : colors.muted} numberOfLines={3}>
+                      {videoError ??
+                        (draft.videoUrl
+                          ? 'Video yüklendi. Kare ilk 3 saniyeyi sessiz oynatıp durur; bağlantı yoksa dokununca tam ekran oynar.'
+                          : 'MP4, MOV veya WebM · en fazla 1 dakika ve 120 MB.')}
+                    </AppText>
+                  </View>
+                ) : null}
+
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
                   <Pressable
                     accessibilityRole="button"
@@ -905,7 +1067,7 @@ export default function AdminBannersScreen() {
                       <View style={styles.imageTileInner}>
                         <Ionicons name="image-outline" size={22} color={colors.muted} />
                         <AppText variant="small" color={colors.muted}>
-                          {imageBusy ? 'Yükleniyor…' : 'Resim seç'}
+                          {imageBusy ? 'Yükleniyor…' : draft.mediaKind === 'video' ? 'Kapak seç' : 'Resim seç'}
                         </AppText>
                       </View>
                     )}
@@ -917,7 +1079,7 @@ export default function AdminBannersScreen() {
                   </Pressable>
                   <View style={{ flex: 1, gap: spacing.xs }}>
                     <ActionPill
-                      label={draft.imageUrl ? 'Resmi değiştir' : 'Galeriden resim yükle'}
+                      label={draft.imageUrl ? 'Resmi değiştir' : draft.mediaKind === 'video' ? 'Kapak resmi yükle (isteğe bağlı)' : 'Galeriden resim yükle'}
                       icon={imageBusy ? 'hourglass-outline' : 'cloud-upload-outline'}
                       tone={draft.imageUrl ? 'neutral' : 'accent'}
                       disabled={imageBusy}
@@ -936,10 +1098,20 @@ export default function AdminBannersScreen() {
                       />
                     ) : null}
                     <AppText variant="small" color={imageError ? colors.danger : colors.muted} numberOfLines={3}>
-                      {imageError ?? (draft.imageUrl ? 'Yüklendi; kampanya yayına girince ızgarada görünür.' : 'JPG/PNG/WebP, en fazla 16 MB.')}
+                      {imageError ??
+                        (draft.imageUrl
+                          ? 'Yüklendi; kampanya yayına girince ızgarada görünür.'
+                          : draft.mediaKind === 'video'
+                            ? 'Kapak için JPG/PNG/WebP, en fazla 16 MB.'
+                            : 'JPG/PNG/WebP, en fazla 16 MB.')}
                     </AppText>
                   </View>
                 </View>
+                {draft.mediaKind === 'video' ? (
+                  <AppText variant="small" color={colors.muted}>
+                    Kapak resmi (isteğe bağlı): yüklemezseniz kare koyu zemin ve oynat simgesiyle görünür.
+                  </AppText>
+                ) : null}
               </Block>
             ) : null}
 
@@ -992,7 +1164,10 @@ export default function AdminBannersScreen() {
               hint={(TARGET_KIND_OPTIONS.find((option) => option.value === draft.targetKind) ?? TARGET_KIND_OPTIONS[0]).hint}
             >
               <View style={styles.chipWrap}>
-                {TARGET_KIND_OPTIONS.map((option) => {
+                {(draft.placement === 'discover_grid'
+                  ? TARGET_KIND_OPTIONS
+                  : TARGET_KIND_OPTIONS.filter((option) => option.value !== 'none')
+                ).map((option) => {
                   const selected = draft.targetKind === option.value;
                   return (
                     <Pressable
@@ -1011,7 +1186,29 @@ export default function AdminBannersScreen() {
                 })}
               </View>
 
-              {draft.targetKind === 'web' ? (
+              {draft.targetKind === 'none' ? (
+                <View style={{ gap: spacing.sm }}>
+                  <AppText variant="small" color={colors.muted}>
+                    {draft.mediaKind === 'video'
+                      ? 'Bağlantı eklenmeyecek. Dokununca video uygulama içinde tam ekran oynar; karo "SIGO" rozetiyle resmi paylaşım olarak görünür.'
+                      : 'Bağlantı eklenmeyecek. Dokununca görsel uygulama içinde tam ekran açılır; karo "SIGO" rozetiyle resmi paylaşım olarak görünür.'}
+                  </AppText>
+                  {hasLinklessMedia(draft) ? (
+                    <ActionPill
+                      label="Tam ekran dene"
+                      icon="expand-outline"
+                      tone="neutral"
+                      onPress={() => openLinklessPreview(draft)}
+                    />
+                  ) : (
+                    <AppText variant="small" color={colors.danger}>
+                      {draft.mediaKind === 'video'
+                        ? 'Önce yukarıdan bir video yükleyin.'
+                        : 'Önce yukarıdan bir görsel yükleyin.'}
+                    </AppText>
+                  )}
+                </View>
+              ) : draft.targetKind === 'web' ? (
                 <>
                   <Field
                     label="Web adresi (https:// ile)"
@@ -1198,7 +1395,11 @@ function GridPreview({ draft }: { draft: Draft }) {
         onPress={() => undefined}
       />
       <AppText variant="small" color={colors.muted}>
-        {draft.targetKind === 'web'
+        {draft.targetKind === 'none'
+          ? draft.mediaKind === 'video'
+            ? 'Dokununca video tam ekran oynar.'
+            : 'Dokununca görsel tam ekran açılır.'
+          : draft.targetKind === 'web'
           ? draft.webUrl.trim()
             ? `Dokununca uygulama içinde ${hostOf(draft.webUrl.trim())} açılır.`
             : 'Dokununca uygulama içinde web sayfası açılır; adresi aşağıda yazın.'
@@ -1220,7 +1421,28 @@ function previewOf(draft: Draft): CampaignBannerContent {
     badge: draft.badge.trim() || null,
     note: draft.note.trim() || null,
     image: draft.imageUrl.trim() || null,
+    mediaKind: draft.mediaKind === 'video' && draft.videoUrl.trim() ? 'video' : 'image',
+    videoUrl: draft.videoUrl.trim() || null,
+    linkless: draft.targetKind === 'none',
   };
+}
+
+/** Bağlantısız yayın için gösterilecek medya hazır mı? */
+function hasLinklessMedia(draft: Draft): boolean {
+  if (draft.mediaKind === 'video') return isValidVideoUrl(draft.videoUrl);
+  return Boolean(draft.imageUrl.trim());
+}
+
+/** Yöneticinin "Bağlantı yok" yayınını kaydetmeden önce tam ekran denemesi. */
+function openLinklessPreview(draft: Draft): void {
+  openCampaignMedia({
+    id: draft.id || 'preview',
+    kind: draft.mediaKind === 'video' ? 'video' : 'image',
+    title: draft.title.trim() || 'SIGO',
+    subtitle: draft.subtitle.trim() || null,
+    imageUrl: draft.imageUrl.trim() || null,
+    videoUrl: draft.mediaKind === 'video' ? draft.videoUrl.trim() || null : null,
+  });
 }
 
 function Block({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {

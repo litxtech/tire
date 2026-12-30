@@ -10,7 +10,11 @@ export type TaskCondition =
   | 'email_verified'
   | 'first_call'
   | 'profile_views'
-  | 'invite_verified';
+  | 'invite_verified'
+  | 'first_message'
+  | 'story_share'
+  | 'feed_comment'
+  | 'feed_like';
 
 export type TaskNotificationKind =
   | 'daily_tasks'
@@ -224,6 +228,10 @@ const CONDITION_LABEL_CODES: Record<TaskCondition, string> = {
   first_call: 'firstCall',
   profile_views: 'profileViews',
   invite_verified: 'inviteVerified',
+  first_message: 'firstMessage',
+  story_share: 'storyShare',
+  feed_comment: 'feedComment',
+  feed_like: 'feedLike',
 };
 
 export function conditionLabelCode(condition: TaskCondition): string {

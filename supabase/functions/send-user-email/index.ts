@@ -92,7 +92,8 @@ Deno.serve(async (req) => {
 
       for (const email of emails) {
         try {
-          const token = email.unsubscribe_token;
+          const isAgencyPortal = email.kind === 'agency_portal_credentials';
+          const token = isAgencyPortal ? null : email.unsubscribe_token;
           const unsubscribeUrl = token
             ? `https://sigochat.com/unsubscribe/?token=${encodeURIComponent(token)}`
             : undefined;
@@ -102,7 +103,16 @@ Deno.serve(async (req) => {
           const isWelcome = email.kind === 'welcome';
           const isAccountDeleted = email.kind === 'account_deleted';
           const isMissedCall = email.kind === 'missed_call';
-          const html = isWelcome
+          const html = isAgencyPortal
+            ? (email.body_html || renderSigoEmail({
+                preheader: `${email.subject} — Sigo`,
+                badge: 'AGENCY PORTAL',
+                title: email.subject,
+                bodyHtml: renderEmailBody(email.body_text, null),
+                footerNote: 'This transactional email was sent by the Sigo Agency Portal.',
+                showStoreBadges: false,
+              }))
+            : isWelcome
             ? renderSigoWelcomeEmail({
                 firstName: email.recipient_name,
                 unsubscribeUrl,

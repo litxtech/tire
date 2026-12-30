@@ -83,12 +83,18 @@ function FiltersSheet({
   const countries = useMemo(() => searchCountries(countryQuery, language), [countryQuery, language]);
 
   const toggleCountry = (code: string) => {
-    setDraft((prev) => ({
-      ...prev,
-      countryCodes: prev.countryCodes.includes(code)
-        ? prev.countryCodes.filter((entry) => entry !== code)
-        : [...prev.countryCodes, code],
-    }));
+    setDraft((prev) => {
+      const selected = prev.countryCodes.includes(code);
+      return {
+        ...prev,
+        countryCodes: selected
+          ? prev.countryCodes.filter((entry) => entry !== code)
+          : [...prev.countryCodes, code],
+        // Liste her zaman çevrimiçiler en başta olacak şekilde tüm kullanıcıları
+        // gösterir; çevrimiçi filtresi kaldırıldı.
+        onlineOnly: false,
+      };
+    });
   };
 
   const toggleLanguage = (code: string) => {
@@ -251,24 +257,6 @@ function FiltersSheet({
             contentContainerStyle={{ paddingBottom: spacing.sm }}
             ListHeaderComponent={
               <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.md, gap: spacing.lg }}>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: spacing.md,
-                  }}
-                >
-                  <AppText variant="body">{t('discover.filterOnline')}</AppText>
-                  <Switch
-                    value={draft.onlineOnly}
-                    onValueChange={(value) => setDraft((prev) => ({ ...prev, onlineOnly: value }))}
-                    trackColor={{ false: colors.surfaceStrong, true: colors.accent }}
-                    thumbColor={colors.background}
-                    ios_backgroundColor={colors.surfaceStrong}
-                  />
-                </View>
-
                 <View style={{ gap: spacing.sm }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                     <AppText variant="body">{t('discover.filterPrice')}</AppText>

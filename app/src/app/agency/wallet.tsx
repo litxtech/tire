@@ -1,12 +1,9 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { View } from 'react-native';
-import { AppText } from '@/components/ui/AppText';
-import { BackHeader } from '@/components/ui/BackHeader';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Screen } from '@/components/ui/Screen';
-import { colors, spacing } from '@/constants/theme';
+import { AppText, BackHeader, Button, Card, Screen } from '@/features/agency/shell';
+import { colors, spacing } from '@/features/agency/palette';
 import { useI18n } from '@/i18n';
 import { fetchAgencyWallet } from '@/features/agency/api';
 import { dateTimeLabel, money } from '@/features/agency/format';
@@ -22,6 +19,14 @@ import {
 } from '@/features/agency/ui';
 
 export default function AgencyWalletScreen() {
+  return (
+    <FeatureGuard feature="agency.wallet">
+      <AgencyWalletScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyWalletScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const params = useLocalSearchParams<{ agencyId?: string }>();
@@ -36,7 +41,7 @@ export default function AgencyWalletScreen() {
 
   if (meLoading && !membership) {
     return (
-      <Screen scroll>
+      <Screen scroll tab="wallet">
         <BackHeader title={t('agency.wallet.title')} fallbackHref="/agency" />
         <LoadingBlock />
       </Screen>
@@ -44,7 +49,7 @@ export default function AgencyWalletScreen() {
   }
   if (meError) {
     return (
-      <Screen scroll>
+      <Screen scroll tab="wallet">
         <BackHeader title={t('agency.wallet.title')} fallbackHref="/agency" />
         <ErrorBlock message={t(meError)} onRetry={() => void reloadMe()} />
       </Screen>
@@ -52,7 +57,7 @@ export default function AgencyWalletScreen() {
   }
   if (!membership || !capabilities.viewFinance) {
     return (
-      <Screen scroll>
+      <Screen scroll tab="wallet">
         <BackHeader title={t('agency.wallet.title')} fallbackHref="/agency" />
         <EmptyState
           icon="lock-closed-outline"
@@ -69,7 +74,7 @@ export default function AgencyWalletScreen() {
   const transactions = data?.transactions ?? [];
 
   return (
-    <Screen scroll>
+    <Screen scroll tab="wallet">
       <BackHeader title={t('agency.wallet.title')} fallbackHref="/agency" />
       <View style={{ gap: spacing.lg, paddingBottom: spacing.xxl }}>
         <AppText variant="caption" color={colors.textSecondary}>
@@ -143,7 +148,7 @@ export default function AgencyWalletScreen() {
           </AppText>
         ) : null}
 
-        <SectionHeader title={t('agency.wallet.transactions')} />
+        <SectionHeader icon='swap-horizontal-outline' title={t('agency.wallet.transactions')} />
         {data && transactions.length === 0 ? (
           <EmptyState icon="swap-vertical-outline" title={t('agency.wallet.emptyTransactions')} />
         ) : null}

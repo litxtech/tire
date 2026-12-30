@@ -28,6 +28,20 @@ function getFallbackDateFormatter(locale: string): Intl.DateTimeFormat | null {
   return formatter;
 }
 
+/** "Buradaydı · Ara" etiketinin görüneceği en eski son görülme: 4 gün. */
+export const WAS_HERE_WINDOW_MS = 4 * 24 * 60 * 60 * 1000;
+
+/**
+ * Çevrimdışı kartın "Buradaydı · Ara" etiketi için son görülme kapısı:
+ * son 4 gün içinde görülmüşse true, daha eskiyse veya görülme gizliyse false.
+ */
+export function wasHereRecently(iso: string | null | undefined): boolean {
+  if (!iso) return false;
+  const then = Date.parse(iso);
+  if (Number.isNaN(then)) return false;
+  return Date.now() - then <= WAS_HERE_WINDOW_MS;
+}
+
 /** "5 dakika önce" benzeri göreli zaman; Intl desteklenmezse tarih döner. */
 export function formatLastSeen(iso: string | null, locale: string): string | null {
   if (!iso) return null;

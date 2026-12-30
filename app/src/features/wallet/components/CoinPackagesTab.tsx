@@ -14,12 +14,14 @@ import {
 import type { CoinPackage } from '@/features/coins/packages';
 import type { CoinWallet } from '@/features/coins/types';
 import type { CoinPackagePricing } from '@/features/coins/useCoinPackagePricing';
+import { hasStorePrice, storeCatalogLoaded } from '@/features/coins/useCoinPackagePricing';
 import type { CoinPriceInfo } from '@/features/payments/useCoinBilling';
 import { useTheme } from '@/features/theme/ThemeProvider';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 import { formatNumberValue } from '@/i18n/formatting';
 import { PACKAGE_NAME_KEYS } from '../ui';
+import { WebLinkoutCard } from './WebLinkoutCard';
 import { walletVisuals } from '../walletVisuals';
 
 type NoticeTone = 'info' | 'success' | 'error';
@@ -55,11 +57,20 @@ export function CoinPackagesTab({
 }) {
   const { t, locale } = useI18n();
   const router = useRouter();
+  // Mağaza kataloğu geldiğinde fiyatı olmayan SKU satışta değildir: Play'de
+  // oluşturulmamış/Active olmayan ürün dokununca "Ödeme başlatılamadı" verirdi.
+  const storeCatalogReady = storeCatalogLoaded(priceByCode);
+  function isOnSale(pkg: CoinPackage): boolean {
+    return !storeCatalogReady || hasStorePrice(priceByCode, pkg.code);
+  }
+  const sellablePackages = storeCatalogReady
+    ? packages.filter((pkg) => isOnSale(pkg))
+    : packages;
   const shortfall =
     needCoins && needCoins > wallet.totalCoins ? needCoins - wallet.totalCoins : 0;
   const suggestion =
     shortfall > 0
-      ? packages
+      ? sellablePackages
           .filter((pkg) => pkg.totalCoins >= shortfall)
           .sort((a, b) => a.totalCoins - b.totalCoins)[0] ?? null
       : null;
@@ -161,6 +172,7 @@ export function CoinPackagesTab({
               key={pkg.id}
               pkg={pkg}
               configured={configured}
+              unavailable={!isOnSale(pkg)}
               buying={buyingId === pkg.id || buyingCode === pkg.code}
               displayPrice={
                 pricing.formatPrice(pkg, priceByCode[pkg.code] ?? null).primary
@@ -186,6 +198,8 @@ export function CoinPackagesTab({
           </AppText>
         </View>
       )}
+
+      <WebLinkoutCard />
 
       <View
         style={{

@@ -28,12 +28,20 @@ export const KEYBOARD_GAP = spacing.md;
 export function useKeyboardLift({
   enabled = NEEDS_MANUAL_LIFT,
   gap = KEYBOARD_GAP,
+  animate = true,
 }: {
   enabled?: boolean;
   gap?: number;
+  /**
+   * `false` iken yalnızca `height`/`duration` izlenir, `lift` animasyonu
+   * çalıştırılmaz. Çağıran kendi native sürücülü transform animasyonunu
+   * sürdüğünde (bkz. CallChatOverlay) gereksiz JS sürücülü animasyon olmasın.
+   */
+  animate?: boolean;
 } = {}) {
   const [lift] = useState(() => new Animated.Value(0));
   const [height, setHeight] = useState(0);
+  const [duration, setDuration] = useState(0);
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -42,32 +50,40 @@ export function useKeyboardLift({
       Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
       (event) => {
         const raised = event.endCoordinates.height + gap;
+        const ms = Math.max(event.duration ?? 0, 180);
         setHeight(raised);
-        Animated.timing(lift, {
-          toValue: raised,
-          duration: Math.max(event.duration ?? 0, 180),
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: false,
-        }).start();
+        setDuration(ms);
+        if (animate) {
+          Animated.timing(lift, {
+            toValue: raised,
+            duration: ms,
+            easing: Easing.out(Easing.quad),
+            useNativeDriver: false,
+          }).start();
+        }
       }
     );
     const hidden = Keyboard.addListener(
       Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
       (event) => {
+        const ms = Math.max(event.duration ?? 0, 160);
         setHeight(0);
-        Animated.timing(lift, {
-          toValue: 0,
-          duration: Math.max(event.duration ?? 0, 160),
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: false,
-        }).start();
+        setDuration(ms);
+        if (animate) {
+          Animated.timing(lift, {
+            toValue: 0,
+            duration: ms,
+            easing: Easing.out(Easing.quad),
+            useNativeDriver: false,
+          }).start();
+        }
       }
     );
     return () => {
       shown.remove();
       hidden.remove();
     };
-  }, [enabled, gap, lift]);
+  }, [enabled, gap, lift, animate]);
 
-  return { lift, height };
+  return { lift, height, duration };
 }

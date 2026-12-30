@@ -13,9 +13,12 @@
     "@supabase/supabase-js": "^2.120.0",
     "expo": "~58.1.2",
     "expo-apple-authentication": "~58.0.3",
+    "expo-application": "~58.1.2",
+    "expo-asset": "~58.0.21",
     "expo-audio": "~58.0.12",
     "expo-blur": "~58.0.6",
     "expo-build-properties": "~58.0.12",
+    "expo-camera": "~58.0.15",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",
@@ -23,6 +26,7 @@
     "expo-device": "~58.0.5",
     "expo-file-system": "~58.0.17",
     "expo-font": "~58.0.12",
+    "expo-haptics": "~58.0.8",
     "expo-iap": "^6.7.3",
     "expo-image": "~58.0.19",
     "expo-image-manipulator": "~58.0.16",
@@ -39,6 +43,7 @@
     "expo-speech-recognition": "^58.2.0",
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.6",
+    "expo-store-review": "~58.0.3",
     "expo-video": "~58.0.14",
     "expo-video-thumbnails": "~58.0.3",
     "expo-web-browser": "~58.1.0",
@@ -48,6 +53,7 @@
     "react-native-compressor": "1.19.4",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
+    "react-native-view-shot": "6.1.1",
     "react-native-webview": "14.0.1"
   },
   "devDependencies": {
@@ -69,6 +75,8 @@
     "i18n:verify": "node scripts/verify-localization.cjs",
     "i18n:test": "node scripts/test-localization.cjs",
     "test:agency": "node scripts/test-agency-contract.cjs",
+    "test:links": "node scripts/test-message-links.cjs",
+    "test:live": "node scripts/test-live-contract.cjs",
     "postinstall": "patch-package"
   },
   "private": true

@@ -27,6 +27,7 @@ import {
   listNotifications,
   markNotificationsRead,
 } from '@/features/notifications/api';
+import { ImageLightbox } from '@/features/notifications/components/ImageLightbox';
 import { NotificationRow } from '@/features/notifications/components/NotificationRow';
 import { rememberNotificationEntry } from '@/features/notifications/detailCache';
 import { adminAlertLink, notificationTarget } from '@/features/notifications/describe';
@@ -103,6 +104,7 @@ function NotificationsScreenInner() {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [actionEntry, setActionEntry] = useState<NotificationEntry | null>(null);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loadedAt, setLoadedAt] = useState(initialCache?.loadedAt ?? 0);
 
@@ -127,6 +129,7 @@ function NotificationsScreenInner() {
     setSelecting(false);
     setSelected(new Set());
     setActionEntry(null);
+    setLightboxUrl(null);
   }
 
   useEffect(() => {
@@ -353,6 +356,7 @@ function NotificationsScreenInner() {
       if (
         (entry.kind === 'friend_accept' ||
           entry.kind === 'profile_view' ||
+          (entry.kind === 'friend_request' && dataString(entry.data, 'mode') === 'kind') ||
           (entry.kind === 'gift' && !dataString(entry.data, 'post_id'))) &&
         entry.actor
       ) {
@@ -411,6 +415,28 @@ function NotificationsScreenInner() {
       setActionEntry(entry);
     },
     [selecting]
+  );
+
+  // Küçük görsele dokununca tam ekran görüntüleyici açılır; satır tıklamasıyla
+  // aynı işleyici kullanıldığı için kimlik sabit kalır.
+  const onImagePress = useCallback((_entry: NotificationEntry, url: string) => {
+    setLightboxUrl(url);
+  }, []);
+
+  // Satır çizici referansı sabit: seçim durumu gibi değişimler tüm görünür
+  // satırları yeniden çizmez; yalnızca ilgili satır güncellenir.
+  const renderEntry = useCallback(
+    ({ item }: { item: NotificationEntry }) => (
+      <NotificationRow
+        entry={item}
+        selecting={selecting}
+        selected={selected.has(item.key)}
+        onPress={onPressEntry}
+        onLongPress={onLongPressEntry}
+        onImagePress={onImagePress}
+      />
+    ),
+    [selecting, selected, onPressEntry, onLongPressEntry, onImagePress]
   );
 
   if (authLoading) {
@@ -559,15 +585,7 @@ function NotificationsScreenInner() {
           windowSize={5}
           removeClippedSubviews={Platform.OS === 'android'}
           updateCellsBatchingPeriod={40}
-          renderItem={({ item }) => (
-            <NotificationRow
-              entry={item}
-              selecting={selecting}
-              selected={selected.has(item.key)}
-              onPress={onPressEntry}
-              onLongPress={onLongPressEntry}
-            />
-          )}
+          renderItem={renderEntry}
           ListFooterComponent={
             loadingMore ? (
               <View style={{ paddingVertical: spacing.lg, alignItems: 'center' }}>
@@ -634,6 +652,8 @@ function NotificationsScreenInner() {
           />
         </View>
       ) : null}
+
+      <ImageLightbox uri={lightboxUrl} onClose={() => setLightboxUrl(null)} />
 
       <BottomSheet
         visible={Boolean(actionEntry)}

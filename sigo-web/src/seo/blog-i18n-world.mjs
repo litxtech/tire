@@ -25,14 +25,14 @@ export const WORLD_POSTS = [
     "Qu'est-ce que Sigo Chat ? L'appli de chat privé 18+.",
     "Sigo Chat est le nom que beaucoup utilisent pour Sigo, une application de découverte sociale réservée aux adultes et centrée sur les conversations privées en tête-à-tête. Voici ce qu’elle fait, ce qu’elle laisse volontairement de côté et comment reconnaître l’application officielle.",
     [
-      ['Ce pour quoi Sigo est conçu', 'Sigo s’adresse aux adultes de 18 ans et plus qui veulent rencontrer des gens à proximité sans fil public ni course aux abonnés. Vous parcourez des profils par distance approximative, ouvrez celui qui vous intéresse et démarrez une discussion privée.'],
+      ['Ce pour quoi Sigo est conçu', 'Sigo s’adresse aux adultes de 18 ans et plus qui veulent rencontrer des gens à proximité avec un fil optionnel ni course aux abonnés. Vous parcourez des profils par distance approximative, ouvrez celui qui vous intéresse et démarrez une discussion privée.'],
       ['Des fonctions qui gardent le contrôle', 'La traduction intégrée aide quand les langues diffèrent, et les appels vocaux ou vidéo ne démarrent que depuis une discussion existante. Le même compte fonctionne sur iOS, Android et le web, tandis que la localisation reste approximative.'],
       ['Comment reconnaître l’application officielle', 'Téléchargez uniquement depuis les liens de sigochat.com. Sur iOS, l’application s’appelle « Sigo Video Call » par LitxTech ; sur Android, le paquet est com.sigo.litxtech. Des noms proches comme SUGO appartiennent à d’autres éditeurs.'],
     ],
     [
       'Téléchargez uniquement depuis sigochat.com.',
       'Vérifiez LitxTech comme éditeur dans la boutique.',
-      'Sigo n’a ni fil public ni classement d’abonnés.',
+      'Sigo traite le fil comme optionnel et n’a pas de classement d’abonnés.',
       'Sur Android, le paquet officiel est com.sigo.litxtech.',
     ],
   ),
@@ -81,14 +81,14 @@ export const WORLD_POSTS = [
     'Was ist Sigo Chat? Die private Chat-App ab 18 erklärt.',
     'Sigo Chat nennen viele Sigo, eine App für soziale Entdeckung für Erwachsene, die auf private Einzelgespräche setzt. Dieser Überblick zeigt, was sie macht, was sie bewusst weglässt und wie Sie die offizielle App von ähnlichen Namen unterscheiden.',
     [
-      ['Wofür Sigo gedacht ist', 'Sigo ist für Erwachsene ab 18, die Menschen in der Nähe ohne öffentlichen Feed oder Follower-Wettbewerb kennenlernen wollen. Sie sehen Profile nach ungefährer Entfernung, öffnen ein interessantes und starten einen privaten Chat.'],
+      ['Wofür Sigo gedacht ist', 'Sigo ist für Erwachsene ab 18, die Menschen in der Nähe mit optionalem Feed oder Follower-Wettbewerb kennenlernen wollen. Sie sehen Profile nach ungefährer Entfernung, öffnen ein interessantes und starten einen privaten Chat.'],
       ['Funktionen mit klaren Grenzen', 'Eingebaute Übersetzung hilft bei verschiedenen Sprachen, und Sprach- oder Videoanrufe starten nur aus einem bestehenden Chat. Dasselbe Konto funktioniert auf iOS, Android und im Web; der Standort bleibt ungefähr statt exakt.'],
       ['So erkennen Sie die offizielle App', 'Laden Sie nur über die Links auf sigochat.com herunter. Unter iOS heißt der Eintrag „Sigo Video Call“ von LitxTech, unter Android lautet das Paket com.sigo.litxtech. Ähnlich klingende Namen wie SUGO gehören zu anderen Anbietern.'],
     ],
     [
       'Laden Sie nur über sigochat.com herunter.',
       'Prüfen Sie LitxTech als Herausgeber im Store.',
-      'Sigo hat keinen öffentlichen Feed und kein Follower-Ranking.',
+      'Sigo hat einen optionalen Feed und kein Follower-Ranking.',
       'Unter Android lautet das offizielle Paket com.sigo.litxtech.',
     ],
   ),
@@ -100,7 +100,7 @@ export const WORLD_POSTS = [
     'Sigo Chat hält die Erfahrung absichtlich klein: ein Profil, ein privater Chat und ein Anruf nur dann, wenn er sinnvoll ist. Diese Anleitung erklärt den Alltag, damit die ersten Tage einfach und sicher bleiben.',
     [
       ['Ein Profil, auf das man gern antwortet', 'Nutzen Sie ein klares Foto, eine kurze Bio und einige Interessen, damit die andere Person einen echten Anknüpfungspunkt hat. Arbeitgeber, Adresse und Tagesablauf müssen nicht hinein — die Umgebungssuche arbeitet ohnehin mit ungefährer Entfernung.'],
-      ['Private Nachrichten, Fotos und Übersetzung', 'Jedes Gespräch bleibt zwischen den beiden Beteiligten. Senden Sie Text, Fotos, Videos oder Sprachnachrichten und aktivieren Sie die Übersetzung bei verschiedenen Sprachen. Es gibt keinen öffentlichen Feed, keine Followerzahl und keine Gruppenbühne.'],
+      ['Private Nachrichten, Fotos und Übersetzung', 'Jedes Gespräch bleibt zwischen den beiden Beteiligten. Senden Sie Text, Fotos, Videos oder Sprachnachrichten und aktivieren Sie die Übersetzung bei verschiedenen Sprachen. Der Feed ist optional, es gibt keine Followerzahl, und Gruppenbühnen sind optional.'],
       ['Anrufe zu Ihren Bedingungen', 'Sprach- und Videoanrufe starten nur aus einem bestehenden Chat, sodass niemand Sie aus dem Nichts anrufen kann. Fühlt sich ein Gespräch unangenehm an, blockieren oder melden Sie direkt im Chat. Dasselbe Konto läuft auf iOS, Android und im Web.'],
     ],
     [
@@ -137,14 +137,14 @@ export const WORLD_POSTS = [
     'Что такое Sigo Chat? Приватный чат для взрослых 18+.',
     'Sigo Chat — так многие называют Sigo, приложение для социального знакомства взрослых с акцентом на личные разговоры один на один. Здесь коротко о том, что оно умеет, чего сознательно избегает и как отличить официальную версию от похожих названий.',
     [
-      ['Для чего создан Sigo', 'Sigo рассчитан на взрослых старше 18, которым хочется знакомиться с людьми рядом без публичной ленты и гонки за подписчиками. Вы смотрите анкеты по примерному расстоянию, открываете интересную и начинаете личный чат.'],
+      ['Для чего создан Sigo', 'Sigo рассчитан на взрослых старше 18, которым хочется знакомиться с людьми рядом публичная лента — по желанию и гонки за подписчиками. Вы смотрите анкеты по примерному расстоянию, открываете интересную и начинаете личный чат.'],
       ['Функции с понятными границами', 'Встроенный перевод помогает, когда языки различаются, а голосовые и видеозвонки начинаются только из уже открытого чата. Один аккаунт работает на iOS, Android и в веб-версии, а местоположение остаётся приблизительным.'],
       ['Как убедиться, что приложение официальное', 'Скачивайте только по ссылкам на sigochat.com. В iOS приложение называется «Sigo Video Call» от LitxTech, в Android пакет — com.sigo.litxtech. Похожие имена вроде SUGO принадлежат другим разработчикам.'],
     ],
     [
       'Скачивайте приложение только с sigochat.com.',
       'Проверяйте разработчика LitxTech в магазине.',
-      'В Sigo нет публичной ленты и рейтинга подписчиков.',
+      'В Sigo публичная лента необязательна, и нет рейтинга подписчиков.',
       'В Android официальный пакет — com.sigo.litxtech.',
     ],
   ),
@@ -193,7 +193,7 @@ export const WORLD_POSTS = [
     'Apa itu Sigo Chat? Aplikasi obrolan privat 18+.',
     'Sigo Chat adalah nama yang sering dipakai untuk Sigo, aplikasi penemuan sosial dewasa yang berfokus pada percakapan pribadi satu lawan satu. Berikut ringkasan fungsinya, hal yang sengaja tidak ada, dan cara membedakan aplikasi resmi dari nama yang mirip.',
     [
-      ['Untuk apa Sigo dirancang', 'Sigo ditujukan bagi dewasa 18 tahun ke atas yang ingin bertemu orang di sekitar tanpa feed publik atau perlombaan pengikut. Anda melihat profil berdasarkan jarak perkiraan, membuka yang menarik, lalu memulai obrolan pribadi.'],
+      ['Untuk apa Sigo dirancang', 'Sigo ditujukan bagi dewasa 18 tahun ke atas yang ingin bertemu orang di sekitar dengan feed yang opsional dan tanpa perlombaan pengikut. Anda melihat profil berdasarkan jarak perkiraan, membuka yang menarik, lalu memulai obrolan pribadi.'],
       ['Fitur dengan batas yang jelas', 'Terjemahan bawaan membantu saat bahasa berbeda, dan panggilan suara atau video hanya dimulai dari obrolan yang sudah ada. Akun yang sama berfungsi di iOS, Android dan web, sementara lokasi tetap perkiraan.'],
       ['Cara memastikan aplikasi resmi', 'Unduh hanya dari tautan di sigochat.com. Di iOS namanya “Sigo Video Call” oleh LitxTech; di Android paketnya com.sigo.litxtech. Nama mirip seperti SUGO milik pengembang lain.'],
     ],
@@ -212,7 +212,7 @@ export const WORLD_POSTS = [
     'Sigo Chat sengaja membuat pengalamannya sederhana: satu profil, satu obrolan pribadi, dan panggilan hanya saat masuk akal. Panduan ini membahas pemakaian sehari-hari agar hari-hari pertama tetap mudah dan aman.',
     [
       ['Buat profil yang mengundang balasan', 'Tambahkan foto yang jelas, bio singkat dan beberapa minat agar orang lain punya hal nyata untuk ditanggapi. Anda tidak perlu membagikan kantor, alamat atau jadwal harian — jelajah sekitar sudah memakai jarak perkiraan.'],
-      ['Pesan pribadi, foto dan terjemahan', 'Setiap percakapan hanya antara dua orang di dalamnya. Kirim teks, foto, video atau pesan suara, dan aktifkan terjemahan jika bahasanya berbeda. Tidak ada feed publik, jumlah pengikut atau panggung grup.'],
+      ['Pesan pribadi, foto dan terjemahan', 'Setiap percakapan hanya antara dua orang di dalamnya. Kirim teks, foto, video atau pesan suara, dan aktifkan terjemahan jika bahasanya berbeda. Feed bersifat opsional, jumlah pengikut atau panggung grup.'],
       ['Panggilan sesuai keinginan Anda', 'Panggilan suara dan video hanya dimulai dari obrolan yang sudah ada, jadi tidak ada yang bisa menelepon tiba-tiba. Jika percakapan terasa tidak nyaman, blokir atau laporkan dari obrolan. Akun yang sama bekerja di iOS, Android dan web.'],
     ],
     [
@@ -249,14 +249,14 @@ export const WORLD_POSTS = [
     'Sigo Chat คืออะไร? แอปแชทส่วนตัวสำหรับ 18+.',
     'Sigo Chat คือชื่อที่หลายคนใช้เรียก Sigo แอปค้นหาสังคมสำหรับผู้ใหญ่ที่เน้นการสนทนาส่วนตัวแบบหนึ่งต่อหนึ่ง บทความนี้สรุปว่าแอปทำอะไร ตั้งใจละอะไรไว้ และจะแยกแอปทางการจากชื่อที่คล้ายกันได้อย่างไร',
     [
-      ['Sigo ถูกออกแบบมาเพื่ออะไร', 'Sigo สำหรับผู้ใหญ่อายุ 18 ปีขึ้นไปที่อยากรู้จักคนใกล้ตัวโดยไม่มีฟีดสาธารณะหรือการแข่งกันเรื่องผู้ติดตาม คุณดูโปรไฟล์ตามระยะทางโดยประมาณ เปิดคนที่น่าสนใจ แล้วเริ่มแชทส่วนตัว'],
+      ['Sigo ถูกออกแบบมาเพื่ออะไร', 'Sigo สำหรับผู้ใหญ่อายุ 18 ปีขึ้นไปที่อยากรู้จักคนใกล้ตัวโดยฟีดสาธารณะเลือกได้หรือการแข่งกันเรื่องผู้ติดตาม คุณดูโปรไฟล์ตามระยะทางโดยประมาณ เปิดคนที่น่าสนใจ แล้วเริ่มแชทส่วนตัว'],
       ['ฟีเจอร์ที่กำหนดขอบเขตชัดเจน', 'ระบบแปลในตัวช่วยเมื่อพูดต่างภาษา และการโทรด้วยเสียงหรือวิดีโอจะเริ่มจากแชทที่มีอยู่แล้วเท่านั้น บัญชีเดียวใช้ได้บน iOS, Android และเว็บ โดยตำแหน่งยังเป็นเพียงระยะทางโดยประมาณ'],
       ['วิธีตรวจสอบว่าเป็นแอปทางการ', 'ดาวน์โหลดจากลิงก์บน sigochat.com เท่านั้น บน iOS ชื่อแอปคือ “Sigo Video Call” โดย LitxTech ส่วน Android แพ็กเกจคือ com.sigo.litxtech ชื่อใกล้เคียงอย่าง SUGO เป็นของนักพัฒนารายอื่น'],
     ],
     [
       'ดาวน์โหลดจาก sigochat.com เท่านั้น',
       'ตรวจชื่อผู้เผยแพร่ LitxTech ในสโตร์',
-      'Sigo ไม่มีฟีดสาธารณะหรือการจัดอันดับผู้ติดตาม',
+      'ใน Sigo การโพสต์เป็นตัวเลือกหรือการจัดอันดับผู้ติดตาม',
       'บน Android แพ็กเกจทางการคือ com.sigo.litxtech',
     ],
   ),
@@ -268,7 +268,7 @@ export const WORLD_POSTS = [
     'Sigo Chat ตั้งใจให้ประสบการณ์เรียบง่าย: โปรไฟล์เดียว แชทส่วนตัวหนึ่งห้อง และการโทรเฉพาะเมื่อเหมาะสม คู่มือนี้พาดูการใช้งานประจำวันเพื่อให้วันแรกของคุณง่ายและปลอดภัย',
     [
       ['สร้างโปรไฟล์ที่ชวนให้ตอบ', 'ใส่รูปชัดเจน ประวัติสั้น ๆ และความสนใจไม่กี่อย่าง เพื่อให้อีกฝ่ายมีเรื่องจริงให้ตอบ ไม่จำเป็นต้องบอกที่ทำงาน ที่อยู่ หรือตารางประจำวัน เพราะการค้นหาใกล้เคียงใช้ระยะทางโดยประมาณอยู่แล้ว'],
-      ['ข้อความส่วนตัว รูปภาพ และการแปล', 'ทุกบทสนทนาอยู่ระหว่างสองคนเท่านั้น ส่งข้อความ รูป วิดีโอ หรือข้อความเสียง และเปิดระบบแปลเมื่อคนละภาษา ไม่มีฟีดสาธารณะ จำนวนผู้ติดตาม หรือเวทีกลุ่มให้ดูแล'],
+      ['ข้อความส่วนตัว รูปภาพ และการแปล', 'ทุกบทสนทนาอยู่ระหว่างสองคนเท่านั้น ส่งข้อความ รูป วิดีโอ หรือข้อความเสียง และเปิดระบบแปลเมื่อคนละภาษา ฟีดสาธารณะเลือกได้ จำนวนผู้ติดตาม หรือเวทีกลุ่มให้ดูแล'],
       ['การโทรตามเงื่อนไขของคุณ', 'การโทรเสียงและวิดีโอเริ่มจากแชทที่มีอยู่เท่านั้น จึงไม่มีใครโทรมาหาคุณแบบไม่ทันตั้งตัว หากบทสนทนาทำให้อึดอัด ให้บล็อกหรือรายงานจากในแชท บัญชีเดียวใช้ได้บน iOS, Android และเว็บ'],
     ],
     [
@@ -417,14 +417,14 @@ export const WORLD_POSTS = [
     'Sigo Chat 是什么？18+ 私密聊天应用介绍。',
     'Sigo Chat 是很多人对 Sigo 应用的称呼。它是一款面向成年人的社交发现应用，核心是一对一的私密对话。本文说明它能做什么、有意省略了什么，以及如何把官方应用与相似名称区分开。',
     [
-      ['Sigo 的用途', 'Sigo 面向 18 岁以上的成年人，让你在没有公开动态或粉丝竞争的情况下认识附近的人。你按大致距离浏览资料，打开感兴趣的人并开始私密聊天。'],
+      ['Sigo 的用途', 'Sigo 面向 18 岁以上的成年人，让你在私密氛围中认识附近的人：动态可选，也没有粉丝竞争。你按大致距离浏览资料，打开感兴趣的人并开始私密聊天。'],
       ['塑造体验的功能', '语言不同时可以使用内置翻译；语音和视频通话只能从已有聊天中发起。同一账号可在 iOS、Android 和网页端使用，位置只显示大致距离，而不是精确地址。'],
       ['如何确认官方应用', '只从 sigochat.com 上的链接下载。iOS 上应用名为 LitxTech 的“Sigo Video Call”，Android 包名为 com.sigo.litxtech。SUGO 等相似名称属于其他开发者。'],
     ],
     [
       '只从 sigochat.com 下载。',
       '在商店核对发布者是否为 LitxTech。',
-      'Sigo 没有公开动态或粉丝排行榜。',
+      'Sigo 的动态是可选的，也没有粉丝排行榜。',
       'Android 官方包名是 com.sigo.litxtech。',
     ],
   ),
@@ -436,7 +436,7 @@ export const WORLD_POSTS = [
     'Sigo Chat 有意让体验保持简单：一个资料、一段私密对话，只在合适时才进行通话。这份指南带你了解日常用法，让最初几天既轻松又安全。',
     [
       ['打造容易获得回复的资料', '放一张清晰照片、简短简介和几项兴趣，让对方有真实的话题可以回应。不必公开单位、住址或日程——附近发现本来就使用大致距离。'],
-      ['私密消息、照片与翻译', '每段对话只留在两个人之间。可以发送文字、照片、视频或语音，语言不同时打开翻译。没有公开动态、粉丝数或群组舞台需要打理。'],
+      ['私密消息、照片与翻译', '每段对话只留在两个人之间。可以发送文字、照片、视频或语音，语言不同时打开翻译。动态是可选的，没有粉丝数，也不必打理群组舞台。'],
       ['按你的条件通话', '语音和视频通话只能从已有聊天中开始，所以没人能突然打给你。如果对话让你不适，直接在聊天中屏蔽或举报。同一账号可在 iOS、Android 和网页端使用。'],
     ],
     [
@@ -473,7 +473,7 @@ export const WORLD_POSTS = [
     'Apa itu Sigo Chat? Aplikasi sembang peribadi 18+.',
     'Sigo Chat ialah nama yang ramai gunakan untuk Sigo, aplikasi penemuan sosial dewasa yang bertumpu pada perbualan peribadi satu lawan satu. Ini ringkasan fungsinya, perkara yang sengaja tidak disertakan dan cara membezakan aplikasi rasmi daripada nama yang serupa.',
     [
-      ['Untuk apa Sigo dibina', 'Sigo untuk dewasa 18 tahun ke atas yang mahu berjumpa orang berdekatan tanpa feed awam atau persaingan pengikut. Anda melihat profil mengikut jarak anggaran, membuka yang menarik dan memulakan sembang peribadi.'],
+      ['Untuk apa Sigo dibina', 'Sigo untuk dewasa 18 tahun ke atas yang mahu berjumpa orang berdekatan dengan feed yang opsional dan tanpa persaingan pengikut. Anda melihat profil mengikut jarak anggaran, membuka yang menarik dan memulakan sembang peribadi.'],
       ['Ciri yang memberi kawalan', 'Terjemahan terbina dalam membantu jika bahasa berbeza, dan panggilan suara atau video hanya bermula dari sembang sedia ada. Akaun sama berfungsi di iOS, Android dan web, manakala lokasi kekal anggaran.'],
       ['Cara mengenal pasti aplikasi rasmi', 'Muat turun hanya melalui pautan di sigochat.com. Di iOS namanya “Sigo Video Call” oleh LitxTech; di Android pakejnya com.sigo.litxtech. Nama serupa seperti SUGO milik pembangun lain.'],
     ],
@@ -529,7 +529,7 @@ export const WORLD_POSTS = [
     'Sigo Chat چیست؟ معرفی اپلیکیشن چت خصوصی ۱۸+.',
     'Sigo Chat نامی است که بسیاری برای اپلیکیشن Sigo به کار می‌برند؛ اپلیکیشنی برای کشف اجتماعی بزرگسالان که بر گفتگوی خصوصی دو نفره تمرکز دارد. این راهنما می‌گوید چه می‌کند، چه چیزهایی را عمداً ندارد و چطور نسخه رسمی را از نام‌های مشابه تشخیص دهید.',
     [
-      ['Sigo برای چه ساخته شده', 'Sigo برای بزرگسالان بالای ۱۸ سال است که می‌خواهند بدون فید عمومی یا رقابت فالوور با افراد نزدیک آشنا شوند. نمایه‌ها را بر اساس فاصله تقریبی می‌بینید، مورد دلخواه را باز می‌کنید و چت خصوصی را شروع می‌کنید.'],
+      ['Sigo برای چه ساخته شده', 'Sigo برای بزرگسالان بالای ۱۸ سال است که می‌خواهند فید عمومی اختیاری و بدون رقابت فالوور با افراد نزدیک آشنا شوند. نمایه‌ها را بر اساس فاصله تقریبی می‌بینید، مورد دلخواه را باز می‌کنید و چت خصوصی را شروع می‌کنید.'],
       ['امکاناتی که کنترل را حفظ می‌کنند', 'ترجمه داخلی وقتی زبان‌ها متفاوت باشد کمک می‌کند، و تماس صوتی یا ویدیویی فقط از داخل چت موجود آغاز می‌شود. یک حساب روی iOS، اندروید و وب کار می‌کند و موقعیت همچنان تقریبی می‌ماند.'],
       ['چگونه اپلیکیشن رسمی را بشناسیم', 'فقط از پیوندهای sigochat.com دانلود کنید. در iOS نام اپلیکیشن «Sigo Video Call» از LitxTech و در اندروید بسته com.sigo.litxtech است. نام‌های مشابه مثل SUGO متعلق به توسعه‌دهندگان دیگری هستند.'],
     ],

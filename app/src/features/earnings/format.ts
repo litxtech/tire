@@ -70,6 +70,18 @@ export function shortId(id: string): string {
   return id.slice(0, 8).toUpperCase();
 }
 
+/**
+ * Kripto varış adresini ekranlarda maskeyle göster: ilk 6 ve son 6 karakter.
+ * Sunucudaki crypto_address_mask ile aynı biçimdir; tam adres yalnızca
+ * kullanıcının kendi kayıt formunda ve yetkili finans ekranında görünür.
+ */
+export function maskCryptoAddress(address: string | null | undefined): string {
+  if (!address) return '—';
+  const compact = address.trim();
+  if (compact.length <= 12) return `${compact.slice(0, 4)}…`;
+  return `${compact.slice(0, 6)}…${compact.slice(-6)}`;
+}
+
 export function maskIban(iban: string | null): string {
   if (!iban) return '—';
   const compact = iban.replace(/\s/g, '');

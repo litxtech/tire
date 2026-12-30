@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import * as WebBrowser from 'expo-web-browser';
 import { useFeature, useFeatureControls } from '@/features/featureControls';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -59,24 +58,35 @@ import type {
   PayoutMethod,
   Withdrawal,
 } from '@/features/earnings/types';
+import { publishEarningsSummary } from '@/features/earnings/summaryStore';
+import { fetchPaymentConfig, type PaymentConfig } from '@/features/payments/api';
+import { fetchPublicProfilesByIds } from '@/features/profile/api';
+import type { PublicProfile } from '@/features/profile/types';
 import {
-  fetchPaymentConfig,
-  fetchPaymentOrderStatus,
-  startCoinCharge,
-  startCoinPurchase,
-  type PaymentConfig,
-} from '@/features/payments/api';
+  pollCheckoutStatus,
+  startCardCheckout,
+  type CheckoutNotice,
+} from '@/features/payments/checkoutFlow';
 import { useCoinBilling } from '@/features/payments/useCoinBilling';
 import { InfoRequestBanner } from '@/features/infoRequests/InfoRequestBanner';
+import { ModuleNotes } from '@/features/liveContent/ModuleNotes';
 import { useTheme } from '@/features/theme/ThemeProvider';
+import {
+  fetchMySentGifts,
+  fetchMyWalletDocuments,
+  type SentGift,
+  type WalletDocument,
+} from '@/features/wallet/api';
 import { CoinPackagesTab } from '@/features/wallet/components/CoinPackagesTab';
+import { DocumentsTab } from '@/features/wallet/components/DocumentsTab';
 import { EarnedTab } from '@/features/wallet/components/EarnedTab';
 import { HistoryTab, buildHistoryItems } from '@/features/wallet/components/HistoryTab';
 import { SpentTab } from '@/features/wallet/components/SpentTab';
 import { TransactionDetailSheet } from '@/features/wallet/components/TransactionDetailSheet';
-import { WalletOverviewTab } from '@/features/wallet/components/WalletOverviewTab';
+import { WalletHomeTab } from '@/features/wallet/components/WalletHomeTab';
 import { WalletTabBar } from '@/features/wallet/components/WalletTabBar';
 import { WithdrawTab } from '@/features/wallet/components/WithdrawTab';
+import { fetchEarningContexts, type EarningContextMap } from '@/features/wallet/earningsContext';
 import { WALLET_TABS, type WalletTab } from '@/features/wallet/ui';
 import { walletVisuals } from '@/features/wallet/walletVisuals';
 import { DataError } from '@/services/dataErrors';
@@ -85,10 +95,6 @@ import { useI18n } from '@/i18n';
 
 type PurchaseNotice = { tone: 'info' | 'success' | 'error'; message: TranslationKey };
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 interface WalletSnapshot {
   packages: CoinPackage[];
   wallet: CoinWallet | null;
@@ -96,10 +102,14 @@ interface WalletSnapshot {
   callCharges: Record<string, CoinCallCharge>;
   overview: EarningsOverview | null;
   earningsTransactions: EarningsTransaction[];
+  earningContexts: EarningContextMap;
+  myProfile: PublicProfile | null;
   withdrawals: Withdrawal[];
   payoutMethods: PayoutMethod[];
   notifications: FinanceNotification[];
   paymentConfig: PaymentConfig | null;
+  documents: WalletDocument[];
+  sentGifts: SentGift[];
   loadedAt: number;
 }
 
@@ -127,7 +137,7 @@ export default function WalletScreen() {
   const router = useRouter();
   const screenOn = useFeature('wallet.screen');
   const { isEnabled, disabled } = useFeatureControls();
-  const params = useLocalSearchParams<{ tab?: string; need?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; need?: string; doc?: string }>();
   const { user, loading: authLoading } = useAuth();
   const { mode } = useTheme();
   const v = walletVisuals(mode);
@@ -165,6 +175,10 @@ export default function WalletScreen() {
   const [earningsTransactions, setEarningsTransactions] = useState<EarningsTransaction[]>(
     cached?.earningsTransactions ?? []
   );
+  const [earningContexts, setEarningContexts] = useState<EarningContextMap>(
+    cached?.earningContexts ?? {}
+  );
+  const [myProfile, setMyProfile] = useState<PublicProfile | null>(cached?.myProfile ?? null);
   const [withdrawals, setWithdrawals] = useState<Withdrawal[]>(cached?.withdrawals ?? []);
   const [payoutMethods, setPayoutMethods] = useState<PayoutMethod[]>(
     cached?.payoutMethods ?? []
@@ -175,10 +189,20 @@ export default function WalletScreen() {
   const [paymentConfig, setPaymentConfig] = useState<PaymentConfig | null>(
     cached?.paymentConfig ?? null
   );
+  const [documents, setDocuments] = useState<WalletDocument[]>(cached?.documents ?? []);
+  const [sentGifts, setSentGifts] = useState<SentGift[]>(cached?.sentGifts ?? []);
+  const [docFocusId, setDocFocusId] = useState<string | null>(() =>
+    typeof params.doc === 'string' && params.doc ? params.doc : null
+  );
   const [loading, setLoading] = useState(!cached);
   const [packagesReady, setPackagesReady] = useState(Boolean(cached));
   const [ledgerReady, setLedgerReady] = useState(Boolean(cached));
   const [earningsReady, setEarningsReady] = useState(Boolean(cached));
+  const [documentsReady, setDocumentsReady] = useState(Boolean(cached));
+  const [documentsFetching, setDocumentsFetching] = useState(false);
+  const [documentsError, setDocumentsError] = useState<TranslationKey | null>(null);
+  const [sentGiftsReady, setSentGiftsReady] = useState(Boolean(cached));
+  const [sentGiftsError, setSentGiftsError] = useState<TranslationKey | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [buyingId, setBuyingId] = useState<string | null>(null);
@@ -194,6 +218,10 @@ export default function WalletScreen() {
   const [selectedEntry, setSelectedEntry] = useState<CoinTransaction | null>(null);
 
   const requestRef = useRef(0);
+  // Aynı kazanç satırları için bağlam (karşı taraf/hediye) ikinci kez çekilmez.
+  const contextsKeyRef = useRef(
+    cached ? cached.earningsTransactions.map((entry) => entry.id).join(',') : ''
+  );
   const tabRef = useRef(tab);
   const loadedAtRef = useRef(cached?.loadedAt ?? 0);
   const loadedRevisionRef = useRef(getCoinWalletRevision());
@@ -204,11 +232,23 @@ export default function WalletScreen() {
     tabRef.current = tab;
   }, [tab]);
 
+  // Bildirim / bağlantı ile aynı ekrana yeni bir sekme parametresi gelirse
+  // (ör. /wallet?tab=documents&doc=...) açık sekme güncellenir.
+  useEffect(() => {
+    const requested = parseTab(typeof params.tab === 'string' ? params.tab : undefined);
+    if (!requested || requested === tabRef.current) return;
+    if (!isEnabled(`wallet.tab_${requested}`)) return;
+    queueMicrotask(() => {
+      if (tabRef.current !== requested) setTab(requested);
+    });
+  }, [params.tab, isEnabled]);
+
   const load = useCallback(
     async (mode: 'initial' | 'refresh' | 'quiet') => {
       if (!screenOn) return <Redirect href="/" />;
 
-  if (!user) return;
+      if (!user) return;
+      const myId = user.id;
       const requestId = ++requestRef.current;
       const live = () => requestId === requestRef.current;
       if (mode === 'initial') setLoading(true);
@@ -271,20 +311,42 @@ export default function WalletScreen() {
       const runOverview = () =>
         fetchEarningsOverview()
           .then((next) => {
-            if (live()) setOverview(next);
+            if (!live()) return;
+            setOverview(next);
+            // Profildeki kazanç sayacı da aynı değeri anında görsün.
+            publishEarningsSummary({ userId: myId, balanceMinor: next.eligibility.balanceMinor });
           })
           .catch(fail);
       const runEarnings = () =>
         fetchEarningsTransactions(100)
-          .then((next) => {
+          .then(async (next) => {
             if (!live()) return;
             setEarningsTransactions(next);
             setEarningsReady(true);
+            // Karşı taraf / arama süresi / hediye bağlamı: yalnız satır kümesi
+            // değiştiğinde çekilir; hata olursa satırlar yalın kalır.
+            const key = next.map((entry) => entry.id).join(',');
+            if (key === contextsKeyRef.current) return;
+            try {
+              const contexts = await fetchEarningContexts(next, myId);
+              if (live()) {
+                contextsKeyRef.current = key;
+                setEarningContexts(contexts);
+              }
+            } catch {
+              // sonraki tazelemede yeniden denenir
+            }
           })
           .catch((err) => {
             fail(err);
             if (live()) setEarningsReady(true);
           });
+      const runProfile = () =>
+        fetchPublicProfilesByIds([myId])
+          .then((map) => {
+            if (live()) setMyProfile(map.get(myId) ?? null);
+          })
+          .catch(() => undefined);
       const runWithdrawals = () =>
         fetchWithdrawals(50)
           .then((next) => {
@@ -303,6 +365,48 @@ export default function WalletScreen() {
             if (live()) setNotifications(next);
           })
           .catch(() => undefined);
+      // Belgeler ve gönderilen hediyeler isteğe bağlı bloklardır: hata bütün
+      // cüzdanı düşürmez, yalnızca ilgili bölümde yeniden dene gösterilir.
+      const runDocuments = () => {
+        if (live()) {
+          setDocumentsError(null);
+          setDocumentsFetching(true);
+        }
+        return fetchMyWalletDocuments()
+          .then((next) => {
+            if (!live()) return;
+            setDocuments(next);
+            setDocumentsReady(true);
+            setDocumentsFetching(false);
+          })
+          .catch((err) => {
+            if (!live()) return;
+            setDocumentsReady(true);
+            setDocumentsFetching(false);
+            // Sessiz tazelemede eldeki liste korunur; hata yüzeye taşınmaz.
+            if (mode === 'quiet') return;
+            setDocumentsError(
+              err instanceof DataError ? err.messageKey : 'wallet.documents.loadError'
+            );
+          });
+      };
+      const runSentGifts = () => {
+        if (live()) setSentGiftsError(null);
+        return fetchMySentGifts(200)
+          .then((next) => {
+            if (!live()) return;
+            setSentGifts(next);
+            setSentGiftsReady(true);
+          })
+          .catch((err) => {
+            if (!live()) return;
+            setSentGiftsReady(true);
+            if (mode === 'quiet') return;
+            setSentGiftsError(
+              err instanceof DataError ? err.messageKey : 'wallet.sentGifts.loadError'
+            );
+          });
+      };
 
       const starters: Record<string, () => Promise<void>> = {
         packages: runPackages,
@@ -311,9 +415,12 @@ export default function WalletScreen() {
         ledger: runLedger,
         overview: runOverview,
         earnings: runEarnings,
+        profile: runProfile,
         withdrawals: runWithdrawals,
         methods: runMethods,
         notifications: runNotifications,
+        documents: runDocuments,
+        gifts: runSentGifts,
       };
       const ensure = (key: string) => {
         let task = started.get(key);
@@ -328,9 +435,13 @@ export default function WalletScreen() {
       const criticalKeys =
         currentTab === 'packages'
           ? ['wallet', 'packages']
-          : currentTab === 'spent' || currentTab === 'history'
-            ? ['wallet', 'ledger']
-            : ['wallet', 'overview', 'packages'];
+          : currentTab === 'documents'
+            ? ['wallet', 'documents']
+            : currentTab === 'spent' || currentTab === 'history'
+              ? ['wallet', 'ledger']
+              : currentTab === 'overview'
+                ? ['wallet', 'overview', 'profile', 'earnings', 'withdrawals']
+                : ['wallet', 'overview', 'packages'];
       const criticalTasks = criticalKeys.map(ensure);
       // Sekmenin kritik verisi gelince iskelet kalkar; kalan bloklar arkada dolar.
       await Promise.allSettled(criticalTasks);
@@ -355,6 +466,17 @@ export default function WalletScreen() {
     loadRef.current = load;
   }, [load]);
 
+  // Cüzdan zaten açıkken yeni bir belge bildirimi bağlantısı gelirse belge
+  // odağı güncellenir ve liste tazelenir; ilk açılışta yükleme zaten tazedir.
+  useEffect(() => {
+    const nextDoc = typeof params.doc === 'string' && params.doc ? params.doc : null;
+    if (!nextDoc) return;
+    queueMicrotask(() => {
+      setDocFocusId(nextDoc);
+      if (loadedAtRef.current > 0) void loadRef.current('quiet');
+    });
+  }, [params.doc]);
+
   // Hesap değişince önceki hesabın cüzdanı gösterilmez; yeni hesabın önbelleği varsa anında çizilir.
   const currentUserId = user?.id ?? null;
   const [cacheUserId, setCacheUserId] = useState<string | null>(currentUserId);
@@ -367,10 +489,18 @@ export default function WalletScreen() {
     setCallCharges(next?.callCharges ?? {});
     setOverview(next?.overview ?? null);
     setEarningsTransactions(next?.earningsTransactions ?? []);
+    setEarningContexts(next?.earningContexts ?? {});
+    setMyProfile(next?.myProfile ?? null);
     setWithdrawals(next?.withdrawals ?? []);
     setPayoutMethods(next?.payoutMethods ?? []);
     setNotifications(next?.notifications ?? []);
     setPaymentConfig(next?.paymentConfig ?? null);
+    setDocuments(next?.documents ?? []);
+    setSentGifts(next?.sentGifts ?? []);
+    setDocFocusId(null);
+    setDocumentsError(null);
+    setSentGiftsError(null);
+    setDocumentsFetching(false);
     setPurchaseNotice(null);
     setSelectedEntry(null);
     setError(null);
@@ -378,11 +508,17 @@ export default function WalletScreen() {
     setPackagesReady(Boolean(next));
     setLedgerReady(Boolean(next));
     setEarningsReady(Boolean(next));
+    setDocumentsReady(Boolean(next));
+    setSentGiftsReady(Boolean(next));
     setRefreshing(false);
   }
 
   useEffect(() => {
-    loadedAtRef.current = user ? walletCache.get(user.id)?.loadedAt ?? 0 : 0;
+    const snapshot = user ? walletCache.get(user.id) ?? null : null;
+    loadedAtRef.current = snapshot?.loadedAt ?? 0;
+    contextsKeyRef.current = (snapshot?.earningsTransactions ?? [])
+      .map((entry) => entry.id)
+      .join(',');
   }, [user]);
 
   // Başarılı çekimler sonraki açılışlar için önbelleğe yazılır (state tetiklemez).
@@ -398,10 +534,14 @@ export default function WalletScreen() {
       callCharges,
       overview,
       earningsTransactions,
+      earningContexts,
+      myProfile,
       withdrawals,
       payoutMethods,
       notifications,
       paymentConfig,
+      documents,
+      sentGifts,
       loadedAt: loadedAtRef.current || Date.now(),
     });
     while (walletCache.size > 4) {
@@ -412,12 +552,16 @@ export default function WalletScreen() {
   }, [
     callCharges,
     coinTransactions,
+    documents,
+    earningContexts,
     earningsTransactions,
+    myProfile,
     notifications,
     overview,
     packages,
     paymentConfig,
     payoutMethods,
+    sentGifts,
     user,
     wallet,
     withdrawals,
@@ -491,52 +635,19 @@ export default function WalletScreen() {
     [coinTransactions, earningsTransactions, withdrawals]
   );
 
-  const pollPaymentStatus = useCallback(async (
-    paymentId: string,
-    meta: { packageCode?: string | null; coins?: number | null } = {}
-  ) => {
-    // Huni sonucunun tek kaynağı sunucu onayıdır: başarı, iptal ve zaman aşımı
-    // ayrı olaylar olarak ölçülür, ekrandaki mesaj hepsinde aynı kalır.
-    const funnel = (name: string, extra: Record<string, string | number | boolean | null> = {}) =>
-      trackAction(name, {
-        paymentId,
-        packageCode: meta.packageCode ?? null,
-        coins: meta.coins ?? null,
-        channel: 'web',
-        ...extra,
-      });
-    for (let attempt = 0; attempt < 120; attempt += 1) {
-      await sleep(2500);
-      try {
-        // Sağlayıcı API'sini her turda değil, yaklaşık 10 saniyede bir sorgula.
-        const status = await fetchPaymentOrderStatus(paymentId, attempt % 4 === 0);
-        if (status.status === 'paid') {
-          setPurchaseNotice({
-            tone: 'success',
-            message: status.test ? 'wallet.testPaymentSimulated' : 'wallet.purchaseSuccess',
-          });
-          funnel('checkout_succeeded', { test: Boolean(status.test) });
-          if (!status.test) void loadRef.current('quiet');
-          return;
-        }
-        if (status.status === 'cancelled') {
-          setPurchaseNotice({ tone: 'error', message: 'wallet.paymentFailed' });
-          funnel('checkout_cancelled', { reason: 'provider_cancelled' });
-          return;
-        }
-        if (status.status === 'failed' || status.status === 'refunded') {
-          setPurchaseNotice({ tone: 'error', message: 'wallet.paymentFailed' });
-          funnel('checkout_failed', { reason: status.status });
-          return;
-        }
-      } catch {
-        // Ağ hatasında polling devam eder; başarı yalnızca sunucu onayıyla gösterilir.
-      }
-    }
-    // Beş dakika boyunca onay gelmedi: ödeme yarıda kaldı, kullanıcı döndü mü
-    // bilinmiyor — bu yüzden "iptal" değil "onaysız" olarak kaydedilir.
-    funnel('checkout_unconfirmed', { reason: 'timeout_5min' });
-  }, []);
+  const checkoutHandlers = useMemo(
+    () => ({
+      onNotice: (next: CheckoutNotice) => setPurchaseNotice(next),
+      onPaid: () => void loadRef.current('quiet'),
+    }),
+    [setPurchaseNotice]
+  );
+
+  const pollPaymentStatus = useCallback(
+    (paymentId: string, meta: { packageCode?: string | null; coins?: number | null } = {}) =>
+      pollCheckoutStatus(paymentId, { surface: 'wallet', ...meta }, checkoutHandlers),
+    [checkoutHandlers]
+  );
 
   // Web'de ödeme sağlayıcısı başarı sayfasına döndüğünde sunucu onayını bekle.
   useEffect(() => {
@@ -576,46 +687,16 @@ export default function WalletScreen() {
         provider: paymentConfig.provider ?? null,
       });
       try {
-        // UTOPAY test modunda merkezi sağlayıcı akışı; Stripe'ta mevcut akış korunur.
-        const result =
-          paymentConfig.provider === 'utopay'
-            ? await startCoinCharge(pkg.id)
-            : await startCoinPurchase(pkg.id);
-        setPurchaseNotice({ tone: 'info', message: 'wallet.paymentStartedBody' });
-        trackAction('checkout_started', {
-          packageCode: pkg.code,
-          coins: pkg.totalCoins,
-          channel: 'web',
-          provider: paymentConfig.provider ?? null,
-          redirect: Boolean(result.redirectUrl),
-        });
-        if (result.redirectUrl) {
-          if (Platform.OS === 'web' && typeof window !== 'undefined') {
-            window.location.assign(result.redirectUrl);
-          } else {
-            void WebBrowser.openBrowserAsync(result.redirectUrl, {
-              dismissButtonStyle: 'close',
-              enableBarCollapsing: true,
-            });
-          }
-        }
-        void pollPaymentStatus(result.paymentId, {
-          packageCode: pkg.code,
-          coins: pkg.totalCoins,
-        });
-      } catch (error) {
-        setPurchaseNotice({ tone: 'error', message: 'wallet.paymentFailed' });
-        trackAction('checkout_failed', {
-          packageCode: pkg.code,
-          coins: pkg.totalCoins,
-          channel: 'web',
-          reason: error instanceof DataError ? error.messageKey : 'request_failed',
-        });
+        await startCardCheckout(
+          pkg,
+          { surface: 'wallet', provider: paymentConfig.provider ?? null },
+          checkoutHandlers
+        );
       } finally {
         setBuyingId(null);
       }
     },
-    [paymentConfig, play, pollPaymentStatus]
+    [checkoutHandlers, paymentConfig, play]
   );
 
   async function handleMarkRead() {
@@ -635,6 +716,37 @@ export default function WalletScreen() {
       setMarkingRead(false);
     }
   }
+
+  const consumeDocFocus = useCallback(() => setDocFocusId(null), [setDocFocusId]);
+
+  // Cüzdandaki "belge eklendi" bildirimi: Belgeler sekmesine geçilir, belge
+  // kendiliğinden açılır ve bildirim okundu işaretlenir.
+  const openDocumentNotification = useCallback((notification: FinanceNotification) => {
+    const payload = notification.payload ?? {};
+    const documentId =
+      typeof payload.document_id === 'string' && payload.document_id
+        ? payload.document_id
+        : null;
+    if (documentId) setDocFocusId(documentId);
+    setTab('documents');
+    if (loadedAtRef.current > 0) void loadRef.current('quiet');
+    if (!notification.readAt) {
+      void markFinanceNotificationsRead(notification.id)
+        .then(() => {
+          setNotifications((prev) =>
+            prev.map((item) =>
+              item.id === notification.id ? { ...item, readAt: new Date().toISOString() } : item
+            )
+          );
+          setOverview((prev) =>
+            prev
+              ? { ...prev, unreadNotifications: Math.max(0, prev.unreadNotifications - 1) }
+              : prev
+          );
+        })
+        .catch(() => undefined);
+    }
+  }, [setDocFocusId, setNotifications, setOverview]);
 
   function openEarning(entry: EarningsTransaction) {
     router.push(`/earnings/earning/${entry.id}`);
@@ -694,18 +806,25 @@ export default function WalletScreen() {
       <Screen scroll={false} style={{ flex: 1 }} edges={['top', 'bottom']}>
         <BackHeader title={t('wallet.title')} />
         <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm, gap: spacing.md }}>
-          <View style={{ height: 150, borderRadius: radius.xl, backgroundColor: v.soft }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+            <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: v.soft }} />
+            <View style={{ flex: 1, gap: 6 }}>
+              <View style={{ width: 130, height: 14, borderRadius: 7, backgroundColor: v.soft }} />
+              <View style={{ width: 170, height: 10, borderRadius: 5, backgroundColor: v.soft }} />
+            </View>
+          </View>
+          <View style={{ height: 186, borderRadius: radius.xl, backgroundColor: v.soft }} />
+          <View style={{ height: 88, borderRadius: radius.xl, backgroundColor: v.soft }} />
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
             {[0, 1, 2, 3].map((slot) => (
               <View
                 key={slot}
-                style={{ flex: 1, height: 34, borderRadius: radius.full, backgroundColor: v.soft }}
+                style={{ flex: 1, height: 56, borderRadius: radius.lg, backgroundColor: v.soft }}
               />
             ))}
           </View>
           <View style={{ height: 68, borderRadius: radius.lg, backgroundColor: v.soft }} />
           <View style={{ height: 68, borderRadius: radius.lg, backgroundColor: v.soft }} />
-          <View style={{ height: 120, borderRadius: radius.lg, backgroundColor: v.soft }} />
         </View>
       </Screen>
     );
@@ -717,11 +836,15 @@ export default function WalletScreen() {
       ? packagesReady
       : tab === 'spent'
         ? ledgerReady
-        : tab === 'history'
-          ? ledgerReady && earningsReady
-          : Boolean(overview)
+        : tab === 'documents'
+          ? documentsReady
+          : tab === 'history'
+            ? ledgerReady && earningsReady
+            : Boolean(overview)
   );
 
+  // renderTab hoisted bir fonksiyon; oturum daraltmasını kapanışa taşı.
+  const account = user;
   function renderTab() {
     if (!wallet) return null;
     if (!isEnabled(`wallet.tab_${tab}`)) return null;
@@ -760,7 +883,22 @@ export default function WalletScreen() {
             wallet={wallet}
             transactions={spentTransactions}
             callCharges={callCharges}
+            sentGifts={sentGifts}
+            sentGiftsReady={sentGiftsReady}
+            sentGiftsError={sentGiftsError}
+            onRetrySentGifts={() => void loadRef.current('refresh')}
             onPressEntry={setSelectedEntry}
+          />
+        );
+      case 'documents':
+        return (
+          <DocumentsTab
+            documents={documents}
+            loading={documentsFetching || !documentsReady}
+            error={documentsError}
+            focusDocId={docFocusId}
+            onFocusConsumed={consumeDocFocus}
+            onRetry={() => void loadRef.current('refresh')}
           />
         );
       case 'withdraw':
@@ -790,12 +928,15 @@ export default function WalletScreen() {
       default:
         if (!overview) return null;
         return (
-          <WalletOverviewTab
+          <WalletHomeTab
+            userId={account.id}
+            email={account.email ?? null}
+            myProfile={myProfile}
             wallet={wallet}
             overview={overview}
-            coinTransactions={coinTransactions}
             earningsTransactions={earningsTransactions}
             withdrawals={withdrawals}
+            earningContexts={earningContexts}
             notifications={notifications}
             markingRead={markingRead}
             onMarkRead={() => void handleMarkRead()}
@@ -803,9 +944,9 @@ export default function WalletScreen() {
             onKyc={() => router.push('/earnings/kyc')}
             onManageBank={() => router.push('/earnings/methods')}
             hasPayoutMethod={payoutMethods.length > 0}
-            onCoinPress={setSelectedEntry}
             onEarningPress={openEarning}
             onWithdrawalPress={openWithdrawal}
+            onOpenDocumentNotification={openDocumentNotification}
           />
         );
     }
@@ -842,7 +983,8 @@ export default function WalletScreen() {
         }
       />
 
-      <WalletTabBar active={tab} onChange={setTab} />
+      {/* Ana sayfa temiz kalır; sekme çipleri yalnız alt ekranlarda görünür. */}
+      {tab !== 'overview' ? <WalletTabBar active={tab} onChange={setTab} /> : null}
 
       <ScrollView
         ref={scrollRef}
@@ -868,6 +1010,8 @@ export default function WalletScreen() {
             />
           </View>
         ) : null}
+
+        <ModuleNotes module="wallet" />
 
         <InfoRequestBanner />
 

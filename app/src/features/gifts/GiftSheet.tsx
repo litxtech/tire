@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ComponentProps } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
+import { Avatar } from '@/components/ui/Avatar';
 import { colors, radius, spacing } from '@/constants/theme';
 import type { CoinWallet } from '@/features/coins/types';
 import { useI18n } from '@/i18n';
@@ -35,13 +36,30 @@ interface GiftSheetProps {
   visible: boolean;
   wallet: CoinWallet | null;
   onClose: () => void;
-  onSend: (giftId: string, quantity: number) => Promise<void>;
+  /**
+   * `targetUserId` yalnızca çok yüzlü yayınlarda dolar: null ise sunucu
+   * ödülü ekrandaki yüzler arasında yarı yarıya böler.
+   */
+  onSend: (giftId: string, quantity: number, targetUserId?: string | null) => Promise<void>;
   onOpenCoinShop: () => void;
   /** Çağrı ve gönderi akışları farklı alt başlık gösterir; null satırı gizler. */
   subtitleKey?: TranslationKey | null;
+  /** Ekranda iki yüz varsa kullanıcı ödülü tek yüze yönlendirebilir. */
+  targets?: GiftTarget[] | null;
+}
+
+/** Hediye kartındaki hedef seçici: etiketler çağıran ekranın dilindedir. */
+export interface GiftTarget {
+  userId: string;
+  name: string;
+  /** "Yayıncı"/"Konuk" gibi kısa nitelik; yoksa yalnızca isim gösterilir. */
+  tag?: string | null;
+  avatarUrl?: string | null;
 }
 
 const MAX_QUANTITY = 10;
+/** Tek dokunuşla seçilebilen çarpanlar; ince ayar için +/- yine durur. */
+const QUICK_QUANTITIES = [1, 3, 5, 10] as const;
 const CARD_GAP = 8;
 const SHEET_PADDING = spacing.lg;
 
@@ -52,6 +70,7 @@ export function GiftSheet({
   onSend,
   onOpenCoinShop,
   subtitleKey = 'gifts.sheet.subtitle',
+  targets = null,
 }: GiftSheetProps) {
   const { t, locale } = useI18n();
   const insets = useSafeAreaInsets();
@@ -62,7 +81,14 @@ export function GiftSheet({
   const [quantity, setQuantity] = useState(1);
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<TranslationKey | null>(null);
+  const [targetId, setTargetId] = useState<string | null>(null);
   const [slide] = useState(() => new Animated.Value(60));
+
+  // İki yüzden azsa seçim satırı anlamsız: tek alıcı zaten bellidir. Seçilen
+  // yüz listeden düştüyse hedef kendiliğinden bölüşüme döner; sunucunun
+  // `invalid_recipient` demesine gerek kalmaz.
+  const pickable = targets && targets.length >= 2 ? targets : [];
+  const target = pickable.find((item) => item.userId === targetId) ?? null;
 
   const selected = GIFT_BY_ID[selectedId];
   const total = selected.coinPrice * quantity;
@@ -94,6 +120,11 @@ export function GiftSheet({
     }).start();
   }, [slide, visible]);
 
+  const chooseTarget = useCallback((userId: string | null) => {
+    setTargetId(userId);
+    setNotice(null);
+  }, []);
+
   const pickGift = useCallback((id: GiftId) => {
     setSelectedId(id);
     setQuantity(1);
@@ -105,19 +136,24 @@ export function GiftSheet({
     setNotice(null);
   }, []);
 
+  const pickQuantity = useCallback((value: number) => {
+    setQuantity(Math.min(MAX_QUANTITY, Math.max(1, value)));
+    setNotice(null);
+  }, []);
+
   const submit = useCallback(async () => {
     if (sending || insufficient) return;
     setSending(true);
     setNotice(null);
     try {
-      await onSend(selectedId, quantity);
+      await onSend(selectedId, quantity, target?.userId ?? null);
       setSending(false);
       onClose();
     } catch (error) {
       setSending(false);
       setNotice(giftErrorMessage(error));
     }
-  }, [insufficient, onClose, onSend, quantity, selectedId, sending]);
+  }, [insufficient, onClose, onSend, quantity, selectedId, sending, target]);
 
   if (!visible) return null;
 
@@ -182,6 +218,43 @@ export function GiftSheet({
               <Ionicons name="close" size={17} color="#FFFFFF" />
             </Pressable>
           </View>
+
+          {pickable.length >= 2 ? (
+            <View style={styles.targetBlock}>
+              <AppText variant="caption" color="rgba(255,255,255,0.54)">
+                {t('gifts.sheet.targetLabel')}
+              </AppText>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.chipsScroll}
+                contentContainerStyle={styles.chips}
+              >
+                <TargetChip
+                  label={t('gifts.sheet.targetSplit')}
+                  icon="people"
+                  active={target === null}
+                  onPress={() => chooseTarget(null)}
+                />
+                {pickable.map((item) => (
+                  <TargetChip
+                    key={item.userId}
+                    label={item.tag ? `${item.name} · ${item.tag}` : item.name}
+                    avatarUri={item.avatarUrl ?? null}
+                    name={item.name}
+                    userId={item.userId}
+                    active={target?.userId === item.userId}
+                    onPress={() => chooseTarget(item.userId)}
+                  />
+                ))}
+              </ScrollView>
+              <AppText variant="caption" color="rgba(255,255,255,0.66)">
+                {target
+                  ? t('gifts.sheet.targetOne', { name: target.name })
+                  : t('gifts.sheet.targetSplitHint')}
+              </AppText>
+            </View>
+          ) : null}
 
           <ScrollView
             horizontal
@@ -277,6 +350,7 @@ export function GiftSheet({
             <View style={{ flex: 1, gap: 2 }}>
               <AppText variant="body" color="#FFFFFF" style={{ fontWeight: '700' }}>
                 {t(GIFT_NAME_KEYS[selectedId])}
+                {quantity > 1 ? `  ×${quantity}` : ''}
               </AppText>
               <AppText variant="small" color={GIFT_RARITY_COLORS[selected.rarity].main}>
                 {t(GIFT_RARITY_KEYS[selected.rarity])} ·{' '}
@@ -312,10 +386,43 @@ export function GiftSheet({
             </View>
           </View>
 
+          <View style={styles.quickRow}>
+            {QUICK_QUANTITIES.map((value) => {
+              const active = quantity === value;
+              return (
+                <Pressable
+                  key={value}
+                  accessibilityRole="button"
+                  accessibilityLabel={`×${value}`}
+                  accessibilityState={{ selected: active }}
+                  onPress={() => pickQuantity(value)}
+                  style={[styles.quickChip, active ? styles.quickChipActive : null]}
+                >
+                  <AppText
+                    variant="small"
+                    color={active ? '#FFFFFF' : 'rgba(255,255,255,0.66)'}
+                    style={active ? { fontWeight: '800' } : { fontWeight: '700' }}
+                  >
+                    ×{value}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
+
           <View style={styles.totalRow}>
-            <AppText variant="small" color="rgba(255,255,255,0.62)">
-              {t('gifts.total')}
-            </AppText>
+            <View style={styles.totalLabel}>
+              <AppText variant="small" color="rgba(255,255,255,0.62)">
+                {t('gifts.total')}
+              </AppText>
+              {quantity > 1 ? (
+                <View style={styles.multiplierPill}>
+                  <AppText variant="small" color="#FFE4F7" style={{ fontWeight: '800' }}>
+                    ×{quantity}
+                  </AppText>
+                </View>
+              ) : null}
+            </View>
             <View style={styles.totalValue}>
               <View style={[styles.coinDot, { width: 16, height: 16 }]} />
               <AppText variant="title" color="#F6E3B4">
@@ -382,12 +489,59 @@ export function GiftSheet({
                 <AppText variant="body" color="#FFFFFF" style={{ fontWeight: '800' }}>
                   {insufficient ? t('gifts.insufficient') : t('gifts.send')}
                 </AppText>
+                {!insufficient && quantity > 1 ? (
+                  <View style={styles.sendQtyBadge}>
+                    <AppText variant="small" color="#0B0916" style={{ fontWeight: '800' }}>
+                      ×{quantity}
+                    </AppText>
+                  </View>
+                ) : null}
               </>
             )}
           </Pressable>
         </View>
       </Animated.View>
     </View>
+  );
+}
+
+function TargetChip({
+  label,
+  active,
+  onPress,
+  avatarUri,
+  name,
+  userId,
+  icon,
+}: {
+  label: string;
+  active: boolean;
+  onPress: () => void;
+  avatarUri?: string | null;
+  name?: string;
+  userId?: string;
+  icon?: ComponentProps<typeof Ionicons>['name'];
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      style={[styles.targetChip, active ? styles.targetChipActive : null]}
+    >
+      {name ? (
+        <Avatar uri={avatarUri ?? null} name={name} userId={userId ?? ''} size={20} />
+      ) : icon ? (
+        <Ionicons name={icon} size={14} color={active ? '#FFFFFF' : 'rgba(255,255,255,0.72)'} />
+      ) : null}
+      <AppText
+        variant="small"
+        color={active ? '#FFFFFF' : 'rgba(255,255,255,0.72)'}
+        style={active ? { fontWeight: '700' } : undefined}
+      >
+        {label}
+      </AppText>
+    </Pressable>
   );
 }
 
@@ -484,6 +638,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  targetBlock: {
+    gap: 4,
+    paddingTop: spacing.xs,
+  },
   chipsScroll: {
     flexGrow: 0,
     flexShrink: 0,
@@ -505,6 +663,22 @@ const styles = StyleSheet.create({
   chipActive: {
     backgroundColor: 'rgba(255,61,200,0.22)',
     borderColor: 'rgba(255,61,200,0.6)',
+  },
+  targetChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingLeft: 5,
+    paddingRight: 11,
+    paddingVertical: 4,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
+  },
+  targetChipActive: {
+    backgroundColor: 'rgba(255,61,200,0.22)',
+    borderColor: 'rgba(255,61,200,0.65)',
   },
   grid: {
     flexDirection: 'row',
@@ -625,6 +799,42 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  quickRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  quickChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
+  },
+  quickChipActive: {
+    backgroundColor: 'rgba(168,85,247,0.3)',
+    borderColor: 'rgba(216,180,254,0.7)',
+  },
+  totalLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  multiplierPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 7,
+    backgroundColor: 'rgba(255,61,200,0.24)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,61,200,0.5)',
+  },
+  sendQtyBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radius.full,
+    backgroundColor: '#FFFFFF',
   },
   totalRow: {
     flexDirection: 'row',

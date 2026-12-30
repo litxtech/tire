@@ -1,12 +1,9 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { View } from 'react-native';
-import { AppText } from '@/components/ui/AppText';
-import { BackHeader } from '@/components/ui/BackHeader';
-import { Card } from '@/components/ui/Card';
-import { Notice } from '@/components/ui/Notice';
-import { Screen } from '@/components/ui/Screen';
-import { colors, spacing } from '@/constants/theme';
+import { AppText, BackHeader, Card, Notice, Screen } from '@/features/agency/shell';
+import { colors, spacing } from '@/features/agency/palette';
 import { useI18n } from '@/i18n';
 import { fetchAgencyEarningsSummary } from '@/features/agency/api';
 import { dateLabel, dateTimeLabel, money } from '@/features/agency/format';
@@ -45,6 +42,14 @@ function bucketLine(
 }
 
 export default function AgencyEarningsScreen() {
+  return (
+    <FeatureGuard feature="agency.earnings">
+      <AgencyEarningsScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyEarningsScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const params = useLocalSearchParams<{ agencyId?: string }>();
@@ -185,6 +190,7 @@ export default function AgencyEarningsScreen() {
         ) : null}
 
         <SectionHeader
+          icon='people-outline'
           title={t('agency.earnings.creatorsTitle', { count: totals?.creator_count ?? 0 })}
         />
         {data && data.creators.length === 0 ? (
@@ -261,6 +267,7 @@ export default function AgencyEarningsScreen() {
         ))}
 
         <SectionHeader
+          icon='key-outline'
           title={t('agency.earnings.repsTitle', { count: totals?.representative_count ?? 0 })}
         />
         {data && data.representatives.length === 0 ? (

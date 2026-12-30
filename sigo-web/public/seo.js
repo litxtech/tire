@@ -87,42 +87,164 @@
   const applyForm = document.getElementById('apply-form');
   if (applyForm) {
     const formMsg = (key, fallback) => applyForm.dataset[key] || fallback;
+    // Ajans formundaki fotoğraf girişleri: kind değeri sunucudaki
+    // partner_application_photos_ok() sınıflandırmasıyla birebir aynı olmalı.
+    const PHOTO_FIELDS = [
+      { name: 'photo_selfie', kind: 'selfie', required: true },
+      { name: 'photo_full_body', kind: 'full_body', required: true },
+      { name: 'photo_extra', kind: 'other', required: false },
+    ];
+    const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+    const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+    const photoInputs = () =>
+      PHOTO_FIELDS
+        .map((field) => ({ field, input: applyForm.querySelector(`input[name="${field.name}"]`) }))
+        .filter((entry) => entry.input);
+
+    const showStatus = (text, color) => {
+      const statusEl = document.getElementById('form-status');
+      if (!statusEl) return;
+      statusEl.hidden = false;
+      statusEl.textContent = text;
+      statusEl.style.color = color;
+    };
+
+    // Seçilen fotoğrafı kutunun içinde önizle; kullanıcı yüzünü görmeden göndermesin.
+    photoInputs().forEach(({ input }) => {
+      const tile = input.closest('.photo-tile');
+      if (!tile) return;
+      const preview = tile.querySelector('.photo-preview');
+      input.addEventListener('change', () => {
+        input.style.borderColor = '';
+        tile.classList.remove('is-error');
+        if (!preview) return;
+        const file = input.files && input.files[0];
+        preview.classList.remove('is-error');
+        if (preview.dataset.objectUrl) {
+          URL.revokeObjectURL(preview.dataset.objectUrl);
+          delete preview.dataset.objectUrl;
+        }
+        preview.textContent = '';
+        if (!file) {
+          const plus = document.createElement('span');
+          plus.className = 'photo-plus';
+          plus.textContent = '+';
+          preview.appendChild(plus);
+          tile.classList.remove('has-photo');
+          return;
+        }
+        const bad = !PHOTO_TYPES.includes(file.type) || file.size > PHOTO_MAX_BYTES;
+        if (bad) {
+          preview.classList.add('is-error');
+          preview.textContent = formMsg('msgFileType', 'JPG, PNG or WEBP, max 5 MB.').replace('{name}', file.name);
+          tile.classList.remove('has-photo');
+          return;
+        }
+        const url = URL.createObjectURL(file);
+        preview.dataset.objectUrl = url;
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = '';
+        preview.appendChild(img);
+        tile.classList.add('has-photo');
+      });
+    });
+
+    // Kısa sorulardan biri seçilince uyarı çerçevesi kalksın.
+    applyForm.addEventListener('change', (event) => {
+      const input = event.target;
+      if (!input || input.type !== 'radio') return;
+      const group = input.closest('.qa-options');
+      if (group) group.classList.remove('is-error');
+    });
+
     applyForm.addEventListener('submit', async (event) => {
       event.preventDefault();
-      const statusEl = document.getElementById('form-status');
       const submitBtn = applyForm.querySelector('button[type="submit"]');
-      
-      // Basic validation
+
+      // Basic validation. Radio groups mark only the first input as required and
+      // a file input reports a fake path, so both types get their own checks.
       const required = applyForm.querySelectorAll('[required]');
       let valid = true;
+      let photoProblem = false;
+      let otherProblem = false;
       required.forEach((input) => {
-        if (!input.value.trim() || (input.type === 'checkbox' && !input.checked)) {
-          input.style.borderColor = '#e53e3e';
-          valid = false;
-        } else {
-          input.style.borderColor = '';
+        const mark = (bad) => {
+          input.style.borderColor = bad ? '#e53e3e' : '';
+          if (bad) valid = false;
+        };
+        if (input.type === 'radio') {
+          const checked = applyForm.querySelector(`input[name="${input.name}"]:checked`);
+          // Kırmızı çerçeve tek radyoya çizilince grup boş görünür; ebeveanı boya.
+          const group = input.closest('.qa-options');
+          if (group) group.classList.toggle('is-error', !checked);
+          const first = applyForm.querySelector(`input[name="${input.name}"]`);
+          if (first !== input) input.style.borderColor = '';
+          valid = valid && Boolean(checked);
+          return;
         }
+        if (input.type === 'file') {
+          const file = input.files && input.files[0];
+          const tile = input.closest('.photo-tile');
+          if (tile) tile.classList.toggle('is-error', !file);
+          if (!file) {
+            photoProblem = true;
+            input.style.borderColor = '';
+            valid = false;
+            return;
+          }
+          if (!PHOTO_TYPES.includes(file.type) || file.size > PHOTO_MAX_BYTES) {
+            const preview = tile && tile.querySelector('.photo-preview');
+            if (preview) {
+              preview.classList.add('is-error');
+              preview.textContent = formMsg('msgFileType', 'JPG, PNG or WEBP, max 5 MB.').replace('{name}', file.name);
+            }
+            input.style.borderColor = '';
+            valid = false;
+            return;
+          }
+          input.style.borderColor = '';
+          return;
+        }
+        if (input.type === 'checkbox') {
+          if (!input.checked) otherProblem = true;
+          return mark(!input.checked);
+        }
+        if (!String(input.value || '').trim()) otherProblem = true;
+        return mark(!String(input.value || '').trim());
       });
-      
+
       if (!valid) {
-        statusEl.hidden = false;
-        statusEl.textContent = formMsg('msgRequired', 'Please fill in all required fields.');
-        statusEl.style.color = '#e53e3e';
+        // Fotoğraflar tek eksikse doğrudan onları söyle; başka bir alan da
+        // boşsa genel "zorunlu alanlar" uyarısı daha doğru yönlendirir.
+        showStatus(
+          photoProblem && !otherProblem
+            ? formMsg('msgPhotos', 'Please add a selfie and a full body photo.')
+            : formMsg('msgRequired', 'Please fill in all required fields.'),
+          '#e53e3e',
+        );
+        const problem = applyForm.querySelector('.is-error, [aria-invalid="true"]');
+        if (problem && problem.scrollIntoView) problem.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
       }
-      
+
       submitBtn.disabled = true;
-      submitBtn.textContent = formMsg('msgSubmitting', 'Submitting…');
-      
+      const setBtnLabel = (text) => {
+        submitBtn.textContent = text;
+      };
+      setBtnLabel(formMsg('msgSubmitting', 'Submitting…'));
+
       const formData = new FormData(applyForm);
       // Only keys the intake RPC actually stores are forwarded. social_* inputs
       // are gathered into the social_links object, and the honeypot + UTM
       // values now reach the server (previously they were dropped).
       const ALLOWED = [
-        'program', 'full_name', 'email', 'phone', 'preferred_language', 'country_code', 'city',
+        'program', 'full_name', 'first_name', 'last_name', 'agency_title', 'email', 'phone',
+        'whatsapp', 'telegram', 'preferred_language', 'country_code', 'city',
         'address_line', 'company_name', 'legal_name', 'business_type', 'registration_number',
         'tax_id', 'website_url', 'agency_model', 'experience', 'creator_count', 'audience_size',
         'motivation', 'payout_method', 'payout_country', 'bank_name',
+        'qa_adult_chat', 'qa_hours_per_day', 'qa_previous_video_chat',
       ];
       const SOCIAL = [
         'instagram', 'facebook', 'tiktok', 'youtube', 'linkedin', 'x', 'other',
@@ -150,34 +272,67 @@
         if (value) utm[key.replace(/^utm_/, '')] = value.slice(0, 120);
       }
       if (Object.keys(utm).length) payload.utm = utm;
-      
+
       try {
+        // Fotoğraflar önce storage'a tek tek yüklenir; başvuruya yalnızca path
+        // ve tür bilgisi yazılır. Böylece sunucu tarafında da görüntü doğrulanır.
+        const documents = [];
+        const uploads = photoInputs().filter((entry) => entry.input.files && entry.input.files[0]);
+        if (uploads.length) setBtnLabel(formMsg('msgUploading', 'Uploading photos…'));
+        for (const { field, input } of uploads) {
+          const file = input.files[0];
+          const body = new FormData();
+          body.append('file', file, file.name);
+          const upRes = await fetch('/apply/upload', { method: 'POST', body });
+          const upJson = await upRes.json().catch(() => ({}));
+          if (!upRes.ok || !upJson.path) {
+            throw new Error(
+              upJson.error || formMsg('msgUploadFailed', 'Photo upload failed.').replace('{name}', file.name),
+            );
+          }
+          documents.push({
+            path: upJson.path,
+            name: upJson.name || file.name,
+            mime_type: upJson.mime_type || file.type,
+            size_bytes: upJson.size_bytes || file.size,
+            kind: field.kind,
+          });
+        }
+        if (documents.length) payload.documents = documents;
+
+        setBtnLabel(formMsg('msgSubmitting', 'Submitting…'));
         const res = await fetch('/apply/submit', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         });
-        
-        const result = await res.json();
-        
+
+        const result = await res.json().catch(() => ({}));
+
         if (res.ok && result.reference) {
-          statusEl.hidden = false;
-          statusEl.textContent = formMsg(
+          showStatus(formMsg(
             'msgSuccess',
             'Application submitted! Your reference: {ref}. We will contact you within 2-3 business days.',
-          ).replace('{ref}', result.reference);
-          statusEl.style.color = '#38a169';
+          ).replace('{ref}', result.reference), '#38a169');
           applyForm.reset();
+          photoInputs().forEach(({ input }) => {
+            const tile = input.closest('.photo-tile');
+            if (!tile) return;
+            tile.classList.remove('is-error', 'has-photo');
+            const preview = tile.querySelector('.photo-preview');
+            if (!preview) return;
+            if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+            preview.classList.remove('is-error');
+            preview.innerHTML = '<span class="photo-plus">+</span>';
+          });
         } else {
           throw new Error(result.error || 'Submission failed');
         }
       } catch (err) {
-        statusEl.hidden = false;
-        statusEl.textContent = formMsg(
+        showStatus(formMsg(
           'msgError',
           'Error: {error}. Please try again or contact support@litxtech.com.',
-        ).replace('{error}', err.message);
-        statusEl.style.color = '#e53e3e';
+        ).replace('{error}', err.message || 'unknown'), '#e53e3e');
       } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = formMsg('msgSubmit', 'Submit Application');

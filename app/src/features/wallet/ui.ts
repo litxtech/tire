@@ -12,6 +12,7 @@ export const WALLET_TABS = [
   'earned',
   'spent',
   'withdraw',
+  'documents',
   'history',
 ] as const;
 
@@ -23,6 +24,7 @@ export const WALLET_TAB_LABEL_KEYS: Record<WalletTab, TranslationKey> = {
   earned: 'wallet.tab.earned',
   spent: 'wallet.tab.spent',
   withdraw: 'wallet.tab.withdraw',
+  documents: 'wallet.tab.documents',
   history: 'wallet.tab.history',
 };
 
@@ -32,6 +34,7 @@ export const WALLET_TAB_ICONS: Record<WalletTab, IconName> = {
   earned: 'trending-up-outline',
   spent: 'trending-down-outline',
   withdraw: 'cash-outline',
+  documents: 'document-text-outline',
   history: 'time-outline',
 };
 
@@ -55,12 +58,16 @@ export const EARNINGS_ENTRY_LABEL_KEYS: Record<EarningsEntryType, TranslationKey
   call_earning: 'wallet.entry.callEarning',
   adjustment: 'wallet.entry.adjustment',
   reversal: 'wallet.entry.reversal',
+  gift_earning: 'wallet.entry.giftEarning',
+  welcome_bonus: 'wallet.entry.welcomeCallBonus',
 };
 
 export const EARNINGS_ENTRY_ICONS: Record<EarningsEntryType, IconName> = {
   call_earning: 'videocam-outline',
   adjustment: 'construct-outline',
   reversal: 'return-down-back-outline',
+  gift_earning: 'gift-outline',
+  welcome_bonus: 'sparkles-outline',
 };
 
 export const COIN_ENTRY_ICONS: Record<CoinEntryType, IconName> = {
@@ -113,6 +120,7 @@ export const FINANCE_NOTIFY_KEYS: Record<string, TranslationKey> = {
   kyc_verified: 'earnings.notify.kycVerified',
   kyc_rejected: 'earnings.notify.kycRejected',
   kyc_resubmission: 'earnings.notify.kycResubmission',
+  wallet_document: 'earnings.notify.walletDocument',
 };
 
 export type HistoryFilter =

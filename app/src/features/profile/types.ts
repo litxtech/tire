@@ -1,4 +1,5 @@
 import type { AppLanguage } from '@/i18n/languages';
+import type { AvatarCharacterConfig } from '@/features/avatarBuilder/types';
 
 export type AccountRole = 'user' | 'admin' | 'superadmin';
 export type AccountStatus = 'active' | 'restricted' | 'suspended';
@@ -27,6 +28,8 @@ export interface PublicProfile {
   lastName: string | null;
   bio: string | null;
   avatarUrl: string | null;
+  /** Daire avatarın depodaki anahtarı; uygulamanın ürettiği karakter portresini ayırt eder. */
+  avatarKey?: string | null;
   countryCode: string | null;
   gender: Gender | null;
   /** Kimlik doğrulaması yönetici tarafından onaylandı mı (mavi/pembe tik). */
@@ -37,12 +40,28 @@ export interface PublicProfile {
   createdAt: string;
   /** 2.800+ coin paketi alınca 3 gün geçerli, gizlenmemiş animasyonlu Zengin etiketi. */
   isRich?: boolean;
+  /** Sigo yayıncılığı başvurusu onaylandı mı? Onaylı yayıncılara "Yayıncı" unvanı gösterilir. */
+  isPublisher?: boolean;
+  /** Profilde tam boy gösterilen şeffaf karakter; yoksa profil fotoğrafı kullanılır. */
+  avatarCharacter?: AvatarCharacterConfig | null;
+  /**
+   * Kapakta sahibin yanında duran ikinci karakter (sevgili/dost/arkadaşın kendi
+   * karakteri) gizlendi mi? İlişki türü ve dostluk korunur; yalnızca sahibi
+   * `set_cover_companion_hidden` RPC'siyle değiştirir.
+   */
+  coverCompanionHidden?: boolean;
 }
 
 export interface ProfileStats {
   views: number;
   calls: number;
 }
+
+/**
+ * Profilin "Hareketlerim" alanı. Tanım tek yerde dursun diye istatistik
+ * modülünden gelir; ajans yüzeyleri de aynı şekli kullanır.
+ */
+export type { ActivityStats } from '@/features/stats/types';
 
 export interface ProfileViewer {
   userId: string;

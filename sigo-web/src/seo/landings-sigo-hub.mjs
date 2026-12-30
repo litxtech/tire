@@ -67,7 +67,7 @@ const COPY = {
     faqs: [
       {
         q: 'What is Sigo?',
-        a: 'Sigo is a free 18+ social discovery app for private messaging with adults nearby or abroad, with in-chat translation and optional one-to-one voice or video calls. There is no public feed, no trending page and no follower count.',
+        a: 'Sigo is a free 18+ social discovery app for private messaging with adults nearby or abroad, with in-chat translation and optional one-to-one voice or video calls. There is no trending page and no public follower count.',
       },
       {
         q: 'Is Sigo free to use?',
@@ -116,7 +116,7 @@ const COPY = {
     faqs: [
       {
         q: 'Sigo nedir?',
-        a: 'Sigo, yakındaki veya uzaktaki yetişkinlerle özel mesajlaşma, sohbet içi yazılı çeviri ve isteğe bağlı bire bir sesli ya da görüntülü arama için tasarlanmış ücretsiz 18+ bir sosyal keşif uygulamasıdır. Herkese açık akış, gündem sayfası veya takipçi sayısı yoktur.',
+        a: 'Sigo, yakındaki veya uzaktaki yetişkinlerle özel mesajlaşma, sohbet içi yazılı çeviri ve isteğe bağlı bire bir sesli ya da görüntülü arama için tasarlanmış ücretsiz 18+ bir sosyal keşif uygulamasıdır. Akış isteğe bağlıdır; gündem sayfası veya takipçi sayısı yoktur.',
       },
       {
         q: 'Sigo ücretsiz mi?',
@@ -263,7 +263,7 @@ const COPY = {
     faqs: [
       {
         q: 'Ano ang Sigo?',
-        a: 'Ang Sigo ay libreng 18+ social discovery app para sa pribadong messaging sa mga adulto sa malapit o ibang bansa, may in-chat translation at opsyonal na one-to-one voice o video call. Walang public feed, walang trending page, walang follower count.',
+        a: 'Ang Sigo ay libreng 18+ social discovery app para sa pribadong messaging sa mga adulto sa malapit o ibang bansa, may in-chat translation at opsyonal na one-to-one voice o video call. Opsyonal ang feed, walang trending page, walang follower count.',
       },
       {
         q: 'Libre ba ang Sigo?',
@@ -312,7 +312,7 @@ const COPY = {
     faqs: [
       {
         q: 'O que é o Sigo?',
-        a: 'Sigo é um app gratuito de descoberta social 18+ para conversar em privado com adultos por perto ou em outros países, com tradução no chat e chamadas individuais opcionais. Não há feed público, página de tendências nem contador de seguidores.',
+        a: 'Sigo é um app gratuito de descoberta social 18+ para conversar em privado com adultos por perto ou em outros países, com tradução no chat e chamadas individuais opcionais. O feed é opcional, página de tendências nem contador de seguidores.',
       },
       {
         q: 'O Sigo é grátis?',
@@ -361,7 +361,7 @@ const COPY = {
     faqs: [
       {
         q: 'Qu’est-ce que Sigo ?',
-        a: 'Sigo est une application gratuite de découverte sociale 18+ pour échanger en privé avec des adultes proches ou à l’étranger, avec traduction dans la messagerie et appels individuels optionnels. Il n’y a pas de fil public, pas de page tendance et pas de compteur d’abonnés.',
+        a: 'Sigo est une application gratuite de découverte sociale 18+ pour échanger en privé avec des adultes proches ou à l’étranger, avec traduction dans la messagerie et appels individuels optionnels. Il n’y a un fil optionnel, pas de page tendance et pas de compteur d’abonnés.',
       },
       {
         q: 'Sigo est-il gratuit ?',
@@ -400,7 +400,7 @@ const COPY = {
       },
       {
         h: 'Was Sigo nicht ist',
-        p: 'Sigo ist keine Live-Streaming-Plattform, kein Zufalls-Videochat und verspricht keine Verabredungen, Beziehungen oder Einkommen. Es ist auch ein eigenes Produkt im Vergleich zu ähnlich klingenden Apps wie SUGO, BIGO Live, Azar, OmeTV, Tigo oder Litmatch: Die Namen klingen ähnlich, Unternehmen und Store-Einträge haben nichts miteinander zu tun.',
+        p: 'Sigo ist in erster Linie eine Chat-App, keine reine Live-Streaming-Plattform und kein Zufalls-Videochat und verspricht keine Verabredungen, Beziehungen oder Einkommen. Es ist auch ein eigenes Produkt im Vergleich zu ähnlich klingenden Apps wie SUGO, BIGO Live, Azar, OmeTV, Tigo oder Litmatch: Die Namen klingen ähnlich, Unternehmen und Store-Einträge haben nichts miteinander zu tun.',
       },
       {
         h: 'So erkennst du das echte Sigo',
@@ -410,7 +410,7 @@ const COPY = {
     faqs: [
       {
         q: 'Was ist Sigo?',
-        a: 'Sigo ist eine kostenlose Social-Discovery-App ab 18 Jahren für private Nachrichten mit Erwachsenen in der Nähe oder im Ausland, mit Chat-Übersetzung und optionalen Eins-zu-eins-Sprach- oder Videoanrufen. Es gibt keinen öffentlichen Feed, keine Trendseite und keine Follower-Zahl.',
+        a: 'Sigo ist eine kostenlose Social-Discovery-App ab 18 Jahren für private Nachrichten mit Erwachsenen in der Nähe oder im Ausland, mit Chat-Übersetzung und optionalen Eins-zu-eins-Sprach- oder Videoanrufen. Es gibt einen optionalen Feed, keine Trendseite und keine Follower-Zahl.',
       },
       {
         q: 'Ist Sigo kostenlos?',
@@ -606,7 +606,7 @@ const COPY = {
     faqs: [
       {
         q: 'Sigo คืออะไร',
-        a: 'Sigo คือแอปค้นหาเพื่อนใหม่ 18+ ฟรีสำหรับการแชทส่วนตัวกับผู้ใหญ่ใกล้เคียงหรือจากต่างประเทศ แปลข้อความในห้องแชทได้ และโทรทีละคนแบบสมัครใจ ไม่มีฟีดสาธารณะ ไม่มีหน้ามาแรง และไม่มีตัวนับผู้ติดตาม',
+        a: 'Sigo คือแอปค้นหาเพื่อนใหม่ 18+ ฟรีสำหรับการแชทส่วนตัวกับผู้ใหญ่ใกล้เคียงหรือจากต่างประเทศ แปลข้อความในห้องแชทได้ และโทรทีละคนแบบสมัครใจ ฟีดสาธารณะเลือกได้ ไม่มีหน้ามาแรง และไม่มีตัวนับผู้ติดตาม',
       },
       {
         q: 'Sigo ฟรีไหม',
@@ -655,7 +655,7 @@ const COPY = {
     faqs: [
       {
         q: 'Sigo とは何ですか？',
-        a: 'Sigo は18歳以上向けの無料ソーシャルディスカバリーアプリで、近くの成人や海外の人とプライベートにメッセージし、チャット内で翻訳し、希望すれば1対1の通話ができます。公開フィードもトレンドページもフォロワー数もありません。',
+        a: 'Sigo は18歳以上向けの無料ソーシャルディスカバリーアプリで、近くの成人や海外の人とプライベートにメッセージし、チャット内で翻訳し、希望すれば1対1の通話ができます。公開フィードは任意で、トレンドページやフォロワー数はありません。',
       },
       {
         q: 'Sigo は無料ですか？',
@@ -704,7 +704,7 @@ const COPY = {
     faqs: [
       {
         q: 'Sigo가 무엇인가요?',
-        a: 'Sigo는 가까운 성인이나 해외 이용자와 개인 메시지를 주고받고 채팅 번역과 1:1 음성·영상 통화를 선택할 수 있는 18+ 무료 소셜 디스커버리 앱입니다. 공개 피드, 인기 페이지, 팔로워 수가 없습니다.',
+        a: 'Sigo는 가까운 성인이나 해외 이용자와 개인 메시지를 주고받고 채팅 번역과 1:1 음성·영상 통화를 선택할 수 있는 18+ 무료 소셜 디스커버리 앱입니다. 공개 피드는 선택 사항이고, 인기 페이지나 팔로워 수는 없습니다.',
       },
       {
         q: 'Sigo는 무료인가요?',
@@ -753,7 +753,7 @@ const COPY = {
     faqs: [
       {
         q: 'Sigo 是什么？',
-        a: 'Sigo 是一款 18+ 免费社交发现应用，用于与附近或海外的成年人私密聊天，支持聊天内文字翻译，并可选择进行一对一语音或视频通话。它没有公开信息流、热门页面或粉丝计数。',
+        a: 'Sigo 是一款 18+ 免费社交发现应用，用于与附近或海外的成年人私密聊天，支持聊天内文字翻译，并可选择进行一对一语音或视频通话。它的动态是可选功能，也没有粉丝计数。',
       },
       {
         q: 'Sigo 免费吗？',
@@ -802,7 +802,7 @@ const COPY = {
     faqs: [
       {
         q: 'Apa itu Sigo?',
-        a: 'Sigo ialah aplikasi penemuan sosial 18+ percuma untuk bersembang secara peribadi dengan dewasa berdekatan atau dari luar negara, dengan terjemahan dalam sembang dan panggilan suara atau video satu-satu yang pilihan. Tiada suapan awam, halaman trending atau pengikut.',
+        a: 'Sigo ialah aplikasi penemuan sosial 18+ percuma untuk bersembang secara peribadi dengan dewasa berdekatan atau dari luar negara, dengan terjemahan dalam sembang dan panggilan suara atau video satu-satu yang pilihan. Suapan adalah pilihan, halaman trending atau pengikut.',
       },
       {
         q: 'Adakah Sigo percuma?',
@@ -891,22 +891,22 @@ export const SIGO_HUB_LANDINGS = Object.entries(COPY).map(([language, cfg]) => (
 // are existing topics (see landings-brand*.mjs), so nothing new is invented
 // here — only the anchor text, localised.
 export const SIGO_HUB_LINK_LABELS = {
-  en: { brand: 'Sigo Chat', app: 'Sigo app', why: 'Why Sigo', safe: 'Is Sigo safe?', free: 'Is Sigo free?', wiki: 'Sigo guides' },
-  tr: { brand: 'Sigo Chat', app: 'Sigo uygulaması', why: 'Neden Sigo?', safe: 'Sigo güvenli mi?', free: 'Sigo ücretsiz mi?', wiki: 'Sigo kılavuzları' },
-  es: { brand: 'Sigo Chat', app: 'la app de Sigo', why: 'por qué elegir Sigo', safe: '¿Sigo es seguro?', free: '¿Sigo es gratis?', wiki: 'guías de Sigo' },
-  ar: { brand: 'Sigo Chat', app: 'تطبيق سيغو', why: 'لماذا سيغو؟', safe: 'هل سيغو آمن؟', free: 'هل سيغو مجاني؟', wiki: 'أدلة سيغو' },
-  fil: { brand: 'Sigo Chat', app: 'Sigo app', why: 'bakit Sigo', safe: 'ligtas ba ang Sigo?', free: 'libre ba ang Sigo?', wiki: 'gabay sa Sigo' },
-  pt: { brand: 'Sigo Chat', app: 'app do Sigo', why: 'por que o Sigo', safe: 'O Sigo é seguro?', free: 'O Sigo é grátis?', wiki: 'guias do Sigo' },
-  fr: { brand: 'Sigo Chat', app: 'l’application Sigo', why: 'pourquoi choisir Sigo', safe: 'Sigo est-il sûr ?', free: 'Sigo est-il gratuit ?', wiki: 'guides Sigo' },
-  de: { brand: 'Sigo Chat', app: 'Sigo-App', why: 'Warum Sigo?', safe: 'Ist Sigo sicher?', free: 'Ist Sigo kostenlos?', wiki: 'Sigo-Anleitungen' },
-  ru: { brand: 'Sigo Chat', app: 'приложение Sigo', why: 'почему Sigo', safe: 'безопасен ли Sigo?', free: 'бесплатен ли Sigo?', wiki: 'гиды Sigo' },
+  en: { brand: 'Sigo Chat', app: 'Sigo app', why: 'Why Sigo', safe: 'Is Sigo safe?', free: 'Is Sigo free?', wiki: 'Sigo guides', live: 'Live video chat rooms', golive: 'Go live and earn' },
+  tr: { brand: 'Sigo Chat', app: 'Sigo uygulaması', why: 'Neden Sigo?', safe: 'Sigo güvenli mi?', free: 'Sigo ücretsiz mi?', wiki: 'Sigo kılavuzları', live: 'Canlı yayın odaları', golive: 'Canlı yayına geç, kazan' },
+  es: { brand: 'Sigo Chat', app: 'la app de Sigo', why: 'por qué elegir Sigo', safe: '¿Sigo es seguro?', free: '¿Sigo es gratis?', wiki: 'guías de Sigo', live: 'Salas de vídeo en directo', golive: 'Haz un directo y gana' },
+  ar: { brand: 'Sigo Chat', app: 'تطبيق سيغو', why: 'لماذا سيغو؟', safe: 'هل سيغو آمن؟', free: 'هل سيغو مجاني؟', wiki: 'أدلة سيغو', live: 'غرف بث فيديو مباشرة', golive: 'أبث مباشرة واربح' },
+  fil: { brand: 'Sigo Chat', app: 'Sigo app', why: 'bakit Sigo', safe: 'ligtas ba ang Sigo?', free: 'libre ba ang Sigo?', wiki: 'gabay sa Sigo', live: 'Live video chat rooms', golive: 'Mag-live at kumita' },
+  pt: { brand: 'Sigo Chat', app: 'app do Sigo', why: 'por que o Sigo', safe: 'O Sigo é seguro?', free: 'O Sigo é grátis?', wiki: 'guias do Sigo', live: 'Salas de vídeo ao vivo', golive: 'Faça uma live e ganhe' },
+  fr: { brand: 'Sigo Chat', app: 'l’application Sigo', why: 'pourquoi choisir Sigo', safe: 'Sigo est-il sûr ?', free: 'Sigo est-il gratuit ?', wiki: 'guides Sigo', live: 'Salons vidéo en direct', golive: 'Lancer un direct et gagner' },
+  de: { brand: 'Sigo Chat', app: 'Sigo-App', why: 'Warum Sigo?', safe: 'Ist Sigo sicher?', free: 'Ist Sigo kostenlos?', wiki: 'Sigo-Anleitungen', live: 'Live-Video-Räume', golive: 'Live gehen und verdienen' },
+  ru: { brand: 'Sigo Chat', app: 'приложение Sigo', why: 'почему Sigo', safe: 'безопасен ли Sigo?', free: 'бесплатен ли Sigo?', wiki: 'гиды Sigo', live: 'Комнаты прямых эфиров', golive: 'Эфиры и заработок' },
   hi: { brand: 'Sigo Chat', app: 'Sigo ऐप', why: 'Sigo क्यों', safe: 'क्या Sigo सुरक्षित है?', free: 'क्या Sigo मुफ़्त है?', wiki: 'Sigo मार्गदर्शिका' },
-  id: { brand: 'Sigo Chat', app: 'aplikasi Sigo', why: 'kenapa Sigo', safe: 'apakah Sigo aman?', free: 'apakah Sigo gratis?', wiki: 'panduan Sigo' },
-  th: { brand: 'Sigo Chat', app: 'แอป Sigo', why: 'ทำไมต้อง Sigo', safe: 'Sigo ปลอดภัยไหม', free: 'Sigo ฟรีไหม', wiki: 'คู่มือ Sigo' },
+  id: { brand: 'Sigo Chat', app: 'aplikasi Sigo', why: 'kenapa Sigo', safe: 'apakah Sigo aman?', free: 'apakah Sigo gratis?', wiki: 'panduan Sigo', live: 'Ruang video live', golive: 'Mulai live, mulai earning' },
+  th: { brand: 'Sigo Chat', app: 'แอป Sigo', why: 'ทำไมต้อง Sigo', safe: 'Sigo ปลอดภัยไหม', free: 'Sigo ฟรีไหม', wiki: 'คู่มือ Sigo', live: 'ห้องวิดีโอไลฟ์สด', golive: 'เปิดไลฟ์แล้วรับรางวัล' },
   ja: { brand: 'Sigo Chat', app: 'Sigo アプリ', why: 'Sigo が選ばれる理由', safe: 'Sigo は安全？', free: 'Sigo は無料？', wiki: 'Sigo 使い方ガイド' },
   ko: { brand: 'Sigo Chat', app: 'Sigo 앱', why: 'Sigo를 선택하는 이유', safe: 'Sigo는 안전할까?', free: 'Sigo는 무료일까?', wiki: 'Sigo 사용 가이드' },
   zh: { brand: 'Sigo Chat', app: 'Sigo 应用', why: '为什么选 Sigo', safe: 'Sigo 安全吗', free: 'Sigo 免费吗', wiki: 'Sigo 使用指南' },
-  ms: { brand: 'Sigo Chat', app: 'aplikasi Sigo', why: 'kenapa Sigo', safe: 'adakah Sigo selamat?', free: 'adakah Sigo percuma?', wiki: 'panduan Sigo' },
+  ms: { brand: 'Sigo Chat', app: 'aplikasi Sigo', why: 'kenapa Sigo', safe: 'adakah Sigo selamat?', free: 'adakah Sigo percuma?', wiki: 'panduan Sigo', live: 'Bilik video langsung', golive: 'Buat live dan jana' },
   fa: { brand: 'Sigo Chat', app: 'برنامهٔ سیگو', why: 'چرا سیگو؟', safe: 'آیا سیگو امن است؟', free: 'آیا سیگو رایگان است؟', wiki: 'راهنماهای سیگو' },
 };
 
@@ -917,6 +917,8 @@ export const SIGO_HUB_LINK_TOPICS = [
   ['whySigo', 'why'],
   ['sigoTrust', 'safe'],
   ['sigoFree', 'free'],
+  ['liveRooms', 'live'],
+  ['goLive', 'golive'],
   ['sigoWiki', 'wiki'],
 ];
 

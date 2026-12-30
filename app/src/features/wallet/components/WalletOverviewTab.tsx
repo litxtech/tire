@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFeature } from '@/features/featureControls';
 import { useRouter } from 'expo-router';
-import type { ComponentProps, ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
+import { Notice } from '@/components/ui/Notice';
 import { SIGO_BRAND } from '@/constants/brand';
 import { radius, spacing } from '@/constants/theme';
 import type { CoinTransaction, CoinWallet } from '@/features/coins/types';
@@ -19,9 +20,10 @@ import { useTheme } from '@/features/theme/ThemeProvider';
 import { useI18n } from '@/i18n';
 import { formatDateTimeValue, formatNumberValue } from '@/i18n/formatting';
 import { FINANCE_NOTIFY_KEYS, type WalletTab } from '../ui';
+import { shareEarningsStatementPdf } from '../walletPdf';
 import { walletVisuals, type WalletVisuals } from '../walletVisuals';
 import { CoinEntryRow, EarningRow, WithdrawalRow } from './WalletRows';
-import { WalletMetric, WalletPill, WalletSectionHeader } from './WalletUi';
+import { WalletExportButton, WalletMetric, WalletPill, WalletSectionHeader } from './WalletUi';
 
 function BuyCoinsButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
@@ -115,6 +117,7 @@ export function WalletOverviewTab({
   onCoinPress,
   onEarningPress,
   onWithdrawalPress,
+  onOpenDocumentNotification,
 }: {
   wallet: CoinWallet;
   overview: EarningsOverview;
@@ -131,6 +134,8 @@ export function WalletOverviewTab({
   onCoinPress: (entry: CoinTransaction) => void;
   onEarningPress: (entry: EarningsTransaction) => void;
   onWithdrawalPress: (withdrawal: Withdrawal) => void;
+  /** Cüzdana belge eklendi bildirimi: ilgili belgeyi açmak üzere cüzdan ekranına iletilir. */
+  onOpenDocumentNotification: (notification: FinanceNotification) => void;
 }) {
   const { t, locale, isRTL } = useI18n();
   const router = useRouter();
@@ -143,6 +148,29 @@ export function WalletOverviewTab({
   const recentCoin = coinTransactions.slice(0, 3);
   const recentEarnings = earningsTransactions.slice(0, 3);
   const recentWithdrawals = withdrawals.slice(0, 2);
+  const [exportingEarnings, setExportingEarnings] = useState(false);
+  const [earningsExportError, setEarningsExportError] = useState(false);
+
+  async function handleExportRecentEarnings() {
+    if (exportingEarnings || earningsTransactions.length === 0) return;
+    setExportingEarnings(true);
+    setEarningsExportError(false);
+    try {
+      await shareEarningsStatementPdf({
+        t,
+        locale,
+        isRTL,
+        title: t('wallet.overview.recentEarnings'),
+        filenamePrefix: 'sigo-recent-earnings',
+        transactions: earningsTransactions,
+        dialogTitle: t('wallet.pdf.shareTitle'),
+      });
+    } catch {
+      setEarningsExportError(true);
+    } finally {
+      setExportingEarnings(false);
+    }
+  }
 
   const holdHours = overview.withdrawal.holdHours;
   const withdrawSteps = [
@@ -155,7 +183,6 @@ export function WalletOverviewTab({
     t('wallet.howto.step3'),
     t('wallet.howto.step4'),
     t('earnings.withdrawScreen.payoutCycle', {
-      day: String(overview.withdrawal.payoutBatchDay),
       date: formatDate(`${overview.withdrawal.nextPayoutDate}T12:00:00Z`, locale),
     }),
   ];
@@ -540,9 +567,23 @@ export function WalletOverviewTab({
       <View>
         <WalletSectionHeader
           title={t('wallet.overview.recentEarnings')}
+          trailing={
+            earningsTransactions.length > 0 ? (
+              <WalletExportButton
+                label={t('wallet.pdf.button')}
+                busy={exportingEarnings}
+                onPress={() => void handleExportRecentEarnings()}
+              />
+            ) : undefined
+          }
           actionLabel={earnedTabOn ? t('wallet.overview.viewAll') : undefined}
           onAction={earnedTabOn ? () => onOpenTab('earned') : undefined}
         />
+        {earningsExportError ? (
+          <View style={{ marginBottom: spacing.sm }}>
+            <Notice tone="error" message={t('wallet.pdf.failed')} />
+          </View>
+        ) : null}
         <SectionCard>
           {recentEarnings.length > 0 ? (
             recentEarnings.map((entry, index) => (
@@ -614,39 +655,75 @@ export function WalletOverviewTab({
             ) : null}
           </View>
           <SectionCard>
-            {notifications.slice(0, 3).map((notification, index) => (
-              <View
-                key={notification.id}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'flex-start',
-                  gap: spacing.sm,
-                  paddingVertical: spacing.sm,
-                  borderTopWidth: index === 0 ? 0 : 1,
-                  borderTopColor: v.border,
-                }}
-              >
-                <View
-                  style={{
-                    width: 6,
-                    height: 6,
-                    borderRadius: 3,
-                    marginTop: 6,
-                    backgroundColor: notification.readAt ? v.border : SIGO_BRAND.primary,
-                  }}
-                />
-                <View style={{ flex: 1, gap: 1 }}>
-                  <AppText variant="caption" color={v.ink}>
-                    {FINANCE_NOTIFY_KEYS[notification.kind]
-                      ? t(FINANCE_NOTIFY_KEYS[notification.kind])
-                      : notification.kind}
-                  </AppText>
-                  <AppText variant="small" color={v.muted}>
-                    {formatDateTimeValue(notification.createdAt, locale)}
-                  </AppText>
+            {notifications.slice(0, 3).map((notification, index) => {
+              const openable = notification.kind === 'wallet_document';
+              const documentTitle =
+                openable &&
+                notification.payload &&
+                typeof notification.payload.title === 'string' &&
+                notification.payload.title.trim()
+                  ? notification.payload.title.trim()
+                  : null;
+              const rowStyle = {
+                flexDirection: 'row' as const,
+                alignItems: 'flex-start' as const,
+                gap: spacing.sm,
+                paddingVertical: spacing.sm,
+                borderTopWidth: index === 0 ? 0 : 1,
+                borderTopColor: v.border,
+              };
+              const rowBody = (
+                <>
+                  <View
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: 3,
+                      marginTop: 6,
+                      backgroundColor: notification.readAt ? v.border : SIGO_BRAND.primary,
+                    }}
+                  />
+                  <View style={{ flex: 1, gap: 1 }}>
+                    <AppText variant="caption" color={v.ink}>
+                      {FINANCE_NOTIFY_KEYS[notification.kind]
+                        ? t(FINANCE_NOTIFY_KEYS[notification.kind])
+                        : notification.kind}
+                    </AppText>
+                    {documentTitle ? (
+                      <AppText variant="small" color={v.inkSecondary} numberOfLines={1}>
+                        {documentTitle}
+                      </AppText>
+                    ) : null}
+                    <AppText variant="small" color={v.muted}>
+                      {formatDateTimeValue(notification.createdAt, locale)}
+                    </AppText>
+                  </View>
+                  {openable ? (
+                    <Ionicons
+                      name={isRTL ? 'chevron-back' : 'chevron-forward'}
+                      size={14}
+                      color={v.muted}
+                      style={{ marginTop: 2 }}
+                    />
+                  ) : null}
+                </>
+              );
+              return openable ? (
+                <Pressable
+                  key={notification.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('wallet.documents.openNotification')}
+                  onPress={() => onOpenDocumentNotification(notification)}
+                  style={({ pressed }) => [rowStyle, pressed ? { opacity: 0.7 } : null]}
+                >
+                  {rowBody}
+                </Pressable>
+              ) : (
+                <View key={notification.id} style={rowStyle}>
+                  {rowBody}
                 </View>
-              </View>
-            ))}
+              );
+            })}
           </SectionCard>
         </View>
       ) : null}

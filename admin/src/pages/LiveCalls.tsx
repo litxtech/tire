@@ -153,9 +153,11 @@ export function LiveCalls() {
       />
 
       <InfoBanner tone="warning" title="Denetim bildirimi">
-        İzlemeye başladığınızda görüşme taraflarının ekranında üst butonların yanında robot simgesiyle
-        “Denetim” rozeti görünür. İzleme başlangıcı denetim kaydına yazılır; görüntü veya ses kaydı
-        alınmaz. Liste yalnızca sayfa açık ve görünürken 5 saniyede bir yenilenir.
+        İzlemeye başladığınızda görüşme taraflarının ekranında herhangi bir uyarı veya rozet
+        görünmez; izleme sessizce yapılır. İzleme başlangıcı denetim kaydına yazılır; canlı izleme
+        sırasında görüntü veya ses kaydı alınmaz. Kayıtlar yalnızca “Görüşme Kayıtları” ekranında
+        seçilen kullanıcılar için ayrıca alınır. Liste yalnızca sayfa açık ve görünürken 5 saniyede
+        bir yenilenir.
       </InfoBanner>
 
       <Card padded={false}>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import {
   Badge,
@@ -11,10 +11,12 @@ import {
   Loading,
   PageHeader,
   Stat,
+  Tabs,
 } from '../components/ui';
-import { useAsync, useDebouncedValue } from '../lib/hooks';
+import { useAsync, useDebouncedValue, useTabParam } from '../lib/hooks';
 import { formatDateTime, formatNumber } from '../lib/format';
 import { friendlyError, rpc } from '../lib/rpc';
+import { NotificationBroadcast } from '../components/NotificationBroadcast';
 import { OfficialBroadcast } from '../components/OfficialBroadcast';
 
 interface OfficialAccount {
@@ -121,9 +123,9 @@ function AvatarCell({
 }
 
 /**
- * Eski derin bağlantılar (@sigo gelen kutusu) artık birleşik Destek
- * ekranında yaşıyor; buraya yalnızca resmî hesap bilgileri ve toplu mesaj
- * gönderimi kaldı.
+ * Eski derin bağlantılar (@sigo gelen kutusu) /support adresine düşer; orada
+ * "Destek artık uygulamada" sayfası açılır. Bu sayfada yalnızca resmî hesap
+ * bilgileri ve toplu mesaj gönderimi kaldı.
  */
 export function Official() {
   const [params] = useSearchParams();
@@ -139,6 +141,10 @@ export function Official() {
 function OfficialContent() {
   const { hasPermission } = useAuth();
   const canSend = hasPermission('official_messages.send');
+  const [tab, setTab] = useTabParam<'broadcast' | 'message' | 'account'>(
+    ['broadcast', 'message', 'account'],
+    'broadcast',
+  );
 
   const panel = useAsync<OfficialPanel>(() => rpc('admin_official_account'), []);
   const [search, setSearch] = useState('');
@@ -190,17 +196,28 @@ function OfficialContent() {
         subtitle={
           <>
             Yeni kayıtlara karşılama mesajı gönderen resmî hesap. Kullanıcıların @sigo yazdığı
-            sohbetler <Link to="/support">Destek</Link> gelen kutusunda açılır ve yanıtlanır.
+            sohbetler uygulamadaki Mesajlar &gt; Destek kutusunda açılır ve yanıtlanır.
           </>
         }
       />
 
-      <OfficialBroadcast />
+      <Tabs<'broadcast' | 'message' | 'account'>
+        tabs={[
+          { id: 'broadcast', label: 'Toplu Bildirim' },
+          { id: 'message', label: 'Toplu Mesaj' },
+          { id: 'account', label: 'Hesap' },
+        ]}
+        active={tab}
+        onChange={setTab}
+      />
 
-      {panel.error && <ErrorBox error={panel.error} onRetry={panel.reload} />}
-      {panel.loading && !panel.data && <Loading />}
+      {tab === 'broadcast' && <NotificationBroadcast />}
+      {tab === 'message' && <OfficialBroadcast />}
 
-      {panel.data && (
+      {tab === 'account' && panel.error && <ErrorBox error={panel.error} onRetry={panel.reload} />}
+      {tab === 'account' && panel.loading && !panel.data && <Loading />}
+
+      {tab === 'account' && panel.data && (
         <>
           <div className="stats-grid">
             <Stat

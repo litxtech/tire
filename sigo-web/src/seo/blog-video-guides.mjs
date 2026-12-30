@@ -30,7 +30,7 @@ export const VIDEO_GUIDE_POSTS = [
     [
       ['Ask before you call', 'Consent is the first step, not a formality. Send a message asking whether they want to try a video call and when. Because calls begin from the conversation, nobody is surprised by a ring from a stranger. If the answer is “not yet”, keep chatting or simply try another day.'],
       ['Set the scene for privacy', 'Pick a quiet place and check what the camera will show behind you. Keep documents, house numbers, workplaces and family photos out of frame. Nearby discovery runs on approximate distance, so never share your exact address or live location during a call.'],
-      ['Language, safety and ending the call', 'If you speak different languages, translate messages in the chat before the call so expectations are clear, and keep the original text visible when you need to check meaning. If anything feels uncomfortable, end the call, switch the camera off or block and report from the conversation. Sigo has no public feed, so your call is not broadcast anywhere.'],
+      ['Language, safety and ending the call', 'If you speak different languages, translate messages in the chat before the call so expectations are clear, and keep the original text visible when you need to check meaning. If anything feels uncomfortable, end the call, switch the camera off or block and report from the conversation. Sigo never broadcasts a call anywhere, so.'],
     ],
     [
       'Ask “would you like to video call?” before dialling.',
@@ -50,7 +50,7 @@ export const VIDEO_GUIDE_POSTS = [
     [
       ['Aramadan önce sor', 'Rıza ilk adımdır, formalite değil. Karşındakine görüntülü arama denemek isteyip istemediğini ve ne zaman müsait olduğunu mesajla sor. Aramalar sohbetten başladığı için kimse yabancı bir zilden irkilmez. Cevap “henüz değil” ise yazışmaya devam et veya başka bir gün tekrar dene.'],
       ['Gizlilik için ortamı hazırla', 'Sessiz bir yer seç ve kameranın arkanızdaki göreceklerini kontrol et. Belgeleri, kapı numarasını, iş yerini ve aile fotoğraflarını kadraj dışında tut. Yakındaki keşif yaklaşık mesafeyle çalışır; arama sırasında tam adresini veya canlı konumunu asla paylaşma.'],
-      ['Dil, güvenlik ve aramayı bitirmek', 'Farklı diller konuşuyorsanız beklentiler netleşsin diye aramadan önce sohbetteki mesajları çevir, anlamı kontrol etmek istediğinde orijinal metni görünür tut. Bir şey rahatsız ederse aramayı bitir, kamerayı kapat veya sohbetten engelle ve bildir. Sigo’da kamuya açık akış yoktur; araman hiçbir yere yayınlanmaz.'],
+      ['Dil, güvenlik ve aramayı bitirmek', 'Farklı diller konuşuyorsanız beklentiler netleşsin diye aramadan önce sohbetteki mesajları çevir, anlamı kontrol etmek istediğinde orijinal metni görünür tut. Bir şey rahatsız ederse aramayı bitir, kamerayı kapat veya sohbetten engelle ve bildir. Sigo’da akış isteğe bağlıdır; araman hiçbir yere yayınlanmaz.'],
     ],
     [
       'Aramadan önce “görüntülü konuşmak ister misin?” diye sor.',
@@ -110,7 +110,7 @@ export const VIDEO_GUIDE_POSTS = [
     [
       ['Magtanong bago tumawag', 'Ang consent ang unang hakbang, hindi pormalidad. Magpadala ng mensahe na nagtatanong kung gusto nilang subukan ang video call at kung kailan sila available. Dahil sa conversation nagsisimula ang tawag, walang nagugulat sa ring mula sa estranghero. Kung ang sagot ay “hindi pa”, magpatuloy sa chat o subukan sa ibang araw.'],
       ['Ihanda ang lugar para sa privacy', 'Pumili ng tahimik na lugar at tingnan kung ano ang makikita ng camera sa likod mo. Ilayo sa frame ang dokumento, house number, workplace at family photos. Ang nearby discovery ay gumagamit ng approximate distance, kaya huwag ibahagi ang eksaktong address o live location habang tumatawag.'],
-      ['Wika, kaligtasan at pagtapos', 'Kung magkaiba ang wika ninyo, i-translate ang mga mensahe sa chat bago ang tawag para malinaw ang inaasahan, at panatilihing nakikita ang orihinal na text kapag kailangang suriin ang kahulugan. Kung may hindi komportable, tapusin ang tawag, patayin ang camera o i-block at i-report mula sa conversation. Walang public feed ang Sigo, kaya hindi ibinobroadcast ang tawag mo.'],
+      ['Wika, kaligtasan at pagtapos', 'Kung magkaiba ang wika ninyo, i-translate ang mga mensahe sa chat bago ang tawag para malinaw ang inaasahan, at panatilihing nakikita ang orihinal na text kapag kailangang suriin ang kahulugan. Kung may hindi komportable, tapusin ang tawag, patayin ang camera o i-block at i-report mula sa conversation. Hindi ibinobroadcast ang personal mong tawag sa Sigo; ang live rooms ay hiwalay at opt-in.'],
     ],
     [
       'Magtanong ng “gusto mo bang mag-video call?” bago tumawag.',
@@ -150,7 +150,7 @@ export const VIDEO_GUIDE_POSTS = [
     [
       ["Demandez avant d'appeler", "Le consentement est la première étape, pas une formalité. Envoyez un message demandant si la personne veut essayer un appel vidéo et quand cela lui convient. Comme les appels partent de la conversation, personne n'est surpris par une sonnerie d'inconnu. Si la réponse est « pas encore », continuez à discuter ou réessayez un autre jour."],
       ['Préparez le décor pour votre vie privée', "Choisissez un endroit calme et regardez ce que la caméra montrera derrière vous. Laissez hors champ documents, numéro de rue, lieu de travail et photos de famille. La découverte à proximité utilise une distance approximative : ne partagez jamais votre adresse exacte ni votre position en direct pendant l'appel."],
-      ['Langue, sécurité et fin d’appel', "Si vous parlez des langues différentes, traduisez les messages dans le chat avant l'appel pour clarifier les attentes et gardez le texte original visible quand vous vérifiez le sens. Si quelque chose vous met mal à l'aise, raccrochez, coupez la caméra ou bloquez et signalez depuis la conversation. Sigo n'a pas de fil public : votre appel n'est diffusé nulle part."],
+      ['Langue, sécurité et fin d’appel', "Si vous parlez des langues différentes, traduisez les messages dans le chat avant l'appel pour clarifier les attentes et gardez le texte original visible quand vous vérifiez le sens. Si quelque chose vous met mal à l'aise, raccrochez, coupez la caméra ou bloquez et signalez depuis la conversation. Sigo n'a un fil optionnel : votre appel n'est diffusé nulle part."],
     ],
     [
       'Demandez « on essaie un appel vidéo ? » avant d’appeler.',
@@ -170,7 +170,7 @@ export const VIDEO_GUIDE_POSTS = [
     [
       ['Vor dem Anruf fragen', 'Zustimmung ist der erste Schritt, keine Formsache. Schreiben Sie, ob die Person einen Videoanruf ausprobieren möchte und wann es passt. Da Anrufe aus der Unterhaltung entstehen, wird niemand von einem fremden Klingeln überrascht. Lautet die Antwort „noch nicht“, chatten Sie weiter oder versuchen Sie es an einem anderen Tag.'],
       ['Die Umgebung für Ihre Privatsphäre vorbereiten', 'Wählen Sie einen ruhigen Ort und prüfen Sie, was die Kamera hinter Ihnen zeigt. Halten Sie Dokumente, Hausnummer, Arbeitsplatz und Familienfotos aus dem Bild. Die Umgebungssuche arbeitet mit ungefährer Entfernung, daher teilen Sie während des Anrufs niemals Ihre genaue Adresse oder Ihren Live-Standort.'],
-      ['Sprache, Sicherheit und Auflegen', 'Sprechen Sie verschiedene Sprachen, übersetzen Sie Nachrichten vor dem Anruf im Chat, um Erwartungen zu klären, und lassen Sie den Originaltext sichtbar, wenn Sie die Bedeutung prüfen. Wenn sich etwas unangenehm anfühlt, beenden Sie den Anruf, schalten Sie die Kamera aus oder blockieren und melden Sie aus der Unterhaltung. Sigo hat keinen öffentlichen Feed, Ihr Anruf wird nirgendwo übertragen.'],
+      ['Sprache, Sicherheit und Auflegen', 'Sprechen Sie verschiedene Sprachen, übersetzen Sie Nachrichten vor dem Anruf im Chat, um Erwartungen zu klären, und lassen Sie den Originaltext sichtbar, wenn Sie die Bedeutung prüfen. Wenn sich etwas unangenehm anfühlt, beenden Sie den Anruf, schalten Sie die Kamera aus oder blockieren und melden Sie aus der Unterhaltung. Sigo hat einen optionalen Feed, Ihr Anruf wird nirgendwo übertragen.'],
     ],
     [
       'Fragen Sie „Möchtest du videochatten?“ vor dem Anruf.',
@@ -190,7 +190,7 @@ export const VIDEO_GUIDE_POSTS = [
     [
       ['Спросите перед звонком', 'Согласие — первый шаг, а не формальность. Напишите, хочет ли человек попробовать видеозвонок и когда ему удобно. Поскольку звонок идёт из переписки, никто не получает неожиданный вызов от незнакомца. Если ответ «ещё нет», продолжайте общаться или попробуйте в другой день.'],
       ['Подготовьте фон для приватности', 'Выберите тихое место и проверьте, что камера покажет позади вас. Уберите из кадра документы, номер дома, рабочее место и семейные фото. Поиск рядом использует приблизительное расстояние, поэтому никогда не делитесь точным адресом или геолокацией во время звонка.'],
-      ['Язык, безопасность и завершение', 'Если вы говорите на разных языках, переведите сообщения в чате до звонка, чтобы прояснить ожидания, и оставляйте исходный текст видимым, когда проверяете смысл. Если что-то некомфортно, завершите звонок, выключите камеру или заблокируйте и пожалуйтесь из переписки. В Sigo нет публичной ленты, ваш звонок нигде не транслируется.'],
+      ['Язык, безопасность и завершение', 'Если вы говорите на разных языках, переведите сообщения в чате до звонка, чтобы прояснить ожидания, и оставляйте исходный текст видимым, когда проверяете смысл. Если что-то некомфортно, завершите звонок, выключите камеру или заблокируйте и пожалуйтесь из переписки. В Sigo публичная лента необязательна, ваш звонок нигде не транслируется.'],
     ],
     [
       'Спросите «хочешь видеозвонок?» перед набором.',
@@ -250,7 +250,7 @@ export const VIDEO_GUIDE_POSTS = [
     [
       ['ถามก่อนโทร', 'ความยินยอมคือขั้นตอนแรก ไม่ใช่พิธีการ ส่งข้อความถามว่าอยากลองวิดีโอคอลไหมและสะดวกเมื่อไหร่ เพราะการโทรมาจากบทสนทนา จึงไม่มีใครตกใจกับเสียงเรียกจากคนแปลกหน้า หากคำตอบคือ “ยังไม่พร้อม” ก็คุยต่อหรือลองวันอื่น'],
       ['จัดฉากเพื่อความเป็นส่วนตัว', 'เลือกที่เงียบและดูว่ากล้องจะเห็นอะไรด้านหลังคุณ เก็บเอกสาร บ้านเลขที่ ที่ทำงาน และรูปครอบครัวออกจากเฟรม การค้นหาคนใกล้เคียงใช้ระยะทางโดยประมาณ จึงไม่ควรแชร์ที่อยู่จริงหรือตำแหน่งสดระหว่างโทร'],
-      ['ภาษา ความปลอดภัย และการวางสาย', 'หากพูดคนละภาษา ให้แปลข้อความในแชทก่อนโทรเพื่อให้เข้าใจตรงกัน และเปิดข้อความต้นฉบับไว้เมื่อต้องตรวจสอบความหมาย หากรู้สึกไม่สบายใจ ให้วางสาย ปิดกล้อง หรือบล็อกและรายงานจากบทสนทนา Sigo ไม่มีฟีดสาธารณะ การโทรของคุณจึงไม่ถูกออกอากาศที่ใด'],
+      ['ภาษา ความปลอดภัย และการวางสาย', 'หากพูดคนละภาษา ให้แปลข้อความในแชทก่อนโทรเพื่อให้เข้าใจตรงกัน และเปิดข้อความต้นฉบับไว้เมื่อต้องตรวจสอบความหมาย หากรู้สึกไม่สบายใจ ให้วางสาย ปิดกล้อง หรือบล็อกและรายงานจากบทสนทนา ใน Sigo การโพสต์เป็นตัวเลือก การโทรของคุณจึงไม่ถูกออกอากาศที่ใด'],
     ],
     [
       'ถามว่า “อยากวิดีโอคอลไหม” ก่อนกดโทร',
@@ -310,7 +310,7 @@ export const VIDEO_GUIDE_POSTS = [
     [
       ['通话前先询问', '同意是第一步，不是形式。先发消息询问对方是否想试试视频通话以及何时方便。因为通话从对话发起，没人会被陌生人的来电吓到。如果回答是“还不方便”，就继续聊天或改天再试。'],
       ['为隐私布置环境', '选择安静的地方，检查镜头后方会拍到什么。把文件、门牌号、工作场所和家人照片移出画面。附近发现只使用大致距离，所以通话时绝不要分享精确地址或实时位置。'],
-      ['语言、安全与结束通话', '如果语言不同，通话前先在聊天里翻译消息以明确预期，核对意思时保留原文可见。如果感到不适，可以结束通话、关闭摄像头，或在对话中拉黑并举报。Sigo 没有公开动态，因此你的通话不会被广播到任何地方。'],
+      ['语言、安全与结束通话', '如果语言不同，通话前先在聊天里翻译消息以明确预期，核对意思时保留原文可见。如果感到不适，可以结束通话、关闭摄像头，或在对话中拉黑并举报。你在 Sigo 的通话默认私密，除非自己开直播，否则不会被广播出去。'],
     ],
     [
       '拨打前先问“要不要视频通话？”',
@@ -330,7 +330,7 @@ export const VIDEO_GUIDE_POSTS = [
     [
       ['Tanya sebelum memanggil', 'Persetujuan ialah langkah pertama, bukan formaliti. Hantar mesej bertanya sama ada dia mahu mencuba panggilan video dan bila sesuai. Kerana panggilan bermula daripada perbualan, tiada sesiapa terkejut dengan bunyi loceng orang asing. Jika jawapannya “belum lagi”, teruskan sembang atau cuba hari lain.'],
       ['Sediakan latar untuk privasi', 'Pilih tempat tenang dan periksa apa yang kamera akan tunjukkan di belakang anda. Jauhkan dokumen, nombor rumah, tempat kerja dan gambar keluarga daripada bingkai. Penemuan berdekatan menggunakan jarak anggaran, jadi jangan sekali-kali kongsi alamat tepat atau lokasi langsung semasa panggilan.'],
-      ['Bahasa, keselamatan dan menamatkan panggilan', 'Jika bahasa berbeza, terjemah mesej dalam sembang sebelum panggilan supaya jangkaan jelas dan biarkan teks asal kelihatan apabila menyemak makna. Jika ada rasa tidak selesa, tamatkan panggilan, matikan kamera atau sekat dan laporkan daripada perbualan. Sigo tiada suapan awam, jadi panggilan anda tidak disiarkan di mana-mana.'],
+      ['Bahasa, keselamatan dan menamatkan panggilan', 'Jika bahasa berbeza, terjemah mesej dalam sembang sebelum panggilan supaya jangkaan jelas dan biarkan teks asal kelihatan apabila menyemak makna. Jika ada rasa tidak selesa, tamatkan panggilan, matikan kamera atau sekat dan laporkan daripada perbualan. Sigo suapan adalah pilihan, jadi panggilan anda tidak disiarkan di mana-mana.'],
     ],
     [
       'Tanya “nak buat panggilan video?” sebelum mendail.',
@@ -350,7 +350,7 @@ export const VIDEO_GUIDE_POSTS = [
     [
       ['قبل از تماس بپرسید', 'رضایت اولین قدم است، نه تشریفات. پیام بفرستید و بپرسید آیا می‌خواهد تماس ویدیویی را امتحان کند و چه زمانی مناسب است. چون تماس از گفتگو شروع می‌شود کسی با زنگ غریبه غافلگیر نمی‌شود. اگر پاسخ «هنوز نه» بود، گفتگو را ادامه دهید یا روز دیگری امتحان کنید.'],
       ['صحنه را برای حریم خصوصی آماده کنید', 'جای آرامی انتخاب کنید و ببینید دوربین پشت شما چه چیزی را نشان می‌دهد. مدارک، شماره خانه، محل کار و عکس‌های خانوادگی را از کادر دور کنید. کاوش نزدیک از فاصله تقریبی استفاده می‌کند، پس هرگز آدرس دقیق یا موقعیت زنده خود را در تماس به اشتراک نگذارید.'],
-      ['زبان، امنیت و پایان تماس', 'اگر زبانتان متفاوت است پیش از تماس پیام‌ها را در گفتگو ترجمه کنید تا انتظارات روشن شود و هنگام بررسی معنا متن اصلی را قابل مشاهده نگه دارید. اگر چیزی ناخوشایند بود تماس را قطع کنید، دوربین را خاموش کنید یا از گفتگو مسدود و گزارش دهید. Sigo فید عمومی ندارد، پس تماس شما جایی پخش نمی‌شود.'],
+      ['زبان، امنیت و پایان تماس', 'اگر زبانتان متفاوت است پیش از تماس پیام‌ها را در گفتگو ترجمه کنید تا انتظارات روشن شود و هنگام بررسی معنا متن اصلی را قابل مشاهده نگه دارید. اگر چیزی ناخوشایند بود تماس را قطع کنید، دوربین را خاموش کنید یا از گفتگو مسدود و گزارش دهید. Sigo فید عمومی اختیاری است، پس تماس شما جایی پخش نمی‌شود.'],
     ],
     [
       'پیش از تماس بپرسید «تماس ویدیویی می‌خواهی؟»',

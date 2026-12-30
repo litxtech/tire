@@ -1,27 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
-import { FullscreenImageModal } from '@/components/ui/FullscreenImageModal';
 import { radius, spacing } from '@/constants/theme';
-import { useAuth } from '@/contexts/AuthContext';
 import { FeatureGuard } from '@/features/featureControls';
-import { uploadMedia } from '@/features/media/upload';
-import { deleteAvatarObject } from '@/features/profile/api';
-import { AvatarPickError, pickCover } from '@/features/profile/avatar';
-import {
-  clearMyVipCover,
-  setMyVipCover,
-  updateProfileTheme,
-  VIP_THEMES,
-} from '@/features/vip/api';
+import { updateProfileTheme, VIP_THEMES } from '@/features/vip/api';
 import { refreshVipStatus, useVipStatusState } from '@/features/vip/statusStore';
-import { DataError } from '@/services/dataErrors';
-import { ApiError } from '@/services/errors';
 import type { VipTheme } from '@/features/vip/types';
 import { VIP_BACKGROUND_GRADIENT, VIP_COLORS, VIP_GOLD_GRADIENT } from '@/features/vip/vipTheme';
 import { useI18n, type TranslationKey } from '@/i18n';
@@ -50,16 +37,11 @@ export default function VipThemeScreen() {
 
 function VipThemeScreenInner() {
   const router = useRouter();
-  const { user } = useAuth();
   const { t, isRTL } = useI18n();
   const { snapshot, loading, error } = useVipStatusState();
   const [saving, setSaving] = useState<VipTheme | null | undefined>(undefined);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState<TranslationKey | null>(null);
-  const [coverBusy, setCoverBusy] = useState(false);
-  const [coverNotice, setCoverNotice] = useState<'uploaded' | 'removed' | null>(null);
-  const [coverError, setCoverError] = useState<TranslationKey | null>(null);
-  const [coverOpen, setCoverOpen] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -73,73 +55,8 @@ function VipThemeScreenInner() {
     return () => clearTimeout(timer);
   }, [saved]);
 
-  useEffect(() => {
-    if (!coverNotice) return;
-    const timer = setTimeout(() => setCoverNotice(null), 2400);
-    return () => clearTimeout(timer);
-  }, [coverNotice]);
-
   const current = snapshot?.profileTheme ?? null;
-  const coverUrl = snapshot?.coverUrl ?? null;
   const isVip = Boolean(snapshot?.isVip);
-  const coverEnabled = isVip && Boolean(snapshot?.entitlements.includes('vip_themes'));
-
-  function coverErrorKey(err: unknown): TranslationKey {
-    if (err instanceof AvatarPickError) {
-      return err.code === 'permission'
-        ? 'profile.avatar.permission'
-        : err.code === 'size'
-          ? 'errors.fileTooLarge'
-          : 'errors.fileType';
-    }
-    if (err instanceof DataError) return err.messageKey;
-    if (err instanceof ApiError) return 'errors.uploadFailed';
-    return 'vip.error.coverSave';
-  }
-
-  async function handleCoverChange() {
-    if (!user || coverBusy || !coverEnabled) return;
-    setCoverError(null);
-    setCoverNotice(null);
-    setCoverBusy(true);
-    let uploadedKey: string | null = null;
-    try {
-      const picked = await pickCover();
-      if (picked.status === 'cancelled') return;
-      const uploaded = await uploadMedia(picked.file, `avatars/${user.id}`);
-      uploadedKey = uploaded.key;
-      const result = await setMyVipCover(uploaded.url, uploaded.key);
-      if (result.previousCoverKey && result.previousCoverKey !== result.coverKey) {
-        deleteAvatarObject(result.previousCoverKey).catch(() => undefined);
-      }
-      uploadedKey = null;
-      await refreshVipStatus();
-      setCoverNotice('uploaded');
-    } catch (err) {
-      // Sunucu kaydı başarısızsa yüklenen yeni nesne depoda bırakılmaz.
-      if (uploadedKey) deleteAvatarObject(uploadedKey).catch(() => undefined);
-      setCoverError(coverErrorKey(err));
-    } finally {
-      setCoverBusy(false);
-    }
-  }
-
-  async function handleCoverRemove() {
-    if (!user || coverBusy || !coverUrl) return;
-    setCoverError(null);
-    setCoverNotice(null);
-    setCoverBusy(true);
-    try {
-      const removedKey = await clearMyVipCover();
-      if (removedKey) deleteAvatarObject(removedKey).catch(() => undefined);
-      await refreshVipStatus();
-      setCoverNotice('removed');
-    } catch (err) {
-      setCoverError(coverErrorKey(err));
-    } finally {
-      setCoverBusy(false);
-    }
-  }
 
   async function choose(theme: VipTheme | null) {
     if (!isVip || saving !== undefined) return;
@@ -269,156 +186,40 @@ function VipThemeScreenInner() {
                   borderColor: VIP_COLORS.borderSoft,
                   backgroundColor: VIP_COLORS.surface,
                   padding: spacing.md,
-                  gap: spacing.md,
+                  gap: spacing.sm,
                 }}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                  <Ionicons name="image-outline" size={20} color={VIP_COLORS.gold} />
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <AppText variant="body" color={VIP_COLORS.text} style={{ fontWeight: '700' }}>
-                      {t('vip.cover.title')}
-                    </AppText>
-                    <AppText variant="small" color={VIP_COLORS.textMuted}>
-                      {t('vip.cover.subtitle')}
-                    </AppText>
-                  </View>
+                  <Ionicons name="shirt-outline" size={20} color={VIP_COLORS.gold} />
+                  <AppText variant="body" color={VIP_COLORS.text} style={{ flex: 1, fontWeight: '700' }}>
+                    {t('character.editCardTitle')}
+                  </AppText>
                 </View>
-
+                <AppText variant="small" color={VIP_COLORS.textMuted}>
+                  {t('vip.cover.retired')}
+                </AppText>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={t('vip.cover.view')}
-                  disabled={!coverUrl}
-                  onPress={() => {
-                    if (coverUrl) setCoverOpen(true);
-                  }}
-                  style={{
-                    width: '100%',
-                    aspectRatio: 16 / 9,
-                    borderRadius: radius.lg,
-                    overflow: 'hidden',
-                    borderWidth: 1,
-                    borderColor: VIP_COLORS.borderSoft,
-                    backgroundColor: VIP_COLORS.backgroundAlt,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
+                  onPress={() => router.push('/profile/avatar-builder')}
+                  style={{ alignSelf: 'flex-start' }}
                 >
-                  {coverUrl ? (
-                    <Image
-                      source={{ uri: coverUrl }}
-                      style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-                      contentFit="cover"
-                      contentPosition="center"
-                      cachePolicy="memory-disk"
-                      transition={180}
-                    />
-                  ) : (
-                    <View style={{ alignItems: 'center', gap: 6, padding: spacing.md }}>
-                      <Ionicons name="images-outline" size={30} color={VIP_COLORS.textMuted} />
-                      <AppText variant="small" color={VIP_COLORS.textMuted} style={{ textAlign: 'center' }}>
-                        {t('vip.cover.empty')}
-                      </AppText>
-                    </View>
-                  )}
+                  <LinearGradient
+                    colors={[...VIP_GOLD_GRADIENT]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={{
+                      height: 40,
+                      paddingHorizontal: spacing.lg,
+                      borderRadius: radius.md,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <AppText style={{ fontWeight: '800', color: VIP_COLORS.goldInk }}>
+                      {t('character.editCardButton')}
+                    </AppText>
+                  </LinearGradient>
                 </Pressable>
-
-                <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={coverBusy || !coverEnabled}
-                    onPress={() => void handleCoverChange()}
-                    style={{ flex: 1, opacity: coverBusy || !coverEnabled ? 0.6 : 1 }}
-                  >
-                    <LinearGradient
-                      colors={[...VIP_GOLD_GRADIENT]}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
-                      style={{
-                        height: 44,
-                        borderRadius: radius.md,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexDirection: 'row',
-                        gap: spacing.xs,
-                      }}
-                    >
-                      {coverBusy ? (
-                        <ActivityIndicator color={VIP_COLORS.goldInk} />
-                      ) : (
-                        <Ionicons
-                          name={coverUrl ? 'sync-outline' : 'cloud-upload-outline'}
-                          size={17}
-                          color={VIP_COLORS.goldInk}
-                        />
-                      )}
-                      <AppText style={{ fontWeight: '800', color: VIP_COLORS.goldInk }}>
-                        {coverUrl ? t('vip.cover.change') : t('vip.cover.upload')}
-                      </AppText>
-                    </LinearGradient>
-                  </Pressable>
-                  {coverUrl ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={coverBusy}
-                      onPress={() => void handleCoverRemove()}
-                      style={{
-                        height: 44,
-                        paddingHorizontal: spacing.md,
-                        borderRadius: radius.md,
-                        borderWidth: 1,
-                        borderColor: 'rgba(248,113,113,0.40)',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexDirection: 'row',
-                        gap: spacing.xs,
-                        opacity: coverBusy ? 0.6 : 1,
-                      }}
-                    >
-                      <Ionicons name="trash-outline" size={16} color={VIP_COLORS.danger} />
-                      <AppText variant="caption" color={VIP_COLORS.danger}>
-                        {t('vip.cover.remove')}
-                      </AppText>
-                    </Pressable>
-                  ) : null}
-                </View>
-
-                {!coverEnabled ? (
-                  <AppText variant="small" color={VIP_COLORS.textMuted}>
-                    {t('vip.cover.disabled')}
-                  </AppText>
-                ) : null}
-
-                {coverNotice ? (
-                  <View
-                    style={{
-                      borderRadius: radius.lg,
-                      borderWidth: 1,
-                      borderColor: 'rgba(74,222,128,0.30)',
-                      backgroundColor: 'rgba(74,222,128,0.08)',
-                      padding: spacing.sm,
-                    }}
-                  >
-                    <AppText variant="caption" color={VIP_COLORS.success}>
-                      {t(coverNotice === 'uploaded' ? 'vip.cover.uploaded' : 'vip.cover.removed')}
-                    </AppText>
-                  </View>
-                ) : null}
-
-                {coverError ? (
-                  <View
-                    style={{
-                      borderRadius: radius.lg,
-                      borderWidth: 1,
-                      borderColor: 'rgba(248,113,113,0.35)',
-                      backgroundColor: 'rgba(248,113,113,0.10)',
-                      padding: spacing.sm,
-                    }}
-                  >
-                    <AppText variant="caption" color={VIP_COLORS.danger}>
-                      {t(coverError)}
-                    </AppText>
-                  </View>
-                ) : null}
               </View>
 
               {options.map((option) => {
@@ -515,11 +316,6 @@ function VipThemeScreenInner() {
             </>
           )}
         </ScrollView>
-        <FullscreenImageModal
-          visible={coverOpen}
-          uri={coverUrl}
-          onClose={() => setCoverOpen(false)}
-        />
       </SafeAreaView>
     </LinearGradient>
   );

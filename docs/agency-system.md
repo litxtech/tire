@@ -1,5 +1,19 @@
 # Sigo Global Agency Program — implementation report
 
+> **Superseded note (2026-12-26):** the agency verification system was removed. Agencies no longer
+> upload documents, no longer wait for an admin information request, ID check or bank approval; the
+> owner's single "send verification request" action sets `verification_status = 'verified'` on the
+> server; the request button itself was then removed too — approving an application now creates the
+> agency as `verified`, and `src/app/agency/verification.tsx` and the portal `/verification` page are
+> deleted (the RPC still lives for store builds). Payout requests only require an *active* payout
+> profile. The RPCs, trigger and storage
+> policies that implemented the old review flow are dropped by
+> `supabase/migrations/20270228930000_agency_verification_auto.sql` (**applied to the hosted database
+> on 2026-12-26**; the backfill was narrowed by the owner to agencies whose application is `approved`).
+> `public.agency_documents`, the `agency-documents` bucket and all existing
+> rows are kept as compliance history. Every `agency_verification_required` / `payout_profile_not_verified`
+> reference below describes the pre-2026-12-26 behaviour.
+
 Status: **applied to the hosted database and verified end-to-end through the
 live API.** All six agency migrations are recorded in
 `supabase_migrations.schema_migrations` on project `jcgrzizdcnelaitenczl`, the
@@ -125,9 +139,22 @@ invite-context label (already in team, current creator status, or exclusive with
 another agency). Picking a row fills the username, so the existing invite RPCs
 and their validation stay unchanged.
 
+### UI kit (2026-12-25 refresh)
+
+All twenty agency screens render through `app/src/features/agency/ui.tsx`, so the
+presentation layer was modernized there without touching data flow, RPC calls or
+translation keys: `QuickLink` is a borderless soft tile with a tinted icon bubble
+and a trailing chevron, `Metric` is a hairline stat tile (tabular figures, tone
+dot) inside a transparent `MetricsGrid`, `ChoiceChip` is a 32 px chip (selected =
+soft fill plus one accent border) laid out in the new horizontal `ChipRail`,
+`ErrorBlock` is a single danger-tinted row with a slim retry pill instead of a
+full-width button, and the new `PillButton`, `StatusPill`, `SearchField`,
+`InfoCard` and `CardTitle` replace the blocky secondary buttons and plain inputs
+on `dashboard` and `live`. `dashboard` and `live` were re-laid-out on top of that
+kit; the remaining screens inherit the change automatically.
+
 Capability matrix (mirrored by `features/agency/labels.ts` and asserted by the
 contract test):
-
 | Capability | owner | admin | manager | finance | viewer | rep |
 | --- | --- | --- | --- | --- | --- | --- |
 | Dashboard / team | yes | yes | yes | yes | yes | no |
@@ -159,14 +186,71 @@ plans, FX rates, ledger status, payout profiles, payouts and reports through the
   They use `LANDING_TOPICS`/`LANDINGS`, receive hreflang alternates, sitemap
   entries, JSON-LD and footer links from the existing SEO engine.
 - `SITE.agency` added to `sigo-web/src/seo/config.mjs`.
-- SEO tests: `node src/seo/test.mjs` → 19,147 checks, 125 indexable pages,
-  36 landings.
+- Location cluster (`src/seo/agency-local.mjs` + `agency-copy.mjs`): a new
+  `agencyLocal` page type nested under each locale's existing agency landing, so
+  there is still exactly one agency hub per language. 81 Turkish province pages
+  (`/tr/ajans-programi/istanbul/`) and 98 country pages across `en`, `es`, `ar`,
+  `pt`, `fr`, `de`, `ru` ship with real district names from `cities.mjs`, real
+  city lists from `countries.mjs`, seeded copy variation, HowTo/FAQ/breadcrumb
+  JSON-LD, an `AdministrativeArea` or `Country` entity, a compliance band ("coins
+  are not cash, no income is promised") and a CTA into the localized agency
+  application. The hub renders a region-grouped index of its children, which is
+  also published as an `ItemList`. No agency, office, representative or result is
+  claimed to exist anywhere.
+- `sitemaps/agency-local.xml` carries the 179 location URLs; the cluster ships in
+  eight languages only, because the copy bank is authored per language.
+- Support band (`AGENCY_CONTACT_UI` + `supportMailto()` in `agency-copy.mjs`,
+  rendered by `agencyContactBand()` in `render.mjs`): every agency surface — 17
+  locale hubs, 179 location pages, the agency application pages and the agency
+  guide posts — ends with one visible, localised `support@litxtech.com` action.
+  The primary button opens a pre-filled draft whose subject already names the
+  product and, on location pages, the place
+  (`Sigo Ajans Programı hakkında soru — İstanbul`), so incoming mail self-routes;
+  the band also repeats the plain address and links the support page. Copy is
+  authored for all 17 languages and the address matches the published
+  `SITE.email`, so no second contact identity appears anywhere.
+- Cross-cluster authority: `agencyLinkForCity()` / `agencyLinkForCountry()` give
+  city pages a geo-matched link to their province or country agency page and
+  country pages a link to theirs, using the 17-language `AGENCY_LABELS` anchor
+  text. The location cluster is therefore reachable from the site's strongest
+  pages instead of living only in the sitemap: 656 of 831 city pages and all 125
+  country pages render the pill (the rest are cities whose language has no agency
+  location page yet, so there is nothing geo-matched to point at).
+- Agency web portal (`agency/`, built for `agency.sigochat.com`): the shell
+  topbar carries a `support@litxtech.com` mail action whose draft pre-fills the
+  agency name, agency number, login e-mail and current page, and explicitly tells
+  the operator not to paste passwords or bank details; the Support page's
+  "E-posta ile gönder" button builds the same draft from the selected category and
+  message. `SUPPORT_EMAIL` is a single constant in `agency/src/components/Shell.tsx`,
+  so the marketing site and the portal publish one contact identity.
+- `sigo-web/public/llms.txt` describes the agency location cluster (free
+  application, discretionary approval, server-calculated commission, append-only
+  ledger, coins are not cash, no earnings promise, 18+, one-click pre-filled
+  e-mail to `support@litxtech.com`) and lists `sitemaps/agency-local.xml`; the
+  page total matches the test suite at 8,600.
+- SEO tests: `node src/seo/test.mjs` → 2,723,840 checks, 8,600 indexable pages,
+  13 child sitemaps.
 - **Deployed** to `sigochat.com` / `www.sigochat.com` with
   `wrangler deploy --config wrangler.sigo.toml` (Worker version
-  `e43657bb-518b-4fd0-a6fa-51741348f680`). Live smoke: `/legal/agency`,
-  `/en/agency-program/`, `/tr/ajans-programi/` and
-  `/ar/barnamaj-alwikalat/` all return 200 and the six agency URLs are in
-  `sitemaps/landing-pages.xml`.
+  `864cf1d6-d716-42b5-a717-56430754159b`, 2026-12-25). Live verification after the
+  deploy: `node tools/http-smoke.mjs` → 29,531 checks pass, including the agency
+  contact band on `/tr/ajans-programi/istanbul/`, `/en/agency-program/united-states/`,
+  the 17-locale hubs (`/ar/barnamaj-alwikalat/`, `/ru/agentskaya-programma/`,
+  `/ja/agency-program/`, `/zh/dailishang-jihua/`, `/ko/agency-peurogeuraem/`,
+  `/hi/agency-program/`, `/fr/programme-agences/`, `/de/agenturprogramm/`), the
+  TR/EN/ES application pages, the agency guide posts, the live city and country
+  agency pills (`/tr/turkiye/istanbul/` → `/tr/ajans-programi/istanbul/`,
+  `/en/united-states/` → `/en/agency-program/united-states/`),
+  `sitemaps/agency-local.xml` with exactly 179 `<url>` entries and that sitemap
+  being listed in `/sitemap.xml`. `id="agency-contact"` renders nowhere on
+  `/en/blog/`, which is the intended scope. `/legal/agency` and `/llms.txt` were
+  re-uploaded as static assets.
+- IndexNow submission ran after the deploy: 8,608 URLs accepted with `200 OK` by
+  `api.indexnow.org`, `www.bing.com/indexnow` and `yandex.com/indexnow` using the
+  key file `public/7eb6989587cb7fa5357b0f9e7f516264.txt`, which is reachable live.
+  Google is not an IndexNow participant; it discovers the cluster through
+  `Sitemap: https://sigochat.com/sitemap.xml` in `robots.txt` (verified live) and
+  the existing Search Console property.
 
 ## 6. Test results
 
@@ -175,11 +259,16 @@ plans, FX rates, ledger status, payout profiles, payouts and reports through the
 | Offline Postgres harness (`.tmp/star-check/agency-check.mjs`) | 69/69 pass |
 | `npm --prefix app run typecheck` | pass |
 | `npx eslint src/app/agency src/features/agency` | clean |
-| `npm --prefix app run test:agency` (contract test) | 1,459 checks pass |
+| `npm --prefix app run test:agency` (contract test) | 1,948 checks pass |
 | `npm --prefix app run i18n:verify` | 17-language coverage passes; two pre-existing repo-wide checks still fail (permission strings matched as keys, hardcoded Turkish in legacy admin screens) |
 | `npm --prefix app run i18n:test` | 61/61 pass |
-| `node sigo-web/src/seo/test.mjs` | 19,147 checks pass |
+| `node sigo-web/src/seo/test.mjs` | 2,723,840 checks pass (8,600 indexable pages, incl. the agency contact band + cross-cluster link assertions) |
+| `node sigo-web/tools/worker-routing-check.mjs` | 213 checks pass, incl. the agency cluster routes and the rendered contact band |
+| `node sigo-web/tools/cta-pilot-check.mjs` | 1,431 checks pass (341 sampled pages, 18 types) |
+| `agency` portal (`npm run typecheck`, `npm run test:contract`) | typecheck clean; 572 passed / 0 failed (46 RPCs, 205 CSS tokens, 41 files) |
 | Agency landing render smoke (6 locales, h1/JSON-LD/rtl) | pass |
+| `node sigo-web/tools/http-smoke.mjs` (live production) | 29,531 checks pass, incl. the published agency contact band, cross-cluster pills, 179-URL location sitemap and `llms.txt` at 8,600 pages |
+| `node sigo-web/tools/indexnow.mjs` (live) | 8,608 URLs → `200 OK` from indexnow.org, bing.com, yandex.com |
 | Hosted RPC smoke (`agency_me`) | 200 (`[]` state) — migrations applied |
 | Live end-to-end RPC walk-through (`.tmp/agency-e2e.cjs`) | 31/31 steps pass, test rows removed |
 | Android device pass (Pixel_8 emulator, live backend) | 24 screens/states verified; QA rows removed |

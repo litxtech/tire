@@ -4,21 +4,14 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AppText } from '@/components/ui/AppText';
-import { BackHeader } from '@/components/ui/BackHeader';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Checkbox } from '@/components/ui/Checkbox';
-import { Input } from '@/components/ui/Input';
-import { Notice } from '@/components/ui/Notice';
-import { Screen } from '@/components/ui/Screen';
-import { colors, radius, spacing } from '@/constants/theme';
+import { AppText, BackHeader, Button, Card, Checkbox, Input, Notice, Screen } from '@/features/agency/shell';
+import { colors, radius, spacing } from '@/features/agency/palette';
 import { CountryField } from '@/features/countries/CountryField';
 import { CountryPicker } from '@/features/countries/CountryPicker';
 import { type CountryOption } from '@/features/countries/data';
 import { getCountry } from '@/features/countries/helpers';
 import { useI18n, type TranslationKey } from '@/i18n';
-import { applyForAgency } from '@/features/agency/api';
+import { applyForAgency, requestAgencyPortalCredentials } from '@/features/agency/api';
 import { AGENCY_POLICY_URL } from '@/features/agency/links';
 import { useAgencyMe } from '@/features/agency/hooks';
 import { ChoiceChip, ErrorBlock, LoadingBlock } from '@/features/agency/ui';
@@ -27,13 +20,14 @@ import type { AgencyApplication } from '@/features/agency/types';
 
 const BUSINESS_TYPES = ['individual', 'business', 'network', 'media'] as const;
 const ISO_CODE = /^[A-Z]{2}$/;
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 interface AgencyApplyFormProps {
   existing: AgencyApplication | null;
   locked: boolean;
   defaultCountry: string | null;
   reload: () => Promise<void>;
-  onSubmitted: () => void;
+  onSubmitted: (credentials?: 'failed' | null) => void;
 }
 
 function AgencyApplyForm({ existing, locked, defaultCountry, reload, onSubmitted }: AgencyApplyFormProps) {
@@ -54,6 +48,7 @@ function AgencyApplyForm({ existing, locked, defaultCountry, reload, onSubmitted
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState<'draft' | 'submit' | null>(null);
   const [attempted, setAttempted] = useState(false);
+  const [attemptedSubmit, setAttemptedSubmit] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -77,15 +72,27 @@ function AgencyApplyForm({ existing, locked, defaultCountry, reload, onSubmitted
   const nameTooShort = name.trim().length < 2 || name.trim().length > 120;
   const websiteInvalid = website.trim().length > 0 && !/^https?:\/\/.+/.test(website.trim());
 
+  const cleanEmail = email.trim().toLowerCase();
+  const emailMissing = cleanEmail.length === 0;
+  const emailInvalid = !emailMissing && (cleanEmail.length > 254 || !EMAIL_RE.test(cleanEmail));
+
   const countryError = attempted && !selectedCountry ? t('validation.country') : undefined;
   const operatingError =
     attempted && invalidOperating.length > 0
       ? `${t('agency.errors.invalidCountry')} (${invalidOperating.join(', ')})`
       : undefined;
+  const emailError =
+    attemptedSubmit && emailMissing
+      ? t('agency.apply.errorEmailRequired')
+      : attemptedSubmit && emailInvalid
+        ? t('agency.apply.errorEmailInvalid')
+        : undefined;
 
   const validate = (submit: boolean): string | null => {
     if (nameTooShort) return t('agency.apply.errorName');
     if (!selectedCountry) return t('validation.country');
+    if (submit && emailMissing) return t('agency.apply.errorEmailRequired');
+    if (submit && emailInvalid) return t('agency.apply.errorEmailInvalid');
     if (submit && !terms) return t('agency.apply.errorTerms');
     if (invalidOperating.length > 0) {
       return `${t('agency.errors.invalidCountry')} (${invalidOperating.join(', ')})`;
@@ -96,6 +103,7 @@ function AgencyApplyForm({ existing, locked, defaultCountry, reload, onSubmitted
 
   const save = async (submit: boolean) => {
     setAttempted(true);
+    setAttemptedSubmit(submit);
     const issue = validate(submit);
     if (issue) {
       setFormError(issue);
@@ -105,7 +113,7 @@ function AgencyApplyForm({ existing, locked, defaultCountry, reload, onSubmitted
     setFormError(null);
     setSuccess(null);
     try {
-      await applyForAgency({
+      const saved = await applyForAgency({
         requested_agency_name: name.trim(),
         legal_name: legalName.trim() || undefined,
         country_code: selectedCountry ?? '',
@@ -117,14 +125,23 @@ function AgencyApplyForm({ existing, locked, defaultCountry, reload, onSubmitted
               : [],
         business_type: businessType,
         website_url: website.trim() || undefined,
-        contact_details: { email: email.trim() || undefined, phone: phone.trim() || undefined },
+        contact_details: { email: cleanEmail || undefined, phone: phone.trim() || undefined },
         terms_accepted: terms,
         submit,
       });
+      let credentialsFailed = false;
+      if (submit) {
+        try {
+          await requestAgencyPortalCredentials(saved.id);
+        } catch {
+          credentialsFailed = true;
+        }
+      }
       await reload();
       setAttempted(false);
+      setAttemptedSubmit(false);
       setSuccess(submit ? t('agency.apply.submitted') : t('agency.apply.savedDraft'));
-      if (submit) onSubmitted();
+      if (submit) onSubmitted(credentialsFailed ? 'failed' : null);
     } catch (err) {
       setFormError(t((err as { messageKey?: TranslationKey }).messageKey ?? 'agency.errors.generic'));
     } finally {
@@ -239,14 +256,27 @@ function AgencyApplyForm({ existing, locked, defaultCountry, reload, onSubmitted
         editable={!locked}
         error={attempted && websiteInvalid ? t('agency.errors.generic') : undefined}
       />
-      <Input
-        label={t('agency.apply.contactEmail')}
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        keyboardType="email-address"
-        editable={!locked}
-      />
+      <View style={{ gap: spacing.xs }}>
+        <Input
+          label={t('agency.apply.contactEmail')}
+          value={email}
+          onChangeText={(value) => {
+            setEmail(value);
+            setFormError(null);
+          }}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="email-address"
+          placeholder="ornek@sirket.com"
+          editable={!locked}
+          error={emailError}
+        />
+        {!locked ? (
+          <AppText variant="caption" color={colors.textSecondary}>
+            {t('agency.apply.contactEmailHint')}
+          </AppText>
+        ) : null}
+      </View>
       <Input
         label={t('agency.apply.contactPhone')}
         value={phone}
@@ -339,7 +369,11 @@ function AgencyApplyScreenInner() {
           locked={locked}
           defaultCountry={profileCountry}
           reload={reload}
-          onSubmitted={() => router.replace('/agency/status')}
+          onSubmitted={(credentials) =>
+            credentials === 'failed'
+              ? router.replace({ pathname: '/agency/status', params: { credentials: 'failed' } })
+              : router.replace('/agency/status')
+          }
         />
       )}
     </Screen>

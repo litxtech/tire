@@ -33,7 +33,7 @@ const COMMON_FR = [
   ],
   [
     'Y a-t-il un fil public ou des abonnés ?',
-    'Non. Sigo n’a ni fil public ni compteur d’abonnés. Les conversations restent privées et ne sont pas publiées pour être vues par une audience.',
+    'Non. Sigo traite le fil comme optionnel et n’a pas de compteur d’abonnés. Les conversations restent privées et ne sont pas publiées pour être vues par une audience.',
   ],
   [
     'Puis-je bloquer ou signaler quelqu’un ?',
@@ -138,7 +138,7 @@ export const WOMEN_MA_LANDINGS = [
     meta: {
       title: 'Rencontres en ligne sécurisées au Maroc — Sigo',
       description:
-        'Sigo pour les femmes au Maroc : discussions privées, sans fil public ni course aux abonnés. Discrétion, distance approximative, blocage et signalement. 18+.',
+        'Sigo pour les femmes au Maroc : discussions privées, avec un fil optionnel ni course aux abonnés. Discrétion, distance approximative, blocage et signalement. 18+.',
     },
     h1: 'Discuter au Maroc avec respect et discrétion.',
     intro:
@@ -146,7 +146,7 @@ export const WOMEN_MA_LANDINGS = [
     sections: [
       {
         h: 'Un espace privé, pas une vitrine',
-        p: 'Sigo n’a pas de fil public où vos messages seraient exposés, ni de compteur d’abonnés à entretenir. Votre profil sert à montrer avec qui l’on parle, pas à se produire devant une audience. Vous pouvez régler votre visibilité dans la découverte et garder la conversation entre les deux personnes concernées.',
+        p: 'Sigo a un fil optionnel où vos messages seraient exposés, ni de compteur d’abonnés à entretenir. Votre profil sert à montrer avec qui l’on parle, pas à se produire devant une audience. Vous pouvez régler votre visibilité dans la découverte et garder la conversation entre les deux personnes concernées.',
       },
       {
         h: 'La discrétion se joue dans les détails',
@@ -192,7 +192,7 @@ export const WOMEN_MA_LANDINGS = [
     sections: [
       {
         h: 'Choisir un espace sans scène publique',
-        p: 'Privilégiez les applications où la conversation est privée et où le profil n’est pas une performance. Sigo n’a ni fil public ni course aux abonnés. Votre profil apparaît dans la découverte selon vos réglages, et ce que vous dites reste dans la conversation au lieu d’être exposé à une audience.',
+        p: 'Privilégiez les applications où la conversation est privée et où le profil n’est pas une performance. Sigo traite le fil comme optionnel et n’a pas de course aux abonnés. Votre profil apparaît dans la découverte selon vos réglages, et ce que vous dites reste dans la conversation au lieu d’être exposé à une audience.',
       },
       {
         h: 'Protéger ses informations personnelles',
@@ -230,10 +230,10 @@ export const WOMEN_MA_LANDINGS = [
     city: 'Casablanca',
     title: 'Rencontres en ligne sécurisées à Casablanca — Sigo',
     description:
-      'Discuter à Casablanca en privé, sans fil public ni abonnés. Distance approximative, blocage immédiat et appels seulement si les deux personnes veulent.',
+      'Discuter à Casablanca en privé, avec un fil optionnel ni abonnés. Distance approximative, blocage immédiat et appels seulement si les deux personnes veulent.',
     h1: 'Discuter à Casablanca sans s’exposer.',
     intro:
-      'Casablanca va vite, entre travail, cafés et trajets. Sigo garde la conversation privée : pas de fil public à alimenter, pas de compteur d’abonnés et aucune obligation de transformer un échange en appel. Vous choisissez à qui vous répondez et à quel rythme.',
+      'Casablanca va vite, entre travail, cafés et trajets. Sigo garde la conversation privée : un fil optionnel à alimenter, pas de compteur d’abonnés et aucune obligation de transformer un échange en appel. Vous choisissez à qui vous répondez et à quel rythme.',
     scene:
       'Du Maârif à Gauthier ou Aïn Diab, la discussion commence souvent par un café, un quartier ou un projet de week-end. Sigo ne publie pas vos messages sur un mur public. Vous pouvez lire un profil, voir une distance approximative et décider si un bonjour vaut la peine. Si l’échange ne vous convient pas, vous passez à autre chose sans laisser de trace publique.',
     privacy:
@@ -252,12 +252,12 @@ export const WOMEN_MA_LANDINGS = [
     city: 'Rabat',
     title: 'Rencontres en ligne sécurisées à Rabat — Sigo',
     description:
-      'Conversations privées à Rabat, sans fil public ni course aux abonnés. Distance approximative, discrétion et outils pour bloquer ou signaler.',
+      'Conversations privées à Rabat, avec un fil optionnel ni course aux abonnés. Distance approximative, discrétion et outils pour bloquer ou signaler.',
     h1: 'Conversations à Rabat, avec calme et discrétion.',
     intro:
       'Rabat a un rythme plus posé, entre administration, université et promenades. Sigo propose des échanges privés, sans vitrine publique ni pression pour passer à l’appel. Vous décidez de ce que vous partagez et du moment où une conversation s’arrête.',
     scene:
-      'À Agdal, Hay Riad ou près de Hassan, la discussion peut commencer par un café, une exposition ou un projet simple. Sigo donne assez de contexte pour écrire un message sincère sans exposer votre vie. Il n’y a pas de fil public à entretenir, donc la conversation avance à votre rythme.',
+      'À Agdal, Hay Riad ou près de Hassan, la discussion peut commencer par un café, une exposition ou un projet simple. Sigo donne assez de contexte pour écrire un message sincère sans exposer votre vie. Il n’y a un fil optionnel à entretenir, donc la conversation avance à votre rythme.',
     privacy:
       'L’application montre une distance approximative, pas votre adresse. Vous pouvez laisser la localisation désactivée et continuer à discuter. Si une personne insiste pour connaître votre quartier ou vos horaires, vous pouvez cesser de répondre, bloquer ou signaler depuis le profil ou la conversation.',
     first:
@@ -274,10 +274,10 @@ export const WOMEN_MA_LANDINGS = [
     city: 'Marrakech',
     title: 'Rencontres en ligne sécurisées à Marrakech — Sigo',
     description:
-      'Discuter à Marrakech en privé, sans fil public. Discrétion, distance approximative et blocage immédiat, dans le respect du contexte local.',
+      'Discuter à Marrakech en privé, avec un fil optionnel. Discrétion, distance approximative et blocage immédiat, dans le respect du contexte local.',
     h1: 'Discuter à Marrakech avec respect et discrétion.',
     intro:
-      'Marrakech mélange habitants, visiteurs et rythmes très différents. Sigo garde les échanges privés et vous laisse décider de ce que vous racontez, sans fil public ni obligation de rencontrer qui que ce soit. La prudence locale reste la priorité.',
+      'Marrakech mélange habitants, visiteurs et rythmes très différents. Sigo garde les échanges privés et vous laisse décider de ce que vous racontez, avec un fil optionnel ni obligation de rencontrer qui que ce soit. La prudence locale reste la priorité.',
     scene:
       'À Guéliz, à l’Hivernage ou autour de la médina, la conversation peut partir d’un café, d’un jardin ou d’un projet de week-end. Sigo ne transforme pas votre profil en vitrine publique. Vous pouvez prendre le temps de lire un profil avant de répondre et choisir un rythme qui vous convient.',
     privacy:
@@ -296,12 +296,12 @@ export const WOMEN_MA_LANDINGS = [
     city: 'Tanger',
     title: 'Rencontres en ligne sécurisées à Tanger — Sigo',
     description:
-      'Chat privé à Tanger, sans fil public ni abonnés. Distance approximative, discrétion, blocage et signalement pour garder la main sur la conversation.',
+      'Chat privé à Tanger, avec un fil optionnel ni abonnés. Distance approximative, discrétion, blocage et signalement pour garder la main sur la conversation.',
     h1: 'Conversations à Tanger, sans perdre la main.',
     intro:
       'Tanger regarde la mer et vit entre le centre, les quartiers et les départs. Sigo vous permet de discuter en privé avec des adultes proches, sans vitrine publique ni pression pour passer à une rencontre. Vous gardez le contrôle de vos informations.',
     scene:
-      'Du centre-ville à Malabata ou Marshan, la discussion peut commencer par un café, une promenade ou un projet de week-end. Sigo n’a pas de fil public où vos messages seraient exposés. Vous pouvez lire un profil avec attention avant de répondre et arrêter l’échange quand vous le souhaitez.',
+      'Du centre-ville à Malabata ou Marshan, la discussion peut commencer par un café, une promenade ou un projet de week-end. Sigo a un fil optionnel où vos messages seraient exposés. Vous pouvez lire un profil avec attention avant de répondre et arrêter l’échange quand vous le souhaitez.',
     privacy:
       'La distance affichée est approximative, jamais votre adresse. La localisation est facultative et vous pouvez la désactiver. Si quelqu’un demande trop tôt où vous habitez ou à quelle heure vous rentrez, vous pouvez refuser, bloquer ou signaler. Le blocage coupe le contact sans prévenir l’autre personne.',
     first:

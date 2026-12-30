@@ -167,6 +167,15 @@ function FramesScreenInner() {
     return () => markAllFramesSeen(userId);
   }, [userId]);
 
+  // Ekran yığında açık kalsa bile odaktan çıkınca (geri tuşu, sekme geçişi)
+  // "yeni çerçeve" uyarısı temizlenir.
+  useFocusEffect(
+    useCallback(() => {
+      if (!userId) return undefined;
+      return () => markAllFramesSeen(userId);
+    }, [userId])
+  );
+
   useEffect(() => {
     if (!userId || !store || lastLoadedAtRef.current <= 0) return;
     writeFramesCache(userId, {
@@ -572,7 +581,7 @@ function FramesScreenInner() {
                         {reached ? <Ionicons name="checkmark-circle" size={13} color={colors.success} /> : null}
                       </View>
                       <AppText variant="small" color={colors.textSecondary} numberOfLines={1}>
-                        {formatCoins(level.minTotalCoins)} coin
+                        {formatCoins(level.minTotalCoins)} {t('wallet.coinUnit')}
                       </AppText>
                       <AppText variant="small" color={reached ? colors.text : colors.muted} numberOfLines={1}>
                         {frame ? localized(frame.name, language) : '—'}

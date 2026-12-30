@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFeature } from '@/features/featureControls';
+import { useLayoutSequence } from '@/features/appLayout';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -10,6 +11,8 @@ import {
   ScrollView,
   View,
   type FlatList,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
@@ -25,17 +28,24 @@ import {
   type CampaignGridLayout,
 } from '@/features/campaigns';
 import { GenderPromptBanner } from '@/features/profile/components/GenderPromptBanner';
+import { useFeatureIntroFeedWindows } from '@/features/featureIntros';
+import { LiveGoLiveChip, LiveSeeAllButton, useLiveFeedWindows } from '@/features/lives/LiveTray';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 import { DataError } from '@/services/dataErrors';
 import { runWithRetry } from '@/services/retry';
 import { fetchFeedPage, fetchFeedSettings, toFeedError } from '../api';
-import { useFeedAuthorSignals } from '../authorSignals';
+import { useFeedAuthorSignals, useFeedLivePresence } from '../authorSignals';
 import { rankFeedPosts } from '../ranking';
 import { useFeedAdminAccess, useHiddenFeedWindows } from '../adminAccess';
 import { FeedAdminSheet, HiddenWindowsSheet } from './FeedAdminSheet';
 import { ExploreMasonry, type MasonryInsertion } from './ExploreMasonry';
-import { consumeFeedDirty, markFeedDirty } from '../refreshFlag';
+import { consumeFeedDirty, markFeedDirty, subscribeFeedReset } from '../refreshFlag';
+import {
+  deleteFeedPaneCache,
+  readFeedPaneCache,
+  writeFeedPaneCache,
+} from '../paneCache';
 import type { FeedCursor, FeedPage, FeedPost, FeedSettings } from '../types';
 import { fetchPrivatePhotosPage, toPrivatePhotoError } from '@/features/privatePhotos/api';
 import {
@@ -47,6 +57,7 @@ import { AdminPrivatePhotoPeek } from '@/features/admin/AdminPrivatePhotoPeek';
 import { AdminPrivatePhotoVisibilitySheet } from '@/features/admin/AdminPrivatePhotoVisibilitySheet';
 import type { PrivatePhoto, PrivatePhotoCursor } from '@/features/privatePhotos/types';
 import { subscribeDiscoverScrollToTop } from '@/features/discover/scrollToTop';
+import { subscribeTabReset } from '@/features/tabs/tabReset';
 
 type FeedCategory = 'all' | 'video' | 'photo' | 'popular' | 'private';
 
@@ -61,6 +72,10 @@ const FEED_CATEGORIES: {
   { key: 'popular', label: 'wallet.popular', icon: 'flame-outline' },
   { key: 'private', label: 'privatePhotos.category', icon: 'lock-closed-outline' },
 ];
+
+type CategoryRailItem =
+  | { key: string; kind: 'category'; entry: (typeof FEED_CATEGORIES)[number] }
+  | { key: string; kind: 'live' };
 
 /** Video/Fotoğraf sekmesinde ilk açılışta yeterli içerik görünene kadar sayfa tamamlanır. */
 const MIN_CATEGORY_FILL = 8;
@@ -82,30 +97,19 @@ function popularityScore(post: FeedPost): number {
   return post.likeCount * 2 + post.commentCount * 3 + post.starRatingCount * 4 + post.viewCount * 0.01;
 }
 
-interface FeedPaneSnapshot {
-  items: FeedPost[];
-  cursor: FeedCursor | null;
-  hasMore: boolean;
-  settings: FeedSettings | null;
-  loadedAt: number;
-}
-
-const feedPaneCache = new Map<string, FeedPaneSnapshot>();
 const FEED_REVALIDATE_MS = 30_000;
-const FEED_CACHE_LIMIT = 4;
 /** Ekran açıkken yeni paylaşım yoklama aralığı. */
 const LIVE_POLL_MS = 45_000;
 /** Elle yenileme ile üst üste binmesin: iki canlı tazeleme arasındaki en az süre. */
 const LIVE_MIN_GAP_MS = 8_000;
-
-/** Görünürlük değişimlerinde (ör. profil cinsiyeti) akışın bellekteki kopyasını düşürür. */
-export function clearFeedPaneCache(): void {
-  feedPaneCache.clear();
-}
 /** Askıda kalan ağ isteği akışı sonsuz iskelette bırakmasın diye tekil istek süresi. */
 const FEED_REQUEST_DEADLINE_MS = 8_000;
 /** İki deneme artı bekleme payı dahil; her şeye rağmen yükleme bu süreden fazla açık kalamaz. */
 const FEED_LOAD_WATCHDOG_MS = 20_000;
+/** Bu kaydırma mesafesinin altı "liste başında" sayılır (yeniler burada eklenir). */
+const FEED_TOP_OFFSET = 48;
+/** Bu mesafeden sonra listeye ekleme ve sıralama değişikliği donar (zıplama olmasın). */
+const FEED_SCROLL_FREEZE_OFFSET = 140;
 
 function withRequestDeadline<T>(promise: Promise<T>, ms = FEED_REQUEST_DEADLINE_MS): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -134,23 +138,25 @@ function withRequestDeadline<T>(promise: Promise<T>, ms = FEED_REQUEST_DEADLINE_
 
 /** İlk açılışta simge yerine akışın iskeletini gösterir. */
 function FeedSkeleton() {
+  // Akış ızgarasıyla aynı yumuşak geometri: 12 px kenar boşluğu, 8 px aralık
+  // ve yuvarlatılmış karolar; iskeletten gerçek içeriğe geçiş zıplamaz.
   return (
     <View
       style={{
         flexDirection: 'row',
-        gap: 10,
-        paddingHorizontal: spacing.md,
+        gap: 8,
+        paddingHorizontal: 12,
         paddingTop: spacing.xs,
       }}
     >
-      {[0, 1].map((column) => (
-        <View key={column} style={{ flex: 1, gap: 10 }}>
-          {[0, 1, 2].map((slot) => (
+      {[0, 1, 2].map((column) => (
+        <View key={column} style={{ flex: 1, gap: 8 }}>
+          {[0, 1].map((slot) => (
             <View
               key={slot}
               style={{
-                aspectRatio: 1 / 1.25,
-                borderRadius: 16,
+                aspectRatio: 1 / 1.55,
+                borderRadius: 20,
                 backgroundColor: colors.surface,
               }}
             />
@@ -170,17 +176,22 @@ interface DiscoverFeedPaneProps {
 export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps) {
   const searchEnabled = useFeature('discover.search');
   const categoriesOn = useFeature('discover.feed_categories');
+  const categoryAllOn = useFeature('discover.category_all');
+  const categoryVideoOn = useFeature('discover.category_video');
+  const categoryPhotoOn = useFeature('discover.category_photo');
+  const categoryPopularOn = useFeature('discover.category_popular');
+  const categoryPrivateOn = useFeature('discover.category_private');
   const hiddenChipOn = useFeature('discover.admin_hidden');
   const createPostOn = useFeature('discover.create_post');
   const privateNewOn = useFeature('private_photos.new');
   const { t, locale } = useI18n();
   const router = useRouter();
   // Izgaralar ekranın altına kadar akar; yüzen sekme kapsülü içeriğin üstünde
-  // bindığı için son satırın altına kapsül kadar boşluk bırakılır.
+  // bindiği için son satırın altına kapsül kadar boşluk bırakılır.
   const gridBottomPadding = useTabBarBottomInset(spacing.lg);
   const { user } = useAuth();
   const userId = user?.id ?? null;
-  const cached = userId ? feedPaneCache.get(userId) ?? null : null;
+  const cached = readFeedPaneCache(userId);
   const [items, setItems] = useState<FeedPost[]>(cached?.items ?? []);
   const [cursor, setCursor] = useState<FeedCursor | null>(cached?.cursor ?? null);
   const [hasMore, setHasMore] = useState(cached?.hasMore ?? false);
@@ -226,10 +237,66 @@ export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps
     () => FEED_CATEGORIES.filter((entry) => entry.key !== 'private' || !restrictedContent),
     [restrictedContent]
   );
+  const categoryEnabled = useMemo<Record<FeedCategory, boolean>>(
+    () => ({
+      all: categoryAllOn,
+      video: categoryVideoOn,
+      photo: categoryPhotoOn,
+      popular: categoryPopularOn,
+      private: categoryPrivateOn,
+    }),
+    [categoryAllOn, categoryVideoOn, categoryPhotoOn, categoryPopularOn, categoryPrivateOn]
+  );
+  // Yönetici bir kategori çipini kapattığında o filtrede kalınmaz; "Tümü"
+  // varsayılan akışı korur, çipi kapatmak akışın kendisini durdurmaz.
+  useEffect(() => {
+    const current = categoryRef.current;
+    if (current !== 'all' && !categoryEnabled[current]) {
+      categoryRef.current = 'all';
+      setCategory('all');
+    }
+  }, [categoryEnabled]);
+  const visibleCategories = useMemo(
+    () => (categoriesOn ? categories.filter((entry) => categoryEnabled[entry.key]) : []),
+    [categories, categoriesOn, categoryEnabled]
+  );
+  const railItems = useMemo<CategoryRailItem[]>(() => {
+    const items: CategoryRailItem[] = [];
+    let liveAdded = false;
+    for (const entry of visibleCategories) {
+      items.push({ key: `discover.category_${entry.key}`, kind: 'category', entry });
+      if (entry.key === 'all') {
+        items.push({ key: 'discover.live_chip', kind: 'live' });
+        liveAdded = true;
+      }
+    }
+    if (!liveAdded) items.unshift({ key: 'discover.live_chip', kind: 'live' });
+    return items;
+  }, [visibleCategories]);
+  const categoryRail = useLayoutSequence('discover', 'categories', railItems);
+  const railCategorySignature = categoryRail
+    .filter((item): item is Extract<CategoryRailItem, { kind: 'category' }> => item.kind === 'category')
+    .map((item) => item.entry.key)
+    .join('|');
+  // Yönetici seçili kategoriyi Yerleşim Stüdyosundan gizlediyse akış o filtrede
+  // kilitli kalmasın; görünür bir varsayılan olan "Tümü" içeriğine döner.
+  useEffect(() => {
+    const current = categoryRef.current;
+    if (current === 'all') return;
+    if (!railCategorySignature.split('|').includes(current)) {
+      categoryRef.current = 'all';
+      setCategory('all');
+    }
+  }, [railCategorySignature]);
   const loadingMoreHandlerRef = useRef<() => void>(() => undefined);
   const fillTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const masonryRef = useRef<FlatList<FeedPost> | null>(null);
   const privateGridRef = useRef<FlatList<PrivatePhoto> | null>(null);
+  // Izgara kaydırma konumu: kullanıcı aşağıdayken yeni gönderi başa eklenmez
+  // ve çevrimiçi sıralaması donar; böylece kaydırma sırasında liste zıplamaz.
+  const scrollYRef = useRef(0);
+  const [scrolledDown, setScrolledDown] = useState(false);
+  const pendingFreshRef = useRef<FeedPost[]>([]);
 
   useEffect(
     () =>
@@ -396,7 +463,7 @@ export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps
   // Hesap değişirse önceki hesabın akışı gösterilmez (render sırasında senkronlanır).
   const [cacheUserId, setCacheUserId] = useState(userId);
   if (cacheUserId !== userId) {
-    const next = userId ? feedPaneCache.get(userId) ?? null : null;
+    const next = readFeedPaneCache(userId);
     setCacheUserId(userId);
     setItems(next?.items ?? []);
     setCursor(next?.cursor ?? null);
@@ -409,34 +476,33 @@ export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps
 
   // Ref'ler yalnızca render dışında yazılır; hesap değişiminde önbellek tazeliği sıfırlanır.
   useEffect(() => {
-    const next = userId ? feedPaneCache.get(userId) ?? null : null;
+    const next = readFeedPaneCache(userId);
     loadedAtRef.current = next?.loadedAt ?? 0;
     loadedOnceRef.current = Boolean(next);
+    pendingFreshRef.current = [];
+    scrollYRef.current = 0;
   }, [userId]);
 
   useEffect(() => {
     if (!userId || items.length === 0) return;
-    feedPaneCache.delete(userId);
-    feedPaneCache.set(userId, {
+    writeFeedPaneCache(userId, {
       items,
       cursor,
       hasMore,
       settings,
       loadedAt: loadedAtRef.current || Date.now(),
     });
-    while (feedPaneCache.size > FEED_CACHE_LIMIT) {
-      const oldest = feedPaneCache.keys().next().value;
-      if (!oldest) break;
-      feedPaneCache.delete(oldest);
-    }
   }, [cursor, hasMore, items, settings, userId]);
 
-  const load = useCallback(async (mode: 'initial' | 'refresh' | 'quiet') => {
+  const load = useCallback(async (mode: 'initial' | 'refresh' | 'quiet' | 'reset') => {
     const requestId = ++requestRef.current;
     const blank = itemsRef.current.length === 0;
-    if (mode === 'initial' || (mode === 'quiet' && blank)) setLoading(true);
+    // 'reset' görünürlük değişiminde (ör. cinsiyet seçimi) sessizce yeniler:
+    // mevcut içerik yeni sayfa gelene kadar ekranda kalır, sonra tümüyle değişir.
+    const soft = mode === 'quiet' || mode === 'reset';
+    if (mode === 'initial' || (soft && blank)) setLoading(true);
     else if (mode === 'refresh') setRefreshing(true);
-    if (mode !== 'quiet' || blank) {
+    if (!soft || blank) {
       setError(null);
       setMoreError(null);
     }
@@ -466,6 +532,8 @@ export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps
       }
       setItems(page.items);
       itemsRef.current = page.items;
+      // Taze sayfa tüm listeyi değiştirdi; bekleyen canlı gönderiler artık gereksiz.
+      pendingFreshRef.current = [];
       setCursor(page.nextCursor);
       cursorRef.current = page.nextCursor;
       setHasMore(Boolean(page.nextCursor));
@@ -491,7 +559,7 @@ export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps
       const cause = (mapped.cause ?? caught) as { message?: string; code?: string } | undefined;
       console.warn('[feed] load failed', mode, mapped.messageKey, cause?.code ?? '', cause?.message ?? '');
       // Elde veri varken sessiz yenileme hatası ekranı boşaltmaz.
-      if (mode !== 'quiet' || itemsRef.current.length === 0) {
+      if (!soft || itemsRef.current.length === 0) {
         setError(mapped.messageKey);
       }
     } finally {
@@ -519,6 +587,16 @@ export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps
       const known = new Set(itemsRef.current.map((item) => item.id));
       const fresh = page.items.filter((item) => !known.has(item.id));
       if (fresh.length === 0) return;
+      // Kullanıcı listede aşağı kaydırılmışsa başa ekleme yapılmaz: eklenen her
+      // gönderi görünen pencereleri birkaç kare oynatırdı. Yeniler bekletilir ve
+      // kullanıcı başa dönünce eklenir.
+      if (scrollYRef.current > FEED_TOP_OFFSET) {
+        const pending = pendingFreshRef.current;
+        const seenPending = new Set(pending.map((item) => item.id));
+        const nextPending = [...fresh.filter((item) => !seenPending.has(item.id)), ...pending];
+        pendingFreshRef.current = nextPending.slice(0, 30);
+        return;
+      }
       const merged = [...fresh, ...itemsRef.current];
       itemsRef.current = merged;
       setItems(merged);
@@ -529,6 +607,38 @@ export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps
       liveBusyRef.current = false;
     }
   }, []);
+
+  /** Bekletilen yeni gönderileri listenin başına ekler (kullanıcı baştayken). */
+  const flushPendingFresh = useCallback(() => {
+    const fresh = pendingFreshRef.current;
+    if (fresh.length === 0) return;
+    pendingFreshRef.current = [];
+    const known = new Set(itemsRef.current.map((item) => item.id));
+    const add = fresh.filter((item) => !known.has(item.id));
+    if (add.length === 0) return;
+    const merged = [...add, ...itemsRef.current];
+    itemsRef.current = merged;
+    setItems(merged);
+    loadedAtRef.current = Date.now();
+  }, []);
+
+  // Izgara kaydırma olayı: yalnızca eşik aşılınca durum değişir (kare başına
+  // setState yok). Başa dönüşte bekletilen yeniler eklenir.
+  const handleFeedScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const y = event.nativeEvent.contentOffset.y;
+      scrollYRef.current = y;
+      if (y > FEED_SCROLL_FREEZE_OFFSET) {
+        setScrolledDown(true);
+        return;
+      }
+      if (y <= FEED_TOP_OFFSET) {
+        setScrolledDown(false);
+        flushPendingFresh();
+      }
+    },
+    [flushPendingFresh]
+  );
 
   // Yeni paylaşımın anında düşmesi için feed_posts'un realtime yayına alınması
   // gerekiyor; tablo RLS + select yetkisi olmadan yayına alınamadığı için şimdilik
@@ -550,14 +660,26 @@ export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps
   useEffect(() => {
     if (!userId || loadedOnceRef.current) return;
     loadedOnceRef.current = true;
-    const cachedNow = feedPaneCache.get(userId) ?? null;
+    const cachedNow = readFeedPaneCache(userId);
     void load(cachedNow ? 'quiet' : 'initial');
+  }, [load, userId]);
+
+  // Cinsiyet seçimi gibi görünürlük sıfırlamalarında açık akış beklemeden
+  // karşı cinsin içeriğine döner; odak değişimini beklemez.
+  useEffect(() => {
+    if (!userId) return undefined;
+    return subscribeFeedReset(() => {
+      consumeFeedDirty();
+      deleteFeedPaneCache(userId);
+      loadedOnceRef.current = true;
+      void load('reset');
+    });
   }, [load, userId]);
 
   useFocusEffect(
     useCallback(() => {
       const dirty = consumeFeedDirty();
-      const cachedNow = userId ? feedPaneCache.get(userId) ?? null : null;
+      const cachedNow = readFeedPaneCache(userId);
       if (dirty) {
         loadedOnceRef.current = true;
         void load(cachedNow ? 'quiet' : 'initial');
@@ -658,6 +780,7 @@ export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps
     (next: FeedCategory) => {
       if (next === categoryRef.current) return;
       if (next === 'private' && restrictedRef.current) return;
+      if (next !== 'all' && !categoryEnabled[next]) return;
       categoryRef.current = next;
       setCategory(next);
       setReviewPeekId(null);
@@ -678,7 +801,13 @@ export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps
         scheduleCategoryFill();
       }
     },
-    [loadPrivatePhotos, scheduleCategoryFill]
+    [categoryEnabled, loadPrivatePhotos, scheduleCategoryFill]
+  );
+
+  // Akış sekmesinden başka sekmeye geçilince kategori filtresi varsayılana döner.
+  useEffect(
+    () => subscribeTabReset('feed', () => handleSelectCategory('all')),
+    [handleSelectCategory]
   );
 
   const applyPostPatch = useCallback((postId: string, patch: Partial<FeedPost>) => {
@@ -706,25 +835,25 @@ export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps
   const handleAdminHideWindow = useCallback(
     (post: FeedPost) => {
       hideWindowLocal(post);
-      setAdminNotice('Pencere sadece senden gizlendi.');
+      setAdminNotice(t('feedAdmin.noticeWindowHidden'));
     },
-    [hideWindowLocal]
+    [hideWindowLocal, t]
   );
 
   const handleAdminHideUserWindows = useCallback(
     (post: FeedPost) => {
       hideUserWindowsLocal(itemsRef.current.filter((item) => item.userId === post.userId));
-      setAdminNotice(`@${post.username} pencereleri sadece senden gizlendi.`);
+      setAdminNotice(t('feedAdmin.noticeUserWindowsHidden', { username: post.username }));
     },
-    [hideUserWindowsLocal]
+    [hideUserWindowsLocal, t]
   );
 
   const handleAdminBanned = useCallback(
     (bannedUserId: string) => {
       removeUserPostsLocal(bannedUserId);
-      setAdminNotice('Kullanıcı askıya alındı.');
+      setAdminNotice(t('feedAdmin.noticeUserSuspended'));
     },
-    [removeUserPostsLocal]
+    [removeUserPostsLocal, t]
   );
 
   const openAdminForPost = useCallback((post: FeedPost) => {
@@ -751,11 +880,25 @@ export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps
     [items]
   );
   const signals = useFeedAuthorSignals(authorIds);
+  // Canlı görüşme rozeti ve çevrimiçi önceliği tek yoklamadan gelir (30 sn,
+  // ekran odaktayken); izleyicinin kendi pencereleri çevrimiçi sayılmaz.
+  const { liveIds, onlineIds } = useFeedLivePresence(authorIds);
+
+  // Çevrimiçi önceliği sıralamayı değiştirir. Kullanıcı aşağı kaydırınca 30
+  // saniyelik varlık yoklaması gelse bile sıralama girdisi donar; aksi hâlde
+  // pencereler gözünün önünde yer değiştirir ve ızgara titrerdi. Başa dönüşte
+  // en güncel küme uygulanır.
+  const [rankOnlineIds, setRankOnlineIds] = useState<ReadonlySet<string>>(onlineIds);
+  useEffect(() => {
+    if (scrolledDown) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- ranking is frozen while scrolled
+    setRankOnlineIds((prev) => (prev === onlineIds ? prev : onlineIds));
+  }, [onlineIds, scrolledDown]);
 
   const visibleItems = useMemo(() => {
     const base =
       hiddenPostIds.size > 0 ? items.filter((item) => !hiddenPostIds.has(item.id)) : items;
-    if (category === 'all') return rankFeedPosts(base, signals);
+    if (category === 'all') return rankFeedPosts(base, signals, rankOnlineIds);
     if (category === 'popular') {
       return [...base].sort(
         (a, b) =>
@@ -766,12 +909,14 @@ export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps
     }
     return rankFeedPosts(
       base.filter((post) => matchesCategory(post, category)),
-      signals
+      signals,
+      rankOnlineIds
     );
-  }, [items, category, hiddenPostIds, signals]);
+  }, [items, category, hiddenPostIds, signals, rankOnlineIds]);
 
-  // Tam ekran izleyici ızgaradaki sırayı izler: alt sıradaki bir gönderiye
-  // tıklanınca aşağı kaydırarak kalan tüm gönderiler sırayla izlenebilir.
+  // Tam ekran izleyici ızgaradaki sırayı izler: herhangi bir gönderiye
+  // tıklanınca yukarı/aşağı kaydırarak tüm gönderiler sırayla izlenir;
+  // liste başa/sona sarmalanır, son görselden sonra ilk görsel gelir.
   const viewerQueue = useMemo(() => visibleItems.map((item) => item.id), [visibleItems]);
 
   // Kampanya bannerları ızgaraya yöneticinin seçtiği sıraya girer: `slot`
@@ -780,28 +925,37 @@ export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps
   // web sayfası ya da yöneticinin seçtiği ekran olur.
   const campaignGridOn = useFeature('discover.campaign_banner');
   const gridBanners = useCampaignGridBanners();
+  // Canlı yayın pencereleri ("Yayın aç", en çok hediye/izleyici alan yayınlar
+  // ve "Tüm yayınları gör") ızgaranın en başına düşer; kampanya bannerları
+  // onların ardından gelir.
+  const liveWindows = useLiveFeedWindows();
+  // Özellik tanıtım pencereleri ızgaranın en başında, yöneticinin sırasıyla
+  // durur; canlı yayın ve kampanya pencereleri onların ardından gelir.
+  const introFeed = useFeatureIntroFeedWindows();
   const turkish = useMemo(() => (locale ?? 'tr').toLowerCase().startsWith('tr'), [locale]);
   const gridInsertions = useMemo<MasonryInsertion[]>(() => {
-    if (!campaignGridOn) return [];
-    return gridBanners.slice(0, 3).map((row) => {
-      const layout: CampaignGridLayout =
-        row.layout === 'window' || row.layout === 'portrait' ? row.layout : 'strip';
-      return {
-        key: `campaign-${row.id}`,
-        slot: row.slot ?? 0,
-        layout,
-        render: ({ width, height }) => (
-          <CampaignGridTile
-            banner={campaignContentOf(row, turkish)}
-            layout={layout}
-            width={width}
-            height={height}
-            onPress={() => openCampaignTarget(row, 'discover_grid')}
-          />
-        ),
-      };
-    });
-  }, [campaignGridOn, gridBanners, turkish]);
+    const campaigns: MasonryInsertion[] = campaignGridOn
+      ? gridBanners.slice(0, 3).map((row) => {
+          const layout: CampaignGridLayout =
+            row.layout === 'window' || row.layout === 'portrait' ? row.layout : 'strip';
+          return {
+            key: `campaign-${row.id}`,
+            slot: row.slot ?? 0,
+            layout,
+            render: ({ width, height }) => (
+              <CampaignGridTile
+                banner={campaignContentOf(row, turkish)}
+                layout={layout}
+                width={width}
+                height={height}
+                onPress={() => openCampaignTarget(row, 'discover_grid')}
+              />
+            ),
+          };
+        })
+      : [];
+    return [...introFeed.insertions, ...liveWindows, ...campaigns];
+  }, [campaignGridOn, gridBanners, introFeed.insertions, liveWindows, turkish]);
 
   useEffect(() => {
     if (!campaignGridOn) return;
@@ -862,11 +1016,13 @@ export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps
         style={{ flex: 1 }}
         contentContainerStyle={styles.categoryRail}
       >
-        {categoriesOn ? categories.map((entry) => {
+        {categoryRail.map((item) => {
+          if (item.kind === 'live') return <LiveGoLiveChip key={item.key} />;
+          const entry = item.entry;
           const active = category === entry.key;
           return (
             <Pressable
-              key={entry.key}
+              key={item.key}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               onPress={() => handleSelectCategory(entry.key)}
@@ -890,7 +1046,7 @@ export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps
               </AppText>
             </Pressable>
           );
-        }) : null}
+        })}
         {showSearch ? (
           <Pressable
             accessibilityRole="button"
@@ -906,17 +1062,18 @@ export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps
           </Pressable>
         ) : null}
       </ScrollView>
+      <LiveSeeAllButton />
       {showHiddenChip ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Sizden gizlenen içerikler"
+          accessibilityLabel={t('feedAdmin.hiddenChipA11y')}
           hitSlop={6}
           onPress={() => setHiddenSheetOpen(true)}
           style={({ pressed }) => [styles.hiddenChip, pressed ? { opacity: 0.8 } : null]}
         >
           <Ionicons name="eye-off-outline" size={14} color={colors.accent} />
           <AppText variant="caption" color={colors.accent} style={{ fontWeight: '700' }}>
-            {`Sizden gizlenen · ${hiddenEntries.length}`}
+            {t('feedAdmin.hiddenChipText', { count: hiddenEntries.length })}
           </AppText>
         </Pressable>
       ) : null}
@@ -1016,6 +1173,7 @@ export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps
           header={gridHeader}
           bottomPadding={gridBottomPadding}
           items={visibleItems}
+          liveIds={liveIds}
           insertions={gridInsertions}
           onPressPost={openPost}
           adminEnabled={adminAccess.available}
@@ -1023,6 +1181,7 @@ export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps
           onCallUser={onCallUser}
           refreshing={refreshing}
           onRefresh={() => void load('refresh')}
+          onScroll={handleFeedScroll}
           onEndReached={() => void loadMore()}
           footer={
             loadingMore ? (
@@ -1084,6 +1243,7 @@ export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps
           }
         />
       )}
+      {introFeed.viewer}
       {adminNotice ? (
         <View pointerEvents="none" style={styles.adminNoticeWrap}>
           <View style={styles.adminNotice}>
@@ -1106,19 +1266,19 @@ export function DiscoverFeedPane({ onSearch, onCallUser }: DiscoverFeedPaneProps
           markFeedDirty();
           setAdminNotice(
             patch.status === 'visible'
-              ? 'Gönderi yeniden yayına alındı.'
-              : 'Gönderi incelemeye alındı.'
+              ? t('feedAdmin.noticePostRestored')
+              : t('feedAdmin.noticePostReview')
           );
         }}
         onPostRemoved={(postId) => {
           removePostLocal(postId);
           markFeedDirty();
-          setAdminNotice('Gönderi herkesten gizlendi.');
+          setAdminNotice(t('feedAdmin.noticePostHidden'));
         }}
         onPostFeedHidden={(postId) => {
           removePostLocal(postId);
           markFeedDirty();
-          setAdminNotice('Gönderi akıştan gizlendi; profilde kalır.');
+          setAdminNotice(t('feedAdmin.noticePostFeedHidden'));
         }}
         onUserBanned={handleAdminBanned}
         onHideWindow={handleAdminHideWindow}

@@ -8,12 +8,17 @@ import {
   mapEarningsTransaction,
   mapEarningsWallet,
   mapFinanceNotification,
+  mapCryptoPayoutStatus,
   mapKycDocument,
   mapKycVerification,
   mapPayoutMethod,
   mapWithdrawal,
   mapWithdrawalEvent,
   type CallChargeSummary,
+  type CryptoAsset,
+  type CryptoNetwork,
+  type CryptoPayoutStatus,
+  type CryptoPayoutStatusRow,
   type EarningsLedgerRow,
   type EarningsOverview,
   type EarningsOverviewRow,
@@ -35,6 +40,7 @@ import {
   type WithdrawalEventRow,
   type WithdrawalRow,
 } from './types';
+import { cryptoClientPlatform } from './crypto';
 
 const RPC_ERROR_KEYS: Record<string, TranslationKey> = {
   not_authenticated: 'errors.sessionRequired',
@@ -62,6 +68,16 @@ const RPC_ERROR_KEYS: Record<string, TranslationKey> = {
   invalid_gender: 'verification.genderRequiredError',
   withdrawal_not_found: 'earnings.errors.withdrawalNotFound',
   withdrawal_not_cancellable: 'earnings.errors.notCancellable',
+  crypto_payouts_disabled: 'earnings.methods.cryptoDisabled',
+  crypto_country_not_supported: 'earnings.methods.cryptoCountryBlocked',
+  crypto_platform_not_supported: 'earnings.methods.cryptoPlatformBlocked',
+  invalid_crypto_asset: 'earnings.methods.errInvalidAsset',
+  invalid_crypto_network: 'earnings.methods.errInvalidNetwork',
+  invalid_crypto_address: 'earnings.methods.errInvalidAddress',
+  crypto_address_confirm_required: 'earnings.methods.errConfirmMismatch',
+  payout_method_in_use: 'earnings.methods.errMethodInUse',
+  invalid_payout_details: 'earnings.methods.errInvalidDetails',
+  invalid_payout_note: 'earnings.methods.errInvalidNote',
 };
 
 function rpcError(error: { message?: string; code?: string }, fallback: TranslationKey): DataError {
@@ -96,6 +112,13 @@ export async function fetchEarningsWallet(): Promise<EarningsWallet> {
 
 export async function fetchEarningsOverview(): Promise<EarningsOverview> {
   await requireUserId();
+  // Koşullar sağlandıysa ($20 + 1 hafta üyelik) bekleyen kazançları çekilebilir
+  // bakiyeye geçir; bu idempotent bir çağrıdır ve koşullar yoksa hiçbir şey yapmaz.
+  // Hata olsa bile özet yine okunur.
+  await supabase.rpc('release_my_earnings').then(
+    () => undefined,
+    () => undefined
+  );
   const { data, error } = await supabase.rpc('get_earnings_overview');
   if (error) throw rpcError(error, 'errors.loadFailed');
   if (!data) throw new DataError('errors.loadFailed');
@@ -138,7 +161,7 @@ export async function fetchEarningsTransactions(limit = 30): Promise<EarningsTra
   const { data, error } = await supabase
     .from('earnings_ledger')
     .select(
-      'id, entry_type, call_charge_id, gross_coins, commission_coins, net_coins, commission_rate_bps, usd_per_coin_micros, gross_minor, commission_minor, net_minor, status, created_at'
+      'id, entry_type, call_charge_id, live_gift_transaction_id, gross_coins, commission_coins, net_coins, commission_rate_bps, usd_per_coin_micros, gross_minor, commission_minor, net_minor, status, created_at'
     )
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
@@ -158,7 +181,7 @@ export async function fetchEarningDetail(earningId: string): Promise<EarningDeta
   const { data, error } = await supabase
     .from('earnings_ledger')
     .select(
-      'id, entry_type, call_charge_id, gross_coins, commission_coins, net_coins, commission_rate_bps, usd_per_coin_micros, gross_minor, commission_minor, net_minor, status, created_at'
+      'id, entry_type, call_charge_id, live_gift_transaction_id, gross_coins, commission_coins, net_coins, commission_rate_bps, usd_per_coin_micros, gross_minor, commission_minor, net_minor, status, created_at'
     )
     .eq('id', earningId)
     .eq('user_id', userId)
@@ -195,7 +218,7 @@ export async function fetchPayoutMethods(): Promise<PayoutMethod[]> {
   const { data, error } = await supabase
     .from('payout_methods')
     .select(
-      'id, method, account_holder, bank_name, iban, account_number, bank_country, bank_address, currency, is_default, created_at'
+      'id, method, account_holder, bank_name, iban, account_number, bank_country, bank_address, currency, is_default, created_at, asset, network, address, address_last4, confirmed_at, payout_details, note'
     )
     .eq('user_id', userId)
     .eq('active', true)
@@ -216,6 +239,16 @@ export interface PayoutMethodInput {
   bankCountry: string;
   bankAddress?: string;
   isDefault: boolean;
+  /** Yalnızca method === 'crypto' için anlamlı; kazanç birimi hâlâ USD'dir. */
+  asset?: CryptoAsset | null;
+  network?: CryptoNetwork | null;
+  address?: string | null;
+  /** Kullanıcının adresin son 6 karakterini yeniden yazdığı doğrulama alanı. */
+  addressConfirm?: string | null;
+  /** Yalnızca method === 'custom' için: kullanıcının serbestçe yazdığı ödeme bilgisi. */
+  payoutDetails?: string | null;
+  /** Banka/IBAN gibi yöntemlerde isteğe bağlı kısa not. */
+  note?: string | null;
 }
 
 export async function savePayoutMethod(input: PayoutMethodInput): Promise<PayoutMethod> {
@@ -230,6 +263,14 @@ export async function savePayoutMethod(input: PayoutMethodInput): Promise<Payout
     p_bank_country: input.bankCountry,
     p_bank_address: input.bankAddress ?? null,
     p_is_default: input.isDefault,
+    p_asset: input.method === 'crypto' ? (input.asset ?? null) : null,
+    p_network: input.method === 'crypto' ? (input.network ?? null) : null,
+    p_address: input.method === 'crypto' ? (input.address ?? null) : null,
+    p_address_confirm: input.method === 'crypto' ? (input.addressConfirm ?? null) : null,
+    // Cihaz bazlı acil kapı yalnızca yeni kaydı ilgilendirir.
+    p_platform: input.method === 'crypto' ? cryptoClientPlatform() || null : null,
+    p_payout_details: input.method === 'custom' ? (input.payoutDetails ?? null) : null,
+    p_note: input.method === 'crypto' ? null : (input.note ?? null),
   });
   if (error) throw rpcError(error, 'errors.saveFailed');
   return mapPayoutMethod(data as PayoutMethodRow);
@@ -239,6 +280,26 @@ export async function removePayoutMethod(id: string): Promise<void> {
   await requireUserId();
   const { error } = await supabase.rpc('remove_payout_method', { p_id: id });
   if (error) throw rpcError(error, 'errors.saveFailed');
+}
+
+/**
+ * Kripto varış adresi sunucusunun kullanılabilirliği — ülke dahil kararı
+ * veritabanı verir, istemci yalnızca uygular. Hata durumunda "kapalı" kabul
+ * edilir: özellik sessizce kapanır, kullanıcı yanlış bir forma düşmez.
+ * `country` verilirse kapı o ülkeye göre hesaplanır (ajans profillerinde
+ * varış ülkesi, oturum sahibinin ikametinden farklı olabilir).
+ */
+export async function fetchCryptoPayoutStatus(
+  country?: string | null,
+  platform?: string | null
+): Promise<CryptoPayoutStatus> {
+  await requireUserId();
+  const { data, error } = await supabase.rpc('crypto_payout_status', {
+    p_country: country?.trim() ? country.trim().toUpperCase() : null,
+    p_platform: (platform ?? cryptoClientPlatform()) || null,
+  });
+  if (error || !data) return { available: false, reason: 'disabled', assets: [], networks: [] };
+  return mapCryptoPayoutStatus(data as CryptoPayoutStatusRow);
 }
 
 // --- KYC -------------------------------------------------------------------
@@ -259,7 +320,7 @@ export async function fetchKycDocuments(): Promise<KycDocument[]> {
   const userId = await requireUserId();
   const { data, error } = await supabase
     .from('kyc_documents')
-    .select('id, kind, mime_type, size_bytes, uploaded_at')
+    .select('id, kind, mime_type, size_bytes, uploaded_at, storage_path')
     .eq('user_id', userId)
     .order('uploaded_at', { ascending: false });
 

@@ -5,6 +5,11 @@
  * özel ARŞİV kovasına kopyalanır, canlı kopyalar silinir. Geri yüklemede tersi
  * yapılır; kalıcı temizlikte arşiv öneki silinir. İşler DB kuyruğundan
  * service-role ile alınır ve sonucu yine DB'ye yazılır.
+ *
+ * İkinci görev (archiveDeletedUserAvatars): silinen hesabın PROFİL FOTOĞRAFINI
+ * veritabanındaki küçük bir yedeğe indirmek. Yönetici paneli silinmiş hesabın
+ * kimliğini gösterirken fotoğrafı oradan çizer; R2 hem canlı kovada hem arşivde
+ * temizlenebildiği için tek kalıcı yer `deleted_user_media.image` olmalıdır.
  */
 
 interface DeletedMediaEnv {
@@ -340,6 +345,236 @@ export async function drainDeletedUserMedia(
         direction: job.direction,
         ok: false,
         error: message.slice(0, 200),
+      });
+    }
+  }
+
+  return { claimed: jobs.length, results };
+}
+
+// -----------------------------------------------------------------------------
+// Silinmiş hesabın profil fotoğrafını veritabanına indirme
+// -----------------------------------------------------------------------------
+// Kaynak sırası: (1) canlı R2 avatar anahtarı, (2) ARŞİV kovanınadaki
+// `deleted/<archive_id>/avatars/<uid>/…` kopyası, (3) fotoğrafın kendi URL'i
+// (hâlâ yayındaysa — OAuth sağlayıcı bağlantısı veya /media/ adresi).
+// Hiçbiri bulunursa satır 'missing' olur; panel o hesapta fotoğraf yerine
+// "arşivde yok" yazar.
+
+interface AvatarJob {
+  user_id: string;
+  origin: string;
+  url: string | null;
+  key: string | null;
+  archive_id: string | null;
+}
+
+interface ArchivedImage {
+  bytes: ArrayBuffer;
+  type: string;
+  key: string | null;
+}
+
+const AVATAR_BATCH = 4;
+const AVATAR_MAX_BYTES = 1_048_576;
+const IMAGE_TYPES: Record<string, string> = {
+  "image/jpeg": "image/jpeg",
+  "image/jpg": "image/jpeg",
+  "image/png": "image/png",
+  "image/webp": "image/webp",
+};
+
+function base64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 8192) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  }
+  return btoa(binary);
+}
+
+function safeAvatarKey(key: string | null): string | null {
+  if (!key) return null;
+  const clean = key.replace(/^\/+/, "");
+  if (!clean.startsWith("avatars/") || clean.includes("..")) return null;
+  return clean;
+}
+
+/**
+ * R2 nesneleri content-type olmadan yüklenmiş olabilir; baytlara bakarak
+ * türü kendimiz çözemesek geçmiş fotoğraflar haksız yere "not_an_image" olur.
+ */
+function sniffImageType(buffer: ArrayBuffer): string | null {
+  const b = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 16));
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  if (
+    b.length >= 12 &&
+    b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 &&
+    b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50
+  ) {
+    return "image/webp";
+  }
+  return null;
+}
+
+/** content-type başlığı güvenilmezse baytlardaki imza esas alınır. */
+function resolveImageType(declared: string, buffer: ArrayBuffer): string | null {
+  return IMAGE_TYPES[(declared ?? "").toLowerCase()] ?? sniffImageType(buffer);
+}
+
+/** (1) Canlı public kovada fotoğraf hâlâ duruyor mu? */
+async function fromLiveBucket(env: DeletedMediaEnv, key: string): Promise<ArchivedImage | null> {
+  const object = await env.BUCKET.get(key);
+  if (!object) return null;
+  return {
+    bytes: await object.arrayBuffer(),
+    type: object.httpMetadata?.contentType ?? "",
+    key,
+  };
+}
+
+/** (2) Yönetici sert silmesinde medya ARŞİV kovasına taşınmış olur. */
+async function fromArchiveBucket(
+  env: DeletedMediaEnv,
+  job: AvatarJob,
+  wantedKey: string | null
+): Promise<ArchivedImage | null> {
+  if (!env.ARCHIVE || !job.archive_id || !UUID_RE.test(job.archive_id)) return null;
+
+  const root = `${archiveRoot(job.archive_id)}avatars/${job.user_id}/`;
+  const keys = await listR2Keys(env.ARCHIVE, root);
+  if (keys.length === 0) return null;
+
+  const wantedName = wantedKey ? wantedKey.split("/").pop() : null;
+  const pick =
+    keys.find((key) => wantedName && key.endsWith(`/${wantedName}`)) ?? keys[keys.length - 1];
+  const object = await env.ARCHIVE.get(pick);
+  if (!object) return null;
+
+  // Arşiv anahtarı canlı düzenle aynı son ada sahiptir; panelde gösterilebilir
+  // tutmak için avatars/… biçimini geri çeviriyoruz.
+  return {
+    bytes: await object.arrayBuffer(),
+    type: object.httpMetadata?.contentType ?? "",
+    key: wantedKey ?? pick.slice(archiveRoot(job.archive_id).length),
+  };
+}
+
+/** (3) Son çare: fotoğrafın kendi adresi (dış sağlayıcı veya /media/ URL'i). */
+async function fromUrl(url: string | null): Promise<ArchivedImage | null> {
+  if (!url || !/^https:\/\//i.test(url)) return null;
+  const res = await fetch(url, { redirect: "follow", headers: { "user-agent": "Mozilla/5.0" } });
+  if (!res.ok) throw new Error(res.status === 404 ? "object_missing" : `fetch_${res.status}`);
+  return {
+    bytes: await res.arrayBuffer(),
+    type: (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase(),
+    key: null,
+  };
+}
+
+async function resolveAvatar(env: DeletedMediaEnv, job: AvatarJob): Promise<ArchivedImage> {
+  const key = safeAvatarKey(job.key);
+  if (job.key && !key) throw new Error("invalid_key");
+
+  let liveMiss = false;
+  if (key) {
+    const live = await fromLiveBucket(env, key);
+    if (live) return live;
+    liveMiss = true;
+  }
+
+  const archived = await fromArchiveBucket(env, job, key);
+  if (archived) return archived;
+
+  const remote = await fromUrl(job.url);
+  if (remote) return remote;
+
+  throw new Error(liveMiss || job.archive_id ? "object_missing" : "no_source");
+}
+
+// `report_deleted_avatar_result` alt parametreli ve hiçbirinin DEFAULT'u yok.
+// PostgREST, adla çağrıda parametre seti birebir eşleşmezse fonksiyonu bulamaz
+// (404 PGRST202) ve satır 'processing' için kilitli kalır. Bu yüzden her çağrıda
+// altısı da gönderilir; eksik olanlar açıkça null.
+interface AvatarReport {
+  user_id: string;
+  ok: boolean;
+  contentType?: string | null;
+  dataBase64?: string | null;
+  resolvedKey?: string | null;
+  error?: string | null;
+}
+
+function reportAvatar(env: DeletedMediaEnv, report: AvatarReport): Promise<unknown> {
+  return rpc(env, "report_deleted_avatar_result", {
+    p_user_id: report.user_id,
+    p_ok: report.ok,
+    p_content_type: report.contentType ?? null,
+    p_data_base64: report.dataBase64 ?? null,
+    p_resolved_key: report.resolvedKey ?? null,
+    p_error: report.error ?? null,
+  });
+}
+
+async function archiveOneAvatar(env: DeletedMediaEnv, job: AvatarJob): Promise<string> {
+  let image: ArchivedImage;
+  try {
+    image = await resolveAvatar(env, job);
+  } catch (err) {
+    await reportAvatar(env, {
+      user_id: job.user_id,
+      ok: false,
+      error: err instanceof Error ? err.message : "fetch_failed",
+    });
+    return "missing";
+  }
+
+  const type = resolveImageType(image.type, image.bytes);
+  if (!type) {
+    await reportAvatar(env, { user_id: job.user_id, ok: false, error: "not_an_image" });
+    return "skipped";
+  }
+  if (image.bytes.byteLength > AVATAR_MAX_BYTES) {
+    await reportAvatar(env, { user_id: job.user_id, ok: false, error: "too_large" });
+    return "skipped";
+  }
+
+  await reportAvatar(env, {
+    user_id: job.user_id,
+    ok: true,
+    contentType: type,
+    dataBase64: base64(image.bytes),
+    resolvedKey: image.key,
+  });
+  return "done";
+}
+
+export async function archiveDeletedUserAvatars(
+  env: DeletedMediaEnv,
+  opts: { limit?: number } = {}
+): Promise<Record<string, unknown>> {
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) return { skipped: "service_key_missing" };
+
+  // Ücretsiz planda istek başına 50 alt istek hakkı var; bir iş en fazla
+  // 1 get + 1 list + 1 get + 1 fetch + 2 rpc harcıyor.
+  const limit = Math.max(1, Math.min(Number(opts.limit ?? AVATAR_BATCH) || AVATAR_BATCH, 8));
+
+  const claimed = (await rpc(env, "claim_deleted_avatar_jobs", { p_limit: limit })) as
+    | AvatarJob[]
+    | null;
+  const jobs = Array.isArray(claimed) ? claimed : [];
+
+  const results: Array<{ user_id: string; state: string; error?: string }> = [];
+  for (const job of jobs) {
+    if (!job || typeof job.user_id !== "string" || !UUID_RE.test(job.user_id)) continue;
+    try {
+      results.push({ user_id: job.user_id, state: await archiveOneAvatar(env, job) });
+    } catch (err) {
+      results.push({
+        user_id: job.user_id,
+        state: "failed",
+        error: (err instanceof Error ? err.message : "avatar_job_failed").slice(0, 160),
       });
     }
   }

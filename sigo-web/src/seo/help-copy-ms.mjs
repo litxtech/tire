@@ -7,19 +7,19 @@ export const HELP_MS = {
     desc: 'Cara menggunakan Sigo langkah demi langkah: muat turun aplikasi, lengkapkan profil, lihat dewasa berdekatan, hantar mesej peribadi dan mula panggilan hanya bila kedua-duanya setuju.',
     h1: 'Cara menggunakan Sigo, langkah demi langkah.',
     intro: 'Sigo ialah aplikasi penemuan sosial untuk dewasa 18+ dengan sembang peribadi, terjemahan mesej bertulis dan panggilan berdasarkan persetujuan. Panduan ringkas ini membawa anda dari muat turun hingga perbualan pertama.',
-    quickFacts: ['Muat turun percuma', 'Tiada suapan awam', 'Dewasa 18+ sahaja'],
+    quickFacts: ['Muat turun percuma', 'Suapan adalah pilihan', 'Dewasa 18+ sahaja'],
     stepsKicker: 'Mula pantas',
     stepsTitle: 'Dari muat turun ke sembang peribadi pertama',
     steps: [
       { h: 'Muat turun Sigo', p: 'Dapatkan aplikasi iOS di App Store, atau pasang aplikasi Android dari Google Play. Anda juga boleh membuka aplikasi web Sigo dengan akaun yang sama.' },
       { h: 'Lengkapkan profil', p: 'Tambah foto, bio ringkas dan minat anda. Profil yang jelas membantu dewasa berdekatan untuk membalas, dan anda memilih apa yang dikongsi.' },
-      { h: 'Lihat profil berdekatan', p: 'Penemuan menunjukkan dewasa dengan jarak anggaran sahaja, tidak pernah lokasi tepat anda. Tiada suapan awam dan tiada bilangan pengikut.' },
+      { h: 'Lihat profil berdekatan', p: 'Penemuan menunjukkan dewasa dengan jarak anggaran sahaja, tidak pernah lokasi tepat anda. Suapan adalah pilihan dan tiada bilangan pengikut.' },
       { h: 'Hantar mesej peribadi', p: 'Buka profil dan tulis sapaan ringkas yang mesra. Perbualan kekal peribadi antara anda dan orang lain.' },
       { h: 'Terjemah atau mula panggilan', p: 'Terjemah mesej bertulis dalam sembang sementara asalnya kekal kelihatan. Panggilan suara atau video hanya bermula dari sembang dan bila kedua-dua dewasa setuju.' },
     ],
     sections: [
       { h: 'Apa yang boleh anda lakukan di Sigo', p: 'Baca profil dewasa berdekatan, hantar mesej peribadi, kongsi foto, video dan nota suara, terjemah mesej bertulis dalam sembang dan beralih ke panggilan suara atau video satu lawan satu bila kedua-duanya mahu.' },
-      { h: 'Apa yang Sigo tidak lakukan', p: 'Sigo tiada suapan awam, perlumbaan pengikut atau rolet kamera rawak. Panggilan tidak pernah bermula tanpa persetujuan bersama, dan suara yang dituturkan tidak diterjemah secara automatik.' },
+      { h: 'Apa yang Sigo tidak lakukan', p: 'Sigo suapan adalah pilihan, perlumbaan pengikut atau rolet kamera rawak. Panggilan tidak pernah bermula tanpa persetujuan bersama, dan suara yang dituturkan tidak diterjemah secara automatik.' },
       { h: 'Teras percuma, tambahan pilihan', p: 'Muat turun Sigo, melihat profil dan menghantar mesej teks peribadi adalah percuma. Syiling untuk hadiah maya dan tambahan terpilih adalah pilihan dan dibeli hanya dalam aplikasi melalui kedai.' },
     ],
     faqs: [
@@ -124,12 +124,12 @@ export const HELP_MS = {
     ],
     sections: [
       { h: 'Menyekat dan melapor', p: 'Sekat seseorang dari mana-mana profil atau sembang untuk menghentikan mesej dan panggilan serta-merta. Lapor profil, mesej atau panggilan tidak wajar dari menu yang sama; laporan disemak dan boleh membawa kepada pembuangan akaun.' },
-      { h: 'Privasi dari reka bentuk', p: 'Penemuan hanya menunjukkan jarak anggaran, tidak pernah lokasi tepat anda, dan tiada suapan awam. Perbualan, foto dan nota suara kekal peribadi antara anda dan orang lain.' },
+      { h: 'Privasi dari reka bentuk', p: 'Penemuan hanya menunjukkan jarak anggaran, tidak pernah lokasi tepat anda, dan suapan yang boleh dipilih. Perbualan, foto dan nota suara kekal peribadi antara anda dan orang lain.' },
       { h: 'Kawalan akaun dan pemadaman', p: 'Urus pemberitahuan, pengguna disekat dan profil anda dalam tetapan. Anda boleh memadam akaun dalam aplikasi atau dari halaman pemadaman akaun, dan menghubungi sokongan tentang sebarang kebimbangan keselamatan.' },
     ],
     faqs: [
       { q: 'Bagaimana menyekat atau melapor seseorang di Sigo?', a: 'Buka profil atau sembang mereka, ketik menu dan pilih sekat atau lapor. Sekatan menghentikan mesej dan panggilan, dan laporan disemak oleh pasukan Sigo.' },
-      { q: 'Adakah Sigo menunjukkan lokasi tepat saya?', a: 'Tidak. Penemuan menggunakan jarak anggaran sahaja dan tiada suapan awam, jadi orang asing tidak boleh melihat alamat atau mengesan anda dari profil.' },
+      { q: 'Adakah Sigo menunjukkan lokasi tepat saya?', a: 'Tidak. Penemuan menggunakan jarak anggaran sahaja dan suapan yang boleh dipilih, jadi orang asing tidak boleh melihat alamat atau mengesan anda dari profil.' },
       { q: 'Bagaimana memadam akaun Sigo saya?', a: 'Anda boleh memulakan pemadaman dalam tetapan aplikasi atau di halaman pemadaman akaun. Selepas disahkan, profil dibuang dan anda dilog keluar.' },
     ],
   },
@@ -157,7 +157,7 @@ export const HELP_MS = {
     faqs: [
       { q: 'Adakah Sigo sama seperti SUGO, BIGO Live atau Azar?', a: 'Tidak. Sigo ialah aplikasi berasingan yang diterbitkan oleh LITXTECH LTD dan tidak bergabung dengan SUGO, BIGO Live, Azar, OmeTV atau mana-mana jenama lain yang disebut di laman ini.' },
       { q: 'Apa yang termasuk dalam VIP?', a: 'VIP ialah langganan kedai pilihan yang membuka ciri tambahan jika tersedia. Faedah tepat disenaraikan dalam aplikasi sebelum pembelian, dan pengebilan dikendalikan oleh Apple atau Google.' },
-      { q: 'Adakah Sigo hanya untuk temu janji?', a: 'Sigo untuk dewasa yang mahukan perbualan peribadi, sama ada persahabatan, pertukaran bahasa atau temu janji. Tiada suapan awam dan tiada janji cinta atau pendapatan.' },
+      { q: 'Adakah Sigo hanya untuk temu janji?', a: 'Sigo untuk dewasa yang mahukan perbualan peribadi, sama ada persahabatan, pertukaran bahasa atau temu janji. Suapan adalah pilihan dan tiada janji cinta atau pendapatan.' },
     ],
   },
 };

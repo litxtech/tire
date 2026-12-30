@@ -3,12 +3,20 @@ main = "src/index.ts"
 compatibility_date = "2026-12-10"
 account_id = "acf99dc4d05885166e2c3300aff7b2ef"
 
+# Worker çağrı günlükleri (Workers Logs): görüşme kaydı S3 yükleme teşhisi
+# için hata ve istek özetleri sonradan da okunabilsin.
+[observability]
+enabled = true
+
 [[routes]]
 pattern = "tire.litxtech.com"
 custom_domain = true
 
 [vars]
 PUBLIC_BASE_URL = "https://pub-ab30e13cc8d94cd3a71c6fa64895d808.r2.dev"
+# Worker'ın kendi genel adresi: Platform Sağlığı "Medya API" öz-probu /health'i
+# buradan çağırır (PUBLIC_BASE_URL R2'nin genel URL'sidir, Worker değil).
+WORKER_PUBLIC_URL = "https://tire.litxtech.com"
 # Web ödemelerinde UTOPAY birincil; Stripe anahtarları eklenirse bile
 # kazara Stripe'a düşüp ikinci kez tahsilat yapılmaz.
 PAYMENTS_PRIMARY = "utopay"
@@ -17,12 +25,26 @@ SUPABASE_ANON_KEY = "sb_publishable_ARcrTds2wWG8iW3xpcXA_g_sTR6DqJx"
 LIVEKIT_URL = "wss://tire-986d04vg.livekit.cloud"
 AI_BASE_URL = "https://api.deepseek.com/v1"
 AI_MODEL = "deepseek-chat"
-# Yedek çeviri sağlayıcısı (isteğe bağlı, OpenAI uyumlu). Ana sağlayıcı
-# 429/5xx/401 verirse önce buraya, sonra Workers AI'a düşülür.
+# Çeviri sağlayıcı zinciri: Claude (ANTHROPIC_API_KEY) → panel/sunucu OpenAI
+# uyumlu sağlayıcı → sunucu DeepSeek → AI_BACKUP_* → Workers AI. Biri bakiyesini
+# veya kotasını tüketince istek otomatik olarak kredisi olan sıradaki sağlayıcıya geçer.
+# wrangler secret put ANTHROPIC_API_KEY
+# ANTHROPIC_MODEL = "claude-haiku-4-5-20251001"   # isteğe bağlı; varsayılan bu
+# Yedek çeviri sağlayıcıları (isteğe bağlı, OpenAI uyumlu; 3 ayrı slot).
+# Örn. ücretsiz Google Gemini: AI_BACKUP_BASE_URL="https://generativelanguage.googleapis.com/v1beta/openai"
+#   AI_BACKUP_MODEL="gemini-3.5-flash-lite"  +  wrangler secret put AI_BACKUP_API_KEY
+# Yayında: AI_BACKUP_* = gemini-3.5-flash-lite (15 RPM / 500/gün),
+#          AI_BACKUP2_* = gemma-4-26b-a4b-it (30 RPM / 16K TPM / 14.400/gün).
+# Google uçları için callAi otomatik "reasoning_effort":"none" gönderir (Gemma 4
+# varsayılan <thought> bloğu yanıtı bozup yavaşlatıyor; kapalıyken ~1 sn temiz çeviri).
+# Örn. Groq: AI_BACKUP3_BASE_URL="https://api.groq.com/openai/v1", AI_BACKUP3_MODEL="gpt-oss-120b"
+#   +  wrangler secret put AI_BACKUP3_API_KEY
 # AI_HEDGE_MS = "2000"
 # AI_BACKUP_BASE_URL = "https://..."
 # AI_BACKUP_MODEL = "..."
 # wrangler secret put AI_BACKUP_API_KEY
+# AI_BACKUP2_BASE_URL / AI_BACKUP2_MODEL / AI_BACKUP2_API_KEY
+# AI_BACKUP3_BASE_URL / AI_BACKUP3_MODEL / AI_BACKUP3_API_KEY
 GOOGLE_PLAY_PACKAGE_NAME = "com.sigo.litxtech"
 APPLE_BUNDLE_ID = "com.sigo.litxtech"
 # FCM HTTP v1 proje kimliği (google-services.json project_id). Ayrı FCM
@@ -43,6 +65,12 @@ bucket_name = "tire-media"
 binding = "ARCHIVE"
 bucket_name = "tire-media-archive"
 
+# Seçili kullanıcıların görüşme kayıtları (tamamen özel; yalnız Worker
+# üzerinden imzalı bağlantıyla izlenir/indirilir).
+[[r2_buckets]]
+binding = "RECORDINGS"
+bucket_name = "tire-recordings"
+
 [ai]
 binding = "AI"
 
@@ -53,6 +81,8 @@ binding = "AI"
 # wrangler secret put PUSH_WAKE_TOKEN
 # /push/diag teşhis uç noktası (opsiyonel):
 # wrangler secret put PUSH_DIAG_TOKEN
+# /internal/avatar-mirror bakım uç noktası (OAuth avatar aynası):
+# wrangler secret put MAINTENANCE_TOKEN
 # wrangler secret put APNS_KEY_ID / APNS_TEAM_ID / APNS_KEY_P8 / APNS_TOPIC
 # wrangler secret put FCM_SERVICE_ACCOUNT_JSON
 # Ayrı FCM anahtarı yoksa GOOGLE_PLAY_SA_* kimliği kullanılır; o hesabın
@@ -100,6 +130,12 @@ binding = "AI"
 # HZURA Casino API seamless-wallet callback'i için sandbox USD cüzdanı.
 # HZURA'nın verdiği imza sırrı yalnızca secret olarak tutulur:
 # wrangler secret put HZURA_WALLET_SIGNING_SECRET
+# Platform Sağlığı (opsiyonel, ikisi de yoksa ilgili satırlar "ölçülemiyor"):
+# Supabase yönetim API'si (salt-okut personal access token; servis durumları):
+# wrangler secret put SUPABASE_MANAGEMENT_TOKEN
+# Cloudflare GraphQL Analytics (Analytics:Read; Worker isteği + R2 kullanımı):
+# wrangler secret put CLOUDFLARE_API_TOKEN
+# wrangler secret put CLOUDFLARE_ACCOUNT_ID   (hesap kimliği secret değildir)
 [[durable_objects.bindings]]
 name = "HZURA_WALLET"
 class_name = "HzuraSandboxWallet"

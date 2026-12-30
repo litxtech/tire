@@ -165,9 +165,9 @@ function RecipientsSheet({
       {rows.loading && data.length === 0 ? <LoadingBlock label="Hedefler yükleniyor…" /> : null}
       {rows.error ? <ErrorBlock message={rows.error} onRetry={rows.reload} /> : null}
       {!rows.loading && !rows.error && data.length === 0 ? <EmptyBlock title="Bu görünümde kayıt yok" /> : null}
-      {data.map((row) => (
+      {data.map((row, index) => (
         <View
-          key={row.user_id}
+          key={`${row.user_id}-${index}`}
           style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}
         >
           <Avatar uri={row.avatar_url} name={nameOf(row)} userId={row.user_id} size={34} />
@@ -186,7 +186,7 @@ function RecipientsSheet({
               accessibilityRole="button"
               accessibilityLabel="Sohbeti aç"
               hitSlop={8}
-              onPress={() => router.push(`/admin/support/official?conversation=${row.conversation_id}`)}
+              onPress={() => router.push(`/destek/official?conversation=${row.conversation_id}`)}
             >
               <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.accent} />
             </Pressable>
@@ -403,7 +403,7 @@ export default function AdminOfficialBroadcastScreen() {
             accessibilityRole="button"
             accessibilityLabel="Gelen kutusu"
             hitSlop={8}
-            onPress={() => router.push('/admin/support')}
+            onPress={() => router.push('/destek')}
             style={{
               width: 40,
               height: 40,
@@ -470,11 +470,11 @@ export default function AdminOfficialBroadcastScreen() {
                 <LoadingBlock label="Aranıyor…" />
               ) : null}
               {targets.error ? <ErrorBlock message={targets.error} onRetry={targets.reload} /> : null}
-              {(targets.data ?? []).map((target) => {
+              {(targets.data ?? []).map((target, index) => {
                 const added = picked.some((item) => item.user_id === target.user_id);
                 return (
                   <Pressable
-                    key={target.user_id}
+                    key={`${target.user_id}-${index}`}
                     accessibilityRole="button"
                     disabled={added}
                     onPress={() => {
@@ -508,9 +508,9 @@ export default function AdminOfficialBroadcastScreen() {
               })}
               {picked.length > 0 ? (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
-                  {picked.map((item) => (
+                  {picked.map((item, index) => (
                     <Pressable
-                      key={item.user_id}
+                      key={`${item.user_id}-${index}`}
                       accessibilityRole="button"
                       accessibilityLabel={`${item.username} seçimini kaldır`}
                       onPress={() =>
@@ -628,7 +628,7 @@ export default function AdminOfficialBroadcastScreen() {
         {running ? (
           <SectionCard
             title="Sürmekte olan kampanya"
-            subtitle={running.label || running.body.slice(0, 60)}
+            subtitle={running.label || (running.body ?? '').slice(0, 60)}
           >
             <View style={{ gap: spacing.xs }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
@@ -727,7 +727,7 @@ export default function AdminOfficialBroadcastScreen() {
                   {fmtRelative(row.created_at)}
                 </AppText>
                 <AppText variant="small" color={colors.textSecondary} numberOfLines={1}>
-                  {row.body}
+                  {row.body ?? (row.attachments && row.attachments.length > 0 ? `[${row.attachments.length} ek]` : '—')}
                 </AppText>
               </View>
               <StatusBadge label={row.status} tone={STATUS_TONE[row.status] ?? 'neutral'} />

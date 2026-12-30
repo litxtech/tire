@@ -51,6 +51,23 @@ const CHUNK_BYTES = 8 * 1024 * 1024;
 /** Parçalar sırayla değil, eşzamanlı gönderilir; büyük videolarda süreyi kısaltır. */
 const PARALLEL_PARTS = 4;
 
+/**
+ * Gövde olarak tam buffer'ı ver.
+ *
+ * Yerel dosyadan okunan `Uint8Array` bazen daha büyük bir tamponun penceresi
+ * olur (byteOffset > 0). `xhr.send()` ArrayBuffer'i olduğu gibi gönderdiği için
+ * pencereyi değil bütün tamponu taşır; parça ya yanlış uzunlukta ya da yanlış
+ * veriyle varır ve R2 birleştirmede etag uyuşmazlığı verir. Pencere zaten
+ * tamponun kendisiyse kopyalama yapılmaz.
+ */
+function exactBuffer(bytes: Uint8Array): ArrayBuffer {
+  const own =
+    bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+      ? bytes
+      : new Uint8Array(bytes);
+  return own.buffer as ArrayBuffer;
+}
+
 async function accessToken(): Promise<string> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
@@ -171,7 +188,7 @@ function uploadChunked(
               };
               xhr.onerror = () => reject(new DataError('errors.network'));
               xhr.onabort = () => reject(new DataError('feed.errors.cancelled'));
-              xhr.send(bytes.buffer);
+              xhr.send(exactBuffer(bytes));
             });
             parts.push(part);
             sent += bytes.byteLength;
@@ -255,7 +272,17 @@ function uploadChunked(
   };
 }
 
-/** Boyut bilinen büyük dosyalarda parçalı, diğerlerinde tek istekli yükleme. */
+/**
+ * Boyut bilinen büyük dosyalarda parçalı, diğerlerinde tek istekli yükleme.
+ *
+ * Parçalı yolun tek zorunluluğu `expo-file-system` ile dosyayı dilimleyebilmek.
+ * Native taraf beklenmedik bir şekilde patlarsa (dosya açılamaz, API farklıdır)
+ * hata `DataError` değildi ve kullanıcıya hiçbir şey söylemeyen bir
+ * "paylaşılamadı" mesajı olarak dönüyordu. Worker tek istekte ~100 MB
+ * alabildiği için böyle bir sürprizde tek istekli yola düşmek yüklemeyi
+ * kurtarıyor; gerçek bir sunucu cevabı (`DataError`) ise denenmeden yukarı
+ * taşınır.
+ */
 export function uploadFileWithProgress(
   file: UploadFileInput,
   folder: string,
@@ -265,8 +292,25 @@ export function uploadFileWithProgress(
     fileSystem() !== null &&
     !file.rawFile &&
     (file.sizeBytes ?? 0) > DIRECT_UPLOAD_MAX;
-  if (needsChunks) return uploadChunked(file, folder, onProgress);
-  return uploadDirect(file, folder, onProgress);
+  if (!needsChunks) return uploadDirect(file, folder, onProgress);
+
+  let active = uploadChunked(file, folder, onProgress);
+  let cancelled = false;
+  const promise = active.promise.catch(async (error) => {
+    if (cancelled || error instanceof DataError) throw error;
+    if (__DEV__) console.warn('[upload] chunked path failed, retrying as a single request', error);
+    onProgress?.(0);
+    active = uploadDirect(file, folder, onProgress);
+    return active.promise;
+  });
+
+  return {
+    promise,
+    abort: () => {
+      cancelled = true;
+      active.abort();
+    },
+  };
 }
 
 /** Worker'ın dosya anahtarı için ASCII bir ad üretir; görünen ad ayrıca taşınır. */
@@ -355,11 +399,7 @@ export function uploadDirect(
       };
 
       if (bytes) {
-        const buffer =
-          bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
-            ? bytes.buffer
-            : bytes.slice().buffer;
-        xhr.send(buffer);
+        xhr.send(exactBuffer(bytes));
         return;
       }
 

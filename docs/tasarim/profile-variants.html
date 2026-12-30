@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sigo Profil — Tasarım Denemeleri</title>
+<script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
+<script nomodule src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
+<style>
+  :root {
+    --pink: #ff1685;
+    --pink-2: #ff5ea8;
+    --violet: #7c5cff;
+    --gold: #f5c542;
+    --gold-ink: #5c3a00;
+    --ink: #0b0410;
+    --glass: rgba(255, 255, 255, 0.07);
+    --glass-2: rgba(255, 255, 255, 0.12);
+    --line: rgba(255, 255, 255, 0.12);
+    --txt: #ffffff;
+    --txt-2: rgba(255, 255, 255, 0.72);
+    --txt-3: rgba(255, 255, 255, 0.5);
+    --cover: url("file:///C:/tire/app/assets/images/profile-cover-dark.jpg");
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: #14101c;
+    color: #fff;
+    display: flex;
+    gap: 28px;
+    padding: 28px;
+    align-items: flex-start;
+  }
+  .stage { display: none; }
+  body[data-v="all"] .stage { display: block; }
+  body[data-v="1"] .stage.v1, body[data-v="2"] .stage.v2, body[data-v="3"] .stage.v3 { display: block; }
+  .label { font-size: 13px; font-weight: 700; color: #b9aecb; margin: 0 0 10px 4px; letter-spacing: .2px; }
+  .phone {
+    width: 390px; min-height: 844px; border-radius: 44px; overflow: hidden; position: relative;
+    background: linear-gradient(180deg, #2a0d24 0%, #160815 42%, #0d0510 100%);
+    box-shadow: 0 30px 80px rgba(0,0,0,.55);
+    display: flex; flex-direction: column;
+  }
+  .scroll { flex: 1; position: relative; }
+  ion-icon { display: block; }
+
+  /* ---------- ortak: durum çubuğu + başlık ---------- */
+  .statusbar { height: 46px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font-size: 15px; font-weight: 700; }
+  .statusbar .right { display: flex; align-items: center; gap: 6px; opacity: .95; }
+  .h1 { font-size: 27px; font-weight: 800; letter-spacing: -.6px; }
+  .toprow { display: flex; align-items: center; justify-content: space-between; padding: 0 18px; }
+  .iconbtns { display: flex; gap: 8px; }
+  .iconbtn {
+    width: 34px; height: 34px; border-radius: 17px; display: grid; place-items: center;
+    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.18); backdrop-filter: blur(8px);
+  }
+  .iconbtn ion-icon { font-size: 16px; }
+
+  /* ---------- kapak ---------- */
+  .cover { position: relative; height: 214px; margin-top: -80px; }
+  .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cover .fade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,22,133,.18) 0%, rgba(22,8,21,.35) 45%, #160815 100%); }
+  .arc { position: absolute; left: 50%; transform: translateX(-50%); bottom: -60px; width: 460px; height: 200px; border-radius: 50%; border: 2px solid rgba(255,120,190,.35); box-shadow: 0 0 40px rgba(255,22,133,.35) inset; }
+
+  .idblock { padding: 0 18px; margin-top: -74px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+  .ring { width: 112px; height: 112px; border-radius: 56px; padding: 3px; background: linear-gradient(135deg, #ffd7ee, #ff5ea8 55%, #7c5cff); position: relative; box-shadow: 0 10px 26px rgba(255,22,133,.35); }
+  .ring .in { width: 100%; height: 100%; border-radius: 53px; background: #160a16; display: grid; place-items: center; overflow: hidden; }
+  .ring .in img { width: 78%; }
+  .dot { position: absolute; right: 6px; bottom: 8px; width: 17px; height: 17px; border-radius: 9px; background: #3edc81; border: 3px solid #160815; }
+  .name { display: flex; align-items: center; gap: 6px; font-size: 25px; font-weight: 800; letter-spacing: -.4px; }
+  .vf { width: 19px; height: 19px; border-radius: 10px; background: linear-gradient(135deg,#ff6fb5,#ff1685); display: grid; place-items: center; }
+  .vf ion-icon { font-size: 11px; color: #fff; }
+  .userrow { display: flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--txt-2); font-weight: 600; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid var(--line); font-size: 11.5px; font-weight: 700; color: var(--txt-2); }
+  .chip ion-icon { font-size: 12px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .price { display: flex; gap: 7px; align-items: center; }
+  .pill-gold { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 999px; background: linear-gradient(135deg,#ffe08a,#d19a2a); color: var(--gold-ink); font-weight: 800; font-size: 13.5px; }
+  .pill-pink { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 999px; background: linear-gradient(135deg,#ff5ea8,#c8116c); color: #fff; font-weight: 800; font-size: 13.5px; }
+
+  .pad { padding: 0 18px; display: flex; flex-direction: column; gap: 12px; }
+  .card { background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 20px; backdrop-filter: blur(10px); }
+
+  /* ---------- A: istatistik şeridi ---------- */
+  .stats { display: flex; align-items: stretch; padding: 14px 6px; }
+  .stat { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .stat + .stat { border-left: 1px solid var(--line); }
+  .stat .ic { width: 30px; height: 30px; border-radius: 15px; background: rgba(255,22,133,.16); display: grid; place-items: center; margin-bottom: 3px; }
+  .stat .ic ion-icon { font-size: 15px; color: var(--pink-2); }
+  .stat b { font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
+  .stat span { font-size: 10.5px; color: var(--txt-3); font-weight: 600; }
+
+  .quick { display: flex; gap: 8px; }
+  .quick .q { flex: 1; min-width: 0; height: 52px; border-radius: 16px; display: flex; align-items: center; gap: 7px; padding: 0 9px; font-size: 11.8px; font-weight: 800; border: 1px solid transparent; white-space: nowrap; overflow: hidden; }
+  .q .qi { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: rgba(255,255,255,.16); }
+  .q .qi ion-icon { font-size: 15px; }
+  .q.wallet { background: linear-gradient(135deg,#5a1d4a,#2a0d24); border-color: rgba(255,22,133,.34); }
+  .q.tasks { background: linear-gradient(135deg,#4a3a12,#241a06); border-color: rgba(245,197,66,.34); }
+  .q.vip { background: linear-gradient(135deg,#7a1148,#3a0a24); border-color: rgba(255,214,110,.3); }
+
+  .buycoin { height: 66px; border-radius: 20px; padding: 0 12px; display: flex; align-items: center; gap: 10px;
+    background: linear-gradient(120deg,#ff1685 0%,#c8116c 45%,#7c5cff 100%); box-shadow: 0 10px 24px rgba(255,22,133,.32); position: relative; overflow: hidden; }
+  .buycoin::after { content:""; position:absolute; right:-24px; top:-40px; width:110px; height:110px; border-radius:55px; background:rgba(255,255,255,.12); }
+  .buycoin .bi { width: 40px; height: 40px; border-radius: 13px; background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.3); display: grid; place-items: center; }
+  .buycoin .bi ion-icon { font-size: 21px; color: #ffe08a; }
+  .buycoin .bt { flex: 1; }
+  .buycoin b { display: block; font-size: 15.5px; font-weight: 800; letter-spacing: .1px; }
+  .buycoin span { display: block; font-size: 11.5px; color: rgba(255,255,255,.85); font-weight: 600; margin-top: 1px; }
+  .chev { width: 28px; height: 28px; border-radius: 14px; background: rgba(255,255,255,.22); display: grid; place-items: center; }
+  .chev ion-icon { font-size: 15px; }
+
+  .band { display: flex; align-items: center; gap: 10px; padding: 12px; }
+  .band .bicon { width: 38px; height: 38px; border-radius: 13px; background: linear-gradient(135deg,#7c5cff,#4a2fb0); display: grid; place-items: center; }
+  .band .bicon ion-icon { font-size: 19px; }
+  .band .bt { flex: 1; }
+  .band b { font-size: 14px; font-weight: 800; }
+  .band span { display: block; font-size: 11.5px; color: var(--txt-3); font-weight: 600; margin-top: 1px; }
+  .tag { padding: 4px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800; background: rgba(255,22,133,.2); color: #ff9ec9; border: 1px solid rgba(255,22,133,.35); }
+
+  .sechead { display: flex; align-items: center; gap: 7px; }
+  .sechead .sc { width: 22px; height: 22px; border-radius: 8px; background: rgba(255,22,133,.16); display: grid; place-items: center; }
+  .sechead .sc ion-icon { font-size: 11px; color: var(--pink-2); }
+  .sechead b { flex: 1; font-size: 15px; font-weight: 800; }
+  .sechead .all { font-size: 11.5px; font-weight: 700; color: var(--txt-3); display: flex; align-items: center; gap: 2px; }
+
+  .tiles { display: flex; gap: 7px; }
+  .tile { flex: 1; aspect-ratio: 1/1; border-radius: 16px; overflow: hidden; position: relative; border: 1px solid rgba(255,255,255,.16); background-size: cover; background-position: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+  .tile::before { content:""; position:absolute; inset:0; background: linear-gradient(180deg, rgba(20,6,20,.18), rgba(10,3,10,.78)); }
+  .tile ion-icon { position: relative; font-size: 21px; color: #fff; }
+  .tile span { position: relative; font-size: 10.5px; font-weight: 800; padding: 0 3px; }
+
+  .level { padding: 12px; display: flex; flex-direction: column; gap: 10px; background: linear-gradient(120deg, rgba(255,22,133,.22), rgba(124,92,255,.18)); border: 1px solid rgba(255,214,110,.24); }
+  .level .top { display: flex; align-items: center; gap: 10px; }
+  .level .li { width: 40px; height: 40px; border-radius: 20px; background: linear-gradient(135deg,#ffe08a,#d19a2a); display: grid; place-items: center; }
+  .level .li ion-icon { font-size: 19px; color: var(--gold-ink); }
+  .level b { font-size: 14.5px; font-weight: 800; }
+  .level span { display: block; font-size: 11.5px; color: var(--txt-2); font-weight: 600; }
+  .level .num { margin-left: auto; font-size: 11.5px; font-weight: 800; color: #ffe08a; display: flex; align-items: center; gap: 3px; }
+  .bar { height: 7px; border-radius: 4px; background: rgba(255,255,255,.14); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 8%; border-radius: 4px; background: linear-gradient(90deg,#ffe08a,#ff1685); }
+
+  .tabs { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid var(--line); }
+  .tabs button { flex: 1; height: 36px; border: 0; border-radius: 999px; background: transparent; color: var(--txt-2); font-size: 12.5px; font-weight: 800; font-family: inherit; }
+  .tabs button.on { background: #fff; color: var(--pink); }
+
+  .empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 0 6px; }
+  .empty .box { width: 62px; height: 62px; border-radius: 20px; background: rgba(255,255,255,.08); border: 1px solid var(--line); display: grid; place-items: center; }
+  .empty .box ion-icon { font-size: 27px; color: var(--pink-2); }
+  .empty p { font-size: 13px; color: var(--txt-3); font-weight: 600; }
+  .cta { height: 44px; padding: 0 18px; border-radius: 22px; display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 800;
+    background: linear-gradient(120deg,#ff1685,#7c5cff); box-shadow: 0 8px 20px rgba(255,22,133,.3); }
+  .cta ion-icon { font-size: 16px; }
+
+  .tabbar { height: 78px; background: rgba(12,4,12,.92); border-top: 1px solid var(--line); display: flex; align-items: flex-start; justify-content: space-around; padding-top: 12px; backdrop-filter: blur(14px); }
+  .tabbar .ti { display: grid; place-items: center; gap: 3px; color: var(--txt-3); font-size: 10px; font-weight: 700; }
+  .tabbar .ti ion-icon { font-size: 21px; }
+  .tabbar .ti.on { color: var(--pink); }
+  .tabbar .plus { width: 46px; height: 46px; margin-top: -14px; border-radius: 23px; background: linear-gradient(135deg,#ff5ea8,#c8116c); display: grid; place-items: center; box-shadow: 0 8px 20px rgba(255,22,133,.4); }
+  .tabbar .plus ion-icon { font-size: 24px; color: #fff; }
+
+  /* ---------- B: cüzdan odaklı ---------- */
+  .walletcard { padding: 14px; display: flex; align-items: center; gap: 12px; background: linear-gradient(120deg, rgba(255,22,133,.3), rgba(124,92,255,.22)); border-color: rgba(255,22,133,.4); }
+  .walletcard .amt b { font-size: 26px; font-weight: 800; letter-spacing: -.6px; display: flex; align-items: center; gap: 6px; }
+  .walletcard .amt span { font-size: 11.5px; color: var(--txt-2); font-weight: 600; }
+  .walletcard .go { margin-left: auto; height: 40px; padding: 0 14px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 800; background: #fff; color: var(--pink); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mini { padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .mini .mi { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; }
+  .mini b { font-size: 13px; font-weight: 800; }
+  .mini span { font-size: 11px; color: var(--txt-3); font-weight: 600; }
+  .hscroll { display: flex; gap: 8px; overflow: hidden; }
+  .hscroll .tile { flex: 0 0 96px; aspect-ratio: 3/4; justify-content: flex-end; align-items: flex-start; padding: 10px; }
+  .ringlevel { display: flex; align-items: center; gap: 12px; padding: 12px; }
+  .ringlevel .rg { width: 54px; height: 54px; border-radius: 27px; background: conic-gradient(var(--gold) 0 12%, rgba(255,255,255,.14) 12% 100%); display: grid; place-items: center; }
+  .ringlevel .rg i { width: 42px; height: 42px; border-radius: 21px; background: #180a18; display: grid; place-items: center; font-size: 14px; font-weight: 800; color: var(--gold); font-style: normal; }
+
+  /* ---------- C: bento ---------- */
+  .bento { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .bento .b { border-radius: 18px; padding: 12px; position: relative; overflow: hidden; border: 1px solid var(--line); background: rgba(255,255,255,.06); }
+  .b.span2 { grid-column: span 2; }
+  .b.span4 { grid-column: span 4; }
+  .b .bi2 { width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center; margin-bottom: 10px; }
+  .b b { display: block; font-size: 13px; font-weight: 800; }
+  .b span { display: block; font-size: 10.5px; color: var(--txt-3); font-weight: 600; margin-top: 2px; }
+  .b.photo { height: 104px; background-size: cover; background-position: center; display: flex; flex-direction: column; justify-content: flex-end; }
+  .b.photo::before { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(10,3,10,.1),rgba(10,3,10,.82)); }
+  .b.photo b, .b.photo .bi2 { position: relative; margin-bottom: 0; }
+  .glow { position:absolute; width:120px; height:120px; border-radius:60px; right:-40px; top:-50px; background:rgba(255,22,133,.28); filter: blur(6px); }
+</style>
+</head>
+<body data-v="all">
+<script>
+  const v = new URLSearchParams(location.search).get('v') || 'all';
+  document.body.dataset.v = v;
+</script>
+
+<!-- ============ VARYANT A ============ -->
+<div class="stage v1">
+  <div class="label">A — Mevcut çizgiyi toparlayan (ref. görsele en yakın)</div>
+  <div class="phone">
+    <div class="scroll">
+      <div class="cover"><img src="file:///C:/tire/app/assets/images/profile-cover-dark.jpg" /><div class="fade"></div><div class="arc"></div></div>
+      <div class="statusbar" style="position:absolute;top:0;left:0;right:0;z-index:3"><span>02:00</span><span class="right"><ion-icon name="cellular"></ion-icon><ion-icon name="wifi"></ion-icon><ion-icon name="battery-dead"></ion-icon></span></div>
+      <div class="toprow" style="position:absolute;top:44px;left:0;right:0;z-index:3;">
+        <div class="h1">Profil</div>
+        <div class="iconbtns"><div class="iconbtn"><ion-icon name="gift-outline"></ion-icon></div><div class="iconbtn"><ion-icon name="headset-outline"></ion-icon></div><div class="iconbtn"><ion-icon name="shield-checkmark-outline"></ion-icon></div><div class="iconbtn"><ion-icon name="eye-outline"></ion-icon></div><div class="iconbtn"><ion-icon name="settings-outline"></ion-icon></div></div>
+      </div>
+      <div class="idblock">
+        <div class="ring"><div class="in"><img src="file:///C:/tire/app/assets/images/sigo-logo.png" /></div><div class="dot"></div></div>
+        <div class="name">Sigo <span class="vf"><ion-icon name="checkmark"></ion-icon></span></div>
+        <div class="userrow">@sigooofficial <span class="chip">ID 8454344371 <ion-icon name="copy-outline"></ion-icon></span></div>
+        <div class="chips"><span class="chip"><ion-icon name="star"></ion-icon>Antarktika</span><span class="chip"><ion-icon name="calendar-outline"></ion-icon>11 Aralık 2026 tarihinde katıldı</span></div>
+        <div class="price"><span class="pill-gold"><ion-icon name="videocam"></ion-icon>70 Coin/dk</span><span class="pill-pink"><ion-icon name="flash"></ion-icon>%67</span></div>
+      </div>
+      <div class="pad" style="margin-top:14px;">
+        <div class="card stats">
+          <div class="stat"><div class="ic"><ion-icon name="videocam"></ion-icon></div><b>0</b><span>Gönderiler</span></div>
+          <div class="stat"><div class="ic"><ion-icon name="eye"></ion-icon></div><b>0</b><span>Görüntülenme</span></div>
+          <div class="stat"><div class="ic"><ion-icon name="call"></ion-icon></div><b>41</b><span>Görüşme</span></div>
+        </div>
+        <div class="quick">
+          <div class="q wallet"><div class="qi"><ion-icon name="wallet"></ion-icon></div>Cüzdanım</div>
+          <div class="q tasks"><div class="qi"><ion-icon name="trophy"></ion-icon></div>Görevler</div>
+          <div class="q vip"><div class="qi"><ion-icon name="ribbon"></ion-icon></div>SİGO VIP</div>
+        </div>
+        <div class="buycoin"><div class="bi"><ion-icon name="layers"></ion-icon></div><div class="bt"><b>+ Coin Satın Al</b><span>Daha fazla görüşme, daha fazla eğlence!</span></div><div class="chev"><ion-icon name="chevron-forward"></ion-icon></div></div>
+        <div class="card band"><div class="bicon"><ion-icon name="people"></ion-icon></div><div class="bt"><b>Ajans Programı</b><span>Ekip, üreticiler ve kazançlar</span></div><span class="tag">Kurucu</span><div class="chev" style="background:rgba(255,255,255,.1)"><ion-icon name="chevron-forward"></ion-icon></div></div>
+        <div>
+          <div class="sechead" style="margin-bottom:9px;"><div class="sc"><ion-icon name="diamond"></ion-icon></div><b>Özel Koleksiyon</b><span class="all">Tümünü Gör <ion-icon name="chevron-forward"></ion-icon></span></div>
+          <div class="tiles">
+            <div class="tile" style="background-image:var(--cover)"><ion-icon name="albums-outline"></ion-icon><span>Koleksiyonum</span></div>
+            <div class="tile" style="background-image:var(--cover)"><ion-icon name="star"></ion-icon><span>Favorilerim</span></div>
+            <div class="tile" style="background-image:var(--cover)"><ion-icon name="lock-closed-outline"></ion-icon><span>Gizli Albüm</span></div>
+            <div class="tile" style="background-image:var(--cover)"><ion-icon name="play"></ion-icon><span>Videolarım</span></div>
+          </div>
+        </div>
+        <div class="card level">
+          <div class="top"><div class="li"><ion-icon name="ribbon"></ion-icon></div><div><b>Seviye 1</b><span>Henüz seviye yok</span></div><span class="num">400 / 5.000 Coin <ion-icon name="chevron-forward"></ion-icon></span></div>
+          <div class="bar"><i></i></div>
+        </div>
+        <div class="tabs"><button class="on">Gönderiler (0)</button><button>Gizlenen (0)</button><button>Arşiv (0)</button></div>
+        <div class="empty">
+          <div class="box"><ion-icon name="images-outline"></ion-icon></div>
+          <p>Henüz gönderi paylaşmadı.</p>
+          <div class="cta"><ion-icon name="add-circle-outline"></ion-icon>İlk Gönderini Paylaş</div>
+        </div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="ti"><ion-icon name="home-outline"></ion-icon></div>
+      <div class="ti"><ion-icon name="grid-outline"></ion-icon></div>
+      <div class="plus"><ion-icon name="add"></ion-icon></div>
+      <div class="ti"><ion-icon name="chatbubble-ellipses-outline"></ion-icon></div>
+      <div class="ti on"><ion-icon name="person"></ion-icon></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ VARYANT B ============ -->
+<div class="stage v2">
+  <div class="label">B — Cüzdan &amp; coin odaklı (para harcatan aksiyon üstte)</div>
+  <div class="phone">
+    <div class="scroll">
+      <div class="cover" style="height:180px"><img src="file:///C:/tire/app/assets/images/profile-cover-dark.jpg" /><div class="fade"></div></div>
+      <div class="statusbar" style="position:absolute;top:0;left:0;right:0;"><span>02:00</span><span class="right"><ion-icon name="cellular"></ion-icon><ion-icon name="wifi"></ion-icon></span></div>
+      <div class="toprow" style="position:absolute;top:44px;left:0;right:0;">
+        <div class="h1">Profil</div>
+        <div class="iconbtns"><div class="iconbtn"><ion-icon name="headset-outline"></ion-icon></div><div class="iconbtn"><ion-icon name="settings-outline"></ion-icon></div></div>
+      </div>
+      <div class="idblock" style="margin-top:-64px;">
+        <div class="ring" style="width:92px;height:92px;"><div class="in" style="border-radius:44px;"><img src="file:///C:/tire/app/assets/images/sigo-logo.png" /></div><div class="dot"></div></div>
+        <div class="name" style="font-size:22px;">Sigo <span class="vf"><ion-icon name="checkmark"></ion-icon></span></div>
+        <div class="chips"><span class="chip">@sigooofficial</span><span class="chip"><ion-icon name="star"></ion-icon>Antarktika</span><span class="chip"><ion-icon name="calendar-outline"></ion-icon>11 Aralık 2026</span></div>
+      </div>
+      <div class="pad" style="margin-top:14px;">
+        <div class="card walletcard">
+          <div class="amt"><b><ion-icon name="ellipse" style="color:#ffe08a"></ion-icon>1.240 Coin</b><span>Cüzdanındaki bakiye</span></div>
+          <div class="go"><ion-icon name="add"></ion-icon>Yükle</div>
+        </div>
+        <div class="grid2">
+          <div class="card mini"><div class="mi" style="background:rgba(255,22,133,.2)"><ion-icon name="trophy-outline" style="color:#ff5ea8"></ion-icon></div><b>Görevler</b><span>3 görev tamamlandı</span></div>
+          <div class="card mini"><div class="mi" style="background:rgba(255,214,110,.18)"><ion-icon name="ribbon-outline" style="color:#ffd76e"></ion-icon></div><b>SİGO VIP</b><span>Ayrıcalıklar ve rozetler</span></div>
+          <div class="card mini"><div class="mi" style="background:rgba(124,92,255,.22)"><ion-icon name="people-outline" style="color:#b9a4ff"></ion-icon></div><b>Ajans Programı</b><span>Ekip, üreticiler, kazanç</span></div>
+          <div class="card mini"><div class="mi" style="background:rgba(62,220,129,.18)"><ion-icon name="call-outline" style="color:#5ce8a0"></ion-icon></div><b>Görüşme geçmişi</b><span>70 Coin/dk · %67 pay</span></div>
+        </div>
+        <div>
+          <div class="sechead" style="margin-bottom:9px;"><div class="sc"><ion-icon name="diamond"></ion-icon></div><b>Özel Koleksiyon</b><span class="all">Tümünü Gör <ion-icon name="chevron-forward"></ion-icon></span></div>
+          <div class="hscroll">
+            <div class="tile" style="background-image:var(--cover)"><ion-icon name="albums-outline"></ion-icon><span>Koleksiyonum</span></div>
+            <div class="tile" style="background-image:var(--cover)"><ion-icon name="hand-coins-outline"></ion-icon><span>Paylaşımlarım</span></div>
+            <div class="tile" style="background-image:var(--cover)"><ion-icon name="lock-closed-outline"></ion-icon><span>Gizli Albüm</span></div>
+            <div class="tile" style="background-image:var(--cover)"><ion-icon name="add"></ion-icon><span>Yeni Set</span></div>
+          </div>
+        </div>
+        <div class="card ringlevel">
+          <div class="rg"><i>1</i></div>
+          <div style="flex:1"><b>Seviye 1</b><span style="font-size:11.5px;color:var(--txt-2);font-weight:600">Henüz seviye yok</span><div class="bar" style="margin-top:8px"><i></i></div></div>
+          <span class="num" style="font-size:11.5px;font-weight:800;color:#ffe08a">400 / 5.000</span>
+        </div>
+        <div class="card stats" style="padding:12px 6px">
+          <div class="stat"><b>0</b><span>Gönderiler</span></div>
+          <div class="stat"><b>0</b><span>Görüntülenme</span></div>
+          <div class="stat"><b>41</b><span>Görüşme</span></div>
+        </div>
+        <div class="tabs"><button class="on">Gönderiler (0)</button><button>Gizlenen (0)</button><button>Arşiv (0)</button></div>
+        <div class="empty" style="padding-top:14px">
+          <div class="box"><ion-icon name="images-outline"></ion-icon></div>
+          <p>Henüz gönderi paylaşmadı.</p>
+          <div class="cta"><ion-icon name="add-circle-outline"></ion-icon>İlk Gönderini Paylaş</div>
+        </div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="ti"><ion-icon name="home-outline"></ion-icon></div>
+      <div class="ti"><ion-icon name="grid-outline"></ion-icon></div>
+      <div class="plus"><ion-icon name="add"></ion-icon></div>
+      <div class="ti"><ion-icon name="chatbubble-ellipses-outline"></ion-icon></div>
+      <div class="ti on"><ion-icon name="person"></ion-icon></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ VARYANT C ============ -->
+<div class="stage v3">
+  <div class="label">C — Premium bento (VIP hissi, altın + fuşya)</div>
+  <div class="phone" style="background:linear-gradient(180deg,#1b0a1c 0%,#120614 45%,#0a0410 100%)">
+    <div class="scroll">
+      <div class="statusbar"><span>02:00</span><span class="right"><ion-icon name="cellular"></ion-icon><ion-icon name="wifi"></ion-icon></span></div>
+      <div class="toprow">
+        <div class="h1">Profil</div>
+        <div class="iconbtns"><div class="iconbtn"><ion-icon name="gift-outline"></ion-icon></div><div class="iconbtn"><ion-icon name="shield-checkmark-outline"></ion-icon></div><div class="iconbtn"><ion-icon name="settings-outline"></ion-icon></div></div>
+      </div>
+      <div class="pad" style="margin-top:10px;gap:14px;">
+        <div class="card" style="padding:14px;position:relative;overflow:hidden;background:linear-gradient(120deg,rgba(255,22,133,.22),rgba(124,92,255,.16))">
+          <div class="glow"></div>
+          <div style="display:flex;align-items:center;gap:12px;position:relative">
+            <div class="ring" style="width:74px;height:74px"><div class="in" style="border-radius:36px"><img src="file:///C:/tire/app/assets/images/sigo-logo.png" style="width:74%"/></div><div class="dot" style="width:15px;height:15px;border-width:2px"></div></div>
+            <div style="flex:1">
+              <div class="name" style="font-size:20px">Sigo <span class="vf"><ion-icon name="checkmark"></ion-icon></span></div>
+              <div style="font-size:12px;color:var(--txt-2);font-weight:600;margin-top:2px">@sigooofficial · ID 8454344371</div>
+              <div class="chips" style="justify-content:flex-start;margin-top:7px"><span class="chip"><ion-icon name="star"></ion-icon>Antarktika</span><span class="chip"><ion-icon name="calendar-outline"></ion-icon>11 Aralık 2026</span></div>
+            </div>
+          </div>
+          <div style="display:flex;gap:7px;margin-top:12px;position:relative"><span class="pill-gold" style="font-size:12.5px;padding:6px 11px"><ion-icon name="videocam"></ion-icon>70 Coin/dk</span><span class="pill-pink" style="font-size:12.5px;padding:6px 11px"><ion-icon name="flash"></ion-icon>%67</span><span class="chip" style="margin-left:auto"><ion-icon name="eye-outline"></ion-icon>0</span><span class="chip"><ion-icon name="call-outline"></ion-icon>41</span></div>
+        </div>
+
+        <div class="bento">
+          <div class="b span2" style="background:linear-gradient(135deg,#5a1d4a,#2a0d24);border-color:rgba(255,22,133,.34)">
+            <div class="bi2" style="background:rgba(255,255,255,.16)"><ion-icon name="wallet" style="color:#ff5ea8"></ion-icon></div><b>Cüzdanım</b><span>1.240 Coin</span>
+          </div>
+          <div class="b span2" style="background:linear-gradient(135deg,#4a3a12,#241a06);border-color:rgba(245,197,66,.34)">
+            <div class="bi2" style="background:rgba(255,255,255,.16)"><ion-icon name="trophy" style="color:#f5c542"></ion-icon></div><b>Görevler</b><span>3 tamamlandı</span>
+          </div>
+          <div class="b span4" style="padding:0;height:64px;display:flex;align-items:center;gap:10px;background:linear-gradient(120deg,#ff1685,#7c5cff);border-color:transparent">
+            <div class="bi" style="width:40px;height:40px;border-radius:13px;background:rgba(255,255,255,.2);display:grid;place-items:center;margin-left:12px"><ion-icon name="layers" style="font-size:20px;color:#ffe08a"></ion-icon></div>
+            <div style="flex:1"><b style="font-size:15px">+ Coin Satın Al</b><span style="color:rgba(255,255,255,.85)">Daha fazla görüşme, daha fazla eğlence!</span></div>
+            <div class="chev" style="margin-right:12px"><ion-icon name="chevron-forward"></ion-icon></div>
+          </div>
+          <div class="b span2" style="background:linear-gradient(135deg,#7a1148,#3a0a24);border-color:rgba(255,214,110,.3)">
+            <div class="bi2" style="background:rgba(255,214,110,.18)"><ion-icon name="ribbon" style="color:#ffd76e"></ion-icon></div><b>SİGO VIP</b><span>Aktif değil</span>
+          </div>
+          <div class="b span2">
+            <div class="bi2" style="background:rgba(124,92,255,.22)"><ion-icon name="people" style="color:#b9a4ff"></ion-icon></div><b>Ajans Programı</b><span>Kurucu · ekip &amp; kazanç</span>
+          </div>
+        </div>
+
+        <div>
+          <div class="sechead" style="margin-bottom:9px;"><div class="sc"><ion-icon name="diamond"></ion-icon></div><b>Özel Koleksiyon</b><span class="all">Tümünü Gör <ion-icon name="chevron-forward"></ion-icon></span></div>
+          <div class="bento">
+            <div class="b photo span2" style="background-image:var(--cover)"><div class="bi2" style="background:rgba(255,255,255,.18)"><ion-icon name="albums-outline"></ion-icon></div><b>Koleksiyonum</b></div>
+            <div class="b photo span2" style="background-image:var(--cover)"><div class="bi2" style="background:rgba(255,255,255,.18)"><ion-icon name="lock-closed-outline"></ion-icon></div><b>Gizli Albüm</b></div>
+            <div class="b photo span2" style="background-image:var(--cover)"><div class="bi2" style="background:rgba(255,255,255,.18)"><ion-icon name="hand-coins-outline"></ion-icon></div><b>Paylaşımlarım</b></div>
+            <div class="b photo span2" style="background-image:var(--cover)"><div class="bi2" style="background:rgba(255,255,255,.18)"><ion-icon name="add"></ion-icon></div><b>Yeni Set</b></div>
+          </div>
+        </div>
+
+        <div class="card level">
+          <div class="top"><div class="li"><ion-icon name="ribbon"></ion-icon></div><div><b>Seviye 1</b><span>Henüz seviye yok</span></div><span class="num">400 / 5.000 Coin <ion-icon name="chevron-forward"></ion-icon></span></div>
+          <div class="bar"><i></i></div>
+        </div>
+
+        <div class="tabs"><button class="on">Gönderiler (0)</button><button>Gizlenen (0)</button><button>Arşiv (0)</button></div>
+        <div class="empty" style="padding-top:8px">
+          <div class="box"><ion-icon name="images-outline"></ion-icon></div>
+          <p>Henüz gönderi paylaşmadı.</p>
+          <div class="cta"><ion-icon name="add-circle-outline"></ion-icon>İlk Gönderini Paylaş</div>
+        </div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="ti"><ion-icon name="home-outline"></ion-icon></div>
+      <div class="ti"><ion-icon name="grid-outline"></ion-icon></div>
+      <div class="plus"><ion-icon name="add"></ion-icon></div>
+      <div class="ti"><ion-icon name="chatbubble-ellipses-outline"></ion-icon></div>
+      <div class="ti on"><ion-icon name="person"></ion-icon></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

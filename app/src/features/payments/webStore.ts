@@ -1,4 +1,4 @@
-export const WEB_COIN_STORE_URL = 'https://sigochat.com/app/coins';
+export { WEB_COIN_STORE_URL } from '@/config/links';
 
 export type ExternalCoinStoreAccess = 'united_states' | 'none';
 

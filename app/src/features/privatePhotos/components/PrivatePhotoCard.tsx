@@ -85,7 +85,7 @@ export const PrivatePhotoCard = memo(function PrivatePhotoCard({
           {onModerate && photo.feedHidden ? (
             <View style={styles.hiddenBadge}>
               <Ionicons name="eye-off" size={11} color="#FFFFFF" />
-              <AppText style={styles.exclusiveText}>GİZLİ</AppText>
+              <AppText style={styles.exclusiveText}>{t('privatePhotos.admin.hiddenBadge')}</AppText>
             </View>
           ) : null}
           <LinearGradient
@@ -143,7 +143,9 @@ export const PrivatePhotoCard = memo(function PrivatePhotoCard({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={
-              photo.feedHidden ? 'Özel fotoğrafı akışta göster' : 'Özel fotoğrafı akıştan gizle'
+              photo.feedHidden
+                ? t('privatePhotos.admin.showInFeed')
+                : t('privatePhotos.admin.hideFromFeed')
             }
             hitSlop={10}
             onPress={() => onModerate(photo)}

@@ -37,6 +37,8 @@ import { fetchReferralPublicConfig } from '@/features/referrals/api';
 import { savePendingInvite, applyPendingInvite } from '@/features/referrals/pendingInvite';
 import { readAcquisition, savePendingAgencyCode } from '@/features/attribution/capture';
 import { bindPendingAgencyCode } from '@/features/agency/bindReferral';
+import { reportSignupDevice } from '@/features/deviceIntegrity/signupDevice';
+import { markPendingNewAccountCharacter } from '@/features/avatarBuilder/autoCharacter';
 import type { Gender } from '@/features/profile/types';
 import { GenderSelector } from '@/features/profile/components/GenderSelector';
 import type { TranslationKey } from '@/i18n';
@@ -56,6 +58,8 @@ type Field =
 type Availability = 'idle' | 'checking' | 'available' | 'taken';
 
 const REGISTER_HERO = require('../../../assets/images/auth-register-hero.jpg');
+const PERSONAL_INVITE_RE = /^[A-Z0-9]{6,12}$/;
+const AGENCY_CODE_RE = /^[A-Z0-9]{6,16}$/;
 
 export default function RegisterScreen() {
   const { t, language } = useI18n();
@@ -163,11 +167,20 @@ export default function RegisterScreen() {
 
     if (!countryCode) next.country = 'validation.country';
 
+    // Davet alanına ajans kodu da yazılabiliyor: 6-12 karakter kişisel davet,
+    // 6-16 karakter ajans kodu olabilir; 13-16 karakterli kod ajans alanına taşınır.
     const invite = inviteCode.trim().toUpperCase();
-    if (invite && !/^[A-Z0-9]{6,12}$/.test(invite)) next.inviteCode = 'referral.error.invalidCode';
-
     const agency = agencyCode.trim().toUpperCase();
-    if (agency && !/^[A-Z0-9]{6,16}$/.test(agency)) next.agencyCode = 'auth.register.agencyCodeError';
+    if (invite) {
+      if (PERSONAL_INVITE_RE.test(invite)) {
+        // Kişisel davet veya 6-12 karakterli ajans kodu olabilir.
+      } else if (AGENCY_CODE_RE.test(invite)) {
+        if (agency && agency !== invite) next.inviteCode = 'referral.error.invalidCode';
+      } else {
+        next.inviteCode = 'referral.error.invalidCode';
+      }
+    }
+    if (agency && !AGENCY_CODE_RE.test(agency)) next.agencyCode = 'auth.register.agencyCodeError';
 
     if (!acceptAge) next.age = 'validation.ageConfirm';
     if (!acceptLegal) next.legal = 'validation.legalConfirm';
@@ -189,15 +202,30 @@ export default function RegisterScreen() {
         return;
       }
 
-      const invite = inviteCode.trim().toUpperCase();
-      const agency = agencyCode.trim().toUpperCase();
+      let invite = inviteCode.trim().toUpperCase();
+      let agency = agencyCode.trim().toUpperCase();
+      // 13-16 karakterli kod kişisel davet olamaz; ajans alanına taşınır.
+      if (invite.length > 12 && AGENCY_CODE_RE.test(invite) && (!agency || agency === invite)) {
+        agency = invite;
+        invite = '';
+        setInviteCode('');
+        setAgencyCode(agency);
+      }
       if (invite) {
         try {
           const config = await fetchReferralPublicConfig(invite);
-          // Kampanya etkin olduğu hâlde kod bulunamadıysa kayıt öncesinde uyar.
+          // Kampanya etkin olduğu hâlde kişisel davet bulunamadıysa bu bir ajans
+          // kodu olabilir: ajans alanı boşsa oraya taşı, kaydı engelleme.
           if (config.campaign && !config.valid) {
-            setErrors((prev) => ({ ...prev, inviteCode: 'referral.error.invalidCode' }));
-            return;
+            if (!agency && AGENCY_CODE_RE.test(invite)) {
+              agency = invite;
+              invite = '';
+              setInviteCode('');
+              setAgencyCode(agency);
+            } else {
+              setErrors((prev) => ({ ...prev, inviteCode: 'referral.error.invalidCode' }));
+              return;
+            }
           }
         } catch {
           // Doğrulama isteği başarısızsa kayıt engellenmez; kod kayıt sonrası tekrar denenir.
@@ -220,6 +248,15 @@ export default function RegisterScreen() {
         language,
       });
 
+      // Yeni hesabın karakteri ilk açılışta atlet/şort temel görünümüyle
+      // oluşturulsun diye işaretlenir (e-posta doğrulaması beklemede olsa da).
+      await markPendingNewAccountCharacter(result.userId);
+
+      // Kayıt cihazı imzası: hesap yeni oluştu. Oturum hemen açıldıysa satır
+      // bu anda yazılır; doğrulama gerekiyorsa AttributionGate aynı imzayı
+      // doğrulama sonrası taşır (kalıcı hash değişmez).
+      void reportSignupDevice();
+
       // Kod, hesap oluştuktan sonra saklanır; AttributionGate oturum açılınca
       // sunucuya uygular. E-posta doğrulaması beklemede olsa da kayıt korunur.
       if (invite) {
@@ -231,10 +268,12 @@ export default function RegisterScreen() {
       }
 
       // Ajans kodu: komisyon atfı sunucuda oturumla yapılır (agency_apply_code).
+      let agencyBindFailed = false;
       if (agency) {
         await savePendingAgencyCode(agency, 'code');
         if (!result.needsEmailVerification) {
-          await bindPendingAgencyCode({ force: true });
+          const bind = await bindPendingAgencyCode({ force: true });
+          agencyBindFailed = bind.outcome === 'invalid';
         }
       }
 
@@ -243,6 +282,10 @@ export default function RegisterScreen() {
           pathname: '/verify-email',
           params: { email: email.trim().toLowerCase() },
         });
+      } else if (agencyBindFailed && agency) {
+        // Kodun neden uygulanamadığını (ülke uyuşmazlığı, kendi kodu, süresi
+        // dolmuş kod…) Ajans Merkezi'ndeki kod alanında açıkça göster.
+        router.replace({ pathname: '/agency', params: { ag: agency } });
       } else {
         router.replace('/');
       }
@@ -258,6 +301,38 @@ export default function RegisterScreen() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  // Sosyal girişle kayıt (Apple/Google/X/Twitch) e-posta formunu atladığı için
+  // girilen ajans kodu burada bekleyen koda yazılır; oturum açılınca
+  // AttributionGate `agency_apply_code` ile bağlar.
+  async function saveAgencyForSocial(): Promise<boolean> {
+    const rawInvite = inviteCode.trim().toUpperCase();
+    let agency = agencyCode.trim().toUpperCase();
+    if (rawInvite.length > 12 && AGENCY_CODE_RE.test(rawInvite)) {
+      if (!agency) {
+        agency = rawInvite;
+      } else if (agency !== rawInvite) {
+        setErrors((prev) => ({ ...prev, inviteCode: 'referral.error.invalidCode' }));
+        return false;
+      }
+    } else if (rawInvite) {
+      if (!PERSONAL_INVITE_RE.test(rawInvite) && !AGENCY_CODE_RE.test(rawInvite)) {
+        setErrors((prev) => ({ ...prev, inviteCode: 'referral.error.invalidCode' }));
+        return false;
+      }
+      // 6-12 karakterli ajans kodları da olabilir; AttributionGate kişisel
+      // davet başarısız olursa kodu ajans atfına yönlendirir.
+      await savePendingInvite({ code: rawInvite, token: null }, 'manual');
+    }
+    if (agency) {
+      if (!AGENCY_CODE_RE.test(agency)) {
+        setErrors((prev) => ({ ...prev, agencyCode: 'auth.register.agencyCodeError' }));
+        return false;
+      }
+      await savePendingAgencyCode(agency, 'code');
+    }
+    return true;
   }
 
   const usernameHint =
@@ -295,7 +370,12 @@ export default function RegisterScreen() {
     >
       {formError ? <AuthGlassNotice tone="error" message={t(formError)} /> : null}
 
-      <SocialAuthButtons variant="hero" disabled={submitting} onError={setSocialError} />
+      <SocialAuthButtons
+        variant="hero"
+        disabled={submitting}
+        onError={setSocialError}
+        onBeforeContinue={saveAgencyForSocial}
+      />
       {socialError ? <AuthGlassNotice tone="error" message={t(socialError)} /> : null}
 
       <AuthGlassDivider label={t('auth.social.emailDivider')} />
@@ -410,13 +490,13 @@ export default function RegisterScreen() {
               value
                 .toUpperCase()
                 .replace(/[^A-Z0-9]/g, '')
-                .slice(0, 12)
+                .slice(0, 16)
             )
           }
           autoCapitalize="characters"
           autoCorrect={false}
           placeholder={t('auth.register.inviteCodePlaceholder')}
-          maxLength={12}
+          maxLength={16}
           error={errors.inviteCode ? t(errors.inviteCode) : undefined}
         />
         {!errors.inviteCode ? (

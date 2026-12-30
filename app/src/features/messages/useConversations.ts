@@ -16,7 +16,82 @@ import {
   restoreConversations,
   setConversationFlags,
 } from './api';
-import type { ConversationSummary } from './types';
+import {
+  hasPendingConversationReads,
+  subscribeConversationReads,
+  takePendingConversationReads,
+} from './readSignal';
+import type { ChatPeer, ConversationSummary } from './types';
+
+/** İki sohbet eşi aynı içerikte mi? (Rozet tazelemesi yalnız değişeni değiştirir.) */
+function samePeer(a: ChatPeer, b: ChatPeer): boolean {
+  return (
+    a.id === b.id &&
+    a.username === b.username &&
+    a.firstName === b.firstName &&
+    a.lastName === b.lastName &&
+    a.avatarUrl === b.avatarUrl &&
+    a.countryCode === b.countryCode &&
+    a.identityVerified === b.identityVerified &&
+    a.identityGender === b.identityGender &&
+    (a.pricePerMinute ?? null) === (b.pricePerMinute ?? null) &&
+    (a.supporterTier ?? null) === (b.supporterTier ?? null) &&
+    a.language === b.language
+  );
+}
+
+/** Sunucudan gelen satır mevcut satırla birebir aynı mı? */
+function sameConversation(a: ConversationSummary, b: ConversationSummary): boolean {
+  if (a === b) return true;
+  if (
+    a.id !== b.id ||
+    a.kind !== b.kind ||
+    a.online !== b.online ||
+    a.lastSeenAt !== b.lastSeenAt ||
+    a.unreadCount !== b.unreadCount ||
+    a.pinned !== b.pinned ||
+    a.archived !== b.archived ||
+    a.muted !== b.muted ||
+    a.lastReadAt !== b.lastReadAt ||
+    a.lastMessageAt !== b.lastMessageAt ||
+    a.lastMessagePreview !== b.lastMessagePreview ||
+    a.lastMessageKind !== b.lastMessageKind ||
+    (a.firstUnreadAt ?? null) !== (b.firstUnreadAt ?? null) ||
+    (a.muteUntil ?? null) !== (b.muteUntil ?? null) ||
+    (a.notifMode ?? null) !== (b.notifMode ?? null) ||
+    !samePeer(a.peer, b.peer)
+  ) {
+    return false;
+  }
+  if (a.room === b.room) return true;
+  if (!a.room || !b.room) return false;
+  return JSON.stringify(a.room) === JSON.stringify(b.room);
+}
+
+/**
+ * Sessiz tazelemelerde değişmeyen satırlar ÖNCEKİ nesne referansını korur.
+ * Satırlar memo'ludur (ConversationRow); böylece her realtime tazelemesinde
+ * tüm satırlar yeniden çizilip liste zıplamaz. Hiçbir şey değişmediyse aynı
+ * dizi döner ve React güncellemeyi tamamen atlar.
+ */
+function reconcileConversations(
+  prev: ConversationSummary[],
+  next: ConversationSummary[]
+): ConversationSummary[] {
+  if (prev.length === 0) return next;
+  const prevById = new Map(prev.map((item) => [item.id, item]));
+  let changed = prev.length !== next.length;
+  const merged = next.map((item, index) => {
+    const before = prevById.get(item.id);
+    if (before && sameConversation(before, item)) {
+      if (prev[index] !== before) changed = true;
+      return before;
+    }
+    changed = true;
+    return item;
+  });
+  return changed ? merged : prev;
+}
 
 interface LoadOptions {
   silent?: boolean;
@@ -167,8 +242,9 @@ export function useConversations() {
         // Liste satırları hemen gelir; kimlik rozetleri ayrı istekte sonradan birleşir.
         const base = await listConversations(undefined, { includeBadges: false });
         if (!live()) return;
-        setItems(base);
-        itemsRef.current = base;
+        const merged = reconcileConversations(itemsRef.current, base);
+        itemsRef.current = merged;
+        setItems(merged);
         setLoadedAt(Date.now());
         lastLoadedAtRef.current = Date.now();
         setError(null);
@@ -178,12 +254,23 @@ export function useConversations() {
           .then((hydrated) => {
             if (!live() || hydrated === base) return;
             const peers = new Map(hydrated.map((item) => [item.id, item.peer]));
-            setItems((prev) =>
-              prev.map((item) => {
+            setItems((prev) => {
+              let changed = false;
+              const next = prev.map((item) => {
                 const peer = peers.get(item.id);
-                return peer ? { ...item, peer } : item;
-              })
-            );
+                if (!peer) return item;
+                if (
+                  item.peer.identityVerified === peer.identityVerified &&
+                  item.peer.identityGender === peer.identityGender &&
+                  (item.peer.pricePerMinute ?? null) === (peer.pricePerMinute ?? null)
+                ) {
+                  return item;
+                }
+                changed = true;
+                return { ...item, peer };
+              });
+              return changed ? next : prev;
+            });
           })
           .catch(() => undefined);
       } catch (loadError) {
@@ -262,6 +349,37 @@ export function useConversations() {
       }
     };
   }, [load, user]);
+
+  // Okunan sohbetin rozeti anında sıfırlanır: sohbet ekranı okumayı bildirir,
+  // liste sunucunun bir sonraki tazelemesini beklemeden "okundu" gösterir.
+  useEffect(() => {
+    const readerId = currentUserId;
+    if (!readerId) return undefined;
+    const applyReads = () => {
+      const ids = takePendingConversationReads(readerId);
+      if (ids.length === 0) return;
+      const readIds = new Set(ids);
+      const readAt = new Date().toISOString();
+      setItems((prev) => {
+        let changed = false;
+        const next = prev.map((item) => {
+          if (!readIds.has(item.id)) return item;
+          if (item.unreadCount === 0 && item.firstUnreadAt == null) return item;
+          changed = true;
+          return { ...item, unreadCount: 0, firstUnreadAt: null, lastReadAt: readAt };
+        });
+        return changed ? next : prev;
+      });
+    };
+    const unsubscribe = subscribeConversationReads((changedUserId) => {
+      if (changedUserId === readerId) applyReads();
+    });
+    if (hasPendingConversationReads(readerId)) {
+      // Lint kuralı: efekt gövdesinde doğrudan setState yerine mikro-görevde uygula.
+      void Promise.resolve().then(applyReads);
+    }
+    return unsubscribe;
+  }, [currentUserId]);
 
   const setFlags = useCallback(
     async (conversationId: string, flags: { pinned?: boolean; archived?: boolean; muted?: boolean }) => {

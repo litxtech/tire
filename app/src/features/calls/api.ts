@@ -15,10 +15,10 @@ import type {
 } from './types';
 
 const CALL_COLUMNS =
-  'id, room_name, caller_id, callee_id, status, price_per_minute, created_at, answered_at, ended_at, end_reason, duration_seconds, billing_status, billing_started_at, billing_last_verified_at, billed_seconds, charged_coins, call_charge_id';
+  'id, room_name, caller_id, callee_id, status, price_per_minute, created_at, answered_at, ended_at, end_reason, duration_seconds, billing_status, billing_started_at, billing_last_verified_at, billed_seconds, charged_coins, call_charge_id, welcome_minutes';
 
 /** Görüşme içi sesle yazma mikrofonunu açmanın görüşme başına ücreti. */
-export const CALL_VOICE_UNLOCK_COINS = 10;
+export const CALL_VOICE_UNLOCK_COINS = 20;
 
 export interface CallVoiceUnlockResult {
   unlocked: boolean;
@@ -54,6 +54,7 @@ export interface CallRow {
   billed_seconds: number;
   charged_coins: number;
   call_charge_id: string | null;
+  welcome_minutes: number;
 }
 
 export function mapCall(row: CallRow): CallRecord {
@@ -75,6 +76,7 @@ export function mapCall(row: CallRow): CallRecord {
     billedSeconds: row.billed_seconds,
     chargedCoins: row.charged_coins,
     callChargeId: row.call_charge_id,
+    welcomeMinutes: toCount(row.welcome_minutes),
   };
 }
 
@@ -83,9 +85,12 @@ const RPC_ERROR_KEYS: { needle: string; key: TranslationKey }[] = [
   { needle: 'callee_offline', key: 'calls.error.offline' },
   { needle: 'callee_busy', key: 'calls.error.busy' },
   { needle: 'caller_busy', key: 'calls.error.youBusy' },
+  { needle: 'caller_on_live', key: 'calls.busyLiveStart' },
+  { needle: 'callee_on_live', key: 'calls.error.calleeLive' },
   { needle: 'callee_unavailable', key: 'calls.error.unavailable' },
   { needle: 'caller_unavailable', key: 'calls.error.accountUnavailable' },
   { needle: 'blocked', key: 'calls.error.blocked' },
+  { needle: 'restricted', key: 'calls.error.restricted' },
   { needle: 'rate_limited', key: 'calls.error.rateLimited' },
   { needle: 'self_call', key: 'calls.error.self' },
   { needle: 'not_authenticated', key: 'errors.sessionRequired' },
@@ -179,7 +184,7 @@ export function endCall(
 }
 
 /**
- * Görüşme mikrofon kilidini açar; ilk açılışta 10 coin sunucuda düşülür,
+ * Görüşme mikrofon kilidini açar; ilk açılışta 20 coin sunucuda düşülür,
  * aynı görüşmede tekrar açmak ücretsizdir. Fiyat ve bakiye denetimi RPC'de.
  */
 export async function unlockCallVoice(callId: string): Promise<CallVoiceUnlockResult> {
@@ -296,6 +301,12 @@ export interface CallBilling {
   nextMinutePayable: boolean;
   /** true ise görüşme dakika sınırında durmalı ve coin mağazası açılmalı. */
   insufficient: boolean;
+  /** Bu görüşmede platform tarafından kapatılan dakika sayısı (0 = hak yok). */
+  welcomeMinutes: number;
+  /** Hoş geldin dakikalarından kalan saniye; hak bittiyse 0. */
+  welcomeRemainingSeconds: number;
+  /** Hoş geldin dakikalarından biri hâlâ geçerli mi. */
+  welcomeActive: boolean;
 }
 
 interface CallBillingRow {
@@ -314,6 +325,9 @@ interface CallBillingRow {
   billed_minutes: number | null;
   next_minute_payable: boolean | null;
   insufficient: boolean | null;
+  welcome_minutes: number | null;
+  welcome_remaining_seconds: number | null;
+  welcome_active: boolean | null;
 }
 
 function toCount(value: number | null | undefined): number {
@@ -341,6 +355,9 @@ export async function fetchCallBilling(callId: string): Promise<CallBilling> {
     billedMinutes: toCount(row.billed_minutes),
     nextMinutePayable: row.next_minute_payable !== false,
     insufficient: row.insufficient === true,
+    welcomeMinutes: toCount(row.welcome_minutes),
+    welcomeRemainingSeconds: toCount(row.welcome_remaining_seconds),
+    welcomeActive: row.welcome_active === true,
   };
 }
 
@@ -379,5 +396,117 @@ export async function closeLivekitRoom(callId: string): Promise<void> {
     });
   } catch {
     // Oda zaten boşsa/`LiveKit` erişilemezse kapanış en iyi çabadır; çağrı kaydı çoktan sonlanmıştır.
+  }
+}
+
+/**
+ * Yeni üyenin hoş geldin araması hakkı. Sunucu yalnızca hesabın kendi satırını
+ * döndürür (security definer); bakiye veya cihaz anahtarları istemciye gelmez.
+ */
+export interface WelcomeCallStatus {
+  /** Hak kullanılmaya uygun mu (yaş, cihaz, risk, süre pencereleri geçilmişse false). */
+  eligible: boolean;
+  /** Hak daha önce gerçekten kullanıldı mı. */
+  used: boolean;
+  /** Şu an tanınan ücretsiz dakika sayısı. */
+  minutes: number;
+  /** Ayarlardaki genel ücretsiz dakika sayısı. */
+  freeMinutes: number;
+  /** Aranan kişiye yazılan hediye, ABD senti (50 = 0,50 $). */
+  bonusMinor: number;
+  /** Hediyenin arayüz için biçimlenmiş Dolar karşılığı ("0.50"). */
+  bonusUsd: string;
+  /** Uygun değilse kısa neden kodları (ör. 'ayni-kurulum', 'kart-suresi-doldu'). */
+  reasons: string[];
+  /** Hakkın son kullanma tarihi (kart geçerlilik süresi dolunca geri alınır). */
+  expiresAt: string | null;
+  /** Kartın kayıttan itibaren geçerlilik süresi (saat); kullanılmazsa geri alınır. */
+  cardValidHours: number;
+}
+
+function asCount(value: unknown): number {
+  return typeof value === 'number' ? value : Number(value ?? 0) || 0;
+}
+
+export async function fetchWelcomeCallStatus(): Promise<WelcomeCallStatus | null> {
+  const { data, error } = await supabase.rpc('get_welcome_call_status');
+  if (error) throw toCallError(error);
+  const raw = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null;
+  if (!raw) return null;
+  return {
+    eligible: raw.eligible === true,
+    used: raw.used === true,
+    minutes: asCount(raw.minutes),
+    freeMinutes: asCount(raw.free_minutes),
+    bonusMinor: asCount(raw.bonus_minor),
+    bonusUsd: typeof raw.bonus_usd === 'string' ? raw.bonus_usd : '',
+    reasons: Array.isArray(raw.reasons) ? (raw.reasons as unknown[]).map((r) => String(r)) : [],
+    expiresAt: typeof raw.expires_at === 'string' ? raw.expires_at : null,
+    cardValidHours: asCount(raw.card_valid_hours),
+  };
+}
+
+/**
+ * Verilen kullanıcı kimliklerinden şu an geçerli bir hoş geldin (2 dk) kartı
+ * olanların kümesi. Sunucu yalnızca kimlik listesi döner; uygunluk denetimi
+ * sunucuda yapılır. Bayrak kapalıyken boş küme döner.
+ */
+export async function fetchWelcomeCardHolders(userIds: string[]): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const { data, error } = await supabase.rpc('welcome_call_card_holders', {
+    p_user_ids: userIds.slice(0, 100),
+  });
+  if (error) throw toCallError(error);
+  const rows = Array.isArray(data) ? (data as unknown[]) : [];
+  return new Set(rows.filter((value): value is string => typeof value === 'string'));
+}
+
+let welcomeBonusPromise: Promise<string | null> | null = null;
+
+/**
+ * Aranan kişinin kazandığı hoş geldin hediyesinin Dolar biçimi ("0.50").
+ * Sunucudaki tek ayar okunur; aynı oturum için tekrar istek açılmaz.
+ */
+export function fetchWelcomeCallBonusText(): Promise<string | null> {
+  if (!welcomeBonusPromise) {
+    welcomeBonusPromise = (async () => {
+      try {
+        const { data, error } = await supabase.rpc('welcome_call_bonus_text');
+        if (error) return null;
+        const value = Array.isArray(data) ? data[0] : data;
+        return typeof value === 'string' && value.trim().length > 0 ? value : null;
+      } catch {
+        return null;
+      }
+    })();
+  }
+  return welcomeBonusPromise;
+}
+
+/**
+ * Arama içi sohbet metnini sunucudaki denetim kaydına bildirir (platform dışı
+ * davet taraması). Görüşme akışını asla etkilemez: yanıt beklenmez, hata
+ * yutulur. Aynı mesaj iki taraftan da bildirilirse sunucu tek satır tutar.
+ */
+export function logCallChatMessage(
+  callId: string,
+  clientId: string,
+  senderId: string,
+  body: string
+): void {
+  try {
+    void supabase
+      .rpc('log_call_chat_message', {
+        p_call_id: callId,
+        p_client_id: clientId,
+        p_sender_id: senderId,
+        p_body: body.slice(0, 1000),
+      })
+      .then(
+        () => undefined,
+        () => undefined
+      );
+  } catch {
+    // Gönderim yine de devam eder.
   }
 }

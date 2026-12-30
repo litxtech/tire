@@ -66,6 +66,15 @@ interface KycDetail {
   }[];
 }
 
+interface AdminUserPick {
+  id: string;
+  username: string;
+  public_id?: string | number | null;
+  full_name?: string | null;
+  email?: string | null;
+  kyc_status?: string | null;
+}
+
 const LIMIT = 25;
 
 function genderLabel(value: string | null | undefined): string {
@@ -76,10 +85,17 @@ function genderLabel(value: string | null | undefined): string {
 }
 
 export function Kyc() {
+  const { hasPermission } = useAuth();
   const [status, setStatus] = useState('pending');
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualUser, setManualUser] = useState<AdminUserPick | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const debounced = useDebouncedValue(search);
+  const term = debounced.trim();
+  const canSearchUsers = hasPermission('users.view');
+  const canReview = hasPermission('kyc.review');
   const { data, loading, error, reload } = useAsync<Paged<KycRow>>(
     () =>
       rpc('admin_list_kyc', {
@@ -90,25 +106,125 @@ export function Kyc() {
       }),
     [status, debounced, offset],
   );
+  const userSearch = useAsync<Paged<AdminUserPick>>(
+    () =>
+      term.length < 2 || !canSearchUsers
+        ? Promise.resolve({ rows: [], total: 0, limit: 8, offset: 0 })
+        : rpc<Paged<AdminUserPick>>('admin_list_users', {
+            p_search: term,
+            p_limit: 8,
+            p_offset: 0,
+          }),
+    [term, canSearchUsers],
+  );
   const [selected, setSelected] = useState<string | null>(null);
+  const canManual = canReview && canSearchUsers;
+  const openManual = (user: AdminUserPick | null = null) => {
+    setNotice(null);
+    setManualUser(user);
+    setManualOpen(true);
+  };
 
   return (
     <>
       <PageHeader
         title="KYC Yönetimi"
         subtitle="Kimlik belgeleri özel depoda tutulur; yalnızca 60 saniyelik imzalı bağlantıyla görüntülenir."
+        actions={
+          canManual ? (
+            <button className="btn primary" onClick={() => openManual()}>
+              Manuel doğrulama
+            </button>
+          ) : undefined
+        }
       />
+
+      {notice && <div className="alert success">{notice}</div>}
 
       <InfoBanner title="Gizlilik" tone="info">
         Belgeler herkese açık URL ile paylaşılmaz. Bağlantılar kısa sürelidir ve görüntüleme işlemi
         denetim kaydına yazılır. Görüşme sesi/görüntüsü bu panelde yoktur.
       </InfoBanner>
 
+      {term.length >= 2 && canSearchUsers && (
+        <Card padded={false}>
+          <div className="pad">
+            <h3>Kullanıcı arama</h3>
+            <p className="muted small">“{term}” için eşleşen hesaplar</p>
+          </div>
+          {userSearch.error && (
+            <div className="pad">
+              <ErrorBox error={userSearch.error} onRetry={userSearch.reload} />
+            </div>
+          )}
+          {userSearch.loading && !userSearch.data && <Loading label="Kullanıcılar aranıyor…" />}
+          {userSearch.data && userSearch.data.rows.length === 0 && !userSearch.loading && (
+            <Empty title="Kullanıcı bulunamadı" hint="Farklı bir ad, kullanıcı adı, e-posta veya hesap no deneyin." />
+          )}
+          {userSearch.data && userSearch.data.rows.length > 0 && (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Kullanıcı</th>
+                    <th>Hesap no</th>
+                    <th>KYC durumu</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {userSearch.data.rows.map((row) => {
+                    const meta = kycStatus(row.kyc_status);
+                    return (
+                      <tr key={row.id}>
+                        <td>
+                          <Link to={`/users/${row.id}`}>@{row.username}</Link>
+                          {row.full_name && <small className="block muted">{row.full_name}</small>}
+                          {row.email && <small className="block muted">{row.email}</small>}
+                        </td>
+                        <td className="mono">
+                          {row.public_id ? String(row.public_id) : shortId(row.id)}
+                        </td>
+                        <td>
+                          {row.kyc_status ? (
+                            <Badge tone={meta.tone}>{meta.label}</Badge>
+                          ) : (
+                            <span className="muted">KYC kaydı yok</span>
+                          )}
+                        </td>
+                        <td className="right">
+                          {row.kyc_status === 'verified' ? (
+                            <Badge tone="green">Kimlik doğrulandı</Badge>
+                          ) : (
+                            <div className="row gap end">
+                              {row.kyc_status && hasPermission('kyc.view') && (
+                                <button className="btn tiny" onClick={() => setSelected(row.id)}>
+                                  Belgeleri incele
+                                </button>
+                              )}
+                              {canReview && (
+                                <button className="btn tiny primary" onClick={() => openManual(row)}>
+                                  Manuel doğrula
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
       <Card padded={false}>
         <div className="toolbar">
           <label className="search-box">
             <input
-              placeholder="Kullanıcı adı veya ID…"
+              placeholder="Kullanıcı adı, ad, e-posta, hesap no veya ID…"
               value={search}
               onChange={(event) => {
                 setSearch(event.target.value);
@@ -197,10 +313,226 @@ export function Kyc() {
         <KycModal
           userId={selected}
           onClose={() => setSelected(null)}
-          onChanged={() => reload()}
+          onChanged={() => {
+            reload();
+            userSearch.reload();
+          }}
+        />
+      )}
+
+      {manualOpen && (
+        <ManualKycModal
+          key={manualUser?.id ?? 'manual'}
+          initialUser={manualUser}
+          onClose={() => {
+            setManualOpen(false);
+            setManualUser(null);
+          }}
+          onDone={(message) => {
+            setManualOpen(false);
+            setManualUser(null);
+            setNotice(message);
+            reload();
+            userSearch.reload();
+          }}
         />
       )}
     </>
+  );
+}
+
+function ManualKycModal({
+  initialUser = null,
+  onClose,
+  onDone,
+}: {
+  initialUser?: AdminUserPick | null;
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
+  const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState<AdminUserPick | null>(initialUser);
+  const [reason, setReason] = useState('');
+  const [providerRef, setProviderRef] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const debounced = useDebouncedValue(search);
+  const term = debounced.trim();
+  const users = useAsync<Paged<AdminUserPick>>(
+    () =>
+      term.length < 2
+        ? Promise.resolve({ rows: [], total: 0, limit: 8, offset: 0 })
+        : rpc<Paged<AdminUserPick>>('admin_list_users', {
+            p_search: term,
+            p_limit: 8,
+            p_offset: 0,
+          }),
+    [term],
+  );
+
+  async function submit() {
+    if (!selected || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await rpc('admin_review_kyc_verification', {
+        p_user_id: selected.id,
+        p_status: 'verified',
+        p_reason: reason.trim() || 'Manuel doğrulama',
+        p_provider_reference: providerRef.trim() || null,
+      });
+      onDone(`@${selected.username} kimliği manuel olarak doğrulandı.`);
+    } catch (caught) {
+      setError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      title="Manuel kimlik doğrulama"
+      subtitle="Belge veya kullanıcı bilgisi olmadan kullanıcıyı doğrula."
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+      footer={
+        <div className="row gap end">
+          <button className="btn subtle" onClick={onClose} disabled={busy}>
+            Vazgeç
+          </button>
+          <button
+            className="btn primary"
+            onClick={() => void submit()}
+            disabled={!selected || busy}
+          >
+            {busy ? 'Doğrulanıyor…' : 'Kimliği doğrula'}
+          </button>
+        </div>
+      }
+    >
+      <div className="stack">
+        <InfoBanner title="Belge gerekmez" tone="info">
+          Belge veya kullanıcı bilgisi olmadan doğrulama yapılır. Doğrulama profildeki kimlik tikini
+          açar, kullanıcıya doğrulama bildirimi gönderir ve denetim kaydına yazılır. Boş not
+          bırakılırsa denetim kaydına “Manuel doğrulama” yazılır.
+        </InfoBanner>
+
+        {selected ? (
+          <>
+            <KeyValue
+              rows={[
+                ['Kullanıcı', `@${selected.username}`],
+                ['Ad soyad', selected.full_name ?? '—'],
+                ['E-posta', selected.email ?? 'Gizli (yetki yok)'],
+                [
+                  'Hesap no',
+                  <span className="mono">
+                    {selected.public_id ? String(selected.public_id) : shortId(selected.id)}
+                  </span>,
+                ],
+                ['Hesap ID', <span className="mono">{shortId(selected.id)}</span>],
+                [
+                  'KYC durumu',
+                  <Badge tone={kycStatus(selected.kyc_status).tone}>
+                    {kycStatus(selected.kyc_status).label}
+                  </Badge>,
+                ],
+              ]}
+            />
+            <div>
+              <button
+                className="btn small subtle"
+                disabled={busy}
+                onClick={() => {
+                  setSelected(null);
+                  setError(null);
+                }}
+              >
+                Kullanıcıyı değiştir
+              </button>
+            </div>
+            <p className="muted small">
+              Cinsiyet, varsa KYC kaydından yoksa profil cinsiyetinden alınır.
+            </p>
+            <Field
+              label="Doğrulama notu (isteğe bağlı)"
+              hint="Denetim kaydına yazılır."
+            >
+              <textarea
+                rows={3}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                placeholder="Örn. Görüşme veya ek kontrol ile doğrulandı…"
+              />
+            </Field>
+            <Field label="Sağlayıcı / kaynak referansı" hint="İsteğe bağlı.">
+              <input
+                value={providerRef}
+                onChange={(event) => setProviderRef(event.target.value)}
+                placeholder="Örn. MANUEL-2026-001"
+              />
+            </Field>
+          </>
+        ) : (
+          <>
+            <Field
+              label="Kullanıcı ara"
+              required
+              hint="En az 2 karakter: kullanıcı adı, ad, e-posta veya hesap no."
+            >
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Kullanıcı adı, ad, e-posta veya hesap no…"
+                autoFocus
+              />
+            </Field>
+            {search.trim().length > 0 && search.trim().length < 2 && (
+              <p className="muted small">Aramak için en az 2 karakter yazın.</p>
+            )}
+            {users.loading && !users.data && <Loading label="Kullanıcılar aranıyor…" />}
+            {users.error && (
+              <div className="alert error">{friendlyError(users.error)}</div>
+            )}
+            {users.data && users.data.rows.length > 0 && (
+              <div className="stack" style={{ gap: 8 }}>
+                {users.data.rows.map((row) => {
+                  const meta = kycStatus(row.kyc_status);
+                  return (
+                    <button
+                      key={row.id}
+                      type="button"
+                      className="btn subtle"
+                      style={{ justifyContent: 'space-between' }}
+                      disabled={row.kyc_status === 'verified'}
+                      onClick={() => {
+                        setSelected(row);
+                        setError(null);
+                      }}
+                    >
+                      <span>
+                        @{row.username}
+                        {row.public_id ? ` · No ${row.public_id}` : ''}
+                        {row.full_name ? ` · ${row.full_name}` : ''}
+                        {row.email ? ` · ${row.email}` : ''}
+                      </span>
+                      <Badge tone={meta.tone}>KYC: {meta.label}</Badge>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {term.length >= 2 && users.data && !users.loading && users.data.rows.length === 0 && (
+              <p className="muted">Kullanıcı bulunamadı.</p>
+            )}
+          </>
+        )}
+
+        {error && <div className="alert error">{error}</div>}
+      </div>
+    </Modal>
   );
 }
 

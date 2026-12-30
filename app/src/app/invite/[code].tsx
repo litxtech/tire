@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
@@ -12,6 +13,7 @@ import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import { formatUsd } from '@/features/earnings/format';
 import { applyReferralCode, fetchReferralPublicConfig } from '@/features/referrals/api';
 import { ReferralSteps } from '@/features/referrals/components/Steps';
 import { REFERRAL_STATUS_KEYS } from '@/features/referrals/labels';
@@ -21,7 +23,7 @@ import type {
   ReferralPublicConfig,
   ReferralStatus,
 } from '@/features/referrals/types';
-import type { TranslationKey } from '@/i18n';
+import type { TranslationKey, TranslationParams } from '@/i18n';
 import { useI18n } from '@/i18n';
 import { DataError } from '@/services/dataErrors';
 
@@ -36,7 +38,7 @@ function statusKey(status: string): TranslationKey {
  * cihazda saklanır.
  */
 export default function InviteLandingScreen() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const params = useLocalSearchParams<{ code?: string | string[]; cid?: string | string[] }>();
@@ -120,6 +122,26 @@ export default function InviteLandingScreen() {
 
   const invalid = !code || !config?.valid || Boolean(configError);
   const selfInvite = Boolean(code) && Boolean(config?.inviter_username) && !config?.valid;
+  const campaign = config?.campaign ?? null;
+  const days = campaign?.expiration_days ?? 30;
+  const hours = campaign?.reward_hold_hours || 72;
+  const ruleParams: TranslationParams = {
+    days,
+    hours,
+    amount: formatUsd(campaign?.min_purchase_minor || 499, locale),
+    amount2: formatUsd(campaign?.min_sale_minor || 199, locale),
+  };
+  const inviteeRules: { icon: 'person-add-outline' | 'shield-checkmark-outline' | 'time-outline' | 'cart-outline' | 'hourglass-outline' | 'refresh-outline' | 'phone-portrait-outline' | 'alert-circle-outline' | 'wallet-outline'; key: TranslationKey }[] = [
+    { icon: 'person-add-outline', key: 'referral.conditions.rule.newAccounts' },
+    { icon: 'shield-checkmark-outline', key: 'referral.invitee.rule.profile' },
+    { icon: 'cart-outline', key: 'referral.invitee.rule.earn' },
+    { icon: 'hourglass-outline', key: 'referral.invitee.rule.hold' },
+    { icon: 'refresh-outline', key: 'referral.invitee.rule.refund' },
+    { icon: 'time-outline', key: 'referral.conditions.rule.window' },
+    { icon: 'phone-portrait-outline', key: 'referral.conditions.rule.device' },
+    { icon: 'alert-circle-outline', key: 'referral.conditions.rule.review' },
+    { icon: 'wallet-outline', key: 'referral.invitee.rule.bonus' },
+  ];
 
   return (
     <Screen scroll>
@@ -137,40 +159,68 @@ export default function InviteLandingScreen() {
         </>
       ) : (
         <>
-          <Card style={{ alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm }}>
-            <Avatar uri={config?.inviter_avatar_url} name={config?.inviter_username} size={72} />
-            <AppText variant="title" style={{ textAlign: 'center' }}>
-              @{config?.inviter_username ?? 'sigo'}
-            </AppText>
-            <AppText variant="caption" color={colors.textSecondary} style={{ textAlign: 'center' }}>
-              {t('referral.landing.inviterBody')}
-            </AppText>
-            {config?.campaign ? (
+          <LinearGradient
+            colors={['#FF4FA0', '#C6005C']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{ borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm, overflow: 'hidden' }}
+          >
+            <View
+              style={{
+                position: 'absolute',
+                width: 170,
+                height: 170,
+                borderRadius: 85,
+                backgroundColor: 'rgba(255,255,255,0.1)',
+                top: -90,
+                right: -50,
+              }}
+            />
+            <View style={{ alignItems: 'center', gap: spacing.xs }}>
               <View
                 style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 5,
-                  backgroundColor: colors.coinSoft,
-                  borderRadius: radius.full,
-                  paddingHorizontal: spacing.md,
-                  paddingVertical: 4,
+                  padding: 3,
+                  borderRadius: 42,
+                  borderWidth: 2,
+                  borderColor: 'rgba(255,255,255,0.7)',
                 }}
               >
-                <Ionicons name="star" size={13} color={colors.coin} />
-                <AppText variant="small" color={colors.coin} style={{ fontWeight: '800' }}>
-                  {t('referral.totalReward', { count: config.campaign.total_reward_coins })}
-                </AppText>
+                <Avatar uri={config?.inviter_avatar_url} name={config?.inviter_username} size={72} />
               </View>
-            ) : null}
-          </Card>
+              <AppText color="#FFFFFF" style={{ fontSize: 21, fontWeight: '800', textAlign: 'center' }}>
+                @{config?.inviter_username ?? 'sigo'}
+              </AppText>
+              <AppText variant="caption" color="rgba(255,255,255,0.9)" style={{ textAlign: 'center' }}>
+                {t('referral.landing.inviterBody')}
+              </AppText>
+              {campaign ? (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    backgroundColor: 'rgba(255,255,255,0.2)',
+                    borderRadius: radius.full,
+                    paddingHorizontal: spacing.md,
+                    paddingVertical: 6,
+                    marginTop: 4,
+                  }}
+                >
+                  <Ionicons name="cash-outline" size={14} color="#FFFFFF" />
+                  <AppText variant="small" color="#FFFFFF" style={{ fontWeight: '800' }}>
+                    {t('referral.totalReward', { count: formatUsd(campaign.total_reward_minor ?? 0, locale) })}
+                  </AppText>
+                </View>
+              ) : null}
+            </View>
+          </LinearGradient>
 
           {result ? (
             <Card style={{ marginTop: spacing.md, gap: spacing.sm }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
                 <Ionicons
                   name={result.flagged ? 'warning-outline' : 'checkmark-circle'}
-                  size={22}
+                  size={24}
                   color={result.flagged ? colors.warning : colors.success}
                 />
                 <AppText variant="heading" style={{ flex: 1 }}>
@@ -188,7 +238,7 @@ export default function InviteLandingScreen() {
             </Card>
           ) : (
             <Card style={{ marginTop: spacing.md, gap: spacing.sm }}>
-              <AppText variant="heading">{t('referral.landing.stepsTitle')}</AppText>
+              <AppText variant="heading">{t('referral.invitee.howTitle')}</AppText>
               {config?.campaign ? <ReferralSteps steps={config.campaign.steps} /> : null}
               {applyError ? <Notice tone="error" message={t(applyError)} /> : null}
               {user ? (
@@ -208,10 +258,33 @@ export default function InviteLandingScreen() {
                 </>
               )}
               <AppText variant="small" color={colors.muted}>
-                {t('referral.landing.note', { days: config?.campaign?.expiration_days ?? 30 })}
+                {t('referral.landing.note', { days })}
               </AppText>
             </Card>
           )}
+
+          <Card style={{ marginTop: spacing.md, gap: spacing.sm }}>
+            <AppText variant="heading">{t('referral.conditions.rulesTitle')}</AppText>
+            {inviteeRules.map((rule) => (
+              <View key={rule.key} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                <View
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 9,
+                    backgroundColor: colors.surfaceStrong,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons name={rule.icon} size={14} color={colors.accent} />
+                </View>
+                <AppText variant="small" color={colors.textSecondary} style={{ flex: 1, fontSize: 12 }}>
+                  {t(rule.key, ruleParams)}
+                </AppText>
+              </View>
+            ))}
+          </Card>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'center', marginTop: spacing.lg }}>
             <Badge label={code} tone="accent" />

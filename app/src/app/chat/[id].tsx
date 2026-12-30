@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFeature } from '@/features/featureControls';
 import * as Clipboard from 'expo-clipboard';
-import * as ImagePicker from 'expo-image-picker';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
@@ -15,6 +14,7 @@ import {
   ScrollView,
   TextInput,
   View,
+  type ListRenderItem,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
@@ -25,21 +25,28 @@ import { Notice } from '@/components/ui/Notice';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { VipBadge } from '@/components/ui/VipBadge';
 import { colors, radius, spacing } from '@/constants/theme';
+import { useAuth } from '@/contexts/AuthContext';
 import { useCall } from '@/features/calls/CallContext';
 import { CallPriceChip } from '@/features/calls/components/CallPriceChip';
 import { useCoinPurchaseSheet } from '@/features/coins/components/useCoinPurchaseSheet';
 import { formatLastSeen } from '@/features/discover/utils';
 import { ChatGiftButton } from '@/features/gifts/ChatGiftButton';
-import { mediaCompressionAvailable } from '@/features/media/compress';
 import type { GeoPoint } from '@/features/maps/types';
 import { LocationViewModal } from '@/features/maps/components/LocationViewModal';
 import { BottomSheet } from '@/features/messages/components/BottomSheet';
+import { messageLinks } from '@/features/messages/links';
+import { openMessageLink, openMessageLinkExternally } from '@/features/messages/openMessageLink';
 import { useKeyboardLift } from '@/features/messages/useKeyboardLift';
+import { UserName } from '@/features/nameBadges/components/UserName';
+import { SupporterBadge } from '@/features/supporter/components/SupporterBadge';
 import { MediaComposerModal } from '@/features/messages/components/MediaComposerModal';
 import { MediaSendTray } from '@/features/messages/components/MediaSendTray';
 import { MediaViewerModal } from '@/features/messages/components/MediaViewerModal';
 import { MessageBubble } from '@/features/messages/components/MessageBubble';
+import { readerIds } from '@/features/messages/readers';
+import { ReplyQuoteBar } from '@/features/messages/components/ReplyQuoteBar';
 import { SheetAction } from '@/features/messages/components/SheetAction';
+import { replyTick } from '@/features/messages/haptics';
 import { VideoPlayerModal } from '@/features/messages/components/VideoPlayerModal';
 import {
   listConversations,
@@ -50,14 +57,15 @@ import type { ChatMessage, ConversationSummary, MessageAttachment } from '@/feat
 import { newClientId, peerName, sameDay } from '@/features/messages/utils';
 import { useAutoTranslate } from '@/features/messages/useAutoTranslate';
 import { useChat } from '@/features/messages/useChat';
+import { useChatPeerClientInfo } from '@/features/messages/useChatPeerClientInfo';
+import { useChatDeviceStripPref } from '@/features/messages/useChatDeviceStripPref';
 import { prefetchPublicProfile, readPublicProfileCache } from '@/features/profile/publicProfileCache';
-import {
-  MAX_CHAT_MEDIA,
-  useChatMediaSend,
-  type ChatMediaAsset,
-  type ChatMediaGroupDestination,
-} from '@/features/messages/useChatMediaSend';
+import { useChatMediaComposer } from '@/features/messages/useChatMediaComposer';
+import type { ChatMediaGroupDestination } from '@/features/messages/useChatMediaSend';
 import { blockUser } from '@/features/safety/api';
+import { SellerOfferMessage } from '@/features/sellers/components/SellerOfferMessage';
+import { useAdminAccount } from '@/features/security/adminCaptureAccess';
+import { useChatMediaExport } from '@/features/chatMediaExport/useChatMediaExport';
 import { useScreenProtection } from '@/features/security/useScreenProtection';
 import { useVipFlags } from '@/features/vip/flagsCache';
 import { useI18n } from '@/i18n';
@@ -68,35 +76,6 @@ type Row =
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
-const IMAGE_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const VIDEO_CONTENT_TYPES = ['video/mp4', 'video/quicktime', 'video/webm', 'video/x-m4v', 'video/3gpp'];
-const EXTENSION_CONTENT_TYPES: Record<string, string> = {
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp',
-  heic: 'image/heic',
-  heif: 'image/heif',
-  mp4: 'video/mp4',
-  mov: 'video/quicktime',
-  qt: 'video/quicktime',
-  webm: 'video/webm',
-  m4v: 'video/x-m4v',
-  '3gp': 'video/3gpp',
-};
-
-/** Worker yalnızca bu MIME'ları kabul eder; uzantıdan güvenli bir tür türet. */
-function resolveMediaContentType(
-  kind: 'image' | 'video',
-  mimeType: string | null | undefined,
-  fileName: string
-): string {
-  const allowed = kind === 'video' ? VIDEO_CONTENT_TYPES : IMAGE_CONTENT_TYPES;
-  if (mimeType && allowed.includes(mimeType)) return mimeType;
-  const extension = fileName.split('?')[0].split('.').pop()?.toLowerCase() ?? '';
-  return EXTENSION_CONTENT_TYPES[extension] ?? (kind === 'video' ? 'video/mp4' : 'image/jpeg');
-}
-
 function dateLabel(iso: string, today: string, yesterday: string, formatDate: (value: string) => string): string {
   if (sameDay(iso, new Date().toISOString())) return today;
   const y = new Date();
@@ -106,7 +85,10 @@ function dateLabel(iso: string, today: string, yesterday: string, formatDate: (v
 }
 
 export default function ChatScreen() {
-  const { t, language, locale, isRTL, formatDate } = useI18n();
+  const { t, language, locale, isRTL, formatDate, formatTime } = useI18n();
+  const { user } = useAuth();
+  // Yönetici hesaplarda sohbet ekranında ekran görüntüsü serbesttir.
+  const isAdminAccount = useAdminAccount(user?.id ?? null);
   const router = useRouter();
   const { startCall } = useCall();
   const coins = useCoinPurchaseSheet();
@@ -119,8 +101,11 @@ export default function ChatScreen() {
   const { lift: keyboardLift, height: keyboardHeight } = useKeyboardLift({
     enabled: androidManualLift,
   });
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
   const conversationId = id ?? '';
+  // Yönetici hesabında sohbetin tüm ekleri tek ZIP olarak indirilebilir;
+  // buton yalnızca admin hesabında görünür, yetki sunucuda `chats.view`dır.
+  const mediaExport = useChatMediaExport(conversationId || null);
   const screenOn = useFeature('chat.screen');
   const callOn = useFeature('chat.call');
   const actionsMenuOn = useFeature('chat.actions_menu');
@@ -160,7 +145,18 @@ export default function ChatScreen() {
     applyServerMessage,
   } = useChat(conversationId);
 
-  useScreenProtection(`chat:${conversationId || 'unknown'}`, true, {
+  // Yönetici hesapta karşı tarafın kayıtlı cihazı ve uygulama sürümü görünür;
+  // şerit gizlenebilir ve tercih hesap başına kalıcıdır. İstek yalnızca şerit
+  // görünürken ve admin hesabı açıksa atılır, yetki sunucuda `chats.view`dır.
+  const deviceStrip = useChatDeviceStripPref(user?.id ?? null, isAdminAccount);
+  const deviceStripOn = isAdminAccount && deviceStrip.visible === true;
+  const peerClientInfo = useChatPeerClientInfo(
+    conversationId || null,
+    deviceStripOn,
+    peer?.id ?? null
+  );
+
+  useScreenProtection(`chat:${conversationId || 'unknown'}`, !isAdminAccount, {
     surface: 'chat',
     entityType: 'conversation',
     entityId: conversationId || null,
@@ -168,43 +164,65 @@ export default function ChatScreen() {
     targetUsername: peer?.username ?? null,
   });
 
-  const { translatingIds } = useAutoTranslate({
+  // Karşı tarafın uygulama dili. Gelen mesajlar görüntüleyenin diline, giden
+  // mesajlar onun diline çevrilir; balonda da aynı hedef kullanılır.
+  const peerLanguage = peer?.language ?? null;
+
+  const { translatingIds, translateMessage } = useAutoTranslate({
     conversationId,
     messages,
     viewerId,
     language,
     addTranslation,
+    // Karşı tarafın uygulama dilini de ver: gelen mesajlar benim dilime,
+    // benim gönderdiğim mesajlar onun diline otomatik çevrilsin.
+    peerLanguage,
   });
 
   // Fotoğraf/video grubu: cihazda sıkıştır → en fazla üçü eşzamanlı yükle →
   // hepsi hazır olunca tek mesaj olarak gönder. Başarısız öğeler şeritte kalır.
-  const mediaSend = useChatMediaSend(
+  // Seçim akışı (`useChatMediaComposer`) oda ekranıyla paylaşılmış tek kaynaktır.
+  const media = useChatMediaComposer(
     useCallback(
       async (group: ChatMediaGroupDestination) => {
         await send('', {
           kind: group.kind,
-          attachments: group.attachments.map((media) => ({
-            kind: media.kind,
-            url: media.url,
-            storageKey: media.storageKey,
-            fileName: media.fileName,
-            contentType: media.contentType,
-            sizeBytes: media.sizeBytes ?? undefined,
-            durationMs: media.durationMs,
-            width: media.width,
-            height: media.height,
+          attachments: group.attachments.map((item) => ({
+            kind: item.kind,
+            url: item.url,
+            storageKey: item.storageKey,
+            fileName: item.fileName,
+            contentType: item.contentType,
+            sizeBytes: item.sizeBytes ?? undefined,
+            durationMs: item.durationMs,
+            width: item.width,
+            height: item.height,
           })),
         });
       },
       [send]
     )
   );
+  const { mediaSend } = media;
 
   const [draft, setDraft] = useState('');
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
+  const [readersMessage, setReadersMessage] = useState<ChatMessage | null>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
+  // Uzun basma menüsündeki bağlantı eylemleri: mesajdaki adresler burada
+  // toplanır (aynı adres tek satır olsun); açılış her zaman uygulama
+  // içindeki sayfada olur.
+  const actionLinks = useMemo(() => {
+    if (!actionMessage) return [];
+    const seen = new Set<string>();
+    return messageLinks(actionMessage.body).filter((link) => {
+      if (seen.has(link.href)) return false;
+      seen.add(link.href);
+      return true;
+    });
+  }, [actionMessage]);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [undoState, setUndoState] = useState<{ ids: string[]; label: string } | null>(null);
@@ -233,19 +251,19 @@ export default function ChatScreen() {
     index: number;
   } | null>(null);
   const [peerPhotoOpen, setPeerPhotoOpen] = useState(false);
-  const [mediaOpen, setMediaOpen] = useState(false);
-  const [composerOpen, setComposerOpen] = useState(false);
-  const [composerAssets, setComposerAssets] = useState<ChatMediaAsset[]>([]);
+  // Alıntının hedefi olan balon: kaydırma sonrası kısa süre vurgulanır.
+  const [flashMessageId, setFlashMessageId] = useState<string | null>(null);
 
   const listRef = useRef<FlatList<Row>>(null);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const previousFirstRef = useRef<string | null>(null);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingMediaActionRef = useRef<(() => void) | null>(null);
+  const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
     () => () => {
       if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
     },
     []
   );
@@ -255,6 +273,16 @@ export default function ChatScreen() {
       markReadSoon();
     }, [markReadSoon])
   );
+
+  // Görüşme sonrası "Mesaj gönder" ile gelindiyse giriş kutusu hemen odaklanır;
+  // kullanıcı sohbet yüklenir yüklenmez yazmaya başlayabilir.
+  const initialFocusDoneRef = useRef(false);
+  useEffect(() => {
+    if (focus !== '1' || loading || initialFocusDoneRef.current) return undefined;
+    initialFocusDoneRef.current = true;
+    const timer = setTimeout(() => inputRef.current?.focus(), 250);
+    return () => clearTimeout(timer);
+  }, [focus, loading]);
 
   const rows = useMemo<Row[]>(() => {
     const needle = search.trim().toLowerCase();
@@ -299,6 +327,44 @@ export default function ChatScreen() {
     setViewingMedia({ attachments, index });
   }, []);
 
+  // Balondaki gönderen avatarına dokunuş: karşı tarafın profilini açar; kendi
+  // mesajımızın avatarı kendi profil sekmesine gider.
+  const handlePressAvatar = useCallback(
+    (message: ChatMessage) => {
+      if (message.senderId === viewerId) {
+        router.push('/(tabs)/profile');
+        return;
+      }
+      const handle = (message.sender.username || peer?.username || '').trim();
+      const targetId = message.senderId || peer?.id || '';
+      if (!handle || handle === 'deleted-user' || !targetId) return;
+      prefetchPublicProfile({ id: targetId, username: handle });
+      router.push({ pathname: '/u/[username]', params: { username: handle, id: targetId } });
+    },
+    [peer?.id, peer?.username, router, viewerId]
+  );
+
+  // Alıntı bloğuna dokunmak yanıtlanan mesaja gider. Liste ters çevrili olduğu
+  // için satır indeksi en yeniden başlar; hedef yüklenmemişse kaydırma denenmez,
+  // yalnızca kısa bir vurgu yapılır.
+  const handleOpenReplyTo = useCallback(
+    (target: ChatMessage) => {
+      const index = rows.findIndex(
+        (row) => row.type === 'message' && row.message.id === target.id
+      );
+      if (index >= 0) {
+        listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.6 });
+      }
+      setFlashMessageId(target.id);
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+      flashTimerRef.current = setTimeout(() => {
+        flashTimerRef.current = null;
+        setFlashMessageId(null);
+      }, 1400);
+    },
+    [rows]
+  );
+
   const newestId = messages[0]?.id ?? null;
   useEffect(() => {
     if (!newestId) return;
@@ -322,10 +388,51 @@ export default function ChatScreen() {
         ? t('discover.lastSeen', { time: lastSeen })
         : '';
 
+  // Yönetici şeridi: karşı tarafın cihaz modeli, işletim sistemi, tarayıcı ve
+  // uygulama sürümü tek satırda. Sunucu yanıtı gelmeden veya yetki yoksa
+  // (status !== 'ready') şerit çizilmez.
+  const adminDeviceParts = useMemo<string[] | null>(() => {
+    if (!isAdminAccount || peerClientInfo.status !== 'ready') return null;
+    const client = peerClientInfo.client;
+    if (!client) return [];
+    const parts: string[] = [];
+    if (client.device_model) parts.push(client.device_model);
+    const os = [client.os_name, client.os_version].filter(Boolean).join(' ').trim();
+    if (os) parts.push(os);
+    if (client.browser) parts.push(client.browser);
+    if (client.app_version) parts.push(t('chatAdminDevice.app', { version: client.app_version }));
+    if (parts.length === 0) {
+      if (client.platform === 'ios') parts.push('iOS');
+      else if (client.platform === 'android') parts.push('Android');
+      else if (client.platform === 'web') parts.push(t('chatAdminDevice.platformWeb'));
+      else parts.push(t('chatAdminDevice.platformOther'));
+    }
+    return parts;
+  }, [isAdminAccount, peerClientInfo, t]);
+  const adminDeviceLastSeen =
+    isAdminAccount && peerClientInfo.status === 'ready' && peerClientInfo.client?.last_seen_at
+      ? formatLastSeen(peerClientInfo.client.last_seen_at, locale)
+      : null;
+
   // Arama butonunun yanındaki dakikalık fiyat. Sohbet özetinden gelmezse son
   // profil ziyareti önbelleğine düşülür; hiç bilinmiyorsa gösterge çizilmez.
   const peerPrice =
     peer?.pricePerMinute ?? readPublicProfileCache(peer?.id)?.profile.pricePerMinute ?? null;
+
+  /** Uzun basmadaki "Görenler" listesi: DM'de tek karşı taraf, okuma zamanıyla. */
+  const dmReaderRows = useMemo(() => {
+    if (!readersMessage) return [];
+    return readerIds(readersMessage, viewerId).map((reader) => {
+      const isPeer = Boolean(peer && reader.id === peer.id);
+      return {
+        id: reader.id,
+        name: isPeer ? name : t('rooms.readersUnknown'),
+        username: isPeer ? (peer?.username ?? null) : null,
+        avatarUrl: isPeer ? (peer?.avatarUrl ?? null) : null,
+        readAt: reader.readAt,
+      };
+    });
+  }, [name, peer, readersMessage, t, viewerId]);
 
   function handleSend() {
     if (editing) {
@@ -341,167 +448,6 @@ export default function ChatScreen() {
     setDraft('');
     void send(body, { replyToId: replyTo?.id ?? null });
     setReplyTo(null);
-  }
-
-  function assetsFromPicker(picked: ImagePicker.ImagePickerAsset[]): ChatMediaAsset[] {
-    return picked.flatMap((asset) => {
-      // Canlı fotoğraf görsel sayılır; türü belirsiz öğeler atlanır.
-      const kind: 'image' | 'video' | null =
-        asset.type === 'video'
-          ? 'video'
-          : asset.type === 'image' || asset.type === 'livePhoto'
-            ? 'image'
-            : null;
-      if (!kind) return [];
-      const rawName = asset.fileName ?? `chat-${Date.now()}.${kind === 'video' ? 'mp4' : 'jpg'}`;
-      const contentType = resolveMediaContentType(kind, asset.mimeType, rawName);
-      const fileName =
-        contentType === 'image/jpeg' && /\.(heic|heif)$/i.test(rawName)
-          ? rawName.replace(/\.(heic|heif)$/i, '.jpg')
-          : rawName;
-      // Boyut sınırı yok: büyük dosyalar sıkıştırılıp parçalı yüklenir.
-      return [
-        {
-          kind,
-          uri: asset.uri,
-          fileName,
-          contentType,
-          // iOS video süresi ondalıklı milisaniye dönebilir; veritabanı integer
-          // beklediği için seçim anında en yakın tam sayıya yuvarlanır.
-          sizeBytes:
-            asset.fileSize != null && Number.isFinite(asset.fileSize)
-              ? Math.round(asset.fileSize)
-              : null,
-          durationMs:
-            kind === 'video' && asset.duration != null && Number.isFinite(asset.duration)
-              ? Math.round(asset.duration)
-              : undefined,
-          width: asset.width ? Math.round(asset.width) : undefined,
-          height: asset.height ? Math.round(asset.height) : undefined,
-        },
-      ];
-    });
-  }
-
-  function appendComposerAssets(assets: ChatMediaAsset[]) {
-    if (assets.length === 0) return;
-    const room = MAX_CHAT_MEDIA - composerAssets.length;
-    if (room <= 0) {
-      Alert.alert(t('messages.errorTitle'), t('messages.mediaTooMany'));
-      return;
-    }
-    if (assets.length > room) {
-      Alert.alert(t('messages.errorTitle'), t('messages.mediaTooMany'));
-    }
-    setComposerAssets([...composerAssets, ...assets.slice(0, room)]);
-    setComposerOpen(true);
-  }
-
-  /**
-   * Seçim sayfası (BottomSheet) kapanırken picker'ı hemen sunmak iOS'ta sunum
-   * çakışmasına yol açıyor. Sabit bir gecikme yerine modalın kapanış
-   * animasyonunun bitişini (onDismiss) bekleriz; Android'de bekleme gereksiz.
-   */
-  function runMediaAction(action: () => Promise<void>) {
-    if (Platform.OS === 'ios') {
-      pendingMediaActionRef.current = () => void action();
-      setMediaOpen(false);
-      return;
-    }
-    setMediaOpen(false);
-    void action();
-  }
-
-  function handleMediaSheetDismiss() {
-    const action = pendingMediaActionRef.current;
-    pendingMediaActionRef.current = null;
-    if (action) action();
-  }
-
-  async function openMediaLibrary() {
-    // Android 13+ sistem fotoğraf seçicisini kullanır ve çalışma zamanı izni
-    // gerektirmez. Android 14'te "Seçili fotoğraflar" (limited) modunda izin
-    // yanıtı granted=false dönebildiği için burada izin istemiyoruz; aksi
-    // halde kullanıcı medya seçemeden hata görüyordu.
-    if (Platform.OS === 'ios') {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted && permission.accessPrivileges !== 'limited') {
-        Alert.alert(t('messages.photoPermissionTitle'), t('messages.photoPermissionBody'));
-        return;
-      }
-    }
-
-    try {
-      // Cihazda sıkıştırma varsa picker orijinal dosyayı anında döndürür
-      // (quality 1 + Current); JPEG/H.264 dönüşümü gönderim sırasında tek
-      // geçişte yapılır. Eski derlemede sıkıştırıcı yoksa picker içinde uyumlu
-      // temsile (JPEG) çevrilir.
-      const fastLibrary = mediaCompressionAvailable();
-      const result = await ImagePicker.launchImageLibraryAsync({
-        // Tek seferde karışık fotoğraf + video seçimi.
-        mediaTypes: ['images', 'videos'],
-        allowsMultipleSelection: true,
-        orderedSelection: true,
-        selectionLimit: Math.max(1, MAX_CHAT_MEDIA - composerAssets.length),
-        quality: fastLibrary ? 1 : 0.8,
-        ...(Platform.OS === 'ios'
-          ? {
-              preferredAssetRepresentationMode: fastLibrary
-                ? ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current
-                : ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
-            }
-          : {}),
-      });
-      if (result.canceled) return;
-      appendComposerAssets(assetsFromPicker(result.assets));
-    } catch (error) {
-      const detail = __DEV__ && error instanceof Error ? `\n${error.message}` : '';
-      Alert.alert(t('messages.errorTitle'), `${t('messages.mediaUploadFailed')}${detail}`);
-    }
-  }
-
-  async function openCamera(kind: 'image' | 'video') {
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert(t('messages.cameraPermissionTitle'), t('messages.cameraPermissionBody'));
-      return;
-    }
-    try {
-      const fastCapture = mediaCompressionAvailable();
-      const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: [kind === 'video' ? 'videos' : 'images'],
-        // iPhone kamera videoları .MOV/HEVC olabilir; H.264 MP4'e çevrim
-        // seçim anında değil gönderim sırasında (ilerleme göstergesiyle) yapılır.
-        quality: fastCapture ? 1 : 0.8,
-      });
-      if (result.canceled) return;
-      appendComposerAssets(assetsFromPicker(result.assets));
-    } catch (error) {
-      const detail = __DEV__ && error instanceof Error ? `\n${error.message}` : '';
-      Alert.alert(t('messages.errorTitle'), `${t('messages.mediaUploadFailed')}${detail}`);
-    }
-  }
-
-  function handleComposerSend(assets: ChatMediaAsset[]) {
-    if (assets.length === 0) return;
-    mediaSend.start(assets);
-    setComposerAssets([]);
-    setComposerOpen(false);
-  }
-
-  function handleDismissMedia() {
-    if (mediaSend.busy) {
-      Alert.alert(t('messages.mediaCancelTitle'), t('messages.mediaCancelBody'), [
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('messages.mediaCancelAll'),
-          style: 'destructive',
-          onPress: mediaSend.dismissAll,
-        },
-      ]);
-      return;
-    }
-    mediaSend.dismissAll();
   }
 
   function handleCall() {
@@ -561,7 +507,9 @@ export default function ChatScreen() {
   }
 
   function toggleSelectAll() {
-    const ids = messages.filter((message) => !message.deletedForAll).map((message) => message.id);
+    const ids = messages
+      .filter((message) => !message.deletedForAll && message.kind !== 'call')
+      .map((message) => message.id);
     setSelectedIds((prev) => (prev.length === ids.length ? [] : ids));
   }
 
@@ -602,13 +550,118 @@ export default function ChatScreen() {
     }
   }
 
-  function startReply(message: ChatMessage) {
+  const startReply = useCallback((message: ChatMessage) => {
     setEditing(null);
-    setDraft('');
     setReplyTo(message);
     setActionMessage(null);
     inputRef.current?.focus();
-  }
+  }, []);
+
+  // Satır çizici referansı sabit tutulur: taslak yazmak gibi ekran içi durum
+  // değişimleri görünür mesaj balonlarını (video kareleri, rozetler, avatarlar)
+  // yeniden çizmez. Yalnızca satırı gerçekten etkileyen değerler değişince
+  // kimlik yenilenir.
+  const renderRow = useCallback<ListRenderItem<Row>>(
+    ({ item }) => {
+      if (item.type === 'date') {
+        return (
+          <View style={{ alignItems: 'center', marginVertical: spacing.md }}>
+            <View
+              style={{
+                backgroundColor: colors.surface,
+                borderRadius: radius.full,
+                paddingHorizontal: spacing.md,
+                paddingVertical: 3,
+              }}
+            >
+              <AppText variant="small" color={colors.textSecondary}>
+                {dateLabel(item.date, t('messages.today'), t('messages.yesterday'), formatDate)}
+              </AppText>
+            </View>
+          </View>
+        );
+      }
+      const isOwn = item.message.senderId === viewerId;
+      // Gelen mesaj görüntüleyenin diline, giden mesaj karşı tarafın diline
+      // çevrilir. Gönderen de kendi balonunda "Çeviri" tikini ve karşı tarafın
+      // gördüğü çeviriyi görsün diye hedef dil yöne göre seçilir; iki taraf aynı
+      // message_translations satırını (hedef dil) paylaşır.
+      const translationTarget = isOwn
+        ? peerLanguage && peerLanguage !== language
+          ? peerLanguage
+          : null
+        : language;
+      const translation = translationTarget
+        ? item.message.translations[translationTarget] ?? null
+        : null;
+      // Yetkili satıcı teklif/sipariş kartları kendi özel balonuyla çizilir;
+      // silinmiş mesajlarda sunucu seller_offer'ı zaten null gönderir.
+      if (item.message.sellerOffer && !item.message.deletedForAll) {
+        return (
+          <SellerOfferMessage
+            message={item.message}
+            isOwn={isOwn}
+            translation={translation}
+            translating={translatingIds.has(item.message.id) && !isOwn}
+            onTranslate={translateMessage}
+            highlighted={flashMessageId === item.message.id}
+            onLongPress={openMessageActions}
+            onPressAvatar={handlePressAvatar}
+            selectable={selectionMode}
+            selected={selectedIds.includes(item.message.id)}
+            onToggleSelect={handleToggleSelect}
+          />
+        );
+      }
+      return (
+        <MessageBubble
+          message={item.message}
+          isOwn={isOwn}
+          viewerId={viewerId}
+          replyTo={item.message.replyToId ? (byId.get(item.message.replyToId) ?? null) : null}
+          translation={translation}
+          onLongPress={openMessageActions}
+          onReply={replyOn ? startReply : undefined}
+          onOpenReplyTo={handleOpenReplyTo}
+          highlighted={flashMessageId === item.message.id}
+          onRetry={handleRetryMessage}
+          showAvatar
+          onOpenLocation={handleOpenLocation}
+          onOpenVideo={handleOpenVideo}
+          onOpenImage={handleOpenImage}
+          onOpenMedia={handleOpenMedia}
+          onPressAvatar={handlePressAvatar}
+          selectable={selectionMode}
+          selected={selectedIds.includes(item.message.id)}
+          onToggleSelect={handleToggleSelect}
+        />
+      );
+    },
+    [
+      t,
+      formatDate,
+      viewerId,
+      language,
+      peerLanguage,
+      translatingIds,
+      translateMessage,
+      flashMessageId,
+      openMessageActions,
+      handlePressAvatar,
+      selectionMode,
+      selectedIds,
+      handleToggleSelect,
+      byId,
+      replyOn,
+      startReply,
+      handleOpenReplyTo,
+      handleRetryMessage,
+      handleOpenLocation,
+      handleOpenVideo,
+      handleOpenImage,
+      handleOpenMedia,
+    ]
+  );
 
   function startEdit(message: ChatMessage) {
     setReplyTo(null);
@@ -670,7 +723,11 @@ export default function ChatScreen() {
     setForwardTargets([]);
     setForwardLoading(true);
     listConversations()
-      .then((rows) => setForwardTargets(rows.filter((row) => row.id !== conversationId)))
+      // Yönleme hedefleri kişidir: oda satırında `forward_message` akışı
+      // (tek eş, gizlilik, blok kontrolü) geçerli değildir.
+      .then((rows) =>
+        setForwardTargets(rows.filter((row) => row.id !== conversationId && row.kind === 'direct'))
+      )
       .catch(() => Alert.alert(t('messages.errorTitle'), t('errors.loadFailed')))
       .finally(() => setForwardLoading(false));
   }
@@ -713,7 +770,19 @@ export default function ChatScreen() {
 
   const chatActionsVisible = actionsOpen && actionsMenuOn;
 
+  // Bestçi şeridi hem yanıt hem düzenleme modunda aynı gövdeyi gösterir;
+  // düzenleme önceliklidir çünkü o anda gönderilecek şey alıntı değil düzeltme.
+  const quoteMessage = editing ?? replyTo;
+  const actionSeenCount = actionMessage ? readerIds(actionMessage, viewerId).length : 0;
+
   if (!screenOn) return <Redirect href="/(tabs)/messages" />;
+
+  // Bildirim derin bağlantısı oda mesajı için de `/chat/<id>` verir (sunucu
+  // sözleşmesi). Oda satırında `peer` gerçek bir kişi olmadığı için DM akışı
+  // burada çalışmaz; conversation yüklendiği anda oda ekranına devredilir.
+  if (conversation && conversation.kind !== 'direct') {
+    return <Redirect href={{ pathname: '/rooms/[id]', params: { id: conversationId } }} />;
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -830,13 +899,28 @@ export default function ChatScreen() {
             />
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <AppText variant="body" style={{ fontWeight: '600', flexShrink: 1 }} numberOfLines={1}>
-                  {name}
-                </AppText>
-                {peer?.identityVerified ? (
-                  <VerifiedBadge size={14} gender={peer.identityGender} />
-                ) : null}
-                {vip.showBadge ? <VipBadge size="xs" /> : null}
+                <UserName
+                  name={name}
+                  userId={peer?.id}
+                  surface="message"
+                  badgeSize="sm"
+                  variant="body"
+                  numberOfLines={1}
+                  gap={4}
+                  style={{ fontWeight: '600', flexShrink: 1 }}
+                  rowStyle={{ flexShrink: 1, minWidth: 0 }}
+                  trailing={
+                    <>
+                      {peer?.identityVerified ? (
+                        <VerifiedBadge size={14} gender={peer.identityGender} />
+                      ) : null}
+                      {peer?.supporterTier ? (
+                        <SupporterBadge tier={peer.supporterTier} size="sm" iconOnly />
+                      ) : null}
+                      {vip.showBadge ? <VipBadge size="xs" /> : null}
+                    </>
+                  }
+                />
               </View>
               {statusText ? (
                 <AppText
@@ -877,6 +961,86 @@ export default function ChatScreen() {
           ) : null}
         </View>
         )}
+
+        {deviceStripOn && adminDeviceParts ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: spacing.sm,
+              marginHorizontal: spacing.md,
+              marginTop: spacing.sm,
+              paddingHorizontal: spacing.md,
+              paddingVertical: spacing.sm,
+              borderRadius: radius.md,
+              backgroundColor: colors.accentSoft,
+            }}
+          >
+            <Ionicons name="phone-portrait-outline" size={16} color={colors.accent} />
+            <View style={{ flex: 1, gap: 1 }}>
+              <AppText variant="caption" color={colors.accent}>
+                {t('chatAdminDevice.title')}
+              </AppText>
+              <AppText variant="small" color={colors.text} numberOfLines={2}>
+                {adminDeviceParts.length
+                  ? adminDeviceParts.join(' · ')
+                  : t('chatAdminDevice.empty')}
+              </AppText>
+              {adminDeviceLastSeen ? (
+                <AppText variant="caption" color={colors.textSecondary}>
+                  {t('chatAdminDevice.lastSeen', { time: adminDeviceLastSeen })}
+                </AppText>
+              ) : null}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('chatAdminDevice.hideAction')}
+              hitSlop={8}
+              onPress={deviceStrip.toggle}
+              style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Ionicons name="eye-off-outline" size={17} color={colors.textSecondary} />
+            </Pressable>
+          </View>
+        ) : null}
+
+        {isAdminAccount && mediaExport.running ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: spacing.sm,
+              marginHorizontal: spacing.md,
+              marginTop: spacing.sm,
+              padding: spacing.md,
+              borderRadius: radius.md,
+              backgroundColor: colors.accentSoft,
+            }}
+          >
+            <ActivityIndicator size="small" color={colors.accent} />
+            <View style={{ flex: 1, gap: 1 }}>
+              <AppText variant="caption" color={colors.accent}>
+                {t('chatExport.running')}
+              </AppText>
+              {mediaExport.label ? (
+                <AppText variant="caption" color={colors.textSecondary}>
+                  {mediaExport.label}
+                </AppText>
+              ) : null}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('chatExport.cancel')}
+              onPress={mediaExport.cancel}
+              hitSlop={8}
+              style={{ paddingHorizontal: spacing.sm, paddingVertical: 6 }}
+            >
+              <AppText variant="caption" color={colors.danger}>
+                {t('chatExport.cancel')}
+              </AppText>
+            </Pressable>
+          </View>
+        ) : null}
 
         {searchOpen && searchOn ? (
           <View
@@ -937,7 +1101,24 @@ export default function ChatScreen() {
             ref={listRef}
             data={rows}
             inverted
-            keyExtractor={(row) => (row.type === 'message' ? row.message.id : row.id)}
+            onScrollToIndexFailed={(info) => {
+              // Henüz ölçülmemiş satırlar: ortalama yükseklikle tahmini bir
+              // konuma kaydırılır, vurgu balonu zaten görünür kılar.
+              listRef.current?.scrollToOffset({
+                offset: info.averageItemLength * info.index,
+                animated: true,
+              });
+            }}
+            keyExtractor={(row) =>
+              row.type === 'message'
+                ? // İyimser balon sunucu onayına kadar `local:…` kimliğiyle durur.
+                  // Sunucu satırı gelince anahtar UUID'ye döner ve balon komple
+                  // yeniden kurulurdu; bu, mesaj yazıldıktan hemen sonra görülen
+                  // ani ışık/titreme idi. gönderimin kendi kimliği (clientId)
+                  // her iki satırda da aynı olduğu için balon yerinde kalır.
+                  (row.message.clientId || row.message.id)
+                : row.id
+            }
             contentContainerStyle={{
               paddingHorizontal: spacing.lg,
               paddingTop: spacing.sm,
@@ -979,42 +1160,7 @@ export default function ChatScreen() {
                 </AppText>
               </View>
             }
-            renderItem={({ item }) =>
-              item.type === 'date' ? (
-                <View style={{ alignItems: 'center', marginVertical: spacing.md }}>
-                  <View
-                    style={{
-                      backgroundColor: colors.surface,
-                      borderRadius: radius.full,
-                      paddingHorizontal: spacing.md,
-                      paddingVertical: 3,
-                    }}
-                  >
-                    <AppText variant="small" color={colors.textSecondary}>
-                      {dateLabel(item.date, t('messages.today'), t('messages.yesterday'), formatDate)}
-                    </AppText>
-                  </View>
-                </View>
-              ) : (
-                <MessageBubble
-                  message={item.message}
-                  isOwn={item.message.senderId === viewerId}
-                  viewerId={viewerId}
-                  replyTo={item.message.replyToId ? (byId.get(item.message.replyToId) ?? null) : null}
-                  translation={item.message.translations[language] ?? null}
-                  translating={translatingIds.has(item.message.id)}
-                  onLongPress={openMessageActions}
-                  onRetry={handleRetryMessage}
-                  onOpenLocation={handleOpenLocation}
-                  onOpenVideo={handleOpenVideo}
-                  onOpenImage={handleOpenImage}
-                  onOpenMedia={handleOpenMedia}
-                  selectable={selectionMode}
-                  selected={selectedIds.includes(item.message.id)}
-                  onToggleSelect={handleToggleSelect}
-                />
-              )
-            }
+            renderItem={renderRow}
           />
         )}
 
@@ -1129,46 +1275,22 @@ export default function ChatScreen() {
               items={mediaSend.pending}
               onRetry={mediaSend.retry}
               onCancel={mediaSend.cancel}
-              onDismiss={handleDismissMedia}
+              onDismiss={media.handleDismissMedia}
             />
           ) : null}
-          {replyOn && (replyTo || editing) ? (
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: spacing.sm,
-                paddingVertical: spacing.sm,
+          {replyOn && quoteMessage ? (
+            <ReplyQuoteBar
+              message={quoteMessage}
+              viewerId={viewerId}
+              mode={editing ? 'edit' : 'reply'}
+              onCancel={() => {
+                setReplyTo(null);
+                if (editing) {
+                  setEditing(null);
+                  setDraft('');
+                }
               }}
-            >
-              <Ionicons
-                name={editing ? 'pencil' : 'arrow-undo'}
-                size={16}
-                color={colors.accent}
-              />
-              <View style={{ flex: 1 }}>
-                <AppText variant="small" color={colors.accent}>
-                  {editing ? t('messages.edit') : t('messages.replyingTo')}
-                </AppText>
-                <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
-                  {(editing ?? replyTo)?.body || t('messages.previewPhoto')}
-                </AppText>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('common.close')}
-                onPress={() => {
-                  setReplyTo(null);
-                  if (editing) {
-                    setEditing(null);
-                    setDraft('');
-                  }
-                }}
-                hitSlop={8}
-              >
-                <Ionicons name="close" size={18} color={colors.muted} />
-              </Pressable>
-            </View>
+            />
           ) : null}
 
           <View
@@ -1184,10 +1306,7 @@ export default function ChatScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('messages.addMedia')}
-              onPress={() => {
-                pendingMediaActionRef.current = null;
-                setMediaOpen(true);
-              }}
+              onPress={media.openMediaSheet}
               style={{
                 width: 38,
                 height: 38,
@@ -1265,28 +1384,28 @@ export default function ChatScreen() {
       </KeyboardAvoidingView>
 
       <BottomSheet
-        visible={mediaOpen && mediaOn}
+        visible={media.mediaOpen && mediaOn}
         title={t('messages.addMedia')}
-        onClose={() => setMediaOpen(false)}
-        onDismiss={handleMediaSheetDismiss}
+        onClose={() => media.setMediaOpen(false)}
+        onDismiss={media.handleMediaSheetDismiss}
       >
         <SheetAction
           icon="images-outline"
           label={t('messages.mediaLibraryTitle')}
-          onPress={() => runMediaAction(openMediaLibrary)}
+          onPress={() => media.runMediaAction(media.openMediaLibrary)}
         />
         {cameraPhotoOn ? (
         <SheetAction
           icon="camera-outline"
           label={t('feed.cameraPhoto')}
-          onPress={() => runMediaAction(() => openCamera('image'))}
+          onPress={() => media.runMediaAction(() => media.openCamera('image'))}
         />
         ) : null}
         {cameraVideoOn ? (
         <SheetAction
           icon="videocam-outline"
           label={t('feed.recordVideo')}
-          onPress={() => runMediaAction(() => openCamera('video'))}
+          onPress={() => media.runMediaAction(() => media.openCamera('video'))}
         />
         ) : null}
       </BottomSheet>
@@ -1327,7 +1446,14 @@ export default function ChatScreen() {
             </View>
 
             {replyOn && !actionMessage.deletedForAll ? (
-              <SheetAction icon="arrow-undo-outline" label={t('messages.reply')} onPress={() => startReply(actionMessage)} />
+              <SheetAction
+                icon="arrow-undo-outline"
+                label={t('messages.reply')}
+                onPress={() => {
+                  replyTick();
+                  startReply(actionMessage);
+                }}
+              />
             ) : null}
             {actionMessage.body ? (
               <SheetAction
@@ -1339,6 +1465,41 @@ export default function ChatScreen() {
                   setActionMessage(null);
                 }}
               />
+            ) : null}
+            {actionLinks.length > 0 ? (
+              <>
+                {actionLinks.slice(0, 3).map((link) => (
+                  <SheetAction
+                    key={link.href}
+                    icon="open-outline"
+                    label={
+                      actionLinks.length > 1
+                        ? `${t('messages.openLink')} · ${link.host}`
+                        : t('messages.openLink')
+                    }
+                    onPress={() => {
+                      openMessageLink(link);
+                      setActionMessage(null);
+                    }}
+                  />
+                ))}
+                <SheetAction
+                  icon="link-outline"
+                  label={t('messages.copyLink')}
+                  onPress={() => {
+                    void Clipboard.setStringAsync(actionLinks[0].href);
+                    setActionMessage(null);
+                  }}
+                />
+                <SheetAction
+                  icon="globe-outline"
+                  label={t('messages.openInBrowser')}
+                  onPress={() => {
+                    openMessageLinkExternally(actionLinks[0]);
+                    setActionMessage(null);
+                  }}
+                />
+              </>
             ) : null}
             {editMessageOn && actionMessage.senderId === viewerId &&
             actionMessage.body &&
@@ -1359,6 +1520,38 @@ export default function ChatScreen() {
                 icon="checkmark-circle-outline"
                 label={t('messages.select')}
                 onPress={() => enterSelection(actionMessage)}
+              />
+            ) : null}
+            {peer && actionMessage.senderId !== viewerId && !actionMessage.deletedForAll ? (
+              <SheetAction
+                icon="flag-outline"
+                label={t('safety.report')}
+                onPress={() => {
+                  const target = actionMessage;
+                  setActionMessage(null);
+                  // Sohbet ekranı ekran korumalıdır (ekran görüntüsü alınamaz);
+                  // sunucu mesajın ve eklerinin anlık görüntüsünü şikayete yazar.
+                  router.push({
+                    pathname: '/report/[userId]',
+                    params: {
+                      userId: peer.id,
+                      contentType: 'message',
+                      contentId: target.id,
+                      surface: 'chat',
+                    },
+                  });
+                }}
+              />
+            ) : null}
+            {actionSeenCount > 0 ? (
+              <SheetAction
+                icon="eye-outline"
+                label={t('rooms.viewedBy', { count: actionSeenCount })}
+                onPress={() => {
+                  const target = actionMessage;
+                  setActionMessage(null);
+                  if (target) setReadersMessage(target);
+                }}
               />
             ) : null}
             {actionMessage.senderId === viewerId &&
@@ -1393,6 +1586,66 @@ export default function ChatScreen() {
             ) : null}
           </>
         ) : null}
+      </BottomSheet>
+
+      <BottomSheet
+        visible={Boolean(readersMessage)}
+        title={t('rooms.readersTitle')}
+        onClose={() => setReadersMessage(null)}
+      >
+        <AppText variant="caption" color={colors.textSecondary} style={{ marginBottom: spacing.sm }}>
+          {t('rooms.viewedBy', { count: dmReaderRows.length })}
+        </AppText>
+        {dmReaderRows.length === 0 ? (
+          <AppText variant="caption" color={colors.textSecondary} style={{ paddingVertical: spacing.md }}>
+            {t('rooms.readersEmpty')}
+          </AppText>
+        ) : (
+          dmReaderRows.map((row) => {
+            const seenAt = row.readAt
+              ? `${sameDay(row.readAt, new Date().toISOString()) ? '' : `${formatDate(row.readAt)} `}${formatTime(row.readAt)}`
+              : null;
+            return (
+              <View
+                key={row.id}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 7 }}
+              >
+                <Avatar
+                  uri={row.avatarUrl}
+                  name={row.name}
+                  size={34}
+                  frame={null}
+                  onPress={
+                    peer && row.id === peer.id
+                      ? () => {
+                          setReadersMessage(null);
+                          prefetchPublicProfile({ id: peer.id, username: peer.username });
+                          router.push({
+                            pathname: '/u/[username]',
+                            params: { username: peer.username, id: peer.id },
+                          });
+                        }
+                      : undefined
+                  }
+                  accessibilityLabel={row.name}
+                />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <AppText variant="body" numberOfLines={1} style={{ fontWeight: '600' }}>
+                    {row.name}
+                  </AppText>
+                  {seenAt ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 }}>
+                      <Ionicons name="time-outline" size={12} color={colors.muted} />
+                      <AppText variant="caption" color={colors.muted} numberOfLines={1}>
+                        {seenAt}
+                      </AppText>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+            );
+          })
+        )}
       </BottomSheet>
 
       <BottomSheet
@@ -1444,13 +1697,47 @@ export default function ChatScreen() {
           }}
         />
         ) : null}
+        {isAdminAccount ? (
+          <>
+            <SheetAction
+              icon={deviceStrip.visible === false ? 'eye-outline' : 'eye-off-outline'}
+              label={t(
+                deviceStrip.visible === false
+                  ? 'chatAdminDevice.showAction'
+                  : 'chatAdminDevice.hideAction'
+              )}
+              onPress={() => {
+                deviceStrip.toggle();
+                setActionsOpen(false);
+              }}
+            />
+            <SheetAction
+              icon="cloud-download-outline"
+              label={t('chatExport.action')}
+              onPress={() => {
+                setActionsOpen(false);
+                void mediaExport.run(null);
+              }}
+            />
+            <AppText
+              variant="caption"
+              color={colors.textSecondary}
+              style={{ paddingHorizontal: spacing.sm, paddingBottom: spacing.md }}
+            >
+              {mediaExport.hint}
+            </AppText>
+          </>
+        ) : null}
         <SheetAction
           icon="flag-outline"
           label={t('safety.report')}
           onPress={() => {
             setActionsOpen(false);
             if (peer) {
-              router.push({ pathname: '/report/[userId]', params: { userId: peer.id } });
+              router.push({
+                pathname: '/report/[userId]',
+                params: { userId: peer.id, surface: 'chat' },
+              });
             }
           }}
         />
@@ -1553,25 +1840,13 @@ export default function ChatScreen() {
       </SafeAreaView>
 
       <MediaComposerModal
-        visible={composerOpen}
-        assets={composerAssets}
-        onClose={() => {
-          setComposerOpen(false);
-          setComposerAssets([]);
-        }}
-        onSend={handleComposerSend}
-        onPickMore={() => void openMediaLibrary()}
-        onRemove={(index) =>
-          setComposerAssets((prev) => prev.filter((_, itemIndex) => itemIndex !== index))
-        }
-        onMove={(from, to) =>
-          setComposerAssets((prev) => {
-            const next = [...prev];
-            const [item] = next.splice(from, 1);
-            if (item) next.splice(to, 0, item);
-            return next;
-          })
-        }
+        visible={media.composerOpen}
+        assets={media.composerAssets}
+        onClose={media.closeComposer}
+        onSend={media.handleComposerSend}
+        onPickMore={() => void media.openMediaLibrary()}
+        onRemove={media.removeComposerAsset}
+        onMove={media.moveComposerAsset}
       />
       {coins.sheet}
     </View>

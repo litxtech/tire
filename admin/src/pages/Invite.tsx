@@ -16,13 +16,13 @@ import {
   Tabs,
 } from '../components/ui';
 import { useAsync, useDebouncedValue, useTabParam } from '../lib/hooks';
-import { formatCoins, formatDateTime, formatNumber, shortId } from '../lib/format';
+import { formatCoins, formatDateTime, formatMoneyMinor, formatNumber, shortId } from '../lib/format';
 import { friendlyError, rpc } from '../lib/rpc';
 
 type InviteTab = 'overview' | 'referrals' | 'rewards' | 'campaign';
 type ReviewStatus = 'none' | 'pending' | 'hold' | 'approved' | 'rejected';
 type RewardStatus = 'pending' | 'credited' | 'held' | 'failed' | 'reversed' | 'rejected';
-type StepKind = 'registration' | 'first_call' | 'spending' | 'final';
+type StepKind = 'registration' | 'first_call' | 'spending' | 'final' | 'purchase' | 'sale';
 
 interface CampaignStep {
   kind: StepKind;
@@ -30,6 +30,7 @@ interface CampaignStep {
   title: Record<string, string>;
   description: Record<string, string>;
   reward_coins: number;
+  reward_minor: number;
 }
 
 interface Campaign {
@@ -45,6 +46,16 @@ interface Campaign {
   spending_reward_coins: number;
   final_bonus_coins: number;
   total_reward_coins: number;
+  registration_reward_minor: number;
+  first_call_reward_minor: number;
+  spending_reward_minor: number;
+  final_bonus_minor: number;
+  total_reward_minor: number;
+  purchase_reward_minor: number;
+  sale_reward_minor: number;
+  min_purchase_minor: number;
+  min_sale_minor: number;
+  reward_hold_hours: number;
   min_call_seconds: number;
   min_spend_coins: number;
   max_referral_age_days: number;
@@ -69,10 +80,12 @@ interface Summary {
     suspicious: number;
     expired: number;
     rejected: number;
+    unlinked?: number;
     inviters: number;
     new_30d: number;
     completed_30d: number;
     coins_awarded: number;
+    minor_awarded: number;
   };
   review: { pending: number; hold: number; approved: number; rejected: number };
   rewards: {
@@ -81,6 +94,9 @@ interface Summary {
     failed_count: number;
     pending_count: number;
     reversed_coins: number;
+    credited_minor: number;
+    held_minor: number;
+    reversed_minor: number;
     by_kind: Record<string, number>;
   };
   clicks_30d: number;
@@ -90,6 +106,7 @@ interface Summary {
     avatar_url: string | null;
     completed: number;
     coins: number;
+    minor: number;
   }>;
 }
 
@@ -112,10 +129,13 @@ interface ReferralRow {
   review_status: ReviewStatus;
   reward_hold: boolean;
   flagged: boolean;
+  unlinked_at: string | null;
+  unlinked_by: string | null;
   total_reward_coins: number;
+  total_reward_minor: number;
   progress: number;
   stages: Record<string, string>;
-  rewards: Record<string, { status: string; coins: number }>;
+  rewards: Record<string, { status: string; coins: number; amount_minor: number }>;
 }
 
 interface ReferralList {
@@ -142,6 +162,7 @@ interface ReferralDetail {
     flagged: boolean;
     flag_reason: string | null;
     total_reward_coins: number;
+    total_reward_minor: number;
     click_id: string | null;
   };
   invitee: {
@@ -177,6 +198,7 @@ interface ReferralDetail {
     id: string;
     kind: StepKind;
     coins: number;
+    amount_minor: number;
     status: RewardStatus;
     attempts: number;
     last_error: string | null;
@@ -217,6 +239,7 @@ interface RewardRow {
   inviter_username: string | null;
   kind: StepKind;
   coins: number;
+  amount_minor: number;
   status: RewardStatus;
   attempts: number;
   last_error: string | null;
@@ -242,6 +265,8 @@ const STATUS_LABELS: Record<string, string> = {
   FIRST_CALL_COMPLETED: 'İlk görüşme tamamlandı',
   SPENDING_PENDING: 'Harcama bekliyor',
   SPENDING_COMPLETED: 'Harcama tamamlandı',
+  PURCHASE_COMPLETED: 'Paket alımı tamamlandı',
+  SALE_COMPLETED: 'Görüşme satışı tamamlandı',
   FINAL_REVIEW: 'Final incelemesi',
   COMPLETED: 'Tamamlandı',
   REWARD_DISTRIBUTED: 'Ödül dağıtıldı',
@@ -260,6 +285,8 @@ const STATUS_TONE: Record<string, 'gray' | 'green' | 'red' | 'amber' | 'blue' | 
   FIRST_CALL_COMPLETED: 'violet',
   SPENDING_PENDING: 'gray',
   SPENDING_COMPLETED: 'violet',
+  PURCHASE_COMPLETED: 'blue',
+  SALE_COMPLETED: 'violet',
   FINAL_REVIEW: 'amber',
   COMPLETED: 'green',
   REWARD_DISTRIBUTED: 'green',
@@ -300,6 +327,8 @@ const KIND_LABELS: Record<StepKind, string> = {
   first_call: 'İlk görüşme',
   spending: 'Harcama',
   final: 'Final',
+  purchase: 'İlk paket alımı',
+  sale: 'Görüşmede paket satışı',
 };
 
 function localized(value: Record<string, string> | undefined, language: 'tr' | 'en' = 'tr'): string {
@@ -323,18 +352,40 @@ function datetimeLocalValue(iso: string | null | undefined): string {
 
 const STATUS_OPTIONS = Object.keys(STATUS_LABELS);
 
+/** Ödül tutarını USD (minor) ve eski coin değeriyle birlikte gösterir. */
+function rewardValue(minor: number | null | undefined, coins: number | null | undefined): string {
+  const money = formatMoneyMinor(Number(minor ?? 0));
+  const legacy = Number(coins ?? 0);
+  return legacy > 0 ? `${money} + ${formatCoins(legacy)}` : money;
+}
+
+function minorInput(minor: number | null | undefined): string {
+  return (Number(minor ?? 0) / 100).toFixed(2);
+}
+
+/** Dolar girişini (0.05, 0,05, 1) cent değerine çevirir; 0 kabul edilir. */
+function parseRewardMinor(input: string): number | null {
+  const value = input.trim().replace(',', '.');
+  if (value === '') return 0;
+  if (!/^\d+(\.\d{0,2})?$/.test(value)) return null;
+  const [whole, fraction = ''] = value.split('.');
+  const cents = `${fraction}00`.slice(0, 2);
+  const minor = Number(whole) * 100 + Number(cents);
+  if (!Number.isSafeInteger(minor) || minor < 0 || minor > 100000) return null;
+  return minor;
+}
+
 interface CampaignForm {
   name: string;
   status: string;
   starts_at: string;
   ends_at: string;
   expiration_days: string;
-  registration_reward_coins: string;
-  first_call_reward_coins: string;
-  spending_reward_coins: string;
-  final_bonus_coins: string;
-  min_call_seconds: string;
-  min_spend_coins: string;
+  purchase_reward_minor: string;
+  sale_reward_minor: string;
+  min_purchase_minor: string;
+  min_sale_minor: string;
+  reward_hold_hours: string;
   max_referral_age_days: string;
   eligible_countries: string;
   eligible_account_types: string;
@@ -352,12 +403,11 @@ function campaignForm(campaign: Campaign): CampaignForm {
     starts_at: datetimeLocalValue(campaign.starts_at),
     ends_at: datetimeLocalValue(campaign.ends_at),
     expiration_days: String(campaign.expiration_days),
-    registration_reward_coins: String(campaign.registration_reward_coins),
-    first_call_reward_coins: String(campaign.first_call_reward_coins),
-    spending_reward_coins: String(campaign.spending_reward_coins),
-    final_bonus_coins: String(campaign.final_bonus_coins),
-    min_call_seconds: String(campaign.min_call_seconds),
-    min_spend_coins: String(campaign.min_spend_coins),
+    purchase_reward_minor: minorInput(campaign.purchase_reward_minor ?? 40),
+    sale_reward_minor: minorInput(campaign.sale_reward_minor ?? 20),
+    min_purchase_minor: minorInput(campaign.min_purchase_minor ?? 499),
+    min_sale_minor: minorInput(campaign.min_sale_minor ?? 199),
+    reward_hold_hours: String(campaign.reward_hold_hours ?? 72),
     max_referral_age_days: String(campaign.max_referral_age_days),
     eligible_countries: (campaign.eligible_countries ?? []).join(', '),
     eligible_account_types: (campaign.eligible_account_types ?? ['user']).join(', '),
@@ -511,9 +561,26 @@ export function Invite() {
 
   async function saveCampaign() {
     if (!form) return;
-    setCampaignBusy(true);
     setCampaignError(null);
     setCampaignNotice(null);
+    const purchaseReward = parseRewardMinor(form.purchase_reward_minor);
+    const saleReward = parseRewardMinor(form.sale_reward_minor);
+    const minPurchase = parseRewardMinor(form.min_purchase_minor);
+    const minSale = parseRewardMinor(form.min_sale_minor);
+    const holdHours = Number(form.reward_hold_hours);
+    if (purchaseReward === null || saleReward === null || minPurchase === null || minSale === null) {
+      setCampaignError('Tutarları dolar olarak girin (örn. 0.40, 4.99). En fazla 2 ondalık, en çok 1000 USD.');
+      return;
+    }
+    if (!Number.isInteger(holdHours) || holdHours < 1 || holdHours > 720) {
+      setCampaignError('Onay süresi 1 ile 720 saat arasında bir tam sayı olmalı.');
+      return;
+    }
+    if (minPurchase < 1 || minSale < 1) {
+      setCampaignError('Minimum tutarlar en az 0.01 USD olmalı.');
+      return;
+    }
+    setCampaignBusy(true);
     try {
       const countries = form.eligible_countries
         .split(',')
@@ -530,12 +597,19 @@ export function Invite() {
         starts_at: new Date(form.starts_at).toISOString(),
         ends_at: form.ends_at ? new Date(form.ends_at).toISOString() : '',
         expiration_days: Number(form.expiration_days),
-        registration_reward_coins: Number(form.registration_reward_coins),
-        first_call_reward_coins: Number(form.first_call_reward_coins),
-        spending_reward_coins: Number(form.spending_reward_coins),
-        final_bonus_coins: Number(form.final_bonus_coins),
-        min_call_seconds: Number(form.min_call_seconds),
-        min_spend_coins: Number(form.min_spend_coins),
+        registration_reward_coins: 0,
+        first_call_reward_coins: 0,
+        spending_reward_coins: 0,
+        final_bonus_coins: 0,
+        registration_reward_minor: 0,
+        first_call_reward_minor: 0,
+        spending_reward_minor: 0,
+        final_bonus_minor: 0,
+        purchase_reward_minor: purchaseReward,
+        sale_reward_minor: saleReward,
+        min_purchase_minor: minPurchase,
+        min_sale_minor: minSale,
+        reward_hold_hours: holdHours,
         max_referral_age_days: Number(form.max_referral_age_days),
         eligible_countries: countries,
         eligible_account_types: accountTypes.length ? accountTypes : ['user'],
@@ -636,7 +710,13 @@ export function Invite() {
               value={formatNumber(totals?.expired)}
             />
             <Stat
-              label="Dağıtılan coin"
+              label="Dağıtılan para"
+              value={formatMoneyMinor(rewardTotals?.credited_minor)}
+              hint={`${formatMoneyMinor(rewardTotals?.held_minor)} beklemede`}
+              tone="positive"
+            />
+            <Stat
+              label="Dağıtılan coin (eski)"
               value={formatCoins(rewardTotals?.credited_coins)}
               hint={`${formatCoins(rewardTotals?.held_coins)} beklemede`}
               tone="accent"
@@ -676,7 +756,7 @@ export function Invite() {
                     <tr>
                       <th>Kullanıcı</th>
                       <th>Tamamlanan</th>
-                      <th>Coin</th>
+                      <th>Ödül</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -686,7 +766,7 @@ export function Invite() {
                           {index + 1}. @{row.username ?? shortId(row.inviter_id)}
                         </td>
                         <td>{formatNumber(row.completed)}</td>
-                        <td>{formatCoins(row.coins)}</td>
+                        <td>{rewardValue(row.minor, row.coins)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -708,24 +788,32 @@ export function Invite() {
               {campaign ? (
                 <>
                   <div className="row wrap gap">
-                    <Badge tone="blue">Kayıt: {formatNumber(campaign.registration_reward_coins)}</Badge>
-                    <Badge tone="blue">Görüşme: {formatNumber(campaign.first_call_reward_coins)}</Badge>
-                    <Badge tone="blue">Harcama: {formatNumber(campaign.spending_reward_coins)}</Badge>
-                    <Badge tone="violet">Final: {formatNumber(campaign.final_bonus_coins)}</Badge>
+                    <Badge tone="blue">
+                      İlk paket alımı ({formatMoneyMinor(campaign.min_purchase_minor ?? 499)}+):{' '}
+                      {rewardValue(campaign.purchase_reward_minor, 0)}
+                    </Badge>
+                    <Badge tone="violet">
+                      Görüşmede paket satışı ({formatMoneyMinor(campaign.min_sale_minor ?? 199)}+):{' '}
+                      {rewardValue(campaign.sale_reward_minor, 0)}
+                    </Badge>
                   </div>
                   <table>
                     <tbody>
                       <tr>
                         <th>Toplam ödül</th>
-                        <td>{formatCoins(campaign.total_reward_coins)}</td>
+                        <td>{rewardValue(campaign.total_reward_minor, campaign.total_reward_coins)}</td>
                       </tr>
                       <tr>
-                        <th>Pencere</th>
-                        <td>{campaign.expiration_days} gün · en az {campaign.min_call_seconds} sn görüşme</td>
+                        <th>Davet penceresi</th>
+                        <td>{campaign.expiration_days} gün</td>
                       </tr>
                       <tr>
-                        <th>Harcama eşiği</th>
-                        <td>{formatCoins(campaign.min_spend_coins)} satın alınmış coin</td>
+                        <th>Onay süresi</th>
+                        <td>{campaign.reward_hold_hours ?? 72} saat (ödül onaydan sonra çekilebilir olur)</td>
+                      </tr>
+                      <tr>
+                        <th>İade kuralı</th>
+                        <td>Satın alma ya da satış iade edilirse ödül iptal edilir, hesaba geçmişse geri alınır</td>
                       </tr>
                       <tr>
                         <th>Risk eşikleri</th>
@@ -847,6 +935,11 @@ export function Invite() {
                                 </Badge>
                               </small>
                             ) : null}
+                            {row.unlinked_at ? (
+                              <small className="block">
+                                <Badge tone="gray">Bağlantı kesildi</Badge>
+                              </small>
+                            ) : null}
                           </td>
                           <td>
                             <Badge tone={riskTone(row.risk_score)}>{row.risk_score}</Badge>
@@ -857,7 +950,7 @@ export function Invite() {
                             ) : null}
                           </td>
                           <td>{row.progress}%</td>
-                          <td>{formatCoins(row.total_reward_coins)}</td>
+                          <td>{rewardValue(row.total_reward_minor, row.total_reward_coins)}</td>
                           <td>{formatDateTime(row.registered_at ?? row.expires_at)}</td>
                           <td className="right">
                             <button className="btn tiny" onClick={() => setDetailId(row.invitee_id)}>
@@ -938,7 +1031,7 @@ export function Invite() {
                       <tr>
                         <th>Davet</th>
                         <th>Aşama</th>
-                        <th>Coin</th>
+                        <th>Ödül</th>
                         <th>Durum</th>
                         <th>Deneme</th>
                         <th>Tarih</th>
@@ -952,7 +1045,7 @@ export function Invite() {
                             @{row.inviter_username ?? '—'} → @{row.invitee_username ?? '—'}
                           </td>
                           <td>{KIND_LABELS[row.kind] ?? row.kind}</td>
-                          <td>{formatNumber(row.coins)}</td>
+                          <td>{rewardValue(row.amount_minor, row.coins)}</td>
                           <td>
                             <Badge
                               tone={
@@ -1071,52 +1164,49 @@ export function Invite() {
                   onChange={(event) => setForm({ ...form, max_referral_age_days: event.target.value })}
                 />
               </Field>
-              <Field label="Kayıt ödülü" required>
+              <Field label="İlk paket alımı ödülü (USD)" required hint="Davetli ilk canlı ödemesini eşiğin üzerinde yapınca verilir. Örn. 0.40">
                 <input
                   type="number"
+                  step="0.01"
                   min="0"
-                  value={form.registration_reward_coins}
-                  onChange={(event) => setForm({ ...form, registration_reward_coins: event.target.value })}
+                  value={form.purchase_reward_minor}
+                  onChange={(event) => setForm({ ...form, purchase_reward_minor: event.target.value })}
                 />
               </Field>
-              <Field label="İlk görüşme ödülü" required>
+              <Field label="İlk paket alımı eşiği (USD)" required hint="Davetlinin ilk canlı ödemesi bu tutardan az olamaz. Örn. 4.99">
                 <input
                   type="number"
-                  min="0"
-                  value={form.first_call_reward_coins}
-                  onChange={(event) => setForm({ ...form, first_call_reward_coins: event.target.value })}
+                  step="0.01"
+                  min="0.01"
+                  value={form.min_purchase_minor}
+                  onChange={(event) => setForm({ ...form, min_purchase_minor: event.target.value })}
                 />
               </Field>
-              <Field label="Harcama ödülü" required>
+              <Field label="Görüşmede paket satışı ödülü (USD)" required hint="Davetli bir görüşmede bu tutardan az olmayan paket sattığında verilir. Örn. 0.20">
                 <input
                   type="number"
+                  step="0.01"
                   min="0"
-                  value={form.spending_reward_coins}
-                  onChange={(event) => setForm({ ...form, spending_reward_coins: event.target.value })}
+                  value={form.sale_reward_minor}
+                  onChange={(event) => setForm({ ...form, sale_reward_minor: event.target.value })}
                 />
               </Field>
-              <Field label="Final bonusu" required>
+              <Field label="Satış eşiği (USD)" required hint="Görüşmedeki satış en az bu tutarda olmalı. Örn. 1.99">
                 <input
                   type="number"
-                  min="0"
-                  value={form.final_bonus_coins}
-                  onChange={(event) => setForm({ ...form, final_bonus_coins: event.target.value })}
+                  step="0.01"
+                  min="0.01"
+                  value={form.min_sale_minor}
+                  onChange={(event) => setForm({ ...form, min_sale_minor: event.target.value })}
                 />
               </Field>
-              <Field label="Minimum görüşme (saniye)" required>
+              <Field label="Ödül onay süresi (saat)" required hint="Ödül bu süre boyunca onayda bekler, sonra çekilebilir olur. 1–720 saat.">
                 <input
                   type="number"
-                  min="0"
-                  value={form.min_call_seconds}
-                  onChange={(event) => setForm({ ...form, min_call_seconds: event.target.value })}
-                />
-              </Field>
-              <Field label="Minimum harcama (coin)" required>
-                <input
-                  type="number"
-                  min="0"
-                  value={form.min_spend_coins}
-                  onChange={(event) => setForm({ ...form, min_spend_coins: event.target.value })}
+                  min="1"
+                  max="720"
+                  value={form.reward_hold_hours}
+                  onChange={(event) => setForm({ ...form, reward_hold_hours: event.target.value })}
                 />
               </Field>
               <Field label="Uygun ülkeler" hint="Virgülle ayrılmış ISO kodları; boş bırakılırsa tüm ülkeler.">
@@ -1221,7 +1311,7 @@ export function Invite() {
                       <td>{KIND_LABELS[step.kind]}</td>
                       <td>{localized(step.title, 'tr')}</td>
                       <td>{localized(step.title, 'en')}</td>
-                      <td>{formatNumber(step.reward_coins)}</td>
+                      <td>{rewardValue(step.reward_minor, step.reward_coins)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1255,7 +1345,7 @@ export function Invite() {
               <Badge tone={detail.data.invite.flagged ? 'red' : 'gray'}>
                 {detail.data.invite.flagged ? `İşaretli: ${detail.data.invite.flag_reason ?? '—'}` : 'İşaret yok'}
               </Badge>
-              <Badge tone="blue">{formatCoins(detail.data.invite.total_reward_coins)}</Badge>
+              <Badge tone="blue">{rewardValue(detail.data.invite.total_reward_minor, detail.data.invite.total_reward_coins)}</Badge>
             </div>
 
             <div className="form-grid two" style={{ marginTop: 16 }}>
@@ -1334,7 +1424,7 @@ export function Invite() {
                 <thead>
                   <tr>
                     <th>Aşama</th>
-                    <th>Coin</th>
+                    <th>Ödül</th>
                     <th>Durum</th>
                     <th>Deneme</th>
                     <th>Ledger</th>
@@ -1345,7 +1435,7 @@ export function Invite() {
                   {detail.data.rewards.map((reward) => (
                     <tr key={reward.id}>
                       <td>{KIND_LABELS[reward.kind]}</td>
-                      <td>{formatNumber(reward.coins)}</td>
+                      <td>{rewardValue(reward.amount_minor, reward.coins)}</td>
                       <td>{REWARD_STATUS_LABELS[reward.status] ?? reward.status}</td>
                       <td>{reward.attempts}</td>
                       <td className="mono">{shortId(reward.ledger_id)}</td>

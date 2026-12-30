@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
+import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAdmin } from '../AdminContext';
@@ -20,18 +21,33 @@ import {
   Sheet,
   StatusBadge,
 } from '../ui';
-import { AGENCY_ROLE, AGENCY_STATUS, CALC_METHOD, LEDGER_STATUS, PAYOUT_STATUS, VERIFICATION, statusMeta } from './labels';
-import { Field, RowCard, TextBox, money } from './common';
-import { AgencyVerificationSection } from './VerificationSection';
+import {
+  AGENCY_ROLE,
+  AGENCY_STATUS,
+  CALC_METHOD,
+  LEDGER_STATUS,
+  MEMBER_STATUS,
+  PAYOUT_STATUS,
+  VERIFICATION,
+  statusMeta,
+} from './labels';
+import { ActionSheet, Field, RowCard, TextBox, money } from './common';
 import type { AgencyDetail, AgencyRow, CommissionPlan, Paged } from './types';
 
 const LIMIT = 20;
 
-export function AgenciesTab({ onChanged }: { onChanged: () => void }) {
+export function AgenciesTab({
+  onChanged,
+  initialAgencyId,
+}: {
+  onChanged: () => void;
+  initialAgencyId?: string | null;
+}) {
   const [status, setStatus] = useState('all');
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
-  const [openId, setOpenId] = useState<string | null>(null);
+  // Bildirimden ajans kimliğiyle gelindiyse detay sayfası kendiliğinden açılır.
+  const [openId, setOpenId] = useState<string | null>(initialAgencyId ?? null);
   const debounced = useDebouncedValue(search);
 
   const statusOptions = useMemo(
@@ -86,6 +102,7 @@ export function AgenciesTab({ onChanged }: { onChanged: () => void }) {
             key={row.id}
             title={row.name}
             subtitle={`/${row.slug} · @${row.owner_username} · ${row.country_code}`}
+            leading={<Avatar uri={row.logo_url} name={row.name} size={44} />}
             right={<StatusBadge label={statusMetaValue.label} tone={statusMetaValue.tone} />}
             footer={
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs }}>
@@ -138,6 +155,12 @@ function AgencySheet({ id, onClose, onChanged }: { id: string; onClose: () => vo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Üye çıkarma onayı: seçili üye + gerekçe. Onay açıkken ajans sayfası gizlenir
+  // (iki modal üst üste binmesin; SuccessionTab ile aynı desen).
+  const [removeTarget, setRemoveTarget] = useState<AgencyDetail['members'][number] | null>(null);
+  const [removeReason, setRemoveReason] = useState('');
+  const [removeBusy, setRemoveBusy] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
   const eligiblePlans = useMemo(
     () =>
@@ -188,13 +211,54 @@ function AgencySheet({ id, onClose, onChanged }: { id: string; onClose: () => vo
     }
   };
 
+  const beginRemove = (member: AgencyDetail['members'][number]) => {
+    setRemoveTarget(member);
+    setRemoveReason('');
+    setRemoveError(null);
+  };
+
+  const cancelRemove = () => {
+    if (removeBusy) return;
+    setRemoveTarget(null);
+    setRemoveReason('');
+    setRemoveError(null);
+  };
+
+  const confirmRemove = async () => {
+    if (!removeTarget || removeBusy) return;
+    if (removeReason.trim().length < 3) {
+      setRemoveError('Üyeyi çıkarmak için gerekçe zorunludur (en az 3 karakter).');
+      return;
+    }
+    setRemoveBusy(true);
+    setRemoveError(null);
+    try {
+      await adminRpc('admin_agency_remove_member', {
+        p_agency_id: id,
+        p_user_id: removeTarget.user_id,
+        p_reason: removeReason.trim(),
+      });
+      setNotice(`@${removeTarget.username} ajandan çıkarıldı.`);
+      setRemoveTarget(null);
+      setRemoveReason('');
+      query.reload();
+      onChanged();
+    } catch (caught) {
+      setRemoveError(adminErrorMessage(caught));
+    } finally {
+      setRemoveBusy(false);
+    }
+  };
+
   return (
-    <Sheet
-      visible
-      title={agency?.name ?? 'Ajans'}
-      subtitle={agency ? `/${agency.slug} · ${agency.country_code}` : undefined}
-      onClose={onClose}
-    >
+    <>
+      <Sheet
+        visible={removeTarget === null}
+        title={agency?.name ?? 'Ajans'}
+        subtitle={agency ? `/${agency.slug} · ${agency.country_code}` : undefined}
+        lead={<Avatar uri={agency?.logo_url} name={agency?.name ?? 'Ajans'} size={40} />}
+        onClose={onClose}
+      >
       {query.loading && !data ? <LoadingBlock /> : null}
       {query.error && !data ? <ErrorBlock message={query.error} onRetry={query.reload} /> : null}
       {notice ? (
@@ -234,8 +298,6 @@ function AgencySheet({ id, onClose, onChanged }: { id: string; onClose: () => vo
             />
           </SectionCard>
 
-          <AgencyVerificationSection agencyId={id} canReview={canManage} onChanged={query.reload} />
-
           <SectionCard title="Cüzdanlar" subtitle="Komisyon defterinden türetilir; doğrudan yazılamaz.">
             {wallets.length === 0 ? (
               <AppText variant="caption" color={colors.textSecondary}>
@@ -254,20 +316,66 @@ function AgencySheet({ id, onClose, onChanged }: { id: string; onClose: () => vo
             )}
           </SectionCard>
 
-          <SectionCard title="Ekip">
+          <SectionCard
+            title={`Ekip (${data.members.length})`}
+            subtitle={
+              canManage
+                ? 'Üyeleri avatarlarıyla görürsünüz; sahip dışındaki üyeleri ajandan çıkarabilirsiniz.'
+                : 'Üyeler avatarlarıyla listelenir. Çıkarma için agencies.manage yetkisi gerekir.'
+            }
+          >
             {data.members.length === 0 ? (
               <AppText variant="caption" color={colors.textSecondary}>
                 Üye yok.
               </AppText>
             ) : (
-              <KeyValueList
-                rows={data.members.map((member) => ({
-                  label: `@${member.username}`,
-                  value: `${AGENCY_ROLE[member.role] ?? member.role} · ${member.status} · ${fmtDateTime(
-                    member.joined_at
-                  )}`,
-                }))}
-              />
+              data.members.map((member, index) => {
+                const memberStatus = statusMeta(MEMBER_STATUS, member.status);
+                const isOwner = member.role === 'owner';
+                return (
+                  <View
+                    key={member.member_id}
+                    style={[
+                      {
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: spacing.sm,
+                        paddingVertical: spacing.sm,
+                      },
+                      index === 0
+                        ? null
+                        : { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+                    ]}
+                  >
+                    <Avatar
+                      uri={member.avatar_url}
+                      name={member.username}
+                      userId={member.user_id}
+                      size={42}
+                    />
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <AppText variant="heading" numberOfLines={1}>
+                        @{member.username}
+                      </AppText>
+                      <AppText variant="small" color={colors.textSecondary} numberOfLines={2}>
+                        {AGENCY_ROLE[member.role] ?? member.role}
+                        {member.joined_at ? ` · ${fmtDateTime(member.joined_at)}` : ''}
+                      </AppText>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+                        <StatusBadge label={memberStatus.label} tone={memberStatus.tone} />
+                      </View>
+                    </View>
+                    {canManage && !isOwner ? (
+                      <ActionPill
+                        label="Çıkar"
+                        icon="person-remove-outline"
+                        tone="danger"
+                        onPress={() => beginRemove(member)}
+                      />
+                    ) : null}
+                  </View>
+                );
+              })
             )}
           </SectionCard>
 
@@ -369,6 +477,50 @@ function AgencySheet({ id, onClose, onChanged }: { id: string; onClose: () => vo
           )}
         </>
       ) : null}
-    </Sheet>
+      </Sheet>
+      <ActionSheet
+        visible={removeTarget !== null}
+        title={removeTarget ? `Üyeyi çıkar: @${removeTarget.username}` : ''}
+        subtitle={agency ? agency.name : undefined}
+        description="Üye ajans ekibinden çıkarılır; varsa temsilci kaydı da kapatılır ve ajans grubu odasından otomatik düşürülür. Üyeye ajans bildirimi gider; işlem ajans ve yönetici denetim kaydına yazılır. Ajans sahibi çıkarılamaz."
+        confirmLabel="Ajandan çıkar"
+        danger
+        busy={removeBusy}
+        error={removeError}
+        reason={removeReason}
+        onChangeReason={setRemoveReason}
+        onCancel={cancelRemove}
+        onConfirm={() => void confirmRemove()}
+      >
+        {removeTarget ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: spacing.sm,
+              backgroundColor: colors.surfaceStrong,
+              borderRadius: radius.md,
+              padding: spacing.md,
+            }}
+          >
+            <Avatar
+              uri={removeTarget.avatar_url}
+              name={removeTarget.username}
+              userId={removeTarget.user_id}
+              size={42}
+            />
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="heading" numberOfLines={1}>
+                @{removeTarget.username}
+              </AppText>
+              <AppText variant="small" color={colors.textSecondary} numberOfLines={1}>
+                {AGENCY_ROLE[removeTarget.role] ?? removeTarget.role} ·{' '}
+                {statusMeta(MEMBER_STATUS, removeTarget.status).label}
+              </AppText>
+            </View>
+          </View>
+        ) : null}
+      </ActionSheet>
+    </>
   );
 }

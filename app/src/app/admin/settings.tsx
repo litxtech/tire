@@ -12,6 +12,9 @@ import {
 } from '@/features/admin/api';
 import { fmtDateTime, fmtMoney, fmtNumber, fmtPercentBps, fmtRelative } from '@/features/admin/format';
 import { useAdminQuery } from '@/features/admin/hooks';
+import { MostLovedAdminSection } from '@/features/discover/AdminMostLovedSection';
+import { DiscoverWindowSizeAdminSection } from '@/features/discover/DiscoverWindowSizeAdminSection';
+import { WalletPaymentMethodsAdminSection } from '@/features/sellers/AdminWalletPaymentMethodsSection';
 import {
   PartnerBanksSheet,
   usePartnerBanks,
@@ -31,7 +34,11 @@ import {
   DEFAULT_MIN_SUPPORTED_VERSION,
   MAX_UPDATE_NOTE,
   PLAY_STORE_URL,
+  UPDATE_GATE_PLATFORMS,
+  normalizeUpdateGatePlatform,
   normalizeVersion,
+  updateGatePlatformLabel,
+  type UpdateGatePlatform,
 } from '@/features/appUpdate/config';
 import {
   ActionPill,
@@ -75,6 +82,89 @@ const LANGUAGES = [
   { value: 'ms', label: 'MS' },
   { value: 'fil', label: 'FIL' },
 ];
+
+/** Haftalık ödeme günü: ISO 1=Pazartesi ... 7=Pazar. */
+const PAYOUT_WEEKDAYS = [
+  { value: '1', label: 'Pzt' },
+  { value: '2', label: 'Sal' },
+  { value: '3', label: 'Çar' },
+  { value: '4', label: 'Per' },
+  { value: '5', label: 'Cum' },
+  { value: '6', label: 'Cmt' },
+  { value: '7', label: 'Paz' },
+];
+const PAYOUT_WEEKDAY_NAMES: Record<number, string> = {
+  1: 'Pazartesi',
+  2: 'Salı',
+  3: 'Çarşamba',
+  4: 'Perşembe',
+  5: 'Cuma',
+  6: 'Cumartesi',
+  7: 'Pazar',
+};
+
+/** Kripto varış rayının sunucu sözlükleri — migration yoksa panel kendini gizler. */
+const CRYPTO_ASSET_OPTIONS = [
+  { value: 'usdt', label: 'USDT' },
+  { value: 'usdc', label: 'USDC' },
+];
+const CRYPTO_NETWORK_OPTIONS = [
+  { value: 'tron', label: 'TRON · TRC-20' },
+  { value: 'ethereum', label: 'Ethereum · ERC-20' },
+  { value: 'polygon', label: 'Polygon · ERC-20' },
+];
+const CRYPTO_PLATFORM_OPTIONS = [
+  { value: 'ios', label: 'iOS' },
+  { value: 'android', label: 'Android' },
+];
+const CRYPTO_ASSET_LABELS: Record<string, string> = {
+  usdt: 'USDT',
+  usdc: 'USDC',
+};
+const CRYPTO_NETWORK_LABELS: Record<string, string> = {
+  tron: 'TRC-20',
+  ethereum: 'ERC-20',
+  polygon: 'Polygon',
+};
+const CRYPTO_PLATFORM_LABELS: Record<string, string> = {
+  ios: 'iOS',
+  android: 'Android',
+};
+
+type WebLinkoutSettings = {
+  enabled: boolean;
+  countries: string[] | null;
+  platforms: string[] | null;
+  url: string | null;
+  updated_at: string | null;
+};
+
+const LINKOUT_PLATFORM_OPTIONS = [
+  { value: 'android', label: 'Android' },
+  { value: 'ios', label: 'iOS' },
+];
+
+const HTTPS_LINKOUT_PATTERN = /^https:\/\/[A-Za-z0-9._~-]+(:[0-9]{1,5})?(\/|\?|$)/;
+
+type CryptoPayoutSettings = {
+  enabled: boolean;
+  assets: string[] | null;
+  networks: string[] | null;
+  blocked_countries: string[] | null;
+  blocked_platforms?: string[] | null;
+  updated_at: string | null;
+  allowed_asset_options?: string[] | null;
+  allowed_network_options?: string[] | null;
+  allowed_platform_options?: string[] | null;
+};
+
+/** Virgül/boşlukla ayrılmış iki harfli ülke kodları → temiz büyük harf listesi. */
+function cryptoCountryCodes(raw: string): string[] {
+  return raw
+    .split(/[^A-Za-z]/)
+    .map((code) => code.toUpperCase())
+    .filter(Boolean);
+}
 
 const styles = themedStyles(() => ({
   field: {
@@ -136,7 +226,9 @@ type Editor =
   | 'support'
   | 'appLaunch'
   | 'updateGate'
-  | 'partnerBanks';
+  | 'partnerBanks'
+  | 'crypto'
+  | 'linkout';
 
 export default function AdminSettingsScreen() {
   const { has } = useAdmin();
@@ -152,6 +244,16 @@ export default function AdminSettingsScreen() {
   const telegramChannel = supportQuery.data?.channels.find((item) => item.channel === 'telegram');
   /** Öneri bankalar: özet satırları bu sorgudan gelir, editör kendi listesinde yeniden okur. */
   const partnerBanksQuery = usePartnerBanks(has('settings.view'));
+  /** Ray canlı DB'de yoksa PGRST202 döner; kart sessizce düşer, hata bağırmaz. */
+  const cryptoQuery = useAdminQuery(
+    useCallback(() => adminRpc<CryptoPayoutSettings>('admin_get_crypto_payout_settings'), []),
+    has('finance.view')
+  );
+  /** Web mağazası bağlantısı; ray canlı DB'de yoksa kart sessizce düşer. */
+  const linkoutQuery = useAdminQuery(
+    useCallback(() => adminRpc<WebLinkoutSettings>('admin_get_web_linkout_settings'), []),
+    has('finance.view')
+  );
 
   const [editor, setEditor] = useState<Editor | null>(null);
   const [reason, setReason] = useState('');
@@ -161,13 +263,38 @@ export default function AdminSettingsScreen() {
   const [platformForm, setPlatformForm] = useState({ language: 'tr', supportEmail: '', minPrice: '', maxPrice: '', maintenance: false });
   const [commissionForm, setCommissionForm] = useState({ ratePercent: '', horizonDays: '1' });
   const [usdForm, setUsdForm] = useState('');
-  const [payoutForm, setPayoutForm] = useState({ provider: '', holdHours: '', minMinor: '', maxMinor: '', batchDay: '5' });
+  const [payoutForm, setPayoutForm] = useState({ provider: '', holdHours: '', minMinor: '', maxMinor: '', weekday: '1' });
+  const [cryptoForm, setCryptoForm] = useState({
+    enabled: false,
+    assets: ['usdt'] as string[],
+    networks: ['tron'] as string[],
+    blocked: 'TR',
+    /** Engellenen mağaza derlemeleri: boş = her cihazdan kayıt serbest. */
+    platforms: [] as string[],
+  });
+  const [linkoutForm, setLinkoutForm] = useState({
+    enabled: false,
+    /** İzin listesi: boş = hiçbir ülkede gösterme. */
+    countries: 'US',
+    platforms: ['android'] as string[],
+    url: 'https://sigochat.com/app/coins',
+  });
   const [countryOrderForm, setCountryOrderForm] = useState<string[]>([...DEFAULT_COUNTRY_ORDER]);
   const [countrySearch, setCountrySearch] = useState('');
   const [supportForm, setSupportForm] = useState({ telegramUrl: '' });
   const [launchForm, setLaunchForm] = useState<AppLaunchConfig>(DEFAULT_APP_LAUNCH_CONFIG);
-  /** Güncelleme kapısı: sürüm + iki dilli canlı not (20270228800000). */
-  const [gateForm, setGateForm] = useState({ min: DEFAULT_MIN_SUPPORTED_VERSION, noteTr: '', noteEn: '' });
+  /** Güncelleme ekranı: hedef işletim sistemi + sürüm + iki dilli canlı not. */
+  const [gateForm, setGateForm] = useState<{
+    min: string;
+    platform: UpdateGatePlatform;
+    noteTr: string;
+    noteEn: string;
+  }>({
+    min: DEFAULT_MIN_SUPPORTED_VERSION,
+    platform: 'all',
+    noteTr: '',
+    noteEn: '',
+  });
 
   const countryNames = useMemo(
     () => new Map((orderQuery.data?.countries ?? []).map((country) => [country.code, country.name_tr])),
@@ -243,6 +370,7 @@ export default function AdminSettingsScreen() {
     if (next === 'updateGate') {
       setGateForm({
         min: data.platform.min_supported_version ?? DEFAULT_MIN_SUPPORTED_VERSION,
+        platform: normalizeUpdateGatePlatform(data.platform.update_gate_platform),
         noteTr: data.platform.update_note_tr ?? '',
         noteEn: data.platform.update_note_en ?? '',
       });
@@ -273,7 +401,24 @@ export default function AdminSettingsScreen() {
         holdHours: data.finance.earnings_hold_hours === null ? '' : String(data.finance.earnings_hold_hours),
         minMinor: String(data.finance.min_withdrawal_minor),
         maxMinor: data.finance.max_withdrawal_minor === null ? '' : String(data.finance.max_withdrawal_minor),
-        batchDay: String(data.finance.payout_batch_day),
+        weekday: String(data.finance.payout_weekday),
+      });
+    }
+    if (next === 'linkout' && linkoutQuery.data) {
+      setLinkoutForm({
+        enabled: Boolean(linkoutQuery.data.enabled),
+        countries: (linkoutQuery.data.countries ?? []).join(', '),
+        platforms: (linkoutQuery.data.platforms ?? []).map((x) => x.toLowerCase()),
+        url: linkoutQuery.data.url ?? 'https://sigochat.com/app/coins',
+      });
+    }
+    if (next === 'crypto' && cryptoQuery.data) {
+      setCryptoForm({
+        enabled: Boolean(cryptoQuery.data.enabled),
+        assets: (cryptoQuery.data.assets ?? ['usdt']).map((x) => x.toLowerCase()),
+        networks: (cryptoQuery.data.networks ?? ['tron']).map((x) => x.toLowerCase()),
+        blocked: (cryptoQuery.data.blocked_countries ?? []).join(', '),
+        platforms: (cryptoQuery.data.blocked_platforms ?? []).map((x) => x.toLowerCase()),
       });
     }
     setEditor(next);
@@ -321,6 +466,7 @@ export default function AdminSettingsScreen() {
           p_note_tr: gateForm.noteTr.trim() || null,
           p_note_en: gateForm.noteEn.trim() || null,
           p_reason: reason.trim(),
+          p_platform: gateForm.platform,
         });
       } else if (editor === 'countryOrder') {
         await adminRpc('admin_set_discover_country_order', {
@@ -365,9 +511,9 @@ export default function AdminSettingsScreen() {
         if (Number.isNaN(minMinor) || (hold !== null && Number.isNaN(hold)) || (maxMinor !== null && Number.isNaN(maxMinor))) {
           throw new Error('Tüm sayı alanları geçerli olmalı.');
         }
-        const batchDay = Number.parseInt(payoutForm.batchDay, 10);
-        if (Number.isNaN(batchDay) || batchDay < 1 || batchDay > 28) {
-          throw new Error('Ödeme günü 1 ile 28 arasında olmalı.');
+        const weekday = Number.parseInt(payoutForm.weekday, 10);
+        if (Number.isNaN(weekday) || weekday < 1 || weekday > 7) {
+          throw new Error('Ödeme günü 1 ile 7 arasında olmalı.');
         }
         await adminRpc('admin_update_payout_settings', {
           p_payout_provider: payoutForm.provider.trim() || null,
@@ -376,12 +522,54 @@ export default function AdminSettingsScreen() {
           p_max_withdrawal_minor: maxMinor,
           p_reason: reason.trim(),
         });
-        if (batchDay !== data?.finance.payout_batch_day) {
-          await adminRpc('admin_set_payout_batch_day', {
-            p_day: batchDay,
+        if (weekday !== data?.finance.payout_weekday || data?.finance.payout_cadence !== 'weekly') {
+          await adminRpc('admin_set_payout_weekday', {
+            p_weekday: weekday,
             p_reason: reason.trim(),
           });
         }
+      } else if (editor === 'linkout') {
+        const allowed = cryptoCountryCodes(linkoutForm.countries);
+        const target = linkoutForm.url.trim();
+        if (allowed.some((code) => code.length !== 2)) {
+          throw new Error('Ülke kodları iki harf olmalı ve virgülle ayrılmalı (örn. US, DE).');
+        }
+        if (allowed.length > 250) throw new Error('En fazla 250 ülke kodu girilebilir.');
+        if (linkoutForm.platforms.some((pl) => pl !== 'ios' && pl !== 'android')) {
+          throw new Error('Yalnızca iOS veya Android derlemesi seçilebilir.');
+        }
+        if (!HTTPS_LINKOUT_PATTERN.test(target) || target.length > 300) {
+          throw new Error('Adres https:// ile başlamalı ve en fazla 300 karakter olmalı.');
+        }
+        if (linkoutForm.enabled && (!allowed.length || !linkoutForm.platforms.length)) {
+          throw new Error('Anahtar açıksa en az bir ülke ve bir derleme seç.');
+        }
+        await adminRpc('admin_set_web_linkout_settings', {
+          p_enabled: linkoutForm.enabled,
+          p_countries: allowed,
+          p_platforms: linkoutForm.platforms,
+          p_url: target,
+          p_reason: reason.trim(),
+        });
+      } else if (editor === 'crypto') {
+        const blocked = cryptoCountryCodes(cryptoForm.blocked);
+        if (!cryptoForm.assets.length) throw new Error('En az bir varlık seç (USDT veya USDC).');
+        if (!cryptoForm.networks.length) throw new Error('En az bir ağ seç (TRC-20, ERC-20, Polygon).');
+        if (blocked.some((code) => code.length !== 2)) {
+          throw new Error('Ülke kodları iki harf olmalı ve virgülle ayrılmalı (örn. TR, NG).');
+        }
+        if (blocked.length > 250) throw new Error('En fazla 250 ülke kodu girilebilir.');
+        if (cryptoForm.platforms.some((pl) => pl !== 'ios' && pl !== 'android')) {
+          throw new Error('Yalnızca iOS veya Android engellenebilir.');
+        }
+        await adminRpc('admin_set_crypto_payout_settings', {
+          p_enabled: cryptoForm.enabled,
+          p_assets: cryptoForm.assets,
+          p_networks: cryptoForm.networks,
+          p_blocked_countries: blocked,
+          p_blocked_platforms: cryptoForm.platforms,
+          p_reason: reason.trim(),
+        });
       }
       setBusy(false);
       setEditor(null);
@@ -390,6 +578,8 @@ export default function AdminSettingsScreen() {
       query.reload();
       orderQuery.reload();
       supportQuery.reload();
+      cryptoQuery.reload();
+      linkoutQuery.reload();
     } catch (caught) {
       setBusy(false);
       setError(caught instanceof Error ? caught.message : 'İşlem tamamlanamadı.');
@@ -446,14 +636,23 @@ export default function AdminSettingsScreen() {
             </SectionCard>
 
             <SectionTitle right={has('settings.manage') ? <ActionPill label="Düzenle" icon="create" onPress={() => open('updateGate')} /> : null}>
-              Güncelleme kapısı
+              Güncelleme ekranı
             </SectionTitle>
             <SectionCard
               title="Eski sürüm uyarısı"
-              subtitle="Bu sürümün altındaki yapılarda yeni özellik bağlantıları açılınca kullanıcı modern bir güncelleme ekranı görür; buton işletim sistemine göre Play Store veya App Store açar."
+              subtitle="Seçilen işletim sistemindeki eski sürüm kullanıcılar uygulamayı kapatıp yeniden açtığında modern güncelleme ekranını görür; buton işletim sistemine göre Play Store veya App Store açar. Görüşme/sohbet sırasında ekran açılmaz."
             >
               <KeyValueList
                 rows={[
+                  {
+                    label: 'Hedef işletim sistemi',
+                    value: (
+                      <StatusBadge
+                        label={updateGatePlatformLabel(data.platform.update_gate_platform)}
+                        tone={normalizeUpdateGatePlatform(data.platform.update_gate_platform) === 'all' ? 'neutral' : 'accent'}
+                      />
+                    ),
+                  },
                   { label: 'Gereken en eski sürüm', value: data.platform.min_supported_version ?? DEFAULT_MIN_SUPPORTED_VERSION },
                   {
                     label: 'Türkçe karşılama notu',
@@ -517,6 +716,12 @@ export default function AdminSettingsScreen() {
                 </View>
               ) : null}
             </SectionCard>
+
+            <MostLovedAdminSection />
+
+            <DiscoverWindowSizeAdminSection />
+
+            <WalletPaymentMethodsAdminSection />
 
             <SectionTitle right={has('settings.manage') ? <ActionPill label="Düzenle" icon="create" onPress={() => open('support')} /> : null}>
               Destek kanalları
@@ -636,13 +841,136 @@ export default function AdminSettingsScreen() {
               <KeyValueList
                 rows={[
                   { label: 'Ödeme sağlayıcı', value: data.finance.payout_provider ?? 'Tanımsız' },
-                  { label: 'Aylık ödeme günü', value: `Her ayın ${data.finance.payout_batch_day}. günü` },
+                  {
+                    label: 'Haftalık ödeme günü',
+                    value:
+                      data.finance.payout_cadence === 'weekly'
+                        ? `Her hafta ${PAYOUT_WEEKDAY_NAMES[data.finance.payout_weekday] ?? data.finance.payout_weekday}`
+                        : `Aylık: ayın ${data.finance.payout_batch_day}. günü`,
+                  },
                   { label: 'Bekleme süresi', value: data.finance.earnings_hold_hours === null ? 'Tanımsız' : `${fmtNumber(data.finance.earnings_hold_hours)} saat` },
                   { label: 'Min. çekim', value: fmtMoney(data.finance.min_withdrawal_minor) },
                   { label: 'Maks. çekim', value: data.finance.max_withdrawal_minor === null ? 'Sınırsız' : fmtMoney(data.finance.max_withdrawal_minor) },
                 ]}
               />
             </SectionCard>
+
+            {cryptoQuery.data ? (
+              <>
+                <SectionTitle
+                  right={
+                    has('finance.settings') ? (
+                      <ActionPill label="Düzenle" icon="create" onPress={() => open('crypto')} />
+                    ) : null
+                  }
+                >
+                  Kripto varış adresleri
+                </SectionTitle>
+                <SectionCard>
+                  <KeyValueList
+                    rows={[
+                      {
+                        label: 'Kanal',
+                        value: (
+                          <StatusBadge
+                            label={cryptoQuery.data.enabled ? 'Açık' : 'Kapalı'}
+                            tone={cryptoQuery.data.enabled ? 'success' : 'neutral'}
+                          />
+                        ),
+                      },
+                      {
+                        label: 'Varlıklar',
+                        value:
+                          (cryptoQuery.data.assets ?? [])
+                            .map((asset) => CRYPTO_ASSET_LABELS[asset.toLowerCase()] ?? asset)
+                            .join(', ') || 'Tanımsız',
+                      },
+                      {
+                        label: 'Ağlar',
+                        value:
+                          (cryptoQuery.data.networks ?? [])
+                            .map((net) => CRYPTO_NETWORK_LABELS[net.toLowerCase()] ?? net)
+                            .join(', ') || 'Tanımsız',
+                      },
+                      {
+                        label: 'Ödeme yapılmayan ülkeler',
+                        value: (cryptoQuery.data.blocked_countries ?? []).join(', ') || 'Yok',
+                      },
+                      {
+                        label: 'Kapalı cihazlar',
+                        value:
+                          (cryptoQuery.data.blocked_platforms ?? [])
+                            .map((pl) => CRYPTO_PLATFORM_LABELS[pl.toLowerCase()] ?? pl)
+                            .join(', ') || 'Yok',
+                      },
+                      {
+                        label: 'Son güncelleme',
+                        value: cryptoQuery.data.updated_at ? fmtDateTime(cryptoQuery.data.updated_at) : '—',
+                      },
+                    ]}
+                  />
+                </SectionCard>
+                <InfoBanner tone={cryptoQuery.data.enabled ? 'warning' : 'info'}>
+                  Kripto burada yalnızca ödemenin ulaşacağı adrestir; kazanç ve çekim tutarları dolar
+                  üzerinden yazılmaya devam eder. Mağaza kuralları gereği kullanıcıya coin bakiyesi,
+                  fiyat veya bozdurma gösterilmez; adresi kullanıcı kendisi beyan eder.
+                </InfoBanner>
+              </>
+            ) : null}
+
+            {linkoutQuery.data ? (
+              <>
+                <SectionTitle
+                  right={
+                    has('finance.settings') ? (
+                      <ActionPill label="Düzenle" icon="create" onPress={() => open('linkout')} />
+                    ) : null
+                  }
+                >
+                  Web mağazası bağlantısı
+                </SectionTitle>
+                <SectionCard>
+                  <KeyValueList
+                    rows={[
+                      {
+                        label: 'Bağlantı',
+                        value: (
+                          <StatusBadge
+                            label={linkoutQuery.data.enabled ? 'Açık' : 'Kapalı'}
+                            tone={linkoutQuery.data.enabled ? 'success' : 'neutral'}
+                          />
+                        ),
+                      },
+                      {
+                        label: 'İzinli ülkeler',
+                        value: (linkoutQuery.data.countries ?? []).join(', ') || 'Yok (hiçbir ülke görmez)',
+                      },
+                      {
+                        label: 'Göründüğü derlemeler',
+                        value:
+                          (linkoutQuery.data.platforms ?? [])
+                            .map((pl) => CRYPTO_PLATFORM_LABELS[pl.toLowerCase()] ?? pl)
+                            .join(', ') || 'Yok',
+                      },
+                      { label: 'Adres', value: linkoutQuery.data.url ?? '—' },
+                      {
+                        label: 'Son güncelleme',
+                        value: linkoutQuery.data.updated_at
+                          ? fmtDateTime(linkoutQuery.data.updated_at)
+                          : '—',
+                      },
+                    ]}
+                  />
+                </SectionCard>
+                <InfoBanner tone="warning">
+                  Bu bağlantı mağaza dışı ödemeye yönlendirir ve izin listesiyle çalışır: listeye
+                  yazılmayan ülkede veya derlemede hiçbir kullanıcı göremez. Google Play External
+                  Content Links yalnızca ABD içindir, kayıt + onay + servis ücreti gerektirir; Apple
+                  external purchase entitlement AB ülkeleri + Brezilya + Japonya içindir ve ayrı
+                  başvuru ister. Onay gelmeden açmak iki mağazada da ihlal sayılır.
+                </InfoBanner>
+              </>
+            ) : null}
 
             {has('finance.view') || has('commission.manage') ? <CommissionHistory /> : null}
           </>
@@ -712,11 +1040,11 @@ export default function AdminSettingsScreen() {
 
       <ReasonSheet
         visible={editor === 'updateGate'}
-        title="Güncelleme kapısı"
-        description="Eski sürümdeki kullanıcıya gösterilecek en küçük sürümü ve karşılama notunu belirler. Kaydettiğin an canlıya yansır, sürüm yayınlamak gerekmez."
+        title="Güncelleme ekranı"
+        description="Hedef işletim sistemini, gereken en küçük sürümü ve karşılama notunu belirler. Kaydettiğin an canlıya yansır; kullanıcılar uygulamayı kapatıp yeniden açtığında ekranı görür. Görüşme, canlı yayın veya sohbet sırasında gösterilmez."
         reason={reason}
         onChangeReason={setReason}
-        confirmLabel="Kaydet"
+        confirmLabel="Yayınla"
         busy={busy}
         error={error}
         confirmDisabled={reason.trim().length < 3 || !normalizeVersion(gateForm.min)}
@@ -724,7 +1052,20 @@ export default function AdminSettingsScreen() {
         onConfirm={save}
       >
         <AppText variant="caption" color={colors.textSecondary}>
-          Gereken en eski sürüm (ör. 1.3.0)
+          Hedef işletim sistemi
+        </AppText>
+        <ChipBar
+          options={UPDATE_GATE_PLATFORMS}
+          value={gateForm.platform}
+          onChange={(value) =>
+            setGateForm((current) => ({
+              ...current,
+              platform: normalizeUpdateGatePlatform(value),
+            }))
+          }
+        />
+        <AppText variant="caption" color={colors.textSecondary}>
+          Gereken en eski sürüm (ör. 1.3.0; kapatmak için 1.0.0)
         </AppText>
         <TextInput
           value={gateForm.min}
@@ -767,16 +1108,18 @@ export default function AdminSettingsScreen() {
           {gateForm.noteEn.trim().length}/{MAX_UPDATE_NOTE}
         </AppText>
         <InfoBanner tone="danger">
-          Buraya yazacağın sürüm, mağazadaki yayınlayacağın sürümden yüksek olmasın: o zaman
-          güncel kullanıcılar da kapıya takılır. Uygulamanın OTA kanalı olmadığı için ekran
-          yalnızca bu özelliği içeren yapılardan itibaren görünür; daha eski yapılardaki
-          kullanıcı bildirimin kendi metnini okur.
+          Buraya yazacağın sürüm, mağazadaki yayınlanan sürümden yüksek olmasın: o zaman
+          güncel kullanıcılar da güncelleme ekranına takılır. Uygulamanın OTA kanalı olmadığı
+          için ekran yalnızca güncelleme ekranını içeren yeni yapılardan itibaren görünür.
+          1.0.0 yazarsan açılış ekranı kimseye gösterilmez.
         </InfoBanner>
         <AppText variant="small" color={colors.textSecondary}>
-          Kapı iki yerde çalışır: bildirimin `data.min_version` alanı kullanıcının yapımla
-          çelişirse bağlantı hiç açılmaz, ve yapımda olmayan bir rotaya giden bağlantı aynı
-          ekranı karşılar. Toplu duyuruda bağlantı alanına /update-required?reason=version
-          yazarak herkesi tek dokunuşla bu ekrana da gönderebilirsin.
+          Seçilen işletim sistemindeki eski sürüm kullanıcılar uygulamayı tamamen kapatıp
+          yeniden açtığında bu ekranı görür. Görüşme, canlı yayın veya sohbet sırasında ekran
+          açılmaz; uygulama arka plandan öne gelince de gösterilmez. Ek olarak bildirimin
+          `data.min_version` alanı ve yapımda olmayan rotaya giden bağlantı kapısı çalışmaya
+          devam eder; toplu duyurudaki “Güncelleme ekranı” düğmesi bağlantıyı kendiliğinden
+          doldurur.
         </AppText>
         <AppText variant="small" color={colors.textSecondary}>
           Mağaza bağlantısı işletim sistemine göre seçilir: Android {"→"} {PLAY_STORE_URL} · iOS
@@ -787,7 +1130,12 @@ export default function AdminSettingsScreen() {
           tone="neutral"
           disabled={busy}
           onPress={() =>
-            setGateForm({ min: DEFAULT_MIN_SUPPORTED_VERSION, noteTr: '', noteEn: '' })
+            setGateForm({
+              min: DEFAULT_MIN_SUPPORTED_VERSION,
+              platform: 'all',
+              noteTr: '',
+              noteEn: '',
+            })
           }
         />
       </ReasonSheet>
@@ -1057,14 +1405,11 @@ export default function AdminSettingsScreen() {
           placeholderTextColor={colors.muted}
           style={styles.field}
         />
-        <AppText variant="caption" color={colors.textSecondary}>Aylık ödeme günü (1–28)</AppText>
-        <TextInput
-          value={payoutForm.batchDay}
-          onChangeText={(value) => setPayoutForm({ ...payoutForm, batchDay: value })}
-          keyboardType="number-pad"
-          placeholder="5"
-          placeholderTextColor={colors.muted}
-          style={styles.field}
+        <AppText variant="caption" color={colors.textSecondary}>Haftalık ödeme günü (Europe/Istanbul)</AppText>
+        <ChipBar
+          options={PAYOUT_WEEKDAYS}
+          value={payoutForm.weekday}
+          onChange={(value) => setPayoutForm({ ...payoutForm, weekday: value })}
         />
         <AppText variant="caption" color={colors.textSecondary}>Kazanç bekleme süresi (saat)</AppText>
         <TextInput
@@ -1098,6 +1443,195 @@ export default function AdminSettingsScreen() {
             />
           </View>
         </View>
+      </ReasonSheet>
+
+      <ReasonSheet
+        visible={editor === 'crypto'}
+        title="Kripto varış adresleri"
+        description="Kapalıyken uygulamada kripto seçeneği hiç görünmez; açıkken bile kapalı ülke kodlarında veya engelli mağaza derlemesinde teklif edilmez."
+        reason={reason}
+        onChangeReason={setReason}
+        confirmLabel="Kaydet"
+        busy={busy}
+        error={error}
+        confirmDisabled={reason.trim().length < 3}
+        onCancel={close}
+        onConfirm={save}
+      >
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <ActionPill
+            label={cryptoForm.enabled ? 'Kanal açık ✓' : 'Kanalı aç'}
+            tone="accent"
+            onPress={() => setCryptoForm({ ...cryptoForm, enabled: true })}
+          />
+          <ActionPill
+            label={cryptoForm.enabled ? 'Kanalı kapat' : 'Kanal kapalı ✓'}
+            tone="neutral"
+            onPress={() => setCryptoForm({ ...cryptoForm, enabled: false })}
+          />
+        </View>
+        <AppText variant="caption" color={colors.textSecondary}>İzin verilen varlıklar</AppText>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          {CRYPTO_ASSET_OPTIONS.map((option) => (
+            <ActionPill
+              key={option.value}
+              label={
+                cryptoForm.assets.includes(option.value) ? `${option.label} ✓` : option.label
+              }
+              tone={cryptoForm.assets.includes(option.value) ? 'accent' : 'neutral'}
+              onPress={() =>
+                setCryptoForm({
+                  ...cryptoForm,
+                  assets: cryptoForm.assets.includes(option.value)
+                    ? cryptoForm.assets.filter((value) => value !== option.value)
+                    : [...cryptoForm.assets, option.value],
+                })
+              }
+            />
+          ))}
+        </View>
+        <AppText variant="caption" color={colors.textSecondary}>İzin verilen ağlar</AppText>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          {CRYPTO_NETWORK_OPTIONS.map((option) => (
+            <ActionPill
+              key={option.value}
+              label={
+                cryptoForm.networks.includes(option.value) ? `${option.label} ✓` : option.label
+              }
+              tone={cryptoForm.networks.includes(option.value) ? 'accent' : 'neutral'}
+              onPress={() =>
+                setCryptoForm({
+                  ...cryptoForm,
+                  networks: cryptoForm.networks.includes(option.value)
+                    ? cryptoForm.networks.filter((value) => value !== option.value)
+                    : [...cryptoForm.networks, option.value],
+                })
+              }
+            />
+          ))}
+        </View>
+        <AppText variant="caption" color={colors.textSecondary}>
+          Mağaza derlemesi acil kapısı
+        </AppText>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          {CRYPTO_PLATFORM_OPTIONS.map((option) => {
+            const off = cryptoForm.platforms.includes(option.value);
+            return (
+              <ActionPill
+                key={option.value}
+                label={off ? `${option.label} kaydı kapalı ✓` : `${option.label} kaydı açık`}
+                tone={off ? 'danger' : 'neutral'}
+                onPress={() =>
+                  setCryptoForm({
+                    ...cryptoForm,
+                    platforms: off
+                      ? cryptoForm.platforms.filter((value) => value !== option.value)
+                      : [...cryptoForm.platforms, option.value],
+                  })
+                }
+              />
+            );
+          })}
+        </View>
+        <AppText variant="small" color={colors.muted}>
+          Kapalı derleme yalnızca yeni kripto adresi eklemeyi durdurur; eklenmiş adresin ödemesi
+          engellenmez. Mağaza incelemesinde tek tuşla geri alınabilir.
+        </AppText>
+        <AppText variant="caption" color={colors.textSecondary}>
+          Ödeme yapılmayan ülke kodları (virgülle)
+        </AppText>
+        <TextInput
+          value={cryptoForm.blocked}
+          onChangeText={(value) => setCryptoForm({ ...cryptoForm, blocked: value })}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          placeholder="TR"
+          placeholderTextColor={colors.muted}
+          style={styles.field}
+        />
+        <AppText variant="small" color={colors.muted}>
+          TCMB yönetmeliği nedeniyle Türkiye varsayılan olarak kapalıdır; kaldırmadan önce hukuki
+          değerlendirmeni yap.
+        </AppText>
+      </ReasonSheet>
+
+      <ReasonSheet
+        visible={editor === 'linkout'}
+        title="Web mağazası bağlantısı"
+        description="Kapalıyken bağlantı hiçbir yerde görünmez. Açıkken bile yalnızca seçili ülkelerdeki ve seçili derlemelerdeki kullanıcı görür; liste izin listesidir, blok listesi değil."
+        reason={reason}
+        onChangeReason={setReason}
+        confirmLabel="Kaydet"
+        busy={busy}
+        error={error}
+        confirmDisabled={reason.trim().length < 3}
+        onCancel={close}
+        onConfirm={save}
+      >
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <ActionPill
+            label={linkoutForm.enabled ? 'Bağlantı açık ✓' : 'Bağlantıyı aç'}
+            tone="accent"
+            onPress={() => setLinkoutForm({ ...linkoutForm, enabled: true })}
+          />
+          <ActionPill
+            label={linkoutForm.enabled ? 'Bağlantıyı kapat' : 'Bağlantı kapalı ✓'}
+            tone="neutral"
+            onPress={() => setLinkoutForm({ ...linkoutForm, enabled: false })}
+          />
+        </View>
+        <AppText variant="caption" color={colors.textSecondary}>
+          Göründüğü mağaza derlemeleri
+        </AppText>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          {LINKOUT_PLATFORM_OPTIONS.map((option) => {
+            const on = linkoutForm.platforms.includes(option.value);
+            return (
+              <ActionPill
+                key={option.value}
+                label={on ? `${option.label} ✓` : option.label}
+                tone={on ? 'accent' : 'neutral'}
+                onPress={() =>
+                  setLinkoutForm({
+                    ...linkoutForm,
+                    platforms: on
+                      ? linkoutForm.platforms.filter((value) => value !== option.value)
+                      : [...linkoutForm.platforms, option.value],
+                  })
+                }
+              />
+            );
+          })}
+        </View>
+        <AppText variant="caption" color={colors.textSecondary}>
+          İzinli ülke kodları (virgülle)
+        </AppText>
+        <TextInput
+          value={linkoutForm.countries}
+          onChangeText={(value) => setLinkoutForm({ ...linkoutForm, countries: value })}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          placeholder="US"
+          placeholderTextColor={colors.muted}
+          style={styles.field}
+        />
+        <AppText variant="caption" color={colors.textSecondary}>
+          Web mağazası adresi
+        </AppText>
+        <TextInput
+          value={linkoutForm.url}
+          onChangeText={(value) => setLinkoutForm({ ...linkoutForm, url: value })}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          placeholder="https://sigochat.com/app/coins"
+          placeholderTextColor={colors.muted}
+          style={styles.field}
+        />
+        <AppText variant="small" color={colors.muted}>
+          Play onayı gelmeden yalnızca US + Android hedefi önerilir; Apple için AB + BR + JP
+          başvurusu onaylanmadan iOS derlemesinde açma.
+        </AppText>
       </ReasonSheet>
 
       <ReasonSheet

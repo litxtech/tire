@@ -48,16 +48,26 @@ export function feedRankScore(
 /**
  * Yüklenen pencereleri puana göre sıralar. Eşitlikte önce yeni gönderi, sonra
  * kimlik gelir; böylece liste her açılışta aynı, temiz sırayı üretir.
+ *
+ * `onlineIds` verilirse yazarı çevrimiçi olan pencereler — resimli/resimsiz
+ * ayrımı yapılmadan — listenin en üstünde durur (Keşfet kişi listesindeki
+ * çevrimiçi önceliğiyle aynı kural); iki grup kendi içinde puana göre dizilir.
  */
 export function rankFeedPosts(
   posts: FeedPost[],
-  signals: ReadonlyMap<string, FeedAuthorSignal>
+  signals: ReadonlyMap<string, FeedAuthorSignal>,
+  onlineIds?: ReadonlySet<string>
 ): FeedPost[] {
   const now = Date.now();
   return posts
-    .map((post) => ({ post, score: feedRankScore(post, signals.get(post.userId), now) }))
+    .map((post) => ({
+      post,
+      online: onlineIds?.has(post.userId) ? 1 : 0,
+      score: feedRankScore(post, signals.get(post.userId), now),
+    }))
     .sort(
       (a, b) =>
+        b.online - a.online ||
         b.score - a.score ||
         b.post.createdAt.localeCompare(a.post.createdAt) ||
         b.post.id.localeCompare(a.post.id)

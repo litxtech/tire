@@ -73,6 +73,7 @@ export interface AgencyRow {
   name: string;
   slug: string;
   country_code: string;
+  logo_url: string | null;
   status: string;
   verification_status: string;
   agency_level: number;
@@ -137,6 +138,7 @@ export interface AgencyDetail {
     member_id: string;
     user_id: string;
     username: string;
+    avatar_url: string | null;
     role: string;
     status: string;
     joined_at: string | null;
@@ -219,6 +221,10 @@ export interface AgencyPayoutProfileRow {
   currency_code: string;
   verification_status: string;
   created_at: string;
+  /** admin_agency_payout_profiles kripto satırlarını ham adresle verir. */
+  crypto_network?: string | null;
+  crypto_asset?: string | null;
+  crypto_address?: string | null;
 }
 
 export interface AgencyFraudRow {
@@ -285,65 +291,8 @@ export interface AgencySettings {
   attribution_window_days: number;
   exclusivity_default: boolean;
   payout_provider: string | null;
-  verification_required_countries: string[] | null;
   applications_open: boolean;
   commission_hold_days: number;
   updated_at: string | null;
 }
 
-/** agency_documents satırı (tablo RPC dışında okunamaz). */
-export interface AgencyDocumentRow {
-  id: string;
-  kind: string;
-  storage_path: string;
-  original_name: string | null;
-  mime_type: string | null;
-  size_bytes: number | null;
-  document_status: string;
-  review_note: string | null;
-  created_at: string;
-}
-
-export interface AgencyVerificationPayoutProfile {
-  id: string;
-  payout_method: string;
-  currency_code: string;
-  country_code: string | null;
-  account_holder_name: string;
-  provider_reference_masked: string | null;
-  verification_status: string;
-  active: boolean;
-  is_default: boolean;
-  review_note: string | null;
-  created_at: string;
-}
-
-/** agency_verification_overview — ajans paneliyle aynı sözleşme. */
-export interface AgencyVerificationOverview {
-  agency_id: string;
-  agency_status: string;
-  verification_status: string;
-  required_kinds: string[];
-  present_kinds: string[];
-  missing_kinds: string[];
-  documents: AgencyDocumentRow[];
-  document_count: number;
-  payout_profiles: AgencyVerificationPayoutProfile[];
-  payout_ready: boolean;
-  agreement_accepted: boolean;
-  contact_ready: boolean;
-  can_submit: boolean;
-  checklist: { key: string; done: boolean }[];
-}
-
-/** Belge listesi hem ajans kaydı hem başvuru jsonb aynası için düzleştirilir. */
-export interface FlatAgencyDocument {
-  id: string | null;
-  kind: string;
-  path: string;
-  mime_type: string | null;
-  size_bytes: number | null;
-  status: string | null;
-  note: string | null;
-  created_at: string | null;
-}

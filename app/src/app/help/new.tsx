@@ -76,7 +76,7 @@ export default function NewTicketScreen() {
     try {
       const ticket = await createTicket(category, cleanSubject, cleanBody);
       Alert.alert(t('help.title'), t('help.createSuccess'), [
-        { text: 'OK', onPress: () => router.replace(`/help/${ticket.id}`) },
+        { text: t('common.ok'), onPress: () => router.replace(`/help/${ticket.id}`) },
       ]);
     } catch (err) {
       setError(t(err instanceof DataError ? err.messageKey : 'help.createFailed'));

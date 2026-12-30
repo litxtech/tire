@@ -5,33 +5,33 @@ export const THEMATIC_A2 = {
     vsBigo: {
       slug: 'sigo-vs-bigo-live',
       title: 'Sigo vs BIGO Live — Chat privado 1v1 o salas en vivo',
-      desc: 'Sigo vs BIGO Live: comparación neutral de chat privado 18+, llamadas 1v1 solo con consentimiento y sin salas públicas. BIGO Live es otra app, sin afiliación con Sigo.',
+      desc: 'Sigo vs BIGO Live: comparación neutral de chat privado 18+, llamadas 1v1 solo con consentimiento y con salas públicas opcionales. BIGO Live es otra app, sin afiliación con Sigo.',
       h1: 'Sigo vs BIGO Live: chat privado 1v1 y llamadas con consentimiento',
       intro: 'BIGO Live y Sigo tienen formatos distintos. BIGO Live se centra en transmisiones públicas en vivo; Sigo se centra en conversaciones privadas para adultos y llamadas uno a uno.',
       sections: [
-        { h: 'Formatos distintos', p: 'BIGO Live es conocida por salas de transmisión pública en vivo. Sigo no tiene feed público ni salas en vivo: ves perfiles adultos cercanos, envías mensajes privados y llamas solo desde un chat existente cuando ambos aceptan.' },
+        { h: 'Formatos distintos', p: 'BIGO Live es conocida por salas de transmisión pública en vivo. En Sigo el feed ve las salas en vivo son opcionales: ves perfiles adultos cercanos, envías mensajes privados y llamas solo desde un chat existente cuando ambos aceptan.' },
         { h: 'Sin afiliación ni marcas copiadas', p: 'BIGO Live es una app separada de otro desarrollador y no está afiliada, patrocina ni respalda a Sigo. Las marcas y logos pertenecen a sus dueños; no copiamos logos ni interfaces de la competencia.' },
         { h: 'Traducción, monedas y privacidad', p: 'Sigo traduce mensajes escritos dentro del chat y mantiene el original visible; el audio hablado no se traduce automáticamente. Descubrir usa distancia aproximada. Las monedas para regalos virtuales son opcionales y la tarifa por minuto se muestra antes de conectar.' },
       ],
       faqs: [
         { q: '¿Sigo es lo mismo que BIGO Live?', a: 'No. Sigo es una app independiente de chat y llamadas 18+ publicada por LITXTECH LTD. BIGO Live es otra app, sin afiliación, patrocinio ni respaldo de Sigo.' },
-        { q: '¿Sigo tiene transmisiones públicas en vivo?', a: 'No. Sigo se centra en mensajes privados y llamadas 1v1 solo con consentimiento, sin feed público ni salas en vivo.' },
+        { q: '¿Sigo tiene transmisiones públicas en vivo?', a: 'No. Sigo se centra en mensajes privados y llamadas 1v1 solo con consentimiento, con el feed y las salas en vivo opcionales.' },
         { q: '¿Puedo mantener la cámara apagada en Sigo?', a: 'Sí. El chat de texto y las llamadas de voz funcionan sin cámara, y cualquiera puede rechazar una llamada o terminar la conversación.' },
       ],
     },
     whySigo: {
       slug: 'por-que-sigo',
-      title: 'Por qué elegir Sigo — Chat privado 18+ sin feed público',
-      desc: 'Por qué elegir Sigo: mensajes privados 18+, perfiles por distancia aproximada, traducción en el chat, llamadas con consentimiento y sin feed público ni carrera de seguidores. Gratis.',
+      title: 'Por qué elegir Sigo — Chat privado 18+ con feed opcional',
+      desc: 'Por qué elegir Sigo: mensajes privados 18+, perfiles por distancia aproximada, traducción en el chat, llamadas con consentimiento, feed opcional y sin carrera de seguidores. Gratis.',
       h1: 'Por qué elegir Sigo: conversaciones privadas y tranquilas para adultos 18+.',
       intro: 'Sigo está pensado para adultos que quieren una app privada centrada en el chat y no un escenario público: perfiles primero, traducción de mensajes escritos y llamadas solo cuando ambos aceptan.',
       sections: [
-        { h: 'Primero el chat, sin feed público', p: 'No hay feed público, contador de seguidores ni sala en vivo. Lees un perfil cercano, envías un mensaje y respondes a tu ritmo; puedes ignorar, bloquear o reportar cuando quieras.' },
+        { h: 'Primero el chat, con feed opcional', p: 'El feed es opcional, contador de seguidores ni sala en vivo. Lees un perfil cercano, envías un mensaje y respondes a tu ritmo; puedes ignorar, bloquear o reportar cuando quieras.' },
         { h: 'Cerca sin ubicación exacta', p: 'Descubrir ordena los perfiles solo por distancia aproximada, nunca por tu dirección exacta. Puedes cambiar el permiso de ubicación en tu teléfono y en la app cuando quieras.' },
         { h: 'Límites honestos y extras opcionales', p: 'Sigo se descarga gratis y los mensajes son gratis. Las monedas para regalos virtuales y extras son opcionales, la tarifa por minuto se muestra antes de conectar y el audio hablado no se traduce automáticamente.' },
       ],
       faqs: [
-        { q: '¿Qué diferencia a Sigo de las apps de ruleta de vídeo?', a: 'Sigo no tiene ruleta aleatoria de cámara ni feed público. Primero ves perfiles, luego escribes en privado y solo llamas por voz o vídeo cuando ambos adultos aceptan.' },
+        { q: '¿Qué diferencia a Sigo de las apps de ruleta de vídeo?', a: 'Sigo no tiene ruleta aleatoria de cámara y el feed es opcional. Primero ves perfiles, luego escribes en privado y solo llamas por voz o vídeo cuando ambos adultos aceptan.' },
         { q: '¿Sigo es gratis?', a: 'Descargar Sigo, explorar perfiles y enviar mensajes privados es gratis. Las monedas para regalos virtuales y extras son opcionales.' },
         { q: '¿Quién publica Sigo?', a: 'Sigo lo publica LITXTECH LTD, una sociedad limitada registrada en Inglaterra y Gales, número de compañía 16745093.' },
       ],
@@ -43,7 +43,7 @@ export const THEMATIC_A2 = {
       h1: '¿Sigo es seguro? Cómo funcionan la privacidad, el bloqueo y los reportes.',
       intro: 'Sigo es una app 18+ publicada por LITXTECH LTD, registrada en Inglaterra y Gales (compañía 16745093). La seguridad se basa en chats privados por defecto, distancia aproximada y herramientas que controlas.',
       sections: [
-        { h: 'Privado por defecto', p: 'No hay feed público ni sala en vivo. Los chats quedan dentro de la conversación, Descubrir muestra solo distancia aproximada y tu dirección exacta nunca se comparte con otras personas.' },
+        { h: 'Privado por defecto', p: 'El feed es opcional y no hay sala en vivo. Los chats quedan dentro de la conversación, Descubrir muestra solo distancia aproximada y tu dirección exacta nunca se comparte con otras personas.' },
         { h: 'Herramientas en tus manos', p: 'Bloquear y reportar están disponibles en perfiles, chats y pantallas de llamada. Cualquiera puede rechazar una llamada, mantener la cámara apagada, pasar a voz o terminar sin explicar.' },
         { h: 'Funciones honestas', p: 'La traducción en el chat funciona con mensajes escritos y mantiene el original visible; el audio hablado no se traduce automáticamente. Las llamadas requieren acuerdo de ambos adultos y las monedas o funciones VIP son opcionales.' },
       ],
@@ -126,7 +126,7 @@ export const THEMATIC_A2 = {
       title: 'Ideas para el primer mensaje — Aperturas amables en Sigo',
       desc: 'Ideas para el primer mensaje en Sigo: aperturas cortas y respetuosas basadas en el perfil cercano, cómo hacer una pregunta abierta y qué evitar. Chat privado 18+ con traducción.',
       h1: 'Ideas para el primer mensaje que inician una conversación 18+ tranquila.',
-      intro: 'Un buen primer mensaje demuestra que leíste el perfil y mantiene la presión baja. En Sigo no hay feed público ni carrera de seguidores, así que un saludo sencillo basado en algo concreto funciona bien.',
+      intro: 'Un buen primer mensaje demuestra que leíste el perfil y mantiene la presión baja. En Sigo el feed es opcional y no hay carrera de seguidores, así que un saludo sencillo basado en algo concreto funciona bien.',
       sections: [
         { h: 'Aperturas que puedes probar', p: 'Prueba: “Hola, me llamó tu foto de la costa: ¿cuál es tu lugar favorito cerca?” o “¡Hola! Vi que te gusta intercambiar idiomas, ¿cuáles practicas?”. Mantenlo corto y amable.' },
         { h: 'Pregunta, no exijas', p: 'Haz una pregunta sencilla y acepta cualquier respuesta, incluso ninguna. No empieces con peticiones explícitas, preguntas de dinero ni presión para llamar; el consentimiento y la comodidad van primero.' },
@@ -144,7 +144,7 @@ export const THEMATIC_A2 = {
     vsBigo: {
       slug: 'sigo-vs-bigo-live',
       title: 'Sigo vs BIGO Live — Chat privado 1v1 ou salas ao vivo?',
-      desc: 'Sigo vs BIGO Live: comparação neutra de chat privado 18+, chamadas 1v1 só com acordo e sem salas públicas. O BIGO Live é outro app, sem afiliação com o Sigo.',
+      desc: 'Sigo vs BIGO Live: comparação neutra de chat privado 18+, chamadas 1v1 só com acordo e com salas públicas opcionais. O BIGO Live é outro app, sem afiliação com o Sigo.',
       h1: 'Sigo vs BIGO Live: chat privado 1v1 e chamadas com consentimento',
       intro: 'BIGO Live e Sigo têm formatos diferentes. O BIGO Live gira em torno de transmissões públicas ao vivo; o Sigo gira em torno de conversas privadas para adultos e chamadas um a um.',
       sections: [
@@ -154,18 +154,18 @@ export const THEMATIC_A2 = {
       ],
       faqs: [
         { q: 'O Sigo é a mesma coisa que o BIGO Live?', a: 'Não. O Sigo é um app independente de chat e chamadas 18+ publicado pela LITXTECH LTD. O BIGO Live é outro app, sem afiliação, patrocínio ou apoio do Sigo.' },
-        { q: 'O Sigo tem transmissões públicas ao vivo?', a: 'Não. O Sigo foca em mensagens privadas e chamadas 1v1 só com consentimento, sem feed público e sem salas ao vivo.' },
+        { q: 'O Sigo tem transmissões públicas ao vivo?', a: 'Não. O Sigo foca em mensagens privadas e chamadas 1v1 só com consentimento, com feed e salas ao vivo opcionais.' },
         { q: 'Posso ficar com a câmera desligada no Sigo?', a: 'Sim. Chat de texto e chamadas de voz funcionam sem câmera, e qualquer lado pode recusar uma chamada ou encerrar a conversa.' },
       ],
     },
     whySigo: {
       slug: 'por-que-sigo',
-      title: 'Por que escolher o Sigo — Chat privado 18+ sem feed público',
-      desc: 'Por que escolher o Sigo: mensagens privadas 18+, perfis por distância aproximada, tradução no chat, chamadas com consentimento e sem feed público nem corrida por seguidores. Grátis.',
+      title: 'Por que escolher o Sigo — Chat privado 18+ com feed opcional',
+      desc: 'Por que escolher o Sigo: mensagens privadas 18+, perfis por distância aproximada, tradução no chat, chamadas com consentimento, feed opcional e sem corrida por seguidores. Grátis.',
       h1: 'Por que escolher o Sigo: conversas privadas e tranquilas para adultos 18+.',
       intro: 'O Sigo foi feito para adultos que querem um app privado focado em conversa em vez de um palco público: perfis primeiro, tradução de mensagens escritas e chamadas só quando as duas pessoas concordam.',
       sections: [
-        { h: 'Conversa primeiro, sem feed público', p: 'Não existe feed público, contagem de seguidores nem sala ao vivo. Você lê um perfil próximo, envia uma mensagem e responde no seu ritmo; pode ignorar, bloquear ou denunciar quando quiser.' },
+        { h: 'Conversa primeiro, com feed opcional', p: 'Não existe feed público, contagem de seguidores nem sala ao vivo. Você lê um perfil próximo, envia uma mensagem e responde no seu ritmo; pode ignorar, bloquear ou denunciar quando quiser.' },
         { h: 'Perto sem localização exata', p: 'A aba Descobrir ordena perfis só por distância aproximada, nunca pelo seu endereço exato. Você pode mudar a permissão de localização no celular e no app a qualquer momento.' },
         { h: 'Limites honestos e extras opcionais', p: 'O Sigo é grátis para baixar e as mensagens são grátis. Moedas para presentes virtuais e extras são opcionais, a taxa por minuto aparece antes de conectar e áudio falado não é traduzido automaticamente.' },
       ],
@@ -182,7 +182,7 @@ export const THEMATIC_A2 = {
       h1: 'O Sigo é seguro? Como funcionam privacidade, bloqueio e denúncias.',
       intro: 'O Sigo é um app 18+ publicado pela LITXTECH LTD, registrada na Inglaterra e no País de Gales (empresa 16745093). A segurança vem de chats privados por padrão, distância aproximada e ferramentas que você controla.',
       sections: [
-        { h: 'Privado por padrão', p: 'Não há feed público nem sala ao vivo. Os chats ficam dentro da conversa, a aba Descobrir mostra só distância aproximada e seu endereço exato nunca é compartilhado com outras pessoas.' },
+        { h: 'Privado por padrão', p: 'O feed é opcional e não há sala ao vivo. Os chats ficam dentro da conversa, a aba Descobrir mostra só distância aproximada e seu endereço exato nunca é compartilhado com outras pessoas.' },
         { h: 'Ferramentas nas suas mãos', p: 'Bloquear e denunciar estão disponíveis em perfis, chats e telas de chamada. Qualquer lado pode recusar uma chamada, manter a câmera desligada, mudar para voz ou encerrar sem explicar.' },
         { h: 'Recursos honestos', p: 'A tradução no chat funciona em mensagens escritas e mantém o original visível; áudio falado não é traduzido automaticamente. Chamadas precisam do acordo dos dois adultos e moedas ou recursos VIP são opcionais.' },
       ],
@@ -265,7 +265,7 @@ export const THEMATIC_A2 = {
       title: 'Ideias para a primeira mensagem — Aberturas gentis no Sigo',
       desc: 'Ideias para a primeira mensagem no Sigo: aberturas curtas e respeitosas baseadas no perfil próximo, como fazer uma pergunta aberta e o que evitar. Chat privado 18+ com tradução.',
       h1: 'Ideias para a primeira mensagem que começam uma conversa 18+ tranquila.',
-      intro: 'Uma boa primeira mensagem mostra que você leu o perfil e mantém a pressão baixa. No Sigo não há feed público nem corrida por seguidores, então um oi simples baseado em algo específico funciona bem.',
+      intro: 'Uma boa primeira mensagem mostra que você leu o perfil e mantém a pressão baixa. No Sigo o feed é opcional e não há corrida por seguidores, então um oi simples baseado em algo específico funciona bem.',
       sections: [
         { h: 'Aberturas para testar', p: 'Tente: “Oi, sua foto da praia chamou minha atenção — qual é seu lugar favorito por perto?” ou “Olá! Vi que você gosta de trocar idiomas; quais está praticando?”. Seja curto e gentil.' },
         { h: 'Pergunte, não exija', p: 'Faça uma pergunta fácil e aceite qualquer resposta, inclusive nenhuma. Nunca comece com pedidos explícitos, perguntas sobre dinheiro ou pressão para ligar; consentimento e conforto vêm primeiro.' },
@@ -287,29 +287,29 @@ export const THEMATIC_A2 = {
       h1: 'Sigo vs BIGO Live: pribadong 1v1 chat at panggilan kapag parehong pumayag',
       intro: 'Magkaibang format ang BIGO Live at Sigo. Nakatuon ang BIGO Live sa public live streaming at group broadcast, habang ang Sigo ay nakatuon sa pribadong usapan ng mga adulto at one-to-one na panggilan.',
       sections: [
-        { h: 'Pagkakaiba ng format', p: 'Kilala ang BIGO Live sa public live-streaming room at group broadcast. Walang public feed o live room ang Sigo: titingin ka ng malalapit na profile ng adulto, magpapadala ng pribadong mensahe at magsisimula ng panggilan mula sa kasalukuyang chat kapag pareho kayong pumayag.' },
+        { h: 'Pagkakaiba ng format', p: 'Kilala ang BIGO Live sa public live-streaming room at group broadcast. Chat-first ang Sigo, at ang live rooms ay opsyonal: titingin ka ng malalapit na profile ng adulto, magpapadala ng pribadong mensahe at magsisimula ng panggilan mula sa kasalukuyang chat kapag pareho kayong pumayag.' },
         { h: 'Walang kaugnayan at walang kinopyang brand', p: 'Hiwalay na app ang BIGO Live mula sa ibang developer at hindi kaugnay, hindi sumusuporta at hindi nag-sponsor sa Sigo. Pag-aari ng mga may-ari ang mga brand at logo; hindi kami kumokopya ng logo o interface ng kakumpitensya.' },
         { h: 'Translation, barya at privacy', p: 'Nag-translate ang Sigo ng mga nakasulat na mensahe sa loob ng chat at nananatiling nakikita ang orihinal; hindi awtomatikong isinasalin ang spoken audio. Tinatayang distansya lang ang ipinapakita sa Discover. Opsyonal ang barya para sa virtual gift at ang rate bawat minuto ay ipinapakita bago kumonekta.' },
       ],
       faqs: [
         { q: 'Pareho ba ang Sigo at BIGO Live?', a: 'Hindi. Independiyenteng 18+ chat at calling app ang Sigo na inilalathala ng LITXTECH LTD. Iba ang BIGO Live at hindi kaugnay, hindi sinusuportahan o iniendorso ng Sigo.' },
-        { q: 'May public live stream ba ang Sigo?', a: 'Wala. Nakatuon ang Sigo sa pribadong mensahe at panggilang 1v1 na may kapwa pahintulot, walang public feed at live room.' },
+        { q: 'May public live stream ba ang Sigo?', a: 'Wala. Nakatuon ang Sigo sa pribadong mensahe at panggilang 1v1 na may kapwa pahintulot, opsyonal ang feed at ang live rooms.' },
         { q: 'Puwede bang nakapatay ang camera sa Sigo?', a: 'Oo. Gumagana ang text chat at voice call nang walang camera, at puwedeng tanggihan ng sinuman ang panggilan o tapusin ang usapan.' },
       ],
     },
     whySigo: {
       slug: 'bakit-sigo',
-      title: 'Bakit Piliin ang Sigo — Pribadong 18+ Chat, Walang Public Feed',
-      desc: 'Bakit pinipili ang Sigo: pribadong 18+ message, malapit na profile na tinatayang distansya lang, translation sa chat, panggilang may kapwa pahintulot at walang public feed. Libre.',
+      title: 'Bakit Piliin ang Sigo — Pribadong 18+ Chat, Opsyonal ang Feed',
+      desc: 'Bakit pinipili ang Sigo: pribadong 18+ message, malapit na profile na tinatayang distansya lang, translation sa chat, panggilang may kapwa pahintulot at opsyonal ang feed. Libre.',
       h1: 'Bakit piliin ang Sigo: tahimik at pribadong usapan para sa adultong 18+.',
       intro: 'Ginawa ang Sigo para sa mga adultong gustong ng pribadong app na chat muna kaysa public stage: profile muna, translation ng nakasulat na mensahe at panggilan lang kapag parehong pumayag.',
       sections: [
-        { h: 'Chat muna, walang public feed', p: 'Walang public feed, follower count o live room. Babasahin mo ang malapit na profile, magpapadala ng mensahe at sasagot sa sarili mong bilis; puwede kang mag-ignore, mag-block o mag-report anumang oras.' },
+        { h: 'Chat muna, opsyonal ang feed', p: 'Opsyonal ang feed at ang live rooms, at walang follower count. Babasahin mo ang malapit na profile, magpapadala ng mensahe at sasagot sa sarili mong bilis; puwede kang mag-ignore, mag-block o mag-report anumang oras.' },
         { h: 'Malapit nang hindi ibinubunyag ang eksaktong lokasyon', p: 'Ang Discover ay nag-aayos ng profile ayon sa tinatayang distansya lang, hindi sa eksaktong address mo. Puwede mong baguhin ang location permission sa phone at sa app anumang oras.' },
         { h: 'Tapat na limitasyon at opsyonal na extra', p: 'Libre ang pag-download ng Sigo at libre ang pagmemensahe. Opsyonal ang barya para sa virtual gift at extra, ipinapakita ang rate bawat minuto bago kumonekta, at hindi awtomatikong isinasalin ang spoken audio.' },
       ],
       faqs: [
-        { q: 'Ano ang kaibahan ng Sigo sa video roulette apps?', a: 'Walang random camera roulette at walang public feed ang Sigo. Titingin ka muna ng profile, mag-uusap nang pribado at magsisimula lang ng voice o video call kapag parehong pumayag ang adulto.' },
+        { q: 'Ano ang kaibahan ng Sigo sa video roulette apps?', a: 'Walang random camera roulette at opsyonal ang feed ang Sigo. Titingin ka muna ng profile, mag-uusap nang pribado at magsisimula lang ng voice o video call kapag parehong pumayag ang adulto.' },
         { q: 'Libre ba ang Sigo?', a: 'Libre ang pag-download ng Sigo, pagtingin ng profile at pagpapadala ng pribadong mensahe. Opsyonal ang barya para sa virtual gift at extra.' },
         { q: 'Sino ang naglalathala ng Sigo?', a: 'Inilalathala ang Sigo ng LITXTECH LTD, isang private limited company na nakarehistro sa England at Wales, company number 16745093.' },
       ],
@@ -321,7 +321,7 @@ export const THEMATIC_A2 = {
       h1: 'Ligtas ba ang Sigo? Paano gumagana ang privacy, block at report.',
       intro: 'Ang Sigo ay 18+ app na inilalathala ng LITXTECH LTD, nakarehistro sa England at Wales (company 16745093). Ang kaligtasan ay nagsisimula sa pribadong chat bilang default, tinatayang distansya at mga tool na kontrol mo.',
       sections: [
-        { h: 'Pribado bilang default', p: 'Walang public feed o live room. Nananatili sa usapan ang mga chat, tinatayang distansya lang ang ipinapakita ng Discover at hindi kailanman ibinabahagi ang eksaktong address mo sa ibang user.' },
+        { h: 'Pribado bilang default', p: 'Opsyonal ang feed at ang live rooms. Nananatili sa usapan ang mga chat, tinatayang distansya lang ang ipinapakita ng Discover at hindi kailanman ibinabahagi ang eksaktong address mo sa ibang user.' },
         { h: 'Nasa kamay mo ang kontrol', p: 'May block at report sa profile, chat at call screen. Puwedeng tanggihan ng sinuman ang panggilan, panatilihing nakapatay ang camera, lumipat sa voice o tapusin ang usapan nang walang paliwanag.' },
         { h: 'Tapat na features', p: 'Ang translation sa chat ay para sa nakasulat na mensahe at nananatiling nakikita ang orihinal; hindi awtomatikong isinasalin ang spoken audio. Kailangan ng pahintulot ng dalawang adulto ang panggilan, at opsyonal ang barya o VIP.' },
       ],
@@ -404,7 +404,7 @@ export const THEMATIC_A2 = {
       title: 'First Message Ideas — Magiliw na Panimula sa Sigo Chat',
       desc: 'First message ideas sa Sigo: maiikli at magalang na panimula base sa malapit na profile, paano magtanong nang bukas at ano ang iwasan. Pribadong 18+ chat na may translation.',
       h1: 'First message ideas na nagsisimula ng tahimik na 18+ usapan.',
-      intro: 'Ipinapakita ng magandang first message na binasa mo ang profile at mababa ang pressure. Sa Sigo walang public feed at walang follower race, kaya mainam ang simpleng hi na base sa partikular na detalye.',
+      intro: 'Ipinapakita ng magandang first message na binasa mo ang profile at mababa ang pressure. Sa Sigo opsyonal ang feed at walang follower race, kaya mainam ang simpleng hi na base sa partikular na detalye.',
       sections: [
         { h: 'Mga panimulang puwedeng subukan', p: 'Subukan ang: “Hi, napansin ko ang beach photo mo — ano ang paboritong lugar mo malapit?” o “Hello! Nakita kong mahilig ka sa language exchange; anong wika ang pinag-aaralan mo?” Panatilihing maikli at magiliw.' },
         { h: 'Magtanong, huwag manghingi', p: 'Magtanong ng isang madaling tanong at tanggapin ang anumang sagot, kahit wala. Huwag magsimula ng malaswang hiling, tanong tungkol sa pera o pilit na panggilan; pahintulot at kaginhawahan muna.' },

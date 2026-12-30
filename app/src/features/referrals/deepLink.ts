@@ -28,6 +28,7 @@ function normalizeToken(value: string | null | undefined): string | null {
 
 /**
  * Davet bağlantılarını çözer:
+ * - https://sigochat.com/sigo/invite/<CODE>?cid=<token>
  * - https://litxtech.com/sigo/invite/<CODE>?cid=<token>
  * - https://www.litxtech.com/sigo/invite/<CODE>
  * - sigo://invite/<CODE>?cid=<token>

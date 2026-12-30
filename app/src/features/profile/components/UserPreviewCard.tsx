@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image, type ImageLoadEventData } from 'expo-image';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -17,6 +17,7 @@ import {
   StyleSheet,
   View,
   useWindowDimensions,
+  type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type PanResponderGestureState,
@@ -29,8 +30,15 @@ import { Notice } from '@/components/ui/Notice';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { VipBadge } from '@/components/ui/VipBadge';
 import { RichBadge } from '@/components/ui/RichBadge';
+import { BadgeInfoProvider } from '@/features/nameBadges/BadgeInfoProvider';
+import { UserName } from '@/features/nameBadges/components/UserName';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import {
+  AdminProfilePanel,
+  AdminProfileTriggerButton,
+  useAdminProfileMe,
+} from '@/features/admin/AdminProfilePanel';
 import { callErrorMessage } from '@/features/calls/api';
 import { useCall } from '@/features/calls/CallContext';
 import { fetchCoinWallet } from '@/features/coins/api';
@@ -51,6 +59,11 @@ import { GiftSheet } from '@/features/gifts/GiftSheet';
 import { sendProfileGiftWithRetry } from '@/features/gifts/api';
 import type { ProfileGiftEvent } from '@/features/gifts/types';
 import { startDirectConversation } from '@/features/messages/api';
+import { PeerNetworkChip } from '@/features/network/PeerNetworkChip';
+import { fetchUserReputation } from '@/features/reputation/api';
+import { RatingControls } from '@/features/reputation/components/RatingControls';
+import { ReputationBadgeRow } from '@/features/reputation/components/ReputationBadgeRow';
+import type { UserReputation } from '@/features/reputation/types';
 import { isBlocked } from '@/features/safety/api';
 import { useVipFlags } from '@/features/vip/flagsCache';
 import { useI18n } from '@/i18n';
@@ -65,8 +78,10 @@ import {
   buildPreviewSlides,
   buildPreviewSlidesFromCardMedia,
   fetchProfileAge,
+  fetchProfileViewStats,
   previewSlideCoverMediaId,
   readPreviewMediaCache,
+  reconcileAvatarSlides,
   writePreviewMediaCache,
   type PreviewSlide,
   type UserPreviewTarget,
@@ -81,27 +96,35 @@ import type { PublicProfile } from '../types';
 import { displayName } from '../utils';
 import { ProfileCardMediaEditor } from './ProfileCardMediaEditor';
 
-/** Alt bilgi panelinin ayırdığı asgari yükseklik. Görsel kartın tamamını
- * kaplar, panel ise görselin üzerine şeffaf olarak biner; bu yüzden panel
- * içeriği sonradan uzasa bile görsel yeniden ölçülmez. */
+/** Alt bilgi panelinin ölçüm öncesi varsayılan yüksekliği. Panel ilk karede
+ * bu yükseklikte kabul edilir; gerçek yükseklik ölçülünce görsel/video alanı
+ * panelin üst kenarına (çentiğe) kadar uzatılır veya kısalır. */
 const SHEET_MIN_HEIGHT = 240;
 /** Meta satırı yaş/ülke/çevrimiçi bilgileri sonradan gelse bile aynı
  * yükseklikte kalır; satır içindeki rozetler yerine oturur. */
 const META_ROW_HEIGHT = 30;
-/** Kart, tam ekran uzun bir çerçeve olduğu için cover kırpması kare ve 4:3
- * gibi görselleri aşırı yakınlaştırıyordu. Bu eşiği aşan slaytlar kartı
- * doldurmak yerine bulanık arka plan üstünde eksiksiz gösterilir. */
-const MAX_CROP_FACTOR = 1.2;
-/** Eksiksiz gösterim kutusunun tabandan uzaklığı: alt bilgi panelinin üst
- * kısmı görselin üzerine biner, panelin altındaki alan bulanık fona kalır. */
-const FIT_BOX_BOTTOM_INSET = SHEET_MIN_HEIGHT - 44;
-/** Eksiksiz gösterimde arkadaki kopyanın bulanıklığı. */
-const FIT_BACKDROP_BLUR = 32;
-/** Eksiksiz gösterimde bulanık fonun üzerine binen yumuşak karartma. */
-const FIT_SCRIM_COLOR = 'rgba(0,0,0,0.30)';
+/** Görselin/videonun alt kenarından panele yumuşak geçiş için binen karartma
+ * gradyanının yüksekliği. */
+const MEDIA_BOTTOM_SCRIM_HEIGHT = 150;
 const OPEN_DURATION_MS = 320;
-const CLOSE_DURATION_MS = 230;
-const DRAG_CLOSE_DURATION_MS = 185;
+const CLOSE_DURATION_MS = 260;
+/** Henüz yüklenemeyen slayt yokken kullanılan sabit boş küme. */
+const NO_FAILED_SLIDES: ReadonlySet<string> = new Set();
+
+/**
+ * Kart medyası satırlarındaki eski avatar adresini güncel avatarla eşitler.
+ * Sunucu satırı avatar oluşturulduğu andaki URL'yi taşır; fotoğraf sonradan
+ * değişince eski nesne R2'den silinir ve satır ölü adrese bakakalır.
+ */
+function syncCardItemsAvatar(items: CardMediaItem[], avatarUrl: string | null): CardMediaItem[] {
+  const current = avatarUrl?.trim() ?? '';
+  if (!current) return items;
+  return items.map((item) =>
+    item.source === 'avatar' && (item.url !== current || item.thumbUrl !== current)
+      ? { ...item, url: current, thumbUrl: current }
+      : item
+  );
+}
 
 interface PreviewInfo {
   id: string;
@@ -115,6 +138,7 @@ interface PreviewInfo {
   identityGender: 'male' | 'female' | null;
   pricePerMinute: number;
   isRich: boolean;
+  isPublisher: boolean;
 }
 
 function infoFromPublic(profile: PublicProfile): PreviewInfo {
@@ -130,6 +154,7 @@ function infoFromPublic(profile: PublicProfile): PreviewInfo {
     identityGender: profile.identityGender ?? null,
     pricePerMinute: profile.pricePerMinute,
     isRich: profile.isRich === true,
+    isPublisher: profile.isPublisher === true,
   };
 }
 
@@ -147,34 +172,13 @@ function infoFromTarget(target: UserPreviewTarget): PreviewInfo | null {
     identityGender: target.identityGender ?? null,
     pricePerMinute: target.pricePerMinute,
     isRich: Boolean(target.isRich),
+    isPublisher: Boolean(target.isPublisher),
   };
 }
 
-/** cover uygulanırsa kenarlarda kaybolan oranın çarpanı (1 = kırpma yok).
- * Ölçüler bilinmiyorsa sonsuz döner ve slayt temkinli biçimde eksiksiz
- * gösterilir; görsel yüklenince gerçek oranla yeniden karar verilir. */
-function cropFactor(
-  boxWidth: number,
-  boxHeight: number,
-  imageWidth: number,
-  imageHeight: number
-): number {
-  if (!(boxWidth > 0) || !(boxHeight > 0) || !(imageWidth > 0) || !(imageHeight > 0)) {
-    return Number.POSITIVE_INFINITY;
-  }
-  const box = boxHeight / boxWidth;
-  const image = imageHeight / imageWidth;
-  return image > box ? image / box : box / image;
-}
-
-/** Önizleme kartındaki video slaytı: sessiz, döngülü, yalnızca aktifken oynar. */
-function PreviewVideo({
-  uri,
-  contentFit,
-}: {
-  uri: string;
-  contentFit: 'cover' | 'contain';
-}) {
+/** Önizleme kartındaki video slaytı: sessiz, döngülü, yalnızca aktifken oynar.
+ * Görselle aynı alanı (kartın üstünden panelin çentiğine kadar) kaplar. */
+function PreviewVideo({ uri }: { uri: string }) {
   const player = useVideoPlayer(uri, (instance) => {
     instance.muted = true;
     instance.loop = true;
@@ -192,53 +196,36 @@ function PreviewVideo({
   return (
     <VideoView
       player={player}
-      style={contentFit === 'contain' ? styles.fitBox : StyleSheet.absoluteFill}
+      style={StyleSheet.absoluteFill}
       nativeControls={false}
-      contentFit={contentFit}
+      contentFit="cover"
       pointerEvents="none"
     />
   );
 }
 
 /**
- * Slayt görseli (video için kapak karesi). Kart tam ekran olduğu için cover,
- * kare avatar ve 4:3 gibi görselleri aşırı yakınlaştırıyordu: kırpma eşiği
- * aşıldığında görsel, aynı karenin bulanık kopyası üstünde eksiksiz gösterilir.
- * FlatList hücresi yeniden kurulurken expo-image'ın recyclingKey/geçiş
+ * Slayt görseli (video için kapak karesi). Görsel ve video, kartın üst
+ * kenarından alt bilgi panelinin üstündeki çentiğe kadar kalan alanı tamamen
+ * kaplar (cover); bulanık harflendirme veya boşluk bırakılmaz. Alt bilgi
+ * paneli yarı saydam kaldığı için görselin alt kenarı panelin hemen üstünde
+ * biter. FlatList hücresi yeniden kurulurken expo-image'ın recyclingKey/geçiş
  * animasyonuyla görüntüyü temizlemesine izin verilmez; Android'de ilk açılışta
  * büyük görselin boş kalmasının önüne geçer.
  */
 const PreviewSlideMedia = memo(function PreviewSlideMedia({
   slide,
   showVideo,
-  boxWidth,
-  boxHeight,
+  onSlideError,
 }: {
   slide: PreviewSlide;
   showVideo: boolean;
-  boxWidth: number;
-  boxHeight: number;
+  /** Görsel yüklenemezse slayt kimliğini bildirir; kart ölü slaytı listeden düşürür. */
+  onSlideError: (slideId: string) => void;
 }) {
   const isVideo = slide.kind === 'video';
   const cover = isVideo ? slide.thumbUrl ?? null : slide.url;
   const [failedUri, setFailedUri] = useState<string | null>(null);
-  const [measured, setMeasured] = useState<{ width: number; height: number } | null>(null);
-
-  const handleLoad = useCallback((event: ImageLoadEventData) => {
-    const { width, height } = event.source;
-    if (width > 0 && height > 0) {
-      setMeasured((prev) =>
-        prev?.width === width && prev?.height === height ? prev : { width, height }
-      );
-    }
-  }, []);
-
-  const naturalWidth = slide.width ?? measured?.width ?? 0;
-  const naturalHeight = slide.height ?? measured?.height ?? 0;
-  const fit: 'cover' | 'contain' =
-    cropFactor(boxWidth, boxHeight, naturalWidth, naturalHeight) <= MAX_CROP_FACTOR
-      ? 'cover'
-      : 'contain';
 
   if (!cover || failedUri === cover) {
     return (
@@ -254,29 +241,18 @@ const PreviewSlideMedia = memo(function PreviewSlideMedia({
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {fit === 'contain' ? (
-        <>
-          <Image
-            source={{ uri: cover }}
-            style={StyleSheet.absoluteFill}
-            contentFit="cover"
-            blurRadius={FIT_BACKDROP_BLUR}
-            cachePolicy="memory-disk"
-            transition={0}
-          />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: FIT_SCRIM_COLOR }]} />
-        </>
-      ) : null}
       <Image
         source={{ uri: cover }}
-        style={fit === 'contain' ? styles.fitBox : StyleSheet.absoluteFill}
-        contentFit={fit}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
         cachePolicy="memory-disk"
         transition={Platform.OS === 'android' ? 0 : 120}
-        onLoad={handleLoad}
-        onError={() => setFailedUri(cover)}
+        onError={() => {
+          setFailedUri(cover);
+          onSlideError(slide.id);
+        }}
       />
-      {isVideo && showVideo ? <PreviewVideo uri={slide.url} contentFit={fit} /> : null}
+      {isVideo && showVideo ? <PreviewVideo uri={slide.url} /> : null}
     </View>
   );
 });
@@ -288,11 +264,12 @@ interface UserPreviewCardProps {
 }
 
 export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardProps) {
-  const { t, language, isRTL } = useI18n();
+  const { t, language, isRTL, formatNumber } = useI18n();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const { user } = useAuth();
+  const adminMe = useAdminProfileMe(user?.id ?? null);
   const { startCall } = useCall();
   const callEnabled = useFeature('discover.card_call');
   const coverPickerOn = useFeature('discover.cover_picker');
@@ -300,6 +277,7 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
   const messageOn = useFeature('card.message');
   const giftOn = useFeature('card.gift');
   const visitOn = useFeature('card.visit_profile');
+  const networkSpeedOn = useFeature('app.network_speed');
   const vipFlags = useVipFlags(target.id);
 
   const cachedSnapshot = readPublicProfileCache(target.id) ?? readPublicProfileCache(target.username.toLowerCase());
@@ -325,12 +303,40 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
   const [mediaLoaded, setMediaLoaded] = useState(
     initialMedia !== null || initialSnapshotSlides !== null
   );
+  /** Yüklenemeyen slaytlar (silinmiş medya vb.): ölü adres yerine listeden düşer. */
+  const [failedSlideIds, setFailedSlideIds] = useState<ReadonlySet<string>>(NO_FAILED_SLIDES);
+  /** Profil satırındaki güncel avatar; kart medyası eski avatar adresini taşıyabilir. */
+  const avatarUri = info?.avatarUrl ?? target.avatarUrl ?? null;
+  /**
+   * Ekranda gösterilecek slaytlar: avatar slaytı güncel avatar adresine çekilir
+   * ve yüklenemeyen slaytlar listeden düşürülür. Böylece değiştirilmiş avatar
+   * veya silinmiş gönderi medyası kartta boş "resim yok" simgesi bırakmaz; hepsi
+   * düşerse avatar varsa tek avatar slaytına inilir.
+   */
+  const displaySlides = useMemo(() => {
+    const base = reconcileAvatarSlides(slides, avatarUri);
+    const kept = base.filter((slide) => !failedSlideIds.has(slide.id));
+    if (kept.length > 0 || base.length === 0) return kept;
+    return buildPreviewSlides(avatarUri, null).filter((slide) => !failedSlideIds.has(slide.id));
+  }, [slides, avatarUri, failedSlideIds]);
+  const handleSlideError = useCallback((slideId: string) => {
+    setFailedSlideIds((prev) => {
+      if (prev.has(slideId)) return prev;
+      const next = new Set(prev);
+      next.add(slideId);
+      return next;
+    });
+  }, []);
   const [age, setAge] = useState<number | null>(null);
+  /** Kartı kaç kişinin görüntülediği: benzersiz görüntüleyen sayısı. */
+  const [viewCount, setViewCount] = useState<number | null>(null);
+  /** Tanıtım kartındaki itibar satırı: cevap verme olasılığı + saygı özeti. */
+  const [reputation, setReputation] = useState<UserReputation | null>(null);
   const [presence, setPresence] = useState<ProfilePresence | null>(
     () =>
       cachedSnapshot?.presence ??
       (typeof target.isOnline === 'boolean'
-        ? { isOnline: target.isOnline, lastSeenAt: target.lastSeenAt ?? null }
+        ? { isOnline: target.isOnline, lastSeenAt: target.lastSeenAt ?? null, speedMbps: null }
         : null)
   );
   const [blocked, setBlocked] = useState(Boolean(cachedSnapshot?.blocked));
@@ -347,10 +353,12 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
   const [editorOpen, setEditorOpen] = useState(false);
   const [editorOpening, setEditorOpening] = useState(false);
   const [editorErrorKey, setEditorErrorKey] = useState<TranslationKey | null>(null);
-  const [closing, setClosing] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
   const [giftWallet, setGiftWallet] = useState<CoinWallet | null>(null);
   const [overlayGift, setOverlayGift] = useState<ProfileGiftEvent | null>(null);
+  const [adminOpen, setAdminOpen] = useState(false);
+  /** Değerlendirme paneli: üst sağdaki yıldız simgesine dokununca açılır. */
+  const [ratingOpen, setRatingOpen] = useState(false);
   const isSelf = Boolean(user && user.id === target.id);
 
   // Kart kapanınca veya hedef değişince açık hediye sayfası sıfırlanır;
@@ -362,23 +370,64 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
     setGiftOpen(false);
     setOverlayGift(null);
   }
+  // Değerlendirme paneli de hedef/kapanış değişiminde kapalı başlar.
+  const ratingResetKey = `${target.id}:${visible ? '1' : '0'}`;
+  const [ratingContext, setRatingContext] = useState(ratingResetKey);
+  if (ratingContext !== ratingResetKey) {
+    setRatingContext(ratingResetKey);
+    setRatingOpen(false);
+  }
+  /** Değerlendirme yalnız etkileşim geçmişi olan ziyaretçiye açıktır (sunucu doğrular). */
+  const canRate = !isSelf && Boolean(reputation?.viewer.canRate);
+  const viewerRated = reputation?.viewer.respect != null;
 
   const topGap = Math.max(insets.top, spacing.md);
   const cardWidth = width;
   const cardHeight = Math.max(320, Math.min(height - topGap, 900));
   const slideWidth = cardWidth;
+  /** Alt bilgi panelinin ilk ölçülen yüksekliği; görsel/video alanı kartın
+   * üstünden panelin üst kenarına (çentiğe) kadar bu yüksekliğin dışını kaplar.
+   * Ölçüm gelene kadar medya listesi kurulmaz: böylece görseller ilk kez doğru
+   * boyutta yüklenir. Değer ilk ölçümde sabitlenir; panel sonradan uzasa bile
+   * medya alanı yeniden boyutlanmaz (Android'de expo-image görünüm boyutu
+   * değişince görüntüyü boşaltıp yeniden çözümlediği için kart açılışında
+   * görsellerin kaybolup geri gelmesine yol açıyordu); panel görselin üzerine
+   * biraz daha biner. */
+  const [sheetHeight, setSheetHeight] = useState<number | null>(null);
+  const mediaHeight = sheetHeight !== null ? Math.max(160, cardHeight - sheetHeight) : null;
+  const handleSheetLayout = useCallback((event: LayoutChangeEvent) => {
+    const next = event.nativeEvent.layout.height;
+    if (!(next > 0)) return;
+    setSheetHeight((prev) => (prev === null ? next : prev));
+  }, []);
 
   const avatarRef = useRef<string | null>(seededInfo?.avatarUrl ?? target.avatarUrl ?? null);
   const listRef = useRef<FlatList<PreviewSlide>>(null);
   const offsetRef = useRef(0);
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [translateY] = useState(() => new Animated.Value(cardHeight));
+  /**
+   * Kapanma kilidi bilinçli olarak state değil ref'tir: kapanma başlarken ya da
+   * biterken setState çağırmak kartı yeniden render eder; native sürücüyle
+   * aşağı akan cart bu sırada bir kare sıçrayıp titriyordu. Ref ile kapanma
+   * boyunca hiçbir yeniden render tetiklenmez.
+   */
+  const closingRef = useRef(false);
+  const cardHeightRef = useRef(cardHeight);
+  useEffect(() => {
+    cardHeightRef.current = cardHeight;
+  }, [cardHeight]);
 
   // Kart açılırken alttan yumuşak bir süzülmeyle oturur; Modal'ın kendi
   // geçişi yerine native sürücüyle sabit süreli bir animasyon kullanılır.
+  // Açılış animasyonu her mount'ta yalnızca bir kez oynar: pencere ölçüsü
+  // (cardHeight) sonradan değişse bile animasyon yeniden başlatılmaz; aksi
+  // halde kapanmakta olan kartın animasyonu kesilip kart yeniden yukarı
+  // fırlayabiliyordu. Başlangıç değeri translateY oluşturulurken cardHeight
+  // olarak verilir; burada yeniden yazılmaz.
   useEffect(() => {
     if (!visible) return;
-    translateY.setValue(cardHeight);
+    closingRef.current = false;
     const openAnimation = Animated.timing(translateY, {
       toValue: 0,
       duration: OPEN_DURATION_MS,
@@ -387,41 +436,89 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
     });
     openAnimation.start();
     return () => openAnimation.stop();
-  }, [visible, cardHeight, translateY]);
+  }, [visible, translateY]);
 
   // Kapatma istekleri (X, arka plan, geri tuşu, aşağı çekme) önce yumuşak
   // bir aşağı süzülme oynatır, ardından kartı kaldırır. Üst üste gelen
-  // çağrılarda yalnızca son animasyon tamamlanır; öncekinin iptal geri
-  // çağrısı yok sayılır.
-  const runDismiss = useCallback(
-    (duration: number, easing: (value: number) => number) => {
-      if (closing) return;
-      setClosing(true);
-      Animated.timing(translateY, {
-        toValue: cardHeight,
-        duration,
-        easing,
-        useNativeDriver: true,
-      }).start(({ finished }) => {
-        if (!finished) return;
-        setClosing(false);
+  // çağrılarda yalnızca ilk istek animasyonu başlatır; animasyon kesilirse
+  // kilit açılır, biterse kart kapanır.
+  const startDismissAnimation = useCallback(
+    (animation: Animated.CompositeAnimation) => {
+      if (closingRef.current) return;
+      closingRef.current = true;
+      animation.start(({ finished }) => {
+        if (!finished) {
+          closingRef.current = false;
+          return;
+        }
         onClose();
       });
     },
-    [cardHeight, closing, onClose, translateY]
+    [onClose]
+  );
+  const runDismiss = useCallback(
+    (duration: number, easing: (value: number) => number) => {
+      startDismissAnimation(
+        Animated.timing(translateY, {
+          toValue: cardHeightRef.current,
+          duration,
+          easing,
+          useNativeDriver: true,
+        })
+      );
+    },
+    [startDismissAnimation, translateY]
+  );
+  // Parmakla fırlatılan kart, parmağın bırakıldığı hızdan başlayıp sönümlenen
+  // kritik sönümlü bir yayla aşağı akar: ne ani fren ne geri sıçrama olur.
+  const dismissWithVelocity = useCallback(
+    (vy: number) => {
+      startDismissAnimation(
+        Animated.spring(translateY, {
+          toValue: cardHeightRef.current,
+          velocity: Math.max(0, vy) * 1000,
+          stiffness: 220,
+          damping: 30,
+          mass: 1,
+          overshootClamping: true,
+          restDisplacementThreshold: 0.5,
+          restSpeedThreshold: 20,
+          useNativeDriver: true,
+        })
+      );
+    },
+    [startDismissAnimation, translateY]
   );
   const dismiss = useCallback(() => {
-    runDismiss(CLOSE_DURATION_MS, Easing.in(Easing.cubic));
+    // Yumuşak giriş-çıkış eğrisi: kart yavaşça yola çıkar, hızlanır ve
+    // ekranın altına yumuşakça süzülür; ease-in(cubic)'in son karelerdeki
+    // ani hızlanıp durması titrek bir his veriyordu.
+    runDismiss(CLOSE_DURATION_MS, Easing.bezier(0.4, 0, 0.2, 1));
   }, [runDismiss]);
 
-  const canDragCard = !closing && !editorOpen && !coverPickerOpen;
+  const canDragCard = !editorOpen && !coverPickerOpen && !adminOpen;
   const shouldClaimDrag = useCallback(
     (gesture: PanResponderGestureState) =>
+      !closingRef.current &&
       canDragCard &&
       gesture.dy > 4 &&
       Math.abs(gesture.dy) >= Math.abs(gesture.dx) * 1.05,
     [canDragCard]
   );
+  // Eşik altında bırakılan kart, geri sıçramadan (aşmayan, kritik sönümlü
+  // yay) eski yerine oturur; eskiden kullanılan salınımlı yay kartı titretiyordu.
+  const settleBack = useCallback(() => {
+    Animated.spring(translateY, {
+      toValue: 0,
+      stiffness: 260,
+      damping: 32,
+      mass: 1,
+      overshootClamping: true,
+      restDisplacementThreshold: 0.5,
+      restSpeedThreshold: 5,
+      useNativeDriver: true,
+    }).start();
+  }, [translateY]);
   const createDragResponder = useCallback(
     (claimOnStart: boolean) =>
       PanResponder.create({
@@ -429,8 +526,8 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
         // ise parmak aşağı yönde hareket eder etmez yakala. Böylece kartın her
         // yerinden (medya, bilgi, butonlar) aşağı çekerek kapatılabilir;
         // yatay slayt kaydırma ve dokunuşlar bozulmaz.
-        onStartShouldSetPanResponder: () => claimOnStart && canDragCard,
-        onStartShouldSetPanResponderCapture: () => claimOnStart && canDragCard,
+        onStartShouldSetPanResponder: () => claimOnStart && !closingRef.current && canDragCard,
+        onStartShouldSetPanResponderCapture: () => claimOnStart && !closingRef.current && canDragCard,
         onMoveShouldSetPanResponder: (_, gesture) => shouldClaimDrag(gesture),
         onMoveShouldSetPanResponderCapture: (_, gesture) => shouldClaimDrag(gesture),
         onPanResponderTerminationRequest: () => false,
@@ -444,30 +541,20 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
         onPanResponderRelease: (_, gesture) => {
           const threshold = Math.min(96, cardHeight * 0.12);
           if (gesture.dy > threshold || (gesture.vy > 0.35 && gesture.dy > 12)) {
-            // Parmakla fırlatılan kart beklemeden, kalan mesafeyi hızla
-            // tamamlayarak aşağı süzülür.
-            runDismiss(DRAG_CLOSE_DURATION_MS, Easing.out(Easing.quad));
+            // Parmakla fırlatılan kart parmak hızını koruyarak aşağı akar.
+            dismissWithVelocity(gesture.vy);
             return;
           }
-          Animated.spring(translateY, {
-            toValue: 0,
-            friction: 8,
-            tension: 100,
-            useNativeDriver: true,
-          }).start();
+          settleBack();
         },
-        onPanResponderTerminate: () => {
-          Animated.spring(translateY, {
-            toValue: 0,
-            friction: 8,
-            tension: 100,
-            useNativeDriver: true,
-          }).start();
-        },
+        onPanResponderTerminate: settleBack,
       }),
-    [canDragCard, cardHeight, runDismiss, shouldClaimDrag, translateY]
+    [canDragCard, cardHeight, dismissWithVelocity, settleBack, shouldClaimDrag, translateY]
   );
+  // Tutamaçlar ref'leri yalnızca dokunuş geri çağrılarında okur, render sırasında değil.
+  // eslint-disable-next-line react-hooks/refs
   const panResponder = useMemo(() => createDragResponder(false), [createDragResponder]);
+  // eslint-disable-next-line react-hooks/refs
   const handlePanResponder = useMemo(() => createDragResponder(true), [createDragResponder]);
 
   // Kart aşağı çekilirken arka plan perdesi de sönükleşir.
@@ -527,15 +614,28 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
       })
       .catch(() => undefined);
 
+    fetchProfileViewStats(target.id)
+      .then((next) => {
+        if (active && next !== null) setViewCount(next);
+      })
+      .catch(() => undefined);
+
     if (user && user.id !== target.id) {
       isBlocked(target.id)
         .then((value) => {
           if (active) setBlocked(value);
         })
         .catch(() => undefined);
+
+      fetchUserReputation(target.id)
+        .then((next) => {
+          if (active && next) setReputation(next);
+        })
+        .catch(() => undefined);
     }
 
     const applySlides = (nextSlides: PreviewSlide[]) => {
+      setFailedSlideIds(NO_FAILED_SLIDES);
       setSlides(nextSlides);
       setSlideIndex((prev) =>
         nextSlides.length === 0 || prev > nextSlides.length - 1 ? 0 : prev
@@ -613,17 +713,17 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
 
   // Slayt listesi sonradan değişirse geçerli indeks ve kaydırma konumunu sınırda tut.
   const slideIndexSafe =
-    slides.length === 0 ? 0 : Math.min(Math.max(0, slideIndex), slides.length - 1);
-  const currentSlideIsVideo = slides[slideIndexSafe]?.kind === 'video';
+    displaySlides.length === 0 ? 0 : Math.min(Math.max(0, slideIndex), displaySlides.length - 1);
+  const currentSlideIsVideo = displaySlides[slideIndexSafe]?.kind === 'video';
 
   useEffect(() => {
     if (!visible) return;
-    const maxOffset = Math.max(0, (slides.length - 1) * slideWidth);
+    const maxOffset = Math.max(0, (displaySlides.length - 1) * slideWidth);
     if (offsetRef.current > maxOffset) {
       offsetRef.current = maxOffset;
       listRef.current?.scrollToOffset({ offset: maxOffset, animated: false });
     }
-  }, [slides.length, slideWidth, visible]);
+  }, [displaySlides.length, slideWidth, visible]);
 
   // Fotoğraflarda 3 saniyede bir sonraki slayta otomatik geçer; videolar
   // otomatik geçmez. Kullanıcı sürüklerken, düzenleyici veya kapak seçici
@@ -632,7 +732,7 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
     if (
       !visible ||
       dragging ||
-      slides.length <= 1 ||
+      displaySlides.length <= 1 ||
       currentSlideIsVideo ||
       coverPickerOpen ||
       editorOpen
@@ -640,7 +740,10 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
       return;
     }
     const timer = setTimeout(() => {
-      const next = (slideIndexSafe + 1) % slides.length;
+      // Kapanma animasyonu sırasında slayt değiştirme: kart aşağı süzülürken
+      // görselin yatay kayması sıçrama gibi görünür.
+      if (closingRef.current) return;
+      const next = (slideIndexSafe + 1) % displaySlides.length;
       setSlideIndex(next);
       listRef.current?.scrollToIndex({ index: next, animated: true });
     }, 3000);
@@ -649,7 +752,7 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
     visible,
     dragging,
     slideIndexSafe,
-    slides.length,
+    displaySlides.length,
     currentSlideIsVideo,
     coverPickerOpen,
     editorOpen,
@@ -670,18 +773,17 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
   const display = info ? displayName(info) : target.username;
   const username = info?.username ?? target.username;
   const targetId = info?.id ?? target.id;
-  const avatarUri = info?.avatarUrl ?? target.avatarUrl ?? null;
   /** Yazarın taktığı çerçeve: kimlik satırındaki avatarda da görünsün. */
   const authorFrame = useAvatarFrame(targetId);
-  const showEmptyMedia = slides.length === 0;
-  const coverPhotos: DiscoverCoverPhoto[] = slides
+  const showEmptyMedia = displaySlides.length === 0;
+  const coverPhotos: DiscoverCoverPhoto[] = displaySlides
     .map((slide) => ({ slide, mediaId: previewSlideCoverMediaId(slide) }))
     .filter(
       (entry): entry is { slide: PreviewSlide; mediaId: string } =>
         typeof entry.mediaId === 'string' && entry.mediaId.length > 0
     )
     .map(({ slide, mediaId }) => ({ id: mediaId, url: slide.url }));
-  const currentSlide = slides[slideIndexSafe];
+  const currentSlide = displaySlides[slideIndexSafe];
   const initialCoverMediaId = previewSlideCoverMediaId(currentSlide);
   const coverOwner: DiscoverCoverOwner | null = info
     ? {
@@ -700,13 +802,48 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
       }
     : null;
 
+  const refreshAdminTarget = useCallback(() => {
+    const id = targetId;
+    void fetchPublicProfileDeduped({ id })
+      .then((profile) => {
+        if (!profile) return;
+        const next = infoFromPublic(profile);
+        avatarRef.current = next.avatarUrl;
+        setInfo(next);
+        setNotFound(false);
+        setLoadFailed(false);
+        fetchProfilePresence(id)
+          .then((nextPresence) => {
+            if (nextPresence) setPresence(nextPresence);
+          })
+          .catch(() => undefined);
+      })
+      .catch(() => undefined);
+  }, [targetId]);
+
+  const handleAdminDeleted = useCallback(
+    (deletedId: string) => {
+      if (deletedId !== target.id) return;
+      setAdminOpen(false);
+      onClose();
+      setTimeout(() => {
+        Alert.alert(
+          'Hesap silindi',
+          `@${target.username} hesabı silindi; kurtarma arşivine taşındı.`,
+          [{ text: t('common.ok') }]
+        );
+      }, 220);
+    },
+    [onClose, t, target.id, target.username]
+  );
+
   function handleCoverSaved() {
     setCoverNoticeKey('feed.discoverCoverUpdated');
   }
 
   function settleAtOffset(x: number) {
-    if (slides.length === 0) return;
-    const index = Math.max(0, Math.min(slides.length - 1, Math.round(x / slideWidth)));
+    if (displaySlides.length === 0) return;
+    const index = Math.max(0, Math.min(displaySlides.length - 1, Math.round(x / slideWidth)));
     setSlideIndex(index);
     setDragging(false);
   }
@@ -717,9 +854,11 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
     setEditorOpening(true);
     try {
       const state = await ensureProfileCardMedia();
-      const nextSlides = buildPreviewSlidesFromCardMedia(state.items);
-      setCardItems(state.items);
+      const syncedItems = syncCardItemsAvatar(state.items, avatarUri);
+      const nextSlides = buildPreviewSlidesFromCardMedia(syncedItems);
+      setCardItems(syncedItems);
       setSlides(nextSlides);
+      setFailedSlideIds(NO_FAILED_SLIDES);
       setSlideIndex((prev) =>
         nextSlides.length === 0 || prev > nextSlides.length - 1 ? 0 : prev
       );
@@ -739,9 +878,11 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
   }
 
   function handleCardItemsChange(nextItems: CardMediaItem[]) {
-    const nextSlides = buildPreviewSlidesFromCardMedia(nextItems);
-    setCardItems(nextItems);
+    const syncedItems = syncCardItemsAvatar(nextItems, avatarUri);
+    const nextSlides = buildPreviewSlidesFromCardMedia(syncedItems);
+    setCardItems(syncedItems);
     setSlides(nextSlides);
+    setFailedSlideIds(NO_FAILED_SLIDES);
     setSlideIndex((prev) =>
       nextSlides.length === 0 || prev > nextSlides.length - 1 ? 0 : prev
     );
@@ -847,8 +988,18 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
       animationType="none"
       hardwareAccelerated
       statusBarTranslucent
-      onRequestClose={dismiss}
+      onRequestClose={() => {
+        if (adminOpen) setAdminOpen(false);
+        else dismiss();
+      }}
     >
+      {/*
+        Kart bir Modal içinde sunulur; iOS açık bir sunumun üstüne ikinci bir
+        Modal sunamıyor. Rozet bilgi kartı da bir Modal olduğundan burada kartın
+        kendi ağacına yerel bir sağlayıcı konur: rozete dokununca bilgi kartı
+        kartın üstünde açılır.
+      */}
+      <BadgeInfoProvider>
       <View style={styles.root}>
         <Animated.View
           pointerEvents="none"
@@ -925,10 +1076,10 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
                   </>
                 )}
               </View>
-            ) : (
+            ) : mediaHeight !== null ? (
               <FlatList
                 ref={listRef}
-                data={slides}
+                data={displaySlides}
                 horizontal
                 pagingEnabled
                 removeClippedSubviews={false}
@@ -951,27 +1102,29 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
                     animated: true,
                   });
                 }}
-                style={StyleSheet.absoluteFill}
+                style={[
+                  styles.slideList,
+                  { height: mediaHeight },
+                ]}
                 renderItem={({ item, index }) => {
                   const active = index === slideIndexSafe;
                   return (
                     <View
                       style={[
                         styles.slide,
-                        { width: slideWidth, height: cardHeight },
+                        { width: slideWidth, height: mediaHeight },
                       ]}
                     >
                       <PreviewSlideMedia
                         slide={item}
                         showVideo={item.kind === 'video' && active && visible}
-                        boxWidth={slideWidth}
-                        boxHeight={cardHeight}
+                        onSlideError={handleSlideError}
                       />
                     </View>
                   );
                 }}
               />
-            )}
+            ) : null}
 
             <LinearGradient
               colors={['rgba(0,0,0,0.5)', 'rgba(0,0,0,0)']}
@@ -979,11 +1132,18 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
               pointerEvents="none"
             />
             <LinearGradient
-              colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.34)', 'rgba(0,0,0,0.72)']}
-              locations={[0, 0.55, 1]}
-              style={styles.bottomScrim}
+              colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.55)']}
+              style={[styles.bottomScrim, { bottom: sheetHeight ?? 0 }]}
               pointerEvents="none"
             />
+
+            {!isSelf && adminMe ? (
+              <AdminProfileTriggerButton
+                variant="overlay"
+                onPress={() => setAdminOpen(true)}
+                style={[styles.closeButton, styles.editButton]}
+              />
+            ) : null}
 
             {isSelf && mediaEditOn ? (
               <Pressable
@@ -1006,6 +1166,30 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
               </Pressable>
             ) : null}
 
+            {/* Değerlendirme: üst sağda kapat düğmesinin yanındaki yıldız simgesi
+                paneli açar; oy verilmişse simge dolu ve altın renk görünür. */}
+            {canRate && !blocked ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('reputation.rateUser')}
+                accessibilityState={{ expanded: ratingOpen }}
+                hitSlop={8}
+                onPress={() => setRatingOpen((open) => !open)}
+                style={({ pressed }) => [
+                  styles.closeButton,
+                  styles.ratingButtonEnd,
+                  pressed ? { opacity: 0.75 } : null,
+                ]}
+              >
+                <Ionicons
+                  name={viewerRated || ratingOpen ? 'star' : 'star-outline'}
+                  size={20}
+                  color={viewerRated ? '#F5C451' : '#FFFFFF'}
+                />
+                {!viewerRated && !ratingOpen ? <View style={styles.ratingDot} /> : null}
+              </Pressable>
+            ) : null}
+
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('common.close')}
@@ -1022,15 +1206,16 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
           </View>
 
           <View
+            onLayout={handleSheetLayout}
             style={[
               styles.sheet,
               { paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.sm },
             ]}
           >
-            {slides.length > 1 ? (
-              slides.length <= 12 ? (
+            {displaySlides.length > 1 ? (
+              displaySlides.length <= 12 ? (
                 <View style={styles.dots} pointerEvents="none">
-                  {slides.map((slide, index) => (
+                  {displaySlides.map((slide, index) => (
                     <View
                       key={slide.id}
                       style={[styles.dot, index === slideIndexSafe ? styles.dotActive : null]}
@@ -1040,7 +1225,7 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
               ) : (
                 <View style={styles.counter} pointerEvents="none">
                   <AppText variant="small" style={{ color: '#FFFFFF' }}>
-                    {`${slideIndexSafe + 1} / ${slides.length}`}
+                    {`${slideIndexSafe + 1} / ${displaySlides.length}`}
                   </AppText>
                 </View>
               )
@@ -1061,16 +1246,25 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
               <View style={styles.identityRow}>
                 <Avatar uri={avatarUri} name={display} size={46} frame={authorFrame} />
                 <View style={styles.identityText}>
-                  <View style={styles.nameRow}>
-                    <AppText style={styles.nameText} numberOfLines={1}>
-                      {display}
-                    </AppText>
-                    {info?.identityVerified ? (
-                      <VerifiedBadge size={17} gender={info.identityGender} />
-                    ) : null}
-                    {isVip ? <VipBadge size="xs" /> : null}
-                    {isRich ? <RichBadge size="xs" /> : null}
-                  </View>
+                  <UserName
+                    name={display}
+                    userId={targetId}
+                    surface="profile"
+                    badgeSize="md"
+                    numberOfLines={1}
+                    gap={4}
+                    style={styles.nameText}
+                    rowStyle={styles.nameRow}
+                    trailing={
+                      <>
+                        {info?.identityVerified ? (
+                          <VerifiedBadge size={17} gender={info.identityGender} />
+                        ) : null}
+                        {isVip ? <VipBadge size="xs" /> : null}
+                        {isRich ? <RichBadge size="xs" /> : null}
+                      </>
+                    }
+                  />
                   <AppText style={styles.usernameText} numberOfLines={1}>
                     @{username}
                   </AppText>
@@ -1133,6 +1327,30 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
                     </View>
                   ) : null}
                 </View>
+
+                {/* Kaç kişi görüntülediği: mor camsı rozet, göz simgesi ve
+                    sıkıştırılmış sayı. Sayı yoksa (0 veya RPC yok) satır gizli. */}
+                {viewCount !== null && viewCount > 0 ? (
+                  <View style={styles.viewsPill}>
+                    <Ionicons name="eye" size={12} color="#C4B5FD" />
+                    <AppText style={styles.viewsPillText} numberOfLines={1}>
+                      {t('public.viewedByCount', {
+                        count: formatNumber(viewCount, {
+                          notation: 'compact',
+                          maximumFractionDigits: 1,
+                        }),
+                      })}
+                    </AppText>
+                  </View>
+                ) : null}
+
+                {/* Karşı tarafın internet durumu: kendi cihazından bildirdiği
+                    taze hız varsa ayrı bir satırda rozet olarak görünür. */}
+                {!isSelf && networkSpeedOn && presence?.speedMbps != null ? (
+                  <PeerNetworkChip mbps={presence.speedMbps} />
+                ) : null}
+
+                {!isSelf && reputation ? <ReputationBadgeRow reputation={reputation} /> : null}
 
                 {blocked ? (
                   <Notice tone="info" message={t('public.blockedNotice')} />
@@ -1263,6 +1481,26 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
                             />
                           </Pressable>
                         ) : null}
+
+                        {canRate && ratingOpen ? (
+                          <RatingControls
+                            key={target.id}
+                            rateeId={target.id}
+                            initialRespect={reputation?.viewer.respect ?? null}
+                            initialTags={reputation?.viewer.tags ?? []}
+                            tone="dark"
+                            expanded
+                            title={t('reputation.rateUser')}
+                            onSubmitted={() => {
+                              // Yeni oy saygı sayaçlarını değiştirir; kartı tazele.
+                              fetchUserReputation(target.id, { force: true })
+                                .then((next) => {
+                                  if (next) setReputation(next);
+                                })
+                                .catch(() => undefined);
+                            }}
+                          />
+                        ) : null}
                       </>
                     )}
                   </View>
@@ -1324,7 +1562,24 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
             />
           </Modal>
         ) : null}
+        {!isSelf && adminMe ? (
+          <AdminProfilePanel
+            me={adminMe}
+            target={{
+              id: targetId,
+              username,
+              name: display,
+              avatarUrl: avatarUri,
+            }}
+            visible={adminOpen}
+            onClose={() => setAdminOpen(false)}
+            onChanged={refreshAdminTarget}
+            onDeleted={handleAdminDeleted}
+            onLeaveHost={onClose}
+          />
+        ) : null}
       </View>
+      </BadgeInfoProvider>
     </Modal>
   );
 }
@@ -1396,14 +1651,13 @@ const styles = themedStyles(() =>
       justifyContent: 'center',
       backgroundColor: '#141416',
     },
-    /** Eksiksiz gösterim kutusu: görsel alt bilgi panelinin altına taşmaz,
-     * panelin üst kenarı hafifçe görselin üzerine biner. */
-    fitBox: {
+    /** Slayt listesi kartın üst kenarından alt panelin üst kenarına kadar
+     * uzanır; yükseklik panel ölçümüyle birlikte güncellenir. */
+    slideList: {
       position: 'absolute',
       top: 0,
-      left: 0,
-      right: 0,
-      bottom: FIT_BOX_BOTTOM_INSET,
+      start: 0,
+      end: 0,
     },
     topScrim: {
       position: 'absolute',
@@ -1414,10 +1668,9 @@ const styles = themedStyles(() =>
     },
     bottomScrim: {
       position: 'absolute',
-      bottom: 0,
       left: 0,
       right: 0,
-      height: SHEET_MIN_HEIGHT + 150,
+      height: MEDIA_BOTTOM_SCRIM_HEIGHT,
     },
     closeButton: {
       position: 'absolute',
@@ -1433,6 +1686,21 @@ const styles = themedStyles(() =>
     },
     closeButtonEnd: {
       end: spacing.md,
+    },
+    /** Kapat düğmesinin hemen yanında (solda/içeride) duran değerlendirme simgesi. */
+    ratingButtonEnd: {
+      end: spacing.md + 48,
+    },
+    ratingDot: {
+      position: 'absolute',
+      top: 7,
+      end: 7,
+      width: 9,
+      height: 9,
+      borderRadius: radius.full,
+      backgroundColor: '#F5C451',
+      borderWidth: 1.5,
+      borderColor: 'rgba(0,0,0,0.55)',
     },
     editButton: {
       start: spacing.md,
@@ -1598,6 +1866,26 @@ const styles = themedStyles(() =>
     },
     metaPillTextOffline: {
       color: 'rgba(255,255,255,0.62)',
+    },
+    viewsPill: {
+      alignSelf: 'flex-start',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      height: 26,
+      paddingHorizontal: 10,
+      borderRadius: radius.full,
+      backgroundColor: 'rgba(167,139,250,0.14)',
+      borderWidth: 1,
+      borderColor: 'rgba(167,139,250,0.35)',
+    },
+    viewsPillText: {
+      fontSize: 11,
+      lineHeight: 14,
+      fontWeight: '700',
+      letterSpacing: 0.1,
+      color: 'rgba(221,214,254,0.95)',
+      flexShrink: 1,
     },
     onlineDot: {
       width: 7,

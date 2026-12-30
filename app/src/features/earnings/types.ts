@@ -1,4 +1,9 @@
-export type EarningsEntryType = 'call_earning' | 'adjustment' | 'reversal';
+export type EarningsEntryType =
+  | 'call_earning'
+  | 'adjustment'
+  | 'reversal'
+  | 'gift_earning'
+  | 'welcome_bonus';
 export type EarningsStatus =
   | 'not_applicable'
   | 'pending_configuration'
@@ -19,7 +24,12 @@ export type WithdrawalStatus =
   | 'failed'
   | 'cancelled';
 
-export type PayoutMethodKind = 'iban' | 'local_transfer';
+export type PayoutMethodKind = 'iban' | 'local_transfer' | 'crypto' | 'custom';
+
+/** Kripto varışında seçilebilen stablecoin'lar. Kazanç birimi hâlâ USD'dir. */
+export type CryptoAsset = 'usdt' | 'usdc';
+/** Desteklenen zincirler. TRON = TRC-20, Ethereum = ERC-20, Polygon = USDT/USDC (PoS). */
+export type CryptoNetwork = 'tron' | 'ethereum' | 'polygon';
 
 export interface EarningsWallet {
   userId: string;
@@ -49,6 +59,8 @@ export interface EarningsTransaction {
   id: string;
   entryType: EarningsEntryType;
   callChargeId: string | null;
+  /** Canlı yayın hediyesinden doğan kazancın `gift_transactions` kaydı. */
+  liveGiftTransactionId: string | null;
   grossCoins: number;
   commissionCoins: number;
   netCoins: number;
@@ -61,6 +73,33 @@ export interface EarningsTransaction {
   createdAt: string;
 }
 
+export type WithdrawalEligibilityState =
+  | 'eligible'
+  | 'open_request'
+  | 'below_minimum'
+  | 'membership_required'
+  | 'awaiting_release'
+  | 'kyc_required'
+  | 'payout_method_required'
+  | 'provider_unavailable';
+
+/** Sunucunun hesapladığı çekim uygunluğu; istemci eşik/uygunluk türetmez. */
+export interface WithdrawalEligibility {
+  state: WithdrawalEligibilityState;
+  /** Hâlâ platformda duran toplam kazanç (çekilebilir + bekleyen + işlemde). */
+  balanceMinor: number;
+  availableMinor: number;
+  minMinor: number;
+  remainingToMinMinor: number;
+  membershipDays: number;
+  membershipDaysRequired: number;
+  membershipDaysLeft: number;
+  hasOpenWithdrawal: boolean;
+  hasPayoutMethod: boolean;
+  kycVerified: boolean;
+  payoutProviderConfigured: boolean;
+}
+
 export interface EarningsOverview {
   wallet: {
     pendingMinor: number;
@@ -69,6 +108,7 @@ export interface EarningsOverview {
     withdrawnMinor: number;
     currency: 'USD';
   };
+  eligibility: WithdrawalEligibility;
   totals: {
     grossMinor: number;
     commissionMinor: number;
@@ -91,6 +131,8 @@ export interface EarningsOverview {
     maxMinor: number | null;
     holdHours: number | null;
     payoutProviderConfigured: boolean;
+    payoutCadence: 'weekly' | 'monthly';
+    payoutWeekday: number;
     payoutBatchDay: number;
     nextPayoutDate: string;
   };
@@ -102,11 +144,21 @@ export interface EarningsOverview {
 export interface PayoutSnapshot {
   method: PayoutMethodKind;
   account_holder: string;
-  bank_name: string;
+  bank_name: string | null;
   bank_country: string;
   currency: 'USD';
   iban_masked: string | null;
   account_last4: string | null;
+  /** Yalnızca crypto varışlarında dolar; talep anındaki hedef dondurulur. */
+  asset?: CryptoAsset | null;
+  network?: CryptoNetwork | null;
+  address?: string | null;
+  address_masked?: string | null;
+  address_last4?: string | null;
+  /** Serbest yazılan ödeme bilgisi (method='custom') talep anındaki hali. */
+  payout_details?: string | null;
+  /** Kullanıcının ödeme bilgisiyle birlikte bıraktığı not (talep anındaki hali). */
+  note?: string | null;
 }
 
 export interface Withdrawal {
@@ -139,7 +191,7 @@ export interface PayoutMethod {
   id: string;
   method: PayoutMethodKind;
   accountHolder: string;
-  bankName: string;
+  bankName: string | null;
   iban: string | null;
   accountNumber: string | null;
   bankCountry: string;
@@ -147,6 +199,16 @@ export interface PayoutMethod {
   currency: 'USD';
   isDefault: boolean;
   createdAt: string;
+  /** Kripto varış adresi. Kazanç birimi değişmez; yalnız hedef bildirir. */
+  asset: CryptoAsset | null;
+  network: CryptoNetwork | null;
+  address: string | null;
+  addressLast4: string | null;
+  confirmedAt: string | null;
+  /** Serbest yazılan ödeme bilgisi; yalnızca method='custom' satırlarında doludur. */
+  payoutDetails: string | null;
+  /** Kullanıcının ödeme bilgisiyle birlikte bıraktığı isteğe bağlı not. */
+  note: string | null;
 }
 
 export interface KycVerification {
@@ -166,6 +228,8 @@ export interface KycDocument {
   mimeType: string;
   sizeBytes: number;
   uploadedAt: string;
+  /** Özel `kyc-documents` kovasındaki yol; imzalı önizleme bağlantısı için. */
+  storagePath: string;
 }
 
 export interface KycDocumentRow {
@@ -174,6 +238,7 @@ export interface KycDocumentRow {
   mime_type: string;
   size_bytes: number;
   uploaded_at: string;
+  storage_path: string;
 }
 
 export interface FinanceNotification {
@@ -207,6 +272,7 @@ export interface EarningsLedgerRow {
   id: string;
   entry_type: EarningsEntryType;
   call_charge_id: string | null;
+  live_gift_transaction_id?: string | null;
   gross_coins: number;
   commission_coins: number;
   net_coins: number;
@@ -240,11 +306,27 @@ export interface EarningsOverviewRow {
     avg_billed_seconds: number;
   };
   stats: { today_minor: number; week_minor: number; month_minor: number };
+  eligibility: {
+    state: WithdrawalEligibilityState;
+    balance_minor: number;
+    available_minor: number;
+    min_minor: number;
+    remaining_to_min_minor: number;
+    membership_days: number;
+    membership_days_required: number;
+    membership_days_left: number;
+    has_open_withdrawal: boolean;
+    has_payout_method: boolean;
+    kyc_verified: boolean;
+    payout_provider_configured: boolean;
+  };
   withdrawal: {
     min_minor: number;
     max_minor: number | null;
     hold_hours: number | null;
     payout_provider_configured: boolean;
+    payout_cadence: 'weekly' | 'monthly';
+    payout_weekday: number;
     payout_batch_day: number;
     next_payout_date: string;
   };
@@ -283,7 +365,7 @@ export interface PayoutMethodRow {
   id: string;
   method: PayoutMethodKind;
   account_holder: string;
-  bank_name: string;
+  bank_name: string | null;
   iban: string | null;
   account_number: string | null;
   bank_country: string;
@@ -291,6 +373,31 @@ export interface PayoutMethodRow {
   currency: 'USD';
   is_default: boolean;
   created_at: string;
+  asset: CryptoAsset | null;
+  network: CryptoNetwork | null;
+  address: string | null;
+  address_last4: string | null;
+  confirmed_at: string | null;
+  payout_details?: string | null;
+  note?: string | null;
+}
+
+/** Kapatmanın kaynağı: anahtar mı, ülke mi, mağaza derlemesi mi. */
+export type CryptoPayoutBlock = 'disabled' | 'country_blocked' | 'platform_blocked';
+
+/** `crypto_payout_status` RPC yanıtı — sunucu yönlendirmeli açma/kapama. */
+export interface CryptoPayoutStatus {
+  available: boolean;
+  reason: CryptoPayoutBlock | null;
+  assets: CryptoAsset[];
+  networks: CryptoNetwork[];
+}
+
+export interface CryptoPayoutStatusRow {
+  available: boolean;
+  reason: CryptoPayoutBlock | null;
+  assets: string[];
+  networks: string[];
 }
 
 export interface KycVerificationRow {
@@ -336,6 +443,7 @@ export function mapEarningsTransaction(row: EarningsLedgerRow): EarningsTransact
     id: row.id,
     entryType: row.entry_type,
     callChargeId: row.call_charge_id,
+    liveGiftTransactionId: row.live_gift_transaction_id ?? null,
     grossCoins: row.gross_coins,
     commissionCoins: row.commission_coins,
     netCoins: row.net_coins,
@@ -375,11 +483,33 @@ export function mapEarningsOverview(row: EarningsOverviewRow): EarningsOverview 
       weekMinor: row.stats.week_minor,
       monthMinor: row.stats.month_minor,
     },
+    eligibility: {
+      state: row.eligibility?.state ?? 'below_minimum',
+      balanceMinor:
+        row.eligibility?.balance_minor ??
+        row.wallet.available_minor + row.wallet.pending_minor + row.wallet.in_transaction_minor,
+      availableMinor: row.eligibility?.available_minor ?? row.wallet.available_minor,
+      minMinor: row.eligibility?.min_minor ?? row.withdrawal.min_minor,
+      remainingToMinMinor:
+        row.eligibility?.remaining_to_min_minor ??
+        Math.max(0, row.withdrawal.min_minor - (row.wallet.available_minor + row.wallet.pending_minor)),
+      membershipDays: row.eligibility?.membership_days ?? 0,
+      membershipDaysRequired: row.eligibility?.membership_days_required ?? 7,
+      membershipDaysLeft: row.eligibility?.membership_days_left ?? 0,
+      hasOpenWithdrawal: row.eligibility?.has_open_withdrawal ?? false,
+      hasPayoutMethod: row.eligibility?.has_payout_method ?? false,
+      kycVerified: row.eligibility?.kyc_verified ?? row.kyc_status === 'verified',
+      payoutProviderConfigured:
+        row.eligibility?.payout_provider_configured ??
+        row.withdrawal.payout_provider_configured,
+    },
     withdrawal: {
       minMinor: row.withdrawal.min_minor,
       maxMinor: row.withdrawal.max_minor,
       holdHours: row.withdrawal.hold_hours,
       payoutProviderConfigured: row.withdrawal.payout_provider_configured,
+      payoutCadence: row.withdrawal.payout_cadence,
+      payoutWeekday: row.withdrawal.payout_weekday,
       payoutBatchDay: row.withdrawal.payout_batch_day,
       nextPayoutDate: row.withdrawal.next_payout_date,
     },
@@ -432,6 +562,29 @@ export function mapPayoutMethod(row: PayoutMethodRow): PayoutMethod {
     currency: row.currency,
     isDefault: row.is_default,
     createdAt: row.created_at,
+    asset: row.asset ?? null,
+    network: row.network ?? null,
+    address: row.address ?? null,
+    addressLast4: row.address_last4 ?? null,
+    confirmedAt: row.confirmed_at ?? null,
+    payoutDetails: row.payout_details ?? null,
+    note: row.note ?? null,
+  };
+}
+
+export function mapCryptoPayoutStatus(row: CryptoPayoutStatusRow): CryptoPayoutStatus {
+  return {
+    available: Boolean(row.available),
+    reason:
+      row.reason === 'disabled' ||
+      row.reason === 'country_blocked' ||
+      row.reason === 'platform_blocked'
+        ? row.reason
+        : null,
+    assets: (row.assets ?? []).filter((a): a is CryptoAsset => a === 'usdt' || a === 'usdc'),
+    networks: (row.networks ?? []).filter(
+      (n): n is CryptoNetwork => n === 'tron' || n === 'ethereum' || n === 'polygon',
+    ),
   };
 }
 
@@ -453,6 +606,7 @@ export function mapKycDocument(row: KycDocumentRow): KycDocument {
     mimeType: row.mime_type,
     sizeBytes: row.size_bytes,
     uploadedAt: row.uploaded_at,
+    storagePath: row.storage_path,
   };
 }
 

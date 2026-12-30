@@ -4,6 +4,8 @@ import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Image,
+  Linking,
   Pressable,
   ScrollView,
   View,
@@ -76,8 +78,10 @@ export default function TicketDetailScreen() {
   );
 
   // Yönetici yanıtları, sohbet ekranındaki gibi butonsuz ve otomatik olarak
-  // kullanıcının diline çevrilir.
-  const { translations, translatingIds } = useTicketTranslations({
+  // kullanıcının diline çevrilir. Bekleme satırı çizilmez; çeviri hazır olunca
+  // balonun altında yeşil tikle tek adımda görünür (iki aşamalı büyüme
+  // sohbeti oynatıyordu).
+  const { translations } = useTicketTranslations({
     ticketId: id ?? '',
     messages,
     language,
@@ -207,7 +211,6 @@ export default function TicketDetailScreen() {
             {messages.map((message) => {
               const mine = message.authorRole === 'user';
               const translation = mine ? null : (translations[message.id] ?? null);
-              const translating = !mine && translatingIds.has(message.id);
               return (
                 <View
                   key={message.id}
@@ -241,7 +244,58 @@ export default function TicketDetailScreen() {
                       {message.body}
                     </AppText>
 
-                    {translation || translating ? (
+                    {message.attachments.length > 0 ? (
+                      <View style={{ gap: 6, marginTop: 2 }}>
+                        {message.attachments.map((attachment, index) =>
+                          attachment.kind === 'image' ? (
+                            <Pressable
+                              key={`${message.id}-att-${index}`}
+                              accessibilityRole="button"
+                              onPress={() => void Linking.openURL(attachment.url)}
+                            >
+                              <Image
+                                source={{ uri: attachment.url }}
+                                style={{
+                                  width: 176,
+                                  height: 124,
+                                  borderRadius: radius.md,
+                                  backgroundColor: colors.surfaceStrong,
+                                }}
+                                resizeMode="cover"
+                              />
+                            </Pressable>
+                          ) : (
+                            <Pressable
+                              key={`${message.id}-att-${index}`}
+                              accessibilityRole="button"
+                              onPress={() => void Linking.openURL(attachment.url)}
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 6,
+                                maxWidth: 220,
+                              }}
+                            >
+                              <Ionicons
+                                name="videocam-outline"
+                                size={16}
+                                color={mine ? colors.onPrimary : colors.accent}
+                              />
+                              <AppText
+                                variant="small"
+                                color={mine ? colors.onPrimary : colors.accent}
+                                numberOfLines={1}
+                                style={{ textDecorationLine: 'underline' }}
+                              >
+                                {attachment.fileName ?? attachment.kind}
+                              </AppText>
+                            </Pressable>
+                          )
+                        )}
+                      </View>
+                    ) : null}
+
+                    {translation ? (
                       <View
                         style={{
                           borderTopWidth: 1,
@@ -250,21 +304,18 @@ export default function TicketDetailScreen() {
                           gap: 2,
                         }}
                       >
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                          <Ionicons name="language-outline" size={11} color={colors.muted} />
-                          <AppText variant="small" color={colors.muted}>
+                        <View
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}
+                          accessibilityLabel={t('messages.translation')}
+                        >
+                          <Ionicons name="checkmark-circle" size={11} color={colors.success} />
+                          <AppText variant="small" color={colors.success} style={{ fontWeight: '600' }}>
                             {t('messages.translation')}
                           </AppText>
                         </View>
-                        {translation ? (
-                          <AppText variant="body" color={colors.text}>
-                            {translation}
-                          </AppText>
-                        ) : (
-                          <AppText variant="caption" color={colors.muted}>
-                            {t('messages.translating')}
-                          </AppText>
-                        )}
+                        <AppText variant="body" color={colors.text}>
+                          {translation}
+                        </AppText>
                       </View>
                     ) : null}
                   </View>

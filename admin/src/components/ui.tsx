@@ -469,22 +469,79 @@ export function JsonBlock({ value }: { value: unknown }) {
   return <pre className="json">{text}</pre>;
 }
 
-export function CopyText({ value }: { value: string | null | undefined }) {
-  const [copied, setCopied] = useState(false);
+function copyToClipboard(value: string): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    return navigator.clipboard
+      .writeText(value)
+      .then(() => true)
+      .catch(() => legacyCopy(value));
+  }
+  return Promise.resolve(legacyCopy(value));
+}
+
+function legacyCopy(value: string): boolean {
+  if (typeof document === 'undefined') return false;
+  const area = document.createElement('textarea');
+  area.value = value;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  area.select();
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  }
+  document.body.removeChild(area);
+  return ok;
+}
+
+export function CopyText({
+  value,
+  copy,
+  label,
+  mono = true,
+}: {
+  value: string | null | undefined;
+  /** Ekranda gösterilenden başka bir metin kopyalanacaksa (örn. @ önsüz kullanıcı adı). */
+  copy?: string | null;
+  label?: string;
+  mono?: boolean;
+}) {
+  const [state, setState] = useState<'idle' | 'done' | 'fail'>('idle');
+  const timer = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (timer.current) window.clearTimeout(timer.current);
+  }, []);
+
   if (!value) return <span className="muted">—</span>;
+
+  const payload = copy ?? value;
+  const flash = (next: 'done' | 'fail') => {
+    setState(next);
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setState('idle'), 1400);
+  };
+
   return (
-    <span className="copy-text">
-      <code>{value}</code>
+    <span className={`copy-text ${state === 'done' ? 'copied' : ''}`}>
+      {mono ? <code>{value}</code> : <span className="copy-value">{value}</span>}
       <button
-        className="link-button"
+        type="button"
+        className="copy-btn"
+        title={state === 'done' ? 'Kopyalandı' : state === 'fail' ? 'Kopyalanamadı' : 'Kopyala'}
+        aria-label={`${label ?? 'Değer'} kopyala`}
         onClick={() => {
-          void navigator.clipboard?.writeText(value).then(() => {
-            setCopied(true);
-            window.setTimeout(() => setCopied(false), 1200);
-          });
+          void copyToClipboard(payload).then((ok) => flash(ok ? 'done' : 'fail'));
         }}
       >
-        {copied ? 'Kopyalandı' : 'Kopyala'}
+        <Icon name={state === 'done' ? 'check' : 'copy'} size={13} />
+        <span className="copy-label">
+          {state === 'done' ? 'Kopyalandı' : state === 'fail' ? 'Kopyalanamadı' : 'Kopyala'}
+        </span>
       </button>
     </span>
   );

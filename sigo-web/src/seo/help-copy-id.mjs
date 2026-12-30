@@ -13,7 +13,7 @@ export const HELP_ID = {
     steps: [
       { h: 'Unduh Sigo', p: 'Ambil aplikasi iOS di App Store, atau pasang aplikasi Android dari Google Play. Anda juga bisa membuka aplikasi web Sigo dengan akun yang sama.' },
       { h: 'Lengkapi profil', p: 'Tambahkan foto, bio singkat dan minat Anda. Profil yang jelas membantu dewasa di sekitar memutuskan untuk membalas, dan Anda memilih apa yang dibagikan.' },
-      { h: 'Jelajahi profil terdekat', p: 'Penemuan menampilkan dewasa hanya dengan jarak perkiraan, tidak pernah lokasi tepat Anda. Tidak ada feed publik dan jumlah pengikut.' },
+      { h: 'Jelajahi profil terdekat', p: 'Penemuan menampilkan dewasa hanya dengan jarak perkiraan, tidak pernah lokasi tepat Anda. Feed bersifat opsional dan tidak ada jumlah pengikut.' },
       { h: 'Kirim pesan pribadi', p: 'Buka profil dan tulis sapaan singkat yang ramah. Percakapan tetap pribadi antara Anda dan lawan bicara.' },
       { h: 'Terjemahkan atau mulai panggilan', p: 'Terjemahkan pesan tertulis di dalam obrolan sementara aslinya tetap terlihat. Panggilan suara atau video hanya dimulai dari obrolan dan saat kedua dewasa setuju.' },
     ],
@@ -124,12 +124,12 @@ export const HELP_ID = {
     ],
     sections: [
       { h: 'Memblokir dan melapor', p: 'Blokir seseorang dari profil atau obrolan mana pun untuk menghentikan pesan dan panggilan seketika. Laporkan profil, pesan atau panggilan yang tidak pantas dari menu yang sama; laporan ditinjau dan bisa berujung penghapusan.' },
-      { h: 'Privasi sejak desain', p: 'Penemuan hanya menampilkan jarak perkiraan, tidak pernah lokasi tepat Anda, dan tidak ada feed publik. Percakapan, foto dan pesan suara tetap pribadi antara Anda dan lawan bicara.' },
+      { h: 'Privasi sejak desain', p: 'Penemuan hanya menampilkan jarak perkiraan, tidak pernah lokasi tepat Anda, dan feed bersifat opsional. Percakapan, foto dan pesan suara tetap pribadi antara Anda dan lawan bicara.' },
       { h: 'Kontrol akun dan penghapusan', p: 'Kelola notifikasi, pengguna yang diblokir dan profil Anda di pengaturan. Anda bisa menghapus akun di dalam aplikasi atau dari halaman penghapusan akun, dan menghubungi dukungan untuk masalah keamanan apa pun.' },
     ],
     faqs: [
       { q: 'Bagaimana cara memblokir atau melaporkan seseorang di Sigo?', a: 'Buka profil atau obrolannya, ketuk menu dan pilih blokir atau lapor. Memblokir menghentikan pesan dan panggilan, dan tim Sigo meninjau laporan.' },
-      { q: 'Apakah Sigo menampilkan lokasi tepat saya?', a: 'Tidak. Penemuan memakai jarak perkiraan saja dan tidak ada feed publik, jadi orang asing tidak bisa melihat alamat atau melacak Anda dari profil.' },
+      { q: 'Apakah Sigo menampilkan lokasi tepat saya?', a: 'Tidak. Penemuan memakai jarak perkiraan saja dan feed bersifat opsional, jadi orang asing tidak bisa melihat alamat atau melacak Anda dari profil.' },
       { q: 'Bagaimana cara menghapus akun Sigo saya?', a: 'Anda bisa memulai penghapusan di pengaturan aplikasi atau di halaman penghapusan akun. Setelah dikonfirmasi, profil dihapus dan Anda keluar dari akun.' },
     ],
   },
@@ -157,7 +157,7 @@ export const HELP_ID = {
     faqs: [
       { q: 'Apakah Sigo sama dengan SUGO, BIGO Live atau Azar?', a: 'Tidak. Sigo adalah aplikasi terpisah yang diterbitkan LITXTECH LTD dan tidak berafiliasi dengan SUGO, BIGO Live, Azar, OmeTV atau merek lain yang disebut di situs ini.' },
       { q: 'Apa saja yang termasuk VIP?', a: 'VIP adalah langganan toko opsional yang membuka fitur tambahan jika tersedia. Manfaat tepatnya tercantum di aplikasi sebelum pembelian, dan penagihan ditangani Apple atau Google.' },
-      { q: 'Apakah Sigo hanya untuk pacaran?', a: 'Sigo untuk dewasa yang ingin percakapan pribadi, baik pertemanan, tukar bahasa maupun pacaran. Tidak ada feed publik dan tidak ada janji cinta atau penghasilan.' },
+      { q: 'Apakah Sigo hanya untuk pacaran?', a: 'Sigo untuk dewasa yang ingin percakapan pribadi, baik pertemanan, tukar bahasa maupun pacaran. Feed bersifat opsional, dan tidak ada janji cinta atau penghasilan.' },
     ],
   },
 };

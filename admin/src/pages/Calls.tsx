@@ -91,7 +91,7 @@ export function Calls() {
     <>
       <PageHeader
         title="Görüşmeler"
-        subtitle="Çağrı metaverisi, süre ve faturalama kayıtları. Canlı izleme ayrı Görüntülü Görüşenler ekranındadır; kayıt tutulmaz."
+        subtitle="Çağrı metaverisi, süre ve faturalama kayıtları. Canlı izleme Görüntülü Görüşenler, seçili kullanıcıların görüşme kayıtları Görüşme Kayıtları ekranındadır."
         actions={
           userId && (
             <button
@@ -110,9 +110,9 @@ export function Calls() {
       />
 
       <InfoBanner tone="info">
-        Bu modül çağrı kayıtlarını (taraf, süre, ücret, kazanç, komisyon) gösterir. Kayıtlı ses/görüntü
-        izleme veya indirme yoktur; canlı görüşmeleri denetlemek için “Görüntülü Görüşenler” ekranını
-        kullanın.
+        Bu modül çağrı kayıtlarını (taraf, süre, ücret, kazanç, komisyon) gösterir. Kaydedilen
+        ses/görüntü dosyaları yalnızca seçili kullanıcılar için “Görüşme Kayıtları” ekranında izlenir
+        ve indirilir; canlı görüşmeleri denetlemek için “Görüntülü Görüşenler” ekranını kullanın.
       </InfoBanner>
 
       <Card padded={false}>
@@ -229,7 +229,7 @@ function CallModal({ callId, onClose }: { callId: string; onClose: () => void })
       open
       wide
       title={data ? `Görüşme · ${shortId(data.id)}` : 'Görüşme'}
-      subtitle="Metaveri ve faturalama kayıtları; medya içeriği yoktur."
+      subtitle="Metaveri ve faturalama kayıtları; kayıtlı medya dosyaları Görüşme Kayıtları ekranındadır."
       onClose={onClose}
       footer={
         <div className="row gap end">

@@ -43,6 +43,8 @@ interface AppLaunchCache {
 interface AppLaunchContextValue extends AppLaunchCache {
   /** Önbellek okuması bitti; açılış kararı verilebilir. */
   ready: boolean;
+  /** Bu süreçte sunucu senkronu en az bir kez tamamlandı (başarılı ya da hatalı). */
+  synced: boolean;
   refresh: () => Promise<void>;
   rememberRoute: (key: AppLaunchKey) => void;
   markFirstOpen: () => void;
@@ -58,6 +60,7 @@ const EMPTY: AppLaunchCache = {
 const AppLaunchContext = createContext<AppLaunchContextValue>({
   ...EMPTY,
   ready: false,
+  synced: false,
   refresh: async () => undefined,
   rememberRoute: () => undefined,
   markFirstOpen: () => undefined,
@@ -84,6 +87,7 @@ function parseCache(raw: string | null): AppLaunchCache {
 export function AppLaunchProvider({ children }: PropsWithChildren) {
   const [state, setState] = useState<AppLaunchCache>(EMPTY);
   const [ready, setReady] = useState(false);
+  const [synced, setSynced] = useState(false);
 
   /**
    * Yazma tek yerde yapılır: kararsız açılış kararlarını geciktirmemek için
@@ -132,7 +136,8 @@ export function AppLaunchProvider({ children }: PropsWithChildren) {
         current.config.mode === config.mode &&
         current.gate.minSupportedVersion === gate.minSupportedVersion &&
         current.gate.updateNoteTr === gate.updateNoteTr &&
-        current.gate.updateNoteEn === gate.updateNoteEn
+        current.gate.updateNoteEn === gate.updateNoteEn &&
+        current.gate.platform === gate.platform
           ? current
           : { ...current, config, gate }
       );
@@ -165,7 +170,11 @@ export function AppLaunchProvider({ children }: PropsWithChildren) {
         setReady(true);
         // Önbellek uygulandıktan sonra sunucudan tazelenir; böylece açılış kararı
         // bayat önbellekle verilse bile taze değer hemen ardından yeniden denenir.
-        void refresh();
+        // `synced` yalnızca soğuk açılıştaki ilk senkron bitince true olur;
+        // güncelleme ekranı buna bakarak süreç başına bir kez karar verir.
+        void refresh().finally(() => {
+          if (!cancelled) setSynced(true);
+        });
       });
 
     const appStateSub = AppState.addEventListener('change', (status) => {
@@ -179,8 +188,8 @@ export function AppLaunchProvider({ children }: PropsWithChildren) {
   }, [refresh]);
 
   const value = useMemo<AppLaunchContextValue>(
-    () => ({ ...state, ready, refresh, rememberRoute, markFirstOpen }),
-    [state, ready, refresh, rememberRoute, markFirstOpen]
+    () => ({ ...state, ready, synced, refresh, rememberRoute, markFirstOpen }),
+    [state, ready, synced, refresh, rememberRoute, markFirstOpen]
   );
 
   return <AppLaunchContext.Provider value={value}>{children}</AppLaunchContext.Provider>;

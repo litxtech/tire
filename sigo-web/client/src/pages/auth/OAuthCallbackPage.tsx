@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Logo } from '@/components/ui';
 import { useAuth } from '@/contexts/AuthContext';
+import { takeCheckoutReturn } from '@/lib/checkoutReturn';
 import { AuthLayout, FormNotice } from './AuthLayout';
 
 function readErrorFromUrl(): string | null {
@@ -26,7 +27,10 @@ export function OAuthCallbackPage() {
   useEffect(() => {
     if (loading) return;
     if (session) {
-      navigate(onboardingCompleted === false ? '/complete-profile' : '/discover', {
+      // Sosyal giriş turu adres çubuğunu düşürüyor; coin/VIP niyeti varsa
+      // kullanıcı doğrudan ödeme sayfasına döner (bu yollar profil duvarı dışında).
+      const checkout = takeCheckoutReturn();
+      navigate(checkout ?? (onboardingCompleted === false ? '/complete-profile' : '/discover'), {
         replace: true,
       });
     }

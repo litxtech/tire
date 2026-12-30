@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -20,7 +20,10 @@ import {
   fetchPrivatePhoto,
   toPrivatePhotoError,
 } from '@/features/privatePhotos/api';
-import { loadPrivatePhotoLocalUri } from '@/features/privatePhotos/media';
+import {
+  clearPrivatePhotoCache,
+  loadPrivatePhotoLocalUri,
+} from '@/features/privatePhotos/media';
 import {
   PRIVATE_INK,
   PRIVATE_INK_SOFT,
@@ -65,6 +68,18 @@ export default function PrivatePhotoViewerScreen() {
   const [localUri, setLocalUri] = useState<string | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
+  const objectUrlRef = useRef<string | null>(null);
+  const loadSeqRef = useRef(0);
+
+  const purgeLocal = useCallback(() => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+    if (photoId) void clearPrivatePhotoCache(photoId);
+  }, [photoId]);
+
+  useEffect(() => () => purgeLocal(), [purgeLocal]);
 
   const load = useCallback(async () => {
     if (!photoId) {
@@ -72,21 +87,37 @@ export default function PrivatePhotoViewerScreen() {
       setLoading(false);
       return;
     }
+    const seq = loadSeqRef.current + 1;
+    loadSeqRef.current = seq;
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+    void clearPrivatePhotoCache(photoId);
     setLoading(true);
     setError(null);
     setLocalUri(null);
     setImageLoading(true);
     try {
       const next = await fetchPrivatePhoto(photoId);
+      if (seq !== loadSeqRef.current) return;
       setPhoto(next);
       if (next.status !== 'sold') {
         setError('privatePhotos.errors.notAvailable');
+        void clearPrivatePhotoCache(photoId);
         return;
       }
       try {
         const uri = await loadPrivatePhotoLocalUri(photoId);
+        if (seq !== loadSeqRef.current) {
+          if (uri.startsWith('blob:')) URL.revokeObjectURL(uri);
+          void clearPrivatePhotoCache(photoId);
+          return;
+        }
+        if (uri.startsWith('blob:')) objectUrlRef.current = uri;
         setLocalUri(uri);
       } catch (caught) {
+        if (seq !== loadSeqRef.current) return;
         setError(
           caught instanceof DataError
             ? caught.messageKey
@@ -94,25 +125,33 @@ export default function PrivatePhotoViewerScreen() {
         );
       }
     } catch (caught) {
+      if (seq !== loadSeqRef.current) return;
       setPhoto(null);
       setError(
         caught instanceof DataError ? caught.messageKey : toPrivatePhotoError(caught).messageKey
       );
+      void clearPrivatePhotoCache(photoId);
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
     }
   }, [photoId]);
 
   useFocusEffect(
     useCallback(() => {
       void load();
-    }, [load])
+      return () => {
+        loadSeqRef.current += 1;
+        setFullscreen(false);
+        purgeLocal();
+      };
+    }, [load, purgeLocal])
   );
 
   const available = Boolean(photo && photo.status === 'sold' && localUri);
 
   return (
-    <Screen scroll padded={false} edges={['top', 'bottom']}>
+    <View style={{ flex: 1 }}>
+      <Screen scroll padded={false} edges={['top', 'bottom']}>
       <View style={{ paddingHorizontal: spacing.xl }}>
         <BackHeader
           title={t('privatePhotos.viewer.title')}
@@ -295,7 +334,14 @@ export default function PrivatePhotoViewerScreen() {
         ) : null}
       </View>
 
-      <FullscreenImageModal visible={fullscreen} uri={localUri} onClose={() => setFullscreen(false)} />
-    </Screen>
+      </Screen>
+
+      <FullscreenImageModal
+        inline
+        visible={fullscreen}
+        uri={localUri}
+        onClose={() => setFullscreen(false)}
+      />
+    </View>
   );
 }

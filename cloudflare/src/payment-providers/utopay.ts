@@ -94,6 +94,119 @@ async function fetchWithTimeout(url: string, init: RequestInit): Promise<Respons
   }
 }
 
+/**
+ * UTOPAY barındırılan sayfasında kart sekmesinin doğrulanmış sağlayıcı
+ * sırası. Stix (`applepay` / `creditcard`) Türkiye'de sayfayı açsa da
+ * Stripe Crypto Onramp'ta "No payment methods are available" çıkmazına
+ * düşürüyor; `rampnetwork` bağlantı kuramıyor, `coinbase` Türkiye'den
+ * kullanılamıyor. Stripe gerçekten desteklenen ülkelerde ilk tercih; kalan
+ * ülkelerde UTOPAY'ın `transak` yönlendirmesi (thirdweb Pay) kart/Apple Pay
+ * akışını açan tek kanal.
+ */
+const CARD_PROVIDER_ORDER = ["stripe", "transak"] as const;
+type CardProviderId = (typeof CARD_PROVIDER_ORDER)[number];
+
+function normalizeCountry(raw: string | null | undefined): string | null {
+  const value = (raw ?? "").trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(value) || value === "XX") return null;
+  return value;
+}
+
+async function fetchActiveProviderIds(
+  env: ProviderEnv,
+  amountMinor: number,
+  currency: string,
+  country: string | null
+): Promise<string[]> {
+  const query = new URLSearchParams({
+    amount: Number((amountMinor / 100).toFixed(2)).toString(),
+    currency: currency.toUpperCase(),
+  });
+  if (country) query.set("country", country);
+
+  let response: Response;
+  try {
+    response = await fetchWithTimeout(`${apiBase(env)}/v1/providers?${query.toString()}`, {
+      method: "GET",
+      headers: { accept: "application/json" },
+    });
+  } catch {
+    throw new ProviderOrderNotCreatedError("card_route_lookup_failed", true, 502);
+  }
+  if (!response.ok) {
+    throw new ProviderOrderNotCreatedError("card_route_lookup_failed", true, 502);
+  }
+  const payload = (await response.json().catch(() => null)) as { providers?: unknown } | null;
+  const rows = Array.isArray(payload?.providers) ? payload.providers : [];
+  const ids: string[] = [];
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    const record = row as { id?: unknown; status?: unknown };
+    const id = typeof record.id === "string" ? record.id.trim().toLowerCase() : "";
+    const status = typeof record.status === "string" ? record.status.trim().toLowerCase() : "";
+    if (id && (!status || status === "active")) ids.push(id);
+  }
+  return ids;
+}
+
+function pickCardProvider(providerIds: string[]): CardProviderId | null {
+  const listed = new Set(providerIds);
+  for (const id of CARD_PROVIDER_ORDER) {
+    if (listed.has(id)) return id;
+  }
+  return null;
+}
+
+/** Ülke/tutar için UTOPAY'da doğrulanmış kart sağlayıcısını döner; yoksa null. */
+export async function resolveUtopayCardProvider(
+  env: ProviderEnv,
+  input: { amountMinor: number; currency: string; buyerCountry?: string | null }
+): Promise<CardProviderId | null> {
+  const ids = await fetchActiveProviderIds(
+    env,
+    input.amountMinor,
+    input.currency,
+    normalizeCountry(input.buyerCountry)
+  );
+  return pickCardProvider(ids);
+}
+
+/**
+ * Sipariş bağlantısını seçilen kart sağlayıcısına doğrudan yönlendirir
+ * (`/pay/:id/go?provider=…`). UTOPAY bu adresi mevcut bir siparişte de kabul
+ * ediyor; dil parametresi korunur.
+ */
+export function withUtopayCardProvider(url: string, provider: string): string {
+  try {
+    const parsed = new URL(url);
+    const match = parsed.pathname.match(/^\/pay\/(ord_[A-Za-z0-9_]+)(?:\/go)?$/);
+    if (!match) return url;
+    parsed.pathname = `/pay/${match[1]}/go`;
+    parsed.searchParams.set("provider", provider);
+    return parsed.toString();
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * Açık bir UTOPAY kart siparişinin bağlantısını doğrulanmış sağlayıcıya
+ * yönlendirir. Sağlayıcı yoksa null (çıkmaz sokak bağlantı kullanılmamalı).
+ */
+export async function steerUtopayCardCheckoutUrl(
+  env: ProviderEnv,
+  input: {
+    checkoutUrl: string;
+    amountMinor: number;
+    currency: string;
+    buyerCountry?: string | null;
+  }
+): Promise<string | null> {
+  const provider = await resolveUtopayCardProvider(env, input);
+  if (!provider) return null;
+  return withUtopayCardProvider(input.checkoutUrl, provider);
+}
+
 function hex(bytes: ArrayBuffer): string {
   return Array.from(new Uint8Array(bytes))
     .map((byte) => byte.toString(16).padStart(2, "0"))
@@ -169,6 +282,16 @@ export function createUtopayAdapter(env: ProviderEnv): PaymentAdapter {
         throw new ProviderOrderNotCreatedError("invalid_amount", true, 400);
       }
 
+      // Kart kanalı: alıcının ülkesinde/tutarında gerçekten çalışan sağlayıcı
+      // yoksa sipariş açmadan reddet (Stix'in çıkmaz sayfasına göndermeyiz).
+      let cardProvider: CardProviderId | null = null;
+      if (input.preferredRail !== "crypto") {
+        cardProvider = await resolveUtopayCardProvider(env, input);
+        if (!cardProvider) {
+          throw new ProviderOrderNotCreatedError("card_unavailable", true, 409);
+        }
+      }
+
       let response: Response;
       try {
         response = await fetchWithTimeout(`${apiBase(env)}/v1/payments`, {
@@ -185,11 +308,15 @@ export function createUtopayAdapter(env: ProviderEnv): PaymentAdapter {
             ...(input.email ? { email: input.email } : {}),
             success_url: input.successUrl,
             cancel_url: input.cancelUrl,
-            // "both" lets UTOPAY show every method enabled on the account
-            // (card/wallet providers, Apple Pay and crypto on-ramps). The
-            // hosted page still filters by buyer country, amount and provider
-            // minimums, so no unsupported method is advertised by us.
-            payment_methods: "both",
+            // "Kart ve cüzdanlar" sekmesi UTOPAY'ın tek on-ramp listesi (cashapp,
+            // paypal, robinhood, transak, banxa …). Ülkeye göre elense de yöntemin
+            // kendi sayfası alıcıyı reddedebiliyor ve orada çıkmaz sokakta kalıyor
+            // (2026-12-26: Cash App kutusu "no payment methods" ile döndü). Alıcı
+            // kripto istediysek sekmenin tamamı kaldırılır, yalnızca doğrudan ağ
+            // transferi kalır. Kart istediysek "both" durur: Coins sayfasının
+            // "kart açık değil, kriptoyla öde" yedeği AYNI siparişin kripto
+            // sekmesine yaslanıyor, daraltmak o yedeği kırardı.
+            payment_methods: input.preferredRail === "crypto" ? "crypto" : "both",
           }),
         });
       } catch {
@@ -230,7 +357,9 @@ export function createUtopayAdapter(env: ProviderEnv): PaymentAdapter {
 
       return {
         providerOrderId: orderId,
-        checkoutUrl,
+        checkoutUrl: cardProvider
+          ? withUtopayCardProvider(checkoutUrl, cardProvider)
+          : checkoutUrl,
         mode: input.mode,
         test,
         expiresAt: isoFromMs(payload.expires_at),

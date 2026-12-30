@@ -23,7 +23,7 @@ export const FREE_VIDEO_LANDINGS = [
     'Free video chat: free to start, clear before you spend.',
     'Sigo is free to download, browse and message. Video and voice calls start from inside a private chat when both adults agree, and some calls may show a per-minute coin rate before they connect. This page explains exactly what is free and how optional coins work, so there are no surprises.',
     [
-      ['What is free on Sigo', 'Downloading the app, creating an adult 18+ account, browsing nearby profiles by approximate distance, sending private messages and using in-chat translation are free. There is no public feed, live broadcast or random camera matching, so you are never pushed into a paid call by surprise.'],
+      ['What is free on Sigo', 'Downloading the app, creating an adult 18+ account, browsing nearby profiles by approximate distance, sending private messages and using in-chat translation are free. There is no random camera matching; posting and lives are optional, so you are never pushed into a paid call by surprise.'],
       ['How coins work for calls and extras', 'Coins are an optional in-app balance used for virtual gifts and select extras. If a video call has a per-minute coin rate, that rate is shown before the call connects, so you can decline or stay in text. Store checkout displays the final price for any coin pack you choose.'],
       ['What coins are not', 'Coins are not money, do not earn interest and cannot be cashed out through Sigo; Sigo is a chat app, not a bank. Never buy coins from people outside the official App Store or Google Play listing. Use report and block if anyone asks for payment or codes in chat.'],
     ],
@@ -39,7 +39,7 @@ export const FREE_VIDEO_LANDINGS = [
     'Ücretsiz görüntülü sohbet: başlamak ücretsiz, harcamadan önce net.',
     'Sigo’yu indirmek, gezinmek ve mesajlaşmak ücretsizdir. Sesli ve görüntülü arama, iki yetişkin de istediğinde özel sohbetin içinden başlar; bazı aramalar bağlanmadan önce dakika başına coin ücreti gösterebilir. Bu sayfa nelerin ücretsiz olduğunu ve isteğe bağlı coin’lerin nasıl işlediğini net anlatır.',
     [
-      ['Sigo’da neler ücretsiz?', 'Uygulamayı indirmek, 18+ yetişkin hesabı açmak, yakınındaki profilleri yaklaşık mesafeyle görmek, özel mesaj göndermek ve sohbet içi çeviriyi kullanmak ücretsizdir. Herkese açık akış, canlı yayın veya rastgele kamera eşleşmesi yoktur; böylece ansızın ücretli bir aramaya itilmezsin.'],
+      ['Sigo’da neler ücretsiz?', 'Uygulamayı indirmek, 18+ yetişkin hesabı açmak, yakınındaki profilleri yaklaşık mesafeyle görmek, özel mesaj göndermek ve sohbet içi çeviriyi kullanmak ücretsizdir. Akış ve canlı yayın isteğe bağlıdır, rastgele kamera eşleşmesi yoktur; böylece ansızın ücretli bir aramaya itilmezsin.'],
       ['Coin’ler arama ve ekstralarda nasıl çalışır?', 'Coin’ler sanal hediyeler ve seçili ekstralar için kullanılan isteğe bağlı bir uygulama bakiyesidir. Bir görüntülü aramanın dakika başına coin ücreti varsa bu ücret arama bağlanmadan önce gösterilir; reddedebilir veya yazışmada kalabilirsin. Seçtiğin coin paketinin son fiyatı mağaza ödeme adımında görünür.'],
       ['Coin’ler ne değildir?', 'Coin’ler para değildir, faiz kazandırmaz ve Sigo üzerinden nakde çevrilemez; Sigo bir banka değil, sohbet uygulamasıdır. Coin’leri resmi App Store veya Google Play dışındaki kişilerden asla satın alma. Sohbette ödeme veya kod isteyen biri olursa bildir ve engelle araçlarını kullan.'],
     ],
@@ -71,7 +71,7 @@ export const FREE_VIDEO_LANDINGS = [
     'دردشة فيديو مجانية: البداية مجانية والوضوح قبل الإنفاق.',
     'تنزيل Sigo والتصفح وإرسال الرسائل مجاني. تبدأ المكالمات الصوتية والمرئية داخل دردشة خاصة عندما يوافق شخصان بالغان، وقد تعرض بعض المكالمات سعر الدقيقة بالعملات قبل الاتصال. توضح هذه الصفحة ما هو مجاني وكيف تعمل العملات الاختيارية.',
     [
-      ['ما هو المجاني في Sigo؟', 'تنزيل التطبيق وإنشاء حساب للبالغين 18+ وتصفح الملفات القريبة حسب المسافة التقريبية وإرسال الرسائل الخاصة واستخدام الترجمة داخل الدردشة مجانية. لا يوجد حائط عام أو بث مباشر أو مطابقة كاميرا عشوائية، لذلك لا تُدفع أبداً إلى مكالمة مدفوعة فجأة.'],
+      ['ما هو المجاني في Sigo؟', 'تنزيل التطبيق وإنشاء حساب للبالغين 18+ وتصفح الملفات القريبة حسب المسافة التقريبية وإرسال الرسائل الخاصة واستخدام الترجمة داخل الدردشة مجانية. الحائط العام اختياري أو بث مباشر أو مطابقة كاميرا عشوائية، لذلك لا تُدفع أبداً إلى مكالمة مدفوعة فجأة.'],
       ['كيف تعمل العملات في المكالمات والإضافات؟', 'العملات رصيد اختياري داخل التطبيق للهدايا الافتراضية وإضافات مختارة. إذا كانت لمكالمة فيديو تسعيرة بالعملات لكل دقيقة فتُعرض قبل الاتصال، ويمكنك الرفض أو البقاء في الرسائل. تظهر صفحة الدفع في المتجر السعر النهائي لحزمة العملات التي تختارها.'],
       ['ما ليست العملات؟', 'العملات ليست نقوداً ولا تدر فوائد ولا يمكن صرفها نقداً عبر Sigo؛ Sigo تطبيق دردشة لا بنك. لا تشترِ العملات من أشخاص خارج صفحة App Store أو Google Play الرسمية. استخدم الإبلاغ والحظر إذا طلب أحد مدفوعات أو رموزاً في الدردشة.'],
     ],
@@ -87,7 +87,7 @@ export const FREE_VIDEO_LANDINGS = [
     'Libreng video chat: libre ang simula, malinaw bago gumastos.',
     'Libre ang pag-download, pag-browse at pag-message sa Sigo. Nagsisimula ang voice at video call sa loob ng pribadong chat kapag parehong pumayag ang mga adulto, at ang ilang call ay maaaring magpakita ng per-minute coin rate bago kumonekta. Ipinapaliwanag ng page na ito kung ano ang libre at paano gumagana ang opsyonal na coins.',
     [
-      ['Ano ang libre sa Sigo', 'Libre ang pag-download ng app, paggawa ng adultong 18+ account, pagtingin ng malalapit na profile by approximate distance, pag-send ng private message at paggamit ng in-chat translation. Walang public feed, live broadcast o random camera matching, kaya hindi ka basta itutulak sa paid call.'],
+      ['Ano ang libre sa Sigo', 'Libre ang pag-download ng app, paggawa ng adultong 18+ account, pagtingin ng malalapit na profile by approximate distance, pag-send ng private message at paggamit ng in-chat translation. Ang feed at ang live rooms ay opsyonal, at hindi awtomatiko ang camera matching, kaya hindi ka basta itutulak sa paid call.'],
       ['Paano gumagana ang coins sa call at extras', 'Ang coins ay opsyonal na balanse sa app para sa virtual gifts at select extras. Kung may per-minute coin rate ang isang video call, ipinapakita ito bago kumonekta, kaya puwede kang tumanggi o manatili sa text. Ipinapakita ng store checkout ang final price ng coin pack na pipiliin mo.'],
       ['Ano ang hindi coins', 'Ang coins ay hindi pera, hindi kumikita ng interes at hindi maaaring i-cash out sa Sigo; ang Sigo ay chat app, hindi bangko. Huwag bumili ng coins sa mga tao sa labas ng opisyal na App Store o Google Play listing. Gamitin ang report at block kung may humihingi ng bayad o code sa chat.'],
     ],
@@ -135,7 +135,7 @@ export const FREE_VIDEO_LANDINGS = [
     'Kostenloser Videochat: gratis starten, klar vor dem Ausgeben.',
     'Sigo herunterzuladen, zu browsen und Nachrichten zu senden ist kostenlos. Sprach- und Videoanrufe starten in einem privaten Chat, wenn beide Erwachsenen zustimmen, und manche Anrufe zeigen vor dem Verbinden einen Minutenpreis in Coins. Diese Seite erklärt genau, was gratis ist und wie optionale Coins funktionieren.',
     [
-      ['Was bei Sigo kostenlos ist', 'Download der App, ein Konto für Erwachsene ab 18, nahe Profile nach ungefährer Entfernung ansehen, private Nachrichten senden und die Chat-Übersetzung nutzen ist kostenlos. Es gibt keinen öffentlichen Feed, keine Live-Sendung und kein zufälliges Kamera-Matching, daher wirst du nie überraschend in einen bezahlten Anruf geschoben.'],
+      ['Was bei Sigo kostenlos ist', 'Download der App, ein Konto für Erwachsene ab 18, nahe Profile nach ungefährer Entfernung ansehen, private Nachrichten senden und die Chat-Übersetzung nutzen ist kostenlos. Es gibt einen optionalen Feed, keine verpflichtende Live-Sendung und kein automatisches Kamera-Matching, daher wirst du nie überraschend in einen bezahlten Anruf geschoben.'],
       ['Wie Coins bei Anrufen und Extras funktionieren', 'Coins sind ein optionales Guthaben in der App für virtuelle Geschenke und ausgewählte Extras. Hat ein Videoanruf einen Minutenpreis in Coins, wird er vor dem Verbinden angezeigt; du kannst ablehnen oder im Text bleiben. Der Store-Checkout zeigt den Endpreis des gewählten Coin-Pakets.'],
       ['Was Coins nicht sind', 'Coins sind kein Geld, bringen keine Zinsen und lassen sich über Sigo nicht auszahlen; Sigo ist eine Chat-App, keine Bank. Kaufe Coins nie bei Personen außerhalb des offiziellen App-Store- oder Google-Play-Eintrags. Nutze Melden und Blockieren, wenn jemand im Chat Zahlung oder Codes verlangt.'],
     ],
@@ -151,7 +151,7 @@ export const FREE_VIDEO_LANDINGS = [
     'Бесплатный видеочат: начать бесплатно, ясно до траты.',
     'Скачать Sigo, просматривать профили и писать сообщения можно бесплатно. Голосовые и видеозвонки начинаются в личном чате, когда оба взрослых согласны, а у некоторых звонков до соединения может показываться цена за минуту в монетах. Здесь мы объясняем, что именно бесплатно и как работают необязательные монеты.',
     [
-      ['Что бесплатно в Sigo', 'Скачивание приложения, создание аккаунта для взрослых 18+, просмотр профилей рядом по примерному расстоянию, личные сообщения и перевод в чате бесплатны. Нет публичной ленты, прямых эфиров и случайного подбора по камере, поэтому вас не забрасывают в платный звонок неожиданно.'],
+      ['Что бесплатно в Sigo', 'Скачивание приложения, создание аккаунта для взрослых 18+, просмотр профилей рядом по примерному расстоянию, личные сообщения и перевод в чате бесплатны. Публичная лента — по желанию, прямых эфиров и случайного подбора по камере, поэтому вас не забрасывают в платный звонок неожиданно.'],
       ['Как монеты работают в звонках и дополнениях', 'Монеты — необязательный баланс в приложении для виртуальных подарков и отдельных дополнений. Если у видеозвонка есть цена за минуту в монетах, она показывается до соединения, и вы можете отказаться или остаться в тексте. В магазине при оплате видна итоговая цена выбранного пакета.'],
       ['Чем монеты не являются', 'Монеты — не деньги, не приносят процентов и не выводятся через Sigo; Sigo — приложение для чата, а не банк. Никогда не покупайте монеты у людей вне официальной страницы App Store или Google Play. Используйте жалобы и блокировку, если в чате просят оплату или коды.'],
     ],
@@ -167,7 +167,7 @@ export const FREE_VIDEO_LANDINGS = [
     'मुफ़्त वीडियो चैट: शुरुआत मुफ़्त, खर्च से पहले साफ़।',
     'Sigo डाउनलोड करना, ब्राउज़ करना और संदेश भेजना मुफ़्त है। वॉइस और वीडियो कॉल निजी चैट के अंदर से तब शुरू होते हैं जब दोनों वयस्क सहमत हों, और कुछ कॉल कनेक्ट होने से पहले प्रति मिनट सिक्कों की दर दिखा सकते हैं। यह पेज बताता है कि क्या मुफ़्त है और वैकल्पिक सिक्के कैसे काम करते हैं।',
     [
-      ['Sigo में क्या मुफ़्त है', 'ऐप डाउनलोड करना, 18+ वयस्क खाता बनाना, आसपास की प्रोफ़ाइल अनुमानित दूरी से देखना, प्राइवेट मैसेज भेजना और चैट अनुवाद मुफ़्त हैं। कोई पब्लिक फ़ीड, लाइव प्रसारण या रैंडम कैमरा मैचिंग नहीं है, इसलिए आपको अचानक पेड कॉल में नहीं धकेला जाता।'],
+      ['Sigo में क्या मुफ़्त है', 'ऐप डाउनलोड करना, 18+ वयस्क खाता बनाना, आसपास की प्रोफ़ाइल अनुमानित दूरी से देखना, प्राइवेट मैसेज भेजना और चैट अनुवाद मुफ़्त हैं। पब्लिक फ़ीड और लाइव प्रसारण वैकल्पिक हैं, रैंडम कैमरा मैचिंग नहीं है, इसलिए आपको अचानक पेड कॉल में नहीं धकेला जाता।'],
       ['कॉल और अतिरिक्त सुविधाओं में सिक्के कैसे काम करते हैं', 'सिक्के वर्चुअल उपहारों और चुनिंदा अतिरिक्त सुविधाओं के लिए ऐप के भीतर वैकल्पिक बैलेंस हैं। यदि किसी वीडियो कॉल की प्रति मिनट सिक्कों में दर है तो वह कनेक्ट होने से पहले दिखती है; आप मना कर सकते हैं या टेक्स्ट में रह सकते हैं। स्टोर चेकआउट में चुने गए सिक्का पैक की अंतिम कीमत दिखती है।'],
       ['सिक्के क्या नहीं हैं', 'सिक्के पैसा नहीं हैं, ब्याज नहीं देते और Sigo से नकद नहीं निकाले जा सकते; Sigo एक चैट ऐप है, बैंक नहीं। आधिकारिक App Store या Google Play लिस्टिंग के बाहर लोगों से कभी सिक्के न खरीदें। चैट में भुगतान या कोड मांगने वाले को रिपोर्ट और ब्लॉक करें।'],
     ],
@@ -183,7 +183,7 @@ export const FREE_VIDEO_LANDINGS = [
     'Video chat gratis: mulai gratis, jelas sebelum berbelanja.',
     'Mengunduh Sigo, menjelajah, dan mengirim pesan gratis. Panggilan suara dan video dimulai di dalam chat privat saat kedua orang dewasa setuju, dan sebagian panggilan dapat menampilkan tarif per menit dalam koin sebelum tersambung. Halaman ini menjelaskan apa yang gratis dan cara koin opsional bekerja.',
     [
-      ['Apa yang gratis di Sigo', 'Mengunduh aplikasi, membuat akun dewasa 18+, melihat profil terdekat berdasarkan jarak perkiraan, mengirim pesan privat, dan memakai terjemahan di chat adalah gratis. Tidak ada feed publik, siaran langsung, atau pencocokan kamera acak, jadi Anda tidak pernah didorong ke panggilan berbayar secara tiba-tiba.'],
+      ['Apa yang gratis di Sigo', 'Mengunduh aplikasi, membuat akun dewasa 18+, melihat profil terdekat berdasarkan jarak perkiraan, mengirim pesan privat, dan memakai terjemahan di chat adalah gratis. Feed dan siaran langsung bersifat opsional, dan kamera tidak menyala otomatis, jadi Anda tidak pernah didorong ke panggilan berbayar secara tiba-tiba.'],
       ['Cara koin bekerja untuk panggilan dan tambahan', 'Koin adalah saldo opsional di aplikasi untuk hadiah virtual dan tambahan terpilih. Jika panggilan video memiliki tarif per menit dalam koin, tarif itu ditampilkan sebelum tersambung, sehingga Anda bisa menolak atau tetap di teks. Checkout toko menampilkan harga akhir paket koin yang Anda pilih.'],
       ['Koin bukan apa', 'Koin bukan uang, tidak memberi bunga, dan tidak bisa dicairkan lewat Sigo; Sigo adalah aplikasi chat, bukan bank. Jangan pernah membeli koin dari orang di luar halaman resmi App Store atau Google Play. Gunakan laporkan dan blokir jika ada yang meminta pembayaran atau kode di chat.'],
     ],
@@ -199,7 +199,7 @@ export const FREE_VIDEO_LANDINGS = [
     'วิดีโอแชทฟรี: เริ่มต้นฟรี ชัดเจนก่อนใช้จ่าย',
     'การดาวน์โหลด เรียกดู และส่งข้อความใน Sigo ฟรี วิดีโอคอลและเสียงเริ่มจากในแชทส่วนตัวเมื่อทั้งสองฝ่ายที่เป็นผู้ใหญ่ตกลง และบางคอลอาจแสดงอัตราเหรียญต่อนาทีก่อนเชื่อมต่อ หน้านี้อธิบายว่าอะไรฟรีและเหรียญเสริมทำงานอย่างไร',
     [
-      ['อะไรฟรีใน Sigo', 'ดาวน์โหลดแอป สร้างบัญชีผู้ใหญ่อายุ 18+ ดูโปรไฟล์ใกล้เคียงตามระยะทางโดยประมาณ ส่งข้อความส่วนตัว และใช้การแปลในแชทฟรี ไม่มีฟีดสาธารณะ ไลฟ์สด หรือการจับคู่กล้องสุ่ม จึงไม่มีใครดันคุณเข้าคอลเสียเงินโดยไม่รู้ตัว'],
+      ['อะไรฟรีใน Sigo', 'ดาวน์โหลดแอป สร้างบัญชีผู้ใหญ่อายุ 18+ ดูโปรไฟล์ใกล้เคียงตามระยะทางโดยประมาณ ส่งข้อความส่วนตัว และใช้การแปลในแชทฟรี ฟีดสาธารณะเลือกได้ ไลฟ์สด หรือการจับคู่กล้องสุ่ม จึงไม่มีใครดันคุณเข้าคอลเสียเงินโดยไม่รู้ตัว'],
       ['เหรียญทำงานอย่างไรกับคอลและฟีเจอร์เสริม', 'เหรียญเป็นยอดเงินเสริมในแอปสำหรับของขวัญเสมือนและฟีเจอร์เสริมบางอย่าง หากวิดีโอคอลมีอัตราเหรียญต่อนาที จะแสดงก่อนเชื่อมต่อ คุณจึงปฏิเสธหรือคุยต่อด้วยข้อความได้ หน้าร้านแสดงราคาสุดท้ายของแพ็กเหรียญที่เลือก'],
       ['เหรียญไม่ใช่สิ่งใด', 'เหรียญไม่ใช่เงินไม่ออกดอกเบี้ยและไม่สามารถถอนเป็นเงินผ่าน Sigo ได้ Sigo เป็นแอปแชทไม่ใช่ธนาคาร อย่าซื้อเหรียญจากบุคคลนอกหน้าร้าน App Store หรือ Google Play ทางการ ใช้รายงานและบล็อกหากมีคนขอเงินหรือรหัสในแชท'],
     ],
@@ -247,7 +247,7 @@ export const FREE_VIDEO_LANDINGS = [
     '免费视频聊天：开始免费，花钱前先看清。',
     'Sigo 下载、浏览和发送消息免费。语音和视频通话在两名成年人同意后从私密聊天中发起，部分通话在接通前可能显示每分钟金币费率。本页清楚说明哪些免费，以及可选金币如何运作。',
     [
-      ['Sigo 上免费的内容', '下载应用、创建 18 岁以上成人账户、按大致距离浏览附近资料、发送私密消息以及使用聊天内翻译均免费。这里没有公开动态、直播或随机镜头匹配，因此不会突然把你推进付费通话。'],
+      ['Sigo 上免费的内容', '下载应用、创建 18 岁以上成人账户、按大致距离浏览附近资料、发送私密消息以及使用聊天内翻译均免费。这里的动态、直播和随机镜头匹配都是可选功能，因此不会突然把你推进付费通话。'],
       ['金币在通话和额外功能中的用法', '金币是可选的应用内余额，用于虚拟礼物和部分额外功能。如果视频通话有每分钟金币费率，会在接通前显示，你可以拒绝或继续文字聊天。所选金币套餐的最终价格会在应用商店结算页显示。'],
       ['金币不是什么', '金币不是货币，不产生利息，也不能通过 Sigo 提现；Sigo 是聊天应用，不是银行。绝不要向官方 App Store 或 Google Play 页面以外的人购买金币。如有人在聊天中索要付款或验证码，请使用举报和屏蔽。'],
     ],
@@ -263,7 +263,7 @@ export const FREE_VIDEO_LANDINGS = [
     'Sembang video percuma: mula percuma, jelas sebelum berbelanja.',
     'Memuat turun Sigo, melayari dan menghantar mesej adalah percuma. Panggilan suara dan video bermula dalam chat peribadi apabila kedua-dua dewasa bersetuju, dan sebahagian panggilan mungkin memaparkan kadar syiling seminit sebelum bersambung. Halaman ini menerangkan apa yang percuma dan cara syiling pilihan berfungsi.',
     [
-      ['Apa yang percuma di Sigo', 'Memuat turun apl, mencipta akaun dewasa 18+, melihat profil berdekatan mengikut jarak anggaran, menghantar mesej peribadi dan menggunakan terjemahan dalam chat adalah percuma. Tiada suapan awam, siaran langsung atau padanan kamera rawak, jadi anda tidak pernah ditolak ke panggilan berbayar secara mengejut.'],
+      ['Apa yang percuma di Sigo', 'Memuat turun apl, mencipta akaun dewasa 18+, melihat profil berdekatan mengikut jarak anggaran, menghantar mesej peribadi dan menggunakan terjemahan dalam chat adalah percuma. Suapan adalah pilihan, siaran langsung atau padanan kamera rawak, jadi anda tidak pernah ditolak ke panggilan berbayar secara mengejut.'],
       ['Cara syiling berfungsi untuk panggilan dan tambahan', 'Syiling ialah baki pilihan dalam apl untuk hadiah maya dan tambahan terpilih. Jika panggilan video mempunyai kadar syiling seminit, kadar itu dipaparkan sebelum bersambung, jadi anda boleh menolak atau kekal dalam teks. Pembayaran kedai memaparkan harga akhir pek syiling yang dipilih.'],
       ['Syiling bukan apa', 'Syiling bukan wang, tidak memberi faedah dan tidak boleh dikeluarkan tunai melalui Sigo; Sigo ialah aplikasi chat, bukan bank. Jangan sekali-kali membeli syiling daripada orang di luar halaman rasmi App Store atau Google Play. Gunakan lapor dan sekat jika seseorang meminta bayaran atau kod dalam chat.'],
     ],

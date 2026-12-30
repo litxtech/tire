@@ -1,10 +1,12 @@
 import { useCallback, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import { ScrollView, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
+import { Button } from '@/components/ui/Button';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
 import {
+  adminErrorMessage,
   adminRpc,
   newIdempotencyKey,
   type FinanceOverview,
@@ -12,7 +14,17 @@ import {
   type PaymentRow,
   type WithdrawalRow,
 } from '@/features/admin/api';
+import {
+  pickWalletDocumentImage,
+  removeWalletDocumentObject,
+  uploadWalletDocumentImage,
+  type PickedWalletDocument,
+  type UploadedWalletDocument,
+} from '@/features/admin/walletDocumentUpload';
 import { fmtMoney, fmtNumber, fmtPercentBps, fmtDateTime, isoDaysAgo, shortId } from '@/features/admin/format';
+import { BankPayoutUsers, BankUserSheet } from '@/features/admin/BankPayoutUsers';
+import { ManualPayout } from '@/features/admin/ManualPayout';
+import { cryptoNetworkLabel } from '@/features/earnings/crypto';
 import { useAdminQuery, useDebouncedValue } from '@/features/admin/hooks';
 import { PAYMENT_STATUS_OPTIONS, WITHDRAWAL_STATUS_OPTIONS, paymentStatus, withdrawalStatus } from '@/features/admin/labels';
 import {
@@ -33,14 +45,43 @@ import {
   StatGrid,
   StatTile,
   StatusBadge,
+  Sheet,
   TabsBar,
 } from '@/features/admin/ui';
 
+const WEEKDAY_NAMES: Record<number, string> = {
+  1: 'Pazartesi',
+  2: 'Salı',
+  3: 'Çarşamba',
+  4: 'Perşembe',
+  5: 'Cuma',
+  6: 'Cumartesi',
+  7: 'Pazar',
+};
+
 const TABS = [
-  { key: 'overview', label: 'Genel' },
+  // Kullanıcıların çekim talepleri en üstte ve varsayılan sekmedir.
   { key: 'withdrawals', label: 'Çekimler' },
+  { key: 'overview', label: 'Genel' },
+  { key: 'manual', label: 'Manuel Ödeme' },
+  { key: 'bank', label: 'Banka Bilgisi Verenler' },
   { key: 'payments', label: 'Ödemeler' },
 ];
+
+/**
+ * Çekim listesindeki aksiyon düğmeleri durum adını değil yapılacak işi
+ * söyler: "İşleme alındı", "Onayla", "Gönderiliyor", "Gönderildi" vb.
+ */
+const WITHDRAWAL_ACTION_LABELS: Record<string, string> = {
+  pending: 'Beklemeye al',
+  under_review: 'İşleme alındı',
+  approved: 'Onayla',
+  processing: 'Gönderiliyor',
+  completed: 'Gönderildi',
+  rejected: 'Reddet',
+  failed: 'Başarısız işaretle',
+  cancelled: 'İptal et',
+};
 
 const RANGES = [
   { value: '30', label: '30 gün' },
@@ -52,21 +93,48 @@ const NEXT_WITHDRAWAL_STATUS: Record<string, string[]> = {
   pending: ['under_review', 'approved', 'rejected', 'cancelled'],
   under_review: ['approved', 'rejected', 'cancelled'],
   approved: ['processing', 'rejected', 'cancelled'],
-  processing: ['completed', 'failed'],
+  // 'completed' yalnızca "Ücret gönderildi" akışıyla (belge eklenebilir) yapılır.
+  processing: ['failed'],
 };
+
+/** "Ücret gönderildi" ile kapatılabilecek açık çekim durumları. */
+const COMPLETABLE_STATUSES = ['pending', 'under_review', 'approved', 'processing'];
+
+const DOC_INPUT_STYLE = {
+  height: 46,
+  borderRadius: radius.md,
+  borderWidth: 1,
+  borderColor: colors.border,
+  backgroundColor: colors.surface,
+  paddingHorizontal: spacing.md,
+  color: colors.text,
+  fontSize: 15,
+} as const;
 
 export default function AdminFinanceScreen() {
   const params = useLocalSearchParams<{ tab?: string }>();
   const initialTab =
     typeof params.tab === 'string' && TABS.some((item) => item.key === params.tab)
       ? params.tab
-      : 'overview';
+      : 'withdrawals';
   const [tab, setTab] = useState(initialTab);
   return (
     <AdminPage>
       <AdminHeader title="Finans ve Kazançlar" subtitle="Ödemeler, çekimler, komisyon" />
       <TabsBar tabs={TABS} value={tab} onChange={setTab} />
-      <View style={{ flex: 1 }}>{tab === 'overview' ? <Overview /> : tab === 'withdrawals' ? <Withdrawals /> : <Payments />}</View>
+      <View style={{ flex: 1 }}>
+        {tab === 'withdrawals' ? (
+          <Withdrawals />
+        ) : tab === 'overview' ? (
+          <Overview />
+        ) : tab === 'manual' ? (
+          <ManualPayout />
+        ) : tab === 'bank' ? (
+          <BankPayoutUsers />
+        ) : (
+          <Payments />
+        )}
+      </View>
     </AdminPage>
   );
 }
@@ -166,9 +234,19 @@ function Withdrawals() {
   const [offset, setOffset] = useState(0);
   const [target, setTarget] = useState<{ row: WithdrawalRow; next: string } | null>(null);
   const [reason, setReason] = useState('');
-  const [providerRef, setProviderRef] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // "Hesap kapandı · ücret gönderildi" akışı: isteğe bağlı referans ve belge.
+  const [completeTarget, setCompleteTarget] = useState<WithdrawalRow | null>(null);
+  const [completeRef, setCompleteRef] = useState('');
+  const [completeDocTitle, setCompleteDocTitle] = useState('');
+  const [completeDocNote, setCompleteDocNote] = useState('');
+  const [completeDoc, setCompleteDoc] = useState<PickedWalletDocument | null>(null);
+  const [completeBusy, setCompleteBusy] = useState(false);
+  const [completeError, setCompleteError] = useState<string | null>(null);
+  // Talep satırından ödeme bilgisini düzenleme/sayfası (BankUserSheet).
+  const [editUserId, setEditUserId] = useState<string | null>(null);
 
   const load = useCallback(
     () => adminRpc<Paged<WithdrawalRow>>('admin_list_withdrawals', { p_status: status || null, p_limit: 25, p_offset: offset }),
@@ -178,13 +256,32 @@ function Withdrawals() {
   const schedule = useAdminQuery(
     useCallback(
       () =>
-        adminRpc<{ batch_day: number; next_payout_date: string; is_batch_day: boolean }>(
-          'admin_get_payout_schedule'
-        ),
+        adminRpc<{
+          cadence: 'weekly' | 'monthly';
+          weekday: number;
+          batch_day: number;
+          next_payout_date: string;
+          is_batch_day: boolean;
+        }>('admin_get_payout_schedule'),
       []
     )
   );
   const canManage = has('withdrawals.manage');
+  const canAttachDoc = has('users.wallet_documents.manage');
+
+  /** Talep anında donmuş ödeme hedefi; kullanıcı adresini sonradan değiştirse de sabit kalır. */
+  const snapshotOf = (row: WithdrawalRow): Record<string, unknown> | null =>
+    row.payout_snapshot && typeof row.payout_snapshot === 'object'
+      ? (row.payout_snapshot as Record<string, unknown>)
+      : null;
+  const snapText = (value: unknown) => (typeof value === 'string' ? value : '');
+  const completeSnap = completeTarget ? snapshotOf(completeTarget) : null;
+  const completeCrypto = snapText(completeSnap?.method) === 'crypto';
+  const completeCustom = snapText(completeSnap?.method) === 'custom';
+  const completeTxHashLooksOff =
+    completeCrypto &&
+    completeRef.trim().length >= 3 &&
+    !/^[0-9a-fA-F]{64}$/.test(completeRef.trim());
 
   const run = async () => {
     if (!target) return;
@@ -195,17 +292,88 @@ function Withdrawals() {
         p_withdrawal_id: target.row.id,
         p_status: target.next,
         p_reason: reason.trim() || null,
-        p_provider_reference: providerRef.trim() || null,
         p_idempotency_key: newIdempotencyKey(),
       });
       setBusy(false);
       setTarget(null);
       setReason('');
-      setProviderRef('');
       query.reload();
     } catch (caught) {
       setBusy(false);
       setError(caught instanceof Error ? caught.message : 'İşlem tamamlanamadı.');
+    }
+  };
+
+  const openComplete = (row: WithdrawalRow) => {
+    setCompleteError(null);
+    setCompleteRef('');
+    setCompleteDocTitle('');
+    setCompleteDocNote('');
+    setCompleteDoc(null);
+    setCompleteTarget(row);
+  };
+
+  const closeComplete = () => {
+    if (completeBusy) return;
+    setCompleteTarget(null);
+    setCompleteDoc(null);
+    setCompleteError(null);
+  };
+
+  const pickDocument = async () => {
+    setCompleteError(null);
+    try {
+      const picked = await pickWalletDocumentImage();
+      if (!picked) return;
+      setCompleteDoc(picked);
+      if (!completeDocTitle.trim()) setCompleteDocTitle('Ödeme gönderim belgesi');
+    } catch (caught) {
+      const code = caught instanceof Error ? caught.message : '';
+      setCompleteError(
+        code === 'library_permission'
+          ? 'Galeriye erişim izni verilmedi.'
+          : code === 'unsupported_document_type'
+            ? 'Yalnızca JPG, PNG veya WebP görselleri eklenebilir.'
+            : 'Belge seçilemedi. Tekrar deneyin.'
+      );
+    }
+  };
+
+  const runComplete = async () => {
+    if (!completeTarget) return;
+    setCompleteBusy(true);
+    setCompleteError(null);
+    let uploaded: UploadedWalletDocument | null = null;
+    try {
+      if (completeDoc) {
+        uploaded = await uploadWalletDocumentImage(completeTarget.user_id, completeDoc);
+      }
+      await adminRpc('admin_complete_withdrawal', {
+        p_withdrawal_id: completeTarget.id,
+        p_provider_reference: completeRef.trim() || null,
+        p_idempotency_key: newIdempotencyKey(),
+        p_document_storage_path: uploaded?.storagePath ?? null,
+        p_document_mime_type: uploaded?.mimeType ?? null,
+        p_document_size_bytes: uploaded?.sizeBytes ?? null,
+        p_document_original_name: uploaded?.originalName ?? null,
+        p_document_title: uploaded ? completeDocTitle.trim() || null : null,
+        p_document_note: uploaded ? completeDocNote.trim() || null : null,
+      });
+      setCompleteBusy(false);
+      setCompleteTarget(null);
+      setCompleteDoc(null);
+      query.reload();
+    } catch (caught) {
+      if (uploaded) await removeWalletDocumentObject(uploaded.storagePath);
+      setCompleteBusy(false);
+      const code = caught instanceof Error ? caught.message : '';
+      setCompleteError(
+        code === 'file_too_large'
+          ? 'Belge boyutu en fazla 10 MB olabilir.'
+          : code === 'upload_failed' || code === 'read_failed' || code === 'empty_file'
+            ? 'Belge yüklenemedi. Tekrar deneyin.'
+            : adminErrorMessage(caught)
+      );
     }
   };
 
@@ -230,6 +398,10 @@ function Withdrawals() {
         {query.data?.rows.map((row) => {
           const meta = withdrawalStatus(row.status);
           const nextStatuses = canManage ? NEXT_WITHDRAWAL_STATUS[row.status] ?? [] : [];
+          const canComplete = canManage && COMPLETABLE_STATUSES.includes(row.status);
+          const snap = snapshotOf(row);
+          const rowCrypto = snapText(snap?.method) === 'crypto';
+          const rowCustom = snapText(snap?.method) === 'custom';
           return (
             <SectionCard
               key={row.id}
@@ -242,21 +414,48 @@ function Withdrawals() {
                   Sonuçlandı: {fmtDateTime(row.resolved_at)}
                 </AppText>
               ) : null}
-              {nextStatuses.length > 0 ? (
+              {rowCrypto ? (
+                <AppText variant="small" color={colors.textSecondary}>
+                  Kripto varış:{' '}
+                  {(snapText(snap?.asset) || 'usdt').toUpperCase()} ·{' '}
+                  {cryptoNetworkLabel(snapText(snap?.network))}
+                  {snapText(snap?.address_last4) ? ` · ••••${snapText(snap?.address_last4)}` : ''}
+                </AppText>
+              ) : null}
+              {rowCustom ? (
+                <AppText variant="small" color={colors.textSecondary}>
+                  Ödeme bilgileri: {snapText(snap?.payout_details) || '—'}
+                </AppText>
+              ) : null}
+              {nextStatuses.length > 0 || canComplete || canManage ? (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
                   {nextStatuses.map((next) => (
                     <ActionPill
                       key={next}
-                      label={withdrawalStatus(next).label}
+                      label={WITHDRAWAL_ACTION_LABELS[next] ?? withdrawalStatus(next).label}
                       tone={next === 'rejected' || next === 'failed' ? 'danger' : 'accent'}
                       onPress={() => {
                         setError(null);
                         setReason('');
-                        setProviderRef('');
                         setTarget({ row, next });
                       }}
                     />
                   ))}
+                  {canComplete ? (
+                    <ActionPill
+                      label="Gönderildi"
+                      icon="checkmark-circle-outline"
+                      onPress={() => openComplete(row)}
+                    />
+                  ) : null}
+                  {canManage ? (
+                    <ActionPill
+                      label="Ödeme bilgisini düzenle"
+                      icon="create-outline"
+                      tone="neutral"
+                      onPress={() => setEditUserId(row.user_id)}
+                    />
+                  ) : null}
                 </View>
               ) : null}
             </SectionCard>
@@ -267,7 +466,11 @@ function Withdrawals() {
 
       <ReasonSheet
         visible={target !== null}
-        title={target ? `Çekimi "${withdrawalStatus(target.next).label}" yap` : ''}
+        title={
+          target
+            ? `Çekimi “${WITHDRAWAL_ACTION_LABELS[target.next] ?? withdrawalStatus(target.next).label}” olarak işaretle`
+            : ''
+        }
         description="Durum geçişi kullanıcı cüzdanına ve denetim kaydına işlenir."
         reason={reason}
         onChangeReason={setReason}
@@ -276,50 +479,187 @@ function Withdrawals() {
         busy={busy}
         error={error}
         confirmDisabled={
-          (target?.next === 'rejected' || target?.next === 'failed' ? reason.trim().length < 3 : false) ||
-          (target?.next === 'completed' && providerRef.trim().length < 3)
+          target?.next === 'rejected' || target?.next === 'failed' ? reason.trim().length < 3 : false
         }
         onCancel={() => {
           if (!busy) {
             setTarget(null);
             setReason('');
-            setProviderRef('');
           }
         }}
         onConfirm={run}
       >
-        {target?.next === 'completed' ? (
-          <>
-            {schedule.data && !schedule.data.is_batch_day ? (
-              <AppText variant="caption" color={colors.warning}>
-                Toplu ödeme günü ayın {schedule.data.batch_day}. Bugün o gün değil; erken gönderimde
-                kullanıcıya yine “Ödemen gönderildi” bildirimi gider ve havale süreleri bankasına
-                ait olarak iletilir.
-              </AppText>
-            ) : null}
-            <AppText variant="caption" color={colors.textSecondary}>
-              Sağlayıcı işlem referansı (zorunlu)
-            </AppText>
-            <TextInput
-              value={providerRef}
-              onChangeText={setProviderRef}
-              placeholder="Örn. PAY-123456"
-              placeholderTextColor={colors.muted}
-              autoCapitalize="characters"
-              style={{
-                height: 46,
-                borderRadius: radius.md,
-                borderWidth: 1,
-                borderColor: colors.border,
-                backgroundColor: colors.surface,
-                paddingHorizontal: spacing.md,
-                color: colors.text,
-                fontSize: 15,
-              }}
-            />
-          </>
+        {target?.next === 'failed' || target?.next === 'rejected' ? (
+          <AppText variant="caption" color={colors.textSecondary}>
+            Tutar kullanıcının çekilebilir bakiyesine iade edilir ve kullanıcıya bilgi gider.
+          </AppText>
         ) : null}
       </ReasonSheet>
+
+      <Sheet
+        visible={completeTarget !== null}
+        title={completeTarget ? `Ücret gönderildi · @${completeTarget.username}` : ''}
+        subtitle="Hesap kapanır, tutar çekilenlere aktarılır ve kullanıcıya bilgi gider."
+        onClose={closeComplete}
+        footer={
+          <View style={{ gap: spacing.sm }}>
+            {completeError ? (
+              <AppText variant="caption" color={colors.danger}>
+                {completeError}
+              </AppText>
+            ) : null}
+            <Button
+              label={completeBusy ? 'İşleniyor…' : 'Hesap kapandı · ücret gönderildi'}
+              loading={completeBusy}
+              onPress={() => void runComplete()}
+            />
+            <Button label="Vazgeç" variant="secondary" disabled={completeBusy} onPress={closeComplete} />
+          </View>
+        }
+      >
+        {completeTarget ? (
+          <AppText variant="caption" color={colors.textSecondary}>
+            @{completeTarget.username} · {fmtMoney(completeTarget.amount_minor, completeTarget.currency)} ·{' '}
+            {shortId(completeTarget.id)}
+          </AppText>
+        ) : null}
+        {schedule.data && !schedule.data.is_batch_day ? (
+          <AppText variant="caption" color={colors.warning}>
+            {schedule.data.cadence === 'weekly'
+              ? `Toplu ödeme günü her hafta ${WEEKDAY_NAMES[schedule.data.weekday] ?? schedule.data.weekday}.`
+              : `Toplu ödeme günü ayın ${schedule.data.batch_day}.`}{' '}
+            Bugün o gün değil; erken gönderimde kullanıcıya yine ödeme gönderildi bildirimi gider.
+          </AppText>
+        ) : null}
+
+        {completeCustom ? (
+          <>
+            <AppText variant="caption" color={colors.textSecondary}>
+              Kullanıcının yazdığı ödeme bilgileri
+            </AppText>
+            <AppText selectable variant="body">
+              {snapText(completeSnap?.payout_details) || '—'}
+            </AppText>
+            <AppText variant="small" color={colors.muted}>
+              Alıcı: {snapText(completeSnap?.account_holder) || '—'}
+              {snapText(completeSnap?.bank_name) ? ` · ${snapText(completeSnap?.bank_name)}` : ''}
+              {snapText(completeSnap?.bank_country) ? ` · ${snapText(completeSnap?.bank_country)}` : ''}
+            </AppText>
+          </>
+        ) : null}
+
+        {completeCrypto ? (
+          <>
+            <AppText variant="caption" color={colors.textSecondary}>
+              Kripto varış adresi ·{' '}
+              {(snapText(completeSnap?.asset) || 'usdt').toUpperCase()} ·{' '}
+              {cryptoNetworkLabel(snapText(completeSnap?.network))}
+            </AppText>
+            <AppText selectable variant="small" style={{ fontFamily: 'monospace', lineHeight: 18 }}>
+              {snapText(completeSnap?.address) || '—'}
+            </AppText>
+            <AppText variant="small" color={colors.muted}>
+              Adresi kopyalamak için üzerinde basılı tut. Ödemeyi bu adrese gönderdikten sonra
+              işlem adresini (tx hash) aşağıdaki alana yazabilirsin.
+            </AppText>
+          </>
+        ) : null}
+
+        <AppText variant="caption" color={colors.textSecondary}>
+          {completeCrypto
+            ? 'İşlem adresi / tx hash (isteğe bağlı)'
+            : 'Sağlayıcı işlem referansı (isteğe bağlı)'}
+        </AppText>
+        <TextInput
+          value={completeRef}
+          onChangeText={setCompleteRef}
+          placeholder={completeCrypto ? 'Örn. 3f9c… (64 karakter)' : 'Örn. PAY-123456'}
+          placeholderTextColor={colors.muted}
+          autoCapitalize="characters"
+          style={DOC_INPUT_STYLE}
+        />
+        {completeTxHashLooksOff ? (
+          <AppText variant="small" color={colors.warning}>
+            Bu değer 64 haneli işlem adresine benzemiyor. Yine de kaydedebilirsin.
+          </AppText>
+        ) : null}
+
+        <AppText variant="caption" color={colors.textSecondary} style={{ fontWeight: '600' }}>
+          Gönderim belgesi (isteğe bağlı)
+        </AppText>
+        {!canAttachDoc ? (
+          <InfoBanner tone="warning">
+            Belge eklemek için cüzdan belgeleri yetkisi (users.wallet_documents.manage) gerekir.
+            Belgesiz olarak ödemeyi yine işaretleyebilirsin.
+          </InfoBanner>
+        ) : (
+          <>
+            {completeDoc ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                <Image
+                  source={{ uri: completeDoc.uri }}
+                  style={{
+                    width: 64,
+                    height: 64,
+                    borderRadius: radius.md,
+                    backgroundColor: colors.surfaceStrong,
+                  }}
+                />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <AppText variant="small" numberOfLines={1}>
+                    {completeDoc.originalName}
+                  </AppText>
+                  <Pressable accessibilityRole="button" onPress={() => setCompleteDoc(null)} hitSlop={8}>
+                    <AppText variant="small" color={colors.danger}>
+                      Belgeyi kaldır
+                    </AppText>
+                  </Pressable>
+                </View>
+              </View>
+            ) : (
+              <Button label="PDF / görsel seç" variant="secondary" onPress={() => void pickDocument()} />
+            )}
+            {completeDoc ? (
+              <>
+                <AppText variant="small" color={colors.muted}>
+                  Bu uygulamadan görsel (JPG/PNG/WebP) yüklenir; PDF için web yönetim panelini kullan.
+                </AppText>
+                <TextInput
+                  value={completeDocTitle}
+                  onChangeText={setCompleteDocTitle}
+                  placeholder="Belge başlığı (örn. Ödeme gönderim belgesi)"
+                  placeholderTextColor={colors.muted}
+                  maxLength={120}
+                  style={DOC_INPUT_STYLE}
+                />
+                <TextInput
+                  value={completeDocNote}
+                  onChangeText={setCompleteDocNote}
+                  placeholder="Not (isteğe bağlı)"
+                  placeholderTextColor={colors.muted}
+                  maxLength={500}
+                  style={DOC_INPUT_STYLE}
+                />
+              </>
+            ) : null}
+          </>
+        )}
+
+        <InfoBanner>
+          Kullanıcıya “Paranız gönderildi. Bankanın işlem süresine göre hesabınıza iletilecektir.”
+          bildirimi gider. Belge eklediysen bildirime dokununca cüzdandaki Belgeler sekmesinde o
+          belge açılır.
+        </InfoBanner>
+      </Sheet>
+
+      {editUserId ? (
+        <BankUserSheet
+          key={editUserId}
+          userId={editUserId}
+          onClose={() => setEditUserId(null)}
+          onChanged={query.reload}
+        />
+      ) : null}
     </View>
   );
 }

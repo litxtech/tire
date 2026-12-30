@@ -40,7 +40,7 @@ export const HOBBY_LANDINGS = [
       ['Matchdays across languages', 'If your football chat crosses languages, written messages can be translated inside the chat while the original stays visible. Spoken audio on voice notes and calls is not auto-translated, so type key points in writing. Calls are optional, start only from an existing chat when both adults agree, and any per-minute coin rate is shown before connecting.'],
     ],
     faqs: [
-      ['Is there a public football fan room on Sigo?', 'No. Sigo has no public feed, public fan forums or live-streaming rooms. Conversations are private and start one to one.'],
+      ['Is there a public football fan room on Sigo?', 'No. Sigo has optional fan rooms and live rooms. Conversations are private and start one to one.'],
       ['Can I chat during a live match?', 'Yes, when the other person is online and wants to chat. Messaging is in real time, but nobody is obliged to reply during the game.'],
       ['Is football chat on Sigo free?', 'Downloading Sigo, browsing profiles and sending private messages are free. Coins for virtual gifts and extras are optional, and any per-minute call rate is shown before connecting.'],
       ['Who can use Sigo?', 'Sigo is for adults aged 18 and over. Age confirmation is required at sign-up.'],
@@ -57,16 +57,16 @@ export const HOBBY_LANDINGS = [
     title: 'Movie & TV Chat — Talk About What You Just Watched',
     desc: 'Find an adult to talk movies and series with on Sigo: spoiler-friendly private chat, episode theories and optional calls. Written translation included, 18+.',
     h1: 'Talk movies and series with someone who actually watched them.',
-    intro: 'Finished a finale and have nobody to discuss it with? Sigo gives you a private place to trade theories, recommend the next binge and argue about endings with another adult — without spoiling strangers in a public feed.',
+    intro: 'Finished a finale and have nobody to discuss it with? Sigo gives you a private place to trade theories, recommend the next binge and argue about endings with another adult — without spoiling strangers in a group chat.',
     sections: [
       ['No spoilers in the first message', 'Ask before you reveal a twist. A good opener is: “Have you seen the new episode yet, or should I keep this spoiler-free?” That small question signals respect and makes it easier for the other person to say where they are in the story.'],
       ['What to talk about beyond “recommend me something”', 'Mention the last thing you watched and what you liked about it: the pacing, the soundtrack, a performance, a plot hole you cannot ignore. Ask what they would recommend to someone who loved it — or hated it for a good reason.'],
-      ['Sigo is not a streaming service', 'Sigo does not host films, series or watch-party streams, and there is no public timeline to post reviews to. You use the profile, private chat and optional voice or video call to talk about what you watched elsewhere.'],
+      ['Sigo is not a streaming service', 'Sigo does not host films, series or watch-party streams, and there is no feed you have to post reviews to. You use the profile, private chat and optional voice or video call to talk about what you watched elsewhere.'],
       ['Late-night theories across languages', 'If your pen pal watches the same show in another language, written chat translation can help with message threads while keeping the original visible. Spoken audio is not auto-translated. Calls stay optional and start only from an existing chat when both adults agree; any per-minute coin rate is shown before you connect.'],
     ],
     faqs: [
       ['Can I watch movies together inside Sigo?', 'No. Sigo is a chat and calling app, not a streaming or shared-viewing platform. You can discuss films and series in private text, voice or video.'],
-      ['Is there a public review feed?', 'No. Sigo has no public feed and no public follower count; reviews and theories stay in private conversations.'],
+      ['Is there a public review feed?', 'No. Sigo has no public follower count; reviews and theories stay in private conversations.'],
       ['Does movie chat use coins?', 'Messaging is free. Coins are optional for virtual gifts and extras, and any per-minute call rate is shown before connecting.'],
       ['Who can use Sigo?', 'Sigo is for adults aged 18 and over.'],
     ],
@@ -86,7 +86,7 @@ export const HOBBY_LANDINGS = [
       ['Calls and voice notes are optional', 'Not everyone wants to hop on a call after two messages. Keep texting as long as you like; video is never required. A call starts only from an existing chat when both people agree, and spoken audio is not auto-translated. Written messages can be translated while the original stays visible.'],
     ],
     faqs: [
-      ['Does Sigo have public gaming rooms?', 'No. Sigo has no public feed, public lobbies or live-streaming rooms. You browse profiles and chat privately.'],
+      ['Does Sigo have public gaming rooms?', 'No. Sigo has no public lobbies or game rooms: it is built on profiles and one-to-one chat, and the feed and live rooms are optional. You browse profiles and chat privately.'],
       ['Can I keep my camera off?', 'Yes. Text chat and voice work without the camera, and you can decline any call without explaining.'],
       ['Should I share my gamertag immediately?', 'No. Start with a normal conversation and share gaming IDs or other accounts only when you trust the person.'],
       ['Who can join Sigo?', 'Adults aged 18 and over.'],
@@ -107,11 +107,11 @@ export const HOBBY_LANDINGS = [
     sections: [
       ['Ask what they are reading now', 'A simple “What are you reading at the moment — and is it good?” opens more doors than asking for a list of favourites. Mention the format you enjoy too: paperback, e-book, audiobook or a half-finished stack by the bed.'],
       ['Spoilers need a warning', 'Before discussing plot twists, ask where the other reader is. “Spoiler-free: I am about halfway and I have a theory” is a fun opener that gives the other person room to join in or ask you not to say more.'],
-      ['No public book club required', 'Sigo has no public feed or public group rooms. Your conversation stays private between the two of you, so you can recommend niche genres, discuss fan fiction or admit you abandoned a famous classic without being judged by a crowd.'],
+      ['No public book club required', 'Sigo is built around one-to-one chat, and group rooms are optional. Your conversation stays private between the two of you, so you can recommend niche genres, discuss fan fiction or admit you abandoned a famous classic without being judged by a crowd.'],
       ['Reading across languages', 'If your chat partner reads in another language, you can translate written messages inside the chat while the original text stays visible. Spoken audio on calls is not auto-translated. Any voice or video call is optional, starts only from an existing chat when both adults agree, and any per-minute coin rate is shown before connecting.'],
     ],
     faqs: [
-      ['Is there a Sigo book club room?', 'No. Sigo has no public group rooms or public feed. You talk with one person at a time in private chat.'],
+      ['Is there a Sigo book club room?', 'Sigo is built for one person at a time: you talk in private chat, and rooms or the feed are there if you want them.'],
       ['Can I use Sigo to practise a language while talking about books?', 'Yes. Written messages can be translated in chat while the original stays visible, which helps with reading and vocabulary discussions.'],
       ['Is text chat free?', 'Downloading Sigo, browsing and sending private messages are free. Coins are optional for virtual gifts and extras.'],
       ['Who can use Sigo?', 'Sigo is for adults aged 18 and over.'],
@@ -132,7 +132,7 @@ export const HOBBY_LANDINGS = [
     sections: [
       ['Lead with a song', 'Instead of a generic “hey”, try: “What song have you had on repeat this week?” or “What album do you wish you could hear for the first time again?” Specific questions spark real replies and make it easy to find common ground.'],
       ['Share names, not files', 'Send song titles, artist names or a short description of the sound rather than uploading copyrighted music files or asking for pirated downloads. Keep it respectful and simple: a YouTube link, a recommendation or a story about a concert works well.'],
-      ['Different tastes are the point', 'You do not need matching playlists. Ask about a genre you never listen to, admit what you do not understand, and let the other person explain why it matters to them. Sigo has no public feed to perform on — it is just a private conversation.'],
+      ['Different tastes are the point', 'You do not need matching playlists. Ask about a genre you never listen to, admit what you do not understand, and let the other person explain why it matters to them. Sigo is a private conversation first; performing for an audience is optional.'],
       ['Voice notes, calls and translation', 'Sigo supports private chat, voice notes and optional voice or video calls, but calls start only from an existing chat when both people agree and any per-minute coin rate is shown before connecting. Written messages can be translated while the original stays visible; spoken audio is not auto-translated. Remember that sharing music you do not own is not allowed.'],
     ],
     faqs: [
@@ -153,7 +153,7 @@ export const HOBBY_LANDINGS = [
     sections: [
       ['Start with tonight’s dinner', 'Easy openers work best: “What are you cooking this week?”, “What is your go-to meal when you are tired?” or “What dish did your family make that you can never quite recreate?” Food questions are concrete and invite stories.'],
       ['Recipe notes and allergies', 'When you swap recipes, mention key ingredients, rough quantities and anything you changed. If you have allergies or dietary needs, say so clearly in writing rather than assuming the other person knows. This is a friendly chat, not professional dietary advice.'],
-      ['A kitchen chat is not a photos-only competition', 'Sigo has no public feed where people compete for likes on plating. Your conversation stays private, so it is fine to admit a sauce split, a cake collapsed or you ordered takeaway after all. Keeping it imperfect makes the chat more fun.'],
+      ['A kitchen chat is not a photos-only competition', 'Sigo runs no public like contest on plating. Your conversation stays private, so it is fine to admit a sauce split, a cake collapsed or you ordered takeaway after all. Keeping it imperfect makes the chat more fun.'],
       ['Talk across languages', 'Written messages can be translated inside the chat while the original text stays visible — useful when a recipe or ingredient has no obvious translation. Spoken audio is not auto-translated; type the important details. Calls are optional, start only from an existing chat when both people agree, and any per-minute coin rate is shown before connecting.'],
     ],
     faqs: [
@@ -180,7 +180,7 @@ export const HOBBY_LANDINGS = [
     faqs: [
       ['Does Sigo show my exact location?', 'No. Nearby discovery uses approximate distance only, and your address is never shared with other users.'],
       ['Can I ask someone to book a hotel for me?', 'Do not send money or share booking details with strangers. Book travel through official providers and keep personal documents private.'],
-      ['Is there a public travel feed?', 'No. Sigo has no public feed or review page; conversations stay private.'],
+      ['Is there a public travel feed?', 'No. Sigo has no public review page; conversations stay private.'],
       ['Who can use Sigo?', 'Sigo is for adults aged 18 and over.'],
     ],
     links: [
@@ -214,13 +214,13 @@ export const HOBBY_LANDINGS = [
     topic: 'lifeExpat',
     slug: 'expat-friends-chat',
     title: 'Expat Chat Online — Make Adult Friends in a New City',
-    desc: 'Moved to a new city or country? Meet other adults on Sigo for private chat about expat life, languages and finding your feet. 18+, no public feed.',
+    desc: 'Moved to a new city or country? Meet other adults on Sigo for private chat about expat life, languages and finding your feet. 18+, feed optional.',
     h1: 'New country, new city — find an adult to talk it through.',
     intro: 'Moving somewhere new can feel exciting and lonely in the same week. Sigo gives you a quiet, private place to meet other adults nearby or from around the world, ask everyday questions and start a conversation without the noise of a public timeline.',
     sections: [
       ['Talk about the small stuff first', 'You do not need to arrive with a full social plan. Simple openers work: “How long have you been here?”, “What do you miss most from where you grew up?” or “What should someone new try first in this city?” People often enjoy being asked about what they have learned.'],
       ['Practice the local language without pressure', 'If you are still learning the language, type what you can in written messages and use in-chat translation while keeping the original visible. Ask the other person to correct one phrase gently instead of turning the conversation into a formal lesson, and be honest when you switch back to a language you know better.'],
-      ['No public expat feed or community room', 'Sigo has no public timeline, public group rooms or follower counts. You browse profiles by approximate distance and shared interests, then talk privately. That makes it easier to ask a slightly awkward question about paperwork, housing or making friends without a crowd watching.'],
+      ['No public expat feed or community room', 'Sigo has an optional feed, group rooms you join by choice and no follower counts. You browse profiles by approximate distance and shared interests, then talk privately. That makes it easier to ask a slightly awkward question about paperwork, housing or making friends without a crowd watching.'],
       ['Your location stays approximate', 'Profiles never show your exact address or position. Do not share your workplace, new flat or immigration documents with someone you just met. Age confirmation is required, Sigo is for adults 18+, and you can block or report from profiles and chats.'],
       ['Calls are a later step, not a rule', 'Texting can be enough for as long as you like. Voice or video calls start only from an existing chat when both people agree, camera-free voice is possible, and any per-minute coin rate is shown before connecting. Spoken audio is not auto-translated.'],
     ],
@@ -242,15 +242,15 @@ export const HOBBY_LANDINGS = [
     title: 'Night Shift Chat — Talk to People Awake at Your Hours',
     desc: 'Working nights or up at odd hours? Meet adults on Sigo who are awake too: private text chat, written translation and optional calls. 18+.',
     h1: 'Talk to someone who is awake at your 3 a.m.',
-    intro: 'Night shifts can be quiet in a way daytime schedules are not. Sigo lets adults on odd hours find someone nearby or in another time zone for private chat during breaks — with no public feed and no pressure to turn on a camera.',
+    intro: 'Night shifts can be quiet in a way daytime schedules are not. Sigo lets adults on odd hours find someone nearby or in another time zone for private chat during breaks — with no pressure to turn on a camera.',
     sections: [
       ['Breaks are better with company', 'Open with your situation: “On a night shift and taking a break — are you working or just awake?”, “What do you do during your quietest hour?” or “What is the best night-shift snack?” People who are also awake often reply quickly and understand the strange rhythm of the day.'],
       ['Time zones are part of the conversation', 'You may be talking to another night-shift worker across the city or to someone in a different country whose afternoon is your midnight. Ask what time it is where they are and what their day looks like — it is an easy, natural topic instead of small talk.'],
-      ['No public room, no camera requirement', 'Sigo has no public night room or live-streaming stage. Your conversation stays private between two adults, and texting works without a camera or microphone. If someone is not replying, they may simply be working; do not send repeated messages.'],
+      ['No room you have to join, no camera requirement', 'Sigo is built for private conversation; live rooms exist but no one has to host or perform. Your conversation stays private between two adults, and texting works without a camera or microphone. If someone is not replying, they may simply be working; do not send repeated messages.'],
       ['Written translation when you are tired', 'Typing in your own language and using in-chat translation for written messages can help when you are too tired for perfect grammar; the original text stays visible. Spoken audio is not auto-translated. Calls are optional, start only from an existing chat when both people agree, and any per-minute coin rate is shown before connecting.'],
     ],
     faqs: [
-      ['Is there a public night chat room?', 'No. Sigo has no public rooms or public feed; you browse profiles and message privately.'],
+      ['Is there a public night chat room?', 'You browse profiles and message privately first; open live rooms are listed in the app when a host starts one.'],
       ['Can I chat without a camera on a night shift?', 'Yes. Text chat works with no camera or microphone, and you can decline any call.'],
       ['Does Sigo translate voice calls?', 'No. In-chat translation works on written messages while the original stays visible; spoken audio is not auto-translated.'],
       ['Who can use Sigo?', 'Sigo is for adults aged 18 and over.'],
@@ -271,7 +271,7 @@ export const HOBBY_LANDINGS = [
     sections: [
       ['Start with one good question', 'Pen pals do not need dramatic introductions. Try: “What is something small that made your week better?”, “What is a hobby you picked up recently?” or “What is a place you would like to see one day?” Answer their question properly too — one thoughtful paragraph beats five one-word replies.'],
       ['Let the conversation stay slow', 'You do not have to answer instantly or chat every day. A pen-pal style works best when both people reply when they have time, and nobody keeps score. If you want to pause or stop writing, that is allowed; no explanation is required.'],
-      ['Private by default, honest by design', 'Sigo has no public timeline, no public follower count and no live rooms. Your messages stay in your private conversation. Be careful with sensitive personal details until you trust someone, never send money to an online pen pal, and use block or report if anything feels wrong.'],
+      ['Private by default, honest by design', 'Sigo has an optional feed, no follower count and live rooms you join by choice. Your messages stay in your private conversation. Be careful with sensitive personal details until you trust someone, never send money to an online pen pal, and use block or report if anything feels wrong.'],
       ['Languages, voices and boundaries', 'If your pen pal writes in another language, in-chat translation can help with written messages while the original stays visible; spoken audio on voice notes and calls is not auto-translated. Voice or video calls are optional, start only from an existing chat when both adults agree, and any per-minute coin rate is shown before connecting.'],
     ],
     faqs: [
@@ -290,11 +290,11 @@ export const HOBBY_LANDINGS = [
     topic: 'lifeIntrovert',
     slug: 'introvert-friends-online',
     title: 'Online Chat for Introverts — Low-Pressure Ways to Meet People',
-    desc: 'A text-first way to meet adults on Sigo: chat privately at your own pace, keep the camera off and skip public feeds and group pressure. 18+.',
+    desc: 'A text-first way to meet adults on Sigo: chat privately at your own pace, keep the camera off and skip the pressure of feeds and group chat. 18+.',
     h1: 'Meet people by text first, at a pace that does not drain you.',
     intro: 'Meeting new people can feel exhausting when every app expects you to perform on camera or keep up with a public feed. Sigo is built around private written conversation, so you can read a profile, think before replying and move to a call only if you actually want to.',
     sections: [
-      ['Read first, reply later', 'Your profile and other people’s profiles show a short bio and interests, not a popularity score. Browse without pressure, open a profile that seems interesting and send a message when you have something to say. There is no streak to maintain and no public timeline waiting for a post.'],
+      ['Read first, reply later', 'Your profile and other people’s profiles show a short bio and interests, not a popularity score. Browse without pressure, open a profile that seems interesting and send a message when you have something to say. There is no streak to maintain and no feed demanding a post.'],
       ['Low-pressure openers', 'Try one specific question: “What is a hobby you could talk about for an hour?” or “What are you watching or reading this week?” Short, kind and curious beats clever. If you need a moment to think, that is fine — conversations on Sigo do not have to be instant.'],
       ['Camera off is completely normal', 'Texting works without a camera or microphone. Voice notes and voice calls are optional, video is never required, and you can decline a call or leave a chat without explaining. Calls start only from an existing chat when both people agree.'],
       ['Quiet boundaries still count', 'Sigo is an 18+ community. You can control who can message you, block or report from profiles and chats, and keep your exact location private — discovery uses approximate distance only. In-chat translation is available for written messages while the original stays visible; spoken audio is not auto-translated.'],

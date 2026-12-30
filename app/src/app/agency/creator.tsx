@@ -1,13 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, View } from 'react-native';
-import { AppText } from '@/components/ui/AppText';
-import { BackHeader } from '@/components/ui/BackHeader';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Notice } from '@/components/ui/Notice';
-import { Screen } from '@/components/ui/Screen';
-import { colors, spacing } from '@/constants/theme';
+import { AppText, BackHeader, Button, Card, Notice, Screen } from '@/features/agency/shell';
+import { colors, spacing } from '@/features/agency/palette';
 import { useI18n, type TranslationKey } from '@/i18n';
 import {
   fetchCreatorDashboard,
@@ -186,7 +181,7 @@ export default function CreatorDashboardScreen() {
 
             {(dashboard.agency_share ?? []).length > 0 ? (
               <View style={{ gap: spacing.sm }}>
-                <SectionHeader title={t('agency.creator.agencyShare')} />
+                <SectionHeader icon='pie-chart-outline' title={t('agency.creator.agencyShare')} />
                 <Card style={{ gap: spacing.sm }}>
                   {(dashboard.agency_share ?? []).map((share) => (
                     <View
@@ -208,7 +203,7 @@ export default function CreatorDashboardScreen() {
 
             {daily.length > 0 ? (
               <View style={{ gap: spacing.sm }}>
-                <SectionHeader title={t('agency.creator.daily')} />
+                <SectionHeader icon='flame-outline' title={t('agency.creator.daily')} />
                 <Card style={{ gap: spacing.md }}>
                   {daily.map((row) => (
                     <View key={row.date} style={{ gap: spacing.xs }}>
@@ -236,7 +231,7 @@ export default function CreatorDashboardScreen() {
 
             {invitations.length > 0 ? (
               <View style={{ gap: spacing.sm }}>
-                <SectionHeader title={t('agency.creator.invitations')} />
+                <SectionHeader icon='mail-unread-outline' title={t('agency.creator.invitations')} />
                 {invitations.map((invitation) => (
                   <Card key={invitation.membership_id} style={{ gap: spacing.sm }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
@@ -274,7 +269,7 @@ export default function CreatorDashboardScreen() {
 
             {memberships.length > 0 ? (
               <View style={{ gap: spacing.sm }}>
-                <SectionHeader title={t('agency.creator.memberships')} />
+                <SectionHeader icon='people-outline' title={t('agency.creator.memberships')} />
                 {memberships.map((item) => (
                   <Card key={item.membership_id} style={{ gap: spacing.xs }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
@@ -292,7 +287,7 @@ export default function CreatorDashboardScreen() {
               </View>
             ) : null}
 
-            <SectionHeader title={t('agency.creator.earnings')} />
+            <SectionHeader icon='wallet-outline' title={t('agency.creator.earnings')} />
             {earnings && earnings.rows.length === 0 ? (
               <EmptyState icon="trending-up-outline" title={t('agency.creator.earningsEmpty')} />
             ) : null}

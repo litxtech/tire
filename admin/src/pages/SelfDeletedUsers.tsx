@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/icons';
+import { DeletedAvatar } from '../components/DeletedAccount';
 import {
   Badge,
   Card,
@@ -55,6 +56,9 @@ interface SelfDeletedRow {
   last_active_at: string | null;
   deleted_at: string;
   identity_erased: boolean;
+  /** 20270230300000_deleted_user_identity_lookup.sql ile sunucudan gelir. */
+  avatar_archive_status?: string | null;
+  has_archived_avatar?: boolean;
   sessions_count: number;
   page_views_count: number;
   actions_count: number;
@@ -570,9 +574,37 @@ function summaryRows(
 }
 
 export function SelfDeletedUsers() {
-  const [search, setSearch] = useState('');
+  const [params, setParams] = useSearchParams();
+  const [search, setSearch] = useState(() => params.get('q') ?? '');
   const [offset, setOffset] = useState(0);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  /**
+   * Derin bağlantı: kullanıcı sayfasındaki "tam silme kaydı" bağlantısı
+   * `?u=<kullanıcı id>` ile açar; liste kendi `?id=<kayıt id>` değerini taşır.
+   */
+  const [selected, setSelected] = useState<{ id: string | null; userId: string | null } | null>(
+    () => {
+      const id = params.get('id');
+      if (id) return { id, userId: null };
+      const userId = params.get('u');
+      if (userId) return { id: null, userId };
+      return null;
+    },
+  );
+
+  function openRecord(next: { id: string | null; userId: string | null } | null) {
+    setSelected(next);
+    setParams(
+      (prev) => {
+        const nextParams = new URLSearchParams(prev);
+        nextParams.delete('id');
+        nextParams.delete('u');
+        if (next?.id) nextParams.set('id', next.id);
+        if (next?.userId) nextParams.set('u', next.userId);
+        return nextParams;
+      },
+      { replace: true },
+    );
+  }
   const debounced = useDebouncedValue(search);
 
   const { data, loading, error, reload } = useAsync<ListResult>(
@@ -665,15 +697,39 @@ export function SelfDeletedUsers() {
                     return (
                       <tr key={row.id}>
                         <td>
-                          <strong>{displayNameOf(row)}</strong>
-                          <small className="block muted">
-                            {row.email ?? 'e-posta yok'}
-                            {row.username ? ` · @${row.username}` : ''}
-                          </small>
-                          <small className="block muted mono">{shortId(row.user_id)}</small>
+                          <div className="row gap" style={{ alignItems: 'center' }}>
+                            <DeletedAvatar
+                              size="small"
+                              userId={row.user_id}
+                              avatarUrl={row.avatar_url}
+                              name={row.display_name || row.username || row.user_id}
+                              deleted={false}
+                            />
+                            <div>
+                              <strong>{displayNameOf(row)}</strong>
+                              <small className="block muted">
+                                {row.email ?? 'e-posta yok'}
+                                {row.username ? ` · @${row.username}` : ''}
+                              </small>
+                              <small className="block muted mono">{shortId(row.user_id)}</small>
+                            </div>
+                          </div>
                           {row.identity_erased && (
                             <Badge tone="slate">Kimlik silinmiş</Badge>
                           )}
+                          {row.has_archived_avatar && (
+                            <Badge tone="violet">Fotoğraf arşivde</Badge>
+                          )}
+                          <small className="block">
+                            <Link
+                              className="muted"
+                              to={`/users/${row.user_id}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              kullanıcı sayfası
+                            </Link>
+                          </small>
                         </td>
                         <td>
                           {formatDateTime(row.registered_at)}
@@ -702,7 +758,7 @@ export function SelfDeletedUsers() {
                           </small>
                         </td>
                         <td className="right">
-                          <button className="btn tiny" onClick={() => setSelectedId(row.id)}>
+                          <button className="btn tiny" onClick={() => openRecord({ id: row.id, userId: null })}>
                             Detay
                           </button>
                         </td>
@@ -728,17 +784,30 @@ export function SelfDeletedUsers() {
         )}
       </Card>
 
-      {selectedId && (
-        <SelfDeletedDetailModal id={selectedId} onClose={() => setSelectedId(null)} />
+      {selected && (
+        <SelfDeletedDetailModal
+          recordId={selected.id}
+          userId={selected.userId}
+          onClose={() => openRecord(null)}
+        />
       )}
     </>
   );
 }
 
-function SelfDeletedDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
+function SelfDeletedDetailModal({
+  recordId,
+  userId,
+  onClose,
+}: {
+  recordId: string | null;
+  userId: string | null;
+  onClose: () => void;
+}) {
   const { data, loading, error, reload } = useAsync<SelfDeletedDetail>(
-    () => rpc('admin_get_self_deleted_user', { p_id: id }),
-    [id],
+    () =>
+      rpc('admin_get_self_deleted_user', recordId ? { p_id: recordId } : { p_user_id: userId }),
+    [recordId, userId],
   );
 
   return (
@@ -754,6 +823,11 @@ function SelfDeletedDetailModal({ id, onClose }: { id: string; onClose: () => vo
       onClose={onClose}
       footer={
         <div className="row gap end">
+          {data && (
+            <Link className="btn subtle" to={`/users/${data.user_id}`} target="_blank" rel="noopener noreferrer">
+              Kullanıcı sayfası
+            </Link>
+          )}
           <button className="btn subtle" onClick={reload}>
             Yenile
           </button>
@@ -899,6 +973,28 @@ function SelfDeletedDetailBody({ detail }: { detail: SelfDeletedDetail }) {
       )}
 
       <Card title="Hesap bilgileri" padded>
+        <div className="profile-head">
+          <DeletedAvatar
+            userId={detail.user_id}
+            avatarUrl={detail.avatar_url ?? acc.avatar_url}
+            name={detail.display_name || detail.username || detail.user_id}
+            deleted
+          />
+          <div>
+            <strong>{displayNameOf(detail)}</strong>
+            <p className="muted" style={{ margin: 0 }}>
+              {detail.email ?? 'e-posta yok'}
+              {detail.username ? ` · @${detail.username}` : ''}
+              {` · Kayıt: ${detail.registered_at ? formatDateTime(detail.registered_at) : '—'}`}
+            </p>
+            {!detail.has_archived_avatar && (
+              <p className="muted small" style={{ margin: 0 }}>
+                Profil fotoğrafı veritabanı yedeğinde yok; yukarıdaki adres silme
+                anındaki bağlantıdır ve R2 temizliği geçtiyse görüntülenemez.
+              </p>
+            )}
+          </div>
+        </div>
         <KeyValue rows={accountRows} />
       </Card>
 

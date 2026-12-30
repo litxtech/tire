@@ -1,11 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Animated, Easing, View } from 'react-native';
+import { useAppForeground } from '@/hooks/useDecorativeMotion';
 
 /** Nabız gibi büyüyüp sönen nokta; görüşmede/busy durumu için. */
 export function PulseDot({ size = 6, color }: { size?: number; color: string }) {
   const [progress] = useState(() => new Animated.Value(0));
+  // Arka planda nabız döngüsü durur (ısınma/pil).
+  const foreground = useAppForeground();
 
   useEffect(() => {
+    if (!foreground) {
+      progress.setValue(0);
+      return undefined;
+    }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(progress, {
@@ -20,7 +27,7 @@ export function PulseDot({ size = 6, color }: { size?: number; color: string }) 
     );
     loop.start();
     return () => loop.stop();
-  }, [progress]);
+  }, [foreground, progress]);
 
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>

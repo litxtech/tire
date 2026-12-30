@@ -1,15 +1,10 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AppText } from '@/components/ui/AppText';
-import { BackHeader } from '@/components/ui/BackHeader';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Input } from '@/components/ui/Input';
-import { Notice } from '@/components/ui/Notice';
-import { Screen } from '@/components/ui/Screen';
-import { colors, radius, spacing } from '@/constants/theme';
+import { AppText, BackHeader, Button, Card, Input, Notice, Screen } from '@/features/agency/shell';
+import { colors, radius, spacing } from '@/features/agency/palette';
 import { CountryPicker } from '@/features/countries/CountryPicker';
 import type { CountryOption } from '@/features/countries/data';
 import { useI18n, type TranslationKey } from '@/i18n';
@@ -22,6 +17,17 @@ import {
   requestAgencyPayout,
   saveAgencyPayoutProfile,
 } from '@/features/agency/api';
+import { fetchCryptoPayoutStatus } from '@/features/earnings/api';
+import type { CryptoAsset, CryptoNetwork } from '@/features/earnings/types';
+import {
+  CRYPTO_ASSETS,
+  CRYPTO_NETWORKS,
+  CRYPTO_NETWORK_KEYS,
+  CRYPTO_NETWORK_STANDARD,
+  cryptoAddressTail,
+  isCryptoAddressPlausible,
+  normalizeCryptoAddress,
+} from '@/features/earnings/crypto';
 import { dateTimeLabel, money, parseAmountToMinor } from '@/features/agency/format';
 import { useAgencyContext, useAgencyResource } from '@/features/agency/hooks';
 import { PAYOUT_METHOD_KEYS, PAYOUT_STATUS_KEYS, PAYOUT_STATUS_TONES } from '@/features/agency/labels';
@@ -34,7 +40,19 @@ import {
   StatusBadge,
 } from '@/features/agency/ui';
 
-const METHODS = ['bank_transfer', 'iban', 'local_transfer', 'mobile_money', 'paypal', 'wise', 'payoneer', 'usdc', 'manual'];
+const BANK_METHODS = [
+  'bank_transfer',
+  'iban',
+  'local_transfer',
+  'mobile_money',
+  'paypal',
+  'wise',
+  'payoneer',
+  'usdc',
+  'manual',
+];
+// Kripto kanalı sunucudaki anahtara bağlıdır; kapalıysa seçenekte hiç görünmez.
+const METHODS = BANK_METHODS;
 const CANCELLABLE = ['requested', 'under_review'];
 
 function newClientReference(): string {
@@ -48,6 +66,14 @@ interface PayoutsData {
 }
 
 export default function AgencyPayoutsScreen() {
+  return (
+    <FeatureGuard feature="agency.payouts">
+      <AgencyPayoutsScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyPayoutsScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const params = useLocalSearchParams<{ agencyId?: string }>();
@@ -63,10 +89,16 @@ export default function AgencyPayoutsScreen() {
     ]);
     return { profiles, payouts, wallet };
   }, [agencyId]);
+
   const { data, loading, error, reload } = useAgencyResource(loader);
 
   const [showProfileForm, setShowProfileForm] = useState(false);
   const [method, setMethod] = useState('bank_transfer');
+  const [cryptoOn, setCryptoOn] = useState(false);
+  const [asset, setAsset] = useState<CryptoAsset>('usdt');
+  const [network, setNetwork] = useState<CryptoNetwork>('tron');
+  const [address, setAddress] = useState('');
+  const [addressConfirm, setAddressConfirm] = useState('');
   const [country, setCountry] = useState<string | null>(null);
   const [holder, setHolder] = useState('');
   const [bank, setBank] = useState('');
@@ -75,6 +107,26 @@ export default function AgencyPayoutsScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [profileBusy, setProfileBusy] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
+
+  // Kripto varışının ülke/anahtar durumu: sunucu karar verir, istemci uygular.
+  // Ajansın seçtiği varış ülkesi kapıya gider; oturum sahibinin ikameti değil.
+  useEffect(() => {
+    let alive = true;
+    fetchCryptoPayoutStatus(country)
+      .then((status) => {
+        if (!alive) return;
+        setCryptoOn(status.available);
+        if (!status.available) {
+          setMethod((current) => (current === 'crypto' ? 'bank_transfer' : current));
+        }
+      })
+      .catch(() => {
+        if (alive) setCryptoOn(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [country]);
 
   const [requestProfileId, setRequestProfileId] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
@@ -87,9 +139,8 @@ export default function AgencyPayoutsScreen() {
   const [retireBusy, setRetireBusy] = useState<string | null>(null);
 
   const profiles = data?.profiles ?? [];
-  const verifiedProfiles = profiles.filter(
-    (profile) => profile.active && profile.verification_status === 'verified'
-  );
+  // Artık hiçbir ödeme hesabı yönetici onayı beklemez; tek koşul etkin olması.
+  const usableProfiles = profiles.filter((profile) => profile.active);
   const wallets = data?.wallet.wallets ?? [];
   const allowedCurrencies =
     wallets.length > 0
@@ -98,7 +149,7 @@ export default function AgencyPayoutsScreen() {
   const profileCurrencySupported = (code: string) =>
     allowedCurrencies.includes(code.toUpperCase());
   const selectedProfile =
-    verifiedProfiles.find(
+    usableProfiles.find(
       (profile) => profile.id === requestProfileId && profileCurrencySupported(profile.currency_code)
     ) ?? null;
   const selectedWallet = selectedProfile
@@ -118,7 +169,18 @@ export default function AgencyPayoutsScreen() {
       setProfileError(t('agency.errors.invalidHolder'));
       return;
     }
-    if (!reference.trim()) {
+    const isCrypto = method === 'crypto';
+    const cleanAddress = normalizeCryptoAddress(address);
+    if (isCrypto) {
+      if (!isCryptoAddressPlausible(asset, network, cleanAddress)) {
+        setProfileError(t('earnings.methods.errInvalidAddress'));
+        return;
+      }
+      if (addressConfirm.trim().toLowerCase() !== cryptoAddressTail(cleanAddress).toLowerCase()) {
+        setProfileError(t('earnings.methods.errConfirmMismatch'));
+        return;
+      }
+    } else if (!reference.trim()) {
       setProfileError(t('agency.errors.providerReference'));
       return;
     }
@@ -138,15 +200,18 @@ export default function AgencyPayoutsScreen() {
         payout_method: method,
         country_code: country,
         account_holder_name: holder.trim(),
-        bank_name: bank.trim() || undefined,
-        provider_reference: reference.trim(),
+        bank_name: isCrypto ? undefined : bank.trim() || undefined,
+        // Kripto varışında referansı sunucu adres parmak izine çevirir.
+        provider_reference: isCrypto ? cleanAddress : reference.trim(),
         currency_code: currency.trim().toUpperCase(),
-        destination_details: {},
+        destination_details: isCrypto ? { network, asset, address: cleanAddress } : {},
       });
       setShowProfileForm(false);
       setHolder('');
       setBank('');
       setReference('');
+      setAddress('');
+      setAddressConfirm('');
       setNotice(t('agency.payouts.profileSaved'));
       await reload();
     } catch (err) {
@@ -273,7 +338,7 @@ export default function AgencyPayoutsScreen() {
 
         {data ? (
           <>
-            <SectionHeader title={t('agency.payouts.profiles')} />
+            <SectionHeader icon='card-outline' title={t('agency.payouts.profiles')} />
             {profiles.length === 0 ? (
               <EmptyState icon="business-outline" title={t('agency.payouts.empty')} />
             ) : null}
@@ -284,29 +349,28 @@ export default function AgencyPayoutsScreen() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
                     <AppText variant="body" style={{ flex: 1, fontWeight: '700' }} numberOfLines={1}>
                       {t(PAYOUT_METHOD_KEYS[profile.payout_method] ?? 'agency.payouts.method')} ·{' '}
+                      {profile.crypto_network
+                        ? `${CRYPTO_NETWORK_STANDARD[profile.crypto_network]} · `
+                        : ''}
                       {profile.currency_code}
                     </AppText>
-                    <AppText variant="caption" color={colors.textSecondary}>
-                      {profile.verification_status === 'verified'
-                        ? t('agency.payouts.verified')
-                        : profile.verification_status === 'rejected'
-                          ? t('agency.payouts.rejected')
-                          : t('agency.payouts.pendingReview')}
+                    <AppText variant="caption" color={profile.active ? colors.success : colors.muted}>
+                      {profile.active ? t('agency.payouts.activeAccount') : t('agency.payouts.retiredAccount')}
                     </AppText>
                   </View>
                   <AppText variant="caption" color={colors.textSecondary} numberOfLines={2}>
                     {profile.account_holder_name}
                     {profile.bank_name ? ` · ${profile.bank_name}` : ''} · {profile.country_code}
                   </AppText>
-                  {profile.provider_reference_masked ? (
+                  {profile.crypto_address_masked ?? profile.provider_reference_masked ? (
                     <AppText variant="caption" color={colors.muted}>
-                      {profile.provider_reference_masked}
+                      {profile.crypto_address_masked ?? profile.provider_reference_masked}
                     </AppText>
                   ) : null}
                   {!supported ? (
                     <Notice tone="error" message={t('agency.payouts.currencyMismatchNote')} />
                   ) : null}
-                  {capabilities.managePayouts && profile.verification_status === 'verified' && profile.active && supported ? (
+                  {capabilities.managePayouts && profile.active && supported ? (
                     <Button
                       label={t('agency.payouts.request')}
                       variant="secondary"
@@ -337,7 +401,7 @@ export default function AgencyPayoutsScreen() {
                       {t('agency.payouts.method')}
                     </AppText>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-                      {METHODS.map((value) => (
+                      {(cryptoOn ? [...METHODS, 'crypto'] : METHODS).map((value) => (
                         <ChoiceChip
                           key={value}
                           label={t(PAYOUT_METHOD_KEYS[value] ?? 'agency.payouts.method')}
@@ -375,17 +439,90 @@ export default function AgencyPayoutsScreen() {
                     }}
                     error={profileError ?? undefined}
                   />
-                  <Input label={t('agency.payouts.bank')} value={bank} onChangeText={setBank} />
-                  <Input
-                    label={t('agency.payouts.reference')}
-                    value={reference}
-                    onChangeText={(value) => {
-                      setReference(value);
-                      setProfileError(null);
-                    }}
-                    autoCapitalize="none"
-                    placeholder={t('agency.payouts.referenceHint')}
-                  />
+                  {method === 'crypto' ? (
+                    <View style={{ gap: spacing.md }}>
+                      <View style={{ gap: spacing.xs }}>
+                        <AppText variant="caption" color={colors.textSecondary}>
+                          {t('earnings.methods.assetLabel')}
+                        </AppText>
+                        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                          {CRYPTO_ASSETS.map((value) => (
+                            <ChoiceChip
+                              key={value}
+                              label={value.toUpperCase()}
+                              active={asset === value}
+                              onPress={() => {
+                                setAsset(value);
+                                setProfileError(null);
+                              }}
+                            />
+                          ))}
+                        </View>
+                      </View>
+                      <View style={{ gap: spacing.xs }}>
+                        <AppText variant="caption" color={colors.textSecondary}>
+                          {t('earnings.methods.networkLabel')}
+                        </AppText>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                          {CRYPTO_NETWORKS.map((value) => (
+                            <ChoiceChip
+                              key={value}
+                              label={`${t(CRYPTO_NETWORK_KEYS[value])} · ${CRYPTO_NETWORK_STANDARD[value]}`}
+                              active={network === value}
+                              onPress={() => {
+                                setNetwork(value);
+                                setProfileError(null);
+                              }}
+                            />
+                          ))}
+                        </View>
+                      </View>
+                      <Input
+                        label={t('earnings.methods.address')}
+                        value={address}
+                        onChangeText={(value) => {
+                          setAddress(value);
+                          setProfileError(null);
+                        }}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        multiline
+                        maxLength={62}
+                        placeholder={network === 'tron' ? 'T…' : '0x…'}
+                      />
+                      <Input
+                        label={t('earnings.methods.confirmLabel')}
+                        value={addressConfirm}
+                        onChangeText={(value) => {
+                          setAddressConfirm(value);
+                          setProfileError(null);
+                        }}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        maxLength={12}
+                        placeholder={address ? cryptoAddressTail(normalizeCryptoAddress(address)) : ''}
+                      />
+                      <AppText variant="small" color={colors.muted}>
+                        {t('earnings.methods.addressHint', {
+                          network: t(CRYPTO_NETWORK_KEYS[network]),
+                        })}
+                      </AppText>
+                    </View>
+                  ) : (
+                    <>
+                      <Input label={t('agency.payouts.bank')} value={bank} onChangeText={setBank} />
+                      <Input
+                        label={t('agency.payouts.reference')}
+                        value={reference}
+                        onChangeText={(value) => {
+                          setReference(value);
+                          setProfileError(null);
+                        }}
+                        autoCapitalize="none"
+                        placeholder={t('agency.payouts.referenceHint')}
+                      />
+                    </>
+                  )}
                   <View style={{ gap: spacing.xs }}>
                     <AppText variant="caption" color={colors.textSecondary}>
                       {t('agency.payouts.currency')}
@@ -477,7 +614,7 @@ export default function AgencyPayoutsScreen() {
               </Card>
             ) : null}
 
-            <SectionHeader title={t('agency.payouts.history')} />
+            <SectionHeader icon='time-outline' title={t('agency.payouts.history')} />
             {data.payouts.rows.length === 0 ? (
               <EmptyState icon="cash-outline" title={t('agency.payouts.historyEmpty')} />
             ) : null}

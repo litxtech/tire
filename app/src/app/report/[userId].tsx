@@ -11,7 +11,14 @@ import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
-import { createReport, REPORT_REASON_KEYS } from '@/features/safety/api';
+import {
+  REPORT_REASON_KEYS,
+  reportLiveStream,
+  reportMessage,
+  reportRoomMessage,
+  reportUser,
+} from '@/features/safety/api';
+import { baseEvidenceContext, takeEvidence } from '@/features/safety/reportEvidence';
 import { fetchPublicProfileById } from '@/features/profile/api';
 import type { PublicProfile, ReportReason } from '@/features/profile/types';
 import { displayName } from '@/features/profile/utils';
@@ -23,7 +30,13 @@ export default function ReportUserScreen() {
   const { t } = useI18n();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  const { userId } = useLocalSearchParams<{ userId: string }>();
+  const { userId, contentType, contentId, evidence, surface } = useLocalSearchParams<{
+    userId: string;
+    contentType?: string;
+    contentId?: string;
+    evidence?: string;
+    surface?: string;
+  }>();
 
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -63,10 +76,7 @@ export default function ReportUserScreen() {
       router.replace('/login');
       return;
     }
-    if (!userId) {
-      setLoading(false);
-      return;
-    }
+    if (!userId) return;
     fetchPublicProfileById(userId)
       .then(setProfile)
       .catch(() => setProfile(null))
@@ -82,7 +92,22 @@ export default function ReportUserScreen() {
     }
     setSubmitting(true);
     try {
-      await createReport(userId, reason, details);
+      // Çağıran ekranın arka planda başlattığı ekran görüntüsü / sohbet dökümü
+      // burada beklenir; hazır değilse temel bağlamla yine de gönderilir.
+      const captured = await takeEvidence(evidence);
+      const context = {
+        ...baseEvidenceContext(surface || (contentType ?? undefined)),
+        ...(captured ?? {}),
+      };
+      if (contentType === 'live_stream' && contentId) {
+        await reportLiveStream(userId, contentId, reason, details, context);
+      } else if (contentType === 'message' && contentId) {
+        await reportMessage(userId, contentId, reason, details, context);
+      } else if (contentType === 'room_message' && contentId) {
+        await reportRoomMessage(userId, contentId, reason, details, context);
+      } else {
+        await reportUser(userId, reason, details, context);
+      }
       setSubmitted(true);
     } catch (err) {
       setError(err instanceof DataError ? err.messageKey : 'errors.unknown');
@@ -138,7 +163,7 @@ export default function ReportUserScreen() {
     <Screen scroll scrollRef={scrollRef}>
       <BackHeader title={t('safety.reportTitle')} />
 
-      {loading ? (
+      {loading && userId ? (
         <View style={{ paddingVertical: spacing.xl, alignItems: 'center' }}>
           <ActivityIndicator color={colors.accent} />
         </View>

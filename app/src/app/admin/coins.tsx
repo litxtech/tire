@@ -233,6 +233,18 @@ interface PackageDraft {
   active: boolean;
   highlighted: boolean;
   storeProductId: string;
+  androidVisible: boolean;
+  iosVisible: boolean;
+}
+
+/** Kart altındaki tek satırlık mağaza özeti: SKU + hangi vitrinlerde göründüğü. */
+function storeSummary(pkg: CoinPackage): string {
+  if (!pkg.store_product_id) return 'mağaza ürünü atanmadı';
+  const stores = [
+    pkg.android_visible === false ? null : 'Play',
+    pkg.ios_visible === false ? null : 'App Store',
+  ].filter(Boolean);
+  return `${pkg.store_product_id} · ${stores.length ? stores.join(' + ') : 'hiçbir vitrinde değil'}`;
 }
 
 function toDraft(pkg: CoinPackage): PackageDraft {
@@ -247,6 +259,8 @@ function toDraft(pkg: CoinPackage): PackageDraft {
     active: pkg.active,
     highlighted: pkg.highlighted,
     storeProductId: pkg.store_product_id ?? '',
+    androidVisible: pkg.android_visible !== false,
+    iosVisible: pkg.ios_visible !== false,
   };
 }
 
@@ -283,6 +297,8 @@ function Packages() {
         p_sort_order: sort,
         p_highlighted: draft.highlighted,
         p_store_product_id: draft.storeProductId.trim() || null,
+        p_android_visible: draft.androidVisible,
+        p_ios_visible: draft.iosVisible,
         p_reason: reason.trim(),
       });
       setBusy(false);
@@ -313,6 +329,9 @@ function Packages() {
             <AppText variant="small" color={colors.textSecondary}>
               {fmtNumber(pkg.base_coins)} temel + {fmtNumber(pkg.bonus_coins)} bonus · {pkg.paid_purchase_count} satış
               {pkg.highlighted ? ' · öne çıkan' : ''}
+            </AppText>
+            <AppText variant="small" color={colors.textSecondary}>
+              {storeSummary(pkg)}
             </AppText>
             {canManage ? (
               <ActionPill label="Düzenle" icon="create" onPress={() => { setError(null); setReason(''); setDraft(toDraft(pkg)); }} />
@@ -367,6 +386,23 @@ function Packages() {
               <ActionPill label={draft.active ? 'Pasif yap' : 'Pasif ✓'} tone={draft.active ? 'neutral' : 'danger'} onPress={() => setDraft({ ...draft, active: false })} />
             </View>
             <ActionPill label={draft.highlighted ? 'Öne çıkan ✓' : 'Öne çıkar'} tone="neutral" onPress={() => setDraft({ ...draft, highlighted: !draft.highlighted })} />
+            <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
+              <ActionPill
+                label={draft.androidVisible ? 'Play vitrinde ✓' : 'Play vitrinde değil'}
+                tone={draft.androidVisible ? 'accent' : 'neutral'}
+                onPress={() => setDraft({ ...draft, androidVisible: !draft.androidVisible })}
+              />
+              <ActionPill
+                label={draft.iosVisible ? 'App Store vitrinde ✓' : 'App Store vitrinde değil'}
+                tone={draft.iosVisible ? 'accent' : 'neutral'}
+                onPress={() => setDraft({ ...draft, iosVisible: !draft.iosVisible })}
+              />
+            </View>
+            <AppText variant="small" color={colors.textSecondary} style={styles.storeNote}>
+              Mağaza ürününü Play Console veya App Store Connect&#39;te oluşturup Etkin yapın, burada
+              yalnızca satıldığı mağazaları işaretleyin. 1.2.2 ve üstü sürümler kataloğu ve ürün
+              kimliklerini sunucudan okur; yeni paket için uygulama derlemesi gerekmez.
+            </AppText>
           </>
         ) : null}
       </ReasonSheet>
@@ -395,6 +431,9 @@ const styles = themedStyles(() => ({
     paddingHorizontal: spacing.md,
     color: colors.text,
     fontSize: 15,
+  },
+  storeNote: {
+    lineHeight: 17,
   },
 }));
 

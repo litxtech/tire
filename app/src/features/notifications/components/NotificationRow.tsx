@@ -21,6 +21,8 @@ interface NotificationRowProps {
   selected: boolean;
   onPress: (entry: NotificationEntry) => void;
   onLongPress: (entry: NotificationEntry) => void;
+  /** Görsel küçük kutuya dokununca tam ekran görüntüleyici açılır. */
+  onImagePress?: (entry: NotificationEntry, url: string) => void;
 }
 
 export const NotificationRow = memo(function NotificationRow({
@@ -29,6 +31,7 @@ export const NotificationRow = memo(function NotificationRow({
   selected,
   onPress,
   onLongPress,
+  onImagePress,
 }: NotificationRowProps) {
   const { t, locale, formatShortDate, formatNumber } = useI18n();
   const now = useNow();
@@ -156,18 +159,56 @@ export const NotificationRow = memo(function NotificationRow({
       </View>
 
       {entry.previewUrl ? (
-        <Image
-          source={{ uri: entry.previewUrl }}
-          style={{
-            width: 44,
-            height: 56,
-            borderRadius: radius.sm,
-            backgroundColor: colors.surfaceStrong,
-          }}
-          contentFit="cover"
-          cachePolicy="memory-disk"
-          transition={120}
-        />
+        onImagePress ? (
+          <Pressable
+            accessibilityRole="imagebutton"
+            accessibilityLabel={title || t('notifications.title')}
+            hitSlop={6}
+            onPress={() => onImagePress(entry, entry.previewUrl as string)}
+            style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
+          >
+            <Image
+              source={{ uri: entry.previewUrl }}
+              style={{
+                width: 44,
+                height: 56,
+                borderRadius: radius.sm,
+                backgroundColor: colors.surfaceStrong,
+              }}
+              contentFit="cover"
+              cachePolicy="memory-disk"
+              transition={120}
+            />
+            <View
+              style={{
+                position: 'absolute',
+                bottom: 3,
+                end: 3,
+                width: 18,
+                height: 18,
+                borderRadius: 9,
+                backgroundColor: 'rgba(0,0,0,0.55)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="expand-outline" size={10} color="#FFFFFF" />
+            </View>
+          </Pressable>
+        ) : (
+          <Image
+            source={{ uri: entry.previewUrl }}
+            style={{
+              width: 44,
+              height: 56,
+              borderRadius: radius.sm,
+              backgroundColor: colors.surfaceStrong,
+            }}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            transition={120}
+          />
+        )
       ) : null}
     </Pressable>
   );

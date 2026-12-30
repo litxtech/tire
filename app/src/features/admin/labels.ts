@@ -43,6 +43,14 @@ const CALL_STATUS: Record<string, Meta> = {
   failed: { label: 'Başarısız', tone: 'danger' },
 };
 
+const RECORDING_STATUS: Record<string, Meta> = {
+  starting: { label: 'Başlıyor', tone: 'accent' },
+  recording: { label: 'Kaydediliyor', tone: 'danger' },
+  processing: { label: 'İşleniyor', tone: 'warning' },
+  ready: { label: 'Hazır', tone: 'success' },
+  failed: { label: 'Başarısız', tone: 'danger' },
+};
+
 const PAYMENT_STATUS: Record<string, Meta> = {
   pending: { label: 'Bekliyor', tone: 'warning' },
   requires_action: { label: 'İşlem gerekli', tone: 'warning' },
@@ -57,7 +65,7 @@ const WITHDRAWAL_STATUS: Record<string, Meta> = {
   under_review: { label: 'İnceleniyor', tone: 'warning' },
   approved: { label: 'Onaylandı', tone: 'accent' },
   processing: { label: 'İşleniyor', tone: 'accent' },
-  completed: { label: 'Tamamlandı', tone: 'success' },
+  completed: { label: 'Ödendi', tone: 'success' },
   rejected: { label: 'Reddedildi', tone: 'danger' },
   failed: { label: 'Başarısız', tone: 'danger' },
   cancelled: { label: 'İptal', tone: 'neutral' },
@@ -120,6 +128,15 @@ const FEED_POST_STATUS: Record<string, Meta> = {
   deleted: { label: 'Silindi', tone: 'neutral' },
 };
 
+const STORY_STATUS: Record<string, Meta> = {
+  visible: { label: 'Yayında', tone: 'success' },
+  under_review: { label: 'İncelemede', tone: 'warning' },
+  removed: { label: 'Kaldırıldı', tone: 'danger' },
+  expired: { label: 'Süresi doldu', tone: 'neutral' },
+  deleted: { label: 'Silindi', tone: 'neutral' },
+  draft: { label: 'Taslak', tone: 'neutral' },
+};
+
 const FRIENDSHIP_STATUS: Record<string, Meta> = {
   pending: { label: 'Bekliyor', tone: 'warning' },
   accepted: { label: 'Arkadaş', tone: 'success' },
@@ -142,10 +159,41 @@ const ROLE: Record<string, Meta> = {
   support: { label: 'Destek', tone: 'neutral' },
 };
 
+const PUBLISHER_STATUS: Record<string, Meta> = {
+  draft: { label: 'Taslak', tone: 'neutral' },
+  submitted: { label: 'Gönderildi', tone: 'warning' },
+  under_review: { label: 'İnceleniyor', tone: 'accent' },
+  approved: { label: 'Yayıncı', tone: 'success' },
+  rejected: { label: 'Reddedildi', tone: 'danger' },
+  withdrawn: { label: 'Geri çekildi', tone: 'neutral' },
+};
+
+const PUBLISHER_PAYOUT_STATUS: Record<string, Meta> = {
+  sent: { label: 'Gönderildi', tone: 'warning' },
+  acknowledged: { label: 'Onaylandı', tone: 'success' },
+  disputed: { label: 'İtirazlı', tone: 'danger' },
+  resolved: { label: 'Sonuçlandı', tone: 'neutral' },
+};
+
+const CRYPTO_NETWORK: Record<string, string> = {
+  tron: 'TRON (TRC-20)',
+  ethereum: 'Ethereum (ERC-20)',
+  polygon: 'Polygon',
+};
+
+const CRYPTO_ASSET: Record<string, string> = {
+  usdt: 'USDT',
+  usdc: 'USDC',
+};
+
 export const accountStatus = (value?: string | null) => meta(ACCOUNT_STATUS, value);
 export const ageStatus = (value?: string | null) => meta(AGE_STATUS, value);
 export const kycStatus = (value?: string | null) => meta(KYC_STATUS, value);
 export const callStatus = (value?: string | null) => meta(CALL_STATUS, value);
+export const recordingStatus = (value?: string | null): Meta => {
+  if (!value) return { label: 'Kayıt yok', tone: 'neutral' };
+  return meta(RECORDING_STATUS, value);
+};
 export const paymentStatus = (value?: string | null) => meta(PAYMENT_STATUS, value);
 export const withdrawalStatus = (value?: string | null) => meta(WITHDRAWAL_STATUS, value);
 export const reportStatus = (value?: string | null) => meta(REPORT_STATUS, value);
@@ -154,9 +202,24 @@ export const ticketCategory = (value?: string | null) => meta(TICKET_CATEGORY, v
 export const reportReason = (value?: string | null) => meta(REPORT_REASON, value);
 export const coinEntry = (value?: string | null) => meta(COIN_ENTRY, value);
 export const feedPostStatus = (value?: string | null) => meta(FEED_POST_STATUS, value);
+export const storyStatus = (value?: string | null) => meta(STORY_STATUS, value);
 export const friendshipStatus = (value?: string | null) => meta(FRIENDSHIP_STATUS, value);
 export const taskType = (value?: string | null) => meta(TASK_TYPE, value);
 export const adminRole = (value?: string | null) => meta(ROLE, value);
+
+export const publisherStatus = (value?: string | null) => meta(PUBLISHER_STATUS, value);
+export const publisherPayoutStatus = (value?: string | null) =>
+  meta(PUBLISHER_PAYOUT_STATUS, value);
+
+export function cryptoAssetLabel(value?: string | null): string {
+  if (!value) return '—';
+  return CRYPTO_ASSET[value] ?? value.toUpperCase();
+}
+
+export function cryptoNetworkLabel(value?: string | null): string {
+  if (!value) return '—';
+  return CRYPTO_NETWORK[value] ?? value;
+}
 
 export function optionsOf(map: Record<string, Meta>): Array<{ value: string; label: string }> {
   return Object.entries(map).map(([value, entry]) => ({ value, label: entry.label }));
@@ -172,8 +235,15 @@ export const TICKET_CATEGORY_OPTIONS = optionsOf(TICKET_CATEGORY);
 export const REPORT_REASON_OPTIONS = optionsOf(REPORT_REASON);
 export const COIN_ENTRY_OPTIONS = optionsOf(COIN_ENTRY);
 export const FEED_POST_STATUS_OPTIONS = optionsOf(FEED_POST_STATUS);
+// Hikâyelerde 'expired' ayrı bir filtre seçeneğidir (süre dolmuş ama hâlâ
+// 'visible' satırlar); RPC bu değeri durum kümesinden ayrı çözer.
+export const STORY_STATUS_OPTIONS = [
+  ...optionsOf(STORY_STATUS).filter((option) => option.value !== 'draft'),
+];
 export const FRIENDSHIP_STATUS_OPTIONS = optionsOf(FRIENDSHIP_STATUS);
 export const TASK_TYPE_OPTIONS = optionsOf(TASK_TYPE);
+export const PUBLISHER_STATUS_OPTIONS = optionsOf(PUBLISHER_STATUS);
+export const PUBLISHER_PAYOUT_STATUS_OPTIONS = optionsOf(PUBLISHER_PAYOUT_STATUS);
 
 export const ADMIN_ROLES = ['super_admin', 'admin', 'finance', 'moderator', 'support'] as const;
 

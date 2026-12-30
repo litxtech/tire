@@ -10,6 +10,18 @@ export type NotificationKind =
   | 'gift'
   | 'private_photo_sale'
   | 'finance'
+  | 'story_like'
+  | 'story_reply'
+  | 'new_story'
+  // Canlı yayın başladı: yayıncının arkadaşlarına gider, tıklanınca yayın
+  // sahnesi (/live/[id]) açılır.
+  | 'live_start'
+  // Otomatik eşleştirme: sistem en aktif uygun kadın-erkek çifti için DM açar
+  // ve iki tarafa da bu bildirimi gönderir; tıklanınca odaya gider.
+  | 'auto_match'
+  // Seans ayır: onay, hatırlatma, çaldırma, sonuç ve iade aşamaları tek türde
+  // toplanır; aşama `data.stage` üzerinden ayrılır.
+  | 'reservation'
   | 'system';
 
 export interface NotificationActor {
@@ -54,8 +66,28 @@ export interface NotificationSettings {
   finance: boolean;
   privatePhotoSales: boolean;
   gifts: boolean;
+  stories: boolean;
+  reservations: boolean;
   weeklyWealth: boolean;
   announcements: boolean;
+  /** Arkadaşların canlı yayın başlangıç bildirimleri (merkez + push). */
+  liveStarts: boolean;
+  /** Otomatik eşleşme odaları bildirimleri. */
+  autoMatch: boolean;
+  /** Davet ödülleri (görev anahtarından bağımsız). */
+  referral: boolean;
+  /** Yayıncılık başvuru/inceleme bildirimleri. */
+  publisher: boolean;
+  /** Ajans bildirimleri. */
+  agency: boolean;
+  /** Geri dönüş hatırlatmaları (duyurulardan bağımsız). */
+  reengagement: boolean;
+  /** Hesap durumu bildirimleri. */
+  accountNotices: boolean;
+  /** Yönetici uyarıları. */
+  adminWarnings: boolean;
+  /** Yönetim içi bildirimler (yöneticiler + resmî mesaj bildirimleri). */
+  adminAlerts: boolean;
 }
 
 export type NotificationSettingsPatch = Partial<NotificationSettings>;

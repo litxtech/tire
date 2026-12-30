@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../auth/AuthProvider';
 import { Card, DateRange, ErrorBox, InfoBanner, Loading, PageHeader, Stat } from '../components/ui';
 import { TrendChart } from '../components/Chart';
 import { useAsync } from '../lib/hooks';
@@ -38,13 +39,29 @@ interface DashboardData {
   series: SeriesPoint[];
 }
 
+interface PublisherCounts {
+  pending?: number;
+  approved?: number;
+}
+
 export function Dashboard() {
+  const { hasPermission } = useAuth();
+  const canViewPublishers = hasPermission('publishers.view');
   const [from, setFrom] = useState(dateInputValue(6));
   const [to, setTo] = useState(dateInputValue(0));
   const { data, loading, error, reload } = useAsync<DashboardData>(
     () => rpc('admin_dashboard', { p_from: toIsoStart(from), p_to: toIsoEnd(to) }),
     [from, to],
   );
+  const publisherCounts = useAsync<PublisherCounts | null>(
+    () =>
+      canViewPublishers
+        ? rpc<PublisherCounts>('admin_publisher_counts')
+        : Promise.resolve(null),
+    [canViewPublishers],
+  );
+  const pendingPublishers = Number(publisherCounts.data?.pending) || 0;
+  const approvedPublishers = Number(publisherCounts.data?.approved) || 0;
 
   return (
     <>
@@ -115,6 +132,13 @@ export function Dashboard() {
             </InfoBanner>
           )}
 
+          {pendingPublishers > 0 && (
+            <InfoBanner title="Bekleyen yayıncı başvuruları" tone="warning">
+              {formatNumber(pendingPublishers)} yayıncı başvurusu inceleme bekliyor.{' '}
+              <Link to="/publishers">Yayıncı kuyruğuna git</Link>
+            </InfoBanner>
+          )}
+
           <div className="queue-grid">
             <Link to="/earnings" className="queue-card">
               <span>Bekleyen çekim</span>
@@ -136,6 +160,13 @@ export function Dashboard() {
               <strong>{formatNumber(data.queues.open_reports)}</strong>
               <small>Yeni + inceleniyor</small>
             </Link>
+            {canViewPublishers && (
+              <Link to="/publishers" className="queue-card">
+                <span>Bekleyen yayıncı başvurusu</span>
+                <strong>{formatNumber(pendingPublishers)}</strong>
+                <small>{formatNumber(approvedPublishers)} onaylı yayıncı</small>
+              </Link>
+            )}
           </div>
 
           <div className="charts-grid">

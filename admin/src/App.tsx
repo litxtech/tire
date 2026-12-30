@@ -9,7 +9,13 @@ import { Login } from './pages/Login';
 import { ResetPassword } from './pages/ResetPassword';
 import { Dashboard } from './pages/Dashboard';
 import { Activity } from './pages/Activity';
+import { Traffic } from './pages/Traffic';
+import { PlatformHealth } from './pages/PlatformHealth';
 import { Users } from './pages/Users';
+import { CommandCenter } from './pages/CommandCenter';
+import { ProblemAccounts } from './pages/ProblemAccounts';
+import { DeviceAccounts } from './pages/DeviceAccounts';
+import { BanCenter } from './pages/BanCenter';
 import { UserMails } from './pages/UserMails';
 import { UserDetail } from './pages/UserDetail';
 import { Leaders } from './pages/Leaders';
@@ -19,17 +25,25 @@ import { ScreenshotAttempts } from './pages/ScreenshotAttempts';
 import { UserReport } from './pages/UserReport';
 import { WalletCoins } from './pages/WalletCoins';
 import { InfoRequests } from './pages/InfoRequests';
+import { CharacterNotices } from './pages/CharacterNotices';
 import { CoinPackages } from './pages/CoinPackages';
 import { PaymentProviders } from './pages/PaymentProviders';
 import { AvatarFrames } from './pages/AvatarFrames';
+import { AvatarWardrobe } from './pages/AvatarWardrobe';
+import { NameBadges } from './pages/NameBadges';
 import { Wealth } from './pages/Wealth';
 import { Feed } from './pages/Feed';
+import { PrivatePhotos } from './pages/PrivatePhotos';
+import { Stories } from './pages/Stories';
 import { Star } from './pages/Star';
 import { Policies } from './pages/Policies';
 import { Announcements } from './pages/Announcements';
+import { FeatureIntros } from './pages/FeatureIntros';
+import { Oversight } from './pages/Oversight';
 import { Tasks } from './pages/Tasks';
 import { TaskEarn } from './pages/TaskEarn';
 import { Invite } from './pages/Invite';
+import { UserInvites } from './pages/UserInvites';
 import { Pricing } from './pages/Pricing';
 import { Commission } from './pages/Commission';
 import { Finance } from './pages/Finance';
@@ -39,17 +53,25 @@ import { Today } from './pages/Today';
 import { Earnings } from './pages/Earnings';
 import { Kyc } from './pages/Kyc';
 import { Calls } from './pages/Calls';
+import { CallRecordings } from './pages/CallRecordings';
+import { CallPackageSales } from './pages/CallPackageSales';
 import { LiveCalls } from './pages/LiveCalls';
 import { Reports } from './pages/Reports';
 import { Takedowns } from './pages/Takedowns';
-import { Support } from './pages/Support';
+import { SupportMoved } from './pages/SupportMoved';
+import { ChatAudit } from './pages/ChatAudit';
+import { PlatformInvites } from './pages/PlatformInvites';
 import { Localization } from './pages/Localization';
 import { Settings } from './pages/Settings';
+import { SystemCenter } from './pages/system-center/SystemCenter';
 import { Features } from './pages/Features';
+import { Designer } from './pages/Designer';
 import { Audit } from './pages/Audit';
 import { Ai } from './pages/Ai';
 import { Agencies } from './pages/Agencies';
+import { Publishers } from './pages/Publishers';
 import { Official } from './pages/Official';
+import { Sellers } from './pages/Sellers';
 
 function ConfigScreen() {
   return (
@@ -99,6 +121,22 @@ export function App() {
               }
             />
             <Route
+              path="command"
+              element={
+                <Guard any={['users.view']}>
+                  <CommandCenter />
+                </Guard>
+              }
+            />
+            <Route
+              path="problem-accounts"
+              element={
+                <Guard any={['users.view']}>
+                  <ProblemAccounts />
+                </Guard>
+              }
+            />
+            <Route
               path="today"
               element={
                 <Guard any={['finance.center.view']}>
@@ -131,6 +169,22 @@ export function App() {
               }
             />
             <Route
+              path="traffic"
+              element={
+                <Guard any={['activity.view']}>
+                  <Traffic />
+                </Guard>
+              }
+            />
+            <Route
+              path="platform-health"
+              element={
+                <Guard any={['platform.health']}>
+                  <PlatformHealth />
+                </Guard>
+              }
+            />
+            <Route
               path="users"
               element={
                 <Guard any={['users.view']}>
@@ -143,6 +197,22 @@ export function App() {
               element={
                 <Guard any={['users.email.view']}>
                   <UserMails />
+                </Guard>
+              }
+            />
+            <Route
+              path="device-accounts"
+              element={
+                <Guard any={['users.view']}>
+                  <DeviceAccounts />
+                </Guard>
+              }
+            />
+            <Route
+              path="bans"
+              element={
+                <Guard any={['users.view']}>
+                  <BanCenter />
                 </Guard>
               }
             />
@@ -215,6 +285,14 @@ export function App() {
               }
             />
             <Route
+              path="character-notices"
+              element={
+                <Guard any={['users.view']}>
+                  <CharacterNotices />
+                </Guard>
+              }
+            />
+            <Route
               path="packages"
               element={
                 <Guard any={['coin_packages.view']}>
@@ -239,10 +317,34 @@ export function App() {
               }
             />
             <Route
+              path="avatar-wardrobe"
+              element={
+                <Guard any={['wardrobe.view']}>
+                  <AvatarWardrobe />
+                </Guard>
+              }
+            />
+            <Route
+              path="name-badges"
+              element={
+                <Guard any={['name_badges.view']}>
+                  <NameBadges />
+                </Guard>
+              }
+            />
+            <Route
               path="invite"
               element={
                 <Guard any={['invite.view']}>
                   <Invite />
+                </Guard>
+              }
+            />
+            <Route
+              path="user-invites"
+              element={
+                <Guard any={['invite.view']}>
+                  <UserInvites />
                 </Guard>
               }
             />
@@ -259,6 +361,22 @@ export function App() {
               element={
                 <Guard any={['feed.view']}>
                   <Feed />
+                </Guard>
+              }
+            />
+            <Route
+              path="private-photos"
+              element={
+                <Guard any={['reports.view']}>
+                  <PrivatePhotos />
+                </Guard>
+              }
+            />
+            <Route
+              path="stories"
+              element={
+                <Guard any={['story.view']}>
+                  <Stories />
                 </Guard>
               }
             />
@@ -287,6 +405,22 @@ export function App() {
               }
             />
             <Route
+              path="feature-intros"
+              element={
+                <Guard any={['feature_intros.view']}>
+                  <FeatureIntros />
+                </Guard>
+              }
+            />
+            <Route
+              path="oversight"
+              element={
+                <Guard any={['platform_oversight.view']}>
+                  <Oversight />
+                </Guard>
+              }
+            />
+            <Route
               path="agencies"
               element={
                 <Guard any={['agencies.view']}>
@@ -295,10 +429,26 @@ export function App() {
               }
             />
             <Route
+              path="publishers"
+              element={
+                <Guard any={['publishers.view']}>
+                  <Publishers />
+                </Guard>
+              }
+            />
+            <Route
               path="official"
               element={
                 <Guard any={['official_messages.view']}>
                   <Official />
+                </Guard>
+              }
+            />
+            <Route
+              path="sellers"
+              element={
+                <Guard any={['sellers.view', 'sellers.reply', 'sellers.orders', 'sellers.manage']}>
+                  <Sellers />
                 </Guard>
               }
             />
@@ -375,10 +525,42 @@ export function App() {
               }
             />
             <Route
+              path="call-recordings"
+              element={
+                <Guard any={['calls.recordings.manage']}>
+                  <CallRecordings />
+                </Guard>
+              }
+            />
+            <Route
+              path="call-package-sales"
+              element={
+                <Guard any={['call_sales.view']}>
+                  <CallPackageSales />
+                </Guard>
+              }
+            />
+            <Route
               path="live-calls"
               element={
                 <Guard any={['calls.view']}>
                   <LiveCalls />
+                </Guard>
+              }
+            />
+            <Route
+              path="chats"
+              element={
+                <Guard any={['chats.view']}>
+                  <ChatAudit />
+                </Guard>
+              }
+            />
+            <Route
+              path="platform-invites"
+              element={
+                <Guard any={['chats.view']}>
+                  <PlatformInvites />
                 </Guard>
               }
             />
@@ -402,7 +584,7 @@ export function App() {
               path="support"
               element={
                 <Guard any={['support.view', 'official_messages.view']}>
-                  <Support />
+                  <SupportMoved />
                 </Guard>
               }
             />
@@ -419,6 +601,36 @@ export function App() {
               element={
                 <Guard any={['settings.view']}>
                   <Features />
+                </Guard>
+              }
+            />
+            <Route
+              path="designer"
+              element={
+                <Guard any={['layout.view']}>
+                  <Designer />
+                </Guard>
+              }
+            />
+            <Route
+              path="system-center"
+              element={
+                <Guard
+                  any={[
+                    'settings.view',
+                    'settings.manage',
+                    'localization.view',
+                    'localization.manage',
+                    'invite.view',
+                    'invite.manage',
+                    'agencies.view',
+                    'agencies.settings',
+                    'agencies.manage',
+                    'finance.view',
+                    'finance.settings',
+                  ]}
+                >
+                  <SystemCenter />
                 </Guard>
               }
             />

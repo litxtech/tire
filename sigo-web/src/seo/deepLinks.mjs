@@ -21,6 +21,8 @@
  * hatası verir.
  */
 
+import { LANDING_COPY, RTL_LANGUAGES } from './landingCopy.mjs';
+
 export const ANDROID_PACKAGE = 'com.sigo.litxtech';
 export const APPLE_TEAM_APP_ID = '9W6CR7KXM7.com.sigo.litxtech';
 export const APP_STORE_URL = 'https://apps.apple.com/app/sigo-video-call/id6845802520';
@@ -76,6 +78,9 @@ export const APPLE_ASSOCIATION = {
 export const DEEP_LINK_SECTIONS = new Set([
   'u',
   'post',
+  // Paylaşılan hikâye bağlantıları (`/sigo/story/<kimlik>`): yol düşerse
+  // açılış sayfası uygulamayı hikâyesiz (kök ekranda) çağırıyordu.
+  'story',
   'invite',
   'agency',
   'legal',
@@ -144,6 +149,32 @@ function escapeHtml(value) {
  * Satırlar worker'in CSP hash'ini hesaplayabilmesi için sabit tutulur;
  * hedef yol HTML içinde `data-app-path` olarak taşınır.
  */
+const INVITE_CODE = /^invite\/([A-Za-z0-9]{4,32})$/;
+
+const LANDING_LANG_SET = new Set(Object.keys(LANDING_COPY));
+const LANDING_LANG_ALIASES = {
+  tl: 'fil',
+  'zh-cn': 'zh',
+  'zh-tw': 'zh',
+  'zh-hans': 'zh',
+  'zh-hant': 'zh',
+  'zh-hk': 'zh',
+  'zh-sg': 'zh',
+  'pt-br': 'pt',
+  'pt-pt': 'pt',
+  in: 'id',
+};
+
+function landingLangFromTag(tag) {
+  const clean = String(tag || '').trim().toLowerCase().replace(/_/g, '-');
+  if (!clean) return null;
+  const base = clean.split('-')[0];
+  if (LANDING_LANG_SET.has(base)) return base;
+  if (LANDING_LANG_ALIASES[base]) return LANDING_LANG_ALIASES[base];
+  if (LANDING_LANG_SET.has(clean)) return clean;
+  return LANDING_LANG_ALIASES[clean] || null;
+}
+
 export const SIGO_LANDING_STYLE = `
       * { box-sizing: border-box; }
       html, body { margin: 0; padding: 0; }
@@ -162,13 +193,33 @@ export const SIGO_LANDING_STYLE = `
       .body { padding: 28px 26px 10px; }
       h1 { margin: 0 0 12px; font-size: 24px; line-height: 1.25; font-weight: 800; letter-spacing: -0.5px; color: #2A0A18; }
       p { margin: 0 0 14px; font-size: 15px; line-height: 1.7; color: #5B2439; }
-      .btn { display: inline-block; margin: 6px 0 4px; padding: 16px 34px; border-radius: 999px; background-color: #FF1685; background-image: linear-gradient(135deg, #FF4FA0 0%, #FF1685 55%, #D90F6F 100%); color: #FFFFFF; font-size: 16px; line-height: 1.2; font-weight: 800; text-decoration: none; box-shadow: 0 10px 24px rgba(255, 22, 133, 0.24); }
+      .btn { display: inline-block; margin: 6px 0 10px; padding: 16px 34px; border-radius: 999px; background-color: #FF1685; background-image: linear-gradient(135deg, #FF4FA0 0%, #FF1685 55%, #D90F6F 100%); color: #FFFFFF; font-size: 16px; line-height: 1.2; font-weight: 800; text-decoration: none; box-shadow: 0 10px 24px rgba(255, 22, 133, 0.24); }
       .stores { padding: 18px 26px 26px; }
       .stores p { font-size: 13px; color: #9A6179; margin-bottom: 12px; }
       .badges { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
       .badges img { display: block; height: 48px; width: auto; }
-      .hint { font-size: 13px; color: #9A6179; }
+      .hint { font-size: 13px; line-height: 1.6; color: #9A6179; }
       .copy { padding: 0 26px 22px; font-size: 11px; color: #B47A90; }
+      .section { padding: 8px 26px 6px; }
+      .section h2 { margin: 14px 0 12px; font-size: 17px; line-height: 1.3; font-weight: 800; color: #2A0A18; text-align: start; }
+      .steps, .rules { list-style: none; margin: 0; padding: 0; }
+      .steps li { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 12px; text-align: start; }
+      .steps .num { flex: 0 0 24px; width: 24px; height: 24px; border-radius: 50%; background: #FFE3EF; color: #D90F6F; font-size: 13px; line-height: 24px; font-weight: 800; text-align: center; }
+      .steps .st { display: block; font-size: 14px; line-height: 1.4; font-weight: 800; color: #2A0A18; }
+      .steps .sd { display: block; font-size: 13px; line-height: 1.55; color: #7A4259; margin-top: 2px; }
+      .rules li { position: relative; margin: 0 0 9px; padding: 0 0 0 18px; font-size: 13px; line-height: 1.6; color: #5B2439; text-align: start; }
+      .rules li::before { content: ''; position: absolute; left: 2px; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: #FF1685; }
+      [dir="rtl"] .rules li { padding: 0 18px 0 0; }
+      [dir="rtl"] .rules li::before { left: auto; right: 2px; }
+      .code-box { margin: 4px 0 18px; padding: 14px 16px; border: 1px dashed #FF9CC4; border-radius: 16px; background: #FFF4F9; }
+      .code-label { font-size: 12px; line-height: 1.5; font-weight: 700; color: #9A6179; margin-bottom: 6px; }
+      .code-row { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+      .code-value { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 22px; line-height: 1.3; font-weight: 800; letter-spacing: 2px; color: #2A0A18; direction: ltr; unicode-bidi: isolate; }
+      .copy-btn { border: 0; border-radius: 999px; padding: 8px 14px; background: #FFE3EF; color: #C40D63; font-size: 13px; line-height: 1.2; font-weight: 800; font-family: inherit; cursor: pointer; }
+      .code-hint { font-size: 12px; line-height: 1.55; color: #9A6179; margin-top: 8px; }
+      .note { font-size: 13px; line-height: 1.6; color: #5B2439; background: #FFF4F9; border-radius: 14px; padding: 12px 14px; margin: 4px 0 0; text-align: start; }
+      .notice { font-size: 13px; line-height: 1.6; color: #9A6179; margin-top: 10px; }
+      .offscreen { position: fixed; top: 0; left: 0; opacity: 0; pointer-events: none; }
       [hidden] { display: none !important; }
 `;
 
@@ -176,6 +227,7 @@ export const SIGO_LANDING_SCRIPT = `
       (function () {
         var PKG = '${ANDROID_PACKAGE}';
         var PLAY = '${PLAY_URL}';
+        var copyTimer = null;
         var holder = document.getElementById('sigo-target');
         var path = holder ? (holder.getAttribute('data-app-path') || '') : '';
         // Sunucunun doğruladığı ilk segmentin altına başka bir yol yazılmasın
@@ -188,9 +240,22 @@ export const SIGO_LANDING_SCRIPT = `
         }
         var query = location.search || '';
         var schemeUrl = 'sigo://' + path + query;
+        // Play rozetinin sunucudan gelen bağlantısı davet kodunu (referrer)
+        // taşıyabilir; yoksa düz mağaza adresi kullanılır.
+        var playLink = document.getElementById('play-link');
+        var play = (playLink && playLink.getAttribute('href')) || PLAY;
+        // Ajans davet bağlantısı (?ag=KOD): uygulama yüklü değilse Play yönlendirmesi
+        // kodu install referrer ile taşır; uygulama ilk açılışta kodu yakalayıp bağlar.
+        var agency = /[?&](?:ag|agency_code)=([A-Za-z0-9]{6,16})(?:&|$)/.exec(query);
+        if (agency) {
+          play = PLAY + '&referrer=' + encodeURIComponent(
+            'agency_code=' + agency[1].toUpperCase() + '&utm_source=agency&utm_medium=play'
+          );
+          if (playLink) playLink.setAttribute('href', play);
+        }
         var intentUrl = 'intent://' + path + query +
           '#Intent;scheme=sigo;package=' + PKG +
-          ';S.browser_fallback_url=' + encodeURIComponent(PLAY) +
+          ';S.browser_fallback_url=' + encodeURIComponent(play) +
           ';end';
         var ua = navigator.userAgent || '';
         var isAndroid = /Android/i.test(ua);
@@ -202,6 +267,38 @@ export const SIGO_LANDING_SCRIPT = `
           var hint = document.getElementById('desktop-hint');
           if (hint) hint.hidden = false;
         }
+        // Davet kodu kopyalama: pano API'si yoksa eski yöntem kullanılır.
+        var copyBtn = document.getElementById('copy-btn');
+        var codeEl = document.getElementById('invite-code');
+        if (copyBtn && codeEl) {
+          var showCopied = function () {
+            var label = copyBtn.getAttribute('data-label') || '';
+            var copied = copyBtn.getAttribute('data-copied-label') || label;
+            copyBtn.textContent = copied;
+            if (copyTimer) clearTimeout(copyTimer);
+            copyTimer = setTimeout(function () { copyBtn.textContent = label; }, 2000);
+          };
+          var legacyCopy = function (text) {
+            var area = document.createElement('textarea');
+            area.value = text;
+            area.className = 'offscreen';
+            area.setAttribute('readonly', '');
+            document.body.appendChild(area);
+            area.select();
+            try { document.execCommand('copy'); } catch (err) {}
+            document.body.removeChild(area);
+            showCopied();
+          };
+          copyBtn.addEventListener('click', function () {
+            var text = (codeEl.textContent || '').trim();
+            if (!text) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(text).then(showCopied, function () { legacyCopy(text); });
+            } else {
+              legacyCopy(text);
+            }
+          });
+        }
         // Android'de sayfa geldiğinde deneme yapılır; iOS universal link ile
         // uygulamayı zaten açtıysa açar, açmadıysa buton ve rozetler kalır.
         if (isAndroid) {
@@ -211,55 +308,128 @@ export const SIGO_LANDING_SCRIPT = `
 `;
 
 /**
- * Sunucuda üretilen, bağımlılıksız açılış sayfası. Hedef yol JavaScript içinde
- * `location`'dan okunur (davet token'ı `?cid=` korunur); HTML'e yalnızca
- * doğrulanmış yol gömülür, böylece botlar ve `android-app://` etiketi de
- * hedefi görür.
+ * Sayfanın gösterileceği dil: `?lang=` → Accept-Language (q sırasına göre)
+ * → İngilizce. Uygulama dilleriyle aynı 17 dil desteklenir.
  */
-export function sigoLandingHtml(appPath) {
+export function pickLandingLanguage(request, url) {
+  const explicit = landingLangFromTag(url && url.searchParams ? url.searchParams.get('lang') : '');
+  if (explicit) return explicit;
+  const header = (request && request.headers && request.headers.get('accept-language')) || '';
+  const ranked = [];
+  header.split(',').forEach((part, index) => {
+    const pieces = part.trim().split(';');
+    const tag = pieces[0];
+    let q = 1;
+    for (const raw of pieces.slice(1)) {
+      const m = /^\s*q=([0-9.]+)\s*$/.exec(raw);
+      if (m) q = Number(m[1]);
+    }
+    if (tag && q > 0) ranked.push({ tag, q, index });
+  });
+  ranked.sort((a, b) => (b.q - a.q) || (a.index - b.index));
+  for (const item of ranked) {
+    const lang = landingLangFromTag(item.tag);
+    if (lang) return lang;
+  }
+  return 'en';
+}
+
+function sigoLandingMarkup(appPath, lang) {
+  const resolvedLang = LANDING_COPY[lang] ? lang : 'en';
+  const copy = LANDING_COPY[resolvedLang];
   const target = appPath ? `/sigo/${appPath.split('/').map(encodeURIComponent).join('/')}` : '/sigo';
   const androidApp = appPath ? `android-app://${ANDROID_PACKAGE}/https/sigochat.com${target}` : '';
-  const ogTitle = appPath ? 'Open this in Sigo' : 'Sigo — live video chat and new friends';
+  const inviteMatch = INVITE_CODE.exec(appPath || '');
+  const inviteCode = inviteMatch ? inviteMatch[1].toUpperCase() : '';
+  const invitePath = appPath === 'invite' || (appPath || '').startsWith('invite/');
+  const dir = RTL_LANGUAGES.has(resolvedLang) ? 'rtl' : 'ltr';
+  const heading = inviteCode ? copy.inviteTitle : copy.openTitle;
+  const playHref = inviteCode
+    ? `${PLAY_URL}&referrer=${encodeURIComponent(
+        `invite_code=${inviteCode}&utm_source=invite&utm_medium=play&utm_campaign=invite`,
+      )}`
+    : PLAY_URL;
+  const schemeHref = appPath ? `sigo://${appPath}` : 'sigo://';
+
+  let bodyHtml = '';
+  let sectionsHtml = '';
+  if (inviteCode) {
+    bodyHtml = `
+          <h1>${escapeHtml(copy.inviteTitle)}</h1>
+          <p>${escapeHtml(copy.inviteBody)}</p>
+          <div class="code-box">
+            <div class="code-label">${escapeHtml(copy.codeLabel)}</div>
+            <div class="code-row">
+              <span class="code-value" id="invite-code">${escapeHtml(inviteCode)}</span>
+              <button type="button" class="copy-btn" id="copy-btn" data-label="${escapeHtml(copy.copy)}" data-copied-label="${escapeHtml(copy.copied)}">${escapeHtml(copy.copy)}</button>
+            </div>
+            <div class="code-hint">${escapeHtml(copy.copyHint)}</div>
+          </div>`;
+  } else {
+    bodyHtml = `
+          <h1>${escapeHtml(copy.openTitle)}</h1>`;
+  }
+  if (inviteCode) {
+    const stepsHtml = copy.stepTitles
+      .map(
+        (stepTitle, index) =>
+          `<li><span class="num">${index + 1}</span><span><span class="st">${escapeHtml(stepTitle)}</span><span class="sd">${escapeHtml(copy.stepDescs[index])}</span></span></li>`,
+      )
+      .join('');
+    const rulesHtml = copy.rules.map((rule) => `<li>${escapeHtml(rule)}</li>`).join('');
+    sectionsHtml = `
+        <div class="section">
+          <h2>${escapeHtml(copy.howTitle)}</h2>
+          <ol class="steps">${stepsHtml}</ol>
+        </div>
+        <div class="section">
+          <h2>${escapeHtml(copy.rulesTitle)}</h2>
+          <ul class="rules">${rulesHtml}</ul>
+          <p class="note">${escapeHtml(copy.note)}</p>
+        </div>`;
+  }
+  const invalidNotice = invitePath && !inviteCode
+    ? `\n          <p class="notice">${escapeHtml(copy.invalidCode)}</p>`
+    : '';
+
   return `<!doctype html>
-<html lang="en">
+<html lang="${resolvedLang}" dir="${dir}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#FF1685">
     <meta name="robots" content="noindex, follow">
     <meta name="color-scheme" content="light only">
-    <title>Open in Sigo</title>
+    <title>${escapeHtml(heading)}</title>
     <link rel="canonical" href="https://sigochat.com${escapeHtml(target)}">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Sigo">
-    <meta property="og:title" content="${escapeHtml(ogTitle)}">
+    <meta property="og:title" content="${escapeHtml(heading)}">
     <meta property="og:description" content="Sigo is a free live video chat app for adults 18+.">
     <meta property="og:image" content="https://sigochat.com/assets/og-sigo.jpg">
     <meta property="og:url" content="https://sigochat.com${escapeHtml(target)}">
     <meta name="apple-itunes-app" content="app-id=6845802520, app-argument=https://sigochat.com${escapeHtml(target)}">
-${androidApp ? `    <link rel="alternate" href="${escapeHtml(androidApp)}">` : ''}
-    <link rel="icon" type="image/png" href="/assets/apple-touch-icon.png">
+${androidApp ? `    <link rel="alternate" href="${escapeHtml(androidApp)}">\n` : ''}    <link rel="icon" type="image/png" href="/assets/apple-touch-icon.png">
     <style>${SIGO_LANDING_STYLE}</style>
   </head>
   <body>
-    <div id="sigo-target" data-app-path="${escapeHtml(appPath || '')}" hidden></div>
+    <div id="sigo-target" data-app-path="${escapeHtml(appPath || '')}" data-lang="${resolvedLang}" hidden></div>
     <div class="wrap">
       <div class="card">
         <div class="head">
           <img src="/assets/sigo-logo-round.png" width="72" height="72" alt="Sigo">
           <div class="brand">Sigo</div>
         </div>
-        <div class="body">
-          <h1>Open this in the Sigo app</h1>
-          <p>If Sigo does not open automatically, tap the button below.</p>
-          <a class="btn" id="open-btn" href="sigo://">Open Sigo app</a>
-          <p class="hint" id="desktop-hint" hidden>Open this link on the phone where Sigo is installed, or download the app below.</p>
-        </div>
+        <div class="body">${bodyHtml}${invalidNotice}
+          <a class="btn" id="open-btn" href="${escapeHtml(schemeHref)}">${escapeHtml(copy.openApp)}</a>
+          <p class="hint">${escapeHtml(copy.openHint)}</p>
+          <p class="hint" id="desktop-hint" hidden>${escapeHtml(copy.desktopHint)}</p>
+        </div>${sectionsHtml}
         <div class="stores">
-          <p>Don't have Sigo yet? Download the app:</p>
+          <p>${escapeHtml(copy.noApp)}</p>
           <div class="badges">
-            <a href="${APP_STORE_URL}"><img src="/assets/email/app-store-badge.png" alt="Download on the App Store" height="48"></a>
-            <a href="${PLAY_URL}"><img src="/assets/email/google-play-badge.png" alt="Get it on Google Play" height="48"></a>
+            <a href="${APP_STORE_URL}"><img src="/assets/email/app-store-badge.png" alt="${escapeHtml(copy.appStore)}" height="48"></a>
+            <a href="${escapeHtml(playHref)}" id="play-link"><img src="/assets/email/google-play-badge.png" alt="${escapeHtml(copy.googlePlay)}" height="48"></a>
           </div>
         </div>
         <div class="copy">Sigo is for adults 18+. &copy; 2026 LITXTECH LTD</div>
@@ -269,4 +439,14 @@ ${androidApp ? `    <link rel="alternate" href="${escapeHtml(androidApp)}">` : '
   </body>
 </html>
 `;
+}
+
+/**
+ * Sunucuda üretilen, bağımlılıksız açılış sayfası. Hedef yol JavaScript içinde
+ * `location`'dan okunur (davet token'ı `?cid=` korunur); HTML'e yalnızca
+ * doğrulanmış yol gömülür, böylece botlar ve `android-app://` etiketi de
+ * hedefi görür. Metinler istek diline göre (17 dil) sunucuda yazılır.
+ */
+export function sigoLandingHtml(appPath, lang = 'en') {
+  return sigoLandingMarkup(appPath, lang);
 }

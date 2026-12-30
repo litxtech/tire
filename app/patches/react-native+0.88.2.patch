@@ -20,3 +20,40 @@ index f3ec9bc..9f37a6f 100644
      } @finally {
        [retainedObjectsForInvocation removeAllObjects];
      }
+diff --git a/node_modules/react-native/React/Fabric/Mounting/ComponentViews/ScrollView/RCTEnhancedScrollView.mm b/node_modules/react-native/React/Fabric/Mounting/ComponentViews/ScrollView/RCTEnhancedScrollView.mm
+index 9797159..f226d3a 100644
+--- a/node_modules/react-native/React/Fabric/Mounting/ComponentViews/ScrollView/RCTEnhancedScrollView.mm
++++ b/node_modules/react-native/React/Fabric/Mounting/ComponentViews/ScrollView/RCTEnhancedScrollView.mm
+@@ -41,6 +41,19 @@
+     // scrollbar flip because we also flip it with whole `UIScrollView` flip.
+     self.semanticContentAttribute = UISemanticContentAttributeForceLeftToRight;
+ 
++#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 260000 /* __IPHONE_26_0 */
++    if (@available(iOS 26.0, *)) {
++      // Sigo patch: on iOS 26 UIKit automatically draws a progressive blur/fade ("scroll
++      // edge effect") over scroll view edges once content scrolls underneath them. The app
++      // designs its own edges and never opts into this, so all four effects are hidden by
++      // default (see also `setInverted:` below).
++      self.topEdgeEffect.hidden = YES;
++      self.bottomEdgeEffect.hidden = YES;
++      self.leftEdgeEffect.hidden = YES;
++      self.rightEdgeEffect.hidden = YES;
++    }
++#endif
++
+     __weak __typeof(self) weakSelf = self;
+     _delegateSplitter = [[RCTGenericDelegateSplitter alloc] initWithDelegateUpdateBlock:^(id delegate) {
+       [weakSelf setPrivateDelegate:delegate];
+@@ -67,8 +80,10 @@
+     // screen. Neither produces anything useful at any scroll position while mirrored, so both are
+     // hidden. The bars cannot be given correct effects from here, because UIKit has no notion of
+     // the transform.
+-    self.topEdgeEffect.hidden = inverted;
+-    self.bottomEdgeEffect.hidden = inverted;
++    // Sigo patch: keep both effects hidden regardless of `inverted`, so a scroll view that
++    // was inverted once never brings the iOS 26 edge effect back when it is un-inverted.
++    self.topEdgeEffect.hidden = YES;
++    self.bottomEdgeEffect.hidden = YES;
+   }
+ #endif
+ }

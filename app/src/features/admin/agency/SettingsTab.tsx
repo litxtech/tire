@@ -16,7 +16,6 @@ interface SettingsForm {
   attribution_window_days: string;
   exclusivity_default: boolean;
   payout_provider: string;
-  verification_countries: string;
   applications_open: boolean;
   commission_hold_days: string;
 }
@@ -29,7 +28,6 @@ function formFrom(data: AgencySettings): SettingsForm {
     attribution_window_days: String(data.attribution_window_days),
     exclusivity_default: data.exclusivity_default,
     payout_provider: data.payout_provider ?? '',
-    verification_countries: (data.verification_required_countries ?? []).join(', '),
     applications_open: data.applications_open ?? true,
     commission_hold_days: String(data.commission_hold_days ?? 14),
   };
@@ -76,10 +74,6 @@ export function SettingsTab() {
           attribution_window_days: model.attribution_window_days.trim(),
           exclusivity_default: model.exclusivity_default,
           payout_provider: model.payout_provider.trim() || null,
-          verification_required_countries: model.verification_countries
-            .split(',')
-            .map((value) => value.trim().toUpperCase())
-            .filter(Boolean),
           applications_open: model.applications_open,
           commission_hold_days: model.commission_hold_days.trim(),
         },
@@ -219,13 +213,6 @@ export function SettingsTab() {
               value={model.payout_provider}
               onChangeText={(value) => set('payout_provider', value)}
               placeholder="örn. manual"
-            />
-          </Field>
-          <Field label="Doğrulama zorunlu ülkeler" hint="Virgülle ayrılmış ISO ülke kodları">
-            <TextBox
-              value={model.verification_countries}
-              onChangeText={(value) => set('verification_countries', value.toUpperCase())}
-              autoCapitalize="characters"
             />
           </Field>
           <Field

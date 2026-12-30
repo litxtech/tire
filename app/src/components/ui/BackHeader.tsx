@@ -11,9 +11,17 @@ interface BackHeaderProps {
   subtitle?: string;
   right?: ReactNode;
   fallbackHref?: Href;
+  /** Tam ekran açışlarda geri okunu gizler (başlık ve sağ eylem kalır). */
+  hideBack?: boolean;
 }
 
-export function BackHeader({ title, subtitle, right, fallbackHref = '/(tabs)/profile' }: BackHeaderProps) {
+export function BackHeader({
+  title,
+  subtitle,
+  right,
+  fallbackHref = '/(tabs)/profile',
+  hideBack = false,
+}: BackHeaderProps) {
   const router = useRouter();
   const { t, isRTL } = useI18n();
 
@@ -27,22 +35,24 @@ export function BackHeader({ title, subtitle, right, fallbackHref = '/(tabs)/pro
         paddingBottom: spacing.lg,
       }}
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('common.back')}
-        hitSlop={10}
-        onPress={() => (router.canGoBack() ? router.back() : router.replace(fallbackHref))}
-        style={{
-          width: 36,
-          height: 36,
-          borderRadius: 18,
-          backgroundColor: colors.surface,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Ionicons name={isRTL ? 'chevron-forward' : 'chevron-back'} size={20} color={colors.text} />
-      </Pressable>
+      {hideBack ? null : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}
+          hitSlop={10}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace(fallbackHref))}
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            backgroundColor: colors.surface,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Ionicons name={isRTL ? 'chevron-forward' : 'chevron-back'} size={20} color={colors.text} />
+        </Pressable>
+      )}
       <View style={{ flex: 1 }}>
         <AppText variant="title" numberOfLines={1}>
           {title}

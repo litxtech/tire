@@ -6,34 +6,41 @@ import {
   memo,
   useCallback,
   useMemo,
+  useState,
   type ReactElement,
   type ReactNode,
   type RefObject,
 } from 'react';
 import {
   FlatList,
-  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
   View,
   useWindowDimensions,
   type GestureResponderEvent,
+  type LayoutChangeEvent,
   type ListRenderItemInfo,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { colors, themedStyles } from '@/constants/theme';
 import { flagEmoji } from '@/features/countries/helpers';
 import { useI18n } from '@/i18n';
-import { useFeedAuthorSignals, useFeedLiveAuthors } from '../authorSignals';
+import { useFeedAuthorSignals } from '../authorSignals';
 import type { FeedPost } from '../types';
 import { videoDurationLabel } from './FeedGrid';
 
 const COLUMNS = 3;
-/** Instagram gibi: kareler arası ince birleşim, kenardan kenara tam genişlik. */
-const GAP = 2;
-const H_PADDING = 0;
-const PIN_RADIUS = 8;
+/**
+ * Yumuşak ızgara: karolar arasında ve kenarlarda nefes alan boşluk bırakılır,
+ * köşeler belirgin biçimde yuvarlatılır. Böylece ekranda keskin, bitişik
+ * ızgara çizgileri oluşmaz; her karo kendi oval çerçevesiyle durur.
+ */
+const GAP = 8;
+const H_PADDING = 12;
+const PIN_RADIUS = 20;
 /**
  * Üç sütunlu keşfet ızgarasında pencereler eşit kalır; karolar dikdörtgen
  * ve daha büyük olsun diye dikey oran yukarı çekilir.
@@ -44,6 +51,9 @@ const STRIP_RATIO = 0.42;
 const SCRIM_COLORS = ['rgba(0,0,0,0)', 'rgba(0,0,0,0.58)'] as const;
 
 const RowSeparator = () => <View style={{ height: GAP }} />;
+
+/** Üst bileşen canlı küme vermediğinde kullanılan boş küme. */
+const EMPTY_LIVE_IDS: ReadonlySet<string> = new Set();
 
 /**
  * Keşfet penceresi: kapak, izlenme sayısı, yazarın bayrağı, canlı rozeti,
@@ -124,7 +134,6 @@ const Pin = memo(function Pin({
             style={StyleSheet.absoluteFill}
             contentFit="cover"
             cachePolicy="memory-disk"
-            transition={120}
           />
         ) : (
           <View style={styles.placeholder}>
@@ -205,11 +214,18 @@ const Pin = memo(function Pin({
  *   * strip    — tam genişlik yatay bant, kendi satırında.
  *   * window   — tek pencere kadar; akışın karosuyla aynı hizada.
  *   * portrait — dikdörtgen; iki pencere yüksekliğinde, yanına dört pencere alınır.
+ *
+ * `span` yalnız `window` şeklinde anlamlıdır: pencerenin yatayda kaç sütun
+ * kaplayacağını söyler (1/2/3). Geniş pencere kendi satırına oturur; kalan
+ * sütunlar sıradaki pencerelerle doldurulur, böylece akış boşluk bırakmaz.
+ * Verilmezse eski davranış aynen korunur (tek sütun).
  */
 export interface MasonryInsertion {
   key: string;
   slot: number;
   layout: 'strip' | 'window' | 'portrait';
+  /** Yalnız `window` için: kaplanacak sütun sayısı (1-3), varsayılan 1. */
+  span?: 1 | 2 | 3;
   render: (size: { width: number; height: number }) => ReactNode;
 }
 
@@ -229,12 +245,19 @@ interface ExploreMasonryProps {
   empty?: ReactElement | null;
   footer?: ReactElement | null;
   header?: ReactElement | null;
+  /** Şu anda görüşmede olan yazarlar; pencerede canlı rozeti çizer (üst bileşenden gelir). */
+  liveIds?: ReadonlySet<string>;
   /**
    * Liste sonunun altındaki yüzen sekme kapsülüne değmemesi için bırakılacak
    * alt boşluk. Sekmesiz ekranlarda (ör. dünya saati) varsayılan yeterlidir.
    */
   bottomPadding?: number;
   listRef?: RefObject<FlatList<FeedPost> | null>;
+  /**
+   * Kaydırma olayı üst bileşene aktarılır (ör. kaydırma sırasında yeni gönderi
+   * eklemeyi ertelemek için). Verilirse JS tarayıcı olayı 100 ms aralıkla gelir.
+   */
+  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
 }
 
 type Cell = { key: string; node: ReactNode };
@@ -257,10 +280,12 @@ function buildBlocks(
 ): Block[] {
   const blocks: Block[] = [];
   let row: Cell[] = [];
+  let rowColumns = 0;
   const flush = () => {
     if (row.length === 0) return;
     blocks.push({ kind: 'row', key: `r-${row[0]!.key}`, cells: row });
     row = [];
+    rowColumns = 0;
   };
 
   // Slot'lar pencere sayısına sıkıştırılır; liste uzayınca banner sona kayar.
@@ -314,13 +339,34 @@ function buildBlocks(
         index += companions.length;
         continue;
       }
+      const span = Math.min(COLUMNS, Math.max(1, Math.round(insertion.span ?? 1)));
+      if (span === COLUMNS) {
+        // Tam genişlik pencere kendi satırında durur; yüksekliği normal karodur.
+        flush();
+        blocks.push({
+          kind: 'row',
+          key: `r-${insertion.key}`,
+          cells: [cellOf(insertion, sizes.stripWidth, sizes.tileHeight)],
+        });
+        continue;
+      }
+      if (span > 1) {
+        // Yatayda iki sütun: mevcut yarım satırı kapatıp kendi satırını açar;
+        // kalan sütunlar (veya sıradaki pencereler) aynı satırda tamamlanır.
+        flush();
+        row.push(cellOf(insertion, span * sizes.columnWidth + (span - 1) * GAP, sizes.tileHeight));
+        rowColumns = span;
+        continue;
+      }
       row.push(cellOf(insertion, sizes.columnWidth, sizes.tileHeight));
-      if (row.length === COLUMNS) flush();
+      rowColumns += 1;
+      if (rowColumns >= COLUMNS) flush();
     }
     if (index >= items.length) break;
     const post = items[index]!;
     row.push({ key: post.id, node: renderPost(post) });
-    if (row.length === COLUMNS) flush();
+    rowColumns += 1;
+    if (rowColumns >= COLUMNS) flush();
     index += 1;
   }
   flush();
@@ -340,10 +386,14 @@ export function ExploreMasonry({
   empty,
   footer,
   header,
+  liveIds = EMPTY_LIVE_IDS,
   bottomPadding = 32,
   listRef,
+  onScroll,
 }: ExploreMasonryProps) {
   const { width } = useWindowDimensions();
+  // Başlığın (kategori çubuğu vb.) ölçülen yüksekliği; sabit satır ofsetine eklenir.
+  const [headerHeight, setHeaderHeight] = useState(0);
   const columnWidth = Math.floor((width - H_PADDING * 2 - GAP * (COLUMNS - 1)) / COLUMNS);
   const tileHeight = Math.round(columnWidth * TILE_RATIO);
   const rowHeight = tileHeight + GAP;
@@ -355,7 +405,6 @@ export function ExploreMasonry({
     [items]
   );
   const signals = useFeedAuthorSignals(authorIds);
-  const liveIds = useFeedLiveAuthors(authorIds);
 
   const renderPost = useCallback(
     (post: FeedPost) => {
@@ -439,11 +488,29 @@ export function ExploreMasonry({
   const getItemLayout = useCallback(
     (_data: ArrayLike<Block> | null | undefined, index: number) => ({
       length: index < offsets.length - 1 ? offsets[index + 1]! - offsets[index]! : rowHeight,
-      offset: offsets[index] ?? 0,
+      offset: headerHeight + (offsets[index] ?? 0),
       index,
     }),
-    [offsets, rowHeight]
+    [headerHeight, offsets, rowHeight]
   );
+
+  // Başlığın gerçek yüksekliğini ölç; getItemLayout ofseti başlık yüksekliğini
+  // içermek zorunda. Ölçüm gelene dek (tek kare) ofset 0 kabul edilir.
+  const handleHeaderLayout = useCallback((event: LayoutChangeEvent) => {
+    const next = Math.round(event.nativeEvent.layout.height);
+    setHeaderHeight((prev) => (prev === next ? prev : next));
+  }, []);
+
+  const handleScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      onScroll?.(event);
+    },
+    [onScroll]
+  );
+
+  const headerNode = header ? (
+    <View onLayout={handleHeaderLayout}>{header}</View>
+  ) : undefined;
 
   return (
     <FlatList
@@ -455,13 +522,19 @@ export function ExploreMasonry({
       contentContainerStyle={{ flexGrow: 1, paddingTop: 2, paddingBottom: bottomPadding }}
       ItemSeparatorComponent={RowSeparator}
       showsVerticalScrollIndicator={false}
-      // Başlık eklendiğinde sabit satır ofseti kayar; ölçüm FlatList'e bırakılır.
-      getItemLayout={header ? undefined : getItemLayout}
+      // Satır yükseklikleri sabit olduğundan ofset önceden hesaplanır; başlık
+      // (kategori çubuğu) varken de ölçülen başlık yüksekliği eklenir. Böylece
+      // liste kaydırma çubuğu ve ilk kare konumu doğru kalır, zıplama olmaz.
+      getItemLayout={getItemLayout}
       initialNumToRender={5}
       maxToRenderPerBatch={5}
       updateCellsBatchingPeriod={50}
       windowSize={5}
-      removeClippedSubviews={Platform.OS === 'android'}
+      // Liste görünümündeki gibi: Android'de subview kırpma, pencereler ekran
+      // dışına çıkıp geri geldiğinde yeniden bağlanma titremesi yapıyordu.
+      removeClippedSubviews={false}
+      onScroll={onScroll ? handleScroll : undefined}
+      scrollEventThrottle={onScroll ? 32 : undefined}
       onEndReached={onEndReached}
       onEndReachedThreshold={0.6}
       refreshControl={
@@ -474,7 +547,7 @@ export function ExploreMasonry({
           />
         ) : undefined
       }
-      ListHeaderComponent={header ?? undefined}
+      ListHeaderComponent={headerNode}
       ListEmptyComponent={empty ?? undefined}
       ListFooterComponent={footer ?? undefined}
     />

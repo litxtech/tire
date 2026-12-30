@@ -11,6 +11,8 @@ import type {
 interface RawNotificationItem {
   id: string;
   kind: NotificationKind;
+  /** Sunucunun gerçek türü; `kind` eski istemciler için güvenli değere indirgenir. */
+  kind_v2?: NotificationKind | null;
   created_at: string;
   read_at: string | null;
   group_key: string | null;
@@ -34,8 +36,19 @@ interface RawSettings {
   finance?: boolean;
   private_photo_sales?: boolean;
   gifts?: boolean;
+  stories?: boolean;
+  reservations?: boolean;
   weekly_wealth?: boolean;
+  live_starts?: boolean;
   announcements?: boolean;
+  auto_match?: boolean;
+  referral?: boolean;
+  publisher?: boolean;
+  agency?: boolean;
+  reengagement?: boolean;
+  account_notices?: boolean;
+  admin_warnings?: boolean;
+  admin_alerts?: boolean;
 }
 
 function mapActor(raw: RawNotificationItem): NotificationActor | null {
@@ -52,7 +65,7 @@ function mapActor(raw: RawNotificationItem): NotificationActor | null {
 function mapItem(raw: RawNotificationItem): NotificationItem {
   return {
     id: raw.id,
-    kind: raw.kind,
+    kind: raw.kind_v2 ?? raw.kind,
     createdAt: raw.created_at,
     readAt: raw.read_at,
     groupKey: raw.group_key,
@@ -125,8 +138,19 @@ function mapSettings(raw: RawSettings): NotificationSettings {
     finance: raw.finance ?? true,
     privatePhotoSales: raw.private_photo_sales ?? true,
     gifts: raw.gifts ?? true,
+    stories: raw.stories ?? true,
+    reservations: raw.reservations ?? true,
     weeklyWealth: raw.weekly_wealth ?? true,
+    liveStarts: raw.live_starts ?? true,
     announcements: raw.announcements ?? true,
+    autoMatch: raw.auto_match ?? true,
+    referral: raw.referral ?? true,
+    publisher: raw.publisher ?? true,
+    agency: raw.agency ?? true,
+    reengagement: raw.reengagement ?? true,
+    accountNotices: raw.account_notices ?? true,
+    adminWarnings: raw.admin_warnings ?? true,
+    adminAlerts: raw.admin_alerts ?? true,
   };
 }
 
@@ -148,8 +172,19 @@ function patchPayload(patch: NotificationSettingsPatch): Record<string, boolean>
   if (patch.finance !== undefined) raw.finance = patch.finance;
   if (patch.privatePhotoSales !== undefined) raw.private_photo_sales = patch.privatePhotoSales;
   if (patch.gifts !== undefined) raw.gifts = patch.gifts;
+  if (patch.stories !== undefined) raw.stories = patch.stories;
+  if (patch.reservations !== undefined) raw.reservations = patch.reservations;
   if (patch.weeklyWealth !== undefined) raw.weekly_wealth = patch.weeklyWealth;
+  if (patch.liveStarts !== undefined) raw.live_starts = patch.liveStarts;
   if (patch.announcements !== undefined) raw.announcements = patch.announcements;
+  if (patch.autoMatch !== undefined) raw.auto_match = patch.autoMatch;
+  if (patch.referral !== undefined) raw.referral = patch.referral;
+  if (patch.publisher !== undefined) raw.publisher = patch.publisher;
+  if (patch.agency !== undefined) raw.agency = patch.agency;
+  if (patch.reengagement !== undefined) raw.reengagement = patch.reengagement;
+  if (patch.accountNotices !== undefined) raw.account_notices = patch.accountNotices;
+  if (patch.adminWarnings !== undefined) raw.admin_warnings = patch.adminWarnings;
+  if (patch.adminAlerts !== undefined) raw.admin_alerts = patch.adminAlerts;
   return raw;
 }
 

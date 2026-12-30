@@ -12,6 +12,12 @@ import { REFUND_POLICY_COPY, REFUND_POLICY_UPDATED, refundPolicyPathFor } from '
 import { getIdentityPages, hasIdentitySlug, identityHubPath, identityRedirectTarget } from './identities.mjs';
 import { ABOUT_COPY, ABOUT_LANGUAGES, ABOUT_SLUGS, ABOUT_UPDATED, aboutPathFor, aboutRedirectTarget } from './about.mjs';
 import { SIGO_HUB_GUESS_SLUGS, SIGO_HUB_TOPIC } from './landings-sigo-hub.mjs';
+import {
+  AGENCY_LOCAL_TYPE,
+  agencyHubPath,
+  agencyLocalForPath,
+  agencyLocalPages,
+} from './agency-local.mjs';
 
 // Guessed "what is Sigo" addresses (sigo-nedir, was-ist-sigo, ...) in a locale
 // that has no such page answer 301 to that locale's brand hub instead of a 404.
@@ -56,6 +62,7 @@ export const PAGE_SLUGS = {
   country: 'country',
   city: 'city',
   countryTopic: 'countryTopic',
+  agencyLocal: AGENCY_LOCAL_TYPE,
   blog: 'blog',
   post: 'post',
   worldHub: 'worldHub',
@@ -520,6 +527,7 @@ export function refundPolicyPages() {
 }
 
 export { applyPages };
+export { agencyLocalPages };
 
 // Company / about pages. Written copy exists for ABOUT_LANGUAGES only; the other
 // locales link straight here, so there is never a machine-translated company page.
@@ -591,6 +599,7 @@ export function allPages() {
     ...landingPages(),
     ...countryPages(),
     ...cityPages(),
+    ...agencyLocalPages(),
     ...countryTopicPages(),
     ...worldClockHubPages(),
     ...blogIndexPages(),
@@ -670,6 +679,10 @@ export function resolvePath(pathname) {
       const item = getAnnouncements(lang.code).find((entry) => entry && entry.slug === segments[2]);
       if (!item) return null;
       return announcementPages().find((p) => p.lang.code === lang.code && p.data.slug === item.slug) || null;
+    }
+    if (second === lang.slugs.agency) {
+      const agencyPlace = agencyLocalForPath(`/${segments.join('/')}/`);
+      if (agencyPlace) return agencyPlace;
     }
     const countryTopic = countryTopicMap().get(`/${segments.join('/')}/`);
     if (countryTopic) return countryTopic;
@@ -753,6 +766,11 @@ export function languageSwitchPath(page, targetLangCode) {
 
   if (page.type === PAGE_SLUGS.worldHub) {
     return worldHubPathFor(target);
+  }
+
+  if (page.type === PAGE_SLUGS.agencyLocal) {
+    const hub = agencyHubPath(target.code);
+    return hub || homePath(target);
   }
 
   if (page.type === PAGE_SLUGS.landing) {

@@ -2,7 +2,7 @@
 // friends around the world. Written per language (17 locales) as substantive
 // guides that link to the matching identity hub, the sibling guide, app
 // features/download and the legal safety pages. The copy stays honest about
-// the product: no orientation filter, no public feed, written-message
+// the product: no orientation filter, an optional feed, written-message
 // translation only, consent-only calls and approximate distance.
 import { IDENTITY_COPY } from './identity-copy.mjs';
 import { getLanguage } from './languages/index.mjs';

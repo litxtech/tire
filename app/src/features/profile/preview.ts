@@ -9,9 +9,7 @@ export interface PreviewSlide {
   url: string;
   thumbUrl: string | null;
   durationMs: number | null;
-  /** Slaytın doğal piksel ölçüsü. Kart medyası ve gönderi satırlarından gelir;
-   * avatar gibi bilinmeyenlerde görsel yüklenince öğrenilir. Önizleme kartı
-   * cover kırpmasının ne kadar yakınlaştıracağını bundan hesaplar. */
+  /** Slaytın doğal piksel ölçüsü. Kart medyası ve gönderi satırlarından gelir. */
   width?: number | null;
   height?: number | null;
   /** Slaytın kaynağı: kart medyası mı, eski otomatik gönderi/avatar mı? */
@@ -38,14 +36,30 @@ export interface UserPreviewTarget {
   pricePerMinute?: number;
   isVip?: boolean;
   isRich?: boolean;
+  isPublisher?: boolean;
   isOnline?: boolean;
   lastSeenAt?: string | null;
   inCall?: boolean;
 }
 
-const AGE_CACHE_LIMIT = 200;
-const ageCache = new Map<string, number>();
+const AGE_CACHE_LIMIT = 300;
+/** Yaşı olmayan (gizli/boş) profillerde yeniden deneme aralığı. */
+const AGE_NEGATIVE_TTL_MS = 5 * 60_000;
+/** Yaş önbelleği: değer null ise "yaş yok" da önbellekte tutulur. */
+const ageCache = new Map<string, { value: number | null; at: number }>();
+/** Aynı kullanıcı için eşzamanlı yaş istekleri tek RPC'ye birleşir. */
+const ageInflight = new Map<string, Promise<number | null>>();
 let ageRpcUnavailable = false;
+
+function rememberAge(userId: string, value: number | null): void {
+  ageCache.delete(userId);
+  ageCache.set(userId, { value, at: Date.now() });
+  while (ageCache.size > AGE_CACHE_LIMIT) {
+    const oldest = ageCache.keys().next().value;
+    if (!oldest) break;
+    ageCache.delete(oldest);
+  }
+}
 
 function isMissingRpcError(error: unknown): boolean {
   const e = error as { code?: string; message?: string } | null | undefined;
@@ -63,34 +77,116 @@ function isMissingRpcError(error: unknown): boolean {
  * Sunucudan yalnızca yaş (yıl) alır. RPC henüz dağıtılmadıysa veya hata
  * verirse null dönerek kartın geri kalanını etkilemez; bir kez "fonksiyon yok"
  * yanıtı alınınca oturum boyunca tekrar denenmez.
+ *
+ * Kartlar aynı kişi için aynı anda yaş ister: uçuştaki istek paylaşılır ve
+ * sonuç (yaş yoksa da) önbelleğe yazılır. Böylece listede kaydırırken aynı
+ * kart yeniden bağlandığında RPC tekrarı yapılmaz.
  */
-export async function fetchProfileAge(userId: string): Promise<number | null> {
-  if (ageCache.has(userId)) return ageCache.get(userId) ?? null;
-  if (ageRpcUnavailable || !userId) return null;
-  try {
-    const { data, error } = await supabase.rpc('get_profile_age', { p_user_id: userId });
-    if (error) {
-      if (isMissingRpcError(error)) ageRpcUnavailable = true;
-      return null;
+export function fetchProfileAge(userId: string): Promise<number | null> {
+  if (!userId) return Promise.resolve(null);
+  const cached = ageCache.get(userId);
+  if (cached) {
+    // Yaş bulunan kayıtlar oturum boyunca, null kayıtlar kısa süre geçerli.
+    if (cached.value !== null || Date.now() - cached.at < AGE_NEGATIVE_TTL_MS) {
+      return Promise.resolve(cached.value);
     }
-    const numeric =
-      typeof data === 'number'
-        ? data
-        : typeof data === 'string' && data.trim() !== ''
-          ? Number(data)
-          : null;
-    if (numeric === null || !Number.isFinite(numeric) || numeric <= 0) return null;
-    const age = Math.round(numeric);
-    ageCache.set(userId, age);
-    while (ageCache.size > AGE_CACHE_LIMIT) {
-      const oldest = ageCache.keys().next().value;
-      if (!oldest) break;
-      ageCache.delete(oldest);
-    }
-    return age;
-  } catch {
-    return null;
   }
+  const pending = ageInflight.get(userId);
+  if (pending) return pending;
+  if (ageRpcUnavailable) return Promise.resolve(null);
+  const request = (async () => {
+    try {
+      const { data, error } = await supabase.rpc('get_profile_age', { p_user_id: userId });
+      if (error) {
+        if (isMissingRpcError(error)) ageRpcUnavailable = true;
+        else rememberAge(userId, null);
+        return null;
+      }
+      const numeric =
+        typeof data === 'number'
+          ? data
+          : typeof data === 'string' && data.trim() !== ''
+            ? Number(data)
+            : null;
+      if (numeric === null || !Number.isFinite(numeric) || numeric <= 0) {
+        rememberAge(userId, null);
+        return null;
+      }
+      const age = Math.round(numeric);
+      rememberAge(userId, age);
+      return age;
+    } catch {
+      rememberAge(userId, null);
+      return null;
+    } finally {
+      ageInflight.delete(userId);
+    }
+  })();
+  ageInflight.set(userId, request);
+  return request;
+}
+
+const VIEW_STATS_CACHE_LIMIT = 300;
+/** Sayaç değeri önbelleği: kart yeniden açıldığında taze okunur, anlık değil. */
+const VIEW_STATS_TTL_MS = 5 * 60_000;
+const viewStatsCache = new Map<string, { value: number; at: number }>();
+/** Aynı kullanıcı için eşzamanlı sayaç istekleri tek RPC'ye birleşir. */
+const viewStatsInflight = new Map<string, Promise<number | null>>();
+let viewStatsRpcUnavailable = false;
+
+function rememberViewStats(userId: string, value: number): void {
+  viewStatsCache.delete(userId);
+  viewStatsCache.set(userId, { value, at: Date.now() });
+  while (viewStatsCache.size > VIEW_STATS_CACHE_LIMIT) {
+    const oldest = viewStatsCache.keys().next().value;
+    if (!oldest) break;
+    viewStatsCache.delete(oldest);
+  }
+}
+
+/**
+ * Profilin benzersiz görüntüleyen sayısını döner. RPC henüz dağıtılmadıysa
+ * veya hata verirse null döner; sayaç satırı böylece çizilmez. Bir kez
+ * "fonksiyon yok" yanıtı alınınca oturum boyunca tekrar denenmez. Değerler
+ * kısa süre önbelleklenir: sayaç yeniden açılışta güncellenir.
+ */
+export function fetchProfileViewStats(userId: string): Promise<number | null> {
+  if (!userId) return Promise.resolve(null);
+  const cached = viewStatsCache.get(userId);
+  if (cached && Date.now() - cached.at < VIEW_STATS_TTL_MS) {
+    return Promise.resolve(cached.value);
+  }
+  const pending = viewStatsInflight.get(userId);
+  if (pending) return pending;
+  if (viewStatsRpcUnavailable) return Promise.resolve(null);
+  const request = (async () => {
+    try {
+      const { data, error } = await supabase.rpc('get_profile_view_stats', {
+        p_user_id: userId,
+      });
+      if (error) {
+        if (isMissingRpcError(error)) viewStatsRpcUnavailable = true;
+        return null;
+      }
+      const raw = (data as { viewer_count?: unknown } | null)?.viewer_count;
+      const numeric =
+        typeof raw === 'number'
+          ? raw
+          : typeof raw === 'string' && raw.trim() !== ''
+            ? Number(raw)
+            : null;
+      if (numeric === null || !Number.isFinite(numeric) || numeric < 0) return null;
+      const value = Math.round(numeric);
+      rememberViewStats(userId, value);
+      return value;
+    } catch {
+      return null;
+    } finally {
+      viewStatsInflight.delete(userId);
+    }
+  })();
+  viewStatsInflight.set(userId, request);
+  return request;
 }
 
 const MEDIA_CACHE_TTL_MS = 45_000;
@@ -202,6 +298,38 @@ export function buildPreviewSlidesFromCardMedia(
     });
   }
   return slides;
+}
+
+/**
+ * Profil kartı önizlemesindeki avatar slaytını güncel avatar adresine çeker.
+ * Kart medyası (profile_card_media) avatarı oluşturulduğu andaki URL ile
+ * saklar; kullanıcı fotoğrafını değiştirince eski nesne R2'den silinir ve bu
+ * satır ölü bir adres gösterip "resim yok" simgesine düşerdi. Avatar
+ * kaldırılmışsa (avatarUrl boş) avatar slaytı listeden çıkar; diğer slaytlara
+ * dokunulmaz ve aynı adres iki kez listelenmez.
+ */
+export function reconcileAvatarSlides(
+  slides: PreviewSlide[] | null | undefined,
+  avatarUrl: string | null | undefined
+): PreviewSlide[] {
+  const current = avatarUrl?.trim() ?? '';
+  const result: PreviewSlide[] = [];
+  const seen = new Set<string>();
+  const push = (slide: PreviewSlide) => {
+    const url = slide.url.trim();
+    if (!url || seen.has(url)) return;
+    seen.add(url);
+    result.push(url === slide.url ? slide : { ...slide, url });
+  };
+  for (const slide of slides ?? []) {
+    if (slide.source === 'avatar' || slide.id === 'avatar') {
+      if (!current) continue;
+      push({ ...slide, url: current, thumbUrl: current });
+      continue;
+    }
+    push(slide);
+  }
+  return result;
 }
 
 /** Keşfet kartı resmi olarak seçilebilecek feed_media kimliğini döner. */

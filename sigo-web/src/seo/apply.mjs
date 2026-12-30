@@ -60,7 +60,7 @@ const AGENCY_COPY = {
     quickFacts: ['Free to apply', '18+ platform', 'Server-calculated commission', 'Verified payouts'],
     stepsTitle: 'How to apply to the Sigo Agency Program',
     steps: [
-      { h: 'Fill in the form', p: 'Enter your contact details, country and city, agency model and a short motivation.' },
+      { h: 'Fill in the form', p: 'Enter your name, agency name, WhatsApp and Telegram, answer three short questions and add a selfie plus a full body photo.' },
       { h: 'Submit your application', p: 'Send the form; you will receive an application reference and our team starts the review.' },
       { h: 'Complete verification', p: 'We check business details and at least one verified owner before an agency can earn or withdraw.' },
       { h: 'Get set up', p: 'Approved agencies receive referral-code or creator-management setup, written terms and a payout-process walkthrough.' },
@@ -87,7 +87,7 @@ const AGENCY_COPY = {
     faqs: [
       {
         q: 'How do I apply to the Sigo Agency Program?',
-        a: 'Complete the agency application form on this page. Share your contact details, country and city, agency model and a short motivation; our team reviews it and emails you the verification steps.',
+        a: 'Complete the agency application form on this page: first and last name, agency name, WhatsApp and Telegram, three short questions, plus a selfie and a full body photo. Our team reviews it and contacts you on WhatsApp or Telegram, or by email if you left one.',
       },
       {
         q: 'Who can apply for the Sigo Agency Program?',
@@ -99,7 +99,7 @@ const AGENCY_COPY = {
       },
       {
         q: 'How long does the review take?',
-        a: 'Applications are usually reviewed within a few business days. If something is missing, our team contacts you by email with the details needed to continue.',
+        a: 'Applications are usually reviewed within a few business days. If something is missing, our team messages you on WhatsApp or Telegram with the details needed to continue.',
       },
       {
         q: 'How is agency commission calculated?',
@@ -120,7 +120,7 @@ const AGENCY_COPY = {
     quickFacts: ['Ücretsiz başvuru', '18+ yetişkin platformu', 'Sunucu hesaplı komisyon', 'Doğrulanmış ödeme'],
     stepsTitle: 'Ajans başvurusu nasıl yapılır?',
     steps: [
-      { h: 'Formu doldur', p: 'Ad, iletişim, ülke ve şehir bilgilerini; ajans modelini ve kısa motivasyonunu eksiksiz gir.' },
+      { h: 'Formu doldur', p: 'Adın, soyadın, ajans adın, WhatsApp ve Telegram hesabını gir; üç kısa soruyu yanıtla ve selfie ile boydan fotoğrafını ekle.' },
       { h: 'Başvurunu gönder', p: 'Formu gönderdiğinde başvuru referansın oluşur ve ekibimiz inceleme sürecini başlatır.' },
       { h: 'Doğrulamayı tamamla', p: 'İşletme bilgileri ve en az bir doğrulanmış sahip kontrol edilir; ajans ancak doğrulamadan sonra kazanabilir veya ödeme talep edebilir.' },
       { h: 'Kurulum ve oryantasyon', p: 'Onaylanan ajanslar için referans kodu veya üretici yönetimi kurulumu, yazılı şartlar ve ödeme süreci anlatımı yapılır.' },
@@ -147,7 +147,7 @@ const AGENCY_COPY = {
     faqs: [
       {
         q: 'Sigo ajans başvurusu nasıl yapılır?',
-        a: 'Bu sayfadaki ajans başvuru formunu doldurman yeterli. İletişim bilgilerini, ülke ve şehrini, ajans modelini ve kısa motivasyonunu paylaş; ekibimiz başvurunu inceleyip doğrulama adımlarını e-posta ile iletir.',
+        a: 'Bu sayfadaki ajans başvuru formunu doldurman yeterli: adın, soyadın, ajans adın, WhatsApp ve Telegram hesabın, üç kısa soru, bir selfie ve boydan fotoğraf. Ekibimiz başvurunu inceleyip sana WhatsApp veya Telegram üzerinden, e-posta bıraktıysan e-posta ile ulaşır.',
       },
       {
         q: 'Sigo Ajans Programı’na kimler başvurabilir?',
@@ -159,7 +159,7 @@ const AGENCY_COPY = {
       },
       {
         q: 'Başvurum ne kadar sürede yanıtlanır?',
-        a: 'Başvurular genellikle birkaç iş günü içinde incelenir. Eksik bilgi varsa ekibimiz e-posta üzerinden tamamlaman gerekenleri bildirir.',
+        a: 'Başvurular genellikle birkaç iş günü içinde incelenir. Eksik bilgi varsa ekibimiz tamamlaman gerekenleri WhatsApp veya Telegram üzerinden bildirir.',
       },
       {
         q: 'Ajans komisyonu nasıl hesaplanır?',
@@ -180,7 +180,7 @@ const AGENCY_COPY = {
     quickFacts: ['Solicitud gratuita', 'Plataforma 18+', 'Comisión calculada en el servidor', 'Pagos verificados'],
     stepsTitle: 'Cómo solicitar el Programa de Agencias de Sigo',
     steps: [
-      { h: 'Completa el formulario', p: 'Indica tus datos de contacto, país y ciudad, modelo de agencia y una breve motivación.' },
+      { h: 'Completa el formulario', p: 'Indica tu nombre, el nombre de la agencia, WhatsApp y Telegram, responde tres preguntas breves y añade una selfie y una foto de cuerpo entero.' },
       { h: 'Envía tu solicitud', p: 'Al enviar el formulario recibirás una referencia y nuestro equipo iniciará la revisión.' },
       { h: 'Completa la verificación', p: 'Revisamos los datos de la empresa y al menos un propietario verificado antes de que la agencia pueda ganar o retirar.' },
       { h: 'Configuración y orientación', p: 'Las agencias aprobadas reciben configuración de código o gestión de creadores, condiciones por escrito y una guía del proceso de pago.' },
@@ -207,7 +207,7 @@ const AGENCY_COPY = {
     faqs: [
       {
         q: '¿Cómo solicito el Programa de Agencias de Sigo?',
-        a: 'Completa el formulario de agencia de esta página con tus datos de contacto, país y ciudad, modelo de agencia y una breve motivación; nuestro equipo lo revisa y te envía por correo los pasos de verificación.',
+        a: 'Completa el formulario de agencia de esta página: nombre, apellidos, nombre de la agencia, WhatsApp y Telegram, tres preguntas breves, una selfie y una foto de cuerpo entero. Nuestro equipo lo revisa y te contacta por WhatsApp o Telegram, o por correo si dejaste uno.',
       },
       {
         q: '¿Quién puede solicitar el Programa de Agencias de Sigo?',
@@ -219,7 +219,7 @@ const AGENCY_COPY = {
       },
       {
         q: '¿Cuánto tarda la revisión?',
-        a: 'Las solicitudes suelen revisarse en pocos días hábiles. Si falta algo, nuestro equipo te contacta por correo con los detalles necesarios.',
+        a: 'Las solicitudes suelen revisarse en pocos días hábiles. Si falta algo, nuestro equipo te escribe por WhatsApp o Telegram con los detalles necesarios.',
       },
       {
         q: '¿Cómo se calcula la comisión de agencia?',

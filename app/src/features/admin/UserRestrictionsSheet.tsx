@@ -100,12 +100,14 @@ export function UserRestrictionsSheet({
   username,
   onClose,
   onSaved,
+  inline = false,
 }: {
   visible: boolean;
   userId: string;
   username: string;
   onClose: () => void;
   onSaved: (message: string) => void;
+  inline?: boolean;
 }) {
   const [state, setState] = useState<UserRestrictionsState | null>(null);
   const [loading, setLoading] = useState(false);
@@ -121,26 +123,33 @@ export function UserRestrictionsSheet({
   useEffect(() => {
     if (!visible) return;
     let alive = true;
-    setLoading(true);
-    setLoadError(null);
-    setError(null);
-    setReason('');
-    setState(null);
-    adminRpc<UserRestrictionsState>('admin_get_user_restrictions', { p_user_id: userId })
-      .then((result) => {
+    const load = async () => {
+      await Promise.resolve();
+      if (!alive) return;
+      setLoading(true);
+      setLoadError(null);
+      setError(null);
+      setReason('');
+      setState(null);
+      try {
+        const result = await adminRpc<UserRestrictionsState>('admin_get_user_restrictions', {
+          p_user_id: userId,
+        });
         if (!alive) return;
         setState(result);
         setMessageEnabled(result.message_daily_limit != null);
         setMessageLimit(String(result.message_daily_limit ?? 10));
-        setPostMode(result.posts_blocked ? 'blocked' : result.post_daily_limit != null ? 'quota' : 'none');
+        setPostMode(
+          result.posts_blocked ? 'blocked' : result.post_daily_limit != null ? 'quota' : 'none'
+        );
         setPostLimit(String(result.post_daily_limit ?? 1));
-      })
-      .catch((caught) => {
+      } catch (caught) {
         if (alive) setLoadError(adminErrorMessage(caught));
-      })
-      .finally(() => {
+      } finally {
         if (alive) setLoading(false);
-      });
+      }
+    };
+    void load();
     return () => {
       alive = false;
     };
@@ -199,6 +208,7 @@ export function UserRestrictionsSheet({
   return (
     <Sheet
       visible={visible}
+      inline={inline}
       title="Mesaj ve gönderi kısıtı"
       subtitle={`@${username} · Kısıtlar Europe/Istanbul gününe göre sıfırlanır.`}
       onClose={close}

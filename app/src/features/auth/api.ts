@@ -1,9 +1,13 @@
 import { supabase } from '@/services/supabase';
+import { DataError } from '@/services/dataErrors';
 import { acquisitionSignupMetadata } from '@/features/attribution/capture';
 import { markPresenceOffline } from '@/features/presence/api';
+import { loginLinkedPersonalSession } from '@/features/identitySwitch/personalAccount';
+import { notifyImpersonationEnd } from '@/features/impersonation/api';
+import { clearImpersonationMark, readImpersonationMark } from '@/features/impersonation/store';
 import type { AppLanguage } from '@/i18n/languages';
 import type { Gender } from '@/features/profile/types';
-import { toAuthError } from './errors';
+import { AuthError, toAuthError } from './errors';
 import { authRedirectUrl } from './redirect';
 import { rememberAccount } from './savedAccounts';
 
@@ -20,6 +24,8 @@ export interface SignUpInput {
 
 export interface SignUpResult {
   needsEmailVerification: boolean;
+  /** Yeni oluşturulan hesabın kimliği (karakter işareti için); alınamazsa null. */
+  userId: string | null;
 }
 
 /**
@@ -54,21 +60,64 @@ export async function signUpWithEmail(input: SignUpInput): Promise<SignUpResult>
     },
   });
   if (error) throw toAuthError(error);
-  return { needsEmailVerification: !data.session };
+  return { needsEmailVerification: !data.session, userId: data.user?.id ?? null };
 }
 
 export async function signInWithEmail(email: string, password: string): Promise<void> {
+  const cleanEmail = email.trim().toLowerCase();
   const { error } = await supabase.auth.signInWithPassword({
-    email: email.trim().toLowerCase(),
+    email: cleanEmail,
     password,
   });
-  if (error) throw toAuthError(error);
+  if (error) {
+    const authError = toAuthError(error);
+    // Ajans hesabına bağlı bireysel hesap, ajans e-postası + bireysel şifreyle
+    // giriş yapar; auth e-postası sentetik olduğu için ilk deneme reddedilir.
+    if (authError.messageKey === 'errors.invalidCredentials') {
+      try {
+        const linked = await loginLinkedPersonalSession(cleanEmail, password);
+        const { error: sessionError } = await supabase.auth.setSession({
+          access_token: linked.session.access_token,
+          refresh_token: linked.session.refresh_token,
+        });
+        if (sessionError) throw toAuthError(sessionError);
+        return;
+      } catch (fallbackError) {
+        if (fallbackError instanceof DataError) {
+          if (fallbackError.messageKey === 'errors.invalidCredentials') throw authError;
+          if (fallbackError.messageKey === 'errors.network') {
+            throw new AuthError('errors.network', undefined, fallbackError);
+          }
+          if (fallbackError.messageKey === 'errors.rateLimit') {
+            throw new AuthError('errors.rateLimit', undefined, fallbackError);
+          }
+          throw new AuthError('errors.unknown', undefined, fallbackError);
+        }
+        throw toAuthError(fallbackError);
+      }
+    }
+    throw authError;
+  }
 }
 
 export async function signOutLocal(): Promise<void> {
   // Yerel çıkıştan önce hesap, giriş lobisindeki avatar listesine kaydedilir.
   const { data } = await supabase.auth.getSession();
-  if (data.session) await rememberAccount(data.session, false);
+  if (data.session) {
+    const mark = await readImpersonationMark();
+    if (mark && mark.targetUserId === data.session.user.id) {
+      // Yönetici hesap takası oturumu: hedef hesap lobiye EKLENMEZ; kapanış
+      // denetim kaydı bekleyen yönetici belirteciyle en iyi çabayla yazılır.
+      await clearImpersonationMark();
+      void notifyImpersonationEnd({
+        adminAccessToken: mark.adminAccessToken,
+        targetUserId: mark.targetUserId,
+        outcome: 'signed_out',
+      });
+    } else {
+      await rememberAccount(data.session, false);
+    }
+  }
   // JWT silinmeden önce kullanıcıyı anında çevrimdışı yap.
   await markPresenceOffline().catch(() => undefined);
   const { error } = await supabase.auth.signOut({ scope: 'local' });

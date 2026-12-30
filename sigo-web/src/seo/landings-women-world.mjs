@@ -3,7 +3,7 @@
 // French variants for the priority Arabic-speaking markets (Morocco, Egypt,
 // Syria, Lebanon). Every page carries real earning terms from
 // finance_settings: 60% creator share, 40% commission, 20–70 coin per-minute
-// range, $75 minimum withdrawal, 72h hold, monthly batch on day 5, KYC and a
+// range, $20 minimum withdrawal, 72h hold, weekly batch on Monday, KYC and a
 // supported payout method. Nothing here promises income or instant payouts.
 
 import { COUNTRIES } from './countries.mjs';
@@ -24,18 +24,18 @@ const COPY = {
     titleCity: 'Women in {place}: private chat & call earnings | Sigo',
     shortTitleCountry: 'Women in {place} — Sigo',
     shortTitleCity: 'Women in {place} — Sigo',
-    descCountry: 'Women in {place}: chat privately with nearby adults without a public feed, and earn from paid calls you accept. 60% share, $75 minimum withdrawal with KYC. 18+.',
-    shortDescCountry: 'Women in {place}: private 18+ chat without a public feed and paid-call earnings on your terms. Approximate location and instant blocking.',
-    descCity: 'Women in {city}, {country}: chat privately with adults nearby and earn from paid calls you choose. 60% share, $75 payout minimum with KYC. 18+.',
-    shortDescCity: 'Women in {city}: private 18+ chat with nearby adults and paid-call earnings. No public feed, approximate distance, instant block and report.',
+    descCountry: 'Women in {place}: chat privately with nearby adults with an optional feed, and earn from paid calls you accept. 60% share, $20 minimum withdrawal with KYC. 18+.',
+    shortDescCountry: 'Women in {place}: private 18+ chat with an optional feed and paid-call earnings on your terms. Approximate location and instant blocking.',
+    descCity: 'Women in {city}, {country}: chat privately with adults nearby and earn from paid calls you choose. 60% share, $20 payout minimum with KYC. 18+.',
+    shortDescCity: 'Women in {city}: private 18+ chat with nearby adults and paid-call earnings. An optional feed, approximate distance, instant block and report.',
     h1Country: 'Chat safely and earn on your terms in {country}.',
     h1City: 'Private chat and call earnings for women in {city}.',
-    introCountry: 'Sigo is an 18+ app built for private conversation, not public performance. In {country}, including {cities}, women can meet nearby adults without a public feed, keep their exact location private and decide whether to accept paid calls that can earn real money. You set your boundaries, pace and price; nothing here is a promise of income.',
-    introCity: 'In {city}, around {areas}, Sigo gives women a private space to meet nearby adults without a public feed or follower race. {note} You control your visibility and location, and you can earn from paid calls you choose to accept once you complete the required verification.',
+    introCountry: 'Sigo is an 18+ app built for private conversation, not public performance. In {country}, including {cities}, women can meet nearby adults with an optional feed, keep their exact location private and decide whether to accept paid calls that can earn real money. You set your boundaries, pace and price; nothing here is a promise of income.',
+    introCity: 'In {city}, around {areas}, Sigo gives women a private space to meet nearby adults with an optional feed and no follower race. {note} You control your visibility and location, and you can earn from paid calls you choose to accept once you complete the required verification.',
     sections: [
       {
         h: 'A private space, not a public stage',
-        p: 'Sigo has no public feed and no follower count. In {place}, your profile appears in discovery only as you allow, and nearby distances stay approximate — never your address or exact coordinates. If a conversation feels wrong, stop replying, block or report; the other person is not told you blocked them.',
+        p: 'Sigo has no public follower count. In {place}, your profile appears in discovery only as you allow, and nearby distances stay approximate — never your address or exact coordinates. If a conversation feels wrong, stop replying, block or report; the other person is not told you blocked them.',
       },
       {
         h: 'How earning works in {place}',
@@ -43,7 +43,7 @@ const COPY = {
       },
       {
         h: 'Withdrawal terms you should know',
-        p: 'The minimum withdrawal is $75. You must complete identity verification (KYC) and add a payout method supported in {country}; methods and country availability vary. Earnings are held for 72 hours before they can be requested, payouts are processed in a monthly batch on day 5, and requests are marked paid only after the transfer is actually made. No income is guaranteed.',
+        p: 'The minimum withdrawal is $20. You must complete identity verification (KYC) and add a payout method supported in {country}; methods and country availability vary. Earnings are held for 72 hours before they can be requested, payouts are processed in a weekly batch on Monday, and requests are marked paid only after the transfer is actually made. No income is guaranteed.',
       },
       {
         h: 'Start with clear boundaries',
@@ -65,7 +65,7 @@ const COPY = {
       },
       {
         q: 'How can I withdraw my earnings?',
-        a: 'You can request a withdrawal once you reach $75, verify your identity (KYC) and choose bank transfer or crypto (USDC) as your payout method (availability may vary by country). Funds are held for 72 hours, reviewed and paid in a monthly batch on day 5 when the payout is made.',
+        a: 'You can request a withdrawal once you reach $20, verify your identity (KYC) and choose bank transfer or crypto (USDT or USDC) as your payout method (availability may vary by country). Funds are held for 72 hours, reviewed and paid in a weekly batch on Monday when the payout is made.',
       },
       {
         q: 'Is Sigo safe and only for adults?',
@@ -97,23 +97,23 @@ const COPY = {
     shortTitleCountry: 'Mujeres en {place} — Sigo',
     shortTitleCity: 'Mujeres en {place} — Sigo',
     descCountry:
-      'Mujeres en {place}: chatea en privado sin feed público y gana en llamadas pagadas que aceptes. 60% para ti y pagos por transferencia o cripto (USDC). Sigo 18+.',
+      'Mujeres en {place}: chatea en privado con feed opcional y gana en llamadas pagadas que aceptes. 60% para ti y pagos por transferencia o cripto (USDT o USDC). Sigo 18+.',
     shortDescCountry:
-      'Mujeres en {place}: chat privado 18+ sin feed público y ganancias por llamadas que tú decides aceptar. Pagos por transferencia o cripto (USDC).',
+      'Mujeres en {place}: chat privado 18+ con feed opcional y ganancias por llamadas que tú decides aceptar. Pagos por transferencia o cripto (USDT o USDC).',
     descCity:
-      'Mujeres en {city}, {country}: chat privado sin feed y gana en llamadas que aceptes. 60% para ti y pagos por transferencia o cripto (USDC). 18+.',
+      'Mujeres en {city}, {country}: chat privado, feed opcional, y gana en llamadas que aceptes. 60% para ti y pagos por transferencia o cripto (USDT o USDC). 18+.',
     shortDescCity:
-      'Mujeres en {city}: chat privado 18+ con adultos cercanos y ganancias por llamadas. Sin feed público y pagos por transferencia o cripto (USDC).',
+      'Mujeres en {city}: chat privado 18+ con adultos cercanos y ganancias por llamadas. Feed opcional y pagos por transferencia o cripto (USDT o USDC).',
     h1Country: 'Conversa, gana dinero y decide a tu ritmo en {country}.',
     h1City: 'Gana dinero desde casa con llamadas pagadas en {city}.',
     introCountry:
-      'Sigo es una app para adultos 18+ pensada para conversar en privado, no para actuar ante una audiencia. En {country}, incluidas ciudades como {cities}, las mujeres pueden conocer adultos cercanos sin feed público, mantener su ubicación exacta en privado y decidir si aceptan llamadas pagadas con las que pueden ganar dinero real. Ganas el 60 % de cada llamada que aceptas y los pagos se realizan por transferencia bancaria o cripto (USDC), tras KYC y retiro desde 75 USD. Tú marcas los límites, el ritmo y tu precio; ninguna página promete ingresos.',
+      'Sigo es una app para adultos 18+ pensada para conversar en privado, no para actuar ante una audiencia. En {country}, incluidas ciudades como {cities}, las mujeres pueden conocer adultos cercanos con feed opcional, mantener su ubicación exacta en privado y decidir si aceptan llamadas pagadas con las que pueden ganar dinero real. Ganas el 60 % de cada llamada que aceptas y los pagos se realizan por transferencia bancaria o cripto (USDT o USDC), tras KYC y retiro desde 20 USD. Tú marcas los límites, el ritmo y tu precio; ninguna página promete ingresos.',
     introCity:
-      'En {city}, especialmente por {areas}, Sigo ofrece a las mujeres un espacio privado para conocer adultos cercanos sin feed público ni carrera de seguidores. {note} Activa las llamadas pagadas cuando quieras ganar dinero desde casa: tú fijas tu precio, ganas el 60 % y cobras por transferencia bancaria o cripto (USDC) con KYC. Los ingresos no están garantizados.',
+      'En {city}, especialmente por {areas}, Sigo ofrece a las mujeres un espacio privado para conocer adultos cercanos con el feed opcional y sin carrera de seguidores. {note} Activa las llamadas pagadas cuando quieras ganar dinero desde casa: tú fijas tu precio, ganas el 60 % y cobras por transferencia bancaria o cripto (USDT o USDC) con KYC. Los ingresos no están garantizados.',
     sections: [
       {
         h: 'Un espacio privado, no una vitrina pública',
-        p: 'Sigo no tiene feed público ni contador de seguidores. En {place} tu perfil aparece en el descubrimiento solo como tú permitas, y las distancias cercanas son aproximadas: nunca tu dirección ni tu ubicación exacta. Si una conversación te incomoda, deja de responder, bloquea o reporta; la otra persona no recibe aviso de que la bloqueaste.',
+        p: 'Sigo el feed es opcional y no hay contador de seguidores. En {place} tu perfil aparece en el descubrimiento solo como tú permitas, y las distancias cercanas son aproximadas: nunca tu dirección ni tu ubicación exacta. Si una conversación te incomoda, deja de responder, bloquea o reporta; la otra persona no recibe aviso de que la bloqueaste.',
       },
       {
         h: 'Cómo se gana en {place}',
@@ -121,7 +121,7 @@ const COPY = {
       },
       {
         h: 'Condiciones de retiro que debes conocer',
-        p: 'El retiro mínimo es de 75 USD. Debes completar la verificación de identidad (KYC) y elegir transferencia bancaria o cripto (USDC) como método de cobro; la disponibilidad puede variar según el país. Las ganancias quedan retenidas 72 horas antes de poder solicitarse, los pagos se procesan en un lote mensual el día 5 y la solicitud se marca como pagada solo cuando el pago se realiza de verdad. No hay ingresos garantizados.',
+        p: 'El retiro mínimo es de 20 USD. Debes completar la verificación de identidad (KYC) y elegir transferencia bancaria o cripto (USDT o USDC) como método de cobro; la disponibilidad puede variar según el país. Las ganancias quedan retenidas 72 horas antes de poder solicitarse, los pagos se procesan en un lote semanal del lunes y la solicitud se marca como pagada solo cuando el pago se realiza de verdad. No hay ingresos garantizados.',
       },
       {
         h: 'Empieza con límites claros',
@@ -143,7 +143,7 @@ const COPY = {
       },
       {
         q: '¿Cómo puedo retirar mis ganancias?',
-        a: 'Puedes solicitar un retiro al llegar a 75 USD, verificar tu identidad (KYC) y elegir transferencia bancaria o cripto (USDC) como método de cobro. Los fondos se retienen 72 horas, se revisan y se pagan en el lote mensual del día 5; la solicitud se marca pagada solo cuando el pago se realiza de verdad.',
+        a: 'Puedes solicitar un retiro al llegar a 20 USD, verificar tu identidad (KYC) y elegir transferencia bancaria o cripto (USDT o USDC) como método de cobro. Los fondos se retienen 72 horas, se revisan y se pagan en el lote semanal del lunes; la solicitud se marca pagada solo cuando el pago se realiza de verdad.',
       },
       {
         q: '¿Es seguro y solo para adultos?',
@@ -174,14 +174,14 @@ const COPY = {
     titleCity: '{place} kadınları: özel sohbet ve kazanç | Sigo',
     shortTitleCountry: '{place} kadınları — Sigo',
     shortTitleCity: '{place} kadınları — Sigo',
-    descCountry: '{place} kadınları için Sigo: herkese açık akış olmadan özel sohbet ve kabul ettiğin ücretli aramalardan kazanç imkânı. Gelirin %60\'ı senin, 75 USD alt sınır, KYC. 18+.',
-    shortDescCountry: '{place} kadınları: 18+ özel sohbet, herkese açık akış yok, konum yaklaşık; ücretli aramalardan kazanç senin seçimin. İstediğin an engelle.',
-    descCity: '{city}, {country} kadınları için Sigo: yakındaki yetişkinlerle özel sohbet ve seçtiğin ücretli aramalardan kazanç. %60 senin, 75 USD alt sınır, KYC. 18+.',
-    shortDescCity: '{city} kadınları: 18+ özel sohbet, herkese açık akış yok, yaklaşık mesafe ve anında engelleme; ücretli aramalardan kazanç imkânı.',
+    descCountry: '{place} kadınları için Sigo: istediğinde paylaşarak özel sohbet ve kabul ettiğin ücretli aramalardan kazanç imkânı. Gelirin %60\'ı senin, 20 USD alt sınır, KYC. 18+.',
+    shortDescCountry: '{place} kadınları: 18+ özel sohbet, paylaşım isteğe bağlı, konum yaklaşık; ücretli aramalardan kazanç senin seçimin. İstediğin an engelle.',
+    descCity: '{city}, {country} kadınları için Sigo: yakındaki yetişkinlerle özel sohbet ve seçtiğin ücretli aramalardan kazanç. %60 senin, 20 USD alt sınır, KYC. 18+.',
+    shortDescCity: '{city} kadınları: 18+ özel sohbet, paylaşım isteğe bağlı, yaklaşık mesafe ve anında engelleme; ücretli aramalardan kazanç imkânı.',
     h1Country: '{country} içinde güvenle sohbet et, kendi ritminde kazan.',
     h1City: '{city} kadınları için özel sohbet ve aramalardan kazanç.',
-    introCountry: 'Sigo, 18 yaş üstü yetişkinler için herkese açık bir sahne değil, özel sohbet uygulamasıdır. {country} genelinde, {cities} gibi şehirlerde kadınlar herkese açık akış olmadan yakındaki yetişkinlerle tanışabilir, tam konumunu gizli tutabilir ve gerçek para kazanabilecekleri ücretli aramaları kabul edip etmeyeceğine kendisi karar verebilir. Sınırlarını, temponu ve fiyatını sen belirlersin; buradaki hiçbir ifade gelir garantisi değildir.',
-    introCity: '{city} içinde, özellikle {areas} çevresinde Sigo kadınlara herkese açık akış ve takipçi yarışı olmadan yakındaki yetişkinlerle tanışabileceği özel bir alan sunar. {note} Görünürlüğünü ve konumunu sen kontrol edersin; gerekli doğrulamayı tamamladıktan sonra kabul ettiğin ücretli aramalardan kazanç sağlayabilirsin.',
+    introCountry: 'Sigo, 18 yaş üstü yetişkinler için herkese açık bir sahne değil, özel sohbet uygulamasıdır. {country} genelinde, {cities} gibi şehirlerde kadınlar istediğinde paylaşarak yakındaki yetişkinlerle tanışabilir, tam konumunu gizli tutabilir ve gerçek para kazanabilecekleri ücretli aramaları kabul edip etmeyeceğine kendisi karar verebilir. Sınırlarını, temponu ve fiyatını sen belirlersin; buradaki hiçbir ifade gelir garantisi değildir.',
+    introCity: '{city} içinde, özellikle {areas} çevresinde Sigo kadınlara isteğe bağlı paylaşım ve takipçi yarışı olmadan yakındaki yetişkinlerle tanışabileceği özel bir alan sunar. {note} Görünürlüğünü ve konumunu sen kontrol edersin; gerekli doğrulamayı tamamladıktan sonra kabul ettiğin ücretli aramalardan kazanç sağlayabilirsin.',
     sections: [
       {
         h: 'Herkese açık sahne değil, özel alan',
@@ -193,7 +193,7 @@ const COPY = {
       },
       {
         h: 'Bilmen gereken para çekme koşulları',
-        p: "Minimum çekim 75 USD'dir. Kimlik doğrulamasını (KYC) tamamlaman ve {country} için desteklenen bir ödeme yöntemi eklemen gerekir; yöntemler ve ülke kapsamı değişebilir. Kazançlar talep edilmeden önce 72 saat bekletilir, ödemeler her ayın 5'inde aylık toplu olarak işlenir ve talep ancak transfer gerçekten yapıldıktan sonra ödendi olarak işaretlenir. Gelir garantisi yoktur.",
+        p: "Minimum çekim 20 USD'dir. Kimlik doğrulamasını (KYC) tamamlaman ve {country} için desteklenen bir ödeme yöntemi eklemen gerekir; yöntemler ve ülke kapsamı değişebilir. Kazançlar talep edilmeden önce 72 saat bekletilir, ödemeler her pazartesi haftalık toplu olarak işlenir ve talep ancak transfer gerçekten yapıldıktan sonra ödendi olarak işaretlenir. Gelir garantisi yoktur.",
       },
       {
         h: 'Net sınırlarla başla',
@@ -215,7 +215,7 @@ const COPY = {
       },
       {
         q: 'Kazancımı nasıl çekerim?',
-        a: "75 USD'ye ulaşınca, kimlik doğrulamasını (KYC) tamamlayıp desteklenen bir ödeme yöntemi eklediğinde çekim talep edebilirsin. Tutarlar 72 saat bekletilir, incelenir ve transfer yapıldığında ayın 5'indeki aylık toplu ödemeyle ödenir.",
+        a: "20 USD'ye ulaşınca, kimlik doğrulamasını (KYC) tamamlayıp desteklenen bir ödeme yöntemi eklediğinde çekim talep edebilirsin. Tutarlar 72 saat bekletilir, incelenir ve transfer yapıldığında pazartesi günkü haftalık toplu ödemeyle ödenir.",
       },
       {
         q: 'Sigo güvenli mi ve sadece yetişkinler için mi?',
@@ -246,9 +246,9 @@ const COPY = {
     titleCity: 'نساء {place}: محادثة خاصة وأرباح من المكالمات | Sigo',
     shortTitleCountry: 'نساء {place} — Sigo',
     shortTitleCity: 'نساء {place} — Sigo',
-    descCountry: 'نساء {place} على Sigo: محادثة خاصة بلا جدول عام، وربح من المكالمات المدفوعة التي تقبلينها. 60% لك، حد سحب 75 دولارًا مع KYC. للبالغين 18+.',
+    descCountry: 'نساء {place} على Sigo: محادثة خاصة بلا جدول عام، وربح من المكالمات المدفوعة التي تقبلينها. 60% لك، حد سحب 20 دولارًا مع KYC. للبالغين 18+.',
     shortDescCountry: 'نساء {place}: محادثة خاصة 18+ بلا جدول عام، مسافة تقريبية وحظر فوري، وفرصة للربح من المكالمات التي تختارينها.',
-    descCity: 'نساء {city}، {country}: تعرّفي على بالغين قريبين بخصوصية واربحِي من المكالمات المدفوعة التي تقبلينها. 60% لك، سحب من 75 دولارًا مع KYC. 18+.',
+    descCity: 'نساء {city}، {country}: تعرّفي على بالغين قريبين بخصوصية واربحِي من المكالمات المدفوعة التي تقبلينها. 60% لك، سحب من 20 دولارًا مع KYC. 18+.',
     shortDescCity: 'نساء {city}: محادثة خاصة 18+ مع بالغين قريبين وربح من المكالمات المدفوعة. بلا جدول عام، مسافة تقريبية وحظر فوري.',
     h1Country: 'تحدّثي بأمان واربحِي وفق شروطك في {country}.',
     h1City: 'محادثة خاصة وأرباح من المكالمات لنساء {city}.',
@@ -265,7 +265,7 @@ const COPY = {
       },
       {
         h: 'شروط السحب التي يجب أن تعرفيها',
-        p: 'الحد الأدنى للسحب 75 دولارًا. يجب إكمال التحقق من الهوية (KYC) وإضافة وسيلة دفع مدعومة في {country}؛ تختلف الوسائل وتوفرها حسب البلد. تُحتجز الأرباح 72 ساعة قبل طلب السحب، وتُعالَج المدفوعات دفعة شهرية في اليوم الخامس، ولا يُعتبر الطلب مدفوعًا إلا بعد تنفيذ التحويل فعلًا. لا يوجد دخل مضمون.',
+        p: 'الحد الأدنى للسحب 20 دولارًا. يجب إكمال التحقق من الهوية (KYC) وإضافة وسيلة دفع مدعومة في {country}؛ تختلف الوسائل وتوفرها حسب البلد. تُحتجز الأرباح 72 ساعة قبل طلب السحب، وتُعالَج المدفوعات دفعة أسبوعية في اليوم الخامس، ولا يُعتبر الطلب مدفوعًا إلا بعد تنفيذ التحويل فعلًا. لا يوجد دخل مضمون.',
       },
       {
         h: 'ابدئي بحدود واضحة',
@@ -287,7 +287,7 @@ const COPY = {
       },
       {
         q: 'كيف أسحب أرباحي؟',
-        a: 'يمكنك طلب السحب عند بلوغ 75 دولارًا بعد التحقق من الهوية (KYC) وإضافة وسيلة دفع مدعومة. تُحتجز الأموال 72 ساعة وتُراجع وتُدفع ضمن الدفعة الشهرية في اليوم الخامس عند تنفيذ التحويل.',
+        a: 'يمكنك طلب السحب عند بلوغ 20 دولارًا بعد التحقق من الهوية (KYC) وإضافة وسيلة دفع مدعومة. تُحتجز الأموال 72 ساعة وتُراجع وتُدفع ضمن الدفعة الشهرية في اليوم الخامس عند تنفيذ التحويل.',
       },
       {
         q: 'هل Sigo آمن وللبالغين فقط؟',
@@ -318,18 +318,18 @@ const COPY = {
     titleCity: 'Kababaihan sa {place}: pribadong chat at kita sa tawag | Sigo',
     shortTitleCountry: 'Kababaihan sa {place} — Sigo',
     shortTitleCity: 'Kababaihan sa {place} — Sigo',
-    descCountry: 'Kababaihan sa {place}: pribadong chat na walang public feed at kumita sa mga bayad na tawag na tatanggapin mo. 60% sa iyo, $75 minimum withdrawal at KYC. 18+.',
-    shortDescCountry: 'Kababaihan sa {place}: pribadong 18+ chat na walang public feed at kita sa mga tawag na ikaw ang pipili. Approximate distance at instant block.',
-    descCity: 'Kababaihan sa {city}, {country}: pribadong makipag-chat sa mga adult malapit at kumita sa mga tawag na pipiliin mo. 60% sa iyo, $75 minimum at KYC. 18+.',
-    shortDescCity: 'Kababaihan sa {city}: pribadong 18+ chat sa mga adult malapit at kita sa bayad na tawag. Walang public feed, approximate distance at instant block.',
+    descCountry: 'Kababaihan sa {place}: pribadong chat na opsyonal ang feed at kumita sa mga bayad na tawag na tatanggapin mo. 60% sa iyo, $20 minimum withdrawal at KYC. 18+.',
+    shortDescCountry: 'Kababaihan sa {place}: pribadong 18+ chat na opsyonal ang feed at kita sa mga tawag na ikaw ang pipili. Approximate distance at instant block.',
+    descCity: 'Kababaihan sa {city}, {country}: pribadong makipag-chat sa mga adult malapit at kumita sa mga tawag na pipiliin mo. 60% sa iyo, $20 minimum at KYC. 18+.',
+    shortDescCity: 'Kababaihan sa {city}: pribadong 18+ chat sa mga adult malapit at kita sa bayad na tawag. Opsyonal ang feed, approximate distance at instant block.',
     h1Country: 'Makipag-chat nang ligtas at kumita ayon sa sarili mong paraan sa {country}.',
     h1City: 'Pribadong chat at kita sa tawag para sa kababaihan sa {city}.',
-    introCountry: 'Ang Sigo ay app para sa 18+ na ginawa para sa pribadong usapan, hindi para sa pagpapasikat sa publiko. Sa {country}, kasama ang mga lungsod tulad ng {cities}, puwedeng makipagkita sa mga adult na malapit ang kababaihan nang walang public feed, itago ang eksaktong lokasyon at piliin kung tatanggapin ang bayad na tawag na puwedeng kumita ng totoong pera. Ikaw ang nagtatakda ng hangganan, bilis at presyo; walang garantiya ng kita dito.',
-    introCity: 'Sa {city}, lalo na sa {areas}, binibigyan ng Sigo ang kababaihan ng pribadong espasyo para makipagkita sa mga adult na malapit nang walang public feed o paglilihis sa followers. {note} Ikaw ang may kontrol sa visibility at lokasyon mo, at puwede kang kumita sa mga bayad na tawag na pipiliin mong tanggapin kapag natapos mo ang kinakailangang verification.',
+    introCountry: 'Ang Sigo ay app para sa 18+ na ginawa para sa pribadong usapan, hindi para sa pagpapasikat sa publiko. Sa {country}, kasama ang mga lungsod tulad ng {cities}, puwedeng makipagkita sa mga adult na malapit ang kababaihan nang opsyonal ang feed, itago ang eksaktong lokasyon at piliin kung tatanggapin ang bayad na tawag na puwedeng kumita ng totoong pera. Ikaw ang nagtatakda ng hangganan, bilis at presyo; walang garantiya ng kita dito.',
+    introCity: 'Sa {city}, lalo na sa {areas}, binibigyan ng Sigo ang kababaihan ng pribadong espasyo para makipagkita sa mga adult na malapit nang opsyonal ang feed, walang paglilihis sa followers. {note} Ikaw ang may kontrol sa visibility at lokasyon mo, at puwede kang kumita sa mga bayad na tawag na pipiliin mong tanggapin kapag natapos mo ang kinakailangang verification.',
     sections: [
       {
         h: 'Pribadong espasyo, hindi pampublikong tanghalan',
-        p: 'Walang public feed at walang follower count ang Sigo. Sa {place}, lumalabas lang ang profile mo sa discovery ayon sa pinapayagan mo, at approximate lang ang mga distansya — hindi kailanman ang address o eksaktong coordinates mo. Kung hindi maganda ang pakiramdam sa isang usapan, tumigil sa pagsagot, i-block o i-report; hindi ipinapaalam sa ibang tao na na-block mo siya.',
+        p: 'Opsyonal ang feed at walang follower count ang Sigo. Sa {place}, lumalabas lang ang profile mo sa discovery ayon sa pinapayagan mo, at approximate lang ang mga distansya — hindi kailanman ang address o eksaktong coordinates mo. Kung hindi maganda ang pakiramdam sa isang usapan, tumigil sa pagsagot, i-block o i-report; hindi ipinapaalam sa ibang tao na na-block mo siya.',
       },
       {
         h: 'Paano kumikita sa {place}',
@@ -337,7 +337,7 @@ const COPY = {
       },
       {
         h: 'Mga tuntunin sa withdrawal na dapat mong malaman',
-        p: 'Ang minimum withdrawal ay $75. Kailangang tapusin ang identity verification (KYC) at magdagdag ng payout method na sinusuportahan sa {country}; nag-iiba ang mga method at availability ayon sa bansa. Hinahawakan ang kita nang 72 oras bago ito ma-request, pinoproseso ang payout sa buwanang batch tuwing ika-5 araw, at minamarkahan lang na bayad ang request kapag naisagawa na talaga ang transfer. Walang garantiya ng kita.',
+        p: 'Ang minimum withdrawal ay $20. Kailangang tapusin ang identity verification (KYC) at magdagdag ng payout method na sinusuportahan sa {country}; nag-iiba ang mga method at availability ayon sa bansa. Hinahawakan ang kita nang 72 oras bago ito ma-request, pinoproseso ang payout sa minggu-mingging batch tuwing Lunes, at minamarkahan lang na bayad ang request kapag naisagawa na talaga ang transfer. Walang garantiya ng kita.',
       },
       {
         h: 'Magsimula nang may malinaw na hangganan',
@@ -359,7 +359,7 @@ const COPY = {
       },
       {
         q: 'Paano ako makakapag-withdraw ng kita?',
-        a: 'Puwede kang mag-request ng withdrawal kapag umabot ka sa $75, na-verify ang identidad (KYC) at nakapagdagdag ng suportadong payout method. Hinahawakan ang pondo nang 72 oras, sinusuri at binabayaran sa buwanang batch tuwing ika-5 araw kapag naisagawa na ang transfer.',
+        a: 'Puwede kang mag-request ng withdrawal kapag umabot ka sa $20, na-verify ang identidad (KYC) at nakapagdagdag ng suportadong payout method. Hinahawakan ang pondo nang 72 oras, sinusuri at binabayaran sa minggu-mingging batch tuwing Lunes kapag naisagawa na ang transfer.',
       },
       {
         q: 'Ligtas ba ang Sigo at para sa adult lang?',
@@ -390,14 +390,14 @@ const COPY = {
     titleCity: 'Mulheres em {place}: chat privado e ganhos por chamadas | Sigo',
     shortTitleCountry: 'Mulheres em {place} — Sigo',
     shortTitleCity: 'Mulheres em {place} — Sigo',
-    descCountry: 'Mulheres em {place}: converse em privado sem feed público e ganhe com chamadas pagas que aceitar. 60% para você, saque mínimo de US$ 75 com KYC. Sigo 18+.',
-    shortDescCountry: 'Mulheres em {place}: chat privado 18+ sem feed público e ganhos por chamadas que você escolhe aceitar. Distância aproximada e bloqueio imediato.',
-    descCity: 'Mulheres em {city}, {country}: converse em privado com adultos próximos e ganhe com as chamadas que aceitar. 60% para você, saque mínimo de US$ 75 com KYC. 18+.',
-    shortDescCity: 'Mulheres em {city}: chat privado 18+ com adultos próximos e ganhos por chamadas pagas. Sem feed público, distância aproximada e bloqueio imediato.',
+    descCountry: 'Mulheres em {place}: converse em privado com feed opcional e ganhe com chamadas pagas que aceitar. 60% para você, saque mínimo de US$ 20 com KYC. Sigo 18+.',
+    shortDescCountry: 'Mulheres em {place}: chat privado 18+ com feed opcional e ganhos por chamadas que você escolhe aceitar. Distância aproximada e bloqueio imediato.',
+    descCity: 'Mulheres em {city}, {country}: converse em privado com adultos próximos e ganhe com as chamadas que aceitar. 60% para você, saque mínimo de US$ 20 com KYC. 18+.',
+    shortDescCity: 'Mulheres em {city}: chat privado 18+ com adultos próximos e ganhos por chamadas pagas. Feed opcional, distância aproximada e bloqueio imediato.',
     h1Country: 'Converse com segurança e ganhe no seu ritmo em {country}.',
     h1City: 'Chat privado e ganhos por chamadas para mulheres em {city}.',
-    introCountry: 'O Sigo é um app para adultos 18+ feito para conversas privadas, não para se exibir em público. Em {country}, incluindo cidades como {cities}, mulheres podem conhecer adultos próximos sem feed público, manter a localização exata em sigilo e decidir se aceitam chamadas pagas que podem gerar dinheiro real. Você define limites, ritmo e preço; nada aqui é promessa de renda.',
-    introCity: 'Em {city}, especialmente por {areas}, o Sigo oferece às mulheres um espaço privado para conhecer adultos próximos sem feed público nem corrida por seguidores. {note} Você controla sua visibilidade e localização, e pode ganhar com chamadas pagas que escolher aceitar depois de concluir a verificação exigida.',
+    introCountry: 'O Sigo é um app para adultos 18+ feito para conversas privadas, não para se exibir em público. Em {country}, incluindo cidades como {cities}, mulheres podem conhecer adultos próximos com feed opcional, manter a localização exata em sigilo e decidir se aceitam chamadas pagas que podem gerar dinheiro real. Você define limites, ritmo e preço; nada aqui é promessa de renda.',
+    introCity: 'Em {city}, especialmente por {areas}, o Sigo oferece às mulheres um espaço privado para conhecer adultos próximos com o feed opcional e sem corrida por seguidores. {note} Você controla sua visibilidade e localização, e pode ganhar com chamadas pagas que escolher aceitar depois de concluir a verificação exigida.',
     sections: [
       {
         h: 'Um espaço privado, não um palco público',
@@ -409,7 +409,7 @@ const COPY = {
       },
       {
         h: 'Regras de saque que você deve conhecer',
-        p: 'O saque mínimo é de US$ 75. É preciso concluir a verificação de identidade (KYC) e adicionar um método de pagamento aceito em {country}; métodos e disponibilidade variam por país. Os ganhos ficam retidos por 72 horas antes do pedido, os pagamentos são processados em lote mensal no dia 5 e o pedido só é marcado como pago quando a transferência é realmente feita. Não há renda garantida.',
+        p: 'O saque mínimo é de US$ 20. É preciso concluir a verificação de identidade (KYC) e adicionar um método de pagamento aceito em {country}; métodos e disponibilidade variam por país. Os ganhos ficam retidos por 72 horas antes do pedido, os pagamentos são processados em lote semanal de segunda-feira e o pedido só é marcado como pago quando a transferência é realmente feita. Não há renda garantida.',
       },
       {
         h: 'Comece com limites claros',
@@ -431,7 +431,7 @@ const COPY = {
       },
       {
         q: 'Como posso sacar meus ganhos?',
-        a: 'Você pode pedir saque ao atingir US$ 75, verificar sua identidade (KYC) e adicionar um método de pagamento aceito. Os valores ficam retidos por 72 horas, são revisados e pagos no lote mensal do dia 5 quando a transferência é realizada.',
+        a: 'Você pode pedir saque ao atingir US$ 20, verificar sua identidade (KYC) e adicionar um método de pagamento aceito. Os valores ficam retidos por 72 horas, são revisados e pagos no lote semanal do de segunda-feira quando a transferência é realizada.',
       },
       {
         q: 'O Sigo é seguro e só para adultos?',
@@ -462,18 +462,18 @@ const COPY = {
     titleCity: 'Femmes sur Sigo — {place} : chat privé et gains',
     shortTitleCountry: 'Femmes sur Sigo — {place}',
     shortTitleCity: 'Femmes sur Sigo — {place}',
-    descCountry: 'Femmes à {place} : discutez en privé sans fil public et gagnez avec les appels payants acceptés. 60 % pour vous, retrait minimum 75 USD avec KYC. Sigo 18+.',
-    shortDescCountry: 'Femmes à {place} : chat privé 18+ sans fil public et gains sur les appels que vous choisissez. Distance approximative et blocage immédiat.',
-    descCity: 'Femmes à {city}, {country} : discutez en privé avec des adultes proches et gagnez avec les appels que vous acceptez. 60 % pour vous, 75 USD minimum, KYC. 18+.',
-    shortDescCity: 'Femmes à {city} : chat privé 18+ avec des adultes proches et gains sur appels payants. Sans fil public, distance approximative et blocage immédiat.',
+    descCountry: 'Femmes à {place} : discutez en privé avec un fil optionnel et gagnez avec les appels payants acceptés. 60 % pour vous, retrait minimum 20 USD avec KYC. Sigo 18+.',
+    shortDescCountry: 'Femmes à {place} : chat privé 18+ avec un fil optionnel et gains sur les appels que vous choisissez. Distance approximative et blocage immédiat.',
+    descCity: 'Femmes à {city}, {country} : discutez en privé avec des adultes proches et gagnez avec les appels que vous acceptez. 60 % pour vous, 20 USD minimum, KYC. 18+.',
+    shortDescCity: 'Femmes à {city} : chat privé 18+ avec des adultes proches et gains sur appels payants. Fil optionnel, distance approximative et blocage immédiat.',
     h1Country: 'Discuter en sécurité et gagner à votre rythme : {country}.',
     h1City: 'Chat privé et gains d’appels pour les femmes à {city}.',
-    introCountry: 'Sigo est une app pour adultes de 18 ans et plus, pensée pour la conversation privée et non pour la scène publique. {country} : dans des villes comme {cities}, les femmes peuvent rencontrer des adultes proches sans fil public, garder leur position exacte privée et choisir d’accepter des appels payants qui peuvent rapporter de l’argent réel. Vous fixez vos limites, votre rythme et votre prix ; rien ici ne promet un revenu.',
-    introCity: 'À {city}, notamment autour de {areas}, Sigo offre aux femmes un espace privé pour rencontrer des adultes proches sans fil public ni course aux abonnés. {note} Vous contrôlez votre visibilité et votre position, et vous pouvez gagner sur les appels payants que vous choisissez d’accepter après la vérification requise.',
+    introCountry: 'Sigo est une app pour adultes de 18 ans et plus, pensée pour la conversation privée et non pour la scène publique. {country} : dans des villes comme {cities}, les femmes peuvent rencontrer des adultes proches avec un fil optionnel, garder leur position exacte privée et choisir d’accepter des appels payants qui peuvent rapporter de l’argent réel. Vous fixez vos limites, votre rythme et votre prix ; rien ici ne promet un revenu.',
+    introCity: 'À {city}, notamment autour de {areas}, Sigo offre aux femmes un espace privé pour rencontrer des adultes proches avec un fil optionnel ni course aux abonnés. {note} Vous contrôlez votre visibilité et votre position, et vous pouvez gagner sur les appels payants que vous choisissez d’accepter après la vérification requise.',
     sections: [
       {
         h: 'Un espace privé, pas une scène publique',
-        p: 'Sigo n’a ni fil public ni compteur d’abonnés. À {place}, votre profil apparaît dans la découverte seulement comme vous l’autorisez, et les distances restent approximatives — jamais votre adresse ni vos coordonnées exactes. Si une conversation vous met mal à l’aise, arrêtez de répondre, bloquez ou signalez ; l’autre personne n’est pas prévenue de votre blocage.',
+        p: 'Sigo traite le fil comme optionnel et n’a pas de compteur d’abonnés. À {place}, votre profil apparaît dans la découverte seulement comme vous l’autorisez, et les distances restent approximatives — jamais votre adresse ni vos coordonnées exactes. Si une conversation vous met mal à l’aise, arrêtez de répondre, bloquez ou signalez ; l’autre personne n’est pas prévenue de votre blocage.',
       },
       {
         h: 'Comment fonctionnent les gains à {place}',
@@ -481,7 +481,7 @@ const COPY = {
       },
       {
         h: 'Règles de retrait à connaître',
-        p: 'Le retrait minimum est de 75 USD. Vous devez terminer la vérification d’identité (KYC) et ajouter un moyen de paiement pris en charge dans {country} ; les moyens et leur disponibilité varient selon le pays. Les gains sont retenus 72 heures avant la demande, les paiements sont traités en un lot mensuel le 5 du mois et une demande n’est marquée payée qu’après le transfert réel. Aucun revenu n’est garanti.',
+        p: 'Le retrait minimum est de 20 USD. Vous devez terminer la vérification d’identité (KYC) et ajouter un moyen de paiement pris en charge dans {country} ; les moyens et leur disponibilité varient selon le pays. Les gains sont retenus 72 heures avant la demande, les paiements sont traités en un lot hebdomadaire du lundi et une demande n’est marquée payée qu’après le transfert réel. Aucun revenu n’est garanti.',
       },
       {
         h: 'Commencer avec des limites claires',
@@ -503,7 +503,7 @@ const COPY = {
       },
       {
         q: 'Comment retirer mes gains ?',
-        a: 'Vous pouvez demander un retrait dès 75 USD après vérification d’identité (KYC) et ajout d’un moyen de paiement pris en charge. Les fonds sont retenus 72 heures, examinés et payés dans le lot mensuel du 5 lorsque le transfert est effectué.',
+        a: 'Vous pouvez demander un retrait dès 20 USD après vérification d’identité (KYC) et ajout d’un moyen de paiement pris en charge. Les fonds sont retenus 72 heures, examinés et payés dans le lot hebdomadaire du lundi lorsque le transfert est effectué.',
       },
       {
         q: 'Sigo est-il sûr et réservé aux adultes ?',
@@ -534,18 +534,18 @@ const COPY = {
     titleCity: 'Frauen in {place}: privater Chat & Verdienst | Sigo',
     shortTitleCountry: 'Frauen in {place} — Sigo',
     shortTitleCity: 'Frauen in {place} — Sigo',
-    descCountry: 'Frauen in {place}: privat chatten ohne öffentlichen Feed und mit angenommenen Bezahlanrufen Geld verdienen. 60 % für dich, ab 75 USD Auszahlung mit KYC. Sigo 18+.',
-    shortDescCountry: 'Frauen in {place}: privater 18+-Chat ohne öffentlichen Feed und Verdienst über Anrufe, die du wählst. Ungefährer Standort und sofortiges Blockieren.',
-    descCity: 'Frauen in {city}, {country}: privat mit Erwachsenen in der Nähe chatten und mit gewählten Bezahlanrufen verdienen. 60 % für dich, ab 75 USD mit KYC. 18+.',
-    shortDescCity: 'Frauen in {city}: privater 18+-Chat mit Erwachsenen in der Nähe und Verdienst über Bezahlanrufe. Kein öffentlicher Feed, ungefähre Distanz und Blockieren.',
+    descCountry: 'Frauen in {place}: privat chatten mit optionalem Feed und mit angenommenen Bezahlanrufen Geld verdienen. 60 % für dich, ab 20 USD Auszahlung mit KYC. Sigo 18+.',
+    shortDescCountry: 'Frauen in {place}: privater 18+-Chat mit optionalem Feed und Verdienst über Anrufe, die du wählst. Ungefährer Standort und sofortiges Blockieren.',
+    descCity: 'Frauen in {city}, {country}: privat mit Erwachsenen in der Nähe chatten und mit gewählten Bezahlanrufen verdienen. 60 % für dich, ab 20 USD mit KYC. 18+.',
+    shortDescCity: 'Frauen in {city}: privater 18+-Chat mit Erwachsenen in der Nähe und Verdienst über Bezahlanrufe. Feed ist optional, ungefähre Distanz und Blockieren.',
     h1Country: 'Sicher chatten und in {country} nach eigenen Regeln verdienen.',
     h1City: 'Privater Chat und Anruf-Verdienst für Frauen in {city}.',
-    introCountry: 'Sigo ist eine App für Erwachsene ab 18 für private Gespräche, nicht für die öffentliche Bühne. In {country}, etwa in {cities}, können Frauen Erwachsene in der Nähe ohne öffentlichen Feed kennenlernen, den genauen Standort privat halten und entscheiden, ob sie Bezahlanrufe annehmen, die echtes Geld einbringen können. Grenzen, Tempo und Preis bestimmst du; nichts hier verspricht ein Einkommen.',
-    introCity: 'In {city}, besonders rund um {areas}, bietet Sigo Frauen einen privaten Raum, Erwachsene in der Nähe ohne öffentlichen Feed und Follower-Wettlauf kennenzulernen. {note} Du kontrollierst Sichtbarkeit und Standort und kannst mit Bezahlanrufen verdienen, die du nach der nötigen Verifizierung annimmst.',
+    introCountry: 'Sigo ist eine App für Erwachsene ab 18 für private Gespräche, nicht für die öffentliche Bühne. In {country}, etwa in {cities}, können Frauen Erwachsene in der Nähe mit optionalem Feed kennenlernen, den genauen Standort privat halten und entscheiden, ob sie Bezahlanrufe annehmen, die echtes Geld einbringen können. Grenzen, Tempo und Preis bestimmst du; nichts hier verspricht ein Einkommen.',
+    introCity: 'In {city}, besonders rund um {areas}, bietet Sigo Frauen einen privaten Raum, Erwachsene in der Nähe mit optionalem Feed und Follower-Wettlauf kennenzulernen. {note} Du kontrollierst Sichtbarkeit und Standort und kannst mit Bezahlanrufen verdienen, die du nach der nötigen Verifizierung annimmst.',
     sections: [
       {
         h: 'Ein privater Raum, keine öffentliche Bühne',
-        p: 'Sigo hat keinen öffentlichen Feed und keine Follower-Zahl. In {place} erscheint dein Profil nur in der Entdeckung, wie du es erlaubst, und Entfernungen bleiben ungefähr — nie deine Adresse oder genauen Koordinaten. Fühlt sich ein Gespräch falsch an, antworte nicht weiter, blockiere oder melde; die andere Person wird nicht informiert.',
+        p: 'Sigo hat einen optionalen Feed und keine Follower-Zahl. In {place} erscheint dein Profil nur in der Entdeckung, wie du es erlaubst, und Entfernungen bleiben ungefähr — nie deine Adresse oder genauen Koordinaten. Fühlt sich ein Gespräch falsch an, antworte nicht weiter, blockiere oder melde; die andere Person wird nicht informiert.',
       },
       {
         h: 'So funktioniert der Verdienst in {place}',
@@ -553,7 +553,7 @@ const COPY = {
       },
       {
         h: 'Auszahlungsregeln, die du kennen solltest',
-        p: 'Die Mindestauszahlung beträgt 75 USD. Du musst die Identitätsprüfung (KYC) abschließen und eine in {country} unterstützte Auszahlungsmethode hinzufügen; Methoden und Verfügbarkeit variieren je nach Land. Verdienste werden 72 Stunden gehalten, Auszahlungen laufen monatlich als Sammelauftrag am 5. Tag, und als bezahlt gilt eine Anfrage erst nach tatsächlicher Überweisung. Einkommen ist nicht garantiert.',
+        p: 'Die Mindestauszahlung beträgt 20 USD. Du musst die Identitätsprüfung (KYC) abschließen und eine in {country} unterstützte Auszahlungsmethode hinzufügen; Methoden und Verfügbarkeit variieren je nach Land. Verdienste werden 72 Stunden gehalten, Auszahlungen laufen wöchentlich als Sammelauftrag am Montag, und als bezahlt gilt eine Anfrage erst nach tatsächlicher Überweisung. Einkommen ist nicht garantiert.',
       },
       {
         h: 'Mit klaren Grenzen starten',
@@ -575,7 +575,7 @@ const COPY = {
       },
       {
         q: 'Wie kann ich meine Einnahmen auszahlen?',
-        a: 'Du kannst ab 75 USD eine Auszahlung beantragen, nachdem du deine Identität (KYC) verifiziert und eine unterstützte Methode hinzugefügt hast. Gelder werden 72 Stunden gehalten, geprüft und am 5. im monatlichen Sammelauftrag ausgezahlt, wenn die Überweisung erfolgt.',
+        a: 'Du kannst ab 20 USD eine Auszahlung beantragen, nachdem du deine Identität (KYC) verifiziert und eine unterstützte Methode hinzugefügt hast. Gelder werden 72 Stunden gehalten, geprüft und am 5. im monatlichen Sammelauftrag ausgezahlt, wenn die Überweisung erfolgt.',
       },
       {
         q: 'Ist Sigo sicher und nur für Erwachsene?',
@@ -606,18 +606,18 @@ const COPY = {
     titleCity: '{place}: приватный чат и доход для женщин | Sigo',
     shortTitleCountry: '{place} — Sigo',
     shortTitleCity: '{place} — Sigo',
-    descCountry: 'Страница «{place}»: женщины 18+ общаются приватно без публичной ленты и зарабатывают на принятых платных звонках. 60% вам, вывод от 75 USD с KYC. Sigo.',
-    shortDescCountry: '«{place}»: приватный чат 18+ без публичной ленты и доход на звонках по вашему выбору. Приблизительное расстояние и мгновенная блокировка.',
-    descCity: '«{city}», {country}: приватное общение с взрослыми рядом и доход на платных звонках, которые вы принимаете. 60% вам, вывод от 75 USD с KYC. 18+.',
+    descCountry: 'Страница «{place}»: женщины 18+ общаются приватно публичная лента — по желанию и зарабатывают на принятых платных звонках. 60% вам, вывод от 20 USD с KYC. Sigo.',
+    shortDescCountry: '«{place}»: приватный чат 18+ публичная лента — по желанию и доход на звонках по вашему выбору. Приблизительное расстояние и мгновенная блокировка.',
+    descCity: '«{city}», {country}: приватное общение с взрослыми рядом и доход на платных звонках, которые вы принимаете. 60% вам, вывод от 20 USD с KYC. 18+.',
     shortDescCity: '«{city}»: приватный чат 18+ с взрослыми рядом и доход на платных звонках. Без публичной ленты, приблизительное расстояние и блокировка.',
     h1Country: 'Безопасное общение и доход на ваших условиях — {country}.',
     h1City: 'Приватный чат и доход со звонков для женщин — {city}.',
-    introCountry: 'Sigo — приложение для взрослых 18+ для приватных разговоров, а не публичной сцены. Страница «{country}», включая города {cities}: женщины могут знакомиться с взрослыми рядом без публичной ленты, скрывать точное местоположение и сами решать, принимать ли платные звонки, которые могут приносить реальные деньги. Границы, темп и цену вы устанавливаете сами; гарантии дохода здесь нет.',
-    introCity: 'Город «{city}», районы {areas}: Sigo даёт женщинам приватное пространство для знакомства с взрослыми рядом без публичной ленты и гонки за подписчиками. {note} Видимость и местоположение под вашим контролем, а после необходимой проверки можно зарабатывать на платных звонках, которые вы принимаете.',
+    introCountry: 'Sigo — приложение для взрослых 18+ для приватных разговоров, а не публичной сцены. Страница «{country}», включая города {cities}: женщины могут знакомиться с взрослыми рядом публичная лента — по желанию, скрывать точное местоположение и сами решать, принимать ли платные звонки, которые могут приносить реальные деньги. Границы, темп и цену вы устанавливаете сами; гарантии дохода здесь нет.',
+    introCity: 'Город «{city}», районы {areas}: Sigo даёт женщинам приватное пространство для знакомства с взрослыми рядом публичная лента — по желанию и гонки за подписчиками. {note} Видимость и местоположение под вашим контролем, а после необходимой проверки можно зарабатывать на платных звонках, которые вы принимаете.',
     sections: [
       {
         h: 'Приватное пространство, а не публичная сцена',
-        p: 'В Sigo нет публичной ленты и счётчика подписчиков. «{place}»: профиль появляется в поиске только с вашего разрешения, а расстояния остаются приблизительными — адрес и точные координаты не показываются. Если разговор неприятен, перестаньте отвечать, заблокируйте или пожалуйтесь; собеседник не узнает о блокировке.',
+        p: 'В Sigo публичная лента необязательна, и нет счётчика подписчиков. «{place}»: профиль появляется в поиске только с вашего разрешения, а расстояния остаются приблизительными — адрес и точные координаты не показываются. Если разговор неприятен, перестаньте отвечать, заблокируйте или пожалуйтесь; собеседник не узнает о блокировке.',
       },
       {
         h: 'Как работает доход — {place}',
@@ -625,7 +625,7 @@ const COPY = {
       },
       {
         h: 'Условия вывода, которые важно знать',
-        p: 'Минимальная сумма вывода — 75 USD. Нужно пройти проверку личности (KYC) и добавить поддерживаемый в {country} способ выплаты; способы и доступность зависят от страны. Доход удерживается 72 часа перед запросом, выплаты обрабатываются ежемесячным пакетом 5-го числа, а запрос считается оплаченным только после фактического перевода. Доход не гарантирован.',
+        p: 'Минимальная сумма вывода — 20 USD. Нужно пройти проверку личности (KYC) и добавить поддерживаемый в {country} способ выплаты; способы и доступность зависят от страны. Доход удерживается 72 часа перед запросом, выплаты обрабатываются еженедельным пакетом по понедельникам, а запрос считается оплаченным только после фактического перевода. Доход не гарантирован.',
       },
       {
         h: 'Начните с ясных границ',
@@ -647,7 +647,7 @@ const COPY = {
       },
       {
         q: 'Как вывести заработок?',
-        a: 'Запросить вывод можно с 75 USD после проверки личности (KYC) и добавления поддерживаемого способа выплаты. Средства удерживаются 72 часа, проверяются и выплачиваются ежемесячным пакетом 5-го числа после перевода.',
+        a: 'Запросить вывод можно с 20 USD после проверки личности (KYC) и добавления поддерживаемого способа выплаты. Средства удерживаются 72 часа, проверяются и выплачиваются еженедельным пакетом по понедельникам после перевода.',
       },
       {
         q: 'Sigo безопасен и только для взрослых?',
@@ -678,9 +678,9 @@ const COPY = {
     titleCity: '{place} की महिलाएँ: प्राइवेट चैट और कमाई | Sigo',
     shortTitleCountry: '{place} — Sigo',
     shortTitleCity: '{place} — Sigo',
-    descCountry: '{place} की महिलाओं के लिए Sigo: बिना पब्लिक फ़ीड प्राइवेट चैट करें और स्वीकार की गई पेड कॉल से कमाएँ। 60% आपका, 75 USD न्यूनतम निकासी, KYC ज़रूरी। 18+।',
-    shortDescCountry: '{place} की महिलाएँ: 18+ प्राइवेट चैट, कोई पब्लिक फ़ीड नहीं, अनुमानित दूरी और तुरंत ब्लॉक; चुनी हुई पेड कॉल से कमाई की सुविधा।',
-    descCity: '{city}, {country} की महिलाओं के लिए Sigo: पास के वयस्कों से प्राइवेट चैट और चुनी हुई पेड कॉल से कमाई। 60% आपका, 75 USD न्यूनतम, KYC। 18+।',
+    descCountry: '{place} की महिलाओं के लिए Sigo: बिना पब्लिक फ़ीड प्राइवेट चैट करें और स्वीकार की गई पेड कॉल से कमाएँ। 60% आपका, 20 USD न्यूनतम निकासी, KYC ज़रूरी। 18+।',
+    shortDescCountry: '{place} की महिलाएँ: 18+ प्राइवेट चैट, पब्लिक फ़ीड वैकल्पिक है, अनुमानित दूरी और तुरंत ब्लॉक; चुनी हुई पेड कॉल से कमाई की सुविधा।',
+    descCity: '{city}, {country} की महिलाओं के लिए Sigo: पास के वयस्कों से प्राइवेट चैट और चुनी हुई पेड कॉल से कमाई। 60% आपका, 20 USD न्यूनतम, KYC। 18+।',
     shortDescCity: '{city} की महिलाएँ: 18+ प्राइवेट चैट, पब्लिक फ़ीड नहीं, अनुमानित दूरी और तुरंत ब्लॉक; पेड कॉल से कमाई का विकल्प।',
     h1Country: '{country} में सुरक्षित चैट करें और अपनी गति से कमाएँ।',
     h1City: '{city} की महिलाओं के लिए प्राइवेट चैट और कॉल से कमाई।',
@@ -689,7 +689,7 @@ const COPY = {
     sections: [
       {
         h: 'निजी जगह, सार्वजनिक मंच नहीं',
-        p: 'Sigo में कोई पब्लिक फ़ीड या फ़ॉलोअर गिनती नहीं है। {place} में आपकी प्रोफ़ाइल डिस्कवर में सिर्फ़ आपकी अनुमति से दिखती है, और दूरियाँ अनुमानित रहती हैं — आपका पता या सटीक लोकेशन कभी नहीं। बातचीत ठीक न लगे तो जवाब देना बंद करें, ब्लॉक करें या रिपोर्ट करें; दूसरे व्यक्ति को ब्लॉक की सूचना नहीं दी जाती।',
+        p: 'Sigo में पब्लिक फ़ीड वैकल्पिक, या फ़ॉलोअर गिनती नहीं है। {place} में आपकी प्रोफ़ाइल डिस्कवर में सिर्फ़ आपकी अनुमति से दिखती है, और दूरियाँ अनुमानित रहती हैं — आपका पता या सटीक लोकेशन कभी नहीं। बातचीत ठीक न लगे तो जवाब देना बंद करें, ब्लॉक करें या रिपोर्ट करें; दूसरे व्यक्ति को ब्लॉक की सूचना नहीं दी जाती।',
       },
       {
         h: '{place} में कमाई कैसे होती है',
@@ -697,7 +697,7 @@ const COPY = {
       },
       {
         h: 'निकासी के नियम जो जानने चाहिए',
-        p: 'न्यूनतम निकासी 75 USD है। पहचान सत्यापन (KYC) पूरा करना और {country} में समर्थित भुगतान तरीका जोड़ना ज़रूरी है; तरीके और देश-वार उपलब्धता अलग हो सकती है। कमाई अनुरोध से पहले 72 घंटे रोकी जाती है, भुगतान हर महीने की 5 तारीख को मासिक बैच में होते हैं, और अनुरोध तभी भुगतान हुआ माना जाता है जब ट्रांसफ़र वाकई हो जाए। आय की गारंटी नहीं है।',
+        p: 'न्यूनतम निकासी 20 USD है। पहचान सत्यापन (KYC) पूरा करना और {country} में समर्थित भुगतान तरीका जोड़ना ज़रूरी है; तरीके और देश-वार उपलब्धता अलग हो सकती है। कमाई अनुरोध से पहले 72 घंटे रोकी जाती है, भुगतान हर सोमवार को साप्ताहिक बैच में होते हैं, और अनुरोध तभी भुगतान हुआ माना जाता है जब ट्रांसफ़र वाकई हो जाए। आय की गारंटी नहीं है।',
       },
       {
         h: 'स्पष्ट सीमाओं के साथ शुरुआत करें',
@@ -719,7 +719,7 @@ const COPY = {
       },
       {
         q: 'मैं अपनी कमाई कैसे निकालूँ?',
-        a: '75 USD पूरे होने पर पहचान सत्यापन (KYC) और समर्थित भुगतान तरीका जोड़कर निकासी का अनुरोध कर सकती हैं। राशि 72 घंटे रोकी जाती है, समीक्षा होती है और ट्रांसफ़र होने पर हर महीने की 5 तारीख के मासिक बैच में भुगतान होता है।',
+        a: '20 USD पूरे होने पर पहचान सत्यापन (KYC) और समर्थित भुगतान तरीका जोड़कर निकासी का अनुरोध कर सकती हैं। राशि 72 घंटे रोकी जाती है, समीक्षा होती है और ट्रांसफ़र होने पर हर सोमवार के साप्ताहिक बैच में भुगतान होता है।',
       },
       {
         q: 'क्या Sigo सुरक्षित है और सिर्फ़ वयस्कों के लिए?',
@@ -750,14 +750,14 @@ const COPY = {
     titleCity: 'Wanita di {place}: chat pribadi & penghasilan | Sigo',
     shortTitleCountry: 'Wanita di {place} — Sigo',
     shortTitleCity: 'Wanita di {place} — Sigo',
-    descCountry: 'Wanita di {place}: chat pribadi tanpa feed publik dan dapatkan penghasilan dari panggilan berbayar yang kamu terima. 60% untukmu, minimal tarik $75 dengan KYC. 18+.',
-    shortDescCountry: 'Wanita di {place}: chat privat 18+ tanpa feed publik dan penghasilan dari panggilan pilihanmu. Jarak perkiraan dan blokir instan.',
-    descCity: 'Wanita di {city}, {country}: chat pribadi dengan orang dewasa terdekat dan dapatkan penghasilan dari panggilan yang kamu pilih. 60% untukmu, minimal $75 dengan KYC. 18+.',
+    descCountry: 'Wanita di {place}: chat pribadi dengan feed opsional dan dapatkan penghasilan dari panggilan berbayar yang kamu terima. 60% untukmu, minimal tarik $20 dengan KYC. 18+.',
+    shortDescCountry: 'Wanita di {place}: chat privat 18+ dengan feed opsional dan penghasilan dari panggilan pilihanmu. Jarak perkiraan dan blokir instan.',
+    descCity: 'Wanita di {city}, {country}: chat pribadi dengan orang dewasa terdekat dan dapatkan penghasilan dari panggilan yang kamu pilih. 60% untukmu, minimal $20 dengan KYC. 18+.',
     shortDescCity: 'Wanita di {city}: chat privat 18+ dengan orang dewasa terdekat dan penghasilan dari panggilan berbayar. Tanpa feed publik dan blokir instan.',
     h1Country: 'Chat dengan aman dan hasilkan uang dengan caramu di {country}.',
     h1City: 'Chat pribadi dan penghasilan panggilan untuk wanita di {city}.',
-    introCountry: 'Sigo adalah aplikasi 18+ untuk percakapan pribadi, bukan panggung publik. Di {country}, termasuk kota seperti {cities}, wanita dapat bertemu orang dewasa terdekat tanpa feed publik, menjaga lokasi tepat tetap privat, dan memilih apakah menerima panggilan berbayar yang bisa menghasilkan uang nyata. Kamu menentukan batas, ritme, dan harga; tidak ada jaminan penghasilan di sini.',
-    introCity: 'Di {city}, terutama di sekitar {areas}, Sigo memberi wanita ruang pribadi untuk bertemu orang dewasa terdekat tanpa feed publik atau perlombaan pengikut. {note} Kamu mengatur visibilitas dan lokasi, dan bisa mendapatkan penghasilan dari panggilan berbayar yang kamu pilih terima setelah verifikasi yang diperlukan.',
+    introCountry: 'Sigo adalah aplikasi 18+ untuk percakapan pribadi, bukan panggung publik. Di {country}, termasuk kota seperti {cities}, wanita dapat bertemu orang dewasa terdekat dengan feed opsional, menjaga lokasi tepat tetap privat, dan memilih apakah menerima panggilan berbayar yang bisa menghasilkan uang nyata. Kamu menentukan batas, ritme, dan harga; tidak ada jaminan penghasilan di sini.',
+    introCity: 'Di {city}, terutama di sekitar {areas}, Sigo memberi wanita ruang pribadi untuk bertemu orang dewasa terdekat dengan feed yang opsional dan tanpa perlombaan pengikut. {note} Kamu mengatur visibilitas dan lokasi, dan bisa mendapatkan penghasilan dari panggilan berbayar yang kamu pilih terima setelah verifikasi yang diperlukan.',
     sections: [
       {
         h: 'Ruang pribadi, bukan panggung publik',
@@ -769,7 +769,7 @@ const COPY = {
       },
       {
         h: 'Ketentuan penarikan yang perlu diketahui',
-        p: 'Minimal penarikan $75. Kamu harus menyelesaikan verifikasi identitas (KYC) dan menambahkan metode pembayaran yang didukung di {country}; metode dan ketersediaan berbeda per negara. Penghasilan ditahan 72 jam sebelum bisa diminta, pembayaran diproses dalam batch bulanan pada tanggal 5, dan permintaan ditandai lunas hanya setelah transfer benar-benar dilakukan. Tidak ada jaminan penghasilan.',
+        p: 'Minimal penarikan $20. Kamu harus menyelesaikan verifikasi identitas (KYC) dan menambahkan metode pembayaran yang didukung di {country}; metode dan ketersediaan berbeda per negara. Penghasilan ditahan 72 jam sebelum bisa diminta, pembayaran diproses dalam batch mingguan pada hari Senin, dan permintaan ditandai lunas hanya setelah transfer benar-benar dilakukan. Tidak ada jaminan penghasilan.',
       },
       {
         h: 'Mulai dengan batasan yang jelas',
@@ -791,7 +791,7 @@ const COPY = {
       },
       {
         q: 'Bagaimana cara menarik penghasilan?',
-        a: 'Kamu bisa meminta penarikan setelah mencapai $75, memverifikasi identitas (KYC), dan menambahkan metode pembayaran yang didukung. Dana ditahan 72 jam, ditinjau, dan dibayarkan dalam batch bulanan tanggal 5 saat transfer dilakukan.',
+        a: 'Kamu bisa meminta penarikan setelah mencapai $20, memverifikasi identitas (KYC), dan menambahkan metode pembayaran yang didukung. Dana ditahan 72 jam, ditinjau, dan dibayarkan dalam batch mingguan hari Senin saat transfer dilakukan.',
       },
       {
         q: 'Apakah Sigo aman dan hanya untuk dewasa?',
@@ -822,18 +822,18 @@ const COPY = {
     titleCity: 'ผู้หญิงใน{place}: แชตส่วนตัวและรายได้จากสาย | Sigo',
     shortTitleCountry: 'ผู้หญิงใน{place} — Sigo',
     shortTitleCity: 'ผู้หญิงใน{place} — Sigo',
-    descCountry: 'ผู้หญิงใน{place}: แชตส่วนตัวโดยไม่มีฟีดสาธารณะ และมีรายได้จากสายเรียกแบบชำระเงินที่คุณเลือกรับ ส่วนแบ่ง 60% ถอนขั้นต่ำ 75 USD พร้อม KYC อายุ 18+',
-    shortDescCountry: 'ผู้หญิงใน{place}: แชตส่วนตัว 18+ ไม่มีฟีดสาธารณะ ระยะทางโดยประมาณ บล็อกได้ทันที และมีโอกาสสร้างรายได้จากสายที่คุณเลือก',
-    descCity: 'ผู้หญิงใน{city} {country}: แชตส่วนตัวกับผู้ใหญ่ใกล้เคียง และมีรายได้จากสายชำระเงินที่คุณเลือก ส่วนแบ่ง 60% ถอนขั้นต่ำ 75 USD พร้อม KYC อายุ 18+',
-    shortDescCity: 'ผู้หญิงใน{city}: แชตส่วนตัว 18+ กับผู้ใหญ่ใกล้เคียง และรายได้จากสายชำระเงิน ไม่มีฟีดสาธารณะ ระยะทางโดยประมาณ บล็อกได้ทันที',
+    descCountry: 'ผู้หญิงใน{place}: แชตส่วนตัวโดยฟีดสาธารณะเลือกได้ และมีรายได้จากสายเรียกแบบชำระเงินที่คุณเลือกรับ ส่วนแบ่ง 60% ถอนขั้นต่ำ 20 USD พร้อม KYC อายุ 18+',
+    shortDescCountry: 'ผู้หญิงใน{place}: แชตส่วนตัว 18+ ฟีดสาธารณะเลือกได้ ระยะทางโดยประมาณ บล็อกได้ทันที และมีโอกาสสร้างรายได้จากสายที่คุณเลือก',
+    descCity: 'ผู้หญิงใน{city} {country}: แชตส่วนตัวกับผู้ใหญ่ใกล้เคียง และมีรายได้จากสายชำระเงินที่คุณเลือก ส่วนแบ่ง 60% ถอนขั้นต่ำ 20 USD พร้อม KYC อายุ 18+',
+    shortDescCity: 'ผู้หญิงใน{city}: แชตส่วนตัว 18+ กับผู้ใหญ่ใกล้เคียง และรายได้จากสายชำระเงิน ฟีดสาธารณะเลือกได้ ระยะทางโดยประมาณ บล็อกได้ทันที',
     h1Country: 'แชตอย่างปลอดภัยและสร้างรายได้ตามจังหวะของคุณใน{country}',
     h1City: 'แชตส่วนตัวและรายได้จากสายสำหรับผู้หญิงใน{city}',
-    introCountry: 'Sigo เป็นแอปสำหรับผู้ใหญ่อายุ 18 ปีขึ้นไปที่เน้นการสนทนาเป็นส่วนตัว ไม่ใช่เวทีสาธารณะ ใน{country} รวมถึงเมืองอย่าง {cities} ผู้หญิงสามารถพบผู้ใหญ่ใกล้เคียงได้โดยไม่มีฟีดสาธารณะ เก็บตำแหน่งที่แน่นอนเป็นความลับ และเลือกเองว่าจะรับสายชำระเงินที่สร้างรายได้จริงหรือไม่ คุณกำหนดขอบเขต จังหวะ และราคาเอง ไม่มีการรับประกันรายได้ในหน้านี้',
-    introCity: 'ใน{city} โดยเฉพาะรอบ {areas} Sigo ให้พื้นที่ส่วนตัวกับผู้หญิงในการพบผู้ใหญ่ใกล้เคียงโดยไม่มีฟีดสาธารณะหรือการไล่ตามผู้ติดตาม {note} คุณควบคุมการมองเห็นและตำแหน่งเอง และมีรายได้จากสายชำระเงินที่เลือกหลังผ่านการยืนยันที่จำเป็น',
+    introCountry: 'Sigo เป็นแอปสำหรับผู้ใหญ่อายุ 18 ปีขึ้นไปที่เน้นการสนทนาเป็นส่วนตัว ไม่ใช่เวทีสาธารณะ ใน{country} รวมถึงเมืองอย่าง {cities} ผู้หญิงสามารถพบผู้ใหญ่ใกล้เคียงได้โดยฟีดสาธารณะเลือกได้ เก็บตำแหน่งที่แน่นอนเป็นความลับ และเลือกเองว่าจะรับสายชำระเงินที่สร้างรายได้จริงหรือไม่ คุณกำหนดขอบเขต จังหวะ และราคาเอง ไม่มีการรับประกันรายได้ในหน้านี้',
+    introCity: 'ใน{city} โดยเฉพาะรอบ {areas} Sigo ให้พื้นที่ส่วนตัวกับผู้หญิงในการพบผู้ใหญ่ใกล้เคียงโดยฟีดสาธารณะเลือกได้หรือการไล่ตามผู้ติดตาม {note} คุณควบคุมการมองเห็นและตำแหน่งเอง และมีรายได้จากสายชำระเงินที่เลือกหลังผ่านการยืนยันที่จำเป็น',
     sections: [
       {
         h: 'พื้นที่ส่วนตัว ไม่ใช่เวทีสาธารณะ',
-        p: 'Sigo ไม่มีฟีดสาธารณะและไม่มีจำนวนผู้ติดตาม ใน{place} โปรไฟล์ของคุณจะปรากฏในการค้นพบตามที่คุณอนุญาต และระยะทางเป็นเพียงค่าประมาณ——ไม่ใช่ที่อยู่หรือพิกัดที่แน่นอน หากการสนทนาไม่สบายใจ คุณหยุดตอบ บล็อก หรือรายงานได้ โดยอีกฝ่ายจะไม่ได้รับการแจ้งว่าถูกบล็อก',
+        p: 'ใน Sigo การโพสต์เป็นตัวเลือกและไม่มีจำนวนผู้ติดตาม ใน{place} โปรไฟล์ของคุณจะปรากฏในการค้นพบตามที่คุณอนุญาต และระยะทางเป็นเพียงค่าประมาณ——ไม่ใช่ที่อยู่หรือพิกัดที่แน่นอน หากการสนทนาไม่สบายใจ คุณหยุดตอบ บล็อก หรือรายงานได้ โดยอีกฝ่ายจะไม่ได้รับการแจ้งว่าถูกบล็อก',
       },
       {
         h: 'รายได้ทำงานอย่างไรใน{place}',
@@ -841,7 +841,7 @@ const COPY = {
       },
       {
         h: 'เงื่อนไขการถอนที่ควรทราบ',
-        p: 'ถอนขั้นต่ำ 75 USD ต้องยืนยันตัวตน (KYC) และเพิ่มวิธีรับเงินที่รองรับใน{country} ซึ่งแตกต่างกันตามประเทศ รายได้จะถูกพัก 72 ชั่วโมงก่อนขอถอน การจ่ายเงินดำเนินการเป็นรอบรายเดือนวันที่ 5 และคำขอจะถือว่าจ่ายแล้วเมื่อโอนจริงเท่านั้น ไม่มีการรับประกันรายได้',
+        p: 'ถอนขั้นต่ำ 20 USD ต้องยืนยันตัวตน (KYC) และเพิ่มวิธีรับเงินที่รองรับใน{country} ซึ่งแตกต่างกันตามประเทศ รายได้จะถูกพัก 72 ชั่วโมงก่อนขอถอน การจ่ายเงินดำเนินการเป็นรอบรายเดือนวันที่ 5 และคำขอจะถือว่าจ่ายแล้วเมื่อโอนจริงเท่านั้น ไม่มีการรับประกันรายได้',
       },
       {
         h: 'เริ่มต้นด้วยขอบเขตที่ชัดเจน',
@@ -863,7 +863,7 @@ const COPY = {
       },
       {
         q: 'ฉันจะถอนรายได้อย่างไร',
-        a: 'ขอถอนได้เมื่อถึง 75 USD หลังยืนยันตัวตน (KYC) และเพิ่มวิธีรับเงินที่รองรับ เงินจะถูกพัก 72 ชั่วโมง ตรวจสอบ และจ่ายในรอบรายเดือนวันที่ 5 เมื่อมีการโอนจริง',
+        a: 'ขอถอนได้เมื่อถึง 20 USD หลังยืนยันตัวตน (KYC) และเพิ่มวิธีรับเงินที่รองรับ เงินจะถูกพัก 72 ชั่วโมง ตรวจสอบ และจ่ายในรอบรายเดือนวันที่ 5 เมื่อมีการโอนจริง',
       },
       {
         q: 'Sigo ปลอดภัยและสำหรับผู้ใหญ่เท่านั้นหรือไม่',
@@ -894,13 +894,13 @@ const COPY = {
     titleCity: '{place}の女性向け：プライベートチャットと通話収入 | Sigo',
     shortTitleCountry: '{place}の女性向け — Sigo',
     shortTitleCity: '{place}の女性向け — Sigo',
-    descCountry: '{place}の女性向けSigo活用法：公開フィードなしの非公開チャットと、承諾した有料通話による収入。取り分60%、最低出金75ドル、KYC必須。18歳以上。',
-    shortDescCountry: '{place}の女性向け：18歳以上の非公開チャット。公開フィードなし、おおよその距離表示、即時ブロック。選んだ有料通話で収入を得る機会も。',
-    descCity: '{city}（{country}）の女性向け：近くの大人と非公開チャット、選んだ有料通話で収入。取り分60%、最低出金75ドル、KYC必須。18歳以上。',
-    shortDescCity: '{city}の女性向け：18歳以上の非公開チャットと有料通話による収入。公開フィードなし、おおよその距離、即時ブロックに対応。',
+    descCountry: '{place}の女性向けSigo活用法：公開フィードは任意の非公開チャットと、承諾した有料通話による収入。取り分60%、最低出金20ドル、KYC必須。18歳以上。',
+    shortDescCountry: '{place}の女性向け：18歳以上の非公開チャット。公開フィードは任意、おおよその距離表示、即時ブロック。選んだ有料通話で収入を得る機会も。',
+    descCity: '{city}（{country}）の女性向け：近くの大人と非公開チャット、選んだ有料通話で収入。取り分60%、最低出金20ドル、KYC必須。18歳以上。',
+    shortDescCity: '{city}の女性向け：18歳以上の非公開チャットと有料通話による収入。公開フィードは任意、おおよその距離、即時ブロックに対応。',
     h1Country: '{country}で安全に話し、自分のペースで収入を得る。',
     h1City: '{city}で暮らす女性のための非公開チャットと通話収入。',
-    introCountry: 'Sigoは公開の場ではなく、非公開の会話のために作られた18歳以上向けアプリです。{country}では{cities}などの都市でも、女性は公開フィードなしで近くの大人と出会い、正確な位置を非公開にし、実際のお金になる有料通話を承諾するか自分で選べます。境界線もペースも料金も自分で決められます。収入を保証するものではありません。',
+    introCountry: 'Sigoは公開の場ではなく、非公開の会話のために作られた18歳以上向けアプリです。{country}では{cities}などの都市でも、女性は公開フィードは任意で近くの大人と出会い、正確な位置を非公開にし、実際のお金になる有料通話を承諾するか自分で選べます。境界線もペースも料金も自分で決められます。収入を保証するものではありません。',
     introCity: '{city}の{areas}周辺では、Sigoが公開フィードやフォロワー競争なしで近くの大人と会える非公開の場を女性に提供します。{note} 表示や位置情報は自分で管理でき、必要な確認を完了した後は承諾した有料通話で収入を得られます。',
     sections: [
       {
@@ -913,7 +913,7 @@ const COPY = {
       },
       {
         h: '知っておきたい出金条件',
-        p: '最低出金は75米ドルです。本人確認（KYC）を完了し、{country}で対応する受取方法を追加する必要があります。方法や対応国は異なります。収益は申請前に72時間保留され、支払いは毎月5日の月次バッチで処理され、実際に送金された後にのみ支払い済みとなります。収入は保証されません。',
+        p: '最低出金は20米ドルです。本人確認（KYC）を完了し、{country}で対応する受取方法を追加する必要があります。方法や対応国は異なります。収益は申請前に72時間保留され、支払いは毎週月曜日の週次バッチで処理され、実際に送金された後にのみ支払い済みとなります。収入は保証されません。',
       },
       {
         h: '明確な境界線から始める',
@@ -935,7 +935,7 @@ const COPY = {
       },
       {
         q: '収益はどうやって出金しますか？',
-        a: '75米ドルに達し、本人確認（KYC）と対応する受取方法の追加が済むと出金を申請できます。資金は72時間保留され、確認後、送金が行われた月次バッチ（毎月5日）で支払われます。',
+        a: '20米ドルに達し、本人確認（KYC）と対応する受取方法の追加が済むと出金を申請できます。資金は72時間保留され、確認後、送金が行われた週次バッチ（毎週月曜日）で支払われます。',
       },
       {
         q: 'Sigoは安全で大人専用ですか？',
@@ -966,13 +966,13 @@ const COPY = {
     titleCity: '{place} 여성을 위한 비공개 채팅·통화 수익 | Sigo',
     shortTitleCountry: '{place} 여성 — Sigo',
     shortTitleCity: '{place} 여성 — Sigo',
-    descCountry: '{place} 여성을 위한 Sigo: 공개 피드 없이 비공개 채팅하고, 수락한 유료 통화로 수익을 얻으세요. 수익 배분 60%, 최소 $75 출금, KYC 필요. 18+.',
-    shortDescCountry: '{place} 여성: 18+ 비공개 채팅, 공개 피드 없음, 대략적 거리와 즉시 차단. 원하는 유료 통화로 수익을 얻을 기회도 있습니다.',
-    descCity: '{city}, {country} 여성을 위한 Sigo: 가까운 성인과 비공개 채팅, 선택한 유료 통화로 수익. 수익 60%, 최소 $75, KYC 필요. 18+.',
-    shortDescCity: '{city} 여성: 18+ 비공개 채팅과 유료 통화 수익. 공개 피드 없이 대략적 거리 표시, 즉시 차단·신고 가능.',
+    descCountry: '{place} 여성을 위한 Sigo: 공개 피드는 선택이고 비공개 채팅하고, 수락한 유료 통화로 수익을 얻으세요. 수익 배분 60%, 최소 $20 출금, KYC 필요. 18+.',
+    shortDescCountry: '{place} 여성: 18+ 비공개 채팅, 공개 피드는 선택, 대략적 거리와 즉시 차단. 원하는 유료 통화로 수익을 얻을 기회도 있습니다.',
+    descCity: '{city}, {country} 여성을 위한 Sigo: 가까운 성인과 비공개 채팅, 선택한 유료 통화로 수익. 수익 60%, 최소 $20, KYC 필요. 18+.',
+    shortDescCity: '{city} 여성: 18+ 비공개 채팅과 유료 통화 수익. 공개 피드는 선택으로 대략적 거리 표시, 즉시 차단·신고 가능.',
     h1Country: '{country}에서 안전하게 대화하고 내 속도로 수익을 얻으세요.',
     h1City: '{city} 여성을 위한 비공개 채팅과 통화 수익.',
-    introCountry: 'Sigo는 공개 무대가 아닌 비공개 대화를 위해 만든 18세 이상 앱입니다. {country}의 {cities} 같은 도시에서도 여성은 공개 피드 없이 가까운 성인을 만나고, 정확한 위치를 비공개로 유지하며, 실제 돈이 될 수 있는 유료 통화를 수락할지 스스로 정할 수 있습니다. 경계와 속도, 가격은 직접 정하며 수익을 보장하지 않습니다.',
+    introCountry: 'Sigo는 공개 무대가 아닌 비공개 대화를 위해 만든 18세 이상 앱입니다. {country}의 {cities} 같은 도시에서도 여성은 공개 피드는 선택으로 가까운 성인을 만나고, 정확한 위치를 비공개로 유지하며, 실제 돈이 될 수 있는 유료 통화를 수락할지 스스로 정할 수 있습니다. 경계와 속도, 가격은 직접 정하며 수익을 보장하지 않습니다.',
     introCity: '{city}, 특히 {areas} 주변에서 Sigo는 공개 피드나 팔로워 경쟁 없이 가까운 성인을 만날 비공개 공간을 제공합니다. {note} 노출과 위치는 직접 관리하며, 필요한 인증을 마치면 선택한 유료 통화로 수익을 얻을 수 있습니다.',
     sections: [
       {
@@ -985,7 +985,7 @@ const COPY = {
       },
       {
         h: '꼭 알아야 할 출금 조건',
-        p: '최소 출금액은 75달러입니다. 신원 확인(KYC)을 완료하고 {country}에서 지원되는 수령 방법을 추가해야 하며 방법과 국가별 지원 여부는 다릅니다. 수익은 요청 전 72시간 보류되고, 지급은 매월 5일 월간 배치로 처리되며, 실제 송금이 완료된 뒤에만 지급 완료로 표시됩니다. 수익은 보장되지 않습니다.',
+        p: '최소 출금액은 20달러입니다. 신원 확인(KYC)을 완료하고 {country}에서 지원되는 수령 방법을 추가해야 하며 방법과 국가별 지원 여부는 다릅니다. 수익은 요청 전 72시간 보류되고, 지급은 매주 월요일 주간 배치로 처리되며, 실제 송금이 완료된 뒤에만 지급 완료로 표시됩니다. 수익은 보장되지 않습니다.',
       },
       {
         h: '명확한 경계로 시작하세요',
@@ -1007,7 +1007,7 @@ const COPY = {
       },
       {
         q: '수익은 어떻게 출금하나요?',
-        a: '75달러에 도달하고 신원 확인(KYC)과 지원되는 수령 방법을 추가하면 출금을 요청할 수 있습니다. 자금은 72시간 보류 후 검토되며 실제 송금 시 매월 5일 월간 배치로 지급됩니다.',
+        a: '20달러에 도달하고 신원 확인(KYC)과 지원되는 수령 방법을 추가하면 출금을 요청할 수 있습니다. 자금은 72시간 보류 후 검토되며 실제 송금 시 매주 월요일 주간 배치로 지급됩니다.',
       },
       {
         q: 'Sigo는 안전하고 성인 전용인가요?',
@@ -1038,18 +1038,18 @@ const COPY = {
     titleCity: '{place}女性：私密聊天与通话收益 | Sigo',
     shortTitleCountry: '{place}女性 — Sigo',
     shortTitleCity: '{place}女性 — Sigo',
-    descCountry: '{place}女性使用Sigo：没有公开动态，私密聊天更安心；设定每分钟价格，接受付费通话即可获得收入，平台抽成40%，你保留60%，满75美元可申请提现并需完成身份验证。仅限18岁以上使用。',
-    shortDescCountry: '{place}女性：18+私密聊天，无公开动态，距离仅为大致显示，可即时屏蔽和举报；也可选择接受付费通话获取收入。',
-    descCity: '{city}（{country}）女性使用Sigo：与附近成年人私密聊天，接受自己选择的付费通话获取收入。你保留60%，满75美元可提现，需完成身份验证。仅限18岁以上。',
-    shortDescCity: '{city}女性：18+私密聊天与付费通话收益。没有公开动态，距离仅为大致显示，支持即时屏蔽与举报。',
+    descCountry: '{place}女性使用Sigo：公开动态可选，私密聊天更安心；设定每分钟价格，接受付费通话即可获得收入，平台抽成40%，你保留60%，满20美元可申请提现并需完成身份验证。仅限18岁以上使用。',
+    shortDescCountry: '{place}女性：18+私密聊天，公开动态可选，距离仅为大致显示，可即时屏蔽和举报；也可选择接受付费通话获取收入。',
+    descCity: '{city}（{country}）女性使用Sigo：与附近成年人私密聊天，接受自己选择的付费通话获取收入。你保留60%，满20美元可提现，需完成身份验证。仅限18岁以上。',
+    shortDescCity: '{city}女性：18+私密聊天与付费通话收益。公开动态可选，距离仅为大致显示，支持即时屏蔽与举报。',
     h1Country: '在{country}安全聊天，按自己的节奏获得收入。',
     h1City: '为{city}女性提供的私密聊天与通话收益。',
-    introCountry: 'Sigo 是面向18岁以上成年人的私密聊天应用，而不是公开表演的舞台。在{country}，包括{cities}等城市，女性可以在没有公开动态的情况下认识附近成年人，隐藏精确位置，并自行决定是否接受可能带来真实收入的付费通话。边界、节奏和价格由你决定；这里不保证收入。',
-    introCity: '在{city}，尤其是{areas}一带，Sigo为女性提供没有公开动态和粉丝竞赛的私密空间，认识附近成年人。{note} 你可以控制自己的可见范围和位置；完成所需验证后，可选择接受付费通话并获取收入。',
+    introCountry: 'Sigo 是面向18岁以上成年人的私密聊天应用，而不是公开表演的舞台。在{country}，包括{cities}等城市，女性可以在公开动态可选的情况下认识附近成年人，隐藏精确位置，并自行决定是否接受可能带来真实收入的付费通话。边界、节奏和价格由你决定；这里不保证收入。',
+    introCity: '在{city}，尤其是{areas}一带，Sigo为女性提供动态可选、没有粉丝竞赛的私密空间，认识附近成年人。{note} 你可以控制自己的可见范围和位置；完成所需验证后，可选择接受付费通话并获取收入。',
     sections: [
       {
         h: '私密空间，而非公开舞台',
-        p: 'Sigo没有公开动态，也没有粉丝数。在{place}，你的资料只会按你的许可出现在发现中，附近距离只显示大致范围，绝不会显示地址或精确坐标。如果对话让你不舒服，可以停止回复、屏蔽或举报；对方不会收到被屏蔽通知。',
+        p: 'Sigo公开动态可选，也没有粉丝数。在{place}，你的资料只会按你的许可出现在发现中，附近距离只显示大致范围，绝不会显示地址或精确坐标。如果对话让你不舒服，可以停止回复、屏蔽或举报；对方不会收到被屏蔽通知。',
       },
       {
         h: '{place}的收益如何产生',
@@ -1057,7 +1057,7 @@ const COPY = {
       },
       {
         h: '需要了解的提现条件',
-        p: '最低提现金额为75美元。你必须完成身份验证（KYC）并添加{country}支持的收款方式；不同国家支持的方式和范围不同。收益在申请前需保留72小时，付款在每月5日按批次处理，只有实际转账完成后申请才会标记为已支付。不保证收入。',
+        p: '最低提现金额为20美元。你必须完成身份验证（KYC）并添加{country}支持的收款方式；不同国家支持的方式和范围不同。收益在申请前需保留72小时，付款在每周一按批次处理，只有实际转账完成后申请才会标记为已支付。不保证收入。',
       },
       {
         h: '从清晰的边界开始',
@@ -1079,7 +1079,7 @@ const COPY = {
       },
       {
         q: '如何提现收益？',
-        a: '达到75美元后，完成身份验证（KYC）并添加支持的收款方式即可申请提现。资金保留72小时并审核，在每月5日的批次中实际转账后支付。',
+        a: '达到20美元后，完成身份验证（KYC）并添加支持的收款方式即可申请提现。资金保留72小时并审核，在每周一的批次中实际转账后支付。',
       },
       {
         q: 'Sigo安全吗？是否仅限成年人？',
@@ -1110,18 +1110,18 @@ const COPY = {
     titleCity: 'Wanita di {place}: sembang peribadi & pendapatan | Sigo',
     shortTitleCountry: 'Wanita di {place} — Sigo',
     shortTitleCity: 'Wanita di {place} — Sigo',
-    descCountry: 'Wanita di {place}: bersembang peribadi tanpa suapan awam dan jana pendapatan daripada panggilan berbayar yang anda terima. 60% untuk anda, minimum $75 dengan KYC. 18+.',
-    shortDescCountry: 'Wanita di {place}: sembang peribadi 18+ tanpa suapan awam dan pendapatan daripada panggilan pilihan anda. Jarak anggaran dan sekatan segera.',
-    descCity: 'Wanita di {city}, {country}: bersembang peribadi dengan orang dewasa berdekatan dan jana pendapatan daripada panggilan pilihan anda. 60% untuk anda, $75 minimum, KYC. 18+.',
+    descCountry: 'Wanita di {place}: bersembang peribadi dengan suapan yang boleh dipilih dan jana pendapatan daripada panggilan berbayar yang anda terima. 60% untuk anda, minimum $20 dengan KYC. 18+.',
+    shortDescCountry: 'Wanita di {place}: sembang peribadi 18+ dengan suapan yang boleh dipilih dan pendapatan daripada panggilan pilihan anda. Jarak anggaran dan sekatan segera.',
+    descCity: 'Wanita di {city}, {country}: bersembang peribadi dengan orang dewasa berdekatan dan jana pendapatan daripada panggilan pilihan anda. 60% untuk anda, $20 minimum, KYC. 18+.',
     shortDescCity: 'Wanita di {city}: sembang peribadi 18+ dengan orang dewasa berdekatan dan pendapatan panggilan berbayar. Tanpa suapan awam, jarak anggaran, sekatan segera.',
     h1Country: 'Bersembang dengan selamat dan jana pendapatan ikut rentak anda di {country}.',
     h1City: 'Sembang peribadi dan pendapatan panggilan untuk wanita di {city}.',
-    introCountry: 'Sigo ialah aplikasi 18+ untuk perbualan peribadi, bukan pentas awam. Di {country}, termasuk bandar seperti {cities}, wanita boleh bertemu orang dewasa berdekatan tanpa suapan awam, menyimpan lokasi tepat secara peribadi dan memilih sama ada menerima panggilan berbayar yang boleh menjana wang sebenar. Anda menetapkan sempadan, rentak dan harga; tiada jaminan pendapatan di sini.',
-    introCity: 'Di {city}, terutamanya sekitar {areas}, Sigo memberi wanita ruang peribadi untuk bertemu orang dewasa berdekatan tanpa suapan awam atau perlumbaan pengikut. {note} Anda mengawal keterlihatan dan lokasi sendiri, dan boleh menjana pendapatan daripada panggilan berbayar yang anda pilih terima selepas pengesahan yang diperlukan.',
+    introCountry: 'Sigo ialah aplikasi 18+ untuk perbualan peribadi, bukan pentas awam. Di {country}, termasuk bandar seperti {cities}, wanita boleh bertemu orang dewasa berdekatan dengan suapan yang boleh dipilih, menyimpan lokasi tepat secara peribadi dan memilih sama ada menerima panggilan berbayar yang boleh menjana wang sebenar. Anda menetapkan sempadan, rentak dan harga; tiada jaminan pendapatan di sini.',
+    introCity: 'Di {city}, terutamanya sekitar {areas}, Sigo memberi wanita ruang peribadi untuk bertemu orang dewasa berdekatan dengan suapan yang boleh dipilih atau perlumbaan pengikut. {note} Anda mengawal keterlihatan dan lokasi sendiri, dan boleh menjana pendapatan daripada panggilan berbayar yang anda pilih terima selepas pengesahan yang diperlukan.',
     sections: [
       {
         h: 'Ruang peribadi, bukan pentas awam',
-        p: 'Sigo tiada suapan awam dan tiada kiraan pengikut. Di {place}, profil anda muncul dalam penerokaan hanya seperti yang anda benarkan, dan jarak kekal anggaran — bukan alamat atau koordinat tepat anda. Jika perbualan tidak selesa, berhenti membalas, sekat atau laporkan; orang lain tidak diberitahu bahawa anda menyekatnya.',
+        p: 'Sigo suapan adalah pilihan dan tiada kiraan pengikut. Di {place}, profil anda muncul dalam penerokaan hanya seperti yang anda benarkan, dan jarak kekal anggaran — bukan alamat atau koordinat tepat anda. Jika perbualan tidak selesa, berhenti membalas, sekat atau laporkan; orang lain tidak diberitahu bahawa anda menyekatnya.',
       },
       {
         h: 'Cara pendapatan berfungsi di {place}',
@@ -1129,7 +1129,7 @@ const COPY = {
       },
       {
         h: 'Syarat pengeluaran yang perlu diketahui',
-        p: 'Pengeluaran minimum ialah $75. Anda perlu melengkapkan pengesahan identiti (KYC) dan menambah kaedah pembayaran yang disokong di {country}; kaedah dan ketersediaan berbeza mengikut negara. Pendapatan ditahan 72 jam sebelum diminta, pembayaran diproses dalam kelompok bulanan pada hari ke-5, dan permintaan ditanda dibayar hanya selepas pemindahan benar-benar dibuat. Tiada jaminan pendapatan.',
+        p: 'Pengeluaran minimum ialah $20. Anda perlu melengkapkan pengesahan identiti (KYC) dan menambah kaedah pembayaran yang disokong di {country}; kaedah dan ketersediaan berbeza mengikut negara. Pendapatan ditahan 72 jam sebelum diminta, pembayaran diproses dalam kelompok mingguan pada hari Isnin, dan permintaan ditanda dibayar hanya selepas pemindahan benar-benar dibuat. Tiada jaminan pendapatan.',
       },
       {
         h: 'Mulakan dengan sempadan yang jelas',
@@ -1151,7 +1151,7 @@ const COPY = {
       },
       {
         q: 'Bagaimana saya boleh mengeluarkan pendapatan?',
-        a: 'Anda boleh meminta pengeluaran setelah mencapai $75, mengesahkan identiti (KYC) dan menambah kaedah pembayaran yang disokong. Dana ditahan 72 jam, disemak dan dibayar dalam kelompok bulanan pada hari ke-5 apabila pemindahan dibuat.',
+        a: 'Anda boleh meminta pengeluaran setelah mencapai $20, mengesahkan identiti (KYC) dan menambah kaedah pembayaran yang disokong. Dana ditahan 72 jam, disemak dan dibayar dalam kelompok mingguan pada hari Isnin apabila pemindahan dibuat.',
       },
       {
         q: 'Adakah Sigo selamat dan hanya untuk dewasa?',
@@ -1182,14 +1182,14 @@ const COPY = {
     titleCity: 'زنان {place}: چت خصوصی و درآمد تماس | Sigo',
     shortTitleCountry: 'زنان {place} — Sigo',
     shortTitleCity: 'زنان {place} — Sigo',
-    descCountry: 'زنان {place} در Sigo: چت خصوصی بدون فید عمومی و درآمد از تماس‌های پرداختی که می‌پذیرید. سهم ۶۰٪ شما، حداقل برداشت ۷۵ دلار با KYC. ویژه ۱۸+.',
-    shortDescCountry: 'زنان {place}: چت خصوصی ۱۸+ بدون فید عمومی، فاصله تقریبی و مسدودسازی فوری؛ امکان درآمد از تماس‌های پرداختی به انتخاب شما.',
+    descCountry: 'زنان {place} در Sigo: چت خصوصی فید عمومی اختیاری و درآمد از تماس‌های پرداختی که می‌پذیرید. سهم ۶۰٪ شما، حداقل برداشت ۷۵ دلار با KYC. ویژه ۱۸+.',
+    shortDescCountry: 'زنان {place}: چت خصوصی ۱۸+ با فید اختیاری، فاصله تقریبی و مسدودسازی فوری؛ امکان درآمد از تماس‌های پرداختی به انتخاب شما.',
     descCity: 'زنان {city}، {country} در Sigo: چت خصوصی با بزرگسالان نزدیک و درآمد از تماس‌های پرداختی که انتخاب می‌کنید. سهم ۶۰٪، حداقل ۷۵ دلار با KYC. ۱۸+.',
-    shortDescCity: 'زنان {city}: چت خصوصی ۱۸+ با بزرگسالان نزدیک و درآمد از تماس‌های پرداختی. بدون فید عمومی، فاصله تقریبی و مسدودسازی فوری.',
+    shortDescCity: 'زنان {city}: چت خصوصی ۱۸+ با بزرگسالان نزدیک و درآمد از تماس‌های پرداختی. فید عمومی اختیاری، فاصله تقریبی و مسدودسازی فوری.',
     h1Country: 'در {country} امن گفتگو کنید و با سرعت خودتان درآمد داشته باشید.',
     h1City: 'چت خصوصی و درآمد تماس برای زنان {city}.',
-    introCountry: 'Sigo اپلیکیشنی برای بزرگسالان ۱۸ سال به بالاست که برای گفتگوی خصوصی ساخته شده، نه صحنه عمومی. در {country} و شهرهایی مانند {cities}، زنان می‌توانند بدون فید عمومی با بزرگسالان نزدیک آشنا شوند، موقعیت دقیق خود را خصوصی نگه دارند و خودشان تصمیم بگیرند تماس‌های پرداختی را بپذیرند یا نه؛ تماس‌هایی که می‌توانند درآمد واقعی بسازند. مرزها، سرعت و قیمت را شما تعیین می‌کنید؛ هیچ تضمینی برای درآمد وجود ندارد.',
-    introCity: 'در {city}، به‌ویژه اطراف {areas}، Sigo فضایی خصوصی برای زنان فراهم می‌کند تا بدون فید عمومی و رقابت دنبال‌کننده با بزرگسالان نزدیک آشنا شوند. {note} نمایانی و موقعیت را خودتان کنترل می‌کنید و پس از تأیید لازم می‌توانید از تماس‌های پرداختی مورد قبول خود درآمد کسب کنید.',
+    introCountry: 'Sigo اپلیکیشنی برای بزرگسالان ۱۸ سال به بالاست که برای گفتگوی خصوصی ساخته شده، نه صحنه عمومی. در {country} و شهرهایی مانند {cities}، زنان می‌توانند فید عمومی اختیاری با بزرگسالان نزدیک آشنا شوند، موقعیت دقیق خود را خصوصی نگه دارند و خودشان تصمیم بگیرند تماس‌های پرداختی را بپذیرند یا نه؛ تماس‌هایی که می‌توانند درآمد واقعی بسازند. مرزها، سرعت و قیمت را شما تعیین می‌کنید؛ هیچ تضمینی برای درآمد وجود ندارد.',
+    introCity: 'در {city}، به‌ویژه اطراف {areas}، Sigo فضایی خصوصی برای زنان فراهم می‌کند تا فید عمومی اختیاری و رقابت دنبال‌کننده با بزرگسالان نزدیک آشنا شوند. {note} نمایانی و موقعیت را خودتان کنترل می‌کنید و پس از تأیید لازم می‌توانید از تماس‌های پرداختی مورد قبول خود درآمد کسب کنید.',
     sections: [
       {
         h: 'فضای خصوصی، نه صحنه عمومی',
@@ -1499,15 +1499,15 @@ const VE_COUNTRY_EXTRAS = [
   { href: '/es/ganar-dinero-desde-casa-venezuela-mujeres/', label: 'Ganar dinero desde casa en Venezuela' },
   { href: '/es/trabajar-desde-casa-venezuela-mujeres/', label: 'Trabajar desde casa paso a paso' },
   { href: '/es/videollamadas-pagadas-venezuela-mujeres/', label: 'Videollamadas pagadas' },
-  { href: '/es/retiro-ganancias-venezuela-mujeres/', label: 'Retirar por transferencia o cripto (USDC)' },
+  { href: '/es/retiro-ganancias-venezuela-mujeres/', label: 'Retirar por transferencia o cripto (USDT o USDC)' },
   { href: '/es/venezuela-mujeres-ganancias/', label: 'Ganancias para mujeres en Venezuela' },
 ];
 
 const VE_QUICK_FACTS = [
   '60 % para ti',
-  'Pago por transferencia o cripto (USDC)',
-  'Retiro desde 75 USD con KYC',
-  'Sin feed público',
+  'Pago por transferencia o cripto (USDT o USDC)',
+  'Retiro desde 20 USD con KYC',
+  'Feed opcional',
   'Solo adultos 18+',
 ];
 
@@ -1522,11 +1522,11 @@ const VE_STEPS = [
   },
   {
     h: 'Verifica tu identidad y solicita el retiro',
-    p: 'Al llegar a 75 USD completa el KYC y elige transferencia bancaria o cripto (USDC). Las ganancias se retienen 72 horas.',
+    p: 'Al llegar a 20 USD completa el KYC y elige transferencia bancaria o cripto (USDT o USDC). Las ganancias se retienen 72 horas.',
   },
   {
-    h: 'Cobra en el lote mensual del día 5',
-    p: 'Los pagos se procesan el día 5 y solo se marcan como pagados cuando se realizan de verdad. Los ingresos no están garantizados.',
+    h: 'Cobra en el lote semanal del lunes',
+    p: 'Los pagos se procesan el lunes y solo se marcan como pagados cuando se realizan de verdad. Los ingresos no están garantizados.',
   },
 ];
 
@@ -1629,7 +1629,7 @@ function buildLandingCards() {
             calculator: VE_EARN_CALCULATOR,
             share: {
               label: 'Compartir esta oportunidad por WhatsApp',
-              text: 'Mujeres en Venezuela: chat privado y llamadas pagadas que tú aceptas en Sigo. 60 % para ti y pagos por transferencia bancaria o cripto (USDC).',
+              text: 'Mujeres en Venezuela: chat privado y llamadas pagadas que tú aceptas en Sigo. 60 % para ti y pagos por transferencia bancaria o cripto (USDT o USDC).',
             },
             stepsKicker: 'Empieza hoy',
             stepsTitle: 'Cómo ganar dinero desde casa en Venezuela',
@@ -1698,7 +1698,7 @@ function buildLandingCards() {
                 },
                 { href: '/es/venezuela-mujeres/', label: 'Mujeres en Venezuela: chat privado y ganancias' },
                 { href: '/es/ganar-dinero-desde-casa-venezuela-mujeres/', label: 'Ganar dinero desde casa en Venezuela' },
-                { href: '/es/retiro-ganancias-venezuela-mujeres/', label: 'Retirar por transferencia o cripto (USDC)' },
+                { href: '/es/retiro-ganancias-venezuela-mujeres/', label: 'Retirar por transferencia o cripto (USDT o USDC)' },
               ]
             : []),
           earnWomenPath ? { href: earnWomenPath, label: cfg.labels.earn } : { href: earnPath, label: cfg.labels.earn },
@@ -1730,7 +1730,7 @@ function buildLandingCards() {
               calculator: VE_EARN_CALCULATOR,
               share: {
                 label: 'Compartir esta oportunidad por WhatsApp',
-                text: `Mujeres en ${city.name}: chat privado y llamadas pagadas que tú aceptas en Sigo. 60 % para ti y pagos por transferencia bancaria o cripto (USDC).`,
+                text: `Mujeres en ${city.name}: chat privado y llamadas pagadas que tú aceptas en Sigo. 60 % para ti y pagos por transferencia bancaria o cripto (USDT o USDC).`,
               },
             }
           : {}),

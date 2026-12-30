@@ -2,8 +2,9 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 import * as Crypto from 'expo-crypto';
-import { env } from '@/config/env';
 import { DataError } from '@/services/dataErrors';
+import { readLocalFileBytes } from '@/services/localFileBytes';
+import { uploadStorageBytes } from '@/services/storageUpload';
 import { supabase } from '@/services/supabase';
 import type { EarnEvidenceInput } from './types';
 
@@ -24,62 +25,6 @@ export interface PickedEvidence {
   durationSeconds: number | null;
   /** Yüklenecek hazır baytlar; orijinal görsel küçültüldüyse sıkıştırılmış sürümdür. */
   bytes: Uint8Array;
-}
-
-function readBytes(uri: string): Promise<Uint8Array> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('GET', uri);
-    xhr.responseType = 'arraybuffer';
-    xhr.timeout = 60000;
-    xhr.onload = () => {
-      if (xhr.response) resolve(new Uint8Array(xhr.response as ArrayBuffer));
-      else reject(new Error('empty_file'));
-    };
-    xhr.onerror = () => reject(new Error('read_failed'));
-    xhr.ontimeout = () => reject(new Error('read_timeout'));
-    xhr.onabort = () => reject(new Error('read_aborted'));
-    xhr.send();
-  });
-}
-
-/**
- * Storage'a doğrudan XHR ile yükler. Expo SDK 58'in global fetch'i ArrayBuffer
- * gövdesinde bazı cihazlarda takılabildiği için XHR + zaman aşımı kullanılır.
- */
-function uploadToStorage(path: string, bytes: Uint8Array, contentType: string, token: string): Promise<void> {
-  const body = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-  const baseUrl = env.supabaseUrl.replace(/\/+$/, '');
-  const url = `${baseUrl}/storage/v1/object/${BUCKET}/${path}`;
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', url);
-    xhr.timeout = 90000;
-    xhr.responseType = 'text';
-    xhr.setRequestHeader('authorization', `Bearer ${token}`);
-    xhr.setRequestHeader('apikey', env.supabaseKey);
-    xhr.setRequestHeader('content-type', contentType);
-    xhr.setRequestHeader('cache-control', 'max-age=3600');
-    xhr.setRequestHeader('x-upsert', 'false');
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        resolve();
-        return;
-      }
-      let reason = `storage_${xhr.status}`;
-      try {
-        const payload = JSON.parse(xhr.responseText || '{}') as { message?: string; error?: string };
-        if (payload.message || payload.error) reason = String(payload.message ?? payload.error);
-      } catch {
-        // yanıt JSON değilse durum koduyla devam et
-      }
-      reject(new Error(reason));
-    };
-    xhr.onerror = () => reject(new Error('network_error'));
-    xhr.ontimeout = () => reject(new Error('upload_timeout'));
-    xhr.onabort = () => reject(new Error('upload_aborted'));
-    xhr.send(body);
-  });
 }
 
 /**
@@ -105,7 +50,7 @@ async function contentHash(bytes: Uint8Array): Promise<string> {
 }
 
 async function prepareImage(asset: ImagePicker.ImagePickerAsset): Promise<PickedEvidence> {
-  const originalBytes = await readBytes(asset.uri).catch(() => {
+  const originalBytes = await readLocalFileBytes(asset.uri).catch(() => {
     throw new DataError('tasks.earn.error.uploadFailed');
   });
   if (originalBytes.byteLength === 0) throw new DataError('tasks.earn.error.evidenceInvalid');
@@ -130,7 +75,7 @@ async function prepareImage(asset: ImagePicker.ImagePickerAsset): Promise<Picked
     });
     const rendered = await context.renderAsync();
     const saved = await rendered.saveAsync({ compress: 0.82, format: SaveFormat.JPEG });
-    uploadBytes = await readBytes(saved.uri).catch(() => originalBytes);
+    uploadBytes = await readLocalFileBytes(saved.uri).catch(() => originalBytes);
     mimeType = 'image/jpeg';
     if (width && height) {
       outWidth = Math.max(1, Math.round(width * scale));
@@ -163,7 +108,7 @@ async function prepareVideo(asset: ImagePicker.ImagePickerAsset): Promise<Picked
   if (mime !== 'video/mp4' && mime !== 'video/quicktime') {
     throw new DataError('tasks.earn.error.fileType');
   }
-  const bytes = await readBytes(asset.uri).catch(() => {
+  const bytes = await readLocalFileBytes(asset.uri).catch(() => {
     throw new DataError('tasks.earn.error.uploadFailed');
   });
   if (bytes.byteLength === 0) throw new DataError('tasks.earn.error.evidenceInvalid');
@@ -263,7 +208,7 @@ export async function uploadTaskEvidence(
   // storage-js bazı cihazlarda ArrayBuffer gövdesiyle takılabiliyor; kimlik
   // doğrulamalı XHR + zaman aşımı kullanılır ki hata kullanıcıya hemen dönsün.
   try {
-    await uploadToStorage(path, picked.bytes, picked.mimeType, session.access_token);
+    await uploadStorageBytes(BUCKET, path, picked.bytes, picked.mimeType, session.access_token);
   } catch (caught) {
     throw new DataError(
       'tasks.earn.error.uploadFailed',

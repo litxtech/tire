@@ -1,3 +1,5 @@
+import type { CryptoAsset, CryptoNetwork } from '@/features/earnings/types';
+import type { AgencyPowerBreakdown } from '@/features/agencies/types';
 /**
  * Sigo Ajans Programı — mobil veri tipleri.
  *
@@ -83,6 +85,9 @@ export interface AgencyApplication {
   submitted_at: string | null;
   reviewed_at: string | null;
   created_at: string;
+  /** Ajans paneli giriş bilgilerinin gönderildiği e-posta ve gönderim zamanı. */
+  portal_email?: string | null;
+  portal_invited_at?: string | null;
 }
 
 export interface AgencyMembership {
@@ -188,6 +193,8 @@ export interface AgencyDashboard {
   }[] | null;
   monthly: { month: string; referrals: number; qualified: number }[] | null;
   countries: { country_code: string; referrals: number; qualified: number }[] | null;
+  /** Güç puanı kırılımı (son 30 gün); eski sunucuda null olabilir. */
+  power?: AgencyPowerBreakdown | null;
 }
 
 export interface AgencyTeamMember {
@@ -334,23 +341,22 @@ export interface AgencyPayoutProfile {
   verification_status: string;
   active: boolean;
   created_at: string;
+  /** Kripto varışlarında dolar; ağ yalnızca hedefi bildirir. */
+  crypto_network?: CryptoNetwork | null;
+  crypto_asset?: CryptoAsset | null;
+  crypto_address_masked?: string | null;
 }
 
-/** Kurumsal doğrulama panelinin belge türleri (sunucu sözlüğüyle birebir). */
-export type AgencyDocumentKind =
-  | 'business_registration'
-  | 'tax_document'
-  | 'id_document'
-  | 'proof_of_address'
-  | 'website_screenshot'
-  | 'contract'
-  | 'other';
-
+/**
+ * Ajans kurumu artık doğrulama için belge toplamaz. Bu satırlar yalnızca
+ * sistem kaldırılmadan önce yüklenmiş eski kayıtları gösterir; tür gevşek
+ * bırakıldı çünkü sunucu eski satırlarda eski sözlüğü döndürmeye devam edebilir.
+ */
 export type AgencyDocumentStatus = 'submitted' | 'accepted' | 'rejected' | 'removed';
 
 export interface AgencyDocumentRow {
   id: string;
-  kind: AgencyDocumentKind;
+  kind: string;
   storage_path: string;
   original_name: string | null;
   mime_type: string;
@@ -369,17 +375,21 @@ export interface AgencyVerificationOverview {
   agency_id: string;
   agency_status: string;
   verification_status: string;
-  required_kinds: AgencyDocumentKind[];
-  present_kinds: AgencyDocumentKind[];
-  missing_kinds: AgencyDocumentKind[];
+  /** Daima boş: doğrulama belge istemiyor. Eski istemciler için tutulur. */
+  required_kinds: string[];
+  present_kinds: string[];
+  missing_kinds: string[];
   documents: AgencyDocumentRow[];
   document_count: number;
   payout_profiles: AgencyVerificationPayoutProfile[];
+  /** En az bir etkin ödeme hesabı varsa true; admin onayı beklenmez. */
   payout_ready: boolean;
   agreement_accepted: boolean;
   contact_ready: boolean;
   can_submit: boolean;
   checklist: { key: string; done: boolean }[];
+  /** true: talep anında doğrulanır, yönetici kararı yok. */
+  auto_verified?: boolean;
 }
 
 export interface AgencyPayout {
@@ -414,12 +424,31 @@ export interface AgencySettings {
     primary_language: string | null;
     supported_languages: string[] | null;
     logo_url: string | null;
+    /** 20270228950000: ajans profilinin kapak resim. */
+    cover_url?: string | null;
+    /** R2 nesne anahtarları: görsel değişince/silinince eski nesne bundan silinir. */
+    logo_key?: string | null;
+    cover_key?: string | null;
+    /** Halka açık bio; boşsa sunucu `description`ı gösterir. */
+    public_bio?: string | null;
     description: string | null;
     website_url: string | null;
     contact_email: string | null;
     contact_phone: string | null;
     status: string;
     verification_status: string;
+    /** Ajans kimlik hesabı (profil sayfasının sahibi); henüz yoksa null. */
+    agency_user_id?: string | null;
+    /** Kimlik hesabının kullanıcı adı — "Ajans profilini gör" bağlantısı için. */
+    identity_username?: string | null;
+    identity_status?: string | null;
+    /** 20270228950000: ajansın kendi listeleme/başvuru/görünürlük anahtarları. */
+    listing_enabled?: boolean;
+    applications_open?: boolean;
+    show_team?: boolean;
+    show_rates?: boolean;
+    show_volume?: boolean;
+    highlights?: { label: string; value: string }[] | null;
     created_at: string;
   };
   role: AgencyRole;
@@ -433,6 +462,10 @@ export interface AgencyAgreementDoc {
   terms_hash: string;
   effective_from: string | null;
   accepted?: boolean;
+  /** Sunucunun gerçekten döndürdüğü dil; çeviri yoksa 'en'. */
+  locale?: string;
+  /** İstenen dil bulunamadı ve başka bir dile düşüldüyse true. */
+  fallback?: boolean;
 }
 
 export interface AgencyAgreements {
@@ -476,6 +509,17 @@ export interface AgencyCreatorMembershipRow {
   gifts_30d_coins: number;
   calls_30d: number;
   minutes_30d: number;
+  /**
+   * Üreticinin içerik geçmişi: ajans analizi kullanıcı bazında bunu gösterir.
+   * Alanlar sunucu migrationıyla gelir, o yüzden isteğe bağlıdır (eski sürüm
+   * bu anahtarları dönürmez) ve ekranda `?? 0` ile okunur.
+   */
+  stories_30d?: number;
+  stories_all?: number;
+  lives_30d?: number;
+  live_minutes_30d?: number;
+  live_minutes_all?: number;
+  live_peak_viewers?: number;
   last_active_at: string | null;
 }
 
@@ -620,4 +664,263 @@ export interface AgencyReport {
   }[] | null;
   countries: { country_code: string; referrals: number; qualified: number }[] | null;
   codes: { code: string; campaign_name: string | null; attributions: number }[] | null;
+}
+
+// ---------------------------------------------------------------------------
+// Canlı yayın izleme (agency_live_monitor / agency_creator_earnings_breakdown)
+// Sunucu yalnızca güvenilir olaylardan ölçülen süreleri ve doğrulanmış
+// earnings_ledger / agency_commission_ledger satırlarından türetilen tutarları
+// döndürür. İstemci hiçbir alanı yeniden hesaplamaz.
+// ---------------------------------------------------------------------------
+export type AgencyLiveStatus =
+  | 'LIVE'
+  | 'PAUSED'
+  | 'ONLINE'
+  | 'OFFLINE'
+  | 'COMPLETED'
+  | 'INCOMPLETE'
+  | 'NOT_STARTED'
+  | 'SUSPENDED';
+
+export type AgencyLiveGoalStatus = 'COMPLETED' | 'IN_PROGRESS' | 'NOT_STARTED';
+
+export interface AgencyLiveSummary {
+  total_creators: number;
+  active_creators: number;
+  pending_creators: number;
+  live_now: number;
+  paused_now: number;
+  online_now: number;
+  completed_today: number;
+  incomplete_today: number;
+  not_started_today: number;
+  suspended_now: number;
+  today_seconds_total: number;
+  range_seconds_total: number;
+  month_seconds_total: number;
+  today_net_minor: number;
+  today_gross_minor: number;
+  month_net_minor: number;
+  today_agency_commission_minor: number;
+  month_agency_commission_minor: number;
+}
+
+export interface AgencyLiveCreatorRow {
+  creator_user_id: string;
+  username: string | null;
+  display_name: string | null;
+  avatar_url: string | null;
+  country_code: string | null;
+  membership_status: CreatorStatus;
+  status: AgencyLiveStatus;
+  live_status: 'LIVE' | 'PAUSED' | 'ONLINE' | 'OFFLINE';
+  goal_status: AgencyLiveGoalStatus;
+  session_status: 'live' | 'paused' | 'ended' | null;
+  is_live: boolean;
+  live_started_at: string | null;
+  live_seconds_now: number;
+  today_seconds: number;
+  range_seconds: number;
+  weekly_seconds: number;
+  monthly_seconds: number;
+  daily_target_seconds: number;
+  weekly_target_seconds: number;
+  monthly_target_seconds: number;
+  today_remaining_seconds: number;
+  today_extra_seconds: number;
+  today_completion_bps: number;
+  month_completion_bps: number;
+  today_net_minor: number;
+  today_gross_minor: number;
+  month_net_minor: number;
+  today_commission_minor: number;
+  month_commission_minor: number;
+  currency: string;
+  last_seen_at: string | null;
+  last_live_at: string | null;
+  last_activity_at: string | null;
+}
+
+export interface AgencyLiveMonitor {
+  server_time: string;
+  from: string;
+  to: string;
+  currency: string;
+  summary: AgencyLiveSummary;
+  filtered_total: number;
+  creators: AgencyLiveCreatorRow[];
+}
+
+export interface AgencyEarningsBreakdownSource {
+  entry_type: string;
+  entries: number;
+  gross_minor: number;
+  platform_commission_minor: number;
+  net_minor: number;
+  pending_minor: number;
+  available_minor: number;
+  paid_minor: number;
+  reversed_minor: number;
+}
+
+export interface AgencyCreatorEarningsBreakdown {
+  from: string;
+  to: string;
+  currency: string;
+  sources: AgencyEarningsBreakdownSource[];
+  totals: {
+    entries: number;
+    gross_minor: number;
+    platform_commission_minor: number;
+    net_minor: number;
+    pending_minor: number;
+    available_minor: number;
+    paid_minor: number;
+    reversed_minor: number;
+  };
+  unpriced_entries: number;
+  agency_commission_minor: number;
+  note: 'verified_ledger_only';
+}
+
+export interface AgencyLiveMonitorQuery {
+  from?: string | null;
+  to?: string | null;
+  status?: string | null;
+  search?: string | null;
+  limit?: number;
+  offset?: number;
+}
+
+// ------------------------------------------------------------------ Contact
+// Ajans iletişim talepleri (`agency_contact_requests` tablosu, RPC-only).
+export type AgencyContactCategory = 'general' | 'bank' | 'payout' | 'verification' | 'technical';
+export type AgencyContactStatus = 'new' | 'in_progress' | 'resolved' | 'closed';
+
+export interface AgencyContactRequest {
+  id: string;
+  agency_id: string | null;
+  agency_name?: string | null;
+  category: AgencyContactCategory;
+  subject: string;
+  message: string;
+  status: AgencyContactStatus;
+  source: string;
+  created_at: string;
+  updated_at: string;
+  resolved_at: string | null;
+  /** Yalnızca yönetim yanıtlarında dolu gelir; kullanıcı listesinde null'dır. */
+  admin_note?: string | null;
+  /** Kullanıcı listesinde talebi oluşturan e-posta (maskesiz değil, kendi hesabı). */
+  requester_email?: string | null;
+  requester_username?: string | null;
+}
+
+export interface AgencyContactRequestPage {
+  rows: AgencyContactRequest[];
+  total: number;
+}
+
+// ------------------------------------------------- Görüşme içi paket satışları
+// Ajans üyelerinin görüntülü görüşme sırasında karşı tarafa sattırdığı coin
+// paketleri (20270413000000_call_package_sales). Sunucu yalnızca ödenmiş ve
+// gerçek (live) satışları döndürür; tutar/coin istemcide hesaplanmaz.
+export interface AgencyInCallSaleRow {
+  id: string;
+  call_id: string;
+  host_id: string;
+  host_username: string | null;
+  host_avatar_url: string | null;
+  host_country: string | null;
+  buyer_id: string;
+  buyer_username: string | null;
+  buyer_avatar_url: string | null;
+  buyer_country: string | null;
+  package_code: string;
+  package_name: string;
+  base_coins: number;
+  bonus_coins: number;
+  total_coins: number;
+  amount_minor: number;
+  currency: string;
+  provider: string;
+  payment_method: string | null;
+  call_price_per_minute: number | null;
+  call_duration_seconds: number | null;
+  call_answered_at: string | null;
+  call_ended_at: string | null;
+  paid_at: string | null;
+  created_at: string;
+}
+
+export interface AgencyInCallSalesSummary {
+  paid_count: number;
+  paid_amount_minor: number;
+  paid_coins: number;
+  paid_count_30d: number;
+  paid_amount_minor_30d: number;
+  paid_coins_30d: number;
+  creator_count: number;
+  currency: string;
+}
+
+export interface AgencyInCallSalesPage {
+  agency_id: string;
+  currency: string;
+  summary: AgencyInCallSalesSummary;
+  total: number;
+  limit: number;
+  offset: number;
+  rows: AgencyInCallSaleRow[];
+}
+
+export interface AgencyInCallSalesQuery {
+  from?: string | null;
+  to?: string | null;
+  search?: string | null;
+  limit?: number;
+  offset?: number;
+}
+
+// --------------------------------------------------------- Üretici önerileri
+// Ajansı olmayan, aktif, yetişkin, görünür ve doğrulanmış/kadın hesaplar
+// (agency_creator_suggestions). Eylem çağrıları sunucudaki hareket özetinden
+// gelir; öneri listesi davet akışına (`inviteCreator`) beslenir.
+export interface AgencyCreatorSuggestion {
+  user_id: string;
+  username: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  avatar_url: string | null;
+  bio: string | null;
+  country_code: string | null;
+  price_per_minute: number | null;
+  is_online: boolean;
+  last_seen_at: string | null;
+  calls_30d: number;
+  minutes_30d: number;
+  calls_all: number;
+  minutes_all: number;
+  stories_30d: number;
+  stories_all: number;
+  lives_30d: number;
+  live_minutes_30d: number;
+  live_minutes_all: number;
+  live_peak_viewers: number;
+  created_at: string;
+}
+
+export interface AgencyCreatorSuggestionsPage {
+  agency_id: string;
+  total: number;
+  limit: number;
+  offset: number;
+  rows: AgencyCreatorSuggestion[];
+}
+
+export interface AgencyCreatorSuggestionsQuery {
+  search?: string | null;
+  onlineOnly?: boolean;
+  limit?: number;
+  offset?: number;
 }

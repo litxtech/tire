@@ -418,6 +418,98 @@
     }
   }, 15000);
 
+  /* ---------- Birinci taraf aksiyon ölçümü ---------- */
+  // GA4 ve consent banner'ından bağımsız çalışır: siteden mağazaya giden her
+  // dokunuş kendi veritabanımızda da satır olur (visitor_events: source='web',
+  // type='action', name='store_click'). Böylece "web sitesinden kaç kişi
+  // Play/App Store'a yöneldi" sayısı GA4 erişimi olmadan da okunabilir.
+  var STORE_HOSTS = [
+    ["play.google.com", "play"],
+    ["market.android.com", "play"],
+    ["apps.apple.com", "app_store"],
+    ["itunes.apple.com", "app_store"]
+  ];
+  var UTM_KEYS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
+
+  function action(name, meta) {
+    var safe = clean(name, 60);
+    if (!/^[a-z0-9][a-z0-9_.:-]{0,59}$/.test(safe)) return;
+    var payload = { type: "action", name: safe, path: pathNow() };
+    if (meta && typeof meta === "object") payload.meta = meta;
+    send(payload, true);
+  }
+
+  function langOf(path) {
+    var first = clean((String(path || "").split("/")[1] || "").toLowerCase(), 8);
+    return /^[a-z]{2}(-[a-z]{2,3})?$/.test(first) ? first : "";
+  }
+
+  function storeOf(href, link) {
+    var declared = link && link.getAttribute ? link.getAttribute("data-track-store") : "";
+    if (declared) return clean(declared, 20);
+    for (var i = 0; i < STORE_HOSTS.length; i += 1) {
+      if (href.indexOf(STORE_HOSTS[i][0]) !== -1) return STORE_HOSTS[i][1];
+    }
+    return "";
+  }
+
+  function hrefUtm(href) {
+    var out = {};
+    if (!href || !window.URL) return out;
+    try {
+      var url = new URL(href, window.location.origin);
+      for (var i = 0; i < UTM_KEYS.length; i += 1) {
+        var value = (url.searchParams.get(UTM_KEYS[i]) || "").trim();
+        if (value) out[UTM_KEYS[i]] = clean(value, 48);
+      }
+      // Play bağlantıları işareti `referrer=` içinde taşır (utm_… & utm_…).
+      if (!out.utm_source) {
+        var decoded = decodeURIComponent(url.searchParams.get("referrer") || "");
+        if (decoded) {
+          try {
+            var inner = new URL("https://referrer.invalid/?" + decoded.replace(/^.*[?]/, ""));
+            for (var j = 0; j < UTM_KEYS.length; j += 1) {
+              var innerValue = (inner.searchParams.get(UTM_KEYS[j]) || "").trim();
+              if (innerValue && !out[UTM_KEYS[j]]) out[UTM_KEYS[j]] = clean(innerValue, 48);
+            }
+          } catch (e) {
+            // çözülemeyen referrer: utm alanları boş kalır, tıklama yine sayılır
+          }
+        }
+      }
+    } catch (e) {
+      // geçersiz href: yalnızca mağaza hedefi yazılır
+    }
+    return out;
+  }
+
+  document.addEventListener("click", function (event) {
+    try {
+      var node = event.target;
+      if (!node || typeof node.closest !== "function") return;
+      var link = node.closest("a[href]");
+      if (!link) return;
+      var href = link.href || "";
+      var store = storeOf(href, link);
+      if (!store) return;
+      var meta = {
+        store: store,
+        slot: clean(link.getAttribute("data-cta-slot") || "page", 24)
+      };
+      var lang = langOf(pathNow());
+      if (lang) meta.language = lang;
+      var utm = hrefUtm(href);
+      for (var key in utm) {
+        if (Object.prototype.hasOwnProperty.call(utm, key)) meta[key] = utm[key];
+      }
+      action("store_click", meta);
+    } catch (e) {
+      // ölçüm tıklamayı asla engellemez
+    }
+  }, true);
+
+  window.sigoActivity = { action: action, visitorId: function () { return vid; } };
+
   captureAcquisition();
   view(pathNow(), document.referrer || "");
 })();

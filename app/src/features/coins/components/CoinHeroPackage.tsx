@@ -25,6 +25,8 @@ interface CoinHeroPackageProps {
   displayPrice: string;
   configured: boolean;
   buying: boolean;
+  /** Mağaza kataloğunda fiyatı olmayan SKU: vitrin durur ama satın alma kapalıdır. */
+  unavailable?: boolean;
   onBuy: () => void;
   palette: CoinPackageCardPalette;
   /** En verimsiz pakete göre avantaj yüzdesi; gerçek bir fark varsa gösterilir. */
@@ -42,6 +44,7 @@ export function CoinHeroPackage({
   displayPrice,
   configured,
   buying,
+  unavailable = false,
   onBuy,
   palette,
   valuePercent,
@@ -57,10 +60,14 @@ export function CoinHeroPackage({
       accessibilityLabel={`${title} · ${formatNumberValue(pkg.totalCoins, locale)} ${t(
         'wallet.coinUnit'
       )} · ${displayPrice} · ${t('wallet.buy')}`}
-      accessibilityState={{ disabled: !configured || buying }}
-      disabled={!configured || buying}
+      accessibilityState={{ disabled: !configured || buying || unavailable }}
+      disabled={!configured || buying || unavailable}
       onPress={onBuy}
-      style={({ pressed }) => [styles.wrap, { shadowColor: palette.shadow }, pressed ? styles.pressed : null]}
+      style={({ pressed }) => [
+        styles.wrap,
+        { shadowColor: palette.shadow, opacity: unavailable ? 0.62 : 1 },
+        pressed ? styles.pressed : null,
+      ]}
     >
       <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.body}>
         <View pointerEvents="none" style={styles.glowTop} />
@@ -118,7 +125,7 @@ export function CoinHeroPackage({
           </AppText>
         </View>
 
-        {configured ? (
+        {configured && !unavailable ? (
           <View style={[styles.cta, { backgroundColor: '#FFFFFF' }]}>
             {buying ? (
               <ActivityIndicator size="small" color={palette.accent} />
@@ -149,7 +156,7 @@ export function CoinHeroPackage({
           <View style={styles.lockRow}>
             <Ionicons name="lock-closed" size={11} color="rgba(255,255,255,0.86)" />
             <AppText variant="small" color="rgba(255,255,255,0.86)" numberOfLines={1}>
-              {t('wallet.paymentPending')}
+              {unavailable ? t('wallet.packageNotOnSale') : t('wallet.paymentPending')}
             </AppText>
           </View>
         )}

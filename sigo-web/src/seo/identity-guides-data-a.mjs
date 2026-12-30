@@ -2,7 +2,7 @@
 // pages, part A: English, Turkish, Spanish, Arabic, Filipino, Portuguese,
 // French, German, Russian. Written per language; no machine translation and
 // no orientation-matching promises. Every page states the real product: 18+
-// private chat, no public feed, no orientation filter, written-message
+// private chat, an optional feed and no orientation filter, written-message
 // translation only, consent-only calls and approximate distance.
 
 export const IDENTITY_GUIDE_PACKS_A = {
@@ -22,12 +22,12 @@ export const IDENTITY_GUIDE_PACKS_A = {
       slug: 'gay-friends-worldwide-chat',
       title: 'Gay friends worldwide — private chat on Sigo',
       description:
-        'Meet gay adults from around the world on Sigo. Private 18+ chats, in-chat translation, no public feed and block tools. Free to download.',
+        'Meet gay adults from around the world on Sigo. Private 18+ chats, in-chat translation, block tools. Free to download.',
       h1: 'Gay friends from around the world, one private chat away.',
       intro:
         'The best conversations often start with someone on the other side of the world. Sigo is an 18+ chat app where you can meet people from different countries, be open about who you are and enjoy relaxed, private conversations at your own pace.',
       facts: [
-        'Private 18+ chats, no public feed',
+        'Private 18+ chats, feed optional',
         'Written-message translation in chat',
         'Approximate distance only, never your address',
         'Block and report whenever you want',
@@ -43,7 +43,7 @@ export const IDENTITY_GUIDE_PACKS_A = {
         ],
         [
           'Your privacy stays in your hands',
-          'There is no public timeline where others can browse your messages. Location is optional and nearby discovery shows only an approximate distance. You decide whether to turn on the camera or accept a voice call, and a call only starts when both people agree.',
+          'Your chat messages never go on public display. Location is optional and nearby discovery shows only an approximate distance. You decide whether to turn on the camera or accept a voice call, and a call only starts when both people agree.',
         ],
         [
           'A calm, respectful way to make friends',
@@ -57,7 +57,7 @@ export const IDENTITY_GUIDE_PACKS_A = {
         ],
         [
           'Does Sigo match me by orientation?',
-          'No. Sigo has no orientation filter and no public feed. There is an optional gender field (woman, man, other or not specified) and profile text where you can describe yourself in your own words, but you choose who to talk to.',
+          'No. Sigo has no orientation filter, and the feed is optional. There is an optional gender field (woman, man, other or not specified) and profile text where you can describe yourself in your own words, but you choose who to talk to.',
         ],
         [
           'Can I chat with people who speak another language?',
@@ -77,20 +77,20 @@ export const IDENTITY_GUIDE_PACKS_A = {
       slug: 'lesbian-friends-worldwide-chat',
       title: 'Lesbian friends worldwide — private chat on Sigo',
       description:
-        'Meet lesbian adults from around the world on Sigo. Private 18+ chats, in-chat translation, no public feed and consent-first calls. Free to download.',
+        'Meet lesbian adults from around the world on Sigo. Private 18+ chats, in-chat translation, an optional feed and consent-first calls. Free to download.',
       h1: 'Lesbian friends around the world, ready for a real conversation.',
       intro:
         'Finding people who understand your world should feel easy and safe. Sigo is an 18+ app for private chat and consent-first calls, so you can meet women and other adults from different countries, talk about what matters to you and enjoy friendly conversation without a public audience.',
       facts: [
-        'Private chats, no public timeline',
+        'Private chats, no feed you have to post to',
         'In-chat translation for written messages',
         'Calls only start when both agree',
         'Approximate distance shown, never your address',
       ],
       sections: [
         [
-          'Friendship without a public timeline',
-          'Sigo has no public feed and no follower race. Your conversations stay between you and the people you choose. Share your story when you feel ready, at your own pace, and keep the details you prefer private.',
+          'Friendship without a follower race',
+          'Sigo has no follower race. Your conversations stay between you and the people you choose. Share your story when you feel ready, at your own pace, and keep the details you prefer private.',
         ],
         [
           'Talk across borders with in-chat translation',
@@ -112,7 +112,7 @@ export const IDENTITY_GUIDE_PACKS_A = {
         ],
         [
           'Is there a public feed or follower count?',
-          'No. Sigo has no public timeline and no follower count. Chats, photos and voice notes stay in private conversations.',
+          'There is no follower count, and posting to the feed is optional. Chats, photos and voice notes stay in private conversations.',
         ],
         [
           'Do I have to accept calls or share my location?',
@@ -167,7 +167,7 @@ export const IDENTITY_GUIDE_PACKS_A = {
         ],
         [
           'Gizliliğiniz sizin elinizde',
-          'Mesajlarınızın başkaları tarafından görülebildiği herkese açık bir akış yok. Konum isteğe bağlıdır ve yakındaki kişiler yalnızca yaklaşık mesafe gösterilir. Kamerayı açıp açmamak veya sesli aramayı kabul etmek size bağlıdır; arama ancak iki taraf da isteyince başlar.',
+          'Mesajlarınızın herkesin görebildiği bir akış yok; akış paylaşımı tamamen isteğe bağlı. Konum isteğe bağlıdır ve yakındaki kişiler yalnızca yaklaşık mesafe gösterilir. Kamerayı açıp açmamak veya sesli aramayı kabul etmek size bağlıdır; arama ancak iki taraf da isteyince başlar.',
         ],
         [
           'Arkadaşlık için sakin ve saygılı bir yol',
@@ -206,7 +206,7 @@ export const IDENTITY_GUIDE_PACKS_A = {
       intro:
         'Sizi anlayan insanları bulmak kolay ve güvenli olmalı. Sigo, özel sohbet ve karşılıklı onaylı aramalar için 18 yaş üstü bir uygulamadır; farklı ülkelerden kadınlar ve diğer yetişkinlerle tanışabilir, size önemli gelen konuları konuşabilir ve herkese açık bir seyirci olmadan keyifli sohbet edebilirsiniz.',
       facts: [
-        'Özel sohbet, herkese açık akış yok',
+        'Özel sohbet, paylaşım isteğe bağlı',
         'Yazılı mesajlarda sohbet içi çeviri',
         'Onay olmadan arama başlamaz',
         'Yalnızca yaklaşık mesafe gösterilir',
@@ -270,12 +270,12 @@ export const IDENTITY_GUIDE_PACKS_A = {
       slug: 'amigos-gay-chat',
       title: 'Amigos gay en todo el mundo — chat privado en Sigo',
       description:
-        'Conoce a adultos gay de todo el mundo en Sigo. Chats privados 18+, traducción en el chat, sin feed público y bloqueo. Descarga gratis.',
+        'Conoce a adultos gay de todo el mundo en Sigo. Chats privados 18+, traducción en el chat, con feed opcional y bloqueo. Descarga gratis.',
       h1: 'Amigos gay de todo el mundo, a un chat privado de distancia.',
       intro:
         'Las mejores conversaciones suelen empezar con alguien al otro lado del mundo. Sigo es una app de chat para mayores de 18 años donde puedes conocer a personas de distintos países, hablar de ti con confianza y disfrutar de charlas privadas y tranquilas a tu ritmo.',
       facts: [
-        'Chats privados 18+, sin feed público',
+        'Chats privados 18+, con feed opcional',
         'Traducción de mensajes escritos en el chat',
         'Solo distancia aproximada, nunca tu dirección',
         'Bloquea y denuncia cuando quieras',
@@ -305,7 +305,7 @@ export const IDENTITY_GUIDE_PACKS_A = {
         ],
         [
           '¿Sigo me empareja por orientación?',
-          'No. Sigo no tiene filtro de orientación ni feed público. Hay un campo de género opcional (mujer, hombre, otro o sin especificar) y un texto de perfil donde puedes describirte con tus palabras, pero tú eliges con quién hablar.',
+          'No. Sigo no tiene filtro de orientación y el feed es opcional. Hay un campo de género opcional (mujer, hombre, otro o sin especificar) y un texto de perfil donde puedes describirte con tus palabras, pero tú eliges con quién hablar.',
         ],
         [
           '¿Puedo chatear con personas que hablan otro idioma?',
@@ -325,7 +325,7 @@ export const IDENTITY_GUIDE_PACKS_A = {
       slug: 'amigas-lesbianas-chat',
       title: 'Amigas lesbianas en todo el mundo — chat privado en Sigo',
       description:
-        'Conoce a mujeres lesbianas de todo el mundo en Sigo. Chats privados 18+, traducción en el chat, sin feed público y llamadas con consentimiento. Descarga gratis.',
+        'Conoce a mujeres lesbianas de todo el mundo en Sigo. Chats privados 18+, traducción en el chat, con feed opcional y llamadas con consentimiento. Descarga gratis.',
       h1: 'Amigas lesbianas de todo el mundo, listas para una charla de verdad.',
       intro:
         'Encontrar a personas que entiendan tu mundo debería ser fácil y seguro. Sigo es una app para mayores de 18 años de chat privado y llamadas con consentimiento, para conocer a mujeres y otros adultos de diferentes países, hablar de lo que te importa y disfrutar de una conversación amistosa sin público.',
@@ -338,7 +338,7 @@ export const IDENTITY_GUIDE_PACKS_A = {
       sections: [
         [
           'Amistad sin un muro público',
-          'Sigo no tiene feed público ni carrera de seguidores. Tus conversaciones quedan entre tú y las personas que elijas. Comparte tu historia cuando te sientas preparada, a tu ritmo, y guarda para ti los detalles que prefieras.',
+          'En Sigo el feed es opcional y no hay carrera de seguidores. Tus conversaciones quedan entre tú y las personas que elijas. Comparte tu historia cuando te sientas preparada, a tu ritmo, y guarda para ti los detalles que prefieras.',
         ],
         [
           'Habla sin fronteras con traducción en el chat',
@@ -429,7 +429,7 @@ export const IDENTITY_GUIDE_PACKS_A = {
         ],
         [
           'هل يطابقني Sigo حسب التوجه؟',
-          'لا. لا يوجد في Sigo مرشّح للتوجه ولا موجز عام. هناك حقل جنس اختياري (امرأة، رجل، آخر أو غير محدد) ونص للملف الشخصي تصف فيه نفسك بكلماتك، لكنك أنت من يختار مع من يتحدث.',
+          'لا. لا يوجد في Sigo مرشّح للتوجه والموجز اختياري. هناك حقل جنس اختياري (امرأة، رجل، آخر أو غير محدد) ونص للملف الشخصي تصف فيه نفسك بكلماتك، لكنك أنت من يختار مع من يتحدث.',
         ],
         [
           'هل يمكنني الدردشة مع أشخاص يتحدثون لغة أخرى؟',
@@ -454,7 +454,7 @@ export const IDENTITY_GUIDE_PACKS_A = {
       intro:
         'العثور على أشخاص يفهمون عالمك يجب أن يكون سهلًا وآمنًا. Sigo تطبيق لمن هم في الثامنة عشرة فأكثر للدردشة الخاصة والمكالمات بموافقة الطرفين، لتتعرفي إلى نساء وبالغين آخرين من بلدان مختلفة، وتتحدثي عمّا يهمك، وتستمتعي بمحادثة ودية بعيدًا عن الأعين.',
       facts: [
-        'دردشات خاصة بلا موجز عام',
+        'دردشات خاصة بموجز اختياري',
         'ترجمة الرسائل المكتوبة في المحادثة',
         'المكالمات لا تبدأ دون موافقة',
         'مسافة تقريبية فقط',
@@ -518,12 +518,12 @@ export const IDENTITY_GUIDE_PACKS_A = {
       slug: 'kaibigang-gay-chat',
       title: 'Mga kaibigang gay sa buong mundo — pribadong chat sa Sigo',
       description:
-        'Makilala ang mga gay adults mula sa buong mundo sa Sigo. Pribadong 18+ na chat, translation sa chat, walang public feed, may block at report. Libreng i-download.',
+        'Makilala ang mga gay adults mula sa buong mundo sa Sigo. Pribadong 18+ na chat, translation sa chat, opsyonal ang feed, may block at report. Libreng i-download.',
       h1: 'Mga kaibigang gay mula sa kabilang dulo ng mundo, isang pribadong chat lang ang layo.',
       intro:
         "Maraming magagandang usapan ang nagsisimula sa taong nasa kabilang dulo ng mundo. Ang Sigo ay 18+ na chat app kung saan puwede kang makilala ang mga tao mula sa iba't ibang bansa, maging bukas tungkol sa sarili mo, at mag-enjoy sa tahimik at pribadong usapan sa sariling bilis.",
       facts: [
-        'Pribadong 18+ chat, walang public feed',
+        'Pribadong 18+ chat, opsyonal ang feed',
         'Translation ng nakasulat na mensahe sa chat',
         'Approximate na distansya lang, hindi address mo',
         'Mag-block at mag-report kahit kailan',
@@ -539,7 +539,7 @@ export const IDENTITY_GUIDE_PACKS_A = {
         ],
         [
           'Nasa kamay mo ang privacy',
-          'Walang public timeline kung saan makikita ng iba ang mga mensahe mo. Opsyonal ang lokasyon at approximate na distansya lang ang ipinapakita sa nearby discovery. Ikaw ang magpapasya kung bubuksan ang camera o tatanggap ng voice call, at magsisimula lang ang tawag kapag pareho kayong pumayag.',
+          'Opsyonal ang feed kung saan makikita ng iba ang mga mensahe mo. Opsyonal ang lokasyon at approximate na distansya lang ang ipinapakita sa nearby discovery. Ikaw ang magpapasya kung bubuksan ang camera o tatanggap ng voice call, at magsisimula lang ang tawag kapag pareho kayong pumayag.',
         ],
         [
           'Tahimik at magalang na paraan ng paghahanap ng kaibigan',
@@ -573,20 +573,20 @@ export const IDENTITY_GUIDE_PACKS_A = {
       slug: 'kaibigang-lesbian-chat',
       title: 'Mga kaibigang lesbian sa buong mundo — pribadong chat sa Sigo',
       description:
-        'Makilala ang mga lesbian na babae mula sa buong mundo sa Sigo. Pribadong 18+ chat, translation sa chat, walang public feed at may consent na tawag. Libreng i-download.',
+        'Makilala ang mga lesbian na babae mula sa buong mundo sa Sigo. Pribadong 18+ chat, translation sa chat, opsyonal ang feed at may consent na tawag. Libreng i-download.',
       h1: 'Mga kaibigang lesbian sa buong mundo, handa sa tunay na usapan.',
       intro:
         'Dapat madali at ligtas ang paghanap ng mga taong nakakaintindi sa mundo mo. Ang Sigo ay 18+ na app para sa pribadong chat at tawag na may pahintulot, kung saan puwede kang makilala ng mga babae at iba pang adults mula sa ibang bansa, pag-usapan ang mahalaga sa iyo, at mag-enjoy sa palakaibigang usapan nang walang manonood.',
       facts: [
-        'Pribadong chat, walang public timeline',
+        'Pribadong chat, opsyonal ang feed',
         'Translation sa nakasulat na mensahe',
         'Tawag lang kapag may pahintulot',
         'Approximate na distansya lang',
       ],
       sections: [
         [
-          'Pagkakaibigan na walang public wall',
-          'Walang public feed at walang karera sa follower ang Sigo. Nananatili sa iyo at sa mga pinili mo ang mga usapan. Ibahagi ang kuwento mo kapag handa ka na, sa sariling bilis, at itago ang mga detalye na gusto mong pribado.',
+          'Pagkakaibigan na opsyonal ang feed',
+          'Opsyonal ang feed at walang karera sa follower ang Sigo. Nananatili sa iyo at sa mga pinili mo ang mga usapan. Ibahagi ang kuwento mo kapag handa ka na, sa sariling bilis, at itago ang mga detalye na gusto mong pribado.',
         ],
         [
           'Makipag-usap sa kabila ng hangganan sa tulong ng translation',
@@ -608,7 +608,7 @@ export const IDENTITY_GUIDE_PACKS_A = {
         ],
         [
           'May public feed o bilang ng follower ba?',
-          'Wala. Walang public timeline at bilang ng follower ang Sigo. Nananatili sa pribadong usapan ang chat, larawan at voice note.',
+          'Wala. Opsyonal ang feed at bilang ng follower ang Sigo. Nananatili sa pribadong usapan ang chat, larawan at voice note.',
         ],
         [
           'Kailangan ba akong tumanggap ng tawag o magbahagi ng lokasyon?',
@@ -642,12 +642,12 @@ export const IDENTITY_GUIDE_PACKS_A = {
       slug: 'amigos-gay-chat',
       title: 'Amigos gays pelo mundo — chat privado no Sigo',
       description:
-        'Conheça homens gays de todo o mundo no Sigo. Chats privados 18+, tradução no chat, sem feed público e com bloqueio. Download grátis.',
+        'Conheça homens gays de todo o mundo no Sigo. Chats privados 18+, tradução no chat, com feed opcional e com bloqueio. Download grátis.',
       h1: 'Amigos gays do outro lado do mundo, a um chat privado de distância.',
       intro:
         'As melhores conversas muitas vezes começam com alguém do outro lado do mundo. O Sigo é um app de chat para maiores de 18 anos onde você pode conhecer pessoas de países diferentes, falar de você com liberdade e curtir conversas privadas e tranquilas no seu ritmo.',
       facts: [
-        'Chats privados 18+, sem feed público',
+        'Chats privados 18+, com feed opcional',
         'Tradução de mensagens escritas no chat',
         'Apenas distância aproximada, nunca seu endereço',
         'Bloqueie e denuncie quando quiser',
@@ -697,7 +697,7 @@ export const IDENTITY_GUIDE_PACKS_A = {
       slug: 'amigas-lesbicas-chat',
       title: 'Amigas lésbicas pelo mundo — chat privado no Sigo',
       description:
-        'Conheça mulheres lésbicas de todo o mundo no Sigo. Chats privados 18+, tradução no chat, sem feed público e chamadas com consentimento. Download grátis.',
+        'Conheça mulheres lésbicas de todo o mundo no Sigo. Chats privados 18+, tradução no chat, com feed opcional e chamadas com consentimento. Download grátis.',
       h1: 'Amigas lésbicas pelo mundo, prontas para uma conversa de verdade.',
       intro:
         'Encontrar pessoas que entendem o seu mundo deveria ser fácil e seguro. O Sigo é um app para maiores de 18 anos de chat privado e chamadas com consentimento, para conhecer mulheres e outros adultos de países diferentes, falar do que importa e curtir uma conversa amigável sem plateia.',
@@ -766,12 +766,12 @@ export const IDENTITY_GUIDE_PACKS_A = {
       slug: 'amis-gay-chat',
       title: 'Amis gay du monde entier — chat privé sur Sigo',
       description:
-        'Rencontrez des adultes gay du monde entier sur Sigo. Chats privés 18+, traduction dans le chat, aucun fil public, blocage et signalement. Téléchargement gratuit.',
+        'Rencontrez des adultes gay du monde entier sur Sigo. Chats privés 18+, traduction dans le chat, un fil optionnel, blocage et signalement. Téléchargement gratuit.',
       h1: "Des amis gay à l'autre bout du monde, à un chat privé près.",
       intro:
         "Les belles conversations commencent souvent avec quelqu'un à l'autre bout du monde. Sigo est une appli de chat pour les adultes de 18 ans et plus : rencontrez des personnes de différents pays, parlez de vous à votre rythme et profitez de conversations privées et détendues, sans public.",
       facts: [
-        'Chats privés 18+, sans fil public',
+        'Chats privés 18+, avec un fil optionnel',
         'Traduction des messages écrits dans le chat',
         'Distance approximative seulement, jamais votre adresse',
         'Bloquez et signalez quand vous voulez',
@@ -787,7 +787,7 @@ export const IDENTITY_GUIDE_PACKS_A = {
         ],
         [
           'Votre vie privée reste entre vos mains',
-          "Il n'y a pas de fil public où d'autres pourraient voir vos messages. La localisation est facultative et la découverte à proximité n'affiche qu'une distance approximative. Vous décidez d'allumer la caméra ou d'accepter un appel vocal, et un appel ne démarre que si les deux personnes sont d'accord.",
+          "Il n'y a un fil optionnel où d'autres pourraient voir vos messages. La localisation est facultative et la découverte à proximité n'affiche qu'une distance approximative. Vous décidez d'allumer la caméra ou d'accepter un appel vocal, et un appel ne démarre que si les deux personnes sont d'accord.",
         ],
         [
           'Une façon calme et respectueuse de se faire des amis',
@@ -821,7 +821,7 @@ export const IDENTITY_GUIDE_PACKS_A = {
       slug: 'amies-lesbiennes-chat',
       title: 'Amies lesbiennes du monde entier — chat privé sur Sigo',
       description:
-        'Rencontrez des femmes lesbiennes du monde entier sur Sigo. Chats privés 18+, traduction dans le chat, aucun fil public et appels avec consentement. Téléchargement gratuit.',
+        'Rencontrez des femmes lesbiennes du monde entier sur Sigo. Chats privés 18+, traduction dans le chat, un fil optionnel et appels avec consentement. Téléchargement gratuit.',
       h1: 'Des amies lesbiennes du monde entier, prêtes pour une vraie conversation.',
       intro:
         "Trouver des personnes qui comprennent votre univers devrait être simple et sûr. Sigo est une appli pour les adultes de 18 ans et plus, dédiée au chat privé et aux appels avec consentement : rencontrez des femmes et d'autres adultes de différents pays, parlez de ce qui compte pour vous et profitez d'échanges amicaux sans public.",
@@ -890,12 +890,12 @@ export const IDENTITY_GUIDE_PACKS_A = {
       slug: 'gay-freunde-chat',
       title: 'Schwule Freunde weltweit — privater Chat auf Sigo',
       description:
-        'Lerne schwule Erwachsene aus aller Welt auf Sigo kennen. Private 18+ Chats, Übersetzung im Chat, kein öffentlicher Feed, Blockieren und Melden. Gratis.',
+        'Lerne schwule Erwachsene aus aller Welt auf Sigo kennen. Private 18+ Chats, Übersetzung im Chat, Feed ist optional, Blockieren und Melden. Gratis.',
       h1: 'Schwule Freunde aus der ganzen Welt – nur einen privaten Chat entfernt.',
       intro:
         'Die besten Gespräche beginnen oft mit jemandem am anderen Ende der Welt. Sigo ist eine Chat-App für Erwachsene ab 18: Lerne Menschen aus verschiedenen Ländern kennen, erzähle so viel von dir, wie du möchtest, und genieße ruhige, private Gespräche in deinem Tempo.',
       facts: [
-        'Private 18+ Chats, kein öffentlicher Feed',
+        'Private 18+ Chats, Feed ist optional',
         'Übersetzung geschriebener Nachrichten im Chat',
         'Nur ungefähre Entfernung, nie deine Adresse',
         'Blockieren und melden, wann du willst',
@@ -911,7 +911,7 @@ export const IDENTITY_GUIDE_PACKS_A = {
         ],
         [
           'Deine Privatsphäre bleibt in deiner Hand',
-          'Es gibt keinen öffentlichen Feed, in dem andere deine Nachrichten sehen können. Der Standort ist optional, und die Suche in der Nähe zeigt nur eine ungefähre Entfernung. Du entscheidest, ob du die Kamera einschaltest oder einen Sprachanruf annimmst, und ein Anruf startet nur, wenn beide einverstanden sind.',
+          'Es gibt einen optionalen Feed, in dem andere deine Nachrichten sehen können. Der Standort ist optional, und die Suche in der Nähe zeigt nur eine ungefähre Entfernung. Du entscheidest, ob du die Kamera einschaltest oder einen Sprachanruf annimmst, und ein Anruf startet nur, wenn beide einverstanden sind.',
         ],
         [
           'Ein ruhiger, respektvoller Weg, Freunde zu finden',
@@ -925,7 +925,7 @@ export const IDENTITY_GUIDE_PACKS_A = {
         ],
         [
           'Vermittelt Sigo nach sexueller Orientierung?',
-          'Nein. Sigo hat keinen Orientierungsfilter und keinen öffentlichen Feed. Es gibt ein optionales Geschlechtsfeld (Frau, Mann, divers oder nicht angegeben) und Profiltext, in dem du dich beschreiben kannst, aber du wählst, mit wem du sprichst.',
+          'Nein. Sigo hat keinen Orientierungsfilter und einen optionalen Feed. Es gibt ein optionales Geschlechtsfeld (Frau, Mann, divers oder nicht angegeben) und Profiltext, in dem du dich beschreiben kannst, aber du wählst, mit wem du sprichst.',
         ],
         [
           'Kann ich mit Menschen anderer Sprachen chatten?',
@@ -945,7 +945,7 @@ export const IDENTITY_GUIDE_PACKS_A = {
       slug: 'lesbische-freundinnen-chat',
       title: 'Lesbische Freundinnen weltweit — privater Chat auf Sigo',
       description:
-        'Lerne lesbische Frauen aus aller Welt auf Sigo kennen. Private 18+ Chats, Übersetzung im Chat, kein öffentlicher Feed und Anrufe nur mit Zustimmung. Gratis.',
+        'Lerne lesbische Frauen aus aller Welt auf Sigo kennen. Private 18+ Chats, Übersetzung im Chat, Feed ist optional und Anrufe nur mit Zustimmung. Gratis.',
       h1: 'Lesbische Freundinnen aus aller Welt, bereit für ein echtes Gespräch.',
       intro:
         'Menschen zu finden, die deine Welt verstehen, sollte einfach und sicher sein. Sigo ist eine App für Erwachsene ab 18 für private Chats und Anrufe mit Zustimmung: Lerne Frauen und andere Erwachsene aus anderen Ländern kennen, sprich über das, was dir wichtig ist, und freue dich an freundlichen Gesprächen ohne Publikum.',
@@ -957,8 +957,8 @@ export const IDENTITY_GUIDE_PACKS_A = {
       ],
       sections: [
         [
-          'Freundschaft ohne öffentliche Pinnwand',
-          'Sigo hat keinen öffentlichen Feed und kein Follower-Wettrennen. Deine Gespräche bleiben zwischen dir und den Menschen, die du auswählst. Teile deine Geschichte, wenn du bereit bist, in deinem Tempo, und behalte Details für dich, die privat bleiben sollen.',
+          'Freundschaft ohne Pflicht zur Pinnwand',
+          'Sigo hat einen optionalen Feed und kein Follower-Wettrennen. Deine Gespräche bleiben zwischen dir und den Menschen, die du auswählst. Teile deine Geschichte, wenn du bereit bist, in deinem Tempo, und behalte Details für dich, die privat bleiben sollen.',
         ],
         [
           'Über Grenzen hinweg mit Chat-Übersetzung',
@@ -980,7 +980,7 @@ export const IDENTITY_GUIDE_PACKS_A = {
         ],
         [
           'Gibt es einen öffentlichen Feed oder Follower-Zähler?',
-          'Nein. Sigo hat keinen öffentlichen Feed und keinen Follower-Zähler. Chats, Fotos und Sprachnachrichten bleiben in privaten Unterhaltungen.',
+          'Nein. Sigo hat einen optionalen Feed und keinen Follower-Zähler. Chats, Fotos und Sprachnachrichten bleiben in privaten Unterhaltungen.',
         ],
         [
           'Muss ich Anrufe annehmen oder meinen Standort teilen?',
@@ -1014,12 +1014,12 @@ export const IDENTITY_GUIDE_PACKS_A = {
       slug: 'gey-druzya-chat',
       title: 'Гей-друзья со всего мира — приватный чат в Sigo',
       description:
-        'Познакомьтесь с геями со всего мира в Sigo. Приватные чаты 18+, перевод сообщений в чате, без публичной ленты, блокировка и жалобы. Скачать бесплатно.',
+        'Познакомьтесь с геями со всего мира в Sigo. Приватные чаты 18+, перевод сообщений в чате, публичная лента — по желанию, блокировка и жалобы. Скачать бесплатно.',
       h1: 'Гей-друзья с другого конца света — на расстоянии одного приватного чата.',
       intro:
         'Лучшие разговоры часто начинаются с человеком на другом конце света. Sigo — приложение для чатов для взрослых от 18 лет: знакомьтесь с людьми из разных стран, рассказывайте о себе так, как вам комфортно, и наслаждайтесь спокойными приватными беседами в своём темпе.',
       facts: [
-        'Приватные чаты 18+, без публичной ленты',
+        'Приватные чаты 18+, публичная лента — по желанию',
         'Перевод письменных сообщений в чате',
         'Только приблизительное расстояние, не адрес',
         'Блокируйте и жалуйтесь в любой момент',
@@ -1035,7 +1035,7 @@ export const IDENTITY_GUIDE_PACKS_A = {
         ],
         [
           'Приватность в ваших руках',
-          'Здесь нет публичной ленты, где другие могли бы видеть ваши сообщения. Геолокация необязательна, а поиск рядом показывает только приблизительное расстояние. Вы решаете, включать ли камеру и принимать ли голосовой звонок; звонок начинается только по согласию обоих.',
+          'Здесь публичная лента необязательна, где другие могли бы видеть ваши сообщения. Геолокация необязательна, а поиск рядом показывает только приблизительное расстояние. Вы решаете, включать ли камеру и принимать ли голосовой звонок; звонок начинается только по согласию обоих.',
         ],
         [
           'Спокойный и уважительный способ найти друзей',
@@ -1069,20 +1069,20 @@ export const IDENTITY_GUIDE_PACKS_A = {
       slug: 'lesbi-podrugi-chat',
       title: 'Лесби-подруги со всего мира — приватный чат в Sigo',
       description:
-        'Познакомьтесь с лесбиянками со всего мира в Sigo. Приватные чаты 18+, перевод в чате, без публичной ленты, звонки по согласию. Скачать бесплатно.',
+        'Познакомьтесь с лесбиянками со всего мира в Sigo. Приватные чаты 18+, перевод в чате, публичная лента — по желанию, звонки по согласию. Скачать бесплатно.',
       h1: 'Лесби-подруги со всего мира, готовые к настоящему разговору.',
       intro:
         'Найти тех, кто понимает ваш мир, должно быть просто и безопасно. Sigo — приложение для взрослых от 18 лет с приватными чатами и звонками по согласию: знакомьтесь с женщинами и другими взрослыми из разных стран, говорите о важном и получайте удовольствие от дружеского общения без зрителей.',
       facts: [
-        'Приватные чаты без публичной ленты',
+        'Приватные чаты публичная лента — по желанию',
         'Перевод письменных сообщений',
         'Звонки только по согласию',
         'Только приблизительное расстояние',
       ],
       sections: [
         [
-          'Дружба без публичной стены',
-          'В Sigo нет публичной ленты и гонки за подписчиками. Ваши разговоры остаются между вами и теми, кого вы выбрали. Расскажите свою историю, когда почувствуете готовность, в своём темпе, а детали, которые хотите сохранить в тайне, оставьте при себе.',
+          'Дружба без гонки за подписчиками',
+          'В Sigo публичная лента необязательна, и нет гонки за подписчиками. Ваши разговоры остаются между вами и теми, кого вы выбрали. Расскажите свою историю, когда почувствуете готовность, в своём темпе, а детали, которые хотите сохранить в тайне, оставьте при себе.',
         ],
         [
           'Общайтесь через границы с переводом в чате',
@@ -1104,7 +1104,7 @@ export const IDENTITY_GUIDE_PACKS_A = {
         ],
         [
           'Есть ли публичная лента или счётчик подписчиков?',
-          'Нет. В Sigo нет публичной ленты и счётчика подписчиков. Чаты, фото и голосовые сообщения остаются в приватных беседах.',
+          'Нет. В Sigo публичная лента необязательна, и нет счётчика подписчиков. Чаты, фото и голосовые сообщения остаются в приватных беседах.',
         ],
         [
           'Обязательно ли принимать звонки и делиться геолокацией?',

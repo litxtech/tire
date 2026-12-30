@@ -15,6 +15,7 @@ import {
   fetchWithdrawalEvents,
 } from '@/features/earnings/api';
 import { formatDateTime, formatUsd, shortId } from '@/features/earnings/format';
+import { snapshotDestination, snapshotKindKey } from '@/features/earnings/payoutDisplay';
 import type { Withdrawal, WithdrawalEvent, WithdrawalStatus } from '@/features/earnings/types';
 import {
   InfoRow,
@@ -151,7 +152,12 @@ export default function WithdrawalDetailScreen() {
             <AppText variant="small" color={colors.muted}>
               #{shortId(withdrawal.id)}
             </AppText>
-            <AppText variant="display">{formatUsd(withdrawal.amountMinor, locale)}</AppText>
+            <AppText
+              variant="display"
+              color={withdrawal.status === 'completed' ? colors.success : undefined}
+            >
+              {formatUsd(withdrawal.amountMinor, locale)}
+            </AppText>
           </View>
           <WithdrawalStatusBadge status={withdrawal.status} />
         </View>
@@ -186,7 +192,7 @@ export default function WithdrawalDetailScreen() {
 
       {withdrawal.status === 'completed' ? (
         <View style={{ marginTop: spacing.md }}>
-          <Notice tone="info" message={t('earnings.withdrawal.bankTiming')} />
+          <Notice tone="success" message={t('earnings.withdrawal.bankTiming')} />
         </View>
       ) : null}
 
@@ -196,15 +202,31 @@ export default function WithdrawalDetailScreen() {
       <Card style={{ gap: spacing.sm }}>
         <InfoRow
           label={t('earnings.methods.typeLabel')}
-          value={t(
-            snapshot.method === 'iban'
-              ? 'earnings.methods.type.iban'
-              : 'earnings.methods.type.localTransfer'
-          )}
+          value={t(snapshotKindKey(snapshot))}
         />
         <InfoRow label={t('earnings.withdrawal.holder')} value={snapshot.account_holder} />
-        <InfoRow label={t('earnings.withdrawal.bank')} value={snapshot.bank_name} />
+        {snapshot.method === 'custom' ? (
+          <InfoRow
+            label={t('earnings.withdrawal.customDetails')}
+            value={snapshot.payout_details ?? '—'}
+          />
+        ) : (
+          <InfoRow
+            label={t('earnings.withdrawal.destination')}
+            value={snapshotDestination(snapshot)}
+          />
+        )}
+        <InfoRow
+          label={t('earnings.withdrawal.bank')}
+          value={
+            snapshot.bank_name ??
+            (snapshot.method === 'custom' ? '—' : snapshot.account_holder)
+          }
+        />
         <InfoRow label={t('earnings.withdrawal.country')} value={snapshot.bank_country} />
+        {snapshot.note ? (
+          <InfoRow label={t('earnings.methods.note')} value={snapshot.note} />
+        ) : null}
         {snapshot.iban_masked ? (
           <InfoRow label={t('earnings.withdrawal.iban')} value={snapshot.iban_masked} />
         ) : null}

@@ -60,6 +60,8 @@ export default function NewMessageScreen() {
     try {
       const conversationId = await startDirectConversation(contact.id);
       primeChatConversation(user.id, {
+      kind: 'direct',
+      room: null,
         id: conversationId,
         peer: {
           id: contact.id,

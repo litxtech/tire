@@ -69,6 +69,10 @@ interface RawComment {
   body?: string;
   parent_id?: string | null;
   is_owner?: boolean | null;
+  can_delete?: boolean | null;
+  edited_at?: string | null;
+  like_count?: number | null;
+  liked_by_me?: boolean | null;
   created_at?: string;
 }
 
@@ -112,6 +116,15 @@ const ERROR_KEYS: Record<string, TranslationKey> = {
   invalid_state: 'feed.errors.state',
   invalid_tab: 'feed.errors.state',
   post_not_editable: 'feed.errors.notEditable',
+  bulk_send_disabled: 'bulkMessage.errors.disabled',
+  bulk_send_empty: 'bulkMessage.errors.empty',
+  bulk_send_link_not_allowed: 'bulkMessage.errors.link',
+  bulk_send_too_long: 'bulkMessage.errors.tooLong',
+  bulk_send_not_eligible: 'bulkMessage.errors.notEligible',
+  bulk_send_active: 'bulkMessage.errors.active',
+  bulk_send_not_found: 'bulkMessage.errors.notFound',
+  bulk_send_cooling_down: 'bulkMessage.errors.cooling',
+  bulk_send_template_limit: 'bulkMessage.errors.templateLimit',
 };
 
 export function toFeedError(error: unknown, fallback: TranslationKey = 'errors.unknown'): DataError {
@@ -197,6 +210,10 @@ function mapComment(raw: RawComment): FeedComment {
     body: asString(raw.body),
     parentId: raw.parent_id ?? null,
     isOwner: Boolean(raw.is_owner),
+    canDelete: raw.can_delete === undefined || raw.can_delete === null ? Boolean(raw.is_owner) : Boolean(raw.can_delete),
+    editedAt: raw.edited_at ?? null,
+    likeCount: raw.like_count ?? 0,
+    likedByMe: Boolean(raw.liked_by_me),
     createdAt: asString(raw.created_at),
   };
 }
@@ -461,6 +478,35 @@ export async function addFeedComment(
 export async function deleteFeedComment(commentId: string): Promise<void> {
   const { error } = await supabase.rpc('feed_delete_comment', { p_comment_id: commentId });
   if (error) throw toFeedError(error, 'feed.errors.delete');
+}
+
+export async function editFeedComment(
+  commentId: string,
+  body: string
+): Promise<{ body: string; editedAt: string | null }> {
+  const { data, error } = await supabase.rpc('feed_edit_comment', {
+    p_comment_id: commentId,
+    p_body: body,
+  });
+  if (error) throw toFeedError(error, 'feed.errors.commentEdit');
+  const raw = (data ?? {}) as { body?: string; edited_at?: string | null };
+  return {
+    body: typeof raw.body === 'string' && raw.body.length > 0 ? raw.body : body.trim(),
+    editedAt: raw.edited_at ?? new Date().toISOString(),
+  };
+}
+
+export async function setFeedCommentLike(
+  commentId: string,
+  like: boolean
+): Promise<{ likeCount: number; liked: boolean }> {
+  const { data, error } = await supabase.rpc('feed_like_comment', {
+    p_comment_id: commentId,
+    p_like: like,
+  });
+  if (error) throw toFeedError(error, 'feed.errors.like');
+  const raw = (data ?? {}) as { like_count?: number; liked?: boolean };
+  return { likeCount: raw.like_count ?? 0, liked: raw.liked ?? like };
 }
 
 export async function reportFeedContent(

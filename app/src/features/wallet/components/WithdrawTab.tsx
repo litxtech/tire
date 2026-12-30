@@ -4,12 +4,18 @@ import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { SIGO_BRAND } from '@/constants/brand';
 import { radius, spacing } from '@/constants/theme';
-import { formatDate, formatUsd, maskIban } from '@/features/earnings/format';
+import {
+  accountKindKey,
+  accountMask,
+  accountTitle,
+} from '@/features/earnings/payoutDisplay';
+import { formatDate, formatUsd } from '@/features/earnings/format';
 import type { EarningsOverview, PayoutMethod, Withdrawal } from '@/features/earnings/types';
 import { KycStatusBadge } from '@/features/earnings/ui';
 import { useTheme } from '@/features/theme/ThemeProvider';
 import { useI18n } from '@/i18n';
 import { walletVisuals, type WalletVisuals } from '../walletVisuals';
+import { EarningsSummaryCard } from './EarningsSummaryCard';
 import { WalletSectionHeader } from './WalletUi';
 import { WithdrawalRow } from './WalletRows';
 
@@ -79,89 +85,25 @@ export function WithdrawTab({
   const kycOn = useFeature('wallet.kyc');
   const allWithdrawalsOn = useFeature('wallet.withdrawals_all');
   const kycVerified = overview.kycStatus === 'verified';
-  const providerConfigured = overview.withdrawal.payoutProviderConfigured;
   const minMinor = overview.withdrawal.minMinor;
-  const belowMinimum = overview.wallet.availableMinor < minMinor;
   const hasBank = payoutMethods.length > 0;
-  const blocked = !kycVerified || !providerConfigured || belowMinimum || !hasBank;
+  // Çekim uygunluğu yalnızca sunucunun verdiği durumdan okunur.
+  const blocked = overview.eligibility.state !== 'eligible';
   const primaryMethod = payoutMethods[0] ?? null;
-  const methodDescriptor = primaryMethod
-    ? primaryMethod.iban
-      ? maskIban(primaryMethod.iban)
-      : `•••• ${primaryMethod.accountNumber?.slice(-4) ?? ''}`
-    : null;
+  const methodDescriptor = primaryMethod ? accountMask(primaryMethod) : null;
   const rules = [
+    t('earnings.eligibility.rule', { amount: formatUsd(minMinor, locale) }),
     t('wallet.withdrawTab.ruleKyc'),
-    t('wallet.withdrawTab.ruleBalance'),
     t('wallet.withdrawTab.ruleBank'),
     t('wallet.withdrawTab.ruleProcess'),
   ];
 
   return (
     <View style={{ gap: spacing.lg }}>
-      <View
-        style={{
-          backgroundColor: v.soft,
-          borderRadius: radius.xl,
-          borderWidth: 1,
-          borderColor: v.border,
-          padding: spacing.lg,
-          gap: spacing.md,
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <View
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: 17,
-              backgroundColor: SIGO_BRAND.primary,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Ionicons name="cash" size={17} color={SIGO_BRAND.white} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <AppText variant="caption" color={v.inkSecondary}>
-              {t('earnings.withdrawable')}
-            </AppText>
-            <AppText variant="display" color={SIGO_BRAND.primary} style={{ fontSize: 30 }}>
-              {formatUsd(overview.wallet.availableMinor, locale)}
-            </AppText>
-          </View>
-        </View>
-
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <View style={{ flex: 1, gap: 1 }}>
-            <AppText variant="small" color={v.inkSecondary}>
-              {t('earnings.pending')}
-            </AppText>
-            <AppText variant="heading" color={v.ink} style={{ fontSize: 15 }}>
-              {formatUsd(overview.wallet.pendingMinor, locale)}
-            </AppText>
-          </View>
-          <View style={{ flex: 1, gap: 1 }}>
-            <AppText variant="small" color={v.inkSecondary}>
-              {t('earnings.inTransaction')}
-            </AppText>
-            <AppText variant="heading" color={v.ink} style={{ fontSize: 15 }}>
-              {formatUsd(overview.wallet.inTransactionMinor, locale)}
-            </AppText>
-          </View>
-          <View style={{ flex: 1, gap: 1 }}>
-            <AppText variant="small" color={v.inkSecondary}>
-              {t('earnings.withdrawn')}
-            </AppText>
-            <AppText variant="heading" color={v.ink} style={{ fontSize: 15 }}>
-              {formatUsd(overview.wallet.withdrawnMinor, locale)}
-            </AppText>
-          </View>
-        </View>
-
+      <EarningsSummaryCard overview={overview} showKycBadge>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
           <Ionicons name="information-circle-outline" size={13} color={v.inkSecondary} />
-          <AppText variant="small" color={v.inkSecondary}>
+          <AppText variant="small" color={v.inkSecondary} style={{ flex: 1 }}>
             {t('earnings.withdrawScreen.min', { amount: formatUsd(minMinor, locale) })}
             {overview.withdrawal.maxMinor !== null
               ? ` · ${t('earnings.withdrawScreen.max', {
@@ -171,19 +113,8 @@ export function WithdrawTab({
           </AppText>
         </View>
 
-        {overview.withdrawal.holdHours !== null ? (
-          <AppText variant="small" color={v.muted}>
-            {t('earnings.withdrawScreen.holdNote', { hours: overview.withdrawal.holdHours })}
-          </AppText>
-        ) : (
-          <AppText variant="small" color={v.muted}>
-            {t('earnings.withdrawScreen.holdUnset')}
-          </AppText>
-        )}
-
         <AppText variant="small" color={v.inkSecondary}>
-          {t('earnings.withdrawScreen.payoutCycle', {
-            day: String(overview.withdrawal.payoutBatchDay),
+          {t('earnings.withdrawTab.nextPayout', {
             date: formatDate(`${overview.withdrawal.nextPayoutDate}T12:00:00Z`, locale),
           })}
         </AppText>
@@ -192,29 +123,29 @@ export function WithdrawTab({
         </AppText>
 
         {newRequestOn ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: blocked }}
-          onPress={blocked ? undefined : onNewRequest}
-          style={({ pressed }) => ({
-            height: 44,
-            borderRadius: radius.md,
-            backgroundColor: blocked ? v.softStrong : SIGO_BRAND.primary,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: pressed && !blocked ? 0.85 : 1,
-          })}
-        >
-          <AppText
-            variant="caption"
-            color={blocked ? v.muted : SIGO_BRAND.white}
-            style={{ fontWeight: '700' }}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: blocked }}
+            onPress={blocked ? undefined : onNewRequest}
+            style={({ pressed }) => ({
+              height: 44,
+              borderRadius: radius.md,
+              backgroundColor: blocked ? v.softStrong : SIGO_BRAND.primary,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: pressed && !blocked ? 0.85 : 1,
+            })}
           >
-            {t('wallet.withdrawTab.newRequest')}
-          </AppText>
-        </Pressable>
+            <AppText
+              variant="caption"
+              color={blocked ? v.muted : SIGO_BRAND.white}
+              style={{ fontWeight: '700' }}
+            >
+              {t('wallet.withdrawTab.newRequest')}
+            </AppText>
+          </Pressable>
         ) : null}
-      </View>
+      </EarningsSummaryCard>
 
       <View
         style={{
@@ -244,19 +175,6 @@ export function WithdrawTab({
             text={t('wallet.withdrawTab.kycRequired')}
             actionLabel={kycOn ? t('earnings.actions.kyc') : undefined}
             onAction={kycOn ? onKyc : undefined}
-          />
-        ) : null}
-
-        {!providerConfigured ? (
-          <BlockNotice icon="information-circle-outline" text={t('wallet.withdrawTab.providerMissing')} />
-        ) : null}
-
-        {belowMinimum ? (
-          <BlockNotice
-            icon="wallet-outline"
-            text={`${t('wallet.withdrawTab.belowMinimum')} ${t('earnings.withdrawScreen.min', {
-              amount: formatUsd(minMinor, locale),
-            })}`}
           />
         ) : null}
 
@@ -337,7 +255,8 @@ export function WithdrawTab({
             </View>
             <View style={{ flex: 1, gap: 1 }}>
               <AppText variant="body" color={v.ink} style={{ fontWeight: '600' }}>
-                {primaryMethod.bankName} · {methodDescriptor}
+                {accountTitle(primaryMethod) || t(accountKindKey(primaryMethod.method))} ·{' '}
+                {methodDescriptor}
               </AppText>
               <AppText variant="small" color={v.muted}>
                 {primaryMethod.accountHolder} · {primaryMethod.bankCountry}

@@ -4,6 +4,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { APP_IMAGES, SHOWCASE_IMAGES, TURKIYE_PAGE_IMAGE } from './media.mjs';
 import { LANGUAGES, getLanguage } from './languages/index.mjs';
 import { LANDINGS, LANDING_TOPICS } from './landings.mjs';
+import { LIVE_LANDINGS, LIVE_TOPICS } from './landings-live.mjs';
+import { MONEY_LANDINGS, MONEY_TOPICS } from './landings-money-countries.mjs';
 import { LANGUAGE_PRACTICE_TOPICS } from './landings-language-practice.mjs';
 import { HOBBY_TOPICS } from './landings-hobbies.mjs';
 import { MISSING_ALTERNATIVE_TOPICS } from './landings-missing-alternatives.mjs';
@@ -11,6 +13,7 @@ import { VIP_TOPICS } from './landings-vip.mjs';
 import { DATING_ALT_TOPICS, RELATIONSHIP_TOPICS } from './landings-dating.mjs';
 import { IDENTITY_COUNTRY_LANDINGS, IDENTITY_COUNTRY_TOPICS } from './landings-identity-countries.mjs';
 import { MESSAGING_ALT_TOPICS, SOCIAL_ALT_TOPICS, PRIVACY_TOPICS } from './landings-messaging.mjs';
+import { PRIVACY_AR_TOPICS } from './privacy-copy-ar.mjs';
 import { COUNTRIES } from './countries.mjs';
 import { CITIES } from './cities.mjs';
 import { BLOG_INDEXES, BLOG_POSTS } from './blog.mjs';
@@ -21,6 +24,10 @@ import { WORLD_TIME_NAMES } from './world-time-names.mjs';
 import { WORLD_TIME_FACTS, WORLD_TIME_FACT_COPY } from './world-time-facts.mjs';
 import { renderPage, renderNotFound } from './render.mjs';
 import { SITEMAP_FILES, buildSitemapIndex, sitemapXml, robotsTxt } from './sitemaps.mjs';
+import { agencyHubGrid, agencyHubGridNote, agencyHubPath, agencyLinkForCity, agencyLinkForCountry } from './agency-local.mjs';
+import { AGENCY_CONTACT_UI, SUPPORT_EMAIL } from './agency-copy.mjs';
+import { AGENCY_LABELS } from './render.mjs';
+import { applyPathFor } from './apply.mjs';
 import { CTA_PILOT_PAGES, isCtaPilotPath } from './cta-pilot.mjs';
 import { SITE, escapeHtml } from './config.mjs';
 import { COIN_COPY, COIN_PACKAGES } from './coin-copy.mjs';
@@ -120,7 +127,7 @@ const th = getLanguage('th');
 ok(!/protect\s/.test(JSON.stringify(th)), 'Thai copy must not contain English "protect"');
 
 // ---------------------------------------------------------------- landings
-eq(LANDINGS.length, 2670, 'two thousand six hundred seventy landing pages');
+eq(LANDINGS.length, 2928, 'two thousand nine hundred twenty eight landing pages');
 const EXPECTED_LANDING_COUNTS = {
   onlineChat: 17,
   meet: 17,
@@ -169,6 +176,17 @@ const EXPECTED_LANDING_COUNTS = {
   coomeetAlt: 17,
   emeraldAlt: 17,
   hollaAlt: 17,
+  chametAlt: 17,
+  micoAlt: 17,
+  whoChatAlt: 17,
+  livuAlt: 17,
+  livemeAlt: 17,
+  tumileAlt: 17,
+  plamfyAlt: 17,
+  tantanAlt: 17,
+  berlinChatAlt: 17,
+  noRegisterVideoChat: 17,
+  noDownloadVideoChat: 17,
   vsAzar: 17,
   vsOmetv: 17,
   bestVideoApps: 17,
@@ -250,6 +268,18 @@ for (const topic of IDENTITY_COUNTRY_TOPICS) {
 for (const topic of [...DATING_ALT_TOPICS, ...RELATIONSHIP_TOPICS, ...MESSAGING_ALT_TOPICS, ...SOCIAL_ALT_TOPICS, ...PRIVACY_TOPICS]) {
   EXPECTED_LANDING_COUNTS[topic] = 1;
 }
+// Gizlilik kümesinin iki yüzü Arapçaya da çevrildi: 18+ kitlesi için RTL kanıt.
+for (const topic of LIVE_TOPICS) {
+  EXPECTED_LANDING_COUNTS[topic] = 12;
+}
+// Country money pages: one topic per market and intent, so each cluster is a single
+// language — except the Philippines, which is written for EN and FIL readers.
+for (const topic of MONEY_TOPICS) {
+  EXPECTED_LANDING_COUNTS[topic] = topic.endsWith('-philippines') ? 2 : 1;
+}
+for (const topic of PRIVACY_AR_TOPICS) {
+  EXPECTED_LANDING_COUNTS[topic] = 2;
+}
 for (const topic of LANDING_TOPICS) {
   const expected = EXPECTED_LANDING_COUNTS[topic] ?? 6;
   eq(
@@ -266,7 +296,46 @@ for (const page of LANDINGS) {
   ok(page.faqs.length >= 3 && page.faqs.length <= 5, `landing FAQs: ${page.key}`);
 }
 
-// ---------------------------------------------------------------- countries
+// The new live and country-money clusters must stay wired: both were built as
+// standalone answers first and became crawl islands, so the checks below are the
+// regression guard for links, placeholder substitution and truthful terms.
+eq(MONEY_LANDINGS.length, 45, 'forty-five country money pages');
+for (const page of [...LIVE_LANDINGS, ...MONEY_LANDINGS]) {
+  ok(Array.isArray(page.links) && page.links.length >= 3, `cluster page has three links: ${page.key}`);
+  const blob = JSON.stringify(page);
+  ok(!/\{[a-z-]+\}/.test(blob), `no unfilled placeholder: ${page.key}`);
+  // Currency copy legitimately contains "$2" and "$0"; only the replace()
+  // specials ($&, $`, $') would mean a substitution bug spliced text in.
+  ok(!blob.includes("$'") && !blob.includes('$&') && !blob.includes('$`'), `no replace-pattern leak: ${page.key}`);
+}
+// The feed, stories, live rooms and group rooms all exist and are switched on in
+// production, so a snippet that promises their absence is both wrong and unverifiable
+// for a reader. Guard every language, not just the two primary ones.
+const ABSENT_CLAIMS = {
+  en: /\b(no|without|not a) (public |regular |endless )?(feed|timeline|stories|story|live rooms?|group rooms?|public rooms?)\b/i,
+  tr: /akış yok|akış yoktur|canlı oda yok|grup odası yok|zaman çizelgesi yok|hikâye yok/i,
+  es: /\b(sin|no hay|ningún) (feed|salas|historias|publicaciones)\b/i,
+  pt: /\b(sem|não há|nenhum) (feed|salas|histórias)\b/i,
+  de: /\b(kein[em]? (öffentlichen?|öffentlicher? )?feed|ohne (öffentlichen? )?feed|keine (live|gruppen)|ohne öffentliche (live|räume))/i,
+  ru: /(нет|без|никакой|никаких) публичн/i,
+  fr: /\b(pas de|aucun|sans) (fil|flux|fils)\b/i,
+  id: /\b(tidak ada|tanpa) (feed|ruang|siaran|cerita)\b/i,
+  fil: /\b(walang|hindi may) (public feed|feed|live room|group room|kwento|stories)\b/i,
+  ms: /\b(tiada|tanpa) (suapan|bilik)\b/i,
+  zh: /(没有公开动态|无公开动态|公开动态没有|无公开信息流|没有公开信息流|没有动态)/,
+  ja: /(公開フィードは(なく|なし)|公開フィードも|公開フィードがない|ライブルームも?ない|グループルームも?ない)/,
+  ko: /(공개 피드(가|은)? (없|선택이 아니)|라이브 룸? ?없|그룹 룸 ?없)/,
+  ar: /(لا خلاصة|بلا خلاصة|لا موجز|بلا موجز|لا توجد خلاصة|لا غرف)/,
+  fa: /(فید عمومی ندارد|بدون فید|هیچ فید)/,
+  hi: /(कोई पब्लिक फ|पब्लिक फीड नहीं|पब्लिक फ़ीड नहीं)/,
+  th: /(ไม่มีฟีด|ไม่มีห้อง)/,
+};
+for (const page of [...LANDINGS, ...LIVE_LANDINGS, ...MONEY_LANDINGS]) {
+  const claim = ABSENT_CLAIMS[page.language];
+  if (!claim) continue;
+  const meta = `${page.meta.title} ${page.meta.description}`;
+  ok(!claim.test(meta), `meta does not deny an optional feature: ${page.key}`);
+}
 eq(COUNTRIES.length, 125, 'one hundred twenty-five country pages');
 eq(new Set(COUNTRIES.map((c) => `${c.language}/${c.slug}`)).size, 125, 'unique country paths');
 const expectedHreflang = [
@@ -368,14 +437,16 @@ for (const lang of LANGUAGES) {
 // locales are pruned (identity-scope.mjs / apply.mjs) so the whole site stays
 // inside what a young domain can get crawled. Retired URLs answer 301, never 404.
 const pages = allPages();
-ok(pages.length === 8421, `expected 8421 indexable pages (got ${pages.length})`);
+ok(pages.length === 8893, `expected 8893 indexable pages (got ${pages.length})`);
 eq(pages.filter((p) => p.type === 'announcements').length, 17, 'seventeen announcement index pages');
 eq(pages.filter((p) => p.type === 'about').length, 3, 'company page count (en, tr, es)');
-eq(pages.filter((p) => p.type === 'identity').length, 3567, 'identity page count');
+eq(pages.filter((p) => p.type === 'identity').length, 3584, 'identity page count');
 eq(pages.filter((p) => p.type === 'identity' && p.data.kind === 'hub').length, 153, 'identity hub count');
 eq(pages.filter((p) => p.type === 'identity' && p.data.kind === 'country').length, 861, 'identity country count');
-eq(pages.filter((p) => p.type === 'identity' && p.data.kind === 'city').length, 2553, 'identity city count');
-eq(pages.filter((p) => p.type === 'countryTopic').length, 500, 'country topic page count');
+eq(pages.filter((p) => p.type === 'identity' && p.data.kind === 'city').length, 2570, 'identity city count');
+eq(pages.filter((p) => p.type === 'countryTopic').length, 518, 'country topic page count');
+eq(pages.filter((p) => p.type === 'countryTopic' && p.topic === 'countryPrivacy').length, 18,
+  'Arabic privacy/safety country topic count');
 eq(pages.filter((p) => p.type === 'district').length, 0, 'no district pages');
 eq(pages.filter((p) => p.type === 'neighborhood').length, 0, 'no neighborhood pages');
 eq(pages.filter((p) => p.type === 'localIntent').length, 0, 'no local intent pages');
@@ -383,6 +454,35 @@ eq(pages.filter((p) => p.type === 'worldCountry').length, 0, 'no world country c
 eq(pages.filter((p) => p.type === 'apply').length, 12, 'apply page count (4 programs x 3 localized languages)');
 eq(pages.filter((p) => p.type === 'partner').length, 15, 'partner page count (hub + 4 tracks x 3 languages)');
 eq(pages.filter((p) => p.type === 'policy').length, 17, 'seventeen cancellation and refund policy pages');
+// The agency location cluster: one page per Turkish province, plus country pages
+// in the locales where the agency copy is written in that language.
+const agencyLocals = pages.filter((p) => p.type === 'agencyLocal');
+eq(agencyLocals.length, 179, 'agency location page count (81 provinces + 98 country pages)');
+eq(agencyLocals.filter((p) => p.lang.code === 'tr').length, 81, 'one agency page for every Turkish province');
+eq(agencyLocals.filter((p) => p.data.place.kind === 'country').length, 98, 'agency country page count');
+eq(
+  new Set(agencyLocals.map((p) => p.path)).size,
+  agencyLocals.length,
+  'agency location paths are unique',
+);
+eq(
+  new Set(agencyLocals.filter((p) => p.lang.code === 'tr').map((p) => p.data.place.slug)).size,
+  81,
+  'agency province slugs are unique',
+);
+for (const code of ['en', 'es', 'ar', 'pt', 'fr', 'de', 'ru']) {
+  ok(agencyLocals.some((p) => p.lang.code === code), `agency country pages exist for ${code}`);
+}
+// Locales without authored agency location copy must not get half-translated pages.
+eq(
+  new Set(agencyLocals.map((p) => p.lang.code)).size,
+  8,
+  'agency cluster ships in eight languages only',
+);
+ok(
+  !agencyLocals.some((p) => ['ja', 'ko', 'zh', 'id', 'tl', 'vi', 'nl', 'it'].includes(p.lang.code)),
+  'no agency location pages in untranslated locales',
+);
 const worldHubs = pages.filter((page) => page.type === 'worldHub');
 const worldHubByLang = new Map(worldHubs.map((page) => [page.lang.code, page.path]));
 eq(worldHubs.length, 17, 'seventeen world clock hubs');
@@ -634,7 +734,7 @@ for (const page of pages) {
     ok(subjectIds.includes('https://sigochat.com/en/about/#webpage'), `organization subjectOf the company page: ${page.path}`);
     ok(subjectIds.includes('https://sigochat.com/en/sigo/#webpage'), `organization subjectOf the brand hub: ${page.path}`);
   }
-  if (['home', 'faq', 'landing', 'country', 'city', 'countryTopic', 'worldHub', 'policy', 'identity'].includes(page.type)) {
+  if (['home', 'faq', 'landing', 'country', 'city', 'countryTopic', 'agencyLocal', 'worldHub', 'policy', 'identity'].includes(page.type)) {
     ok(types.includes('FAQPage'), `FAQPage: ${page.path}`);
   }
   if (page.type === 'apply' && page.data.faqs?.length) ok(types.includes('FAQPage'), `apply FAQPage: ${page.path}`);
@@ -647,7 +747,11 @@ for (const page of pages) {
     }
   }
   const howtoNode = schema['@graph'].find((node) => node['@type'] === 'HowTo');
-  if ((page.type === 'landing' || page.type === 'apply') && Array.isArray(page.data?.steps) && page.data.steps.length) {
+  if (
+    ['landing', 'apply', 'agencyLocal'].includes(page.type) &&
+    Array.isArray(page.data?.steps) &&
+    page.data.steps.length
+  ) {
     ok(howtoNode, `HowTo schema: ${page.path}`);
     eq(howtoNode.step.length, page.data.steps.length, `HowTo step count: ${page.path}`);
   } else {
@@ -755,6 +859,228 @@ eq(
   `partner pages have at least two inbound links (${singleLinkPartner.slice(0, 6).map((p) => p.path).join(', ')})`,
 );
 
+
+// ------------------------------------------------------- agency location cluster
+// A location page only earns rankings when it behaves like part of a cluster: it
+// nests under the locale's agency hub, the hub links back to every place, and each
+// page reaches the application form and the written program rules.
+const AGENCY_CLUSTER_LANGUAGES = ['tr', 'en', 'es', 'ar', 'pt', 'fr', 'de', 'ru'];
+const agencyHubPaths = new Map();
+for (const code of AGENCY_CLUSTER_LANGUAGES) {
+  const hub = byPath.get(agencyHubPath(code));
+  ok(hub, `agency hub page exists: ${code}`);
+  agencyHubPaths.set(code, hub && hub.path);
+  const grid = agencyHubGrid(code) || [];
+  const children = agencyLocals.filter((p) => p.lang.code === code);
+  eq(
+    grid.reduce((total, group) => total + group.items.length, 0),
+    children.length,
+    `agency hub grid lists every ${code} place`,
+  );
+  ok(grid.every((group) => group.h && group.items.length), `agency grid groups are complete: ${code}`);
+  for (const group of grid) {
+    for (const item of group.items) ok(byPath.get(item.href), `agency grid link resolves: ${item.href}`);
+  }
+  ok(agencyHubGridNote(code), `agency hub grid carries a disclaimer: ${code}`);
+  const hubHtml = renderPage(hub).html;
+  ok(hubHtml.includes('id="agency-locations"'), `agency hub renders its grid: ${code}`);
+  ok(
+    children.every((child) => hubHtml.includes(`href="${child.path}"`)),
+    `agency hub html links every ${code} place`,
+  );
+}
+for (const page of agencyLocals) {
+  const place = page.data.place;
+  const hub = agencyHubPaths.get(page.lang.code);
+  const applyHref = applyPathFor(page.lang.code, 'agency');
+  ok(page.path.startsWith(hub), `agency page nests under its hub: ${page.path}`);
+  eq(page.data.hubPath, hub, `agency hub path matches: ${page.path}`);
+  ok((inbound.get(page.path) || 0) >= 2, `agency place page has two inbound links: ${page.path}`);
+  const links = page.data.links;
+  ok(links.some((l) => l.href === hub), `agency page links back to the hub: ${page.path}`);
+  ok(links.some((l) => l.href === applyHref), `agency page links to the application form: ${page.path}`);
+  ok(links.some((l) => l.href === '/legal/agency'), `agency page links to the program rules: ${page.path}`);
+  ok(
+    links.some((l) => l.href.endsWith(`/${place.slug}/`) && !l.href.startsWith(hub)),
+    `agency page links to the matching chat page: ${page.path}`,
+  );
+  ok(
+    links.every((l) => byPath.has(l.href) || l.href === '/legal/agency'),
+    `agency links all resolve: ${page.path}`,
+  );
+  eq(page.data.applyCta.href, applyHref, `agency CTA targets the agency program: ${page.path}`);
+  ok(page.data.steps.length === 4, `agency page has four steps: ${page.path}`);
+  ok(page.data.faqs.length >= 4, `agency page has FAQs: ${page.path}`);
+  eq(
+    new Set(page.data.faqs.map((f) => f.q)).size,
+    page.data.faqs.length,
+    `agency page FAQs are unique: ${page.path}`,
+  );
+  eq(
+    new Set(page.data.sections.map((s) => s.h)).size,
+    page.data.sections.length,
+    `agency page sections are unique: ${page.path}`,
+  );
+  ok(page.data.sections.length >= 4, `agency page has prose sections: ${page.path}`);
+  ok(page.data.quickFacts.length >= 3, `agency page has quick facts: ${page.path}`);
+  ok(page.data.checklist.length >= 5, `agency page has a checklist: ${page.path}`);
+  ok(page.data.chips && page.data.chips.items.length >= 1, `agency page lists real places: ${page.path}`);
+  ok(
+    page.data.notice && page.data.notice.p.includes(place.name),
+    `agency compliance band names the place: ${page.path}`,
+  );
+  const prose = [
+    page.title,
+    page.description,
+    page.h1,
+    page.data.intro,
+    ...page.data.sections.flatMap((s) => [s.h, s.p]),
+    ...page.data.faqs.flatMap((f) => [f.q, f.a]),
+    ...page.data.steps.map((s) => `${s.h} ${s.p}`),
+    ...page.data.checklist,
+    ...page.data.quickFacts,
+    page.data.stepsTitle,
+    page.data.checklistTitle,
+    page.data.applyCta.title,
+    page.data.applyCta.body,
+    page.data.notice.p,
+  ].join(' ');
+  ok(!/\{[a-z]+\}/i.test(prose), `agency copy has no unfilled placeholder: ${page.path}`);
+  // Honesty guards from the program brief: no invented agencies, no cash promise,
+  // and no coin balance presented as income.
+  ok(!/[₺$€₽]|\bUSD\b|\bTRY\b/.test(prose), `agency copy promises no money amount: ${page.path}`);
+  ok(
+    !/\b\d+ (agencies|agency|creators|users|members)\b/i.test(prose) && !/\b\d+% (commission|gelir)/i.test(prose),
+    `agency copy invents no figures: ${page.path}`,
+  );
+  ok(/18/.test(prose), `agency copy states the adult rule: ${page.path}`);
+  // The phrases the program is actually searched with must survive the seeded
+  // variation instead of disappearing from half of the cluster.
+  if (page.lang.code === 'tr') {
+    const lower = prose.toLocaleLowerCase('tr');
+    ok(lower.includes('görüntülü ajans'), `agency page carries "görüntülü ajans": ${page.path}`);
+    ok(lower.includes('ajans para'), `agency page carries "ajans para": ${page.path}`);
+    ok(lower.includes('ajans başvuru'), `agency page carries "ajans başvurusu": ${page.path}`);
+    ok(prose.includes(page.data.place.name), `agency page names its province: ${page.path}`);
+  }
+  const negative = {
+    tr: /garanti|vaat edilmez/,
+    en: /not guaranteed|never a right|no fixed payout|must never be presented/i,
+    es: /no es un derecho|nunca debe presentarse|pagos fijos/i,
+    ar: /ليس حقاً|لا يجوز عرض الرصيد|مبالغ ثابتة/i,
+    pt: /não é um direito|nunca deve ser apresentado|pagamento fixo/i,
+    fr: /n'est jamais un droit|ne doit jamais être présenté|paiement fixe/i,
+    de: /besteht nicht|nicht als Einnahme|Auszahlungszusage/i,
+    ru: /не является автоматическим|нельзя подавать|фиксированное обещание/i,
+  }[page.lang.code];
+  ok(negative.test(prose), `agency copy denies an income promise: ${page.path}`);
+}
+// --- Agency support contact + cross-cluster authority -----------------------
+// Two promises the agency funnel must keep:
+//   1. every agency surface offers one visible, localised e-mail action that
+//      opens a pre-filled draft at the address already published site-wide, and
+//   2. the province/country cluster is reachable from the site's strongest pages
+//      (city and country pages) with an anchor naming the same place, so the
+//      cluster does not live only inside the sitemap.
+{
+  ok(SUPPORT_EMAIL === SITE.email, 'agency support address matches the published site address');
+  for (const language of LANGUAGES) {
+    const ui = AGENCY_CONTACT_UI[language.code];
+    ok(Boolean(ui), `agency contact copy exists: ${language.code}`);
+    if (!ui) continue;
+    for (const field of ['h', 'p', 'btn', 'subject', 'body']) {
+      ok(typeof ui[field] === 'string' && ui[field].trim().length > 3, `agency contact ${field}: ${language.code}`);
+    }
+    const joined = [ui.h, ui.p, ui.btn, ui.subject, ui.body].join(' ');
+    ok(!joined.includes('{') && !joined.includes('}'), `agency contact copy has no placeholder: ${language.code}`);
+    ok(ui.subject !== AGENCY_CONTACT_UI.en.subject || language.code === 'en', `agency subject is localised: ${language.code}`);
+    if (language.code !== 'tr') {
+      ok(!/[şğıİ]/.test(joined), `no Turkish letters in the ${language.code} contact copy`);
+    }
+    if (['ja', 'ko', 'zh', 'th', 'hi', 'ar', 'fa', 'ru'].includes(language.code)) {
+      ok(!/^[A-Za-z0-9 .,'"()%:!?\u2014;-]+$/.test(ui.h), `contact heading uses the local script: ${language.code}`);
+    }
+  }
+
+  const surfaces = [];
+  const hubs = [];
+  const applications = [];
+  for (const page of pages) {
+    if (page.type === 'agencyLocal') surfaces.push(page);
+    else if (page.type === 'landing' && page.data.topic === 'agency') { hubs.push(page); surfaces.push(page); }
+    else if (page.type === 'apply' && page.program === 'agency') { applications.push(page); surfaces.push(page); }
+  }
+  ok(hubs.length === LANGUAGES.length, `agency hub page exists in every locale (${hubs.length})`);
+  ok(applications.length >= 2, `agency application page is published (${applications.length})`);
+  ok(new Set(surfaces.map((page) => page.path)).size === surfaces.length, 'agency contact surfaces are unique');
+
+  for (const page of surfaces) {
+    const { html } = renderPage(page);
+    ok(html.includes('id="agency-contact"'), `agency contact band rendered: ${page.path}`);
+    const prefix = 'href="mailto:' + SITE.email + '?subject=';
+    const at = html.indexOf(prefix);
+    ok(at >= 0, `agency contact mailto draft: ${page.path}`);
+    if (at < 0) continue;
+    const subjectRaw = html.slice(at + prefix.length).split('&body=')[0].split('"')[0];
+    const subject = decodeURIComponent(subjectRaw);
+    const ui = AGENCY_CONTACT_UI[page.lang.code] || AGENCY_CONTACT_UI.en;
+    ok(subject.startsWith(ui.subject), `agency subject line is localised: ${page.path}`);
+    ok(!subject.includes('{') && !subject.includes('}'), `agency subject line is complete: ${page.path}`);
+    if (page.type === 'agencyLocal') {
+      // The address lives inside an HTML attribute, so the place name arrives here
+      // entity-escaped; the browser decodes it before the mail client sees it.
+      ok(subject.includes(escapeHtml(page.data.name)), `agency subject names the place: ${page.path}`);
+    }
+    const button = html.indexOf('class="btn btn--primary" href="mailto:');
+    ok(button >= 0, `agency contact renders as a button: ${page.path}`);
+    ok(html.includes('href="mailto:' + SITE.email + '">'), `agency contact repeats the plain address: ${page.path}`);
+    ok(html.includes('href="' + SITE.support + '"'), `agency contact links the support page: ${page.path}`);
+  }
+
+  // Cross-cluster authority: city and country pages hand the agency cluster a
+  // geo-matched anchor. Every link target must resolve to a real page.
+  const fromCity = new Set();
+  const fromCountry = new Set();
+  let cityPages = 0;
+  let countryPages = 0;
+  for (const page of pages) {
+    if (page.type === 'city') {
+      const target = agencyLinkForCity(page.data);
+      if (!target) continue;
+      cityPages += 1;
+      fromCity.add(target);
+      const { html } = renderPage(page);
+      ok(html.includes('href="' + target + '"'), `city page links to its agency page: ${page.path}`);
+      const anchor = html.slice(html.indexOf('href="' + target + '"'), html.indexOf('</a>', html.indexOf('href="' + target + '"')));
+      ok(anchor.includes(AGENCY_LABELS[page.lang.code] || AGENCY_LABELS.en), `city agency anchor is localised: ${page.path}`);
+      ok(Boolean(resolvePath(target)), `city agency link resolves: ${target}`);
+    } else if (page.type === 'country') {
+      const target = agencyLinkForCountry(page.data);
+      if (!target) continue;
+      countryPages += 1;
+      fromCountry.add(target);
+      const { html } = renderPage(page);
+      ok(html.includes('href="' + target + '"'), `country page links to its agency page: ${page.path}`);
+      ok(Boolean(resolvePath(target)), `country agency link resolves: ${target}`);
+    }
+  }
+  ok(countryPages > 0, `country pages link into the agency cluster (${countryPages})`);
+  const provinces = surfaces.filter((page) => page.type === 'agencyLocal' && page.data.place.kind === 'province');
+  ok(provinces.length === 81, `turkish province agency pages exist (${provinces.length})`);
+  for (const page of provinces) {
+    ok(fromCity.has(page.path), `province page is reachable from its own city page: ${page.path}`);
+  }
+  const countryPlaces = surfaces.filter((page) => page.type === 'agencyLocal' && page.data.place.kind === 'country');
+  ok(countryPlaces.length > 0, `country agency pages exist (${countryPlaces.length})`);
+  for (const page of countryPlaces) {
+    ok(fromCountry.has(page.path), `country agency page is reachable from its country page: ${page.path}`);
+  }
+
+  // The hand-written policy document must not be a dead end either.
+  const agencyPolicy = readFileSync(new URL('../../public/legal/agency.html', import.meta.url), 'utf8');
+  ok(agencyPolicy.includes('mailto:' + SITE.email + '?subject='), 'agency policy page offers a prefilled mail draft');
+}
+
 // Pruned layers answer with a permanent redirect to a live page, never a 404.
 const retiredApplyPaths = ['/fr/candidature/agency/', '/de/bewerbung/creator/', '/ja/apply/agency/', '/ar/apply/creator-agency/'];
 for (const path of retiredApplyPaths) {
@@ -778,7 +1104,7 @@ ok(rendered.get('/tr/turkiye/istanbul/').includes('href="/tr/turkiye-kadinlar-ka
 ok(rendered.get('/fr/').includes('href="/fr/afrique-femmes-chat-prive/"'), 'French homepage links Africa editorial page');
 
 // Venezuela women earning cluster: four handcrafted Spanish detail pages with
-// bank-transfer/crypto (USDC) payout copy, an interactive server-rendered
+// bank-transfer/crypto (USDT or USDC) payout copy, an interactive server-rendered
 // simulator, WhatsApp share, numbered steps and safety hub; every Venezuelan
 // city safety page links to its own city earning page.
 const veEarnDetailPages = [
@@ -790,14 +1116,14 @@ const veEarnDetailPages = [
 for (const path of veEarnDetailPages) {
   const html = rendered.get(path);
   ok(html, `Venezuela earning page rendered: ${path}`);
-  ok(html.includes('transferencia bancaria o cripto (USDC)'), `Venezuela payout methods: ${path}`);
+  ok(html.includes('transferencia bancaria o cripto (USDT o USDC)'), `Venezuela payout methods: ${path}`);
   ok(html.includes('data-share="whatsapp"'), `Venezuela WhatsApp share: ${path}`);
   ok(/no hay ingresos garantizados|no están garantizados|sin ingresos garantizados/i.test(html), `Venezuela no income guarantee: ${path}`);
   ok(html.includes('18+') || html.includes('mayores de 18'), `Venezuela adults-only note: ${path}`);
 }
 const veHubEarn = rendered.get('/es/ganar-dinero-desde-casa-venezuela-mujeres/');
 ok(veHubEarn.includes('data-earn-calc'), 'Venezuela hub renders earnings calculator');
-ok(veHubEarn.includes('data-calc-creator>$249.41</strong>'), 'Venezuela calculator server-renders starter example');
+ok(veHubEarn.includes('data-calc-creator>$199.52</strong>'), 'Venezuela calculator server-renders starter example');
 ok(veHubEarn.includes('class="steps guide-steps"'), 'Venezuela hub renders steps');
 ok(veHubEarn.includes('href="/es/retiro-ganancias-venezuela-mujeres/"'), 'Venezuela hub links withdrawal guide');
 ok(rendered.get('/es/trabajar-desde-casa-venezuela-mujeres/').includes('data-earn-calc'), 'Venezuela work guide renders calculator');
@@ -829,7 +1155,7 @@ for (const [safetySlug, earnKey] of veCityPairs) {
   const earnHtml = rendered.get(`/es/venezuela-${earnKey}-mujeres-ganancias/`);
   ok(earnHtml && earnHtml.includes('data-earn-calc'), `Venezuela city earning page renders calculator: ${earnKey}`);
   ok(earnHtml && earnHtml.includes('data-share="whatsapp"'), `Venezuela city earning page renders share: ${earnKey}`);
-  ok(earnHtml && earnHtml.includes('transferencia bancaria o cripto (USDC)'), `Venezuela city earning payout copy: ${earnKey}`);
+  ok(earnHtml && earnHtml.includes('transferencia bancaria o cripto (USDT o USDC)'), `Venezuela city earning payout copy: ${earnKey}`);
   ok(earnHtml && earnHtml.includes(`href="/es/${safetySlug}/"`), `Venezuela city earning page links safety page: ${earnKey}`);
 }
 
@@ -955,7 +1281,8 @@ for (const item of helpLandings) {
 }
 
 // ---------------------------------------------------------------- sitemaps
-eq(SITEMAP_FILES.length, 12, 'twelve child sitemaps');
+eq(SITEMAP_FILES.length, 13, 'thirteen child sitemaps');
+ok(SITEMAP_FILES.some((file) => file.name === 'agency-local.xml'), 'agency location sitemap exists');
 ok(SITEMAP_FILES.some((file) => file.name === 'identities.xml'), 'identities sitemap exists');
 ok(SITEMAP_FILES.some((file) => file.name === 'country-topics.xml'), 'country topics sitemap exists');
 ok(SITEMAP_FILES.some((file) => file.name === 'world-time.xml'), 'world time sitemap exists');
@@ -992,7 +1319,7 @@ for (const file of listedFiles) {
     eq(imageLocs.length, 1, 'countries sitemap carries only the dedicated Türkiye image');
   } else if (file.name === 'global-partners.xml') {
     eq(imageLocs.length, 15, 'partner sitemap carries one banner image per page');
-  } else if (file.name === 'cities.xml' || file.name === 'country-topics.xml' || file.name === 'identities.xml') {
+  } else if (file.name === 'cities.xml' || file.name === 'country-topics.xml' || file.name === 'identities.xml' || file.name === 'agency-local.xml') {
     eq(imageLocs.length, 0, `no repeated images: ${file.name}`);
   } else {
     ok(imageLocs.length > 0, `has key images: ${file.name}`);
@@ -1114,7 +1441,37 @@ for (const image of SHOWCASE_IMAGES) {
   ok(trApply.includes('<h2>Kurallar ve güvenli büyüme</h2>'), 'Turkish agency apply rules section');
   ok(trApply.includes('Sigo Ajans Başvuru Hakkında Sık Sorulan Sorular'), 'Turkish agency apply FAQ heading');
   ok(trApply.includes('<legend>İletişim Bilgileri</legend>'), 'Turkish apply form legend');
-  ok(trApply.includes('Ad Soyad *<input type="text" name="full_name"'), 'Turkish apply form full name label');
+  ok(trApply.includes('Ad *<input type="text" name="first_name"'), 'Turkish agency apply asks for first name');
+  ok(trApply.includes('Soyad *<input type="text" name="last_name"'), 'Turkish agency apply asks for last name');
+  ok(!trApply.includes('name="full_name"'), 'agency apply has no single name field');
+  ok(trApply.includes('Ajans Adı *<input type="text" name="agency_title"'), 'Turkish agency apply agency name is free text');
+  ok(trApply.includes('WhatsApp *<input type="tel" name="whatsapp" required'), 'Turkish agency apply WhatsApp is required');
+  ok(trApply.includes('Telegram *<input type="text" name="telegram" required'), 'Turkish agency apply Telegram is required');
+  ok(trApply.includes('E-posta (opsiyonel)<input type="email" name="email"'), 'Turkish agency apply email is optional');
+  ok(trApply.includes('<legend>Üç Kısa Soru</legend>'), 'Turkish agency apply short Q&A block');
+  ok(trApply.includes('+18 sohbet eder misin?'), 'Turkish agency apply adult chat question');
+  ok(
+    trApply.includes('<input type="radio" name="qa_adult_chat" value="partial"><span>Kısmen</span>'),
+    'Turkish agency apply adult chat offers partial',
+  );
+  ok(trApply.includes('Günde kaç saat uygulamada vakit ayırırsın?'), 'Turkish agency apply daily hours question');
+  ok(trApply.includes('<input type="radio" name="qa_hours_per_day" value="12">'), 'Turkish agency apply 12 hour option');
+  ok(
+    trApply.includes('Daha önce bir ajansda veya Sigo benzeri uygulamalarda görüntülü sohbet kullandın mı?'),
+    'Turkish agency apply previous video chat question',
+  );
+  ok(trApply.includes('<legend>Fotoğrafların</legend>'), 'Turkish agency apply photo upload block');
+  ok(
+    trApply.includes('<input type="file" name="photo_selfie" accept="image/jpeg,image/png,image/webp" required>'),
+    'Turkish agency apply selfie is required',
+  );
+  ok(
+    trApply.includes('<input type="file" name="photo_full_body" accept="image/jpeg,image/png,image/webp" required>'),
+    'Turkish agency apply full body photo is required',
+  );
+  ok(trApply.includes('name="photo_extra"'), 'Turkish agency apply extra photo is optional');
+  ok(trApply.includes('data-msg-photos="Lütfen selfie ve boydan fotoğrafını ekle."'), 'Turkish agency apply photo error hook');
+  ok(trApply.includes('data-program="agency"'), 'Turkish agency apply form declares its program');
   ok(trApply.includes('>Başvuruyu Gönder</button>'), 'Turkish apply form submit label');
   ok(trApply.includes('data-msg-required="Lütfen tüm zorunlu alanları doldurun."'), 'Turkish apply form validation message');
   ok(trApply.includes('data-msg-success="Başvurun alındı! Referans numaran: {ref}.'), 'Turkish apply form success message');
@@ -1161,12 +1518,19 @@ for (const image of SHOWCASE_IMAGES) {
   const creatorBreadcrumb = creatorSchema['@graph'].find((node) => node['@type'] === 'BreadcrumbList');
   ok(creatorBreadcrumb.itemListElement[1].name !== 'Rehberler', 'apply breadcrumb is not mislabeled as blog');
   ok(creatorApply.includes('<legend>İletişim Bilgileri</legend>'), 'Turkish creator apply form is localized');
+  // Creator form kalbi: tek isim alanı, zorunlu e-posta/telefon, soru ve fotoğraf yok.
+  ok(creatorApply.includes('Ad Soyad *<input type="text" name="full_name"'), 'creator apply keeps the single name field');
+  ok(creatorApply.includes('<input type="email" name="email" required'), 'creator apply still requires email');
+  ok(!creatorApply.includes('<fieldset class="apply-qa">'), 'creator apply has no agency Q&A block');
+  ok(!creatorApply.includes('name="photo_selfie"'), 'creator apply does not ask for photos');
 
   const seoScript = readFileSync(new URL('../../public/seo.js', import.meta.url), 'utf8');
   ok(
     seoScript.includes('applyForm.dataset') && seoScript.includes("'msgSuccess'") && seoScript.includes("'msgRequired'"),
     'seo.js uses localized apply form messages',
   );
+  ok(seoScript.includes("'/apply/upload'") && seoScript.includes('photo_full_body'), 'seo.js uploads agency photos before submit');
+  ok(seoScript.includes("'agency_title'") && seoScript.includes("'qa_adult_chat'"), 'seo.js forwards the new agency fields');
 }
 ok(existsSync(new URL('../../public/llms.txt', import.meta.url)), 'llms.txt exists');
 ok(existsSync(new URL('../../public/site.webmanifest', import.meta.url)), 'site.webmanifest exists');

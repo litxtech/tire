@@ -17,7 +17,7 @@ import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 
 export default function EarningDetailScreen() {
-  const { t, locale } = useI18n();
+  const { t, locale, formatNumber } = useI18n();
   const { user, loading: authLoading } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
   const earningId = typeof id === 'string' ? id : '';
@@ -138,10 +138,16 @@ export default function EarningDetailScreen() {
 
       <Card style={{ gap: spacing.sm, marginTop: spacing.md }}>
         <AppText variant="caption" color={colors.textSecondary}>
-          {t('earnings.detail.gross')} · {earning.grossCoins} coin
+          {t('earnings.detail.gross')} · {formatNumber(earning.grossCoins)} {t('wallet.coinUnit')}
         </AppText>
-        <InfoRow label={t('earnings.detail.commission')} value={`${earning.commissionCoins} coin`} />
-        <InfoRow label={t('earnings.detail.net')} value={`${earning.netCoins} coin`} />
+        <InfoRow
+          label={t('earnings.detail.commission')}
+          value={`${formatNumber(earning.commissionCoins)} ${t('wallet.coinUnit')}`}
+        />
+        <InfoRow
+          label={t('earnings.detail.net')}
+          value={`${formatNumber(earning.netCoins)} ${t('wallet.coinUnit')}`}
+        />
       </Card>
 
       {earning.status === 'pending_configuration' ? (

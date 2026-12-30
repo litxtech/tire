@@ -239,7 +239,7 @@ const TEMPLATES = {
     title: `Sigo ${city} — Meet people near you in ${country}`,
     description: `Sigo in ${city}: meet adults 18+ near ${areas}, chat privately, translate messages and start a call only when you both agree. Free on iOS and Android.`,
     h1: `Meet people near you in ${city}.`,
-    intro: `In ${city}, around ${areas}, Sigo helps you discover nearby adults 18+ and start a private conversation. ${note} There is no public feed and no follower contest — just profiles, messages and calls at your own pace.`,
+    intro: `In ${city}, around ${areas}, Sigo helps you discover nearby adults 18+ and start a private conversation. ${note} There is no follower contest — just profiles, messages and calls at your own pace.`,
     sections: [
       { h: `Nearby in ${city}, without sharing your address`, p: `Discover shows a rough distance for people around ${city}. Your exact location is never shown to other users, and you can adjust location permissions on your phone and in the app whenever you like.` },
       { h: `From ${areas} to a private chat`, p: `${note} Read the profile, find common ground and open with a simple hello. Photos, videos and voice notes stay inside the conversation, and you can block or report an account in a few taps.` },
@@ -255,7 +255,7 @@ const TEMPLATES = {
     title: `Sigo ${city} — Makilala ang mga tao malapit sa iyo`,
     description: `Sigo sa ${city}: makilala ang mga adultong 18+ malapit sa ${areas}, pribadong chat, translation at video call kapag parehong handa. Libre sa ${country}.`,
     h1: `Makilala ang mga tao malapit sa iyo sa ${city}.`,
-    intro: `Sa ${city}, lalo na sa paligid ng ${areas}, tinutulungan ka ng Sigo na makita ang mga adultong 18+ na malapit at magsimula ng pribadong usapan. ${note} Walang public feed at walang paligsahan sa followers — mga profile, mensahe at tawag lang sa sarili mong bilis.`,
+    intro: `Sa ${city}, lalo na sa paligid ng ${areas}, tinutulungan ka ng Sigo na makita ang mga adultong 18+ na malapit at magsimula ng pribadong usapan. ${note} Opsyonal ang feed at walang paligsahan sa followers — mga profile, mensahe at tawag lang sa sarili mong bilis.`,
     sections: [
       { h: `Malapit sa ${city}, hindi ibinubunyag ang address`, p: `Nagpapakita ang Discover ng tantyang distansya para sa mga tao sa paligid ng ${city}. Hindi kailanman ipinapakita ang eksaktong lokasyon mo, at mababago mo ang location permission sa telepono at sa app anumang oras.` },
       { h: `Mula ${areas} hanggang pribadong chat`, p: `${note} Basahin ang profile, humanap ng pagkakapareho at magsimula sa simpleng hi. Ang mga larawan, video at voice note ay nasa loob lang ng usapan; maaari kang mag-block o mag-report sa ilang tap.` },
@@ -287,7 +287,7 @@ const TEMPLATES = {
     title: `Sigo ${city} — Conheça adultos perto de você`,
     description: `Sigo em ${city}: conheça adultos 18+ perto de ${areas}, converse em privado, traduza mensagens e faça chamadas só com acordo. Grátis no ${country}.`,
     h1: `Conheça pessoas perto de você em ${city}.`,
-    intro: `Em ${city}, especialmente perto de ${areas}, o Sigo ajuda você a descobrir adultos 18+ na sua região e iniciar uma conversa privada. ${note} Sem feed público e sem disputa por seguidores — só perfis, mensagens e chamadas no seu ritmo.`,
+    intro: `Em ${city}, especialmente perto de ${areas}, o Sigo ajuda você a descobrir adultos 18+ na sua região e iniciar uma conversa privada. ${note} Feed opcional e sem disputa por seguidores — só perfis, mensagens e chamadas no seu ritmo.`,
     sections: [
       { h: `Perto de você em ${city}, sem expor seu endereço`, p: `A aba Descobrir mostra uma distância aproximada para pessoas em ${city} e região. Seu endereço e localização exata nunca aparecem para outras pessoas, e você pode ajustar as permissões de localização no celular e no app.` },
       { h: `De ${areas} para um chat privado`, p: `${note} Leia o perfil, encontre algo em comum e comece com um oi simples. Mensagens, fotos e áudios ficam dentro da conversa, e você pode bloquear ou denunciar uma conta em poucos toques.` },
@@ -303,7 +303,7 @@ const TEMPLATES = {
     title: `Sigo ${city} — आस-पास के वयस्कों से निजी चैट`,
     description: `Sigo ${city}: ${areas} के आस-पास वयस्कों (18+) से निजी चैट, संदेशों का अनुवाद और दोनों की सहमति से ही वीडियो या वॉइस कॉल। ${country} में मुफ़्त।`,
     h1: `${city} में अपने आस-पास के लोगों से मिलिए।`,
-    intro: `${city} में, खासकर ${areas} के आस-पास, Sigo आपको वयस्कों (18+) को खोजने और निजी बातचीत शुरू करने का शांत तरीका देता है। ${note} कोई पब्लिक फ़ीड नहीं, फ़ॉलोअर की रेस नहीं — सिर्फ़ प्रोफ़ाइल, संदेश और आपकी अपनी रफ़्तार।`,
+    intro: `${city} में, खासकर ${areas} के आस-पास, Sigo आपको वयस्कों (18+) को खोजने और निजी बातचीत शुरू करने का शांत तरीका देता है। ${note} पब्लिक फ़ीड वैकल्पिक है, फ़ॉलोअर की रेस नहीं — सिर्फ़ प्रोफ़ाइल, संदेश और आपकी अपनी रफ़्तार।`,
     sections: [
       { h: `${city} में पास होना, पता उजागर हुए बिना`, p: `डिस्कवर ${city} और आस-पास के लोगों के लिए अनुमानित दूरी दिखाता है। आपका सटीक स्थान कभी नहीं दिखाया जाता, और लोकेशन की अनुमति आप फ़ोन तथा ऐप की सेटिंग से कभी भी बदल सकते हैं।` },
       { h: `${areas} से निजी चैट तक`, p: `${note} प्रोफ़ाइल पढ़ें, समान बातें खोजें और सीधे नमस्ते से बातचीत शुरू करें। संदेश, फ़ोटो और वॉइस नोट चैट के अंदर ही रहते हैं, और आप कुछ ही टैप में किसी खाते को ब्लॉक या रिपोर्ट कर सकते हैं।` },

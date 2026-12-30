@@ -1,7 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
@@ -20,11 +22,13 @@ import {
   recallNotificationEntry,
   rememberNotificationEntry,
 } from '@/features/notifications/detailCache';
+import { ImageLightbox } from '@/features/notifications/components/ImageLightbox';
 import {
   describeNotification,
   NOTIFICATION_BADGES,
   notificationTarget,
   systemActionLink,
+  systemExternalLink,
 } from '@/features/notifications/describe';
 import { useNotifications } from '@/features/notifications/NotificationsProvider';
 import type { NotificationEntry } from '@/features/notifications/types';
@@ -51,6 +55,7 @@ function NotificationDetailInner() {
     notificationId ? recallNotificationEntry(notificationId) : null
   );
   const [loading, setLoading] = useState(!entry && Boolean(notificationId));
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
   useScreenProtection(`notification:${notificationId ?? 'unknown'}`, Boolean(user) && !authLoading, {
     surface: 'notifications',
@@ -105,6 +110,9 @@ function NotificationDetailInner() {
       ? gateLink(systemLink as Href, entry.data)
       : gateLink(notificationTarget(entry), entry.data)
     : null;
+  // Toplu bildirimde https:// bağlantı verildiyse uygulama içi tarayıcıda açılır.
+  const externalLink = entry ? systemExternalLink(entry) : null;
+  const imageUrl = entry ? entry.previewUrl ?? dataString(entry.data, 'image_url') : null;
 
   const badge = entry ? NOTIFICATION_BADGES[entry.kind] ?? NOTIFICATION_BADGES.system : NOTIFICATION_BADGES.system;
   const actor = entry?.actor ?? null;
@@ -230,6 +238,43 @@ function NotificationDetailInner() {
                 </AppText>
               ) : null}
             </View>
+
+            {imageUrl ? (
+              <Pressable
+                accessibilityRole="imagebutton"
+                accessibilityLabel={heading || t('notifications.title')}
+                onPress={() => setLightboxUrl(imageUrl)}
+                style={({ pressed }) => ({ alignSelf: 'flex-start', opacity: pressed ? 0.85 : 1 })}
+              >
+                <Image
+                  source={{ uri: imageUrl }}
+                  style={{
+                    width: 112,
+                    height: 140,
+                    borderRadius: radius.md,
+                    backgroundColor: colors.surfaceStrong,
+                  }}
+                  contentFit="cover"
+                  cachePolicy="memory-disk"
+                  transition={120}
+                />
+                <View
+                  style={{
+                    position: 'absolute',
+                    bottom: 6,
+                    end: 6,
+                    width: 24,
+                    height: 24,
+                    borderRadius: 12,
+                    backgroundColor: 'rgba(0,0,0,0.55)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons name="expand-outline" size={13} color="#FFFFFF" />
+                </View>
+              </Pressable>
+            ) : null}
           </View>
 
           {action ? (
@@ -237,9 +282,16 @@ function NotificationDetailInner() {
               label={t('notifications.detailOpen')}
               onPress={() => router.push(action)}
             />
+          ) : externalLink ? (
+            <Button
+              label={t('notifications.detailOpen')}
+              onPress={() => void WebBrowser.openBrowserAsync(externalLink)}
+            />
           ) : null}
         </ScrollView>
       )}
+
+      <ImageLightbox uri={lightboxUrl} onClose={() => setLightboxUrl(null)} />
     </SafeAreaView>
   );
 }

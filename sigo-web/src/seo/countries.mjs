@@ -109,7 +109,7 @@ export const COUNTRIES = [
     },
     h1: 'Conoce gente cerca de ti en Venezuela.',
     intro:
-      'Caracas, Maracaibo, Valencia, Barquisimeto y más allá: Sigo reúne descubrimiento por cercanía, mensajería privada y llamadas en una sola app, sin feed público. La idea es simple: encontrar personas reales de tu zona y hablar a tu ritmo.',
+      'Caracas, Maracaibo, Valencia, Barquisimeto y más allá: Sigo reúne descubrimiento por cercanía, mensajería privada y llamadas en una sola app, con feed opcional. La idea es simple: encontrar personas reales de tu zona y hablar a tu ritmo.',
     sections: [
       {
         h: 'Cercanía sin exponer tu casa',
@@ -197,7 +197,7 @@ export const COUNTRIES = [
     },
     h1: 'Meet people near you in the Philippines.',
     intro:
-      'From Metro Manila to Cebu, Davao and beyond, Sigo helps adults 18+ discover people in their area and start a private conversation. There is no public feed and no follower contest — just profiles, messages and calls at your own pace.',
+      'From Metro Manila to Cebu, Davao and beyond, Sigo helps adults 18+ discover people in their area and start a private conversation. There is no follower contest — just profiles, messages and calls at your own pace.',
     sections: [
       {
         h: 'Nearby means approximate, not your address',
@@ -241,7 +241,7 @@ export const COUNTRIES = [
     },
     h1: 'Makilala ang mga tao malapit sa iyo sa Pilipinas.',
     intro:
-      'Mula Metro Manila hanggang Cebu, Davao at iba pang lugar, tinutulungan ng Sigo ang mga adultong 18+ na makilala ang mga tao sa kanilang lugar at magsimula ng pribadong usapan. Walang public feed at walang paligsahan sa followers — mga profile, mensahe at tawag lang sa sarili mong bilis.',
+      'Mula Metro Manila hanggang Cebu, Davao at iba pang lugar, tinutulungan ng Sigo ang mga adultong 18+ na makilala ang mga tao sa kanilang lugar at magsimula ng pribadong usapan. Opsyonal ang feed at walang paligsahan sa followers — mga profile, mensahe at tawag lang sa sarili mong bilis.',
     sections: [
       {
         h: 'Ang “malapit” ay tantya, hindi ang address mo',
@@ -329,7 +329,7 @@ export const COUNTRIES = [
     },
     h1: 'تعرّف على أشخاص قريبين منك في الكويت.',
     intro:
-      'في مدينة الكويت أو السالمية أو حولي: يتيح لك Sigo اكتشاف أشخاص بالغين في محيطك وبدء محادثة خاصة بهدوء. لا موجز عام ولا عدد متابعين علني — فقط ملفات ورسائل ومكالمات عندما تكون مستعدًا.',
+      'في مدينة الكويت أو السالمية أو حولي: يتيح لك Sigo اكتشاف أشخاص بالغين في محيطك وبدء محادثة خاصة بهدوء. الموجز اختياري ولا عدد متابعين علني — فقط ملفات ورسائل ومكالمات عندما تكون مستعدًا.',
     sections: [
       {
         h: 'الخصوصية أولًا',
@@ -373,7 +373,7 @@ export const COUNTRIES = [
     },
     h1: 'تعرّف على أشخاص قريبين منك في سوريا.',
     intro:
-      'من دمشق إلى حلب وحمص واللاذقية: يوفّر Sigo طريقة خاصة وهادئة لاكتشاف أشخاص بالغين في محيطك وبدء محادثة. لا موجز عام ولا أرقام متابعين — أنت تحدد وتيرة التعارف وحدوده.',
+      'من دمشق إلى حلب وحمص واللاذقية: يوفّر Sigo طريقة خاصة وهادئة لاكتشاف أشخاص بالغين في محيطك وبدء محادثة. الموجز اختياري ولا أرقام متابعين — أنت تحدد وتيرة التعارف وحدوده.',
     sections: [
       {
         h: 'قرب بلا كشف للعنوان',
@@ -461,7 +461,7 @@ export const COUNTRIES = [
     },
     h1: 'تعرّف على أشخاص قريبين منك في الإمارات.',
     intro:
-      'من دبي وأبوظبي إلى الشارقة وعجمان: يجمع Sigo التعارف القريب والمحادثة الخاصة في تطبيق واحد. لا موجز عام ولا أرقام متابعين — ملفات حقيقية، رسائل بلغتك، ومكالمات لا تبدأ إلا عندما يكون الطرفان مستعدين.',
+      'من دبي وأبوظبي إلى الشارقة وعجمان: يجمع Sigo التعارف القريب والمحادثة الخاصة في تطبيق واحد. الموجز اختياري ولا أرقام متابعين — ملفات حقيقية، رسائل بلغتك، ومكالمات لا تبدأ إلا عندما يكون الطرفان مستعدين.',
     sections: [
       {
         h: 'مسافة تقريبية بين المدن',
@@ -505,7 +505,7 @@ export const COUNTRIES = [
     },
     h1: 'تعرّف على أشخاص قريبين منك في البحرين.',
     intro:
-      'في المنامة أو المحرق أو الرفاع: يوفّر Sigo طريقة هادئة لاكتشاف بالغين في محيطك وبدء محادثة خاصة. لا موجز عام ولا سباق شعبية — فقط ملفات ورسائل ومكالمات تسير بالوتيرة التي تختارها.',
+      'في المنامة أو المحرق أو الرفاع: يوفّر Sigo طريقة هادئة لاكتشاف بالغين في محيطك وبدء محادثة خاصة. الموجز اختياري ولا سباق شعبية — فقط ملفات ورسائل ومكالمات تسير بالوتيرة التي تختارها.',
     sections: [
       {
         h: 'قرب بلا كشف للعنوان',
@@ -593,7 +593,7 @@ export const COUNTRIES = [
     },
     h1: 'تعرّف على أشخاص قريبين منك في مصر.',
     intro:
-      'من القاهرة والإسكندرية إلى الجيزة والمنصورة وأسوان: يمنحك Sigo طريقة هادئة لاكتشاف بالغين في محيطك وبدء محادثة خاصة، بلا موجز عام ولا سباق متابعين. اقرأ الملف، اختر كلمة البداية المناسبة، ودع الحديث يأخذ وقته.',
+      'من القاهرة والإسكندرية إلى الجيزة والمنصورة وأسوان: يمنحك Sigo طريقة هادئة لاكتشاف بالغين في محيطك وبدء محادثة خاصة، بموجز اختياري ولا سباق متابعين. اقرأ الملف، اختر كلمة البداية المناسبة، ودع الحديث يأخذ وقته.',
     sections: [
       {
         h: 'قرب دون كشف عنوانك',
@@ -681,7 +681,7 @@ export const COUNTRIES = [
     },
     h1: 'Conheça pessoas perto de você no Brasil.',
     intro:
-      'De São Paulo ao Rio de Janeiro, de Belo Horizonte a Salvador, Recife ou Curitiba: o Sigo ajuda você a descobrir adultos 18+ na sua região e iniciar uma conversa privada, sem feed público e sem disputa por seguidores. Você decide quando dizer oi, o que compartilhar e quando passar para uma chamada.',
+      'De São Paulo ao Rio de Janeiro, de Belo Horizonte a Salvador, Recife ou Curitiba: o Sigo ajuda você a descobrir adultos 18+ na sua região e iniciar uma conversa privada, com feed opcional e sem disputa por seguidores. Você decide quando dizer oi, o que compartilhar e quando passar para uma chamada.',
     sections: [
       {
         h: 'Perto de verdade, sem expor seu endereço',
@@ -725,7 +725,7 @@ export const COUNTRIES = [
     },
     h1: 'भारत में अपने आस-पास के लोगों से मिलिए।',
     intro:
-      'मुंबई, दिल्ली, बेंगलुरु, हैदराबाद, चेन्नई या कोलकाता — Sigo आपको आस-पास के वयस्कों को खोजने और निजी बातचीत शुरू करने का शांत तरीका देता है। कोई पब्लिक फ़ीड नहीं, फ़ॉलोअर की रेस नहीं और कैमरा ऑन करने का दबाव नहीं; सिर्फ़ प्रोफ़ाइल, संदेश और आपकी अपनी रफ़्तार।',
+      'मुंबई, दिल्ली, बेंगलुरु, हैदराबाद, चेन्नई या कोलकाता — Sigo आपको आस-पास के वयस्कों को खोजने और निजी बातचीत शुरू करने का शांत तरीका देता है। पब्लिक फ़ीड वैकल्पिक है, फ़ॉलोअर की रेस नहीं और कैमरा ऑन करने का दबाव नहीं; सिर्फ़ प्रोफ़ाइल, संदेश और आपकी अपनी रफ़्तार।',
     sections: [
       {
         h: 'पास होना, पता उजागर हुए बिना',

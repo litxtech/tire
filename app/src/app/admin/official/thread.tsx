@@ -1,21 +1,21 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
 
 /**
- * Eski @sigo sohbet adresi. Sohbet balonları artık birleşik Destek ekranının
- * @sigo akışında; bildirimlerdeki /admin/official/thread?conversation=…
- * bağlantıları olduğu gibi kalır, burada yönlenir (20270228710000).
+ * Eski @sigo sohbet adresi. Sohbet artık uygulama içi /destek/official
+ * ekranında normal mesaj olarak açılır; bildirimlerdeki
+ * /admin/official/thread?conversation=… bağlantıları burada yönlenir.
  */
-export default function AdminOfficialThreadRedirect() {
+export default function LegacyOfficialThreadRedirect() {
   const params = useLocalSearchParams<{ conversation?: string }>();
   const conversationId = params.conversation ?? '';
 
   if (conversationId) {
     return (
       <Redirect
-        href={{ pathname: '/admin/support/official', params: { conversation: conversationId } }}
+        href={{ pathname: '/destek/official', params: { conversation: conversationId } }}
       />
     );
   }
 
-  return <Redirect href="/admin/support" />;
+  return <Redirect href="/destek" />;
 }

@@ -7,19 +7,19 @@ export const HELP_EN = {
     desc: 'Learn how to use Sigo step by step: download the app, set up your profile, browse nearby adults, send a private message and start a call only when both agree.',
     h1: 'How to use Sigo, step by step.',
     intro: 'Sigo is an 18+ social discovery app for private chat, written-message translation and consent-based calls. This short guide walks you from download to your first conversation.',
-    quickFacts: ['Free to download', 'No public feed', 'Adults 18+ only'],
+    quickFacts: ['Free to download', 'Feed is optional', 'Adults 18+ only'],
     stepsKicker: 'Quick start',
     stepsTitle: 'From download to your first private chat',
     steps: [
       { h: 'Download Sigo', p: 'Get the iOS app from the App Store or install the Android app from Google Play. You can also open the Sigo web app with the same account.' },
       { h: 'Set up your profile', p: 'Add a photo, a short bio and your interests. A clear profile helps nearby adults decide to reply, and you choose what to share.' },
-      { h: 'Browse nearby profiles', p: 'Discovery shows adults with an approximate distance only, never your exact location. There is no public feed and no follower count.' },
+      { h: 'Browse nearby profiles', p: 'Discovery shows adults with an approximate distance only, never your exact location. There is no public follower count.' },
       { h: 'Send a private message', p: 'Open a profile and write a short, friendly hello. Your conversation stays private between you and the other person.' },
       { h: 'Translate or start a call', p: 'Translate written messages inside the chat while the original stays visible. Voice or video calls start only from the chat and only when both adults agree.' },
     ],
     sections: [
       { h: 'What you can do on Sigo', p: 'Read nearby adult profiles, send private messages, share photos, videos and voice notes, translate written messages in chat and move to a one-to-one voice or video call when both people want to.' },
-      { h: 'What Sigo does not do', p: 'Sigo has no public feed, no follower race and no random camera roulette. Calls never start from a cold match, and spoken audio is not auto-translated.' },
+      { h: 'What Sigo does not do', p: 'Sigo has no follower race and no random camera roulette. Calls never start from a cold match, and spoken audio is not auto-translated.' },
       { h: 'Free core, optional extras', p: 'Downloading Sigo, browsing profiles and sending private text messages are free. Coins for virtual gifts and select extras are optional and bought only inside the app through the store.' },
     ],
     faqs: [
@@ -124,12 +124,12 @@ export const HELP_EN = {
     ],
     sections: [
       { h: 'Blocking and reporting', p: 'Block someone from any profile or chat to stop messages and calls immediately. Report inappropriate profiles, messages or calls from the same menu; reports are reviewed and can lead to removal.' },
-      { h: 'Privacy by design', p: 'Discovery shows an approximate distance only, never your exact location, and there is no public feed. Your conversations, photos and voice notes are private between you and the other person.' },
+      { h: 'Privacy by design', p: 'Discovery shows an approximate distance only, never your exact location, and posting stays optional. Your conversations, photos and voice notes are private between you and the other person.' },
       { h: 'Account controls and deletion', p: 'Manage notifications, blocked users and your profile in settings. You can delete your account inside the app or from the account deletion page, and you can contact support about any safety concern.' },
     ],
     faqs: [
       { q: 'How do I block or report someone on Sigo?', a: 'Open their profile or your chat, tap the menu and choose block or report. Blocking stops messages and calls, and reports are reviewed by the Sigo team.' },
-      { q: 'Does Sigo show my exact location?', a: 'No. Discovery uses an approximate distance only and there is no public feed, so strangers cannot see your address or pinpoint you from a profile.' },
+      { q: 'Does Sigo show my exact location?', a: 'No. Discovery uses an approximate distance only and the feed is optional, so strangers cannot see your address or pinpoint you from a profile.' },
       { q: 'How do I delete my Sigo account?', a: 'You can start deletion in the app settings or on the account deletion page. Once confirmed, your profile is removed and you are signed out.' },
     ],
   },
@@ -150,14 +150,14 @@ export const HELP_EN = {
       { h: 'Approximate distance', p: 'Discovery shows a rough distance instead of your exact location, so you can find nearby adults without exposing your address.' },
     ],
     sections: [
-      { h: 'What Sigo is not', p: 'Sigo is not a public feed, a follower network, a random video roulette or a live-streaming stage. It is also not a place for anyone under 18, and accounts that break the rules can be removed.' },
+      { h: 'What Sigo is not', p: 'Sigo is chat-first rather than a broadcast platform: no follower network and no anonymous roulette, with the feed and live rooms optional. It is also not a place for anyone under 18, and accounts that break the rules can be removed.' },
       { h: 'Who publishes Sigo', p: 'Sigo is published by LITXTECH LTD, a private limited company registered in England and Wales, company number 16745093, with its registered office in London. Contact support through the in-app help or the website.' },
       { h: 'Where to get the app', p: 'Sigo is available now on the App Store and Google Play, and as a web app using the same account. Always download from official store listings linked on sigochat.com.' },
     ],
     faqs: [
       { q: 'Is Sigo the same as SUGO, BIGO Live or Azar?', a: 'No. Sigo is a separate app published by LITXTECH LTD and is not affiliated with SUGO, BIGO Live, Azar, OmeTV or any other brand mentioned on this site.' },
       { q: 'What does VIP include?', a: 'VIP is an optional store subscription that unlocks extra features where available. Exact benefits are listed in the app before purchase, and billing is handled by Apple or Google.' },
-      { q: 'Is Sigo only for dating?', a: 'Sigo is for adults who want private conversation, whether friendship, language exchange or dating. There is no public feed and no promise of romance or earnings.' },
+      { q: 'Is Sigo only for dating?', a: 'Sigo is for adults who want private conversation, whether friendship, language exchange or dating. There is no promise of romance or earnings.' },
     ],
   },
 };

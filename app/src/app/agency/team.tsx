@@ -1,15 +1,25 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { FeatureGuard } from '@/features/featureControls';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { Alert, View } from 'react-native';
-import { AppText } from '@/components/ui/AppText';
-import { BackHeader } from '@/components/ui/BackHeader';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Notice } from '@/components/ui/Notice';
-import { Screen } from '@/components/ui/Screen';
-import { colors, spacing } from '@/constants/theme';
+import {
+  AppText,
+  Avatar,
+  BackHeader,
+  Button,
+  Card,
+  Notice,
+  Screen,
+} from '@/features/agency/shell';
+import { colors, spacing } from '@/features/agency/palette';
+import { AgencyMetricTile, AgencySectionTitle, AgencyTileGrid } from '@/features/agency/kit';
 import { useI18n, type TranslationKey } from '@/i18n';
-import { fetchAgencyTeam, inviteAgencyMember, updateAgencyMember } from '@/features/agency/api';
+import {
+  fetchAgencyCreators,
+  fetchAgencyTeam,
+  inviteAgencyMember,
+  updateAgencyMember,
+} from '@/features/agency/api';
 import { InviteUserSearch } from '@/features/agency/InviteUserSearch';
 import { dateLabel, dateTimeLabel, money } from '@/features/agency/format';
 import { startDirectConversation } from '@/features/messages/api';
@@ -21,26 +31,58 @@ import {
   EmptyState,
   ErrorBlock,
   LoadingBlock,
-  SectionHeader,
+  PillButton,
+  RoleBadge,
   StatusBadge,
+  StatusPill,
 } from '@/features/agency/ui';
 
 const ASSIGNABLE_ROLES: AgencyRole[] = ['admin', 'manager', 'representative', 'finance', 'viewer'];
 
+/**
+ * Ekip ekranı.
+ *
+ * Sıra bilinçli: önce ekibin nabzı (metrik şeridi), sonra tek bir davet kartı,
+ * en sonra üyelerin listesi. Burada yalnızca ekip üyesi (rol ataması) davet
+ * edilir; içerik üreticisi daveti Üreticiler ekranındadır. Bekleyen davetler
+ * "Daveti iptal et" ile geri alınabilir (sunucuda üye removed olur).
+ */
 export default function AgencyTeamScreen() {
+  return (
+    <FeatureGuard feature="agency.team">
+      <AgencyTeamScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyTeamScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const params = useLocalSearchParams<{ agencyId?: string }>();
   const { agencyId, membership, me, capabilities, loading: meLoading, error: meError, reload: reloadMe } =
     useAgencyContext(params.agencyId ?? null);
 
-  const loader = useCallback(async () => (agencyId ? fetchAgencyTeam(agencyId) : []), [agencyId]);
+  const canInviteStaff = capabilities.manageTeam;
+  const canInviteCreator = capabilities.manageCreators;
+
+  const loader = useCallback(async () => {
+    if (!agencyId) return { members: [], creators: [] };
+    const [members, creators] = await Promise.all([
+      fetchAgencyTeam(agencyId),
+      fetchAgencyCreators(agencyId).catch(() => []),
+    ]);
+    return { members, creators };
+  }, [agencyId]);
   const { data, loading, error, reload } = useAgencyResource(loader);
+
+  const members = useMemo(() => data?.members ?? [], [data]);
+  const creators = useMemo(() => data?.creators ?? [], [data]);
 
   const [username, setUsername] = useState('');
   const [inviteRole, setInviteRole] = useState<AgencyRole>('representative');
   const [inviteBusy, setInviteBusy] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
+
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [editRole, setEditRole] = useState<AgencyRole>('viewer');
@@ -63,13 +105,14 @@ export default function AgencyTeamScreen() {
   const runMemberAction = async (
     memberId: string,
     action: 'suspend' | 'reactivate' | 'remove' | 'change_role',
-    role?: AgencyRole
+    role?: AgencyRole,
+    noticeKey: TranslationKey = 'agency.team.memberUpdated'
   ) => {
     setBusyMember(memberId);
     setNotice(null);
     try {
       await updateAgencyMember(memberId, action, role);
-      setNotice(t('agency.team.memberUpdated'));
+      setNotice(t(noticeKey));
       setEditing(null);
       await reload();
     } catch (err) {
@@ -86,6 +129,18 @@ export default function AgencyTeamScreen() {
         text: t('agency.team.remove'),
         style: 'destructive',
         onPress: () => void runMemberAction(memberId, 'remove'),
+      },
+    ]);
+  };
+
+  /** Bekleyen daveti geri al: sunucuda üye 'removed' olur, kullanıcı artık katılamaz. */
+  const confirmCancelInvite = (memberId: string) => {
+    Alert.alert(t('agency.team.cancelInvite'), t('agency.team.cancelInviteConfirm'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('agency.team.cancelInvite'),
+        style: 'destructive',
+        onPress: () => void runMemberAction(memberId, 'remove', undefined, 'agency.team.inviteCancelled'),
       },
     ]);
   };
@@ -109,7 +164,7 @@ export default function AgencyTeamScreen() {
 
   if (meLoading && !membership) {
     return (
-      <Screen scroll>
+      <Screen scroll tab="team">
         <BackHeader title={t('agency.team.title')} fallbackHref="/agency" />
         <LoadingBlock />
       </Screen>
@@ -117,7 +172,7 @@ export default function AgencyTeamScreen() {
   }
   if (meError) {
     return (
-      <Screen scroll>
+      <Screen scroll tab="team">
         <BackHeader title={t('agency.team.title')} fallbackHref="/agency" />
         <ErrorBlock message={t(meError)} onRetry={() => void reloadMe()} />
       </Screen>
@@ -125,7 +180,7 @@ export default function AgencyTeamScreen() {
   }
   if (!membership || !capabilities.viewTeam) {
     return (
-      <Screen scroll>
+      <Screen scroll tab="team">
         <BackHeader title={t('agency.team.title')} fallbackHref="/agency" />
         <EmptyState
           icon="lock-closed-outline"
@@ -138,8 +193,11 @@ export default function AgencyTeamScreen() {
     );
   }
 
+  const activeCount = members.filter((member) => member.status === 'active').length;
+  const invitedCount = members.filter((member) => member.status === 'invited').length;
+
   return (
-    <Screen scroll>
+    <Screen scroll tab="team">
       <BackHeader title={t('agency.team.title')} fallbackHref="/agency" />
       <View style={{ gap: spacing.lg, paddingBottom: spacing.xxl }}>
         <AppText variant="caption" color={colors.textSecondary}>
@@ -148,11 +206,32 @@ export default function AgencyTeamScreen() {
         {notice ? <Notice tone="success" message={notice} /> : null}
         {error ? <ErrorBlock message={t(error)} onRetry={() => void reload()} /> : null}
 
-        {capabilities.manageTeam ? (
+        <AgencyTileGrid>
+          <AgencyMetricTile icon="people-outline" label={t('agency.team.statMembers')} value={String(members.length)} />
+          <AgencyMetricTile
+            icon="pulse-outline"
+            label={t('agency.team.statActive')}
+            value={String(activeCount)}
+            tone="success"
+          />
+          <AgencyMetricTile
+            icon="hourglass-outline"
+            label={t('agency.team.statPending')}
+            value={String(invitedCount)}
+            tone={invitedCount > 0 ? 'warning' : 'default'}
+          />
+          <AgencyMetricTile
+            icon="videocam-outline"
+            label={t('agency.team.statCreators')}
+            value={String(creators.length)}
+            tone="accent"
+            onPress={() => router.push('/agency/creators')}
+          />
+        </AgencyTileGrid>
+
+        {canInviteStaff ? (
           <Card style={{ gap: spacing.md }}>
-            <AppText variant="body" style={{ fontWeight: '700' }}>
-              {t('agency.team.inviteTitle')}
-            </AppText>
+            <AgencySectionTitle icon="person-add-outline" title={t('agency.team.inviteTitle')} />
             {agencyId ? (
               <InviteUserSearch
                 agencyId={agencyId}
@@ -189,38 +268,53 @@ export default function AgencyTeamScreen() {
           </Card>
         ) : null}
 
-        <SectionHeader title={t('agency.team.title')} />
+        <AgencySectionTitle
+          icon="people-outline"
+          title={`${t('agency.team.membersTitle')} · ${members.length}`}
+          actionLabel={canInviteCreator ? t('agency.team.creatorsAction') : undefined}
+          onAction={canInviteCreator ? () => router.push('/agency/creators') : undefined}
+        />
         {loading && !data ? <LoadingBlock /> : null}
-        {data && data.length === 0 ? <EmptyState icon="people-outline" title={t('agency.team.empty')} /> : null}
+        {!loading && members.length === 0 ? <EmptyState icon="people-outline" title={t('agency.team.empty')} /> : null}
 
-        {(data ?? []).map((member) => {
+        {members.map((member) => {
           const canManage = capabilities.manageTeam && member.role !== 'owner' && member.user_id !== me?.user_id;
+          const isSelf = member.user_id === me?.user_id;
           return (
-            <Card key={member.member_id} style={{ gap: spacing.sm }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <AppText variant="body" style={{ fontWeight: '700' }} numberOfLines={1}>
+            <Card key={member.member_id} style={{ gap: spacing.md }}>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
+                <Avatar
+                  uri={member.avatar_url}
+                  name={member.username}
+                  userId={member.user_id}
+                  size={44}
+                  onPress={isSelf ? undefined : () => void openChat(member.user_id)}
+                />
+                <View style={{ flex: 1, gap: 3, minWidth: 0 }}>
+                  <AppText variant="body" numberOfLines={1} style={{ fontWeight: '800' }}>
                     {member.username ? `@${member.username}` : member.user_id.slice(0, 8)}
                   </AppText>
-                  <AppText variant="caption" color={colors.textSecondary}>
-                    {member.country_code ?? '—'} · {dateLabel(member.joined_at ?? member.created_at, locale)}
+                  <AppText variant="small" color={colors.textSecondary} numberOfLines={1}>
+                    {[member.country_code, dateLabel(member.joined_at ?? member.created_at, locale)]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </AppText>
                 </View>
-                <AppText variant="caption" color={colors.accent} style={{ fontWeight: '600' }}>
-                  {t(AGENCY_ROLE_KEYS[member.role])}
-                </AppText>
-                <StatusBadge status={member.status} keys={MEMBER_STATUS_KEYS} tones={MEMBER_STATUS_TONES} />
+                <View style={{ alignItems: 'flex-end', gap: 5 }}>
+                  <StatusBadge status={member.status} keys={MEMBER_STATUS_KEYS} tones={MEMBER_STATUS_TONES} />
+                  <RoleBadge role={member.role} />
+                </View>
               </View>
 
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                <AppText variant="caption" color={colors.textSecondary} style={{ flex: 1 }}>
+                <AppText variant="small" color={colors.muted} style={{ flex: 1 }} numberOfLines={1}>
                   {t('agency.team.lastActive')}:{' '}
                   {member.last_active_at ? dateTimeLabel(member.last_active_at, locale) : '—'}
                 </AppText>
-                {member.user_id !== me?.user_id ? (
-                  <Button
+                {!isSelf ? (
+                  <PillButton
                     label={t('agency.team.message')}
-                    variant="secondary"
+                    icon="chatbubble-ellipses-outline"
                     loading={chatBusy === member.user_id}
                     onPress={() => void openChat(member.user_id)}
                   />
@@ -228,25 +322,36 @@ export default function AgencyTeamScreen() {
               </View>
 
               {member.representative_code ? (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
-                  <AppText variant="caption" color={colors.textSecondary}>
-                    {t('agency.team.repCode')}: {member.representative_code}
-                  </AppText>
-                  <AppText variant="caption" color={colors.textSecondary}>
-                    {t('agency.team.attributions')}: {member.attributions}
-                  </AppText>
-                  <AppText variant="caption" color={colors.textSecondary}>
-                    {t('agency.team.qualified')}: {member.qualified}
-                  </AppText>
-                  <AppText variant="caption" color={colors.textSecondary}>
-                    {t('agency.team.commission')}: {money(member.commission_total, member.commission_currency ?? 'USD', locale)}
-                  </AppText>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                  <StatusPill label={`${t('agency.team.repCode')}: ${member.representative_code}`} icon="barcode-outline" />
+                  <StatusPill label={`${t('agency.team.attributions')}: ${member.attributions}`} icon="link-outline" />
+                  <StatusPill label={`${t('agency.team.qualified')}: ${member.qualified}`} icon="checkmark-done-outline" />
+                  <StatusPill
+                    label={`${t('agency.team.commission')}: ${money(
+                      member.commission_total,
+                      member.commission_currency ?? 'USD',
+                      locale,
+                    )}`}
+                    icon="cash-outline"
+                    tone="success"
+                  />
                 </View>
               ) : null}
 
               {canManage ? (
                 <View style={{ gap: spacing.sm }}>
-                  {editing === member.member_id ? (
+                  {member.status === 'invited' ? (
+                    /* Bekleyen davet: rol/askı anlamsız, tek işlem daveti iptal etmek. */
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                      <PillButton
+                        label={t('agency.team.cancelInvite')}
+                        icon="close-circle-outline"
+                        tone="danger"
+                        loading={busyMember === member.member_id}
+                        onPress={() => confirmCancelInvite(member.member_id)}
+                      />
+                    </View>
+                  ) : editing === member.member_id ? (
                     <View style={{ gap: spacing.sm }}>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
                         {ASSIGNABLE_ROLES.map((role) => (
@@ -275,32 +380,36 @@ export default function AgencyTeamScreen() {
                     </View>
                   ) : (
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-                      <Button
+                      <PillButton
                         label={t('agency.team.changeRole')}
-                        variant="secondary"
+                        icon="swap-horizontal-outline"
+                        tone="neutral"
                         onPress={() => {
                           setEditing(member.member_id);
                           setEditRole(member.role === 'owner' ? 'admin' : member.role);
                         }}
                       />
                       {member.status === 'suspended' ? (
-                        <Button
+                        <PillButton
                           label={t('agency.team.reactivate')}
-                          variant="secondary"
+                          icon="play-circle-outline"
+                          tone="success"
                           loading={busyMember === member.member_id}
                           onPress={() => void runMemberAction(member.member_id, 'reactivate')}
                         />
                       ) : (
-                        <Button
+                        <PillButton
                           label={t('agency.team.suspend')}
-                          variant="secondary"
+                          icon="pause-circle-outline"
+                          tone="warning"
                           loading={busyMember === member.member_id}
                           onPress={() => void runMemberAction(member.member_id, 'suspend')}
                         />
                       )}
-                      <Button
+                      <PillButton
                         label={t('agency.team.remove')}
-                        variant="danger"
+                        icon="person-remove-outline"
+                        tone="danger"
                         onPress={() => confirmRemove(member.member_id)}
                       />
                     </View>

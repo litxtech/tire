@@ -12,6 +12,11 @@ import {
   Stat,
 } from '../components/ui';
 import { useAsync } from '../lib/hooks';
+import {
+  DeletedAccountNotice,
+  DeletedAvatar,
+  isDeletedAccount,
+} from '../components/DeletedAccount';
 import { friendlyError } from '../lib/rpc';
 import {
   callStatusText,
@@ -92,6 +97,7 @@ export function UserReport() {
     identity.display_name ||
     'İsim girilmemiş';
   const status = accountStatus(identity.status);
+  const deleted = isDeletedAccount(identity.deletion);
   const hasFilters = Boolean(from || to);
   const rangeText = hasFilters
     ? `${from ? formatDate(toIsoStart(from)) : 'Başlangıç'} – ${
@@ -118,6 +124,7 @@ export function UserReport() {
             <span>{name}</span>
             <span className="muted">{identity.email ?? 'e-posta görüntüleme yetkisi yok'}</span>
             <Badge tone={status.tone}>{status.label}</Badge>
+            {deleted && <Badge tone="red">Silinmiş hesap</Badge>}
             {identity.online && <Badge tone="green">Çevrimiçi</Badge>}
             <Badge tone="gray">{roleLabel(identity.role)}</Badge>
           </span>
@@ -160,13 +167,12 @@ export function UserReport() {
         <Card className="coin-report-identity-card">
           <div className="coin-report-identity">
             <div className="coin-report-avatar">
-              {identity.avatar_url ? (
-                <img src={identity.avatar_url} alt="" className="avatar large" />
-              ) : (
-                <span className="avatar large placeholder">
-                  {identity.username.slice(0, 2).toUpperCase()}
-                </span>
-              )}
+              <DeletedAvatar
+                userId={identity.user_id}
+                avatarUrl={identity.avatar_url}
+                name={identity.display_name || identity.username}
+                deleted={deleted}
+              />
             </div>
             <div className="coin-report-identity-main">
               <div className="coin-report-identity-name">
@@ -203,6 +209,10 @@ export function UserReport() {
             </div>
           </div>
         </Card>
+
+        {deleted && identity.deletion && (
+          <DeletedAccountNotice userId={identity.user_id} deletion={identity.deletion} />
+        )}
 
         <Card title="Rapor dönemi" subtitle="Tarih aralığı tüm bölümleri, özetleri ve PDF çıktısını birlikte filtreler.">
           <div className="coin-report-filters">

@@ -36,6 +36,8 @@ interface FrameRecord {
   unseen: Set<string>;
   hydrated: boolean;
   hydrating: boolean;
+  /** Depo okuması tamamlanmadan "tümünü görüldü" işareti geldiyse okuma sonunda uygulanır. */
+  pendingSeenAll: boolean;
   latestStore: AvatarFrameStore | null;
   writeChain: Promise<void>;
 }
@@ -76,6 +78,7 @@ function ensureRecord(userId: string): FrameRecord {
       unseen: new Set(),
       hydrated: false,
       hydrating: false,
+      pendingSeenAll: false,
       latestStore: null,
       writeChain: Promise.resolve(),
     };
@@ -173,17 +176,35 @@ function hydrateRecord(userId: string, record: FrameRecord): void {
   const finish = (parsed: { known: string[]; unseen: string[] } | null) => {
     record.hydrating = false;
     record.hydrated = true;
+    const store = record.latestStore;
+    if (record.pendingSeenAll) {
+      // Vitrin depo okuması bitmeden açılıp kapanmış: mevcut çerçeveler görülmüş
+      // sayılır, diskteki eski "yeni" kaydı da temizlenir; uyarı tekrar doğmaz.
+      record.pendingSeenAll = false;
+      record.known = new Set(parsed?.known ?? []);
+      for (const id of parsed?.unseen ?? []) record.known.add(id);
+      for (const frame of store?.frames ?? []) {
+        if (frame.owned) record.known.add(frame.id);
+      }
+      record.unseen.clear();
+      persistRecord(userId, record);
+      if (store) publishSnapshot(userId, record, store);
+      else publishSnapshot(userId, record);
+      return;
+    }
     if (parsed) {
       record.known = new Set(parsed.known);
+      // Bozuk eski kayıtta "yeni" görünen ama "bilinen"de olmayan kimlikler
+      // tekrar uyarı üretmesin diye bilinenlere katılır.
+      for (const id of parsed.unseen) record.known.add(id);
       record.unseen = new Set(parsed.unseen);
-    } else if (record.latestStore) {
+    } else if (store) {
       // İlk çalıştırma: mevcut çerçeveler geçmişten gelmiş sayılır, uyarı üretilmez.
-      for (const frame of record.latestStore.frames) {
+      for (const frame of store.frames) {
         if (frame.owned) record.known.add(frame.id);
       }
       persistRecord(userId, record);
     }
-    const store = record.latestStore;
     if (store) applyStoreToRecord(userId, record, store);
     else publishSnapshot(userId, record);
   };
@@ -223,7 +244,17 @@ export function markFrameSeen(userId: string, frameId: string): void {
  */
 export function markAllFramesSeen(userId: string): void {
   const record = records.get(userId);
-  if (!record || record.unseen.size === 0) return;
+  if (!record) return;
+  if (!record.hydrated) {
+    // Depo okuması henüz bitmediyse temizlik okuma sonunda uygulanır.
+    record.pendingSeenAll = true;
+    if (record.unseen.size > 0) {
+      record.unseen.clear();
+      publishSnapshot(userId, record);
+    }
+    return;
+  }
+  if (record.unseen.size === 0) return;
   record.unseen.clear();
   persistRecord(userId, record);
   publishSnapshot(userId, record);

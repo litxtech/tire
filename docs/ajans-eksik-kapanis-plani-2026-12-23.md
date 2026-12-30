@@ -1,5 +1,12 @@
 # Ajans Sistemi — Eksik Kapanış Planı (Aşama 1 + Aşama 2)
 
+> **2026-12-26 güncellemesi:** Plandaki ajans doğrulama maddesi sonraki işte **tamamen kaldırıldı**:
+> belge/kimlik/banka onayı ve yöneticinin bilgi istemesi yok; yönetici onayı ajansı doğrudan
+`verified` doğurur ve ajans panelinde talep düğmesi/ekranı da kaldırıldı. Aşağıdaki
+> doğrulama ve ödeme profili maddeleri bugünkü durumu değil, o günki kapanış planını anlatır.
+> Ayrıntı: `docs/ajans-dogrulama-akisi-2026-12-23.md` başındaki geçersizlik notu ve
+> `supabase/migrations/20270228930000_agency_verification_auto.sql`.
+
 **Tarih:** 23 Aralık 2026 · **Kaynak:** `ajans-programi-analiz-2026-12-23.md` + canlı Supabase (`jcgrzizdcnelaitenczl`) doğrulaması + kod taraması
 
 ## Madde durumu (güncel — 23 Aralık akşamı)
@@ -46,6 +53,7 @@ Ayrıca: `release_all_matured_earnings()` **hiçbir yerden çağrılmıyor** (ne
 
 ### 3) Ajans referans linklerini aktifleştir + panelde kopyalanabilir paylaşım bağlantısı
 - **Değişen dosyalar:** `app/src/features/agency/links.ts` (`agencyReferralLink(code)` → `https://litxtech.com/sigo/agency?ag=CODE`, `buildAgencyShareText`), `app/src/app/agency/codes.tsx` (kod + tam link, kopyala/paylaş), `app/src/app/agency/index.tsx` (`ag` parametresini otomatik oku), i18n.
+- **Güncelleme (2026-12-26):** paylaşım kökü `https://sigochat.com/sigo/agency` oldu (`AGENCY_SHARE_BASE`); kullanıcıya artık şirket alan adı değil Sigo alan adı paylaşılır. Aynı migration (`20270228960000_share_links_sigochat_domain.sql`) SIGO INVITE kampanyasının sunucu tarafındaki `share_base_url` varsayılanını ve aktif satırını `https://sigochat.com/sigo/invite/`'a taşıdı. Eski litxtech bağlantıları `INVITE_SHARE_HOSTS` ve her iki alan adının manifest ilanları sayesinde çözülmeye devam eder.
 - **DB:** `agency_referral_codes` (okuma/güncelleme mevcut RPC'lerle), `app/src/app/sigo/[...path].tsx` zaten `/sigo/agency` → `/agency` yönlendirmesini yapıyor; `capture.ts` `agency_code` alias'ları `agency_code|agency|ag` içeriyor — linkin çalışması için tek gereken panele linki koymak.
 - **Canlı veri aksiyonu (onay bekliyor):** `honey` kodu `AG149AD463` şu an **paused**, `comfort zone` ajansının **kod yok**; `Toprak` (QA) kod üretmemiş. Onay verirsen mevcut `agency_update_code` / `agency_create_code` ile düzeltilir (schema değişmez).
 - **Web yakası (Aşama 2 ile kesişir):** sigochat.com üzerinde `?ag=` taşıyan ajans landing linkleri + CTA'nın `litxtech.com/sigo/agency?ag=` olması.

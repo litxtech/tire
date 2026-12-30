@@ -38,6 +38,11 @@ const migrations = [
   '20270228440000_agency_net_basis.sql',
   '20270228450000_agency_verification_flow.sql',
   '20270228460000_agency_backfill_attribution.sql',
+  '20270228840000_agency_live_creator_tracking.sql',
+  '20270228850000_agency_portal.sql',
+  '20270228860000_crypto_payout_rail.sql',
+  '20270228930000_agency_verification_auto.sql',
+  '20270521000000_agency_power_member_insights.sql',
 ];
 
 let checks = 0;
@@ -78,10 +83,22 @@ const EXPECTED_SCREENS = [
   'agreements.tsx',
   'notifications.tsx',
   'creator.tsx',
+  'live.tsx',
+  'login.tsx',
+  'contact.tsx',
 ];
 for (const file of EXPECTED_SCREENS) {
   check(fs.existsSync(path.join(agencyDir, file)), `missing agency screen ${file}`);
 }
+
+// Ajans doğrulama sistemi kaldırıldı (26 Aralık 2026): ajans tarafında ne
+// doğrulama ekranı ne de "talep gönder" düğmesi olabilir. Yönetici başvuruyu
+// onayladığında ajans sunucu tarafında zaten 'verified' doğar.
+check(!fs.existsSync(path.join(agencyDir, 'verification.tsx')),
+  'agency verification screen must stay removed');
+check(!/['"]\/agency\/verification['"]/.test(
+  walk(agencyDir).concat(walk(agencyFeature)).filter((f) => /\.tsx?$/.test(f)).map(read).join('\n')
+), 'no agency screen may link to the removed verification route');
 
 const appRoutes = new Set(
   walk(path.join(appRoot, 'src/app'))

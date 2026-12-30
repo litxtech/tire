@@ -10,6 +10,7 @@ import {
   uploadFile,
 } from '@/lib/api';
 import { GENDER_OPTIONS } from '@/lib/genders';
+import { takeCheckoutReturn } from '@/lib/checkoutReturn';
 import { providerNameParts } from '@/lib/providerName';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
@@ -159,7 +160,8 @@ export function CompleteProfilePage() {
           : 'Your profile is ready. You can add your gender later in your profile.',
         'success'
       );
-      navigate('/discover', { replace: true });
+      // Profil duvarına takılıp ödeme sayfasını kaybeden kullanıcı geri döner.
+      navigate(takeCheckoutReturn() ?? '/discover', { replace: true });
     } catch (caught) {
       setError(friendlyError(caught));
     } finally {

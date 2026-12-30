@@ -17,6 +17,7 @@ import {
   aboutPages,
   identityPages,
   announcementSitemapPages,
+  agencyLocalPages,
 } from './routes.mjs';
 import { partnerPages } from './partners.mjs';
 
@@ -38,6 +39,7 @@ export const SITEMAP_FILES = [
   { name: 'apply.xml', pages: () => applyPages() },
   { name: 'global-partners.xml', pages: () => partnerPages() },
   { name: 'identities.xml', pages: () => identityPages() },
+  { name: 'agency-local.xml', pages: () => agencyLocalPages() },
 ];
 
 const ALL_IMAGES_PAGE_TYPES = new Set(['home', 'features', 'download']);

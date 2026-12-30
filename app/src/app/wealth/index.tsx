@@ -1,16 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
-import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
-import { Avatar } from '@/components/ui/Avatar';
 import { BackHeader } from '@/components/ui/BackHeader';
 import { Notice } from '@/components/ui/Notice';
 import { Screen } from '@/components/ui/Screen';
-import { colors, radius, spacing } from '@/constants/theme';
+import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { prefetchPublicProfile } from '@/features/profile/publicProfileCache';
 import {
   fetchGiftLeaderboard,
@@ -18,6 +17,11 @@ import {
   fetchWealthLeaderboard,
   fetchWealthWeeks,
 } from '@/features/wealth/api';
+import {
+  LeaderboardBoard,
+  MEDALS,
+  type BoardEntry,
+} from '@/features/wealth/components/LeaderboardBoard';
 import type {
   GiftLeaderboard,
   WealthEntry,
@@ -29,10 +33,6 @@ import { getDateFormatter } from '@/i18n/formatting';
 
 type LeaderboardTab = 'wealth' | 'gifts';
 
-interface BoardRow extends WealthEntry {
-  giftCount?: number;
-}
-
 interface LeaderboardView {
   weekStart: string;
   weekEnd: string;
@@ -40,16 +40,10 @@ interface LeaderboardView {
   isFinalized: boolean;
   participantCount: number;
   totalCoins: number;
-  entries: BoardRow[];
-  me: BoardRow | null;
+  entries: BoardEntry[];
+  me: BoardEntry | null;
   settingsEnabled: boolean;
 }
-
-const MEDALS: Record<number, { ring: string; soft: string; icon: 'trophy' | 'medal' }> = {
-  1: { ring: '#E8B923', soft: '#FFF6D9', icon: 'trophy' },
-  2: { ring: '#A7ADBB', soft: '#F2F3F7', icon: 'medal' },
-  3: { ring: '#C07A4A', soft: '#FBEDE3', icon: 'medal' },
-};
 
 function normalizeWealth(board: WealthLeaderboard): LeaderboardView {
   return board;
@@ -84,12 +78,6 @@ function useWeekLabel() {
   );
 }
 
-function levelLabel(entry: WealthEntry, locale: string): string | null {
-  const name = entry.levelName?.[locale] ?? entry.levelName?.en;
-  if (name) return name;
-  return entry.levelCode ? entry.levelCode.replace(/_/g, ' ').toUpperCase() : null;
-}
-
 export default function WealthScreen() {
   return (
     <FeatureGuard feature="wealth.screen">
@@ -99,7 +87,7 @@ export default function WealthScreen() {
 }
 
 function WealthScreenInner() {
-  const { t, locale, formatNumber } = useI18n();
+  const { t, formatNumber } = useI18n();
   const router = useRouter();
   const { user } = useAuth();
   const weekLabel = useWeekLabel();
@@ -118,7 +106,9 @@ function WealthScreenInner() {
 
   const [weeks, setWeeks] = useState<WealthWeek[]>([]);
   const [selectedWeek, setSelectedWeek] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState<{ tab: LeaderboardTab; view: LeaderboardView } | null>(null);
+  const [loaded, setLoaded] = useState<{ tab: LeaderboardTab; view: LeaderboardView } | null>(
+    null
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -158,8 +148,8 @@ function WealthScreenInner() {
       return () => {
         active = false;
       };
-    // refreshKey yalnızca elle yenilemeyi tetiklemek için bağımlılıkta tutulur.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+      // refreshKey yalnızca elle yenilemeyi tetiklemek için bağımlılıkta tutulur.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeTab, selectedWeek, refreshKey])
   );
 
@@ -178,14 +168,19 @@ function WealthScreenInner() {
   }
 
   const entries = board?.settingsEnabled ? board.entries.slice(0, 10) : [];
-  const podium = entries.slice(0, 3);
-  const rest = entries.slice(3);
-  const myRank = board?.me && board.me.rank > 10 ? board.me : null;
+  const isGifts = activeTab === 'gifts';
+  // Rozet/medalyon vurgusu sekmenin tonunu taşır: hediyede accent, parada coin.
+  const tone = isGifts ? colors.accent : MEDALS[1].ring;
+
+  const tabs = [
+    { key: 'wealth' as const, label: t('wealth.tab.wealth'), icon: 'trophy' as const },
+    { key: 'gifts' as const, label: t('wealth.tab.gifts'), icon: 'gift' as const },
+  ].filter((item) => (item.key === 'wealth' ? wealthTabOn : giftsTabOn));
 
   return (
     <Screen scroll>
       <BackHeader
-        title={activeTab === 'gifts' ? t('wealth.giftTitle') : t('wealth.title')}
+        title={isGifts ? t('wealth.giftTitle') : t('wealth.title')}
         right={
           user ? (
             <Pressable
@@ -193,140 +188,42 @@ function WealthScreenInner() {
               accessibilityLabel={t('wealth.refresh')}
               hitSlop={8}
               onPress={() => setRefreshKey((key) => key + 1)}
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 18,
-                backgroundColor: colors.surface,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
+              style={({ pressed }) => [styles.refreshBtn, pressed ? styles.pressed : null]}
             >
-              <Ionicons name="refresh" size={18} color={colors.text} />
+              <Ionicons name="refresh" size={17} color={colors.textSecondary} />
             </Pressable>
           ) : null
         }
       />
 
-      <View
-        style={{
-          flexDirection: 'row',
-          backgroundColor: colors.surface,
-          borderRadius: radius.full,
-          borderWidth: 1,
-          borderColor: colors.border,
-          padding: 3,
-          marginBottom: spacing.lg,
-          gap: 3,
-        }}
-      >
-        {(
-          [
-            { key: 'wealth' as const, label: t('wealth.tab.wealth'), icon: 'trophy' as const },
-            { key: 'gifts' as const, label: t('wealth.tab.gifts'), icon: 'gift' as const },
-          ]
-        ).filter((item) => (item.key === 'wealth' ? wealthTabOn : giftsTabOn)).map((item) => {
-          const active = activeTab === item.key;
-          return (
-            <Pressable
-              key={item.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
-              onPress={() => selectTab(item.key)}
-              style={{
-                flex: 1,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 5,
-                paddingVertical: 9,
-                paddingHorizontal: 6,
-                borderRadius: radius.full,
-                backgroundColor: active ? colors.primary : 'transparent',
-              }}
-            >
-              <Ionicons
-                name={item.icon}
-                size={13}
-                color={active ? colors.onPrimary : colors.textSecondary}
-              />
-              <AppText
-                variant="small"
-                color={active ? colors.onPrimary : colors.textSecondary}
-                style={{ fontWeight: active ? '700' : '600' }}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.78}
-              >
-                {item.label}
-              </AppText>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <LinearGradient
-        colors={[activeTab === 'gifts' ? colors.accentSoft : colors.coinSoft, colors.surface]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{
-          borderRadius: radius.xl,
-          borderWidth: 1,
-          borderColor: colors.border,
-          padding: spacing.lg,
-          gap: 6,
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Ionicons
-            name={activeTab === 'gifts' ? 'gift' : 'trophy'}
-            size={20}
-            color={activeTab === 'gifts' ? colors.accent : MEDALS[1].ring}
-          />
-          <AppText variant="heading">
-            {activeTab === 'gifts' ? t('wealth.giftInfoTitle') : t('wealth.infoTitle')}
-          </AppText>
-        </View>
-        <AppText variant="caption" color={colors.textSecondary}>
-          {activeTab === 'gifts' ? t('wealth.giftInfo') : t('wealth.info')}
-        </AppText>
-        {board ? (
-          <View style={{ flexDirection: 'row', gap: spacing.lg, marginTop: 2 }}>
-            <AppText variant="small" color={colors.muted}>
-              {t('wealth.participants', { count: formatNumber(board.participantCount) })}
-            </AppText>
-            <AppText variant="small" color={colors.muted}>
-              {t('wealth.totalCoins', { coins: formatNumber(board.totalCoins) })}
-            </AppText>
-          </View>
-        ) : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <Ionicons name="sync-outline" size={11} color={colors.muted} />
-          <AppText variant="small" color={colors.muted}>
-            {t('wealth.weekReset')}
-          </AppText>
-        </View>
-      </LinearGradient>
-
-      {weeks.length > 1 ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.lg }}>
-          {weeks.map((week) => {
-            const active = week.weekStart === (selectedWeek ?? board?.weekStart);
+      {tabs.length > 1 ? (
+        <View style={styles.segment}>
+          {tabs.map((item) => {
+            const active = activeTab === item.key;
             return (
               <Pressable
-                key={week.weekStart}
-                onPress={() => setSelectedWeek(week.isCurrent ? null : week.weekStart)}
-                style={{
-                  paddingHorizontal: spacing.md,
-                  paddingVertical: 7,
-                  borderRadius: radius.full,
-                  borderWidth: 1,
-                  borderColor: active ? colors.accent : colors.border,
-                  backgroundColor: active ? colors.accentSoft : colors.surface,
-                }}
+                key={item.key}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                onPress={() => selectTab(item.key)}
+                style={({ pressed }) => [
+                  styles.segmentItem,
+                  active ? styles.segmentItemActive : null,
+                  pressed ? styles.pressed : null,
+                ]}
               >
-                <AppText variant="small" color={active ? colors.accent : colors.textSecondary}>
-                  {weekLabel(week)}
+                <Ionicons
+                  name={item.icon}
+                  size={13}
+                  color={active ? colors.onPrimary : colors.textSecondary}
+                />
+                <AppText
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}
+                  style={[styles.segmentText, active ? styles.segmentTextActive : null]}
+                >
+                  {item.label}
                 </AppText>
               </Pressable>
             );
@@ -334,250 +231,371 @@ function WealthScreenInner() {
         </View>
       ) : null}
 
+      <LinearGradient
+        colors={[isGifts ? colors.accentSoft : colors.coinSoft, colors.surface]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0.85, y: 1 }}
+        style={styles.hero}
+      >
+        <View style={styles.heroHead}>
+          <LinearGradient
+            colors={[tone, isGifts ? colors.primary : MEDALS[1].glow]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.medallion}
+          >
+            <Ionicons name={isGifts ? 'gift' : 'trophy'} size={19} color="#FFFFFF" />
+          </LinearGradient>
+          <View style={styles.heroTitles}>
+            <AppText style={styles.heroTitle}>
+              {isGifts ? t('wealth.giftInfoTitle') : t('wealth.infoTitle')}
+            </AppText>
+            <AppText style={styles.heroInfo}>
+              {isGifts ? t('wealth.giftInfo') : t('wealth.info')}
+            </AppText>
+          </View>
+        </View>
+
+        {board ? (
+          <View style={styles.statRow}>
+            <View style={styles.statTile}>
+              <Ionicons name="people-outline" size={14} color={tone} />
+              <AppText numberOfLines={1} style={styles.statText}>
+                {t('wealth.participants', { count: formatNumber(board.participantCount) })}
+              </AppText>
+            </View>
+            <View style={styles.statTile}>
+              <Ionicons name={isGifts ? 'ribbon-outline' : 'cash-outline'} size={14} color={tone} />
+              <AppText numberOfLines={1} style={styles.statText}>
+                {t('wealth.totalCoins', { coins: formatNumber(board.totalCoins) })}
+              </AppText>
+            </View>
+          </View>
+        ) : null}
+
+        <View style={styles.resetPill}>
+          <Ionicons name="sync-outline" size={11} color={colors.muted} />
+          <AppText style={styles.resetText}>{t('wealth.weekReset')}</AppText>
+        </View>
+      </LinearGradient>
+
+      {weeks.length > 1 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.weeks}
+          contentContainerStyle={styles.weeksContent}
+        >
+          {weeks.map((week) => {
+            const active = week.weekStart === (selectedWeek ?? board?.weekStart);
+            return (
+              <Pressable
+                key={week.weekStart}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => setSelectedWeek(week.isCurrent ? null : week.weekStart)}
+                style={({ pressed }) => [
+                  styles.weekChip,
+                  active ? styles.weekChipActive : null,
+                  pressed ? styles.pressed : null,
+                ]}
+              >
+                {week.isCurrent ? (
+                  <Ionicons
+                    name="flame"
+                    size={11}
+                    color={active ? colors.accent : colors.muted}
+                  />
+                ) : null}
+                <AppText style={[styles.weekChipText, active ? styles.weekChipTextActive : null]}>
+                  {weekLabel(week)}
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+
       {error ? (
-        <View style={{ marginTop: spacing.lg }}>
+        <View style={styles.block}>
           <Notice tone="error" message={t('wealth.errors.load')} />
         </View>
       ) : null}
 
       {loading && !board ? (
-        <View style={{ paddingTop: spacing.md, gap: spacing.md }}>
-          <View style={{ height: 72, borderRadius: radius.lg, backgroundColor: colors.surface }} />
-          <View style={{ height: 132, borderRadius: radius.lg, backgroundColor: colors.surface }} />
-          <View style={{ height: 94, borderRadius: radius.lg, backgroundColor: colors.surface }} />
+        <View style={styles.skeleton}>
+          <View style={styles.skeletonPodium} />
+          <View style={styles.skeletonCard}>
+            <View style={styles.skeletonRow} />
+            <View style={styles.skeletonRow} />
+            <View style={styles.skeletonRowLast} />
+          </View>
         </View>
       ) : null}
 
       {board && !board.settingsEnabled ? (
-        <View style={{ marginTop: spacing.lg }}>
+        <View style={styles.block}>
           <Notice
             tone="info"
-            message={activeTab === 'gifts' ? t('wealth.giftDisabled') : t('wealth.disabled')}
+            message={isGifts ? t('wealth.giftDisabled') : t('wealth.disabled')}
           />
         </View>
       ) : null}
 
       {board?.settingsEnabled && entries.length === 0 ? (
-        <View style={{ paddingVertical: spacing.xxl, alignItems: 'center', gap: spacing.sm }}>
-          <View
-            style={{
-              width: 72,
-              height: 72,
-              borderRadius: radius.full,
-              backgroundColor: colors.surface,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
+        <View style={styles.empty}>
+          <LinearGradient
+            colors={[colors.surfaceStrong, colors.surface]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.emptyMedallion}
           >
             <Ionicons
-              name={activeTab === 'gifts' ? 'gift-outline' : 'trophy-outline'}
-              size={30}
+              name={isGifts ? 'gift-outline' : 'trophy-outline'}
+              size={28}
               color={colors.muted}
             />
-          </View>
-          <AppText variant="heading" style={{ textAlign: 'center' }}>
-            {activeTab === 'gifts' ? t('wealth.giftEmpty') : t('wealth.empty')}
+          </LinearGradient>
+          <AppText style={styles.emptyTitle}>
+            {isGifts ? t('wealth.giftEmpty') : t('wealth.empty')}
           </AppText>
-          <AppText variant="caption" color={colors.textSecondary} style={{ textAlign: 'center' }}>
-            {activeTab === 'gifts' ? t('wealth.giftEmptyHint') : t('wealth.emptyHint')}
+          <AppText style={styles.emptyHint}>
+            {isGifts ? t('wealth.giftEmptyHint') : t('wealth.emptyHint')}
           </AppText>
         </View>
       ) : null}
 
       {entries.length > 0 ? (
-        <>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'flex-end',
-              justifyContent: 'center',
-              gap: spacing.sm,
-              marginTop: spacing.xl,
-            }}
-          >
-            {[podium[1], podium[0], podium[2]].map((entry, index) => {
-              // Boş kürsü yuvası sıra numarasıyla anahtarlanırsa, 2. sıradaki
-              // kullanıcının `2` anahtarıyla çakışır; ayrı bir anahtar kullanılır.
-              if (!entry) return <View key={`empty-${index}`} style={{ flex: 1 }} />;
-              const isFirst = entry.rank === 1;
-              const medal = MEDALS[entry.rank] ?? MEDALS[3];
-              return (
-                <Pressable
-                  key={entry.rank}
-                  disabled={!entry.userId}
-                  onPress={() => openProfile(entry)}
-                  style={{ flex: 1, alignItems: 'center', gap: 6, paddingBottom: isFirst ? 14 : 0 }}
-                >
-                  {isFirst ? (
-                    <Ionicons name="trophy" size={22} color={medal.ring} />
-                  ) : null}
-                  <View
-                    style={{
-                      borderRadius: radius.full,
-                      borderWidth: 3,
-                      borderColor: medal.ring,
-                      backgroundColor: medal.soft,
-                      padding: 2,
-                    }}
-                  >
-                    <Avatar name={entry.username} size={isFirst ? 76 : 60} userId={entry.userId} />
-                  </View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                    <View
-                      style={{
-                        minWidth: 18,
-                        height: 18,
-                        paddingHorizontal: 4,
-                        borderRadius: 9,
-                        backgroundColor: medal.ring,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <AppText variant="small" color="#FFFFFF" style={{ fontWeight: '700' }}>
-                        {entry.rank}
-                      </AppText>
-                    </View>
-                    <AppText variant="body" numberOfLines={1} style={{ fontWeight: '600', maxWidth: 96 }}>
-                      {entry.username}
-                    </AppText>
-                  </View>
-                  {levelLabel(entry, locale) ? (
-                    <AppText variant="small" color={colors.muted} numberOfLines={1}>
-                      {levelLabel(entry, locale)}
-                    </AppText>
-                  ) : null}
-                  <View style={{ alignItems: 'center', gap: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-                      <View
-                        style={{
-                          width: 8,
-                          height: 8,
-                          borderRadius: 4,
-                          backgroundColor: medal.ring,
-                        }}
-                      />
-                      <AppText variant="caption" style={{ fontWeight: '700', color: colors.text }}>
-                        {formatNumber(entry.coins)}
-                      </AppText>
-                    </View>
-                    {activeTab === 'gifts' ? (
-                      <AppText variant="small" color={colors.muted}>
-                        {t('wealth.giftCount', { count: formatNumber(entry.giftCount ?? 0) })}
-                      </AppText>
-                    ) : null}
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <View style={{ gap: spacing.sm, marginTop: spacing.xl }}>
-            {rest.map((entry) => (
-              <Pressable
-                key={entry.rank}
-                disabled={!entry.userId}
-                onPress={() => openProfile(entry)}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: spacing.md,
-                  backgroundColor: colors.surface,
-                  borderRadius: radius.lg,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  paddingHorizontal: spacing.md,
-                  paddingVertical: spacing.sm + 2,
-                }}
-              >
-                <AppText
-                  variant="heading"
-                  color={colors.muted}
-                  style={{ width: 28, textAlign: 'center' }}
-                >
-                  {entry.rank}
-                </AppText>
-                <Avatar name={entry.username} size={42} userId={entry.userId} />
-                <View style={{ flex: 1 }}>
-                  <AppText variant="body" numberOfLines={1} style={{ fontWeight: '600' }}>
-                    {entry.username}
-                  </AppText>
-                  {levelLabel(entry, locale) ? (
-                    <AppText variant="small" color={colors.muted}>
-                      {levelLabel(entry, locale)}
-                    </AppText>
-                  ) : null}
-                </View>
-                <View style={{ alignItems: 'flex-end' }}>
-                  <AppText variant="body" style={{ fontWeight: '700' }}>
-                    {formatNumber(entry.coins)}
-                  </AppText>
-                  <AppText variant="small" color={colors.muted}>
-                    {activeTab === 'gifts'
-                      ? t('wealth.giftCount', { count: formatNumber(entry.giftCount ?? 0) })
-                      : 'coin'}
-                  </AppText>
-                </View>
-              </Pressable>
-            ))}
-          </View>
-
-          {myRank ? (
-            <View style={{ marginTop: spacing.lg }}>
-              <AppText variant="small" color={colors.muted} style={{ marginBottom: 6 }}>
-                {t('wealth.myRank')}
-              </AppText>
-              <Pressable
-                onPress={() => openProfile(myRank)}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: spacing.md,
-                  backgroundColor: colors.accentSoft,
-                  borderRadius: radius.lg,
-                  borderWidth: 1,
-                  borderColor: colors.accent,
-                  paddingHorizontal: spacing.md,
-                  paddingVertical: spacing.sm + 2,
-                }}
-              >
-                <AppText variant="heading" color={colors.accent} style={{ width: 34, textAlign: 'center' }}>
-                  {myRank.rank}
-                </AppText>
-                <Avatar name={myRank.username} size={42} userId={myRank.userId} />
-                <View style={{ flex: 1 }}>
-                  <AppText variant="body" style={{ fontWeight: '600' }}>
-                    {myRank.username}
-                  </AppText>
-                  {levelLabel(myRank, locale) ? (
-                    <AppText variant="small" color={colors.muted}>
-                      {levelLabel(myRank, locale)}
-                    </AppText>
-                  ) : null}
-                </View>
-                <View style={{ alignItems: 'flex-end' }}>
-                  <AppText variant="body" style={{ fontWeight: '700' }}>
-                    {formatNumber(myRank.coins)}
-                  </AppText>
-                  {activeTab === 'gifts' ? (
-                    <AppText variant="small" color={colors.muted}>
-                      {t('wealth.giftCount', { count: formatNumber(myRank.giftCount ?? 0) })}
-                    </AppText>
-                  ) : null}
-                </View>
-              </Pressable>
-            </View>
-          ) : null}
-
-          <AppText
-            variant="small"
-            color={colors.muted}
-            style={{ textAlign: 'center', marginTop: spacing.xl, lineHeight: 16 }}
-          >
-            {activeTab === 'gifts' ? t('wealth.giftFootnote') : t('wealth.footnote')}
-          </AppText>
-        </>
+        <LeaderboardBoard
+          entries={entries}
+          me={board?.me ?? null}
+          mode={activeTab}
+          onOpen={openProfile}
+        />
       ) : null}
     </Screen>
   );
 }
+
+const styles = themedStyles(() =>
+  StyleSheet.create({
+    pressed: {
+      opacity: 0.85,
+    },
+    block: {
+      marginTop: spacing.lg,
+    },
+    refreshBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: radius.full,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    segment: {
+      flexDirection: 'row',
+      backgroundColor: colors.surface,
+      borderRadius: radius.full,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 3,
+      gap: 3,
+    },
+    segmentItem: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 5,
+      paddingVertical: 9,
+      paddingHorizontal: 6,
+      borderRadius: radius.full,
+      backgroundColor: 'transparent',
+    },
+    segmentItemActive: {
+      backgroundColor: colors.primary,
+    },
+    segmentText: {
+      fontSize: 12.5,
+      lineHeight: 16,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    segmentTextActive: {
+      color: colors.onPrimary,
+      fontWeight: '700',
+    },
+    hero: {
+      borderRadius: radius.xl,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.lg,
+      gap: spacing.md,
+      marginTop: spacing.lg,
+    },
+    heroHead: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+    },
+    medallion: {
+      width: 42,
+      height: 42,
+      borderRadius: 15,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    heroTitles: {
+      flex: 1,
+      gap: 3,
+    },
+    heroTitle: {
+      fontSize: 16,
+      lineHeight: 21,
+      fontWeight: '700',
+      color: colors.text,
+    },
+    heroInfo: {
+      fontSize: 12.5,
+      lineHeight: 17,
+      color: colors.textSecondary,
+    },
+    statRow: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+    },
+    statTile: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: colors.background,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: 10,
+    },
+    statText: {
+      fontSize: 12.5,
+      lineHeight: 16,
+      fontWeight: '700',
+      color: colors.text,
+      flexShrink: 1,
+    },
+    resetPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      gap: 5,
+      paddingHorizontal: 9,
+      paddingVertical: 5,
+      borderRadius: radius.full,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    resetText: {
+      fontSize: 11,
+      lineHeight: 14,
+      fontWeight: '600',
+      color: colors.muted,
+    },
+    weeks: {
+      marginTop: spacing.lg,
+      // Yatay liste dikey alanda büyürse ekranın geri kalanını ezer.
+      flexGrow: 0,
+    },
+    weeksContent: {
+      gap: spacing.sm,
+      paddingVertical: 1,
+      paddingEnd: spacing.xs,
+    },
+    weekChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 7,
+      borderRadius: radius.full,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: 'transparent',
+    },
+    weekChipActive: {
+      backgroundColor: colors.accentSoft,
+      borderColor: colors.accent,
+    },
+    weekChipText: {
+      fontSize: 12,
+      lineHeight: 15,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    weekChipTextActive: {
+      color: colors.accent,
+      fontWeight: '700',
+    },
+    skeleton: {
+      marginTop: spacing.xl,
+      gap: spacing.lg,
+    },
+    skeletonPodium: {
+      height: 148,
+      borderRadius: radius.lg,
+      backgroundColor: colors.surface,
+    },
+    skeletonCard: {
+      backgroundColor: colors.surface,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.md,
+      gap: spacing.md,
+    },
+    skeletonRow: {
+      height: 38,
+      borderRadius: radius.sm,
+      backgroundColor: colors.background,
+    },
+    skeletonRowLast: {
+      height: 38,
+      borderRadius: radius.sm,
+      backgroundColor: colors.background,
+      opacity: 0.6,
+    },
+    empty: {
+      paddingVertical: spacing.xl,
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    emptyMedallion: {
+      width: 74,
+      height: 74,
+      borderRadius: radius.full,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 2,
+    },
+    emptyTitle: {
+      fontSize: 15.5,
+      lineHeight: 20,
+      fontWeight: '700',
+      color: colors.text,
+      textAlign: 'center',
+    },
+    emptyHint: {
+      fontSize: 12.5,
+      lineHeight: 17,
+      color: colors.textSecondary,
+      textAlign: 'center',
+      maxWidth: 300,
+    },
+  })
+);

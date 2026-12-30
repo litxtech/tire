@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
@@ -27,9 +27,27 @@ const STATUS_OPTIONS = [{ value: '', label: 'Tümü' }, ...ACCOUNT_STATUS_OPTION
 
 export default function AdminUsersScreen() {
   const router = useRouter();
-  const [search, setSearch] = useState('');
+  const params = useLocalSearchParams<{ search?: string | string[] }>();
+  const initialSearch =
+    typeof params.search === 'string'
+      ? params.search
+      : Array.isArray(params.search)
+        ? params.search[0] ?? ''
+        : '';
   const [status, setStatus] = useState('');
   const [offset, setOffset] = useState(0);
+
+  // Üsteki geniş aramadan "?search=…" ile gelindiğinde kutu yazılan terimle açılır.
+  // Yönetici henüz bir şey yazmadıysa adres parametresi izlenir; yazdıysa kendi
+  // girdisi geçerlidir. Etki yerine türetilmiş durum kullanılır, böylece
+  // parametre değişince ekstra bir render turu doğmaz.
+  const [draft, setDraft] = useState<{ term: string; seed: string } | null>(null);
+  const search = draft !== null && draft.seed === initialSearch ? draft.term : initialSearch;
+  const setSearch = (value: string) => {
+    setDraft({ term: value, seed: initialSearch });
+    setOffset(0);
+  };
+
   const debounced = useDebouncedValue(search);
 
   const load = useCallback(
@@ -48,7 +66,7 @@ export default function AdminUsersScreen() {
     <AdminPage>
       <FlatList
         data={data?.rows ?? []}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item, index) => `${item.id}:${index}`}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingBottom: spacing.xxl }}
@@ -59,9 +77,8 @@ export default function AdminUsersScreen() {
               value={search}
               onChangeText={(value) => {
                 setSearch(value);
-                setOffset(0);
               }}
-              placeholder="Kullanıcı adı, e-posta veya ID ara"
+              placeholder="İsim, kullanıcı adı, e-posta, hesap no veya ID ara"
             />
             <ChipBar
               options={STATUS_OPTIONS}
@@ -113,12 +130,19 @@ export default function AdminUsersScreen() {
               <View style={{ flex: 1, gap: 2 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
                   <AppText variant="body" numberOfLines={1} style={{ fontWeight: '600' }}>
-                    @{item.username}
+                    {item.full_name ?? `@${item.username}`}
                   </AppText>
                   {item.admin_role ? <Badge label="ADMIN" tone="accent" /> : null}
                 </View>
                 <AppText variant="small" color={colors.textSecondary} numberOfLines={1}>
-                  {item.email ?? 'E-posta gizli'} · {shortId(item.id)}
+                  {[
+                    item.full_name ? `@${item.username}` : null,
+                    item.public_id ? `No ${item.public_id}` : null,
+                    item.email ?? 'E-posta gizli',
+                    shortId(item.id),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </AppText>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
                   <Badge label={acc.label} tone={acc.tone} />

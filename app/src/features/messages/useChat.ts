@@ -24,6 +24,7 @@ import {
 } from './api';
 import { enqueueMessage, flushQueue, queuedForConversation, removeQueuedMessage } from './queue';
 import type {
+  AgencyAuthorStamp,
   ChatMessage,
   ConversationSummary,
   MessageKind,
@@ -53,10 +54,25 @@ function sortNewestFirst(items: ChatMessage[]): ChatMessage[] {
   return [...items].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 
+/**
+ * Sunucu yedeklemesi (realtime sonrası yeniden çekilen satır) bazen bilinen
+ * çeviriyi taşımaz; balon önce çeviriyi gösterip sonra kaybediyordu. Gövde
+ * aynıysa elde kalan çeviriler korunur, gövde değiştiyse eskisi geçersizdir.
+ */
+function keepKnownTranslations(previous: ChatMessage, incoming: ChatMessage): ChatMessage {
+  if (previous.body !== incoming.body || Object.keys(previous.translations).length === 0) {
+    return incoming;
+  }
+  return { ...incoming, translations: { ...previous.translations, ...incoming.translations } };
+}
+
 function mergeUnique(existing: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
   const byId = new Map<string, ChatMessage>();
   for (const message of existing) byId.set(message.id, message);
-  for (const message of incoming) byId.set(message.id, message);
+  for (const message of incoming) {
+    const previous = byId.get(message.id);
+    byId.set(message.id, previous ? keepKnownTranslations(previous, message) : message);
+  }
   const byClient = new Map<string, ChatMessage>();
   for (const message of byId.values()) {
     const current = byClient.get(message.clientId);
@@ -65,17 +81,31 @@ function mergeUnique(existing: ChatMessage[], incoming: ChatMessage[]): ChatMess
   return sortNewestFirst([...byClient.values()]);
 }
 
-function buildLocalMessage(item: QueuedMessage, viewerId: string): ChatMessage {
+/**
+ * Kuyruktaki/iyimser mesajı balona çevirir. Oda ekranı (`app/rooms/[id].tsx`)
+ * aynı biçimi kullansın diye dışa açıktır; tek kaynak burada kalsın.
+ *
+ * `agency` doluysa mesaj ajans kimliğiyle yazılmıştır: sunucu da satırı ajans
+ * hesabına yazar, bu yüzden balon kişinin kendisine değil ajansın damgasına
+ * dayanmalıdır — aksi halde gönderim anında kendi adımız/logomuz görünür ve
+ * sunucu yanıtı gelince balon bir anda karşı tarafa (sohbetin soluna) geçer.
+ */
+export function buildLocalMessage(
+  item: QueuedMessage,
+  viewerId: string,
+  agency?: AgencyAuthorStamp | null
+): ChatMessage {
   const outgoing =
     item.attachments && item.attachments.length > 0
       ? item.attachments
       : item.attachment
         ? [item.attachment]
         : [];
+  const authorId = agency?.id || viewerId;
   return {
     id: localMessageId(item.clientId),
     conversationId: item.conversationId,
-    senderId: viewerId,
+    senderId: authorId,
     clientId: item.clientId,
     body: item.body,
     kind: item.kind,
@@ -85,17 +115,20 @@ function buildLocalMessage(item: QueuedMessage, viewerId: string): ChatMessage {
     deletedForAll: false,
     createdAt: item.createdAt,
     sender: {
-      id: viewerId,
-      username: '',
-      firstName: null,
+      id: authorId,
+      username: agency ? (agency.username ?? '') : '',
+      firstName: agency ? (agency.name ?? null) : null,
       lastName: null,
-      avatarUrl: null,
+      avatarUrl: agency ? agency.logoUrl : null,
       countryCode: null,
       identityVerified: false,
       identityGender: null,
       language: null,
     },
+    asAgency: agency ?? null,
     gift: null,
+    call: null,
+    sellerOffer: null,
     attachments: outgoing.map((attachment, index) => ({
       id: `${item.clientId}:${index}`,
       kind: attachment.kind,
@@ -360,6 +393,7 @@ export function useChat(conversationId: string) {
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTypingSentRef = useRef(0);
   const lastReadCallRef = useRef(0);
+  const readRetryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -391,7 +425,7 @@ export function useChat(conversationId: string) {
         );
         if (existing >= 0) {
           const messages = [...prev.messages];
-          messages[existing] = next;
+          messages[existing] = keepKnownTranslations(prev.messages[existing], next);
           return { ...prev, messages };
         }
         return { ...prev, messages: sortNewestFirst([next, ...prev.messages]) };
@@ -401,11 +435,24 @@ export function useChat(conversationId: string) {
   );
 
   const markReadSoon = useCallback(() => {
-    const now = Date.now();
-    if (now - lastReadCallRef.current < 1200) return;
-    lastReadCallRef.current = now;
-    void markMessagesDelivered(conversationId).catch(() => undefined);
-    void markMessagesRead(conversationId).catch(() => undefined);
+    const fire = () => {
+      lastReadCallRef.current = Date.now();
+      void markMessagesDelivered(conversationId).catch(() => undefined);
+      void markMessagesRead(conversationId).catch(() => undefined);
+    };
+    const elapsed = Date.now() - lastReadCallRef.current;
+    if (elapsed < 1200) {
+      // Kısıtlama penceresindeki çağrı kaybolmaz: pencere bitince bir kez daha
+      // okundu işaretlenir; aksi hâlde art arda gelen son mesajlar okunmadı
+      // kalır ve gönderen tarafında "okunmadı" görünürdü.
+      if (readRetryRef.current) return;
+      readRetryRef.current = setTimeout(() => {
+        readRetryRef.current = null;
+        fire();
+      }, 1200 - elapsed);
+      return;
+    }
+    fire();
   }, [conversationId]);
 
   const deliver = useCallback(
@@ -488,18 +535,25 @@ export function useChat(conversationId: string) {
         if (cancelled || !mountedRef.current) return;
 
         const locals = queued.map((item) => buildLocalMessage(item, viewerId ?? ''));
-        setState((prev) => ({
-          messages: mergeUnique(
-            page.messages.map((message) => withStatus(message, viewerId)),
-            locals
-          ),
-          conversation: keepKnownIdentity(fetchedConversation, prev.conversation),
-          loading: false,
-          error: null,
-          hasMore: page.hasMore,
-          loadingMore: false,
-          typing: prev.typing,
-        }));
+        setState((prev) => {
+          // get_messages çevirileri döndürmüyor: önbellekteki balonların çevirisi
+          // sunucu sayfasıyla ezilince önce görünüp sonra kayboluyordu.
+          const known = new Map(prev.messages.map((message) => [message.id, message]));
+          const fresh = page.messages.map((message) => {
+            const next = withStatus(message, viewerId);
+            const older = known.get(message.id);
+            return older ? keepKnownTranslations(older, next) : next;
+          });
+          return {
+            messages: mergeUnique(fresh, locals),
+            conversation: keepKnownIdentity(fetchedConversation, prev.conversation),
+            loading: false,
+            error: null,
+            hasMore: page.hasMore,
+            loadingMore: false,
+            typing: prev.typing,
+          };
+        });
 
         // Kimlik rozetleri sohbeti bekletmeden ayrı istekte birleşir.
         if (fetchedConversation) {
@@ -550,9 +604,11 @@ export function useChat(conversationId: string) {
     };
   }, [conversationId, markReadSoon, runFlush, viewerId]);
 
-  // Presence son görülme bilgisini taze tut.
+  // Presence son görülme bilgisini taze tut. Arka planda (Android'de arka plan
+  // sesiyle JS çalışmaya devam etse bile) yoklama yapılmaz.
   useEffect(() => {
     const interval = setInterval(() => {
+      if (AppState.currentState !== 'active') return;
       void fetchConversation(conversationId, { includeBadges: false })
         .then((conversation) => {
           if (mountedRef.current) {
@@ -570,6 +626,7 @@ export function useChat(conversationId: string) {
   // Bekleyen kuyruğu periyodik ve uygulama öne gelince dene.
   useEffect(() => {
     const interval = setInterval(() => {
+      if (AppState.currentState !== 'active') return;
       void runFlush();
     }, 15_000);
     const subscription = AppState.addEventListener('change', (status) => {
@@ -677,6 +734,11 @@ export function useChat(conversationId: string) {
     return () => {
       channelRef.current = null;
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
+      if (readRetryRef.current) {
+        clearTimeout(readRetryRef.current);
+        readRetryRef.current = null;
+      }
+      lastReadCallRef.current = 0;
       subscription.unsubscribe();
     };
   }, [applyServerMessage, conversationId, markReadSoon, viewerId]);

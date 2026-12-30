@@ -56,7 +56,7 @@ const TEMPLATES = {
     title: `Sigo ${district} — ${city} çevresinde özel sohbet`,
     description: `Sigo ${district}, ${city}: 18+ yetişkinlerle özel mesaj, mesaj çevirisi ve karşılıklı rızayla görüntülü ya da sesli arama. Ücretsiz indir.`,
     h1: `${district} yakınında özel sohbet ve tanışma.`,
-    intro: `${district}, ${city} içinde ${areas} çevresinde tanışabileceğin yetişkinleri keşfet. Herkese açık akış yok; profili oku, ilk mesajı at ve aramanın zamanlamasını sen seç.`,
+    intro: `${district}, ${city} içinde ${areas} çevresinde tanışabileceğin yetişkinleri keşfet. Paylaşım isteğe bağlı; profili oku, ilk mesajı at ve aramanın zamanlamasını sen seç.`,
     sections: [
       {
         h: `${district} çevresinde yakınlık, adresin gizli`,
@@ -124,7 +124,7 @@ const TEMPLATES = {
     title: `Sigo ${district} — Private chat near ${city}`,
     description: `Sigo in ${district}, ${city}: meet adults 18+ near you, chat privately, translate messages and start a video or voice call only when both agree. Free download.`,
     h1: `Meet people near you in ${district}.`,
-    intro: `In ${district}, ${city}, Sigo helps you discover nearby adults 18+ around ${areas} and start a private conversation. No public feed and no follower contest — just profiles, messages and calls at your own pace.`,
+    intro: `In ${district}, ${city}, Sigo helps you discover nearby adults 18+ around ${areas} and start a private conversation. No follower contest — just profiles, messages and calls at your own pace.`,
     sections: [
       {
         h: `Nearby in ${district}, without sharing your address`,
@@ -158,7 +158,7 @@ const TEMPLATES = {
     title: `Sigo ${district} — Pribadong chat malapit sa ${city}`,
     description: `Sigo sa ${district}, ${city}: makilala ang mga adultong 18+ na malapit, pribadong chat, translation at video call kapag parehong handa. Libre i-download.`,
     h1: `Makilala ang mga tao malapit sa iyo sa ${district}.`,
-    intro: `Sa ${district}, ${city}, tinutulungan ka ng Sigo na makita ang mga adultong 18+ sa paligid ng ${areas} at magsimula ng pribadong usapan. Walang public feed at walang paligsahan sa followers — mga profile, mensahe at tawag lang sa sarili mong bilis.`,
+    intro: `Sa ${district}, ${city}, tinutulungan ka ng Sigo na makita ang mga adultong 18+ sa paligid ng ${areas} at magsimula ng pribadong usapan. Opsyonal ang feed at walang paligsahan sa followers — mga profile, mensahe at tawag lang sa sarili mong bilis.`,
     sections: [
       {
         h: `Malapit sa ${district}, hindi ibinubunyag ang address`,
@@ -226,7 +226,7 @@ const TEMPLATES = {
     title: `Sigo ${district} — Conheça pessoas em ${city}`,
     description: `Sigo em ${district}, ${city}: conheça adultos 18+ perto de você, converse em privado, traduza mensagens e faça chamadas só com acordo. Baixe grátis.`,
     h1: `Conheça pessoas perto de você em ${district}.`,
-    intro: `Em ${district}, ${city}, o Sigo ajuda você a descobrir adultos 18+ perto de ${areas} e iniciar uma conversa privada. Sem feed público e sem disputa por seguidores — só perfis, mensagens e chamadas no seu ritmo.`,
+    intro: `Em ${district}, ${city}, o Sigo ajuda você a descobrir adultos 18+ perto de ${areas} e iniciar uma conversa privada. Feed opcional e sem disputa por seguidores — só perfis, mensagens e chamadas no seu ritmo.`,
     sections: [
       {
         h: `Perto de você em ${district}, sem expor seu endereço`,
@@ -260,7 +260,7 @@ const TEMPLATES = {
     title: `Sigo ${district} — Rencontres près de ${city}`,
     description: `Sigo ${district}, ${city} : rencontrez des adultes 18+ près de vous, discutez en privé, traduisez les messages et appelez seulement avec accord. Téléchargement gratuit.`,
     h1: `Rencontrez des personnes près de chez vous à ${district}.`,
-    intro: `À ${district}, ${city}, Sigo vous aide à découvrir des adultes 18+ autour de ${areas} et à ouvrir une conversation privée. Pas de fil public ni de course aux abonnés : des profils, des messages et des appels à votre rythme.`,
+    intro: `À ${district}, ${city}, Sigo vous aide à découvrir des adultes 18+ autour de ${areas} et à ouvrir une conversation privée. Le fil est optionnel ni de course aux abonnés : des profils, des messages et des appels à votre rythme.`,
     sections: [
       {
         h: `La proximité à ${district}, sans partager votre adresse`,
@@ -294,7 +294,7 @@ const TEMPLATES = {
     title: `Sigo ${district} — Leute in ${city} kennenlernen`,
     description: `Sigo in ${district}, ${city}: Lerne Erwachsene 18+ in deiner Nähe kennen, chatte privat, übersetze Nachrichten und telefoniere nur mit Zustimmung. Kostenlos laden.`,
     h1: `Menschen in deiner Nähe in ${district} kennenlernen.`,
-    intro: `In ${district}, ${city}, hilft dir Sigo, Erwachsene 18+ rund um ${areas} zu entdecken und ein privates Gespräch zu beginnen. Kein öffentlicher Feed und kein Follower-Wettbewerb — nur Profile, Nachrichten und Anrufe in deinem Tempo.`,
+    intro: `In ${district}, ${city}, hilft dir Sigo, Erwachsene 18+ rund um ${areas} zu entdecken und ein privates Gespräch zu beginnen. Feed ist optional und kein Follower-Wettbewerb — nur Profile, Nachrichten und Anrufe in deinem Tempo.`,
     sections: [
       {
         h: `Nähe in ${district}, ohne deine Adresse zu zeigen`,
@@ -362,7 +362,7 @@ const TEMPLATES = {
     title: `Sigo ${district} — ${city} में पास के लोगों से चैट`,
     description: `Sigo ${district}, ${city}: आस-पास के वयस्कों (18+) से निजी चैट, संदेशों का अनुवाद और दोनों की सहमति से ही वीडियो या वॉइस कॉल। मुफ़्त डाउनलोड।`,
     h1: `${district} में अपने आस-पास के लोगों से मिलिए।`,
-    intro: `${district}, ${city} में, खासकर ${areas} के आस-पास, Sigo आपको वयस्कों (18+) को खोजने और निजी बातचीत शुरू करने का शांत तरीका देता है। कोई पब्लिक फ़ीड नहीं, फ़ॉलोअर की रेस नहीं — सिर्फ़ प्रोफ़ाइल, संदेश और आपकी अपनी रफ़्तार।`,
+    intro: `${district}, ${city} में, खासकर ${areas} के आस-पास, Sigo आपको वयस्कों (18+) को खोजने और निजी बातचीत शुरू करने का शांत तरीका देता है। पब्लिक फ़ीड वैकल्पिक है, फ़ॉलोअर की रेस नहीं — सिर्फ़ प्रोफ़ाइल, संदेश और आपकी अपनी रफ़्तार।`,
     sections: [
       {
         h: `${district} में पास होना, पता उजागर हुए बिना`,
@@ -430,7 +430,7 @@ const TEMPLATES = {
     title: `Sigo ${district} — แชตส่วนตัวใกล้ ${city}`,
     description: `Sigo ที่ ${district}, ${city}: พบผู้ใหญ่ 18+ ใกล้คุณ แชตส่วนตัว แปลข้อความ และเริ่มโทรวิดีโอหรือเสียงเมื่อทั้งสองฝ่ายยินยอม ดาวน์โหลดฟรี`,
     h1: `พบคนใกล้ตัวใน ${district}`,
-    intro: `ที่ ${district}, ${city} Sigo ช่วยให้ค้นพบผู้ใหญ่ 18+ รอบ ${areas} และเริ่มบทสนทนาส่วนตัว ไม่มีฟีดสาธารณะและไม่มีการแข่งกันผู้ติดตาม มีเพียงโปรไฟล์ ข้อความ และการโทรตามจังหวะของคุณ`,
+    intro: `ที่ ${district}, ${city} Sigo ช่วยให้ค้นพบผู้ใหญ่ 18+ รอบ ${areas} และเริ่มบทสนทนาส่วนตัว ฟีดสาธารณะเลือกได้และไม่มีการแข่งกันผู้ติดตาม มีเพียงโปรไฟล์ ข้อความ และการโทรตามจังหวะของคุณ`,
     sections: [
       {
         h: `ใกล้คุณใน ${district} โดยไม่เปิดเผยที่อยู่`,
@@ -532,7 +532,7 @@ const TEMPLATES = {
     title: `Sigo ${district} — ${city} 附近的私密聊天`,
     description: `Sigo ${district}、${city}：认识附近的 18 岁以上成年人，私密聊天并翻译消息，只有双方同意后才开始视频或语音通话。应用可免费下载并可随时调整位置权限，按自己的节奏认识新朋友。`,
     h1: `认识 ${district} 附近的人，开始私密聊天。`,
-    intro: `在 ${district}、${city}，Sigo 帮你发现 ${areas} 周边的 18 岁以上成年人并开始私密对话。没有公开动态，也没有粉丝竞赛，只有个人资料、消息和按你节奏进行的通话。`,
+    intro: `在 ${district}、${city}，Sigo 帮你发现 ${areas} 周边的 18 岁以上成年人并开始私密对话。公开动态可选，也没有粉丝竞赛，只有个人资料、消息和按你节奏进行的通话。`,
     sections: [
       {
         h: `在 ${district} 附近发现彼此，不公开地址`,
@@ -566,7 +566,7 @@ const TEMPLATES = {
     title: `Sigo ${district} — Sembang peribadi dekat ${city}`,
     description: `Sigo di ${district}, ${city}: temui orang dewasa 18+ berdekatan, bersembang secara peribadi, terjemah mesej dan buat panggilan hanya apabila setuju. Muat turun percuma.`,
     h1: `Temui orang berdekatan anda di ${district}.`,
-    intro: `Di ${district}, ${city}, Sigo membantu anda menemui orang dewasa 18+ di sekitar ${areas} dan memulakan perbualan peribadi. Tiada suapan awam dan tiada pertandingan pengikut — hanya profil, mesej dan panggilan mengikut rentak anda.`,
+    intro: `Di ${district}, ${city}, Sigo membantu anda menemui orang dewasa 18+ di sekitar ${areas} dan memulakan perbualan peribadi. Suapan adalah pilihan dan tiada pertandingan pengikut — hanya profil, mesej dan panggilan mengikut rentak anda.`,
     sections: [
       {
         h: `Berdekatan di ${district}, tanpa mendedahkan alamat`,
@@ -600,7 +600,7 @@ const TEMPLATES = {
     title: `Sigo ${district} — چت خصوصی در ${city}`,
     description: `Sigo در ${district}، ${city}: با بزرگسالان ۱۸+ نزدیک خود آشنا شوید، چت خصوصی کنید، پیام‌ها را ترجمه کنید و فقط با توافق طرفین تماس بگیرید. دانلود رایگان.`,
     h1: `با افراد نزدیک در ${district} آشنا شوید.`,
-    intro: `در ${district}، ${city}، Sigo به شما کمک می‌کند بزرگسالان ۱۸+ را در اطراف ${areas} کشف کنید و گفتگویی خصوصی شروع کنید. بدون فید عمومی و بدون رقابت دنبال‌کننده — فقط پروفایل‌ها، پیام‌ها و تماس‌ها با سرعت خودتان.`,
+    intro: `در ${district}، ${city}، Sigo به شما کمک می‌کند بزرگسالان ۱۸+ را در اطراف ${areas} کشف کنید و گفتگویی خصوصی شروع کنید. فید عمومی اختیاری و بدون رقابت دنبال‌کننده — فقط پروفایل‌ها، پیام‌ها و تماس‌ها با سرعت خودتان.`,
     sections: [
       {
         h: `نزدیکی در ${district} بدون نمایش نشانی`,

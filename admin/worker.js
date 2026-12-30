@@ -229,6 +229,52 @@ function handleGateLogout() {
   });
 }
 
+/**
+ * Özel fotoğraf orijinalini aynı köken üzerinden medya işçisine aktarır.
+ * Tarayıcı admin.sigochat.com dışına yetkili GET yaparken CORS engeline
+ * takılmasın diye kullanılır; yetki, kapı çerezi + yöneticinin Supabase
+ * jetonu ile medya işçisinde ayrıca doğrulanır.
+ */
+async function handlePrivatePhotoProxy(request, env, url) {
+  const cookies = parseCookies(request.headers.get('cookie'));
+  const allowed = await verifyGateToken(env.ADMIN_GATE_SECRET, cookies[COOKIE_NAME]);
+  if (!allowed) return jsonResponse({ error: 'unauthorized' }, 401);
+
+  const header = request.headers.get('authorization') || '';
+  if (!header.toLowerCase().startsWith('bearer ')) {
+    return jsonResponse({ error: 'unauthorized' }, 401);
+  }
+  const photoId = url.pathname.slice('/__media/private-photo/'.length).replace(/\/+$/, '');
+  if (!/^[0-9a-f-]{36}$/i.test(photoId)) return textResponse('Not Found', 404);
+
+  const baseUrl = (env.MEDIA_API_URL || 'https://tire.litxtech.com').replace(/\/+$/, '');
+  let upstream;
+  try {
+    upstream = await fetch(`${baseUrl}/admin/private-photo/${photoId}`, {
+      method: request.method,
+      headers: { authorization: header },
+    });
+  } catch {
+    return jsonResponse({ error: 'media_unavailable' }, 502);
+  }
+  if (!upstream.ok) {
+    const status = [400, 401, 403, 404, 503].includes(upstream.status) ? upstream.status : 502;
+    return jsonResponse({ error: 'media_unavailable' }, status);
+  }
+
+  const headers = new Headers();
+  for (const name of ['content-type', 'content-length', 'etag', 'accept-ranges']) {
+    const value = upstream.headers.get(name);
+    if (value) headers.set(name, value);
+  }
+  headers.set('Cache-Control', 'private, no-store');
+  applySecurity(headers);
+  return new Response(request.method === 'HEAD' ? null : upstream.body, {
+    status: 200,
+    headers,
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -248,6 +294,10 @@ export default {
 
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return textResponse('Method Not Allowed', 405, { Allow: 'GET, HEAD' });
+    }
+
+    if (url.pathname.startsWith('/__media/private-photo/')) {
+      return handlePrivatePhotoProxy(request, env, url);
     }
 
     if (url.pathname === '/robots.txt') {

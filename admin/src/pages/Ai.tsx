@@ -52,7 +52,9 @@ const bundle = localeBundle as LocaleBundle;
 const TARGET_LANGUAGES = bundle.languages.filter((language) => language.code !== 'en');
 const EN_KEYS = Object.keys(bundle.english);
 
-type TabId = 'assistant' | 'translation' | 'connection';
+type TabId = 'assistant' | 'translation' | 'match' | 'connection';
+
+const AUTO_MATCH_FEATURE_KEY = 'messages.auto_match';
 
 const QUICK_PROMPTS = [
   'Günlük durum özeti çıkar',
@@ -63,19 +65,23 @@ const QUICK_PROMPTS = [
 
 export function Ai() {
   const { hasPermission } = useAuth();
-  const [tab, setTab] = useTabParam<TabId>(['assistant', 'translation', 'connection'], 'assistant');
+  const [tab, setTab] = useTabParam<TabId>(
+    ['assistant', 'translation', 'match', 'connection'],
+    'assistant'
+  );
 
   return (
     <>
       <PageHeader
         title="Yapay Zekâ"
-        subtitle="Canlı yönetim asistanı ve çeviri stüdyosu. Bağlantı bilgileri yalnızca sunucuda saklanır."
+        subtitle="Canlı yönetim asistanı, çeviri stüdyosu ve otomatik eşleştirme. Bağlantı bilgileri yalnızca sunucuda saklanır."
       />
 
       <Tabs
         tabs={[
           { id: 'assistant', label: 'Asistan' },
           { id: 'translation', label: 'Çeviri' },
+          { id: 'match', label: 'Eşleştirme' },
           { id: 'connection', label: 'Bağlantı' },
         ]}
         active={tab}
@@ -87,6 +93,12 @@ export function Ai() {
       )}
       {tab === 'translation' && (
         <TranslationTab canManage={hasPermission('localization.manage')} />
+      )}
+      {tab === 'match' && (
+        <MatchTab
+          canView={hasPermission('settings.view')}
+          canManage={hasPermission('features.manage')}
+        />
       )}
       {tab === 'connection' && <ConnectionTab />}
     </>
@@ -344,6 +356,123 @@ function AssistantTab({ canUse }: { canUse: boolean }) {
         )}
       </Modal>
     </>
+  );
+}
+
+/* ------------------------------ Eşleştirme ------------------------------ */
+
+interface FeatureControlItem {
+  feature_key: string;
+  enabled: boolean;
+  updated_at?: string;
+  updated_by?: string | null;
+}
+
+interface FeatureControlsResponse {
+  controls: FeatureControlItem[];
+}
+
+function MatchTab({ canView, canManage }: { canView: boolean; canManage: boolean }) {
+  const status = useAsync<FeatureControlsResponse | null>(
+    () =>
+      canView
+        ? rpc<FeatureControlsResponse>('admin_feature_controls_list')
+        : Promise.resolve(null),
+    [canView]
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  if (!canView) {
+    return (
+      <InfoBanner tone="warning">
+        Otomatik eşleştirme durumunu görmek için ayarları görüntüleme yetkisi gerekir.
+      </InfoBanner>
+    );
+  }
+  if (status.loading && !status.data) return <Loading label="Eşleştirme durumu yükleniyor…" />;
+  if (status.error) return <ErrorBox error={status.error} onRetry={status.reload} />;
+  if (!status.data) return null;
+
+  const row = status.data.controls.find((item) => item.feature_key === AUTO_MATCH_FEATURE_KEY);
+  const enabled = row ? row.enabled : true;
+
+  async function toggle(next: boolean) {
+    if (!canManage || busy) return;
+    if (
+      !next &&
+      !window.confirm(
+        'Otomatik eşleşme odaları kapatılsın mı? Zamanlanmış DeepSeek görevi yeni sohbet odası, sistem mesajı ve bildirim oluşturmayı durdurur.'
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const updated = await rpc<FeatureControlItem>('admin_set_feature_control', {
+        p_feature_key: AUTO_MATCH_FEATURE_KEY,
+        p_enabled: next,
+      });
+      status.setData((current) => {
+        if (!current) return current;
+        const others = current.controls.filter(
+          (item) => item.feature_key !== AUTO_MATCH_FEATURE_KEY
+        );
+        return { controls: [...others, updated] };
+      });
+      setNotice(
+        next
+          ? 'Otomatik eşleşme odaları açıldı. Zamanlanmış görev yeniden oda oluşturabilir.'
+          : 'Otomatik eşleşme odaları kapatıldı. Yeni oda, mesaj ve bildirim oluşmayacak.'
+      );
+    } catch (caught) {
+      setError(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card
+      title="Otomatik eşleşme odaları"
+      subtitle="DeepSeek, en aktif uygun kadın-erkek çifti için sohbet odası açar ve iki tarafa bildirim gönderir."
+    >
+      <div className="ai-stats">
+        <Badge tone={enabled ? 'green' : 'gray'}>{enabled ? 'Açık' : 'Kapalı'}</Badge>
+        <code>{AUTO_MATCH_FEATURE_KEY}</code>
+        {row?.updated_at ? (
+          <span className="muted small">Güncelleme: {formatDateTime(row.updated_at)}</span>
+        ) : null}
+      </div>
+
+      <InfoBanner tone={enabled ? 'info' : 'warning'}>
+        {enabled
+          ? 'Zamanlanmış görev (5 ve 35. dakikalarda) uygun çift bulduğunda yeni oda, sistem mesajı ve bildirim üretebilir. Kapatınca mevcut odalar ve bildirimler silinmez; yalnızca yeni üretim durur.'
+          : 'Özellik kapalı. Zamanlanmış görev ve iç uç nokta yeni sohbet odası, sistem mesajı veya bildirim oluşturmaz. Mevcut odalar korunur.'}
+      </InfoBanner>
+
+      {error && <div className="alert error">{error}</div>}
+      {notice && <div className="alert success">{notice}</div>}
+
+      <div className="row gap">
+        <button
+          type="button"
+          className={`btn ${enabled ? 'danger' : 'primary'}`}
+          disabled={!canManage || busy}
+          onClick={() => void toggle(!enabled)}
+        >
+          {busy ? 'Kaydediliyor…' : enabled ? 'Özelliği kapat' : 'Özelliği aç'}
+        </button>
+        <span className="muted small">
+          {canManage
+            ? 'Aynı anahtar Özellik Kontrolü > Mesajlar grubunda da görünür.'
+            : 'Değiştirmek için features.manage yetkisi gerekir.'}
+        </span>
+      </div>
+    </Card>
   );
 }
 

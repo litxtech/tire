@@ -15,7 +15,7 @@ export const LOCAL_INTENT_A = {
         h1: 'Night chat in {place}: private 18+ conversation after dark.',
         lead: '{note} In {place}, Sigo shows nearby adult profiles with approximate distance only, so you can start a private conversation first and decide together if and when a call makes sense.',
         sections: [
-          { h: 'How night chat works in {place}', p: 'Open Sigo near {place}, browse profiles and send a friendly first message. There is no public feed or random camera roulette; conversations stay private and you can ignore, block or report at any time.' },
+          { h: 'How night chat works in {place}', p: 'Open Sigo near {place}, browse profiles and send a friendly first message. There is no random camera roulette; conversations stay private and you can ignore, block or report at any time.' },
           { h: 'Translation and calls when you are ready', p: 'Written messages can be translated inside the chat while the original text stays visible. Spoken audio is not auto-translated. Voice or video calls start only from an existing chat and only when both adults agree; the camera is always optional.' },
           { h: 'Local context without exact location', p: 'Around {areas}, profiles are ordered by approximate distance, never by your exact address. {place} is your local starting point, not a public location broadcast; location permission can be changed in your phone and in the app.' },
         ],
@@ -105,7 +105,7 @@ export const LOCAL_INTENT_A = {
         h1: 'Chat nocturno en {place}: conversación privada 18+ después de anochecer.',
         lead: '{note} En {place}, Sigo muestra perfiles adultos cercanos solo con distancia aproximada, para que primero hables en privado y decidan juntos cuándo una llamada tiene sentido.',
         sections: [
-          { h: 'Cómo funciona el chat nocturno en {place}', p: 'Abre Sigo cerca de {place}, lee perfiles y envía un primer mensaje amable. No hay feed público ni ruleta aleatoria de cámaras; las conversaciones son privadas y puedes bloquear o denunciar en cualquier momento.' },
+          { h: 'Cómo funciona el chat nocturno en {place}', p: 'Abre Sigo cerca de {place}, lee perfiles y envía un primer mensaje amable. El feed es opcional y no hay ruleta aleatoria de cámaras; las conversaciones son privadas y puedes bloquear o denunciar en cualquier momento.' },
           { h: 'Traducción y llamadas cuando quieras', p: 'Los mensajes escritos se pueden traducir dentro del chat y el texto original sigue visible. El audio hablado no se traduce automáticamente. Las llamadas de voz o vídeo empiezan solo desde un chat existente y cuando ambos adultos están de acuerdo; la cámara siempre es opcional.' },
           { h: 'Contexto local sin ubicación exacta', p: 'Por {areas}, los perfiles se ordenan por distancia aproximada, nunca por tu dirección exacta. {place} es tu punto de partida local, no un anuncio público de ubicación; puedes cambiar el permiso de ubicación en el teléfono y en la app.' },
         ],
@@ -240,7 +240,7 @@ export const LOCAL_INTENT_A = {
         h1: 'Chat noturno em {place}: conversa privada 18+ após a meia-noite.',
         lead: '{note} Em {place}, o Sigo mostra perfis adultos próximos apenas com distância aproximada, para você conversar em privado primeiro e decidir juntos quando uma chamada faz sentido.',
         sections: [
-          { h: 'Como funciona o chat noturno em {place}', p: 'Abra o Sigo perto de {place}, leia perfis e envie uma primeira mensagem amigável. Não há feed público nem roleta aleatória de câmeras; as conversas ficam privadas e você pode bloquear ou denunciar quando quiser.' },
+          { h: 'Como funciona o chat noturno em {place}', p: 'Abra o Sigo perto de {place}, leia perfis e envie uma primeira mensagem amigável. O feed é opcional e não há roleta aleatória de câmeras; as conversas ficam privadas e você pode bloquear ou denunciar quando quiser.' },
           { h: 'Tradução e chamadas quando estiver pronto', p: 'Mensagens escritas podem ser traduzidas dentro do chat e o texto original continua visível. Áudio falado não é traduzido automaticamente. Chamadas de voz ou vídeo começam só a partir de um chat existente e quando os dois adultos concordam; a câmera é sempre opcional.' },
           { h: 'Contexto local sem localização exata', p: 'Perto de {areas}, os perfis aparecem por distância aproximada, nunca pelo seu endereço exato. {place} é seu ponto de partida local, não uma transmissão pública de localização; o permissão de localização pode ser alterado no celular e no app.' },
         ],
@@ -285,7 +285,7 @@ export const LOCAL_INTENT_A = {
         h1: 'Chat nocturne à {place} : conversation privée 18+ après la tombée de la nuit.',
         lead: '{note} À {place}, Sigo affiche les profils adultes proches avec une distance approximative seulement, pour discuter d’abord en privé et décider ensemble quand un appel a du sens.',
         sections: [
-          { h: 'Comment fonctionne le chat nocturne à {place}', p: 'Ouvrez Sigo près de {place}, lisez les profils et envoyez un premier message amical. Pas de fil public ni de roulette de caméras aléatoire ; les conversations restent privées et vous pouvez bloquer ou signaler à tout moment.' },
+          { h: 'Comment fonctionne le chat nocturne à {place}', p: 'Ouvrez Sigo près de {place}, lisez les profils et envoyez un premier message amical. Le fil est optionnel ni de roulette de caméras aléatoire ; les conversations restent privées et vous pouvez bloquer ou signaler à tout moment.' },
           { h: 'Traduction et appels quand vous êtes prêt', p: 'Les messages écrits peuvent être traduits dans le chat et le texte original reste visible. La voix parlée n’est pas traduite automatiquement. Les appels voix ou vidéo démarrent seulement depuis un chat existant et quand les deux adultes sont d’accord ; la caméra reste toujours optionnelle.' },
           { h: 'Contexte local sans position exacte', p: 'Autour de {areas}, les profils sont classés par distance approximative, jamais par votre adresse exacte. {place} est votre point de départ local, pas une diffusion publique de position ; l’autorisation de localisation se modifie dans le téléphone et l’application.' },
         ],
@@ -330,7 +330,7 @@ export const LOCAL_INTENT_A = {
         h1: 'Nachtchat in {place}: private Unterhaltung ab 18 nach Einbruch der Dunkelheit.',
         lead: '{note} In {place} zeigt Sigo nahe Profile von Erwachsenen nur mit ungefährer Entfernung, damit du zuerst privat schreibst und gemeinsam entscheidest, wann ein Anruf passt.',
         sections: [
-          { h: 'So funktioniert der Nachtchat in {place}', p: 'Öffne Sigo in der Nähe von {place}, lies Profile und schicke eine freundliche erste Nachricht. Es gibt keinen öffentlichen Feed und kein zufälliges Kamera-Roulette; Gespräche bleiben privat und du kannst jederzeit blockieren oder melden.' },
+          { h: 'So funktioniert der Nachtchat in {place}', p: 'Öffne Sigo in der Nähe von {place}, lies Profile und schicke eine freundliche erste Nachricht. Es gibt einen optionalen Feed und kein zufälliges Kamera-Roulette; Gespräche bleiben privat und du kannst jederzeit blockieren oder melden.' },
           { h: 'Übersetzung und Anrufe, wenn du bereit bist', p: 'Geschriebene Nachrichten lassen sich im Chat übersetzen und der Originaltext bleibt sichtbar. Gesprochenes Audio wird nicht automatisch übersetzt. Sprach- oder Videoanrufe starten nur aus einem bestehenden Chat und nur wenn beide Erwachsenen zustimmen; die Kamera ist immer optional.' },
           { h: 'Lokaler Kontext ohne genauen Standort', p: 'Rund um {areas} werden Profile nach ungefährer Entfernung sortiert, nie nach deiner genauen Adresse. {place} ist dein lokaler Ausgangspunkt, keine öffentliche Standortmeldung; die Standortfreigabe kannst du im Telefon und in der App ändern.' },
         ],

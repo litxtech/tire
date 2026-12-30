@@ -6,13 +6,17 @@
 export const AGENCY_POLICY_URL = 'https://sigochat.com/legal/agency';
 
 /**
- * Ajans paylaşım bağlantısının kökü. `litxtech.com/sigo/*` iOS universal link
- * (`associatedDomains`) ve Android autoVerify intent filtresi olarak kayıtlıdır;
- * uygulama kuruluysa doğrudan `/agency` ekranını açar, değilse web kabuğu
- * "uygulamayı aç" yönlendirmesini sunar. `?ag=` parametresi
+ * Ajans paylaşım bağlantısının kökü. Sigo'nun marka alan adı `sigochat.com`
+ * hem iOS universal link (`associatedDomains`) hem Android `autoVerify` intent
+ * filtresi olarak uygulamada ilanlıdır (app/app.json) ve `sigo-web` worker'ı
+ * `/.well-known/assetlinks.json` + `apple-app-site-association` ile `/sigo/*`
+ * yollarını uygulamaya delege eder. Uygulama kuruluysa doğrudan `/agency`
+ * ekranını açar; değilse `sigochat.com/sigo/agency` açılış sayfası "uygulamayı
+ * aç" yönlendirmesini ve mağaza rozetlerini sunar. `?ag=` parametresi
  * `features/attribution/capture.ts` içindeki `agency_code` alias'larıyla eşleşir.
+ * Eski `litxtech.com/sigo/*` bağlantıları da aynı yoldan çözülmeye devam eder.
  */
-export const AGENCY_SHARE_BASE = 'https://litxtech.com/sigo/agency';
+export const AGENCY_SHARE_BASE = 'https://sigochat.com/sigo/agency';
 
 export function agencyReferralLink(
   code: string,

@@ -210,10 +210,10 @@ export default function AdminWalletCoinsScreen() {
             {data.rows.length === 0 ? (
               <EmptyBlock title="Eşleşen kullanıcı yok" hint="Filtreleri gevşetip yeniden deneyin." />
             ) : (
-              data.rows.map((row) => {
+              data.rows.map((row, index) => {
                 const acc = accountStatus(row.account_status);
                 return (
-                  <SectionCard key={row.user_id}>
+                  <SectionCard key={`${row.user_id}-${index}`}>
                     <Pressable
                       accessibilityRole="button"
                       onPress={() =>

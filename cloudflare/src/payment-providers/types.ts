@@ -30,6 +30,18 @@ export interface CreateCheckoutInput {
   successUrl: string;
   cancelUrl: string;
   method: string;
+  /**
+   * Alıcının arayüzde seçtiği kanal. Yönlendirme anahtarı (`method`) değildir:
+   * ödeme raporu ve sağlayıcı rotası `method`'a bağlı kaldığı için ikisi ayrı
+   * tutulur. Uygun olmadığı sağlayıcıda yoksa alan sessizce yok sayılır.
+   */
+  preferredRail?: "card" | "crypto" | null;
+  /**
+   * Alıcının IP ülkesi (Cloudflare `cf-ipcountry`). Sağlayıcı, ülkeye göre
+   * çalışan ödeme yöntemini seçmek için kullanır; boşsa sağlayıcının kendi
+   * coğrafi varsayımına bırakılır.
+   */
+  buyerCountry?: string | null;
   mode: "test" | "live";
 }
 

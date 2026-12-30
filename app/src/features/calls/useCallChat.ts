@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CallGiftEvent } from '@/features/gifts/types';
 import { bytesToUtf8, utf8ToBytes } from '@/features/gifts/encoding';
 import { translateText } from '@/features/messages/api';
+import { logCallChatMessage } from './api';
 
 /** Görüşme içi sohbet paketleri hediye kanalından ayrı bir konuyla taşınır. */
 export const CALL_CHAT_TOPIC = 'sigo.callchat';
@@ -223,6 +224,9 @@ export function useCallChat({
       };
       append(message);
       translateMessage(message, language);
+      // Karşı taraf eski sürümdeyse bile metin denetim kaydına düşsün diye
+      // alınan mesaj da bildirilir; sunucu aynı kimliği ikinci kez yazmaz.
+      logCallChatMessage(callId, message.id, message.senderId, message.body);
       if (!openRef.current) {
         setUnread((value) => value + 1);
         // Sohbet kartı kapalıyken gelen mesaj videoda kısa süreli bir baloncuk
@@ -281,6 +285,9 @@ export function useCallChat({
       };
       // Kendi mesajım hemen görünür; Data Channel gönderimi arka planda yapılır.
       append(message);
+      // Platform dışı davet denetimi: sunucuya arka planda bildirilir, görüşme
+      // akışını beklemez ve hata olsa bile gönderimi etkilemez.
+      logCallChatMessage(callId, id, viewerId, body);
       const target = peerLanguage && peerLanguage !== language ? peerLanguage : null;
       translateMessage(message, target);
       void publish(id, body, createdAt).catch(() => {

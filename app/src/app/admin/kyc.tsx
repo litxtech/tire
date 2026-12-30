@@ -13,10 +13,12 @@ import {
   type KycDocumentRow,
   type KycRow,
   type Paged,
+  type UserRow,
 } from '@/features/admin/api';
-import { fmtDateTime, fmtNumber } from '@/features/admin/format';
+import { fmtDateTime, fmtNumber, shortId } from '@/features/admin/format';
 import { useAdminQuery, useDebouncedValue } from '@/features/admin/hooks';
 import { kycStatus } from '@/features/admin/labels';
+import { ManualKycSheet } from '@/features/admin/ManualKycSheet';
 import {
   ActionPill,
   AdminHeader,
@@ -85,13 +87,44 @@ function sortRows(rows: KycRow[]): KycRow[] {
 }
 
 export default function AdminKycScreen() {
+  const { has } = useAdmin();
   const params = useLocalSearchParams<{ user_id?: string }>();
   const initial = typeof params.user_id === 'string' ? params.user_id : null;
   const [group, setGroup] = useState('pending');
   const [search, setSearch] = useState('');
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<string | null>(initial);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualUser, setManualUser] = useState<UserRow | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const debounced = useDebouncedValue(search);
+  const term = debounced.trim();
+  const canSearchUsers = has('users.view');
+  const openManual = (user: UserRow | null = null) => {
+    setNotice(null);
+    setManualUser(user);
+    setManualOpen(true);
+  };
+
+  const userSearch = useAdminQuery(
+    useCallback(
+      () =>
+        term.length < 2 || !canSearchUsers
+          ? Promise.resolve({
+              rows: [] as UserRow[],
+              total: 0,
+              limit: 8,
+              offset: 0,
+            })
+          : adminRpc<Paged<UserRow>>('admin_list_users', {
+              p_search: term,
+              p_limit: 8,
+              p_offset: 0,
+            }),
+      [term, canSearchUsers]
+    ),
+    canSearchUsers
+  );
 
   const load = useCallback(
     async (): Promise<Paged<KycRow>> => {
@@ -139,7 +172,7 @@ export default function AdminKycScreen() {
             setSearch(value);
             setOffset(0);
           }}
-          placeholder="Kullanıcı adı veya kullanıcı ID"
+          placeholder="Kullanıcı adı, ad, e-posta, hesap no veya ID ara"
         />
         <ChipBar
           options={GROUPS}
@@ -152,6 +185,109 @@ export default function AdminKycScreen() {
         />
 
         <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl, gap: spacing.sm }}>
+          {notice ? <InfoBanner>{notice}</InfoBanner> : null}
+          {term.length >= 2 && canSearchUsers ? (
+            <SectionCard
+              title="Kullanıcı arama"
+              subtitle={`“${term}” için eşleşen hesaplar`}
+            >
+              {userSearch.loading && !userSearch.data ? (
+                <LoadingBlock label="Kullanıcılar aranıyor…" />
+              ) : null}
+              {userSearch.error ? (
+                <ErrorBlock message={userSearch.error} onRetry={userSearch.reload} />
+              ) : null}
+              {userSearch.data?.rows.length === 0 && !userSearch.loading ? (
+                <AppText variant="caption" color={colors.textSecondary}>
+                  Kullanıcı bulunamadı.
+                </AppText>
+              ) : null}
+              {userSearch.data?.rows.map((row) => {
+                const meta = kycStatus(row.kyc_status);
+                return (
+                  <View key={row.id} style={{ gap: spacing.xs, paddingVertical: spacing.xs }}>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: spacing.xs,
+                      }}
+                    >
+                      <AppText variant="body" style={{ fontWeight: '600' }}>
+                        @{row.username}
+                      </AppText>
+                      {row.full_name ? (
+                        <AppText variant="small" color={colors.textSecondary}>
+                          {row.full_name}
+                        </AppText>
+                      ) : null}
+                    </View>
+                    <AppText variant="small" color={colors.textSecondary} numberOfLines={1}>
+                      {[
+                        row.public_id ? `Hesap no ${row.public_id}` : shortId(row.id),
+                        row.email ?? 'E-posta gizli',
+                      ].join(' · ')}
+                    </AppText>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: spacing.xs,
+                      }}
+                    >
+                      {row.kyc_status ? (
+                        <StatusBadge label={meta.label} tone={meta.tone} />
+                      ) : null}
+                      {row.kyc_status === 'verified' ? (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                          <Ionicons
+                            name="shield-checkmark"
+                            size={16}
+                            color={colors.success}
+                          />
+                          <AppText variant="caption" color={colors.success}>
+                            Kimlik doğrulandı
+                          </AppText>
+                        </View>
+                      ) : (
+                        <>
+                          {row.kyc_status && has('kyc.view') ? (
+                            <ActionPill
+                              label="Belgeleri incele"
+                              icon="documents-outline"
+                              tone="neutral"
+                              onPress={() => setSelected(row.id)}
+                            />
+                          ) : null}
+                          {has('kyc.review') ? (
+                            <ActionPill
+                              label="Manuel doğrula"
+                              icon="shield-checkmark-outline"
+                              onPress={() => openManual(row)}
+                            />
+                          ) : null}
+                        </>
+                      )}
+                    </View>
+                  </View>
+                );
+              })}
+            </SectionCard>
+          ) : null}
+          {has('kyc.review') && has('users.view') ? (
+            <SectionCard
+              title="Manuel kimlik doğrulama"
+              subtitle="Belge veya kullanıcı bilgisi olmadan kullanıcıyı doğrula."
+            >
+              <ActionPill
+                label="Kullanıcı seç ve doğrula"
+                icon="shield-checkmark-outline"
+                onPress={() => openManual()}
+              />
+            </SectionCard>
+          ) : null}
           {query.loading && !query.data ? <LoadingBlock /> : null}
           {query.error && !query.data ? (
             <ErrorBlock message={query.error} onRetry={query.reload} />
@@ -162,12 +298,14 @@ export default function AdminKycScreen() {
               hint="Seçilen grupta kimlik doğrulama kaydı yok."
             />
           ) : null}
-          {query.data?.rows.map((row) => {
+          {query.data?.rows.map((row, index) => {
             const meta = kycStatus(row.status);
             const gender = row.gender ?? row.profile_gender;
             return (
               <SectionCard
-                key={row.user_id}
+                // Gruplu görünüm birden çok durumu birleştirir; aynı kullanıcı
+                // iki kayıtla gelebilir, sıra numarası anahtarı tekilleştirir.
+                key={`${row.user_id}-${index}`}
                 title={`@${row.username}`}
                 subtitle={`${row.country_code ?? '—'} · ${genderLabel(gender)} · ${fmtNumber(row.document_count)} belge · ${fmtDateTime(row.submitted_at)}`}
                 right={<StatusBadge label={meta.label} tone={meta.tone} />}
@@ -217,7 +355,26 @@ export default function AdminKycScreen() {
         <KycDetailSheet
           userId={selected}
           onClose={() => setSelected(null)}
-          onChanged={query.reload}
+          onChanged={() => {
+            query.reload();
+            userSearch.reload();
+          }}
+        />
+      ) : null}
+      {manualOpen ? (
+        <ManualKycSheet
+          key={manualUser?.id ?? 'manual'}
+          visible
+          initialUser={manualUser}
+          onClose={() => {
+            setManualOpen(false);
+            setManualUser(null);
+          }}
+          onDone={(message) => {
+            setNotice(message);
+            query.reload();
+            userSearch.reload();
+          }}
         />
       ) : null}
     </AdminPage>
@@ -493,9 +650,12 @@ function KycDetailSheet({
         onChangeReason={setReason}
         confirmLabel="Kararı kaydet"
         danger={target === 'rejected'}
+        reasonLabel={
+          target === 'verified' ? 'Karar notu (isteğe bağlı)' : 'İşlem nedeni (zorunlu)'
+        }
         busy={busy}
         error={error}
-        confirmDisabled={reason.trim().length < 3}
+        confirmDisabled={target !== 'verified' && reason.trim().length < 3}
         onCancel={() => {
           if (!busy) {
             setTarget(null);

@@ -64,6 +64,12 @@ export interface FeedComment {
   body: string;
   parentId: string | null;
   isOwner: boolean;
+  /** Yorum sahibi ya da gönderi sahibi yorumu silebilir. */
+  canDelete: boolean;
+  /** Düzenlendiyse son düzenleme zamanı; hiç düzenlenmediyse null. */
+  editedAt: string | null;
+  likeCount: number;
+  likedByMe: boolean;
   createdAt: string;
 }
 

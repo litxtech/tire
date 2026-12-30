@@ -27,7 +27,7 @@ import { friendlyError, rpc } from '../lib/rpc';
  * kutusuna düşer (backend: 20270228680000_official_broadcast.sql).
  */
 
-type Audience = 'all' | 'segment' | 'selected';
+type Audience = 'all' | 'segment' | 'selected' | 'publishers';
 
 interface Estimate {
   total: number;
@@ -86,6 +86,27 @@ interface Recipient {
   sent_at: string | null;
   conversation_id: string | null;
   total: number;
+}
+
+interface Reader {
+  user_id: string;
+  username: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  avatar_url: string | null;
+  country_code: string | null;
+  read_at: string;
+  sent_at: string | null;
+  message_id: string | null;
+  conversation_id: string | null;
+  total: number;
+}
+
+interface ReadStat {
+  broadcast_id: string;
+  sent_count: number;
+  read_count: number;
+  unread_count: number;
 }
 
 interface Target {
@@ -182,30 +203,51 @@ function Progress({ done, total }: { done: number; total: number }) {
 
 function RecipientModal({
   campaign,
+  initialView = 'all',
   onClose,
 }: {
   campaign: Campaign;
+  initialView?: 'all' | 'read';
   onClose: () => void;
 }) {
-  const [status, setStatus] = useState<string>('');
+  const [status, setStatus] = useState<string>(initialView === 'read' ? 'read' : '');
   const [offset, setOffset] = useState(0);
+  const [search, setSearch] = useState('');
+  const searchDebounced = useDebouncedValue(search);
   const limit = 50;
-  const rows = useAsync<Recipient[]>(
+  const isReadView = status === 'read';
+  const stats = useAsync<ReadStat[]>(
     () =>
-      rpc<Recipient[]>('admin_official_broadcast_recipients', {
+      rpc<ReadStat[]>('admin_official_broadcast_read_stats', {
         p_broadcast_id: campaign.id,
-        p_status: status || null,
-        p_limit: limit,
-        p_offset: offset,
       }),
-    [campaign.id, status, offset],
+    [campaign.id],
+  );
+  const readCount = stats.data?.[0]?.read_count ?? 0;
+  const rows = useAsync<Recipient[] | Reader[]>(
+    () =>
+      isReadView
+        ? rpc<Reader[]>('admin_official_broadcast_readers', {
+            p_broadcast_id: campaign.id,
+            p_search: searchDebounced.trim() || null,
+            p_limit: limit,
+            p_offset: offset,
+          })
+        : rpc<Recipient[]>('admin_official_broadcast_recipients', {
+            p_broadcast_id: campaign.id,
+            p_status: status || null,
+            p_limit: limit,
+            p_offset: offset,
+          }),
+    [campaign.id, status, offset, isReadView, searchDebounced],
   );
   const data = rows.data ?? [];
+  const viewData = data as (Recipient | Reader)[];
   const total = data[0]?.total ?? 0;
 
   useEffect(() => {
     setOffset(0);
-  }, [status]);
+  }, [status, searchDebounced]);
 
   return (
     <Modal
@@ -213,11 +255,15 @@ function RecipientModal({
       wide
       onClose={onClose}
       title={campaign.label || 'Kampanya hedefleri'}
-      subtitle={`${formatNumber(campaign.sent)} gönderildi · ${formatNumber(campaign.skipped)} atlandı · ${formatNumber(campaign.failed)} hatalı`}
+      subtitle={`${formatNumber(campaign.sent)} gönderildi · ${stats.data ? `${formatNumber(readCount)} okudu` : 'okuma yükleniyor'} · ${formatNumber(campaign.skipped)} atlandı · ${formatNumber(campaign.failed)} hatalı`}
     >
       <div className="row gap" style={{ marginBottom: 10, flexWrap: 'wrap' }}>
         {[
           { value: '', label: 'Tümü' },
+          {
+            value: 'read',
+            label: stats.data ? `Okuyanlar (${formatNumber(readCount)})` : 'Okuyanlar',
+          },
           { value: 'pending', label: 'Bekleyen' },
           { value: 'sent', label: 'Gönderilen' },
           { value: 'skipped', label: 'Atlanan' },
@@ -233,66 +279,161 @@ function RecipientModal({
           </button>
         ))}
       </div>
-      {rows.loading && data.length === 0 && <Loading label="Hedefler yükleniyor…" />}
+      {isReadView && (
+        <div className="toolbar" style={{ marginBottom: 10 }}>
+          <input
+            className="input"
+            style={{ maxWidth: 340 }}
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setOffset(0);
+            }}
+            placeholder="Hesap adı, ad soyad veya kullanıcı ID ara…"
+            aria-label="Okuyan hesaplarda ara"
+          />
+          {search && (
+            <button
+              className="btn tiny subtle"
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setOffset(0);
+              }}
+            >
+              Temizle
+            </button>
+          )}
+        </div>
+      )}
+      {rows.loading && data.length === 0 && (
+        <Loading label={isReadView ? 'Okuyan hesaplar yükleniyor…' : 'Hedefler yükleniyor…'} />
+      )}
       {rows.error && <ErrorBox error={rows.error} onRetry={rows.reload} />}
       {!rows.loading && !rows.error && data.length === 0 && (
-        <Empty title="Bu görünümde kayıt yok" />
+        <Empty
+          title={isReadView ? 'Bu mesajı henüz okuyan yok' : 'Bu görünümde kayıt yok'}
+          hint={
+            isReadView && searchDebounced.trim()
+              ? 'Aramayla eşleşen okuyan hesap bulunamadı.'
+              : isReadView
+                ? 'Mesajı açan hesaplar burada okuma zamanıyla listelenir.'
+                : undefined
+          }
+        />
       )}
       {data.length > 0 && (
         <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Kullanıcı</th>
-                <th>Ülke</th>
-                <th>Durum</th>
-                <th>Gerekçe</th>
-                <th>Gönderim</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {data.map((row) => (
-                <tr key={row.user_id}>
-                  <td>
-                    <div className="row gap">
-                      {row.avatar_url ? (
-                        <img
-                          src={row.avatar_url}
-                          alt=""
-                          style={{ width: 28, height: 28, borderRadius: 14, objectFit: 'cover' }}
-                        />
-                      ) : (
-                        <span className="avatar" style={{ width: 28, height: 28, fontSize: 12 }}>
-                          {nameOf(row).slice(0, 1).toUpperCase()}
-                        </span>
-                      )}
-                      <div>
-                        <strong>{nameOf(row)}</strong>
-                        <div className="muted">@{row.username ?? '—'}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="muted">{(row.country_code ?? '—').toUpperCase()}</td>
-                  <td>
-                    <Badge tone={STATUS_TONE[row.status] ?? 'gray'}>{row.status}</Badge>
-                  </td>
-                  <td className="muted">{row.reason ? REASON_LABEL[row.reason] ?? row.reason : '—'}</td>
-                  <td className="muted">{row.sent_at ? formatDateTime(row.sent_at) : '—'}</td>
-                  <td>
-                    {row.conversation_id ? (
-                      <Link to={`/support?conversation=${row.conversation_id}`}>
-                        sohbet
-                      </Link>
-                    ) : (
-                      <span className="muted">—</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <Pager total={total} limit={limit} offset={offset} onChange={setOffset} />
+          {isReadView ? (
+            <>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Hesap</th>
+                    <th>Ülke</th>
+                    <th>Okuma</th>
+                    <th>Gönderim</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {(viewData as Reader[]).map((row) => (
+                    <tr key={row.user_id}>
+                      <td>
+                        <div className="row gap">
+                          {row.avatar_url ? (
+                            <img
+                              src={row.avatar_url}
+                              alt=""
+                              style={{ width: 28, height: 28, borderRadius: 14, objectFit: 'cover' }}
+                            />
+                          ) : (
+                            <span className="avatar" style={{ width: 28, height: 28, fontSize: 12 }}>
+                              {nameOf(row).slice(0, 1).toUpperCase()}
+                            </span>
+                          )}
+                          <div>
+                            <Link className="strong-link" to={`/users/${row.user_id}`}>
+                              {nameOf(row)}
+                            </Link>
+                            <div className="muted">@{row.username ?? '—'}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="muted">{(row.country_code ?? '—').toUpperCase()}</td>
+                      <td>
+                        {formatDateTime(row.read_at)}
+                        <div className="muted small">{relativeTime(row.read_at)}</div>
+                      </td>
+                      <td className="muted">{row.sent_at ? formatDateTime(row.sent_at) : '—'}</td>
+                      <td>
+                        {row.conversation_id ? (
+                          <span className="muted">uygulamada</span>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <Pager total={total} limit={limit} offset={offset} onChange={setOffset} />
+            </>
+          ) : (
+            <>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Kullanıcı</th>
+                    <th>Ülke</th>
+                    <th>Durum</th>
+                    <th>Gerekçe</th>
+                    <th>Gönderim</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {(viewData as Recipient[]).map((row) => (
+                    <tr key={row.user_id}>
+                      <td>
+                        <div className="row gap">
+                          {row.avatar_url ? (
+                            <img
+                              src={row.avatar_url}
+                              alt=""
+                              style={{ width: 28, height: 28, borderRadius: 14, objectFit: 'cover' }}
+                            />
+                          ) : (
+                            <span className="avatar" style={{ width: 28, height: 28, fontSize: 12 }}>
+                              {nameOf(row).slice(0, 1).toUpperCase()}
+                            </span>
+                          )}
+                          <div>
+                            <strong>{nameOf(row)}</strong>
+                            <div className="muted">@{row.username ?? '—'}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="muted">{(row.country_code ?? '—').toUpperCase()}</td>
+                      <td>
+                        <Badge tone={STATUS_TONE[row.status] ?? 'gray'}>{row.status}</Badge>
+                      </td>
+                      <td className="muted">{row.reason ? REASON_LABEL[row.reason] ?? row.reason : '—'}</td>
+                      <td className="muted">{row.sent_at ? formatDateTime(row.sent_at) : '—'}</td>
+                      <td>
+                        {row.conversation_id ? (
+                          <span className="muted">uygulamada</span>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <Pager total={total} limit={limit} offset={offset} onChange={setOffset} />
+            </>
+          )}
         </div>
       )}
     </Modal>
@@ -319,12 +460,21 @@ export function OfficialBroadcast() {
   const [draining, setDraining] = useState(false);
   const abortRef = useRef(false);
 
-  const [detail, setDetail] = useState<Campaign | null>(null);
+  const [detail, setDetail] = useState<{ campaign: Campaign; initialView?: 'all' | 'read' } | null>(null);
 
   const history = useAsync<Campaign[]>(
     () => rpc<Campaign[]>('admin_official_broadcasts', { p_limit: 10 }),
     [],
   );
+  const readStats = useAsync<ReadStat[]>(
+    () => rpc<ReadStat[]>('admin_official_broadcast_read_stats', { p_broadcast_id: null }),
+    [],
+  );
+  const statsById = new Map((readStats.data ?? []).map((item) => [item.broadcast_id, item]));
+  const reloadHistory = () => {
+    history.reload();
+    readStats.reload();
+  };
   const targets = useAsync<Target[]>(
     () =>
       searchDebounced.length >= 2
@@ -382,7 +532,7 @@ export function OfficialBroadcast() {
     } finally {
       setDraining(false);
       abortRef.current = false;
-      history.reload();
+      reloadHistory();
       estimate.reload();
     }
   };
@@ -406,7 +556,7 @@ export function OfficialBroadcast() {
       );
       setBody('');
       setLabel('');
-      history.reload();
+      reloadHistory();
       await drain(created.broadcast_id);
     } catch (err) {
       setError(friendlyError(err));
@@ -419,7 +569,7 @@ export function OfficialBroadcast() {
       await rpc('admin_official_broadcast_cancel', { p_broadcast_id: id });
       abortRef.current = true;
       setNotice('Kampanya iptal edildi; bekleyen hedeflere mesaj gitmeyecek.');
-      history.reload();
+      reloadHistory();
     } catch (err) {
       setError(friendlyError(err));
     }
@@ -461,12 +611,21 @@ export function OfficialBroadcast() {
             <Tabs<Audience>
               tabs={[
                 { id: 'all', label: 'Tüm kullanıcılar' },
+                { id: 'publishers', label: 'Yayıncılar' },
                 { id: 'segment', label: 'Filtreli kitle' },
                 { id: 'selected', label: 'Seçili kullanıcılar', count: picked.length },
               ]}
               active={audience}
               onChange={setAudience}
             />
+
+            {audience === 'publishers' && (
+              <InfoBanner tone="info">
+                Yalnızca başvurusu onaylanmış Sigo yayıncılarına gider. Yayıncının yanıtı Destek
+                gelen kutusuna düşer. Yalnızca tek bir yayıncıya mesaj göndermek için Sigo
+                Yayıncıları sayfasındaki başvuru detayını kullanabilirsin.
+              </InfoBanner>
+            )}
 
             {audience === 'segment' && (
               <div
@@ -724,6 +883,12 @@ export function OfficialBroadcast() {
             <Stat label="Atlanan" value={formatNumber(running.skipped)} tone="warning" />
             <Stat label="Hatalı" value={formatNumber(running.failed)} tone="danger" />
             <Stat label="Bekleyen" value={formatNumber(running.pending)} />
+            <Stat
+              label="Okuyan"
+              value={formatNumber(statsById.get(running.id)?.read_count ?? 0)}
+              hint="Mesajı açan hesap"
+              tone="positive"
+            />
           </div>
           <div style={{ marginTop: 10 }}>
             <Progress done={doneCount} total={Math.max(totalCount, doneCount)} />
@@ -738,17 +903,18 @@ export function OfficialBroadcast() {
 
       <Card
         title="Kampanya geçmişi"
-        subtitle="Son 10 kampanya; detayda hedef dökümünü görebilirsin."
+        subtitle="Son 10 kampanya; okuyan hesapları ve hedef dökümünü görebilirsin."
         padded={false}
         actions={
-          <button className="btn small" type="button" onClick={history.reload}>
+          <button className="btn small" type="button" onClick={reloadHistory}>
             Yenile
           </button>
         }
       >
         <div style={{ padding: '0 16px 16px' }}>
           {history.loading && !history.data && <Loading label="Geçmiş yükleniyor…" />}
-          {history.error && <ErrorBox error={history.error} onRetry={history.reload} />}
+          {history.error && <ErrorBox error={history.error} onRetry={reloadHistory} />}
+          {readStats.error && <ErrorBox error={readStats.error} onRetry={readStats.reload} />}
           {(history.data?.length ?? 0) === 0 && !history.loading && !history.error ? (
             <Empty title="Henüz kampanya yok" hint="Yukarıdan ilk toplu mesajını oluştur." />
           ) : (
@@ -760,13 +926,19 @@ export function OfficialBroadcast() {
                     <th>Kitle</th>
                     <th>Durum</th>
                     <th>Gönderim</th>
+                    <th>Okuma</th>
                     <th>Oluşturan</th>
                     <th>Tarih</th>
                     <th />
                   </tr>
                 </thead>
                 <tbody>
-                  {(history.data ?? []).map((row) => (
+                  {(history.data ?? []).map((row) => {
+                    const stat = statsById.get(row.id);
+                    const readCount = stat?.read_count ?? 0;
+                    const sentForRate = stat?.sent_count ?? row.sent;
+                    const readPct = sentForRate > 0 ? Math.round((readCount / sentForRate) * 100) : 0;
+                    return (
                     <tr key={row.id}>
                       <td>
                         <strong>{row.label || '—'}</strong>
@@ -779,7 +951,9 @@ export function OfficialBroadcast() {
                           ? 'seçili'
                           : row.audience === 'segment'
                             ? `filtreli ${Object.keys(row.filters ?? {}).length ? '' : '(boş)'}`
-                            : 'tümü'}
+                            : row.audience === 'publishers'
+                              ? 'yayıncılar'
+                              : 'tümü'}
                         {row.audience === 'segment' && Object.keys(row.filters ?? {}).length > 0 && (
                           <div style={{ fontSize: 11 }}>
                             {Object.entries(row.filters ?? {})
@@ -796,13 +970,31 @@ export function OfficialBroadcast() {
                         {row.failed > 0 ? ` · ${row.failed} hata` : ''}
                         {row.pending > 0 ? ` · ${row.pending} bekliyor` : ''}
                       </td>
+                      <td>
+                        <button
+                          className="btn tiny"
+                          type="button"
+                          title="Bu mesajı okuyan hesapları listele"
+                          disabled={row.sent <= 0}
+                          onClick={() => setDetail({ campaign: row, initialView: 'read' })}
+                        >
+                          <strong>{readStats.data ? formatNumber(readCount) : '…'}</strong> okudu
+                        </button>
+                        <div className="muted" style={{ fontSize: 11, marginTop: 3 }}>
+                          {formatNumber(sentForRate)} gönderim · %{readPct}
+                        </div>
+                      </td>
                       <td className="muted">@{row.creator_username ?? '—'}</td>
                       <td className="muted" title={formatDateTime(row.created_at)}>
                         {relativeTime(row.created_at)}
                       </td>
                       <td>
                         <div className="row gap">
-                          <button className="btn small" type="button" onClick={() => setDetail(row)}>
+                          <button
+                            className="btn small"
+                            type="button"
+                            onClick={() => setDetail({ campaign: row })}
+                          >
                             Detay
                           </button>
                           {row.pending > 0 && row.status !== 'cancelled' && canSend ? (
@@ -817,7 +1009,8 @@ export function OfficialBroadcast() {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -825,7 +1018,14 @@ export function OfficialBroadcast() {
         </div>
       </Card>
 
-      {detail && <RecipientModal campaign={detail} onClose={() => setDetail(null)} />}
+      {detail && (
+        <RecipientModal
+          key={`${detail.campaign.id}:${detail.initialView ?? 'all'}`}
+          campaign={detail.campaign}
+          initialView={detail.initialView}
+          onClose={() => setDetail(null)}
+        />
+      )}
     </>
   );
 }

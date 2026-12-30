@@ -15,11 +15,12 @@ export interface PlayPurchaseVerification {
  */
 export function verifyPlayPurchase(
   productId: string,
-  purchaseToken: string
+  purchaseToken: string,
+  callId?: string | null
 ): Promise<PlayPurchaseVerification> {
   return mediaApiFetch<PlayPurchaseVerification>('/payments/play/verify', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ productId, purchaseToken }),
+    body: JSON.stringify({ productId, purchaseToken, ...(callId ? { callId } : {}) }),
   });
 }

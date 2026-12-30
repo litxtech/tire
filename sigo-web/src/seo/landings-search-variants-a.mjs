@@ -40,7 +40,7 @@ export const SEARCH_VARIANTS_A = {
     sections: [
       [
         `What {label} means on Sigo`,
-        `{angle} Open a profile, read the bio and interests, and send a simple hello. There is no public feed, no follower score and no random camera roulette; your first contact is a private conversation with someone you picked, and messages can be translated inside the chat while the original text stays visible.`,
+        `{angle} Open a profile, read the bio and interests, and send a simple hello. There is no follower score and no random camera roulette; your first contact is a private conversation with someone you picked, and messages can be translated inside the chat while the original text stays visible.`,
       ],
       [
         `Private chat, photos and translation`,
@@ -116,7 +116,7 @@ export const SEARCH_VARIANTS_A = {
     sections: [
       [
         `Sigo’da {label} ne anlama gelir`,
-        `{angle} Bir profili aç, biyografiyi ve ilgi alanlarını oku, basit bir merhaba gönder. Herkese açık akış, takipçi puanı ya da rastgele kamera ruleti yoktur; ilk temasın kendi seçtiğin biriyle özel bir sohbettir ve mesajlar sohbet içinde çevrilebilir, orijinal metin görünür kalır.`,
+        `{angle} Bir profili aç, biyografiyi ve ilgi alanlarını oku, basit bir merhaba gönder. Akış isteğe bağlıdır; takipçi puanı ya da rastgele kamera ruleti yoktur; ilk temasın kendi seçtiğin biriyle özel bir sohbettir ve mesajlar sohbet içinde çevrilebilir, orijinal metin görünür kalır.`,
       ],
       [
         `Özel sohbet, fotoğraf ve çeviri`,
@@ -344,7 +344,7 @@ export const SEARCH_VARIANTS_A = {
     sections: [
       [
         `Ano ang ibig sabihin ng {label} sa Sigo`,
-        `{angle} Buksan ang profile, basahin ang bio at interes, at magpadala ng simpleng hi. Walang public feed, walang follower score at walang random camera roulette; ang unang contact mo ay pribadong usapan sa taong pinili mo, at puwedeng i-translate ang mga mensahe sa loob ng chat habang nakikita pa rin ang orihinal na teksto.`,
+        `{angle} Buksan ang profile, basahin ang bio at interes, at magpadala ng simpleng hi. Walang follower score, at ang camera roulette ay opt-in lamang; ang unang contact mo ay pribadong usapan sa taong pinili mo, at puwedeng i-translate ang mga mensahe sa loob ng chat habang nakikita pa rin ang orihinal na teksto.`,
       ],
       [
         `Pribadong chat, larawan at translation`,
@@ -420,7 +420,7 @@ export const SEARCH_VARIANTS_A = {
     sections: [
       [
         `O que {label} significa no Sigo`,
-        `{angle} Abra um perfil, leia a bio e os interesses e envie um oi simples. Não há feed público, pontuação de seguidores nem roleta aleatória de câmera; seu primeiro contato é uma conversa privada com alguém que você escolheu, e as mensagens podem ser traduzidas dentro do chat enquanto o texto original continua visível.`,
+        `{angle} Abra um perfil, leia a bio e os interesses e envie um oi simples. O feed é opcional, pontuação de seguidores nem roleta aleatória de câmera; seu primeiro contato é uma conversa privada com alguém que você escolheu, e as mensagens podem ser traduzidas dentro do chat enquanto o texto original continua visível.`,
       ],
       [
         `Chat privado, fotos e tradução`,
@@ -572,7 +572,7 @@ export const SEARCH_VARIANTS_A = {
     sections: [
       [
         `Was {label} auf Sigo bedeutet`,
-        `{angle} Öffne ein Profil, lies Bio und Interessen und schick ein einfaches Hallo. Es gibt keinen öffentlichen Feed, keine Follower-Punkte und kein zufälliges Kamera-Roulette; dein erster Kontakt ist ein privates Gespräch mit jemandem, den du ausgewählt hast, und Nachrichten können im Chat übersetzt werden, während der Originaltext sichtbar bleibt.`,
+        `{angle} Öffne ein Profil, lies Bio und Interessen und schick ein einfaches Hallo. Es gibt einen optionalen Feed, keine Follower-Punkte und kein zufälliges Kamera-Roulette; dein erster Kontakt ist ein privates Gespräch mit jemandem, den du ausgewählt hast, und Nachrichten können im Chat übersetzt werden, während der Originaltext sichtbar bleibt.`,
       ],
       [
         `Privater Chat, Fotos und Übersetzung`,
@@ -648,7 +648,7 @@ export const SEARCH_VARIANTS_A = {
     sections: [
       [
         `Что означает {label} в Sigo`,
-        `{angle} Откройте анкету, прочитайте описание и интересы и отправьте простое приветствие. Здесь нет публичной ленты, очков подписчиков и случайной видеорулетки; первый контакт — личный разговор с тем, кого выбрали вы, а сообщения можно переводить прямо в чате, сохраняя видимым оригинальный текст.`,
+        `{angle} Откройте анкету, прочитайте описание и интересы и отправьте простое приветствие. Здесь публичная лента необязательна, очков подписчиков и случайной видеорулетки; первый контакт — личный разговор с тем, кого выбрали вы, а сообщения можно переводить прямо в чате, сохраняя видимым оригинальный текст.`,
       ],
       [
         `Личный чат, фото и перевод`,

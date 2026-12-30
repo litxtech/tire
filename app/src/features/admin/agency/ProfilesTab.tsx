@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { colors, radius, spacing } from '@/constants/theme';
+import { cryptoNetworkLabel } from '@/features/earnings/crypto';
 import { adminRpc, adminErrorMessage } from '../api';
 import { useAdminQuery } from '../hooks';
 import {
@@ -122,6 +123,12 @@ export function ProfilesTab() {
               title={`${row.agency_name} · ${row.account_holder_name}`}
               subtitle={`${row.payout_method} · ${row.country_code} · ${row.currency_code}${
                 row.bank_name ? ` · ${row.bank_name}` : ''
+              }${
+                row.crypto_address
+                  ? ` · ${(row.crypto_asset ?? 'usdt').toUpperCase()} · ${cryptoNetworkLabel(
+                      row.crypto_network
+                    )} · ${row.crypto_address}`
+                  : ''
               }${row.provider_reference ? ` · Ref ${row.provider_reference}` : ''}`}
               right={<StatusBadge label={meta.label} tone={meta.tone} />}
               footer={
@@ -164,7 +171,7 @@ export function ProfilesTab() {
         visible={action !== null}
         title={action ? ACTION_TITLE[action.kind] : ''}
         subtitle={action ? `${action.row.agency_name} · ${action.row.account_holder_name}` : undefined}
-        description="Yalnızca doğrulanmış hesaplara ödeme yapılabilir. Ham banka/kart bilgisi saklanmaz."
+        description="Ödeme talepleri doğrulanmış hesaplarda da işler; bu alan isteğe bağlı kayıttır. Ham banka/kart bilgisi saklanmaz."
         confirmLabel={action?.kind === 'verified' ? 'Doğrula' : 'Uygula'}
         danger={action?.kind === 'rejected'}
         busy={busy}

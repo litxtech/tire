@@ -1,15 +1,10 @@
+import { FeatureGuard } from '@/features/featureControls';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Share, View } from 'react-native';
-import { AppText } from '@/components/ui/AppText';
-import { BackHeader } from '@/components/ui/BackHeader';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Input } from '@/components/ui/Input';
-import { Notice } from '@/components/ui/Notice';
-import { Screen } from '@/components/ui/Screen';
-import { colors, spacing } from '@/constants/theme';
+import { AppText, BackHeader, Button, Card, Input, Notice, Screen } from '@/features/agency/shell';
+import { colors, spacing } from '@/features/agency/palette';
 import { useI18n, type TranslationKey } from '@/i18n';
 import {
   createAgencyCode,
@@ -39,6 +34,14 @@ interface CodesData {
 }
 
 export default function AgencyCodesScreen() {
+  return (
+    <FeatureGuard feature="agency.codes">
+      <AgencyCodesScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyCodesScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const params = useLocalSearchParams<{ agencyId?: string }>();
@@ -127,7 +130,7 @@ export default function AgencyCodesScreen() {
 
   if (meLoading && !membership) {
     return (
-      <Screen scroll>
+      <Screen scroll tab="invite">
         <BackHeader title={t('agency.codes.title')} fallbackHref="/agency" />
         <LoadingBlock />
       </Screen>
@@ -135,7 +138,7 @@ export default function AgencyCodesScreen() {
   }
   if (meError) {
     return (
-      <Screen scroll>
+      <Screen scroll tab="invite">
         <BackHeader title={t('agency.codes.title')} fallbackHref="/agency" />
         <ErrorBlock message={t(meError)} onRetry={() => void reloadMe()} />
       </Screen>
@@ -143,7 +146,7 @@ export default function AgencyCodesScreen() {
   }
   if (!membership || !capabilities.viewCodes) {
     return (
-      <Screen scroll>
+      <Screen scroll tab="invite">
         <BackHeader title={t('agency.codes.title')} fallbackHref="/agency" />
         <EmptyState
           icon="lock-closed-outline"
@@ -157,12 +160,17 @@ export default function AgencyCodesScreen() {
   }
 
   return (
-    <Screen scroll>
+    <Screen scroll tab="invite">
       <BackHeader title={t('agency.codes.title')} fallbackHref="/agency" />
       <View style={{ gap: spacing.lg, paddingBottom: spacing.xxl }}>
-        <AppText variant="caption" color={colors.textSecondary}>
-          {t('agency.codes.subtitle')}
-        </AppText>
+        <View style={{ gap: spacing.xs }}>
+          <AppText variant="caption" color={colors.textSecondary}>
+            {t('agency.codes.subtitle')}
+          </AppText>
+          <AppText variant="caption" color={colors.muted}>
+            {t('agency.codes.attributionNote')}
+          </AppText>
+        </View>
         {notice ? <Notice tone="success" message={notice} /> : null}
         {error ? <ErrorBlock message={t(error)} onRetry={() => void reload()} /> : null}
 
@@ -251,7 +259,16 @@ export default function AgencyCodesScreen() {
           )
         ) : null}
 
-        <SectionHeader title={t('agency.codes.title')} />
+        <SectionHeader
+          icon="pricetags-outline"
+          title={t('agency.codes.title')}
+          actionLabel={capabilities.viewDashboard ? t('agency.performance.title') : undefined}
+          onAction={
+            capabilities.viewDashboard && agencyId
+              ? () => router.push({ pathname: '/agency/performance', params: { agencyId } })
+              : undefined
+          }
+        />
         {loading && !data ? <LoadingBlock /> : null}
         {data && data.codes.length === 0 ? <EmptyState icon="pricetags-outline" title={t('agency.codes.empty')} /> : null}
 
@@ -299,7 +316,6 @@ export default function AgencyCodesScreen() {
                 label={t('agency.codes.copyLink')}
                 onPress={() => void copyCode(agencyReferralLink(row.code, { campaign: row.campaign_name }))}
               />
-              <Button label={t('agency.codes.copy')} variant="secondary" onPress={() => void copyCode(row.code)} />
               <Button
                 label={t('agency.codes.share')}
                 variant="secondary"

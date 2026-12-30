@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import { useRouter, type Href } from 'expo-router';
-import { useCallback, useEffect, useRef, type ComponentProps, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -102,7 +103,7 @@ interface StatTileProps {
   label: string;
   value: string;
   hint?: string;
-  tone?: 'default' | 'accent' | 'success' | 'danger';
+  tone?: 'default' | 'accent' | 'success' | 'warning' | 'danger';
 }
 
 function statTone(tone: NonNullable<StatTileProps['tone']>): string {
@@ -111,6 +112,8 @@ function statTone(tone: NonNullable<StatTileProps['tone']>): string {
       return colors.accent;
     case 'success':
       return colors.success;
+    case 'warning':
+      return colors.warning;
     case 'danger':
       return colors.danger;
     default:
@@ -235,6 +238,8 @@ export function StatusBadge({ label, tone }: { label: string; tone: Tone }) {
 interface ChipOption {
   value: string;
   label: string;
+  /** Çipin yanında gösterilecek kısa rozet (örn. yeni kayıt sayısı). */
+  badge?: string;
 }
 
 export function ChipBar({
@@ -290,9 +295,28 @@ export function ChipBar({
               justifyContent: 'center',
             }}
           >
-            <AppText variant="caption" color={active ? colors.background : colors.text}>
-              {option.label}
-            </AppText>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <AppText variant="caption" color={active ? colors.background : colors.text}>
+                {option.label}
+              </AppText>
+              {option.badge ? (
+                <View
+                  style={{
+                    minWidth: 18,
+                    height: 18,
+                    borderRadius: 9,
+                    paddingHorizontal: 5,
+                    backgroundColor: colors.danger,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <AppText style={{ color: '#FFFFFF', fontSize: 10.5, lineHeight: 14, fontWeight: '700' }}>
+                    {option.badge}
+                  </AppText>
+                </View>
+              ) : null}
+            </View>
           </Pressable>
         );
       })}
@@ -602,6 +626,103 @@ export function ActionPill({
   );
 }
 
+/**
+ * Tek dokunuşla panoya kopyalama düğmesi. Kısa bir "kopyalandı" işareti
+ * gösterir; başarısız olursa ses/uyarı vermez, kullanıcı metni seçip
+ * kopyalayabilir.
+ */
+export function CopyButton({
+  value,
+  label = 'Panoya kopyala',
+}: {
+  value: string | null | undefined;
+  label?: string;
+}) {
+  const [done, setDone] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  if (!value) return null;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={10}
+      onPress={() => {
+        void Clipboard.setStringAsync(value)
+          .then(() => {
+            setDone(true);
+            if (timer.current) clearTimeout(timer.current);
+            timer.current = setTimeout(() => setDone(false), 1400);
+          })
+          .catch(() => undefined);
+      }}
+      style={({ pressed }) => ({
+        width: 34,
+        height: 34,
+        borderRadius: radius.full,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: done ? colors.accentSoft : colors.surfaceStrong,
+        opacity: pressed ? 0.65 : 1,
+      })}
+    >
+      <Ionicons
+        name={done ? 'checkmark' : 'copy-outline'}
+        size={16}
+        color={done ? colors.accent : colors.textSecondary}
+      />
+    </Pressable>
+  );
+}
+
+/**
+ * KeyValueList satırlarında kopyalanabilir değer: metin + yanındaki kopyala
+ * düğmesi. Uzun kimlikleri (kullanıcı ID, ödeme ID, sağlayıcı dekontu) elle
+ * seçme zorunluluğunu kaldırır.
+ */
+export function CopyValue({
+  value,
+  copy,
+  label,
+}: {
+  value: string | number | null | undefined;
+  /** Ekranda gösterilenden başka bir metin kopyalanacaksa (örn. @önsüz kullanıcı adı). */
+  copy?: string | null;
+  label?: string;
+}) {
+  const text = value === null || value === undefined ? '' : String(value);
+  if (!text || text === '—') {
+    return (
+      <AppText variant="caption" style={{ textAlign: 'right' }}>
+        —
+      </AppText>
+    );
+  }
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+        gap: spacing.xs,
+      }}
+    >
+      <AppText variant="caption" selectable style={{ textAlign: 'right', flexShrink: 1 }}>
+        {text}
+      </AppText>
+      <CopyButton value={copy || text} label={label ? `${label} — panoya kopyala` : undefined} />
+    </View>
+  );
+}
+
 interface SheetProps extends PropsWithChildren {
   visible: boolean;
   title: string;
@@ -609,76 +730,101 @@ interface SheetProps extends PropsWithChildren {
   onClose: () => void;
   footer?: ReactNode;
   scroll?: boolean;
+  /** Native Modal yerine aynı pencere içinde kaplama olarak çizer. */
+  inline?: boolean;
+  /** Başlığın solundaki slot (örn. kişinin avatarı). */
+  lead?: ReactNode;
 }
 
-export function Sheet({ visible, title, subtitle, onClose, footer, scroll = true, children }: SheetProps) {
+export function Sheet({
+  visible,
+  title,
+  subtitle,
+  onClose,
+  footer,
+  scroll = true,
+  inline = false,
+  lead = null,
+  children,
+}: SheetProps) {
   const { height } = useWindowDimensions();
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ flex: 1, justifyContent: 'flex-end' }}
+  const content = (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={
+        inline
+          ? [StyleSheet.absoluteFill, { justifyContent: 'flex-end', zIndex: 2000, elevation: 2000 }]
+          : { flex: 1, justifyContent: 'flex-end' }
+      }
+    >
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+      <View
+        style={{
+          maxHeight: height * 0.9,
+          backgroundColor: colors.background,
+          borderTopLeftRadius: radius.xl,
+          borderTopRightRadius: radius.xl,
+          paddingTop: spacing.sm,
+        }}
       >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View style={{ alignItems: 'center', paddingVertical: spacing.sm }}>
+          <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.borderStrong }} />
+        </View>
         <View
           style={{
-            maxHeight: height * 0.9,
-            backgroundColor: colors.background,
-            borderTopLeftRadius: radius.xl,
-            borderTopRightRadius: radius.xl,
-            paddingTop: spacing.sm,
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            gap: spacing.md,
+            paddingHorizontal: spacing.xl,
+            paddingBottom: spacing.md,
           }}
         >
-          <View style={{ alignItems: 'center', paddingVertical: spacing.sm }}>
-            <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.borderStrong }} />
+          {lead}
+          <View style={{ flex: 1 }}>
+            <AppText variant="title">{title}</AppText>
+            {subtitle ? (
+              <AppText variant="caption" color={colors.textSecondary}>
+                {subtitle}
+              </AppText>
+            ) : null}
           </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Kapat" hitSlop={10} onPress={onClose}>
+            <Ionicons name="close" size={24} color={colors.muted} />
+          </Pressable>
+        </View>
+        {scroll ? (
+          <ScrollView
+            contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.lg, gap: spacing.md }}
+            keyboardShouldPersistTaps="handled"
+          >
+            {children}
+          </ScrollView>
+        ) : (
+          <View style={{ paddingHorizontal: spacing.xl, gap: spacing.md }}>{children}</View>
+        )}
+        {footer ? (
           <View
             style={{
-              flexDirection: 'row',
-              alignItems: 'flex-start',
-              gap: spacing.md,
-              paddingHorizontal: spacing.xl,
-              paddingBottom: spacing.md,
+              padding: spacing.xl,
+              paddingTop: spacing.md,
+              borderTopWidth: StyleSheet.hairlineWidth,
+              borderTopColor: colors.border,
             }}
           >
-            <View style={{ flex: 1 }}>
-              <AppText variant="title">{title}</AppText>
-              {subtitle ? (
-                <AppText variant="caption" color={colors.textSecondary}>
-                  {subtitle}
-                </AppText>
-              ) : null}
-            </View>
-            <Pressable accessibilityRole="button" accessibilityLabel="Kapat" hitSlop={10} onPress={onClose}>
-              <Ionicons name="close" size={24} color={colors.muted} />
-            </Pressable>
+            {footer}
           </View>
-          {scroll ? (
-            <ScrollView
-              contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.lg, gap: spacing.md }}
-              keyboardShouldPersistTaps="handled"
-            >
-              {children}
-            </ScrollView>
-          ) : (
-            <View style={{ paddingHorizontal: spacing.xl, gap: spacing.md }}>{children}</View>
-          )}
-          {footer ? (
-            <View
-              style={{
-                padding: spacing.xl,
-                paddingTop: spacing.md,
-                borderTopWidth: StyleSheet.hairlineWidth,
-                borderTopColor: colors.border,
-              }}
-            >
-              {footer}
-            </View>
-          ) : (
-            <View style={{ height: spacing.xl }} />
-          )}
-        </View>
-      </KeyboardAvoidingView>
+        ) : (
+          <View style={{ height: spacing.xl }} />
+        )}
+      </View>
+    </KeyboardAvoidingView>
+  );
+
+  if (inline) return visible ? content : null;
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      {content}
     </Modal>
   );
 }
@@ -697,6 +843,8 @@ interface ReasonSheetProps {
   reasonLabel?: string;
   reasonPlaceholder?: string;
   maxReasonLength?: number;
+  /** Alt bilgi şeridi; varsayılan denetim kaydı uyarısıdır. */
+  infoText?: string;
   onCancel: () => void;
   onConfirm: () => void;
   children?: ReactNode;
@@ -716,6 +864,7 @@ export function ReasonSheet({
   reasonLabel = 'İşlem nedeni (zorunlu)',
   reasonPlaceholder = 'Nedenini kısaca yazın…',
   maxReasonLength = 500,
+  infoText = 'Bu işlem yönetici denetim kaydına (kim, ne zaman, gerekçe) yazılır.',
   onCancel,
   onConfirm,
   children,
@@ -769,7 +918,7 @@ export function ReasonSheet({
           textAlignVertical: 'top',
         }}
       />
-      <InfoBanner>Bu işlem yönetici denetim kaydına (kim, ne zaman, gerekçe) yazılır.</InfoBanner>
+      <InfoBanner>{infoText}</InfoBanner>
     </Sheet>
   );
 }
@@ -779,7 +928,7 @@ export function TabsBar({
   value,
   onChange,
 }: {
-  tabs: Array<{ key: string; label: string }>;
+  tabs: { key: string; label: string; count?: number; icon?: IconName }[];
   value: string;
   onChange: (key: string) => void;
 }) {
@@ -831,13 +980,42 @@ export function TabsBar({
                   justifyContent: 'center',
                 }}
               >
-                <AppText
-                  variant="caption"
-                  color={active ? colors.onPrimary : colors.textSecondary}
-                  style={{ fontWeight: active ? '700' : '500' }}
-                >
-                  {tab.label}
-                </AppText>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  {tab.icon ? (
+                    <Ionicons
+                      name={tab.icon}
+                      size={14}
+                      color={active ? colors.onPrimary : colors.textSecondary}
+                    />
+                  ) : null}
+                  <AppText
+                    variant="caption"
+                    color={active ? colors.onPrimary : colors.textSecondary}
+                    style={{ fontWeight: active ? '700' : '500' }}
+                  >
+                    {tab.label}
+                  </AppText>
+                  {tab.count && tab.count > 0 ? (
+                    <View
+                      style={{
+                        minWidth: 18,
+                        paddingHorizontal: 5,
+                        paddingVertical: 1,
+                        borderRadius: radius.full,
+                        backgroundColor: active ? colors.onPrimary : colors.accentSoft,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <AppText
+                        variant="small"
+                        color={colors.accent}
+                        style={{ fontSize: 10, fontWeight: '700' }}
+                      >
+                        {tab.count > 99 ? '99+' : tab.count}
+                      </AppText>
+                    </View>
+                  ) : null}
+                </View>
               </Pressable>
             );
           })}

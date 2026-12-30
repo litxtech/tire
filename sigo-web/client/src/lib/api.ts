@@ -1028,8 +1028,15 @@ export async function startCoinPurchase(packageId: string): Promise<PurchaseStar
 /**
  * Merkezi sağlayıcı akışı (UTOPAY test). Paket fiyatı sunucuda okunur;
  * tarayıcı tutar veya coin göndermez.
+ *
+ * `rail`, kullanıcının Coins/VIP ekranında seçtiği kanaldır ve rotayı belirleyen
+ * `method`'tan ayrı gönderilir: kayıt hâlâ "card" olarak durur, sunucu yalnızca
+ * sağlayıcının ödeme sayfasındaki yöntem listesini daraltır.
  */
-export async function startCoinCharge(packageId: string): Promise<PurchaseStart> {
+export async function startCoinCharge(
+  packageId: string,
+  rail: 'card' | 'crypto' = 'card',
+): Promise<PurchaseStart> {
   const {
     data: { session },
   } = await supabase.auth.getSession();
@@ -1041,7 +1048,7 @@ export async function startCoinCharge(packageId: string): Promise<PurchaseStart>
       authorization: `Bearer ${session.access_token}`,
       'content-type': 'application/json',
     },
-    body: JSON.stringify({ packageId, method: 'card', ...(locale ? { locale } : {}) }),
+    body: JSON.stringify({ packageId, method: 'card', rail, ...(locale ? { locale } : {}) }),
   });
   if (!res.ok) {
     let code = '';

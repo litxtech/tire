@@ -7,6 +7,11 @@ export interface DiscoverUser extends PublicProfile {
   lastSeenAt: string | null;
   /** Kullanıcı şu anda başkasıyla kabul edilmiş bir görüşmede. */
   inCall: boolean;
+  /**
+   * Kullanıcının kendi cihazından ölçüp bildirdiği API gidiş-dönüş süresi (ms).
+   * Yalnızca çevrimiçi ve örneği tazeyse sunucudan gelir; aksi halde null.
+   */
+  pingMs?: number | null;
   /** Sunucu doğrulamalı VIP durumu (yalnızca rozet/gösterim için). */
   isVip: boolean;
 }
@@ -29,6 +34,8 @@ export interface DiscoverFilters {
 export interface ProfilePresence {
   isOnline: boolean;
   lastSeenAt: string | null;
+  /** Karşı tarafın bildirdiği taze indirme hızı (Mbps); yoksa null. */
+  speedMbps: number | null;
 }
 
 /** Keşfet sıralamasında son satırın konumu; sonraki sayfa buradan devam eder. */

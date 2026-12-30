@@ -2,6 +2,8 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 import { DataError } from '@/services/dataErrors';
+import { readLocalFileBytes } from '@/services/localFileBytes';
+import { uploadStorageBytes } from '@/services/storageUpload';
 import { supabase } from '@/services/supabase';
 import { INFO_REQUEST_BUCKET } from './api';
 
@@ -30,20 +32,6 @@ export interface InfoImageItem {
   registered: boolean;
   /** Beyanda kullanılmış mı (revizyon damgalı) — silinemez, yalnız görüntülenir. */
   declared: boolean;
-}
-
-function readBytes(uri: string): Promise<Uint8Array> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('GET', uri);
-    xhr.responseType = 'arraybuffer';
-    xhr.onload = () => {
-      if (xhr.response) resolve(new Uint8Array(xhr.response as ArrayBuffer));
-      else reject(new Error('empty_file'));
-    };
-    xhr.onerror = () => reject(new Error('read_failed'));
-    xhr.send();
-  });
 }
 
 /** Belge okunur kalsın diye en uzun kenar 1600 px'e indirilir ve JPEG'e çevrilir. */
@@ -112,8 +100,13 @@ export async function uploadInfoRequestImage(params: {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw new DataError('errors.sessionRequired');
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  const token = session?.access_token;
+  if (!token) throw new DataError('errors.sessionRequired');
 
-  const bytes = await readBytes(params.file.uri).catch(() => {
+  const bytes = await readLocalFileBytes(params.file.uri).catch(() => {
     throw new DataError('infoRequests.error.upload');
   });
   if (bytes.byteLength === 0 || bytes.byteLength > MAX_BYTES) {
@@ -124,10 +117,15 @@ export async function uploadInfoRequestImage(params: {
   const random = Math.random().toString(36).slice(2, 10);
   const path = `${user.id}/info-requests/${params.requestId}/${Date.now().toString(36)}-${random}.${ext}`;
 
-  const { error: uploadError } = await supabase.storage
-    .from(INFO_REQUEST_BUCKET)
-    .upload(path, bytes, { contentType: params.file.mime, upsert: false });
-  if (uploadError) throw new DataError('infoRequests.error.upload', uploadError.name, uploadError);
+  try {
+    await uploadStorageBytes(INFO_REQUEST_BUCKET, path, bytes, params.file.mime, token);
+  } catch (uploadError) {
+    throw new DataError(
+      'infoRequests.error.upload',
+      uploadError instanceof Error ? uploadError.message : undefined,
+      uploadError
+    );
+  }
 
   const { data: registered, error: registerError } = await supabase.rpc(
     'register_info_request_document',

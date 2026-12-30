@@ -1,13 +1,8 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
-import { AppText } from '@/components/ui/AppText';
-import { BackHeader } from '@/components/ui/BackHeader';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Notice } from '@/components/ui/Notice';
-import { Screen } from '@/components/ui/Screen';
-import { colors, spacing } from '@/constants/theme';
+import { AppText, BackHeader, Button, Card, Notice, Screen } from '@/features/agency/shell';
+import { colors, spacing } from '@/features/agency/palette';
 import { useI18n, type TranslationKey } from '@/i18n';
 import { withdrawAgencyApplication } from '@/features/agency/api';
 import { dateLabel, dateTimeLabel } from '@/features/agency/format';
@@ -39,6 +34,8 @@ function statusBodyKey(status: string): TranslationKey {
 export default function AgencyStatusScreen() {
   const { t, locale } = useI18n();
   const router = useRouter();
+  const { credentials } = useLocalSearchParams<{ credentials?: string }>();
+  const credentialsFailed = credentials === 'failed';
   const { me, loading, error, reload } = useAgencyMe();
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -88,6 +85,14 @@ export default function AgencyStatusScreen() {
             {t('agency.status.subtitle')}
           </AppText>
           {actionError ? <Notice tone="error" message={actionError} /> : null}
+          {credentialsFailed ? (
+            <Notice tone="error" message={t('agency.status.credentialsFailed')} />
+          ) : application.portal_invited_at && application.portal_email ? (
+            <Notice
+              tone="success"
+              message={t('agency.status.credentialsSent', { email: application.portal_email })}
+            />
+          ) : null}
 
           <Card style={{ gap: spacing.md }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
@@ -124,19 +129,7 @@ export default function AgencyStatusScreen() {
             <Button label={t('agency.hub.continueApplication')} onPress={() => router.push('/agency/apply')} />
           ) : null}
           {application.application_status === 'approved' ? (
-            <View style={{ gap: spacing.sm }}>
-              <Button label={t('agency.hub.openAgency')} onPress={() => router.replace('/agency')} />
-              <Button
-                label={t('agency.verification.title')}
-                variant="secondary"
-                onPress={() =>
-                  router.push({
-                    pathname: '/agency/verification',
-                    params: application.agency_id ? { agencyId: application.agency_id } : {},
-                  })
-                }
-              />
-            </View>
+            <Button label={t('agency.hub.openAgency')} onPress={() => router.replace('/agency')} />
           ) : null}
           {['rejected', 'withdrawn'].includes(application.application_status) ? (
             <Button label={t('agency.hub.becomeAgency')} variant="secondary" onPress={() => router.push('/agency/apply')} />

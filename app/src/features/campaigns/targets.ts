@@ -1,5 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { trackAction } from '@/features/activity/tracker';
+import { openCampaignMedia } from './mediaViewer';
 import { markCampaignImpression, type CampaignBannerRow } from './store';
 import { openCampaignWebSheet } from './webSheet';
 
@@ -18,8 +19,12 @@ export function trackCampaignShown(row: CampaignBannerRow, slot: CampaignSlot): 
 }
 
 /**
- * Banner dokunuşunu hedefe yöneltir. Web hedefinde ADRES UYGULAMA İÇİNDEki
- * alttan açılan sayfada açılır; harici tarayıcı sekmesi kullanılmaz.
+ * Banner dokunuşunu hedefe yöneltir:
+ *   * web  — ADRES UYGULAMA İÇİNDEki alttan açılan sayfada açılır; harici
+ *            tarayıcı sekmesi kullanılmaz.
+ *   * route — uygulama içi ekran açılır.
+ *   * none — bağlantı yoktur; yöneticinin koyduğu görsel ya da video uygulama
+ *            içinde TAM EKRAN açılır (Sigo adına resmî paylaşım).
  */
 export function openCampaignTarget(row: CampaignBannerRow, slot: CampaignSlot): void {
   trackAction('campaign_tapped', {
@@ -28,6 +33,18 @@ export function openCampaignTarget(row: CampaignBannerRow, slot: CampaignSlot): 
     targetKey: row.target_key,
     slot,
   });
+  if (row.target_kind === 'none') {
+    const kind = row.media_kind === 'video' && row.video_url ? 'video' : 'image';
+    openCampaignMedia({
+      id: row.id,
+      kind,
+      title: row.title,
+      subtitle: row.subtitle,
+      imageUrl: row.image_url,
+      videoUrl: row.video_url,
+    });
+    return;
+  }
   if (row.target_kind === 'web' && row.web_url) {
     openCampaignWebSheet(row.web_url, row.title);
     return;

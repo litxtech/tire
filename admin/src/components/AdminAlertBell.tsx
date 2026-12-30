@@ -30,11 +30,65 @@ const EVENT_LABELS: Record<string, string> = {
   coin_purchase_paid: 'Satın alma',
   official_inbox_message: 'Sigo mesajı',
   official_inbox_reply: 'Sigo yanıtı',
+  publisher_application: 'Yayıncı başvurusu',
+  application_submitted: 'Ajans başvurusu',
+  payout_requested: 'Ajans ödemesi',
+  payout_profile_review: 'Ödeme profili',
+  agency_document_uploaded: 'Ajans belgesi',
+  agency_verification_review: 'Ajans doğrulama',
+  agency_verification_completed: 'Ajans doğrulandı',
+  agency_contact_request: 'Ajans iletişim',
+  succession_opened: 'Ajans liderliği boşta',
+  leader_candidate: 'Ajans liderliği adayı',
+  device_multi_account_auto_ban: 'Otomatik ban',
+  call_pattern_auto_ban: 'Otomatik ban',
 };
 
 function dataString(data: Record<string, unknown> | null | undefined, key: string): string | null {
   const value = data?.[key];
   return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+/**
+ * Yöneticilere yazılan eski ajans bildirimleri `source: admin_alert`
+ * taşımaz; `agency_kind` üzerinden panelin ajans ekranına bağlanır.
+ * Ajans ekibine giden olaylar (onay, davet vb.) bu listede yer almaz.
+ */
+interface AgencyAdminTabSpec {
+  tab: string;
+  idKey?: string;
+  idParam?: string;
+}
+
+const AGENCY_ADMIN_TABS: Record<string, AgencyAdminTabSpec> = {
+  application_submitted: { tab: 'applications', idKey: 'application_id', idParam: 'applicationId' },
+  payout_profile_review: { tab: 'profiles', idKey: 'payout_profile_id', idParam: 'profileId' },
+  agency_document_uploaded: { tab: 'agencies', idKey: 'agency_id', idParam: 'agencyId' },
+  agency_verification_review: { tab: 'agencies', idKey: 'agency_id', idParam: 'agencyId' },
+  agency_verification_completed: { tab: 'agencies', idKey: 'agency_id', idParam: 'agencyId' },
+  agency_contact_request: { tab: 'overview', idKey: 'agency_id', idParam: 'agencyId' },
+  succession_opened: { tab: 'succession', idKey: 'case_id', idParam: 'caseId' },
+  leader_candidate: { tab: 'succession', idKey: 'case_id', idParam: 'caseId' },
+};
+
+function agencyAdminLink(data: Record<string, unknown> | null | undefined): string | null {
+  if (!data || data.agency !== true) return null;
+  const kind = dataString(data, 'agency_kind');
+  if (!kind) return null;
+  const spec =
+    dataString(data, 'source') === 'admin_alert'
+      ? kind === 'payout_requested'
+        ? { tab: 'payouts', idKey: 'payout_id', idParam: 'payoutId' }
+        : AGENCY_ADMIN_TABS[kind]
+      : AGENCY_ADMIN_TABS[kind];
+  if (!spec) return null;
+  const params = new URLSearchParams();
+  params.set('tab', spec.tab);
+  if (spec.idKey && spec.idParam) {
+    const id = dataString(data, spec.idKey);
+    if (id) params.set(spec.idParam, id);
+  }
+  return `/admin/agencies?${params.toString()}`;
 }
 
 /** Admin deep link -> web admin SPA route. */
@@ -96,14 +150,21 @@ export function AdminAlertBell() {
     rpc<{ items?: RawNotification[] }>('notifications_list', { p_limit: 40, p_before: null })
       .then((res) => {
         const items = (res.items ?? [])
-          .filter((item) => item.kind === 'system' && dataString(item.data, 'source') === 'admin_alert')
+          .filter(
+            (item) =>
+              item.kind === 'system' &&
+              (dataString(item.data, 'source') === 'admin_alert' || agencyAdminLink(item.data) !== null)
+          )
           .slice(0, 20)
           .map((item) => ({
             id: item.id,
-            event: dataString(item.data, 'event') ?? 'update',
+            event:
+              dataString(item.data, 'event') ??
+              dataString(item.data, 'agency_kind') ??
+              'update',
             title: dataString(item.data, 'title') ?? 'Yönetim bildirimi',
             body: dataString(item.data, 'body') ?? '',
-            deepLink: dataString(item.data, 'deep_link'),
+            deepLink: dataString(item.data, 'deep_link') ?? agencyAdminLink(item.data),
             readAt: item.read_at,
             createdAt: item.created_at,
             avatarUrl: item.actor_avatar_url ?? null,

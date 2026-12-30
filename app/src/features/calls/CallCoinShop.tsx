@@ -16,9 +16,9 @@ import { fetchCoinPackages } from '@/features/coins/api';
 import type { CoinPackage } from '@/features/coins/packages';
 import type { CoinWallet } from '@/features/coins/types';
 import { useCoinPackagePricing } from '@/features/coins/useCoinPackagePricing';
-import { fetchPaymentConfig, startCoinPurchase, type PaymentConfig } from '@/features/payments/api';
+import { fetchPaymentConfig, type PaymentConfig } from '@/features/payments/api';
 import { useCoinBilling } from '@/features/payments/useCoinBilling';
-import { DataError } from '@/services/dataErrors';
+import { startCardCheckout } from '@/features/payments/checkoutFlow';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 import { formatNumberValue } from '@/i18n/formatting';
@@ -32,6 +32,19 @@ interface CallCoinShopProps {
   wallet: CoinWallet | null;
   onWalletRefresh: () => void;
   purchaseVersion: number;
+  /**
+   * Aktif 1:1 görüşmenin kimliği. Yalnızca kullanıcı görüşme sırasında paket
+   * satın alırken gönderilir; sunucu bu paketi görüşmenin karşı tarafına
+   * (satışı yaptıran tarafa) atfeder. Yayın (live) odasından gelinirse boştur.
+   */
+  callId?: string | null;
+  /**
+   * Mağaza ödeme sayfası (Google Play / App Store satın alma sayfası)
+   * açılmadan hemen önce çağrılır. Görüşme ve yayın sahneleri bu anda kamera
+   * duraklatmasını askıya alır: ödeme sayfası uygulamayı kısa süre duraklatır
+   * ve duraklatma kamera kapatılırsa satın alma sırasında görüntü kaybolur.
+   */
+  onPurchaseStart?: () => void;
 }
 
 const PACKAGE_NAME_KEYS: Record<string, TranslationKey> = {
@@ -50,6 +63,8 @@ export function CallCoinShop({
   wallet,
   onWalletRefresh,
   purchaseVersion,
+  callId = null,
+  onPurchaseStart,
 }: CallCoinShopProps) {
   const { t, formatNumber } = useI18n();
   const pricing = useCoinPackagePricing();
@@ -122,7 +137,12 @@ export function CallCoinShop({
     async (pkg: CoinPackage) => {
       setNotice(null);
       if (play.available) {
-        play.buy(pkg);
+        // Görüşme içi mağaza satın alımı: mağaza isteği asenkrondur, görüşme
+        // kimliği doğrulama tamamlanana kadar bekletilen ref üzerinden iletilir.
+        // Ödeme sayfası uygulamayı duraklatacağı için kamera askısı burada
+        // başlatılır (bkz. CallStage/LiveStage AppState dinleyicileri).
+        onPurchaseStart?.();
+        play.buy(pkg, callId ? { callId } : undefined);
         return;
       }
       if (!paymentConfig?.configured) {
@@ -130,19 +150,26 @@ export function CallCoinShop({
         return;
       }
       setBuyingId(pkg.id);
+      // Görüşme sırasında coini biten kullanıcı bu yüzeydeydi: sipariş
+      // açılıyor ama ödeme sayfası hiç açılmıyordu. Ortak akış bağlandı.
       try {
-        await startCoinPurchase(pkg.id);
-        setNotice({ tone: 'info', key: 'wallet.paymentStartedBody' });
-      } catch (error) {
-        setNotice({
-          tone: 'error',
-          key: error instanceof DataError ? error.messageKey : 'calls.coinFailed',
-        });
+        await startCardCheckout(
+          pkg,
+          {
+            surface: 'call_shop',
+            provider: paymentConfig.provider ?? null,
+            callId: callId ?? null,
+          },
+          {
+            onNotice: (next) => setNotice({ tone: next.tone, key: next.message }),
+            onPaid: () => void onWalletRefresh(),
+          }
+        );
       } finally {
         setBuyingId(null);
       }
     },
-    [paymentConfig, play]
+    [callId, onPurchaseStart, onWalletRefresh, paymentConfig, play]
   );
 
   useEffect(() => {
@@ -354,7 +381,7 @@ function PackageRow({
           </AppText>
           {pkg.bonusCoins > 0 ? (
             <AppText variant="small" color="#F4D58A">
-              +{formatNumberValue(pkg.bonusCoins, locale)} bonus
+              {t('wallet.plusBonus', { count: formatNumberValue(pkg.bonusCoins, locale) })}
             </AppText>
           ) : null}
         </View>

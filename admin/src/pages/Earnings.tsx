@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { EarningsAdjustModal } from '../components/EarningsAdjustModal';
+import { EarningsBankUsersTab } from './EarningsBankUsers';
 import {
   Badge,
   Card,
+  CopyText,
   DateRange,
   Empty,
   ErrorBox,
@@ -23,6 +25,14 @@ import {
 import { useAsync, useDebouncedValue, useTabParam } from '../lib/hooks';
 import { friendlyError, rpc } from '../lib/rpc';
 import { supabase } from '../lib/supabase';
+import { formatBytes } from '../lib/stories';
+import {
+  MAX_DOCUMENT_BYTES,
+  MIME_BY_TYPE,
+  WALLET_DOCUMENTS_BUCKET,
+  randomId,
+  resolveMimeType,
+} from '../lib/walletDocuments';
 import {
   dateInputValue,
   formatCoins,
@@ -37,11 +47,40 @@ import {
 import {
   EARNINGS_STATUS_OPTIONS,
   WITHDRAWAL_STATUS_OPTIONS,
+  cryptoAssetLabel,
+  cryptoNetworkLabel,
   earningsStatus,
   kycStatus,
   withdrawalStatus,
 } from '../lib/labels';
 import type { Paged } from '../lib/types';
+
+/** Haftalık ödeme günü: ISO 1=Pazartesi ... 7=Pazar. */
+const PAYOUT_WEEKDAY_NAMES: Record<number, string> = {
+  1: 'Pazartesi',
+  2: 'Salı',
+  3: 'Çarşamba',
+  4: 'Perşembe',
+  5: 'Cuma',
+  6: 'Cumartesi',
+  7: 'Pazar',
+};
+
+function payoutCycleLabel(schedule: {
+  cadence?: 'weekly' | 'monthly';
+  payout_cadence?: 'weekly' | 'monthly';
+  weekday?: number;
+  payout_weekday?: number;
+  batch_day?: number;
+  payout_batch_day?: number;
+}): string {
+  const cadence = schedule.cadence ?? schedule.payout_cadence;
+  const weekday = schedule.weekday ?? schedule.payout_weekday ?? 1;
+  const day = schedule.batch_day ?? schedule.payout_batch_day ?? 1;
+  return cadence === 'weekly'
+    ? `her hafta ${PAYOUT_WEEKDAY_NAMES[weekday] ?? weekday}`
+    : `her ayın ${day}. günü`;
+}
 
 interface EarningsRow {
   id: string;
@@ -77,6 +116,42 @@ interface WithdrawalRow {
   resolved_at: string | null;
   kyc_status: string | null;
 }
+
+/**
+ * withdrawal_requests.payout_snapshot talep anında dondurulur (bkz.
+ * 20270228860000_crypto_payout_rail.sql). Kripto satırlarında method='crypto'
+ * ile asset/network/address taşır; banka satırlarında bu alanlar yoktur. Hepsi
+ * opsiyoneldir: migration öncesi kayıtlar ve silme akışındaki 'REDACTED'
+ * değerleri burada normal banka görünümüyle işlenmeye devam eder.
+ */
+interface PayoutSnapshot {
+  method?: string | null;
+  account_holder?: string | null;
+  bank_name?: string | null;
+  bank_country?: string | null;
+  currency?: string | null;
+  iban_masked?: string | null;
+  account_last4?: string | null;
+  asset?: string | null;
+  network?: string | null;
+  address?: string | null;
+  address_masked?: string | null;
+  address_last4?: string | null;
+  /** Serbest ödeme türünde kullanıcının yazdığı bilgiler (donmuş hali). */
+  payout_details?: string | null;
+}
+
+function readSnapshot(value: unknown): PayoutSnapshot {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as PayoutSnapshot)
+    : {};
+}
+
+/** İşlem kanıtı: zincir üstü tx hash (0x öneki isteğe bağlı). */
+const TX_HASH_PATTERN = /^(0x)?[0-9a-fA-F]{64}$/;
+
+/** "Hesap kapandı · ücret gönderildi" ile kapatılabilecek açık çekim durumları. */
+const COMPLETABLE_STATUSES = ['pending', 'under_review', 'approved', 'processing'];
 
 interface WithdrawalDetail {
   request: WithdrawalRow & {
@@ -124,6 +199,8 @@ interface CreatorEarningsRow {
 interface CreatorEarningsSummary {
   threshold_minor: number;
   min_withdrawal_minor: number;
+  payout_cadence: 'weekly' | 'monthly';
+  payout_weekday: number;
   payout_batch_day: number;
   next_payout_date: string;
   creators: number;
@@ -161,10 +238,14 @@ export function Earnings() {
     ...(canWithdrawals ? (['live'] as const) : []),
     ...(canEarnings ? (['earnings'] as const) : []),
     ...(canWithdrawals ? (['withdrawals'] as const) : []),
+    ...(canWithdrawals ? (['bank'] as const) : []),
   ];
-  const defaultTab: 'earnings' | 'withdrawals' | 'live' =
+  const defaultTab: 'earnings' | 'withdrawals' | 'live' | 'bank' =
     focusUserId && canWithdrawals ? 'live' : canWithdrawals ? 'withdrawals' : 'earnings';
-  const [tab, setTab] = useTabParam<'earnings' | 'withdrawals' | 'live'>(availableTabs, defaultTab);
+  const [tab, setTab] = useTabParam<'earnings' | 'withdrawals' | 'live' | 'bank'>(
+    availableTabs,
+    defaultTab,
+  );
 
   return (
     <>
@@ -180,6 +261,7 @@ export function Earnings() {
           ...(canWithdrawals ? [{ id: 'live' as const, label: 'Canlı Kazançlar' }] : []),
           ...(canEarnings ? [{ id: 'earnings' as const, label: 'Kazanç Kayıtları' }] : []),
           ...(canWithdrawals ? [{ id: 'withdrawals' as const, label: 'Çekim Talepleri' }] : []),
+          ...(canWithdrawals ? [{ id: 'bank' as const, label: 'Banka Bilgisi Verenler' }] : []),
         ]}
         active={tab}
         onChange={setTab}
@@ -188,6 +270,7 @@ export function Earnings() {
       {tab === 'live' && <LiveEarningsTab focusUserId={focusUserId} />}
       {tab === 'earnings' && <EarningsTab from={from} to={to} />}
       {tab === 'withdrawals' && <WithdrawalsTab from={from} to={to} />}
+      {tab === 'bank' && <EarningsBankUsersTab />}
     </>
   );
 }
@@ -326,10 +409,11 @@ function WithdrawalsTab({ from, to }: { from: string; to: string }) {
   return (
     <>
       <Note tone="warning" icon="info" title="Ödeme kuralı">
-        “Tamamlandı” yalnızca doğrulanmış sağlayıcı referansıyla girilebilir; butona basmak tek
-        başına ödeme sonucu sayılmaz.
+        Ödeme gönderildi işaretlemesi talep detayındaki “Hesap kapandı · ücret gönderildi” düğmesiyle
+        yapılır; isteğe bağlı olarak PDF/görsel eklenebilir. Kullanıcıya “Paranız gönderildi…”
+        bildirimi gider; eklenen belge bildirime dokununca cüzdanında açılır.
         {payout.data
-          ? ` Minimum çekim ${formatMoneyMinor(payout.data.min_withdrawal_minor)}; ödemeler her ayın ${payout.data.payout_batch_day}. günü toplanır.`
+          ? ` Minimum çekim ${formatMoneyMinor(payout.data.min_withdrawal_minor)}; ödemeler ${payoutCycleLabel(payout.data)} birlikte gönderilir.`
           : ''}
       </Note>
 
@@ -463,6 +547,8 @@ function WithdrawalModal({
   onClose: () => void;
   onChanged: () => void;
 }) {
+  const { hasPermission } = useAuth();
+  const canAttachDoc = hasPermission('users.wallet_documents.manage');
   const { data, loading, error, reload } = useAsync<WithdrawalDetail>(
     () => rpc('admin_get_withdrawal', { p_withdrawal_id: withdrawalId }),
     [withdrawalId],
@@ -473,19 +559,24 @@ function WithdrawalModal({
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const schedule = useAsync<{ batch_day: number; next_payout_date: string; is_batch_day: boolean }>(
-    () => rpc('admin_get_payout_schedule'),
-    [withdrawalId],
-  );
+  const [completeBusy, setCompleteBusy] = useState(false);
+  const [completeError, setCompleteError] = useState<string | null>(null);
+  const [docFile, setDocFile] = useState<File | null>(null);
+  const [docTitle, setDocTitle] = useState('');
+  const [docNote, setDocNote] = useState('');
+  const docInputRef = useRef<HTMLInputElement | null>(null);
+  const schedule = useAsync<{
+    cadence: 'weekly' | 'monthly';
+    weekday: number;
+    batch_day: number;
+    next_payout_date: string;
+    is_batch_day: boolean;
+  }>(() => rpc('admin_get_payout_schedule'), [withdrawalId]);
 
   async function transition() {
     if (!data) return;
     if (!nextStatus) {
       setActionError('Hedef durum seçin.');
-      return;
-    }
-    if ((nextStatus === 'completed') && providerRef.trim().length < 3) {
-      setActionError('Tamamlanma için sağlayıcı doğrulama referansı zorunludur.');
       return;
     }
     if ((nextStatus === 'failed' || nextStatus === 'rejected') && reason.trim().length < 3) {
@@ -494,18 +585,18 @@ function WithdrawalModal({
     }
     setBusy(true);
     setActionError(null);
+    setNotice(null);
     try {
       await rpc('admin_transition_withdrawal', {
         p_withdrawal_id: withdrawalId,
         p_status: nextStatus,
         p_reason: reason.trim() || null,
-        p_provider_reference: providerRef.trim() || null,
+        p_provider_reference: null,
         p_idempotency_key: `ui-${crypto.randomUUID()}`,
       });
       setNotice('Durum güncellendi ve denetim kaydına yazıldı.');
       setNextStatus('');
       setReason('');
-      setProviderRef('');
       reload();
       onChanged();
     } catch (caught) {
@@ -515,8 +606,129 @@ function WithdrawalModal({
     }
   }
 
+  function pickDocFile(event: ChangeEvent<HTMLInputElement>) {
+    const picked = event.target.files?.[0] ?? null;
+    event.target.value = '';
+    if (!picked) {
+      setDocFile(null);
+      return;
+    }
+    const mime = resolveMimeType(picked);
+    if (!mime) {
+      setDocFile(null);
+      setCompleteError('Yalnızca PDF, JPEG, PNG veya WebP dosyaları yüklenebilir.');
+      return;
+    }
+    if (picked.size < 1 || picked.size > MAX_DOCUMENT_BYTES) {
+      setDocFile(null);
+      setCompleteError('Dosya boyutu en fazla 10 MB olabilir.');
+      return;
+    }
+    setCompleteError(null);
+    setDocFile(picked);
+    if (!docTitle.trim()) setDocTitle('Ödeme gönderim belgesi');
+  }
+
+  /**
+   * "Hesap kapandı · ücret gönderildi": talep tamamlanır, isteğe bağlı
+   * referans ve PDF/görsel cüzdana eklenir. Belge yüklenip RPC başarısız
+   * olursa kovadaki sahipsiz dosya geri temizlenir.
+   */
+  async function completeWithdrawal() {
+    if (!data) return;
+    const req = data.request;
+    const refValue = providerRef.trim();
+    if (refValue && (refValue.length < 3 || refValue.length > 200)) {
+      setCompleteError('Referans 3-200 karakter arasında olmalı ya da boş bırakılmalı.');
+      return;
+    }
+    const titleValue = docTitle.trim();
+    if (docFile && titleValue && (titleValue.length < 2 || titleValue.length > 120)) {
+      setCompleteError('Belge başlığı 2 ile 120 karakter arasında olmalıdır.');
+      return;
+    }
+    if (docFile && docNote.trim().length > 500) {
+      setCompleteError('Not en fazla 500 karakter olabilir.');
+      return;
+    }
+    setCompleteBusy(true);
+    setCompleteError(null);
+    setNotice(null);
+    let uploadedPath: string | null = null;
+    try {
+      const documentArgs: Record<string, unknown> = {
+        p_document_storage_path: null,
+        p_document_mime_type: null,
+        p_document_size_bytes: null,
+        p_document_original_name: null,
+        p_document_title: null,
+        p_document_note: null,
+      };
+      if (docFile) {
+        const mime = resolveMimeType(docFile);
+        if (!mime) throw new Error('Yalnızca PDF, JPEG, PNG veya WebP dosyaları yüklenebilir.');
+        const extension = MIME_BY_TYPE[mime];
+        const storagePath = `${req.user_id}/${randomId()}.${extension}`;
+        const upload = await supabase.storage
+          .from(WALLET_DOCUMENTS_BUCKET)
+          .upload(storagePath, docFile, { contentType: mime, upsert: false });
+        if (upload.error) throw upload.error;
+        uploadedPath = storagePath;
+        documentArgs.p_document_storage_path = storagePath;
+        documentArgs.p_document_mime_type = mime;
+        documentArgs.p_document_size_bytes = docFile.size;
+        documentArgs.p_document_original_name = (docFile.name || `belge.${extension}`).slice(0, 160);
+        documentArgs.p_document_title = titleValue || null;
+        documentArgs.p_document_note = docNote.trim() || null;
+      }
+      try {
+        await rpc('admin_complete_withdrawal', {
+          p_withdrawal_id: withdrawalId,
+          p_provider_reference: refValue || null,
+          p_idempotency_key: `ui-${crypto.randomUUID()}`,
+          ...documentArgs,
+        });
+      } catch (rpcError) {
+        if (uploadedPath) {
+          await supabase.storage.from(WALLET_DOCUMENTS_BUCKET).remove([uploadedPath]);
+        }
+        throw rpcError;
+      }
+      setNotice(
+        docFile
+          ? 'Hesap kapandı, ücret gönderildi ve belge kullanıcının cüzdanına eklendi.'
+          : 'Hesap kapandı ve ücret gönderildi; kullanıcıya bilgi gönderildi.',
+      );
+      setProviderRef('');
+      setDocFile(null);
+      setDocTitle('');
+      setDocNote('');
+      reload();
+      onChanged();
+    } catch (caught) {
+      setCompleteError(friendlyError(caught));
+    } finally {
+      setCompleteBusy(false);
+    }
+  }
+
   const req = data?.request;
   const current = req ? withdrawalStatus(req.status) : null;
+  const snapshot = readSnapshot(req?.payout_snapshot);
+  const isCrypto = snapshot.method === 'crypto';
+  const isCustom = snapshot.method === 'custom';
+  const canComplete = canManage && req ? COMPLETABLE_STATUSES.includes(req.status) : false;
+  // Hesap silme akışı adresi 'REDACTED' yapar; o satırda kopyalanacak bir hedef yoktur.
+  const cryptoAddress =
+    snapshot.address && snapshot.address !== 'REDACTED' ? snapshot.address : null;
+  const customDetails =
+    snapshot.payout_details && snapshot.payout_details !== 'REDACTED'
+      ? snapshot.payout_details
+      : null;
+  const refValue = providerRef.trim();
+  // Uyarı düzeyinde: mevcut akış her biçimi kabul ediyor, gönderimi engellemez.
+  const hashMismatch =
+    isCrypto && refValue.length >= 3 && !TX_HASH_PATTERN.test(refValue);
 
   return (
     <Modal
@@ -578,6 +790,56 @@ function WithdrawalModal({
                   <strong>{formatMoneyMinor(req.withdrawn_minor)}</strong>
                 </div>
               </div>
+              {isCrypto && (
+                <div className="sub-block bordered">
+                  <h3>Kripto varış adresi</h3>
+                  <KeyValue
+                    rows={[
+                      ['Varlık', cryptoAssetLabel(snapshot.asset)],
+                      ['Ağ', cryptoNetworkLabel(snapshot.network)],
+                      [
+                        'Adres',
+                        cryptoAddress ? (
+                          <CopyText value={cryptoAddress} />
+                        ) : (
+                          <span className="mono">{snapshot.address_masked ?? '—'}</span>
+                        ),
+                      ],
+                      ['Son 4', <span className="mono">{snapshot.address_last4 ?? '—'}</span>],
+                      ['Tutar', formatMoneyMinor(req.amount_minor, req.currency)],
+                    ]}
+                  />
+                  <p className="muted small">
+                    Donmuş hedef: talep oluşturulduktan sonra kullanıcı adresini değiştirirse bu kayıt
+                    değişmez. Kazanç USD olarak hesaplandı; adres yalnızca ödemenin ulaşacağı hedeftir.
+                  </p>
+                </div>
+              )}
+              {isCustom && (
+                <div className="sub-block bordered">
+                  <h3>Kullanıcının ödeme bilgileri</h3>
+                  <KeyValue
+                    rows={[
+                      ['Alıcı', snapshot.account_holder ?? '—'],
+                      [
+                        'Ödeme bilgileri',
+                        customDetails ? (
+                          <CopyText value={customDetails} />
+                        ) : (
+                          <span>{snapshot.payout_details ?? '—'}</span>
+                        ),
+                      ],
+                      ['Banka / kurum', snapshot.bank_name ?? '—'],
+                      ['Ülke', snapshot.bank_country ?? '—'],
+                      ['Tutar', formatMoneyMinor(req.amount_minor, req.currency)],
+                    ]}
+                  />
+                  <p className="muted small">
+                    Kullanıcı bu bilgileri kendi cümleleriyle yazdı; talep anında donduruldu ve
+                    sonradan değiştirilse bile bu kayıt sabit kalır.
+                  </p>
+                </div>
+              )}
               <details className="disclosure">
                 <summary>Ödeme bilgisi (maskeli)</summary>
                 <JsonBlock value={req.payout_snapshot} />
@@ -613,34 +875,23 @@ function WithdrawalModal({
             <div className="sub-block bordered">
               <h3>Durum işlemi</h3>
               <p className="muted small">
-                Mevcut durum: {current?.label}. Geçişler sunucuda doğrulanır. Ödeme sağlayıcısı tanımlı
-                değilse işlem başlatılamaz/tamamlanamaz.
+                Mevcut durum: {current?.label}. Geçişler sunucuda doğrulanır. Ödeme gönderildi
+                işaretlemesi aşağıdaki “Hesap kapandı · ücret gönderildi” düğmesiyle yapılır.
               </p>
               <div className="form-grid two">
                 <Field label="Yeni durum" required>
                   <select value={nextStatus} onChange={(event) => setNextStatus(event.target.value)}>
                     <option value="">Seçin…</option>
-                    {WITHDRAWAL_STATUS_OPTIONS.filter((option) => option.value !== req.status).map((option) => (
+                    {WITHDRAWAL_STATUS_OPTIONS.filter(
+                      (option) => option.value !== req.status && option.value !== 'completed',
+                    ).map((option) => (
                       <option key={option.value} value={option.value}>
                         {option.label}
                       </option>
                     ))}
                   </select>
                 </Field>
-                <Field
-                  label="Sağlayıcı referansı"
-                  hint="Yalnızca tamamlanma için zorunlu; sağlayıcıdan gelen doğrulanmış referans."
-                >
-                  <input value={providerRef} onChange={(event) => setProviderRef(event.target.value)} />
-                </Field>
               </div>
-              {nextStatus === 'completed' && schedule.data && !schedule.data.is_batch_day ? (
-                <Note tone="warning" icon="clock" title="Aylık ödeme günü">
-                  Toplu ödeme günü ayın {schedule.data.batch_day}. Bugün o gün değil; erken gönderimde
-                  kullanıcıya yine “Ödemen gönderildi” bildirimi gider ve havale süreleri bankasına
-                  ait olarak iletilir.
-                </Note>
-              ) : null}
               <Field label="Gerekçe / not" hint="Red veya başarısızlık için zorunlu.">
                 <textarea rows={2} value={reason} onChange={(event) => setReason(event.target.value)} />
               </Field>
@@ -648,6 +899,179 @@ function WithdrawalModal({
               <div className="row gap end">
                 <button className="btn small primary" onClick={transition} disabled={busy}>
                   {busy ? 'Uygulanıyor…' : 'Durumu uygula'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {canComplete && (
+            <div className="sub-block bordered">
+              <h3>Hesap kapandı · ücret gönderildi</h3>
+              <p className="muted small">
+                Talep tamamlanır, tutar çekilenlere aktarılır ve kullanıcıya “Paranız gönderildi.
+                Bankanın işlem süresine göre hesabınıza iletilecektir.” bildirimi gider. İsteğe bağlı
+                olarak PDF/görsel ekleyebilirsin; eklediğin belge bildirime dokununca kullanıcının
+                cüzdanındaki Belgeler sekmesinde açılır.
+              </p>
+
+              {isCustom && (
+                <div className="sub-block bordered">
+                  <h3>Ödeme yapılacak bilgiler</h3>
+                  <KeyValue
+                    rows={[
+                      ['Alıcı', snapshot.account_holder ?? '—'],
+                      [
+                        'Ödeme bilgileri',
+                        customDetails ? (
+                          <CopyText value={customDetails} />
+                        ) : (
+                          <span>{snapshot.payout_details ?? '—'}</span>
+                        ),
+                      ],
+                      ['Banka / kurum', snapshot.bank_name ?? '—'],
+                      ['Ülke', snapshot.bank_country ?? '—'],
+                    ]}
+                  />
+                </div>
+              )}
+
+              {isCrypto && (
+                <div className="sub-block bordered">
+                  <h3>Kripto varış adresi</h3>
+                  <KeyValue
+                    rows={[
+                      ['Varlık', cryptoAssetLabel(snapshot.asset)],
+                      ['Ağ', cryptoNetworkLabel(snapshot.network)],
+                      [
+                        'Adres',
+                        cryptoAddress ? (
+                          <CopyText value={cryptoAddress} />
+                        ) : (
+                          <span className="mono">{snapshot.address_masked ?? '—'}</span>
+                        ),
+                      ],
+                    ]}
+                  />
+                </div>
+              )}
+
+              <div className="form-grid two">
+                <Field
+                  label={isCrypto ? 'İşlem adresi / tx hash (isteğe bağlı)' : 'Sağlayıcı işlem referansı (isteğe bağlı)'}
+                  hint={
+                    isCrypto
+                      ? 'Adrese gönderdikten sonra 64 haneli tx hash değerini yazabilirsin; boş bırakılabilir.'
+                      : 'Sağlayıcıdan gelen referans; boş bırakılabilir.'
+                  }
+                >
+                  <input
+                    value={providerRef}
+                    onChange={(event) => setProviderRef(event.target.value)}
+                    placeholder={isCrypto ? 'Örn. 3f9c… (64 karakter)' : 'Örn. PAY-123456'}
+                    disabled={completeBusy}
+                  />
+                </Field>
+                <Field
+                  label="Gönderim belgesi (isteğe bağlı)"
+                  hint="PDF, JPEG, PNG veya WebP; en fazla 10 MB. Zorunlu değildir."
+                >
+                  <div className="row gap wrap">
+                    <input
+                      ref={docInputRef}
+                      type="file"
+                      accept="application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp"
+                      style={{ display: 'none' }}
+                      onChange={pickDocFile}
+                    />
+                    <button
+                      type="button"
+                      className="btn small"
+                      onClick={() => docInputRef.current?.click()}
+                      disabled={completeBusy || !canAttachDoc}
+                    >
+                      {docFile ? 'Dosyayı değiştir' : 'Dosya seç'}
+                    </button>
+                    {docFile ? (
+                      <>
+                        <span className="small">
+                          {docFile.name} · {formatBytes(docFile.size)}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn tiny subtle"
+                          onClick={() => setDocFile(null)}
+                          disabled={completeBusy}
+                        >
+                          Kaldır
+                        </button>
+                      </>
+                    ) : (
+                      <span className="muted small">Belge eklenmeyecek.</span>
+                    )}
+                  </div>
+                </Field>
+              </div>
+
+              {!canAttachDoc && (
+                <Note tone="warning" icon="info" title="Belge ekleme yetkisi yok">
+                  Belge eklemek için cüzdan belgeleri yetkisi (users.wallet_documents.manage) gerekir.
+                  Belgesiz olarak ödemeyi yine işaretleyebilirsin.
+                </Note>
+              )}
+
+              {hashMismatch && (
+                <Note tone="warning" icon="shield" title="İşlem kimliği biçimi tanınmadı">
+                  Yazdığın değer 64 haneli işlem kimliği (tx hash) biçiminde değil. Ödemeyi ağ
+                  üzerinde doğrulayıp işlem kimliğini yapıştır; yine de kaydedilebilir, fakat bu
+                  değer ileride kanıt olarak okunamaz.
+                </Note>
+              )}
+
+              {schedule.data && !schedule.data.is_batch_day ? (
+                <Note
+                  tone="warning"
+                  icon="clock"
+                  title={schedule.data.cadence === 'weekly' ? 'Haftalık ödeme günü' : 'Aylık ödeme günü'}
+                >
+                  Toplu ödeme günü {payoutCycleLabel(schedule.data)}. Bugün o gün değil; erken
+                  gönderimde kullanıcıya yine “Paranız gönderildi…” bildirimi gider.
+                </Note>
+              ) : null}
+
+              {docFile && (
+                <div className="form-grid two">
+                  <Field
+                    label="Belge başlığı"
+                    hint="Boş bırakılırsa “Ödeme gönderim belgesi” yazılır."
+                  >
+                    <input
+                      value={docTitle}
+                      maxLength={120}
+                      onChange={(event) => setDocTitle(event.target.value)}
+                      placeholder="Örn. Ödeme gönderim belgesi"
+                      disabled={completeBusy}
+                    />
+                  </Field>
+                  <Field label="Belge notu (isteğe bağlı)" hint={`${docNote.trim().length}/500 karakter`}>
+                    <input
+                      value={docNote}
+                      maxLength={500}
+                      onChange={(event) => setDocNote(event.target.value)}
+                      placeholder="Kullanıcıya gösterilecek kısa not"
+                      disabled={completeBusy}
+                    />
+                  </Field>
+                </div>
+              )}
+
+              {completeError && <div className="alert error">{completeError}</div>}
+              <div className="row gap end">
+                <button
+                  className="btn small primary"
+                  onClick={() => void completeWithdrawal()}
+                  disabled={completeBusy}
+                >
+                  {completeBusy ? 'Kaydediliyor…' : 'Hesap kapandı · ücret gönderildi'}
                 </button>
               </div>
             </div>
@@ -785,8 +1209,8 @@ function LiveEarningsTab({ focusUserId }: { focusUserId: string | null }) {
 
   const summary = data?.summary ?? null;
   const rows = data?.rows ?? [];
-  const thresholdMinor = summary?.threshold_minor ?? 5000;
-  const minMinor = summary?.min_withdrawal_minor ?? 7500;
+  const thresholdMinor = summary?.threshold_minor ?? 1000;
+  const minMinor = summary?.min_withdrawal_minor ?? 2000;
 
   return (
     <>
@@ -798,7 +1222,7 @@ function LiveEarningsTab({ focusUserId }: { focusUserId: string | null }) {
           ? ' “Kazanç bakiyesini düzenle” bir kullanıcının çekilebilir bakiyesini mutlak değere ayarlar; gerekçe zorunludur, düzeltme denetim kaydına işlenir ve kullanıcıya hesabının dilinde bildirim gider.'
           : ''}
         {summary
-          ? ` Minimum çekim ${formatMoneyMinor(minMinor)}; ödemeler her ayın ${summary.payout_batch_day}. günü toplanır.`
+          ? ` Minimum çekim ${formatMoneyMinor(minMinor)}; ödemeler ${payoutCycleLabel(summary)} birlikte gönderilir.`
           : ''}
       </Note>
 
@@ -841,13 +1265,22 @@ function LiveEarningsTab({ focusUserId }: { focusUserId: string | null }) {
           />
           <Stat
             compact
-            label="$50 eşiğinde"
+            label={`${formatMoneyMinor(thresholdMinor)} üzeri`}
             value={formatNumber(summary.near_count)}
             hint={`Sonraki ödeme: ${summary.next_payout_date}`}
             tone={summary.near_count > 0 ? 'accent' : 'default'}
           />
           <Stat compact label="Açık talep tutarı" value={formatMoneyMinor(summary.open_request_minor)} />
-          <Stat compact label="Ödeme günü" value={`${summary.payout_batch_day}. gün`} hint="Europe/Istanbul" />
+          <Stat
+            compact
+            label="Ödeme günü"
+            value={
+              summary.payout_cadence === 'weekly'
+                ? PAYOUT_WEEKDAY_NAMES[summary.payout_weekday] ?? `${summary.payout_weekday}. gün`
+                : `${summary.payout_batch_day}. gün`
+            }
+            hint={summary.payout_cadence === 'weekly' ? 'Her hafta · Europe/Istanbul' : 'Her ay · Europe/Istanbul'}
+          />
         </div>
       )}
 

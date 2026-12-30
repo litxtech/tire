@@ -24,6 +24,7 @@ import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
 import { VipBadge } from '@/components/ui/VipBadge';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
+import { UserName } from '@/features/nameBadges/components/UserName';
 import { useI18n } from '@/i18n';
 import { useVipFlags } from '@/features/vip/flagsCache';
 import { VIP_COLORS } from '@/features/vip/vipTheme';
@@ -166,10 +167,18 @@ function ExploreWindow({
               userId={post.userId}
             />
           </View>
-          <AppText variant="caption" style={styles.userText} numberOfLines={1}>
-            @{post.username}
-          </AppText>
-          {isVip ? <VipBadge size="xs" /> : null}
+          <UserName
+            name={`@${post.username}`}
+            userId={post.userId}
+            surface="feed"
+            badgeSize="xs"
+            variant="caption"
+            numberOfLines={1}
+            gap={4}
+            style={styles.userText}
+            rowStyle={{ flexShrink: 1, minWidth: 0 }}
+            trailing={isVip ? <VipBadge size="xs" /> : null}
+          />
         </View>
         {post.caption ? (
           <AppText variant="small" style={styles.caption} numberOfLines={2}>

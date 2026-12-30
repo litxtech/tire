@@ -4,6 +4,7 @@
 // with, endorsed by or sponsored by that brand. No competitor logos or copy
 // are reproduced, and titles focus on the user's search intent.
 import { EXTRA_BRANDS, EXTRA_WHAT } from './landings-competitors-batch2.mjs';
+import { EXTRA_BRANDS3, EXTRA_WHAT3 } from './landings-competitors-batch3.mjs';
 
 const BRANDS = {
   omegle: { label: 'Omegle', base: 'omegle', topic: 'omegleAlt' },
@@ -12,7 +13,112 @@ const BRANDS = {
   chatroulette: { label: 'Chatroulette', base: 'chatroulette', topic: 'chatrouletteAlt' },
   bigo: { label: 'BIGO Live', base: 'bigo-live', topic: 'bigoAlt' },
   litmatch: { label: 'Litmatch', base: 'litmatch', topic: 'litmatchAlt' },
-  tigo: { label: 'Tigo', base: 'tigo', topic: 'tigoAlt' },
+  tigo: {
+    label: 'Tigo',
+    base: 'tigo',
+    topic: 'tigoAlt',
+    // Tigo is the highest-intent competitor name on the site (Search Console
+    // shows the family split into "free", "live", "chat", "app", "1v1",
+    // "apps/sites like" and localized "benzeri / شبيه / mirip" phrasings).
+    // Instead of cloning near-identical variant pages — which would grow the
+    // "discovered, not indexed" backlog — the single Tigo page per language
+    // carries those phrasings in its title, description, one extra section and
+    // one extra FAQ.
+    extra: {
+      en: {
+        title: 'Tigo Alternative — Free 1v1 Video Chat Apps Like Tigo | Sigo',
+        description:
+          'Looking for a Tigo alternative or an app like Tigo? Sigo is a separate app: free private 1v1 chat with adults nearby, optional video or voice calls, translation, optional feed. 18+.',
+        section: [
+          'Which Tigo alternative fits you',
+          'People search for a Tigo alternative for three different reasons: they want a free app without a coin wall on every chat, they want a live 1v1 video call instead of a broadcast room, or they want a chat that starts from a readable profile. Sigo covers all three: downloading, browsing and messaging are free, calls are one-to-one and start from an existing chat, and every conversation begins with a profile you chose. If you want public live rooms or random roulette, Tigo is a different format and has its own official listing.',
+        ],
+        faq: [
+          'Is there an app like Tigo that is free and private?',
+          'Sigo is free to download, browse and message, and the feed, live broadcast and random pairing stay optional. Video calls are optional and one-to-one; when a call has a per-minute coin rate, the app shows it before you connect, so you always know the price.',
+        ],
+      },
+      tr: {
+        title: 'Tigo Alternatifi — Benzeri Uygulamalar ve Ücretsiz 1v1 Sohbet | Sigo',
+        description:
+          "Tigo alternatifi veya Tigo benzeri uygulamalar mı arıyorsun? Sigo ayrı bir uygulama: ücretsiz özel 1v1 sohbet, isteğe bağlı görüntülü arama, çeviri ve paylaşım isteğe bağlı. 18+.",
+        h1: 'Tigo alternatifi: benzeri uygulamalardan farklı bir akış.',
+        section: [
+          'Hangi Tigo alternatifi sana göre?',
+          "İnsanlar Tigo alternatifi ararken genelde üç şeyden birini ister: her sohbette coin duvarı olmayan ücretsiz bir uygulama, yayın odası yerine bire bir görüntülü arama veya okunabilir profilden başlayan sohbet. Sigo üçünü de karşılar: indirmek, gezinmek ve mesajlaşmak ücretsizdir; aramalar bire birdir ve mevcut sohbetten başlar; her konuşma senin açtığın bir profile dayanır. Herkese açık canlı oda veya rastgele rulet istiyorsan Tigo farklı bir formattır ve kendi resmi mağaza sayfası vardır. Piyasadaki Tigo benzeri uygulamaların çoğu rulet mantığıyla çalışır; Sigo'da eşleştirme yoktur.",
+        ],
+        faq: [
+          'Tigo benzeri uygulamalar içinde ücretsiz ve özel olan var mı?',
+          "Sigo'yu indirmek, profilleri görmek ve mesajlaşmak ücretsizdir; isteğe bağlı paylaşım, canlı yayın veya rastgele eşleştirme yoktur. Görüntülü arama isteğe bağlıdır ve dakikası coin ile olan aramalarda ücret bağlanmadan önce gösterilir.",
+        ],
+      },
+      ar: {
+        title: 'بديل Tigo وشبيهه — دردشة فيديو 1v1 مجانية على Sigo',
+        description:
+          'هل تبحث عن بديل لـ Tigo أو تطبيق مشابه له؟ Sigo تطبيق منفصل: دردشة خاصة 1v1 مجانية مع بالغين قريبين، مكالمات فيديو اختيارية، ترجمة ومع حائط اختياري. 18+.',
+        section: [
+          'أي بديل لـ Tigo يناسبك؟',
+          'من يبحث عن بديل Tigo يريد غالباً أحد ثلاثة أشياء: تطبيقاً مجانياً بلا عملات في كل دردشة، أو مكالمة فيديو فردية بدلاً من غرف البث، أو حديثاً يبدأ من ملف واضح. Sigo يغطي الثلاثة: التنزيل والتصفح والمراسلة مجانية، والمكالمات فردية وتبدأ من دردشة قائمة، وكل محادثة تبدأ من ملف اخترته. أما إن أردت غرف بث عامة أو عجلة عشوائية فـ Tigo صيغة مختلفة وله صفحته الرسمية. معظم تطبيقات شبيه Tigo تعمل بالمطابقة العشوائية، بينما لا يوجد في Sigo أي مطابقة عشوائية.',
+        ],
+        faq: [
+          'هل يوجد تطبيق شبيه بـ Tigo مجاني وخاصة؟',
+          'Sigo مجاني للتنزيل والتصفح والمراسلة، ولا يحتوي على حائط عام أو بث مباشر أو مطابقة عشوائية. مكالمة الفيديو اختيارية وفردية، وإذا كان للمكالمة سعر بالعملات لكل دقيقة يظهر السعر قبل الاتصال.',
+        ],
+      },
+      es: {
+        title: 'Alternativa a Tigo — chat 1v1 gratis y videollamada privada | Sigo',
+        description:
+          '¿Buscas una alternativa a Tigo o apps como Tigo? Sigo es una app aparte: chat privado 1v1 gratis con adultos cercanos, videollamada opcional, traducción y sin muro público. 18+.',
+        section: [
+          'Qué alternativa a Tigo te encaja',
+          'Quien busca una alternativa a Tigo suele querer una de tres cosas: una app gratis sin monedas en cada chat, una videollamada 1v1 en vez de salas de emisión, o un chat que empiece por un perfil legible. Sigo cubre las tres: descargar, explorar y mensajes son gratis, las llamadas son uno a uno y nacen de un chat existente, y cada conversación empieza con un perfil que tú abriste. Si prefieres salas en vivo o ruleta aleatoria, Tigo es otro formato y tiene su ficha oficial. La mayoría de apps tipo Tigo usan emparejamiento aleatorio; Sigo no.',
+        ],
+        faq: [
+          '¿Hay una app como Tigo pero gratis y privada?',
+          'Descargar Sigo, ver perfiles y enviar mensajes es gratis, y no hay muro público, emisiones en vivo ni emparejamiento aleatorio. La videollamada es opcional y uno a uno; si tiene tarifa en monedas por minuto, se muestra antes de conectar.',
+        ],
+      },
+      id: {
+        title: 'Alternatif Tigo — Aplikasi Mirip Tigo untuk Video Call 1v1 | Sigo',
+        description:
+          'Mencari alternatif Tigo atau aplikasi mirip Tigo? Sigo apl terpisah: chat privat 1v1 gratis dengan orang dewasa terdekat, video call opsional, terjemahan, dengan feed opsional. 18+.',
+        section: [
+          'Alternatif Tigo mana yang cocok',
+          'Orang mencari alternatif Tigo biasanya karena tiga hal: apl gratis tanpa dinding koin di setiap chat, video call 1v1 alih-alih ruang siaran, atau obrolan yang mulai dari profil yang jelas. Sigo memenuhi ketiganya: mengunduh, melihat profil, dan mengirim pesan gratis; panggilan bersifat satu-satu dan dimulai dari chat yang sudah ada. Kalau kamu memang ingin ruang live acak, Tigo format berbeda dan punya halaman resminya. Kebanyakan aplikasi mirip Tigo memakai pencocokan acak; Sigo tidak.',
+        ],
+        faq: [
+          'Ada aplikasi mirip Tigo yang gratis dan privat?',
+          'Mengunduh Sigo, melihat profil, dan mengirim pesan itu gratis; feed bersifat opsional, siaran langsung, atau pencocokan acak. Video call bersifat opsional dan satu-satu, dan jika ada tarif koin per menit, biayanya tampil sebelum tersambung.',
+        ],
+      },
+      ru: {
+        title: 'Альтернатива Tigo — видео чат 1 на 1 и звонки в Sigo',
+        description:
+          'Ищете альтернативу Tigo? Sigo — отдельное приложение: бесплатный приватный чат 1 на 1 со взрослыми рядом, видеозвонки по желанию, перевод сообщений и необязательная лента. 18+.',
+        section: [
+          'Какая альтернатива Tigo вам подходит',
+          'Альтернативу Tigo обычно ищут по трём причинам: хочется приложение без монет в каждом чате, живой звонок один на один вместо трансляций или общение, которое начинается с понятной анкеты. В Sigo скачивание, просмотр анкет и сообщения бесплатны, звонки идут один на один и начинаются из уже открытого чата. Если вам нужны публичные комнаты или случайная рулетка — Tigo другой формат, и у него есть официальная страница в магазине. Большинство сервисов, похожих на Tigo, работают через случайный подбор; Sigo — нет.',
+        ],
+        faq: [
+          'Есть похожий на Tigo сервис бесплатно и лично?',
+          'Sigo можно скачать, смотреть анкеты и писать сообщения бесплатно; публичной ленты, трансляций и случайной рулетки нет. Видеозвонок необязателен и идёт один на один, а если у звонка есть ставка в монетах за минуту, цена показывается до соединения.',
+        ],
+      },
+      fil: {
+        title: 'Tigo Alternative — Libre at Pribadong 1v1 Video Chat na Apps | Sigo',
+        description:
+          'Naghahanap ng Tigo alternative o apps like Tigo? Hiwalay na app ang Sigo: libreng pribadong 1v1 chat sa mga adulto, opsyonal na video call, translation at opsyonal ang feed. 18+.',
+        section: [
+          'Anong Tigo alternative ang bagay sa iyo',
+          'Karaniwang tatlo ang hinahanap sa Tigo alternative: libreng app na walang coin wall sa bawat chat, tuwirang 1v1 video call sa halip na broadcast room, o usapan na nagsisimula sa mababasang profile. Tinutugunan ng Sigo ang tatlo: libre ang pag-download, pag-browse at pag-mensahe; one-to-one ang tawag at nagsisimula sa existing chat. Kung gusto mo talaga ng public live rooms o random roulette, ibang format ang Tigo at may opisyal na listing ito. Karamihan ng apps na katulad ng Tigo ay random pairing; ang Sigo ay hindi.',
+        ],
+        faq: [
+          'May app like Tigo ba na libre at private?',
+          'Libre ang pag-download, pag-browse at pag-mensahe sa Sigo, at opsyonal ang feed, live broadcast o random pairing. Opsyonal ang video call at one-to-one; kung may per-minute coin rate, ipinapakita ito bago kumonekta.',
+        ],
+      },
+    },
+  },
 };
 const EXISTING_EN_TR = new Set(['omegle', 'azar', 'ometv', 'chatroulette']);
 
@@ -189,13 +295,13 @@ const WHAT = {
 const T = {
   en: {
     title: (b) => `${b} alternative — Private 1v1 chat and calls on Sigo`,
-    desc: (b) => `Looking for a ${b} alternative? Sigo is a separate app for private 1v1 chat with nearby adults, optional calls, translation and no public feed. 18+.`,
+    desc: (b) => `Looking for a ${b} alternative? Sigo is a separate app for private 1v1 chat with nearby adults, optional calls, translation and an optional feed. 18+.`,
     h1: (b) => `${b} alternative: a different rhythm on Sigo.`,
     intro: (w) => `${w} If that format is not what you want, Sigo takes another route: adults nearby, real profiles, private one-to-one messages and calls only when both people agree.`,
     s1h: (b) => `What ${b} is known for`,
     s1p: (w, b) => `${w} If that is the experience you want, use ${b}'s own official listing.`,
     s2h: 'How Sigo is different',
-    s2p: 'Sigo is profile-first, not roulette- or room-first. You browse nearby adult profiles by approximate distance, open one and start a private one-to-one chat. There is no public feed, no live broadcast and no random pairing. Messages can be translated inside the chat when you speak different languages.',
+    s2p: 'Sigo is profile-first, not roulette- or room-first. You browse nearby adult profiles by approximate distance, open one and start a private one-to-one chat. Nothing matches you by surprise, and posting is optional. Messages can be translated inside the chat when you speak different languages.',
     s3h: 'Calls, privacy and boundaries',
     s3p: 'Voice and video calls start from inside an existing chat and only when both adults want them. You can stay on text, choose voice or decline a call. Exact location is never shown, age confirmation is 18+, and block or report works in profiles, chats and calls.',
     s4h: 'Separate apps, no affiliation',
@@ -204,8 +310,8 @@ const T = {
     a1: (b) => `No. Sigo is a separate app by LitxTech, and it is not affiliated with, endorsed by or sponsored by ${b}.`,
     q2: 'Is Sigo free?',
     a2: 'Sigo is free to download, browse and message. Coins are optional for virtual gifts and select extras, and some video calls may show a per-minute coin rate before they connect.',
-    q3: 'Does Sigo have random matching or live rooms?',
-    a3: 'No. Sigo has no random video roulette, no public live streams and no public party rooms; conversations start from profiles and stay private.',
+    q3: 'Does Sigo force random matching or live rooms?',
+    a3: 'Nothing is forced. Every chat starts from a profile you opened yourself, and live rooms, group chats, the feed and auto-match are optional surfaces you can leave off; one-to-one conversations stay private.',
   },
   tr: {
     title: (b) => ({
@@ -213,13 +319,13 @@ const T = {
       OmeTV: 'OmeTV Alternatifi: Yeni İnsanlarla Tanış | Sigo',
       Litmatch: 'Litmatch Alternatifi: Birebir Görüntülü Sohbet | Sigo',
     }[b] ?? `${b} alternatifi — Sigo ile özel 1v1 sohbet ve arama`),
-    desc: (b) => `${b} alternatifi mi arıyorsun? Sigo ayrı bir uygulamadır: yakınındaki yetişkinlerle özel 1v1 sohbet, isteğe bağlı arama, çeviri ve herkese açık akış yok. 18+.`,
+    desc: (b) => `${b} alternatifi mi arıyorsun? Sigo ayrı bir uygulamadır: yakınındaki yetişkinlerle özel 1v1 sohbet, isteğe bağlı arama, çeviri ve paylaşım isteğe bağlı. 18+.`,
     h1: (b) => `${b} alternatifi: Sigo’da farklı bir ritim.`,
     intro: (w) => `${w} Bu format sana uygun değilse Sigo başka bir yol izler: yakınındaki yetişkinler, gerçek profiller, özel bire bir mesajlar ve yalnızca iki taraf da isterse başlayan aramalar.`,
     s1h: (b) => `${b} neyle bilinir?`,
     s1p: (w, b) => `${w} Bu deneyimi arıyorsan ${b}’nin kendi resmi mağaza sayfasına bak.`,
     s2h: 'Sigo nasıl farklı?',
-    s2p: 'Sigo rulet veya oda değil, profil odaklıdır. Yakınındaki yetişkin profillerini yaklaşık mesafeye göre görür, birini açar ve özel bire bir sohbet başlatırsın. Herkese açık akış, canlı yayın veya rastgele eşleşme yoktur. Farklı dil konuşuyorsanız mesajlar sohbet içinde çevrilebilir.',
+    s2p: 'Sigo rulet veya oda değil, profil odaklıdır. Yakınındaki yetişkin profillerini yaklaşık mesafeye göre görür, birini açar ve özel bire bir sohbet başlatırsın. Akış, canlı odalar ve otomatik eşleşme odaları isteğe bağlıdır; istemezsen hiç kullanmazsın. Farklı dil konuşuyorsanız mesajlar sohbet içinde çevrilebilir.',
     s3h: 'Arama, gizlilik ve sınırlar',
     s3p: 'Sesli ve görüntülü aramalar mevcut sohbetin içinden ve iki yetişkin de istediğinde başlar. Yazışmada kalabilir, sesli aramayı seçebilir veya gelen aramayı reddedebilirsin. Tam konum asla gösterilmez, kayıt 18+ onayı ister; engelle ve bildir profil, sohbet ve aramalarda çalışır.',
     s4h: 'Ayrı uygulamalar, bağlantı yok',
@@ -228,8 +334,8 @@ const T = {
     a1: (b) => `Hayır. Sigo LitxTech’e ait ayrı bir uygulamadır; ${b} ile bağlantılı, onun tarafından desteklenen veya sponsorlu değildir.`,
     q2: 'Sigo ücretsiz mi?',
     a2: 'Sigo’yu indirmek, gezinmek ve mesajlaşmak ücretsizdir. Coin’ler sanal hediye ve seçili ekstralar için isteğe bağlıdır; bazı görüntülü aramalar bağlanmadan önce dakika başına coin ücreti gösterebilir.',
-    q3: 'Sigo’da rastgele eşleşme veya canlı odalar var mı?',
-    a3: 'Hayır. Sigo’da rastgele görüntülü rulet, herkese açık canlı yayın veya parti odası yoktur; sohbetler profilden başlar ve özel kalır.',
+    q3: 'Sigo eşleşmeyi veya canlı odaları zorunlu kılar mı?',
+    a3: 'Hiçbiri zorunlu değil. Sohbet senin açtığın bir profilden başlar; canlı odalar, grup sohbetleri, akış ve otomatik eşleşme istemezse kullanmadığın alanlardır ve bire bir sohbetler özel kalır.',
   },
   es: {
     title: (b) => `Alternativa a ${b} — chat privado 1v1 y llamadas en Sigo`,
@@ -239,7 +345,7 @@ const T = {
     s1h: (b) => `¿Por qué se conoce a ${b}?`,
     s1p: (w, b) => `${w} Si buscas esa experiencia, consulta la ficha oficial de ${b}.`,
     s2h: 'En qué se diferencia Sigo',
-    s2p: 'Sigo se basa en perfiles, no en ruletas ni salas. Ves perfiles de adultos cercanos por distancia aproximada, abres uno e inicias un chat privado uno a uno. No hay muro público, transmisiones en vivo ni emparejamiento aleatorio. Si hablan idiomas distintos, los mensajes pueden traducirse dentro del chat.',
+    s2p: 'Sigo se basa en perfiles, no en ruletas ni salas. Ves perfiles de adultos cercanos por distancia aproximada, abres uno e inicias un chat privado uno a uno. El muro, las transmisiones en vivo y las salas son secciones opcionales que puedes ignorar. Si hablan idiomas distintos, los mensajes pueden traducirse dentro del chat.',
     s3h: 'Llamadas, privacidad y límites',
     s3p: 'Las llamadas de voz y vídeo empiezan dentro de un chat existente y solo cuando ambos adultos quieren. Puedes seguir escribiendo, elegir voz o rechazar una llamada. La ubicación exacta nunca se muestra, la edad mínima es 18 años y bloquear o denunciar funciona en perfiles, chats y llamadas.',
     s4h: 'Apps distintas, sin afiliación',
@@ -248,18 +354,18 @@ const T = {
     a1: (b) => `No. Sigo es una app separada de LitxTech y no está afiliada, respaldada ni patrocinada por ${b}.`,
     q2: '¿Sigo es gratis?',
     a2: 'Sigo es gratis para descargar, explorar y enviar mensajes. Las monedas son opcionales para regalos virtuales y extras seleccionados, y algunas videollamadas pueden mostrar una tarifa por minuto en monedas antes de conectar.',
-    q3: '¿Sigo tiene emparejamiento aleatorio o salas en vivo?',
-    a3: 'No. Sigo no tiene ruleta de vídeo aleatoria, transmisiones públicas ni salas de fiesta; las conversaciones nacen de perfiles y siguen siendo privadas.',
+    q3: '¿Sigo obliga al emparejamiento aleatorio o a las salas en vivo?',
+    a3: 'Nada es obligatorio: las conversaciones nacen del perfil que tú abres, y salas en vivo, grupos, muro y emparejamiento automático son secciones opcionales; el chat uno a uno sigue siendo privado.',
   },
   ar: {
     title: (b) => `بديل ${b} — دردشة خاصة 1v1 ومكالمات على Sigo`,
-    desc: (b) => `هل تبحث عن بديل لـ ${b}؟ Sigo تطبيق منفصل: دردشة خاصة فردية مع بالغين قريبين، مكالمات اختيارية، ترجمة وبلا حائط عام. 18+.`,
+    desc: (b) => `هل تبحث عن بديل لـ ${b}؟ Sigo تطبيق منفصل: دردشة خاصة فردية مع بالغين قريبين، مكالمات اختيارية، ترجمة وبحائط اختياري. 18+.`,
     h1: (b) => `بديل ${b}: إيقاع مختلف على Sigo.`,
     intro: (w) => `${w} إذا لم يكن هذا الشكل ما تريده، فـ Sigo يسلك طريقاً آخر: بالغون قريبون، ملفات حقيقية، رسائل خاصة فردية ومكالمات تبدأ فقط عندما يوافق الطرفان.`,
     s1h: (b) => `بماذا يُعرف ${b}؟`,
     s1p: (w, b) => `${w} إذا كنت تريد تلك التجربة فراجع صفحة ${b} الرسمية في المتجر.`,
     s2h: 'كيف يختلف Sigo؟',
-    s2p: 'يعتمد Sigo على الملفات الشخصية لا على عجلة الحظ أو الغرف. ترى ملفات بالغين قريبين حسب مسافة تقريبية، تفتح ملفاً وتبدأ دردشة خاصة فردية. لا يوجد حائط عام ولا بث مباشر ولا مطابقة عشوائية. وإذا اختلفت لغتيكما يمكن ترجمة الرسائل داخل الدردشة.',
+    s2p: 'يعتمد Sigo على الملفات الشخصية لا على عجلة الحظ أو الغرف. ترى ملفات بالغين قريبين حسب مسافة تقريبية، تفتح ملفاً وتبدأ دردشة خاصة فردية. الحائط العام والبث المباشر والغرف أجزاء اختيارية يمكنك تجاوزها. وإذا اختلفت لغتيكما يمكن ترجمة الرسائل داخل الدردشة.',
     s3h: 'المكالمات والخصوصية والحدود',
     s3p: 'تبدأ المكالمات الصوتية والمرئية من داخل دردشة قائمة وفقط عندما يريدها الطرفان البالغان. يمكنك البقاء في النص أو اختيار الصوت أو رفض المكالمة. لا يظهر الموقع الدقيق أبداً، والحد الأدنى للعمر 18 عاماً، والحظر والإبلاغ يعملان في الملفات والدردشات والمكالمات.',
     s4h: 'تطبيقات منفصلة بلا ارتباط',
@@ -269,17 +375,17 @@ const T = {
     q2: 'هل Sigo مجاني؟',
     a2: 'Sigo مجاني للتنزيل والتصفح والمراسلة. العملات اختيارية للهدايا الافتراضية وإضافات مختارة، وقد تعرض بعض مكالمات الفيديو سعر الدقيقة بالعملات قبل الاتصال.',
     q3: 'هل لدى Sigo مطابقة عشوائية أو غرف مباشرة؟',
-    a3: 'لا. لا توجد في Sigo عجلة فيديو عشوائية ولا بث عام ولا غرف حفلات؛ تبدأ المحادثات من الملفات وتبقى خاصة.',
+    a3: 'لا. لا توجد في Sigo عجلة فيديو عشوائية، والبث العام وغرف الحفلات اختيارية؛ تبدأ المحادثات من الملفات وتبقى خاصة.',
   },
   fil: {
     title: (b) => `${b} alternative — pribadong 1v1 chat at tawag sa Sigo`,
-    desc: (b) => `Naghahanap ng ${b} alternative? Ang Sigo ay hiwalay na app: pribadong 1v1 chat sa mga adultong malapit, opsyonal na tawag, translation at walang public feed. 18+.`,
+    desc: (b) => `Naghahanap ng ${b} alternative? Ang Sigo ay hiwalay na app: pribadong 1v1 chat sa mga adultong malapit, opsyonal na tawag, translation at opsyonal ang feed. 18+.`,
     h1: (b) => `${b} alternative: ibang ritmo sa Sigo.`,
     intro: (w) => `${w} Kung hindi iyon ang format na hanap mo, iba ang lakad ng Sigo: mga adultong malapit, totoong profile, pribadong 1-on-1 na mensahe at tawag lang kapag parehong pumayag.`,
     s1h: (b) => `Ano ang kilala sa ${b}?`,
     s1p: (w, b) => `${w} Kung iyon ang eksperisyong gusto mo, tingnan ang opisyal na listing ng ${b}.`,
     s2h: 'Paano naiiba ang Sigo',
-    s2p: 'Profile-first ang Sigo, hindi roulette o rooms. Makikita mo ang mga profile ng adultong malapit ayon sa approximate distance, bubuksan ang isa at magsisimula ng pribadong 1-on-1 chat. Walang public feed, live broadcast o random pairing. Kung magkaiba ang wika ninyo, maaaring i-translate ang mga mensahe sa loob ng chat.',
+    s2p: 'Profile-first ang Sigo, hindi roulette o rooms. Makikita mo ang mga profile ng adultong malapit ayon sa approximate distance, bubuksan ang isa at magsisimula ng pribadong 1-on-1 chat. Ang feed at ang live rooms ay opsyonal, at opt-in lang ang pairing. Kung magkaiba ang wika ninyo, maaaring i-translate ang mga mensahe sa loob ng chat.',
     s3h: 'Tawag, privacy at boundaries',
     s3p: 'Nagsisimula ang voice at video call sa loob ng existing chat at kapag gusto lang ng dalawang adulto. Maaari kang manatili sa text, pumili ng voice o tanggihan ang tawag. Hindi ipinapakita ang eksaktong lokasyon, 18+ ang edad, at gumagana ang block at report sa profile, chat at tawag.',
     s4h: 'Hiwalay na app, walang kaugnayan',
@@ -288,8 +394,8 @@ const T = {
     a1: (b) => `Hindi. Hiwalay na app ang Sigo ng LitxTech at hindi ito affiliated, inendorso o sponsor ng ${b}.`,
     q2: 'Libre ba ang Sigo?',
     a2: 'Libre ang pag-download, pag-browse at pag-message sa Sigo. Opsyonal ang coins para sa virtual gifts at select extras, at ang ilang video call ay maaaring magpakita ng per-minute coin rate bago kumonekta.',
-    q3: 'May random matching o live rooms ba ang Sigo?',
-    a3: 'Wala. Walang random video roulette, public live stream o public party room ang Sigo; nagsisimula ang usapan sa profile at nananatiling private.',
+    q3: 'Pinipilit ba ng Sigo ang random matching o ang live rooms?',
+    a3: 'Wala namang pinipilit: nagsisimula ang usapan sa profile na ikaw ang nagbukas, at opt-in lang ang live rooms, group chat, feed at auto-match; ang 1-on-1 na chat ay nananatiling private.',
   },
   pt: {
     title: (b) => `Alternativa ao ${b} — chat privado 1v1 e chamadas no Sigo`,
@@ -299,7 +405,7 @@ const T = {
     s1h: (b) => `Pelo que o ${b} é conhecido?`,
     s1p: (w, b) => `${w} Se é essa experiência que você quer, consulte a ficha oficial do ${b}.`,
     s2h: 'Como o Sigo é diferente',
-    s2p: 'O Sigo é baseado em perfis, não em roletas ou salas. Você vê perfis de adultos próximos por distância aproximada, abre um e inicia uma conversa privada um a um. Não há mural público, transmissão ao vivo nem pareamento aleatório. Se falarem idiomas diferentes, as mensagens podem ser traduzidas dentro do chat.',
+    s2p: 'O Sigo é baseado em perfis, não em roletas ou salas. Você vê perfis de adultos próximos por distância aproximada, abre um e inicia uma conversa privada um a um. O mural, as transmissões ao vivo e as salas são seções opcionais que você pode ignorar. Se falarem idiomas diferentes, as mensagens podem ser traduzidas dentro do chat.',
     s3h: 'Chamadas, privacidade e limites',
     s3p: 'Chamadas de voz e vídeo começam dentro de uma conversa existente e só quando os dois adultos querem. Você pode ficar no texto, escolher voz ou recusar uma chamada. A localização exata nunca é mostrada, a idade mínima é 18 anos e bloquear ou denunciar funciona em perfis, chats e chamadas.',
     s4h: 'Apps separados, sem afiliação',
@@ -308,18 +414,18 @@ const T = {
     a1: (b) => `Não. O Sigo é um app separado da LitxTech e não é afiliado, endossado ou patrocinado pelo ${b}.`,
     q2: 'O Sigo é grátis?',
     a2: 'O Sigo é grátis para baixar, navegar e enviar mensagens. As moedas são opcionais para presentes virtuais e extras selecionados, e algumas videochamadas podem mostrar uma tarifa por minuto em moedas antes de conectar.',
-    q3: 'O Sigo tem pareamento aleatório ou salas ao vivo?',
-    a3: 'Não. O Sigo não tem roleta de vídeo aleatória, transmissões públicas nem salas de festa; as conversas começam em perfis e continuam privadas.',
+    q3: 'O Sigo obriga ao pareamento aleatório ou às salas ao vivo?',
+    a3: 'Nada é obrigatório: as conversas começam no perfil que você abre, e transmissões ao vivo, grupos, mural e pareamento automático são seções opcionais; o chat um a um continua privado.',
   },
   fr: {
     title: (b) => `Alternative à ${b} — chat privé 1v1 et appels sur Sigo`,
-    desc: (b) => `Vous cherchez une alternative à ${b} ? Sigo est une app distincte : chat privé 1v1 avec des adultes proches, appels optionnels, traduction et sans fil public. 18+.`,
+    desc: (b) => `Vous cherchez une alternative à ${b} ? Sigo est une app distincte : chat privé 1v1 avec des adultes proches, appels optionnels, traduction et avec un fil optionnel. 18+.`,
     h1: (b) => `Alternative à ${b} : un autre rythme sur Sigo.`,
     intro: (w) => `${w} Si ce format ne correspond pas à votre envie, Sigo prend un autre chemin : des adultes à proximité, de vrais profils, des messages privés en tête-à-tête et des appels seulement quand les deux sont d’accord.`,
     s1h: (b) => `Pourquoi ${b} est-il connu ?`,
     s1p: (w, b) => `${w} Si c’est cette expérience que vous recherchez, consultez la fiche officielle de ${b}.`,
     s2h: 'Ce qui change avec Sigo',
-    s2p: 'Sigo privilégie les profils, pas la roulette ni les salons. Vous parcourez des profils d’adultes proches par distance approximative, en ouvrez un et démarrez un chat privé en tête-à-tête. Pas de fil public, pas de diffusion en direct ni de mise en relation aléatoire. Si vous parlez des langues différentes, les messages peuvent être traduits dans le chat.',
+    s2p: 'Sigo privilégie les profils, pas la roulette ni les salons. Vous parcourez des profils d’adultes proches par distance approximative, en ouvrez un et démarrez un chat privé en tête-à-tête. Le fil, les diffusions en direct et les salons sont des espaces optionnels que vous pouvez ignorer. Si vous parlez des langues différentes, les messages peuvent être traduits dans le chat.',
     s3h: 'Appels, confidentialité et limites',
     s3p: 'Les appels vocaux et vidéo démarrent dans une conversation existante et seulement quand les deux adultes le souhaitent. Vous pouvez rester par écrit, choisir la voix ou refuser un appel. La position exacte n’est jamais affichée, l’âge minimum est de 18 ans, et signaler ou bloquer fonctionne dans les profils, chats et appels.',
     s4h: 'Des apps distinctes, sans affiliation',
@@ -328,18 +434,18 @@ const T = {
     a1: (b) => `Non. Sigo est une app distincte de LitxTech, sans affiliation, approbation ni parrainage de ${b}.`,
     q2: 'Sigo est-il gratuit ?',
     a2: 'Sigo est gratuit à télécharger, parcourir et pour envoyer des messages. Les pièces sont facultatives pour les cadeaux virtuels et certains extras, et certains appels vidéo peuvent afficher un tarif par minute en pièces avant connexion.',
-    q3: 'Sigo propose-t-il une mise en relation aléatoire ou des salons en direct ?',
-    a3: 'Non. Sigo n’a ni roulette vidéo aléatoire, ni diffusion publique, ni salons de fête ; les conversations partent des profils et restent privées.',
+    q3: 'Sigo oblige-t-il à la mise en relation aléatoire ou aux salons en direct ?',
+    a3: 'Rien n’est obligatoire : les conversations partent du profil que vous ouvrez, et les salons en direct, les groupes, le fil et la mise en relation automatique restent optionnels ; le chat en tête-à-tête demeure privé.',
   },
   de: {
     title: (b) => `${b}-Alternative — privater 1v1-Chat und Anrufe auf Sigo`,
-    desc: (b) => `Du suchst eine ${b}-Alternative? Sigo ist eine eigene App: privater 1v1-Chat mit Erwachsenen in der Nähe, optionale Anrufe, Übersetzung und kein öffentlicher Feed. 18+.`,
+    desc: (b) => `Du suchst eine ${b}-Alternative? Sigo ist eine eigene App: privater 1v1-Chat mit Erwachsenen in der Nähe, optionale Anrufe, Übersetzung und Feed ist optional. 18+.`,
     h1: (b) => `${b}-Alternative: ein anderer Rhythmus auf Sigo.`,
     intro: (w) => `${w} Wenn dieses Format nicht das ist, was du suchst, geht Sigo einen anderen Weg: Erwachsene in der Nähe, echte Profile, private Einzelgespräche und Anrufe nur, wenn beide zustimmen.`,
     s1h: (b) => `Wofür ist ${b} bekannt?`,
     s1p: (w, b) => `${w} Wenn du genau diese Erfahrung suchst, schau dir den offiziellen Store-Eintrag von ${b} an.`,
     s2h: 'Wie Sigo sich unterscheidet',
-    s2p: 'Sigo setzt auf Profile statt Roulette oder Räume. Du siehst Profile von Erwachsenen in der Nähe nach ungefährer Entfernung, öffnest eines und startest einen privaten Chat unter vier Augen. Es gibt keinen öffentlichen Feed, keine Live-Übertragung und kein zufälliges Matching. Wenn ihr unterschiedliche Sprachen sprecht, können Nachrichten im Chat übersetzt werden.',
+    s2p: 'Sigo setzt auf Profile statt Roulette oder Räume. Du siehst Profile von Erwachsenen in der Nähe nach ungefährer Entfernung, öffnest eines und startest einen privaten Chat unter vier Augen. Feed, Live-Übertragungen und Räume sind optionale Bereiche, die du ignorieren kannst. Wenn ihr unterschiedliche Sprachen sprecht, können Nachrichten im Chat übersetzt werden.',
     s3h: 'Anrufe, Privatsphäre und Grenzen',
     s3p: 'Sprach- und Videoanrufe starten in einem bestehenden Chat und nur, wenn beide Erwachsenen wollen. Du kannst beim Text bleiben, Sprache wählen oder einen Anruf ablehnen. Der genaue Standort wird nie angezeigt, das Mindestalter ist 18, und Melden oder Blockieren funktioniert in Profilen, Chats und Anrufen.',
     s4h: 'Getrennte Apps, keine Verbindung',
@@ -349,17 +455,17 @@ const T = {
     q2: 'Ist Sigo kostenlos?',
     a2: 'Sigo ist kostenlos zum Herunterladen, Browsen und Nachrichten senden. Coins sind optional für virtuelle Geschenke und ausgewählte Extras, und manche Videoanrufe zeigen vor dem Verbinden einen Minutenpreis in Coins.',
     q3: 'Hat Sigo zufälliges Matching oder Live-Räume?',
-    a3: 'Nein. Sigo hat keine zufällige Video-Roulette, keine öffentlichen Livestreams und keine öffentlichen Party-Räume; Gespräche beginnen über Profile und bleiben privat.',
+    a3: 'Nein. Sigo hat keine zufällige Video-Roulette; Livestreams und Party-Räume sind optional, Gespräche beginnen über Profile und bleiben privat.',
   },
   ru: {
     title: (b) => `Альтернатива ${b} — приватный чат 1 на 1 и звонки в Sigo`,
-    desc: (b) => `Ищете альтернативу ${b}? Sigo — отдельное приложение: приватный чат 1 на 1 со взрослыми рядом, необязательные звонки, перевод и без публичной ленты. 18+.`,
+    desc: (b) => `Ищете альтернативу ${b}? Sigo — отдельное приложение: приватный чат 1 на 1 со взрослыми рядом, необязательные звонки, перевод и публичная лента — по желанию. 18+.`,
     h1: (b) => `Альтернатива ${b}: другой ритм в Sigo.`,
     intro: (w) => `${w} Если такой формат вам не подходит, Sigo идёт другим путём: взрослые рядом, реальные профили, личные сообщения один на один и звонки только по согласию обоих.`,
     s1h: (b) => `Чем известен ${b}?`,
     s1p: (w, b) => `${w} Если вам нужен именно такой опыт, откройте официальную страницу ${b} в магазине.`,
     s2h: 'Чем отличается Sigo?',
-    s2p: 'Sigo строится на профилях, а не на рулетке или комнатах. Вы смотрите профили взрослых рядом по примерному расстоянию, открываете один и начинаете приватный чат один на один. Здесь нет публичной ленты, прямых трансляций и случайного подбора. Если вы говорите на разных языках, сообщения можно перевести прямо в чате.',
+    s2p: 'Sigo строится на профилях, а не на рулетке или комнатах. Вы смотрите профили взрослых рядом по примерному расстоянию, открываете один и начинаете приватный чат один на один. Публичная лента, трансляции и общие комнаты — необязательные разделы, которые можно пропускать. Если вы говорите на разных языках, сообщения можно перевести прямо в чате.',
     s3h: 'Звонки, приватность и границы',
     s3p: 'Голосовые и видеозвонки начинаются внутри существующего чата и только когда оба взрослых хотят этого. Можно остаться в тексте, выбрать голос или отклонить звонок. Точное местоположение не показывается, минимальный возраст — 18 лет, а жалоба и блокировка работают в профилях, чатах и звонках.',
     s4h: 'Разные приложения, без связи',
@@ -369,17 +475,17 @@ const T = {
     q2: 'Sigo бесплатный?',
     a2: 'Sigo бесплатен для скачивания, просмотра и сообщений. Монеты необязательны для виртуальных подарков и отдельных дополнений, а у некоторых видеозвонков до соединения может показываться цена за минуту в монетах.',
     q3: 'Есть ли в Sigo случайный подбор или живые комнаты?',
-    a3: 'Нет. В Sigo нет случайной видеорулетки, публичных трансляций и общих комнат для вечеринок; разговоры начинаются с профилей и остаются приватными.',
+    a3: 'Нет. В Sigo нет анонимной видеорулетки, а трансляции и общие комнаты для вечеринок — по желанию; разговоры начинаются с профилей и остаются приватными.',
   },
   hi: {
     title: (b) => `${b} का विकल्प — Sigo पर प्राइवेट 1v1 चैट और कॉल`,
-    desc: (b) => `${b} का विकल्प ढूँढ रहे हैं? Sigo एक अलग ऐप है: आसपास के वयस्कों से प्राइवेट 1v1 चैट, वैकल्पिक कॉल, अनुवाद और कोई पब्लिक फ़ीड नहीं। 18+.`,
+    desc: (b) => `${b} का विकल्प ढूँढ रहे हैं? Sigo एक अलग ऐप है: आसपास के वयस्कों से प्राइवेट 1v1 चैट, वैकल्पिक कॉल, अनुवाद और पब्लिक फ़ीड वैकल्पिक। 18+.`,
     h1: (b) => `${b} का विकल्प: Sigo पर अलग अंदाज़।`,
     intro: (w) => `${w} अगर वह फ़ॉर्मैट आपको नहीं चाहिए, तो Sigo दूसरा रास्ता चुनता है: आसपास के वयस्क, असली प्रोफ़ाइल, प्राइवेट वन-टू-वन संदेश और कॉल सिर्फ़ तब जब दोनों राज़ी हों।`,
     s1h: (b) => `${b} किस लिए जाना जाता है?`,
     s1p: (w, b) => `${w} अगर आपको वही अनुभव चाहिए तो ${b} की आधिकारिक स्टोर लिस्टिंग देखें।`,
     s2h: 'Sigo कैसे अलग है?',
-    s2p: 'Sigo रूलेट या रूम नहीं, प्रोफ़ाइल-आधारित है। आप आसपास के वयस्कों की प्रोफ़ाइल अनुमानित दूरी के हिसाब से देखते हैं, एक खोलते हैं और प्राइवेट वन-टू-वन चैट शुरू करते हैं। कोई पब्लिक फ़ीड, लाइव प्रसारण या रैंडम पेयरिंग नहीं है। भाषा अलग हो तो संदेश चैट के अंदर अनुवाद किए जा सकते हैं।',
+    s2p: 'Sigo रूलेट या रूम नहीं, प्रोफ़ाइल-आधारित है। आप आसपास के वयस्कों की प्रोफ़ाइल अनुमानित दूरी के हिसाब से देखते हैं, एक खोलते हैं और प्राइवेट वन-टू-वन चैट शुरू करते हैं। पब्लिक फ़ीड, लाइव प्रसारण और कमरे वैकल्पिक हैं; आप इन्हें छोड़ सकते हैं। भाषा अलग हो तो संदेश चैट के अंदर अनुवाद किए जा सकते हैं।',
     s3h: 'कॉल, प्राइवेसी और सीमाएँ',
     s3p: 'वॉइस और वीडियो कॉल मौजूदा चैट के अंदर से और तभी शुरू होते हैं जब दोनों वयस्क चाहें। आप टेक्स्ट पर रह सकते हैं, वॉइस चुन सकते हैं या कॉल ठुकरा सकते हैं। सटीक लोकेशन कभी नहीं दिखती, उम्र कम से कम 18 वर्ष है, और ब्लॉक व रिपोर्ट प्रोफ़ाइल, चैट और कॉल में काम करते हैं।',
     s4h: 'अलग ऐप, कोई संबंध नहीं',
@@ -388,18 +494,18 @@ const T = {
     a1: (b) => `नहीं। Sigo, LitxTech का अलग ऐप है और इसका ${b} से कोई संबंध, समर्थन या प्रायोजन नहीं है।`,
     q2: 'क्या Sigo मुफ़्त है?',
     a2: 'Sigo डाउनलोड, ब्राउज़ और मैसेज के लिए मुफ़्त है। सिक्के वर्चुअल गिफ़्ट और चुनिंदा अतिरिक्त सुविधाओं के लिए वैकल्पिक हैं, और कुछ वीडियो कॉल कनेक्ट होने से पहले प्रति मिनट सिक्कों की दर दिखा सकते हैं।',
-    q3: 'क्या Sigo में रैंडम मैचिंग या लाइव रूम हैं?',
-    a3: 'नहीं। Sigo में रैंडम वीडियो रूलेट, पब्लिक लाइव स्ट्रीम या पब्लिक पार्टी रूम नहीं हैं; बातचीत प्रोफ़ाइल से शुरू होती है और प्राइवेट रहती है।',
+    q3: 'क्या Sigo रैंडम मैचिंग या लाइव रूम के लिए मजबूर करता है?',
+    a3: 'कुछ भी अनिवार्य नहीं: बातचीत उस प्रोफ़ाइल से शुरू होती है जिसे आप खोलते हैं, और लाइव रूम, ग्रुप चैट, फ़ीड व ऑटो-मैच वैकल्पिक हैं; 1-टू-1 बातचीत निजी रहती है।',
   },
   id: {
     title: (b) => `Alternatif ${b} — chat privat 1v1 dan panggilan di Sigo`,
-    desc: (b) => `Mencari alternatif ${b}? Sigo adalah aplikasi terpisah: chat privat 1v1 dengan orang dewasa terdekat, panggilan opsional, terjemahan, dan tanpa feed publik. 18+.`,
+    desc: (b) => `Mencari alternatif ${b}? Sigo adalah aplikasi terpisah: chat privat 1v1 dengan orang dewasa terdekat, panggilan opsional, terjemahan, dan dengan feed opsional. 18+.`,
     h1: (b) => `Alternatif ${b}: ritme berbeda di Sigo.`,
     intro: (w) => `${w} Jika format itu bukan yang kamu cari, Sigo mengambil jalur lain: orang dewasa terdekat, profil nyata, pesan privat satu lawan satu, dan panggilan hanya saat keduanya setuju.`,
     s1h: (b) => `Apa yang membuat ${b} dikenal?`,
     s1p: (w, b) => `${w} Jika itu pengalaman yang kamu inginkan, lihat daftar resmi ${b} di toko aplikasi.`,
     s2h: 'Apa bedanya Sigo?',
-    s2p: 'Sigo berbasis profil, bukan rolet atau ruang obrolan. Kamu melihat profil orang dewasa terdekat berdasarkan jarak perkiraan, membuka satu, dan memulai chat privat satu lawan satu. Tidak ada feed publik, siaran langsung, atau pencocokan acak. Jika bahasa kalian berbeda, pesan bisa diterjemahkan di dalam chat.',
+    s2p: 'Sigo berbasis profil, bukan rolet atau ruang obrolan. Kamu melihat profil orang dewasa terdekat berdasarkan jarak perkiraan, membuka satu, dan memulai chat privat satu lawan satu. Feed dan siaran langsung bersifat opsional, dan pencocokan berjalan opt-in. Jika bahasa kalian berbeda, pesan bisa diterjemahkan di dalam chat.',
     s3h: 'Panggilan, privasi, dan batas',
     s3p: 'Panggilan suara dan video dimulai dari dalam chat yang sudah ada dan hanya saat kedua orang dewasa mau. Kamu bisa tetap menulis, memilih suara, atau menolak panggilan. Lokasi persis tidak pernah ditampilkan, usia minimal 18 tahun, dan blokir atau laporkan berfungsi di profil, chat, dan panggilan.',
     s4h: 'Aplikasi terpisah, tanpa afiliasi',
@@ -408,18 +514,18 @@ const T = {
     a1: (b) => `Tidak. Sigo adalah aplikasi terpisah dari LitxTech dan tidak berafiliasi, didukung, atau disponsori oleh ${b}.`,
     q2: 'Apakah Sigo gratis?',
     a2: 'Sigo gratis untuk diunduh, dijelajahi, dan dikirimi pesan. Koin opsional untuk hadiah virtual dan fitur tambahan tertentu, dan beberapa panggilan video dapat menampilkan tarif per menit dalam koin sebelum tersambung.',
-    q3: 'Apakah Sigo punya pencocokan acak atau ruang live?',
-    a3: 'Tidak. Sigo tidak punya rolet video acak, siaran langsung publik, atau ruang pesta publik; percakapan dimulai dari profil dan tetap privat.',
+    q3: 'Apakah Sigo memaksa pencocokan acak atau ruang live?',
+    a3: 'Tidak ada yang dipaksa: percakapan dimulai dari profil yang kamu buka sendiri, dan ruang live, obrolan grup, feed serta pencocokan otomatis bersifat opsional; percakapan satu lawan satu tetap privat.',
   },
   th: {
     title: (b) => `ทางเลือกแทน ${b} — แชทส่วนตัว 1 ต่อ 1 และคอลบน Sigo`,
-    desc: (b) => `กำลังมองหาทางเลือกแทน ${b} อยู่ไหม Sigo เป็นแอปแยกต่างหาก: แชทส่วนตัว 1 ต่อ 1 กับผู้ใหญ่ใกล้เคียง คอลเสริมได้ แปลภาษา และไม่มีฟีดสาธารณะ 18+.`,
+    desc: (b) => `กำลังมองหาทางเลือกแทน ${b} อยู่ไหม Sigo เป็นแอปแยกต่างหาก: แชทส่วนตัว 1 ต่อ 1 กับผู้ใหญ่ใกล้เคียง คอลเสริมได้ แปลภาษา และฟีดสาธารณะเลือกได้ 18+.`,
     h1: (b) => `ทางเลือกแทน ${b}: จังหวะที่ต่างออกไปบน Sigo`,
     intro: (w) => `${w} หากรูปแบบนั้นไม่ใช่สิ่งที่คุณต้องการ Sigo เลือกเส้นทางอื่น: ผู้ใหญ่ใกล้เคียง โปรไฟล์จริง ข้อความส่วนตัวแบบหนึ่งต่อหนึ่ง และการโทรเมื่อทั้งสองฝ่ายตกลงเท่านั้น`,
     s1h: (b) => `${b} เป็นที่รู้จักเรื่องอะไร`,
     s1p: (w, b) => `${w} หากคุณต้องการประสบการณ์นั้นโดยตรง โปรดดูหน้าร้านอย่างเป็นทางการของ ${b}`,
     s2h: 'Sigo ต่างอย่างไร',
-    s2p: 'Sigo ยึดโปรไฟล์เป็นหลัก ไม่ใช่รูเล็ตหรือห้องรวม คุณดูโปรไฟล์ผู้ใหญ่ใกล้เคียงตามระยะทางโดยประมาณ เปิดหนึ่งโปรไฟล์ แล้วเริ่มแชทส่วนตัวแบบหนึ่งต่อหนึ่ง ไม่มีฟีดสาธารณะ ไม่มีการไลฟ์ และไม่มีการจับคู่สุ่ม หากพูดคนละภาษา สามารถแปลข้อความในแชทได้',
+    s2p: 'Sigo ยึดโปรไฟล์เป็นหลัก ไม่ใช่รูเล็ตหรือห้องรวม คุณดูโปรไฟล์ผู้ใหญ่ใกล้เคียงตามระยะทางโดยประมาณ เปิดหนึ่งโปรไฟล์ แล้วเริ่มแชทส่วนตัวแบบหนึ่งต่อหนึ่ง ฟีดสาธารณะ ไลฟ์ และห้องรวมเป็นฟีเจอร์เลือกใช้ได้ หากไม่ต้องการก็ข้ามได้ หากพูดคนละภาษา สามารถแปลข้อความในแชทได้',
     s3h: 'การโทร ความเป็นส่วนตัว และขอบเขต',
     s3p: 'วิดีโอและเสียงคอลเริ่มจากในแชทที่มีอยู่ และเมื่อผู้ใหญ่ทั้งสองฝ่ายต้องการเท่านั้น คุณเลือกคุยข้อความต่อ เลือกเสียง หรือปฏิเสธสายได้ ตำแหน่งที่แน่นอนไม่แสดง อายุขั้นต่ำ 18 ปี และการบล็อกหรือรายงานใช้ได้กับโปรไฟล์ แชท และคอล',
     s4h: 'คนละแอป ไม่มีความเกี่ยวข้องกัน',
@@ -429,17 +535,17 @@ const T = {
     q2: 'Sigo ฟรีไหม',
     a2: 'Sigo ฟรีสำหรับดาวน์โหลด เรียกดู และส่งข้อความ เหรียญเป็นทางเลือกสำหรับของขวัญเสมือนและฟีเจอร์เสริมบางอย่าง และบางวิดีโอคอลอาจแสดงอัตราเหรียญต่อนาทีก่อนเชื่อมต่อ',
     q3: 'Sigo มีการจับคู่สุ่มหรือห้องไลฟ์ไหม',
-    a3: 'ไม่มี Sigo ไม่มีรูเล็ตวิดีโอสุ่ม ไม่มีไลฟ์สาธารณะ และไม่มีห้องปาร์ตี้สาธารณะ บทสนทนาเริ่มจากโปรไฟล์และเป็นส่วนตัวเสมอ',
+    a3: 'ไม่มี Sigo ไม่มีรูเล็ตวิดีโอสุ่ม ส่วนไลฟ์สาธารณะและห้องปาร์ตี้เป็นเรื่องที่คุณเลือกเอง บทสนทนาเริ่มจากโปรไฟล์และเป็นส่วนตัวเสมอ',
   },
   ja: {
     title: (b) => `${b}の代替 — Sigoで1対1のプライベートチャットと通話`,
-    desc: (b) => `${b}の代替をお探しですか？Sigoは別のアプリです。近くの大人と1対1の非公開チャット、任意の通話、翻訳、公開フィードなし。プロフィール重視の18歳以上向けアプリ。`,
+    desc: (b) => `${b}の代替をお探しですか？Sigoは別のアプリです。近くの大人と1対1の非公開チャット、任意の通話、翻訳、公開フィードは任意。プロフィール重視の18歳以上向けアプリ。`,
     h1: (b) => `${b}の代替：Sigoで違うテンポを。`,
     intro: (w) => `${w} その形式が求めているものと違うなら、Sigoは別の道を選びます。近くの大人、実在のプロフィール、1対1の非公開メッセージ、そして二人とも同意したときだけの通話です。`,
     s1h: (b) => `${b}は何で知られていますか？`,
     s1p: (w, b) => `${w} その体験が欲しい場合は、${b}の公式ストアページを確認してください。`,
     s2h: 'Sigoとの違い',
-    s2p: 'Sigoはルーレットやルームではなくプロフィール中心です。近くの大人のプロフィールをおよその距離で見て、一人を開き、1対1の非公開チャットを始めます。公開フィード、ライブ配信、ランダムなマッチングはありません。言語が違う場合はチャット内でメッセージを翻訳できます。',
+    s2p: 'Sigoはルーレットやルームではなくプロフィール中心です。近くの大人のプロフィールをおよその距離で見て、一人を開き、1対1の非公開チャットを始めます。公開フィード、ライブ配信、ルームはいずれも任意の機能で、使わずに利用できます。言語が違う場合はチャット内でメッセージを翻訳できます。',
     s3h: '通話・プライバシー・境界線',
     s3p: '音声・ビデオ通話は既存のチャット内から、二人の大人が望むときだけ始まります。テキストのまま、音声を選ぶ、着信を断ることもできます。正確な位置は表示されず、18歳以上が条件で、ブロックと通報はプロフィール・チャット・通話で使えます。',
     s4h: '別々のアプリ、提携なし',
@@ -449,17 +555,17 @@ const T = {
     q2: 'Sigoは無料ですか？',
     a2: 'Sigoはダウンロード、閲覧、メッセージ送信が無料です。コインはバーチャルギフトや一部の追加機能のための任意で、一部のビデオ通話は接続前に1分あたりのコイン料金を表示することがあります。',
     q3: 'Sigoにランダムマッチングやライブルームはありますか？',
-    a3: 'いいえ。Sigoにランダムなビデオルーレット、公開ライブ配信、公開パーティールームはありません。会話はプロフィールから始まり非公開のままです。',
+    a3: 'ランダムなビデオルーレットはありません。公開ライブ配信やパーティールームは任意の機能で、会話はプロフィールから始まり非公開のままです。',
   },
   ko: {
     title: (b) => `${b} 대안 — Sigo에서 1대1 비공개 채팅과 통화`,
-    desc: (b) => `${b}의 대안을 찾고 있나요? Sigo는 별도 앱입니다. 가까운 성인과 1대1 비공개 채팅, 선택형 통화, 번역, 공개 피드 없음. 18세 이상.`,
+    desc: (b) => `${b}의 대안을 찾고 있나요? Sigo는 별도 앱입니다. 가까운 성인과 1대1 비공개 채팅, 선택형 통화, 번역, 공개 피드는 선택 사항. 18세 이상.`,
     h1: (b) => `${b} 대안: Sigo에서 다른 리듬으로.`,
     intro: (w) => `${w} 그런 형식이 원하는 것이 아니라면 Sigo는 다른 길을 갑니다. 가까운 성인, 실제 프로필, 1대1 비공개 메시지, 그리고 둘 다 동의할 때만 시작하는 통화입니다.`,
     s1h: (b) => `${b}는 무엇으로 알려져 있나요?`,
     s1p: (w, b) => `${w} 그 경험을 원한다면 ${b}의 공식 스토어 페이지를 확인하세요.`,
     s2h: 'Sigo와 무엇이 다른가요?',
-    s2p: 'Sigo는 룰렛이나 방이 아닌 프로필 중심입니다. 가까운 성인의 프로필을 대략적인 거리로 보고, 한 명을 열어 1대1 비공개 채팅을 시작합니다. 공개 피드, 라이브 방송, 무작위 매칭은 없습니다. 언어가 다르면 채팅 안에서 메시지를 번역할 수 있습니다.',
+    s2p: 'Sigo는 룰렛이나 방이 아닌 프로필 중심입니다. 가까운 성인의 프로필을 대략적인 거리로 보고, 한 명을 열어 1대1 비공개 채팅을 시작합니다. 공개 피드, 라이브 방송, 자동 매칭은 모두 선택 기능이라 쓰지 않아도 됩니다. 언어가 다르면 채팅 안에서 메시지를 번역할 수 있습니다.',
     s3h: '통화, 개인정보, 경계',
     s3p: '음성 및 영상 통화는 기존 채팅 안에서 두 성인 모두 원할 때만 시작됩니다. 문자로 계속하거나 음성을 선택하거나 통화를 거절할 수 있습니다. 정확한 위치는 표시되지 않고 만 18세 이상만 이용하며, 차단과 신고는 프로필, 채팅, 통화에서 작동합니다.',
     s4h: '별도 앱, 제휴 없음',
@@ -468,18 +574,18 @@ const T = {
     a1: (b) => `아니요. Sigo는 LitxTech의 별도 앱이며 ${b}와 제휴, 보증, 후원 관계가 없습니다.`,
     q2: 'Sigo는 무료인가요?',
     a2: 'Sigo는 다운로드, 탐색, 메시지 전송이 무료입니다. 코인은 가상 선물과 일부 추가 기능을 위한 선택이며, 일부 영상 통화는 연결 전 분당 코인 요금을 표시할 수 있습니다.',
-    q3: 'Sigo에 무작위 매칭이나 라이브 방이 있나요?',
-    a3: '없습니다. Sigo에는 무작위 영상 룰렛, 공개 라이브 방송, 공개 파티룸이 없습니다. 대화는 프로필에서 시작해 비공개로 유지됩니다.',
+    q3: 'Sigo가 무작위 매칭이나 라이브 방을 강요하나요?',
+    a3: '강요하는 것은 없습니다. 대화는 직접 연 프로필에서 시작하고, 라이브 방송·그룹 채팅·공개 피드·자동 매칭은 모두 선택 기능입니다. 1대1 대화는 비공개로 유지됩니다.',
   },
   zh: {
     title: (b) => `${b} 替代选择 — Sigo 上的私密 1 对 1 聊天与通话`,
-    desc: (b) => `在找 ${b} 的替代品吗？Sigo 是另一款独立应用：与附近成年人私密 1 对 1 聊天，通话可选，支持翻译，没有公开动态。支持资料浏览，仅限 18 岁以上成年人。`,
+    desc: (b) => `在找 ${b} 的替代品吗？Sigo 是另一款独立应用：与附近成年人私密 1 对 1 聊天，通话可选，支持翻译，公开动态可选。支持资料浏览，仅限 18 岁以上成年人。`,
     h1: (b) => `${b} 的替代选择：在 Sigo 换一种节奏。`,
     intro: (w) => `${w} 如果你想要的不是那种体验，Sigo 选择另一条路：附近的成年人、真实资料、一对一的私密消息，以及只有双方同意才发起的通话。`,
     s1h: (b) => `${b} 以什么闻名？`,
     s1p: (w, b) => `${w} 如果你想要那种体验，请查看 ${b} 官方应用商店页面。`,
     s2h: 'Sigo 有什么不同？',
-    s2p: 'Sigo 以资料为核心，而不是轮盘或房间。你按大致距离浏览附近的成年人资料，打开一个并开始私密的一对一聊天。没有公开动态、直播或随机匹配。如果语言不同，可以在聊天中翻译消息。',
+    s2p: 'Sigo 以资料为核心，而不是轮盘或房间。你按大致距离浏览附近的成年人资料，打开一个并开始私密的一对一聊天。动态、直播和匹配都是可选功能。如果语言不同，可以在聊天中翻译消息。',
     s3h: '通话、隐私与边界',
     s3p: '语音和视频通话从已有聊天中发起，并且只有两位成年人都愿意时才会开始。你可以继续文字聊天、选择语音或拒接来电。精确位置不会显示，最低年龄为 18 岁，屏蔽和举报适用于资料、聊天和通话。',
     s4h: '独立应用，没有关联',
@@ -488,18 +594,18 @@ const T = {
     a1: (b) => `不是。Sigo 是 LitxTech 的独立应用，与 ${b} 没有关联、背书或赞助关系。`,
     q2: 'Sigo 免费吗？',
     a2: 'Sigo 下载、浏览和发送消息免费。金币用于虚拟礼物和部分额外功能且可选，部分视频通话在接通前可能显示每分钟金币费率。',
-    q3: 'Sigo 有随机匹配或直播间吗？',
-    a3: '没有。Sigo 没有随机视频轮盘、公开直播或公开派对房间；对话从资料开始并保持私密。',
+    q3: 'Sigo 会强制随机匹配或进直播间吗？',
+    a3: '不会。对话从你亲自打开的资料开始；直播间、群聊、动态和自动匹配都是可选功能，可以完全不用，一对一聊天保持私密。',
   },
   ms: {
     title: (b) => `Alternatif ${b} — chat peribadi 1v1 dan panggilan di Sigo`,
-    desc: (b) => `Mencari alternatif ${b}? Sigo ialah apl berasingan: chat peribadi 1v1 dengan orang dewasa berdekatan, panggilan pilihan, terjemahan dan tiada suapan awam. 18+.`,
+    desc: (b) => `Mencari alternatif ${b}? Sigo ialah apl berasingan: chat peribadi 1v1 dengan orang dewasa berdekatan, panggilan pilihan, terjemahan, dan suapan yang boleh dipilih. 18+.`,
     h1: (b) => `Alternatif ${b}: rentak berbeza di Sigo.`,
     intro: (w) => `${w} Jika format itu bukan yang anda cari, Sigo memilih jalan lain: orang dewasa berdekatan, profil sebenar, mesej peribadi satu lawan satu dan panggilan hanya apabila kedua-duanya bersetuju.`,
     s1h: (b) => `Apa yang membuatkan ${b} dikenali?`,
     s1p: (w, b) => `${w} Jika itu pengalaman yang anda mahu, semak penyenaraian rasmi ${b}.`,
     s2h: 'Apa bezanya Sigo?',
-    s2p: 'Sigo berasaskan profil, bukan rolet atau bilik. Anda melihat profil orang dewasa berdekatan mengikut jarak anggaran, membuka satu dan memulakan chat peribadi satu lawan satu. Tiada suapan awam, siaran langsung atau padanan rawak. Jika bahasa anda berbeza, mesej boleh diterjemah dalam chat.',
+    s2p: 'Sigo berasaskan profil, bukan rolet atau bilik. Anda melihat profil orang dewasa berdekatan mengikut jarak anggaran, membuka satu dan memulakan chat peribadi satu lawan satu. Suapan, siaran langsung dan bilik ialah bahagian pilihan yang boleh anda abaikan. Jika bahasa anda berbeza, mesej boleh diterjemah dalam chat.',
     s3h: 'Panggilan, privasi dan batasan',
     s3p: 'Panggilan suara dan video bermula dalam chat sedia ada dan hanya apabila kedua-dua orang dewasa mahu. Anda boleh kekal menaip, memilih suara atau menolak panggilan. Lokasi tepat tidak pernah dipaparkan, umur minimum 18 tahun, dan sekat atau lapor berfungsi dalam profil, chat dan panggilan.',
     s4h: 'Apl berasingan, tiada gabungan',
@@ -508,18 +614,18 @@ const T = {
     a1: (b) => `Tidak. Sigo ialah apl berasingan daripada LitxTech dan tidak bergabung, disokong atau ditaja oleh ${b}.`,
     q2: 'Adakah Sigo percuma?',
     a2: 'Sigo percuma untuk dimuat turun, dilayari dan dihantar mesej. Syiling adalah pilihan untuk hadiah maya dan tambahan terpilih, dan sebahagian panggilan video mungkin memaparkan kadar syiling seminit sebelum bersambung.',
-    q3: 'Adakah Sigo mempunyai padanan rawak atau bilik langsung?',
-    a3: 'Tidak. Sigo tiada rolet video rawak, siaran langsung awam atau bilik parti awam; perbualan bermula daripada profil dan kekal peribadi.',
+    q3: 'Adakah Sigo memaksa padanan rawak atau bilik langsung?',
+    a3: 'Tiada yang dipaksa: perbualan bermula daripada profil yang anda buka sendiri, dan bilik langsung, sembang kumpulan, suapan serta padanan automatik ialah bahagian pilihan; sembang satu lawan satu kekal peribadi.',
   },
   fa: {
     title: (b) => `جایگزین ${b} — چت خصوصی ۱ به ۱ و تماس در Sigo`,
-    desc: (b) => `به دنبال جایگزینی برای ${b} هستید؟ Sigo برنامه‌ای جداگانه است: چت خصوصی ۱ به ۱ با بزرگسالان نزدیک، تماس اختیاری، ترجمه و بدون فید عمومی. ۱۸+.`,
+    desc: (b) => `به دنبال جایگزینی برای ${b} هستید؟ Sigo برنامه‌ای جداگانه است: چت خصوصی ۱ به ۱ با بزرگسالان نزدیک، تماس اختیاری، ترجمه و فید عمومی اختیاری. ۱۸+.`,
     h1: (b) => `جایگزین ${b}: ریتمی متفاوت در Sigo.`,
     intro: (w) => `${w} اگر آن قالب چیزی نیست که می‌خواهید، Sigo راه دیگری می‌رود: بزرگسالان نزدیک، پروفایل‌های واقعی، پیام‌های خصوصی یک‌به‌یک و تماس فقط وقتی هر دو طرف موافق باشند.`,
     s1h: (b) => `${b} به چه چیزی شناخته می‌شود؟`,
     s1p: (w, b) => `${w} اگر دقیقاً همان تجربه را می‌خواهید، صفحه رسمی ${b} در فروشگاه را ببینید.`,
     s2h: 'تفاوت Sigo چیست؟',
-    s2p: 'Sigo بر پایه پروفایل است، نه چرخ‌فلک یا اتاق. پروفایل بزرگسالان نزدیک را بر اساس فاصله تقریبی می‌بینید، یکی را باز می‌کنید و چت خصوصی یک‌به‌یک را شروع می‌کنید. فید عمومی، پخش زنده و تطبیق تصادفی وجود ندارد. اگر زبانتان متفاوت است، پیام‌ها را می‌توان داخل چت ترجمه کرد.',
+    s2p: 'Sigo بر پایه پروفایل است، نه چرخ‌فلک یا اتاق. پروفایل بزرگسالان نزدیک را بر اساس فاصله تقریبی می‌بینید، یکی را باز می‌کنید و چت خصوصی یک‌به‌یک را شروع می‌کنید. فید عمومی، پخش زنده و اتاق‌ها بخش‌های اختیاری‌اند و می‌توانید از آن‌ها بگذرید. اگر زبانتان متفاوت است، پیام‌ها را می‌توان داخل چت ترجمه کرد.',
     s3h: 'تماس، حریم خصوصی و مرزها',
     s3p: 'تماس‌های صوتی و ویدیویی از داخل چت موجود و فقط وقتی هر دو بزرگسال بخواهند شروع می‌شوند. می‌توانید در متن بمانید، صدا را انتخاب کنید یا تماس را رد کنید. موقعیت دقیق هرگز نمایش داده نمی‌شود، حداقل سن ۱۸ سال است و مسدود کردن یا گزارش در پروفایل، چت و تماس کار می‌کند.',
     s4h: 'برنامه‌های جداگانه، بدون ارتباط',
@@ -528,8 +634,8 @@ const T = {
     a1: (b) => `نه. Sigo برنامه‌ای جداگانه از LitxTech است و هیچ ارتباط، تأیید یا حمایت مالی با ${b} ندارد.`,
     q2: 'آیا Sigo رایگان است؟',
     a2: 'Sigo برای دانلود، مرور و ارسال پیام رایگان است. سکه‌ها برای هدایای مجازی و امکانات اضافه منتخب اختیاری‌اند و برخی تماس‌های ویدیویی پیش از اتصال نرخ سکه در هر دقیقه را نشان می‌دهند.',
-    q3: 'آیا Sigo تطبیق تصادفی یا اتاق زنده دارد؟',
-    a3: 'نه. Sigo چرخ‌فلک ویدیویی تصادفی، پخش زنده عمومی یا اتاق مهمانی عمومی ندارد؛ گفت‌وگوها از پروفایل شروع می‌شوند و خصوصی می‌مانند.',
+    q3: 'آیا Sigo تطبیق تصادفی یا اتاق زنده را تحمیل می‌کند؟',
+    a3: 'هیچ‌چیز اجباری نیست: گفت‌وگو از پروفایلی شروع می‌شود که خودتان باز می‌کنید و اتاق زنده، گفت‌وگوی گروهی، فید و تطبیق خودکار همگی اختیاری‌اند؛ گفت‌وگوی یک‌به‌یک خصوصی می‌ماند.',
   },
 };
 
@@ -538,23 +644,26 @@ function makePage(lang, brandKey) {
   const t = T[lang];
   const w = WHAT[lang][brandKey];
   const b = brand.label;
+  const x = brand.extra?.[lang] || {};
   return {
     key: `${lang}-${brand.topic}-${brand.base}`,
     language: lang,
     topic: brand.topic,
     slug: slugFor(lang, brand),
-    meta: { title: t.title(b), description: t.desc(b) },
-    h1: t.h1(b),
+    meta: { title: x.title || t.title(b), description: x.description || t.desc(b) },
+    h1: x.h1 || t.h1(b),
     intro: t.intro(w),
     sections: [
       { h: t.s1h(b), p: t.s1p(w, b) },
       { h: t.s2h, p: t.s2p },
       { h: t.s3h, p: t.s3p },
+      ...(x.section ? [{ h: x.section[0], p: x.section[1] }] : []),
       { h: t.s4h, p: t.s4p(b) },
     ],
     faqs: [
       { q: t.q1(b), a: t.a1(b) },
       { q: t.q2, a: t.a2 },
+      ...(x.faq ? [{ q: x.faq[0], a: x.faq[1] }] : []),
       { q: t.q3, a: t.a3 },
     ],
   };
@@ -563,6 +672,10 @@ function makePage(lang, brandKey) {
 Object.assign(BRANDS, EXTRA_BRANDS);
 for (const lang of Object.keys(EXTRA_WHAT)) {
   Object.assign(WHAT[lang], EXTRA_WHAT[lang]);
+}
+Object.assign(BRANDS, EXTRA_BRANDS3);
+for (const lang of Object.keys(EXTRA_WHAT3)) {
+  Object.assign(WHAT[lang], EXTRA_WHAT3[lang]);
 }
 
 const LANGS = Object.keys(T);

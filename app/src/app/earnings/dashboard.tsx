@@ -12,8 +12,13 @@ import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchEarningsOverview, fetchEarningsReceivable, fetchEarningsTransactions } from '@/features/earnings/api';
 import { formatDate, formatUsd } from '@/features/earnings/format';
+import { publishEarningsSummary } from '@/features/earnings/summaryStore';
 import type { EarningsOverview, EarningsReceivable, EarningsTransaction } from '@/features/earnings/types';
 import { useTheme } from '@/features/theme/ThemeProvider';
+import {
+  EarningsEligibilityMessage,
+  EarningsEligibilityRule,
+} from '@/features/wallet/components/EarningsSummaryCard';
 import { EarningRow } from '@/features/wallet/components/WalletRows';
 import { WalletMetric, WalletSectionHeader } from '@/features/wallet/components/WalletUi';
 import { walletVisuals } from '@/features/wallet/walletVisuals';
@@ -99,6 +104,11 @@ export default function CreatorDashboardScreen() {
         setOverview(nextOverview);
         setEntries(nextEntries);
         setReceivable(nextReceivable);
+        // Profildeki kazanç sayacı da aynı değeri anında görsün.
+        publishEarningsSummary({
+          userId: user.id,
+          balanceMinor: nextOverview.eligibility.balanceMinor,
+        });
       } catch (err) {
         if (!silent) setLoadError(err instanceof DataError ? err.messageKey : 'errors.loadFailed');
       }
@@ -150,10 +160,6 @@ export default function CreatorDashboardScreen() {
     );
   }
 
-  const availableMinor = overview.wallet.availableMinor;
-  const minMinor = overview.withdrawal.minMinor;
-  const remainingMinor = Math.max(0, minMinor - availableMinor);
-  const progress = minMinor > 0 ? Math.min(1, availableMinor / minMinor) : 1;
   const nextPayoutISO = `${overview.withdrawal.nextPayoutDate}T12:00:00Z`;
   const daysLeft = daysUntil(overview.withdrawal.nextPayoutDate);
   const recentEntries = entries.slice(0, 5);
@@ -218,7 +224,7 @@ export default function CreatorDashboardScreen() {
             color="rgba(255,255,255,0.85)"
             style={{ flex: 1, fontWeight: '600' }}
           >
-            {t('earnings.dashboard.netTotal')}
+            {t('earnings.summary.balance')}
           </AppText>
           <View
             style={{
@@ -235,7 +241,7 @@ export default function CreatorDashboardScreen() {
         </View>
 
         <AppText variant="display" color={SIGO_BRAND.white} style={{ fontSize: 40 }}>
-          {formatUsd(overview.totals.netMinor, locale)}
+          {formatUsd(overview.eligibility.balanceMinor, locale)}
         </AppText>
 
         <View
@@ -362,49 +368,17 @@ export default function CreatorDashboardScreen() {
           {formatDate(nextPayoutISO, locale)}
         </AppText>
 
-        <View style={{ gap: spacing.xs }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-            <AppText variant="small" color={v.inkSecondary} style={{ flex: 1 }}>
-              {t('earnings.withdrawable')}
-            </AppText>
-            <AppText variant="small" color={v.ink} style={{ fontWeight: '700' }}>
-              {`${formatUsd(availableMinor, locale)} / ${formatUsd(minMinor, locale)}`}
-            </AppText>
-          </View>
-          <View
-            style={{
-              height: 8,
-              borderRadius: radius.full,
-              backgroundColor: v.soft,
-              overflow: 'hidden',
-            }}
-          >
-            <View
-              style={{
-                width: `${Math.round(progress * 100)}%`,
-                height: '100%',
-                borderRadius: radius.full,
-                backgroundColor: SIGO_BRAND.primary,
-              }}
-            />
-          </View>
-          {remainingMinor > 0 ? (
-            <AppText variant="small" color={v.muted}>
-              {t('earnings.dashboard.toMinimum', {
-                amount: formatUsd(remainingMinor, locale),
-              })}
-            </AppText>
-          ) : null}
-        </View>
+        <EarningsEligibilityMessage overview={overview} />
+        <EarningsEligibilityRule overview={overview} />
 
         <Button
           label={t('earnings.actions.withdraw')}
           onPress={() => router.push('/earnings/withdraw')}
+          disabled={overview.eligibility.state === 'open_request'}
         />
 
         <AppText variant="small" color={v.inkSecondary}>
-          {t('earnings.withdrawScreen.payoutCycle', {
-            day: String(overview.withdrawal.payoutBatchDay),
+          {t('earnings.withdrawTab.nextPayout', {
             date: formatDate(nextPayoutISO, locale),
           })}
         </AppText>
@@ -416,24 +390,6 @@ export default function CreatorDashboardScreen() {
       <View style={{ height: spacing.lg }} />
 
       <Card>
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <WalletMetric
-            label={t('earnings.pending')}
-            value={formatUsd(overview.wallet.pendingMinor, locale)}
-            color={v.warning}
-          />
-          <WalletMetric
-            label={t('earnings.inTransaction')}
-            value={formatUsd(overview.wallet.inTransactionMinor, locale)}
-            color={SIGO_BRAND.primary}
-          />
-          <WalletMetric
-            label={t('earnings.withdrawn')}
-            value={formatUsd(overview.wallet.withdrawnMinor, locale)}
-            color={v.inkSecondary}
-          />
-        </View>
-        <View style={{ height: 1, backgroundColor: v.border }} />
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
           <WalletMetric
             label={t('earnings.totalMinutes')}

@@ -5,7 +5,7 @@ import { getTicketTranslations, putTicketTranslation, type SupportMessage } from
 /**
  * Çeviriler sunucuda da saklanır; ayrıca oturum içinde burada tutulur ki
  * migration henüz uygulanmamışken ya da yazma başarısızken ekranı kapatıp
- * açmak kotayı boşuna harcamasın.
+ * açmak aynı çevirileri yeniden istemesin.
  */
 const memoryCache = new Map<string, string>();
 const MEMORY_LIMIT = 400;
@@ -60,8 +60,8 @@ function latestTimestamp(messages: SupportMessage[]): string {
  * otomatik çevirir: buton yok, yöneticinin yazdığı mesajlar kullanıcının hesap
  * diline çevrilir ve sonuç balonun içinde gösterilir.
  *
- * - Açılışta yalnızca en yeni `initialLimit` balon çevrilir; eskiler geçmişte
- *   kalır ki günlük 300 çeviri kotası tükenmesin.
+ * - Açılışta yalnızca en yeni `initialLimit` balon çevrilir; daha eskiler
+ *   gereksiz çeviri isteği oluşmasın diye otomatik çevrilmez.
  * - Açılıştan sonra gelen taze yanıtlar her zaman çevrilir.
  * - Hata sessizdir: orijinal metin okunmaya devam eder ve aynı balon tekrar
  *   tekrar denenmez.

@@ -25,6 +25,7 @@ import { CountryPicker } from '@/features/countries/CountryPicker';
 import { useBirthDateFields } from '@/features/auth/useBirthDateFields';
 import { countryName, detectDeviceCountry, flagEmoji, getCountry } from '@/features/countries/helpers';
 import { uploadMedia } from '@/features/media/upload';
+import { keepCharacterPhoto } from '@/features/avatarBuilder/autoCharacter';
 import { updateAvatar } from '@/features/profile/api';
 import { AvatarPickError, pickAvatar } from '@/features/profile/avatar';
 import { GenderSelector } from '@/features/profile/components/GenderSelector';
@@ -150,6 +151,8 @@ export default function CompleteProfileScreen() {
       // Yerel dosya hemen görünür; yükleme bitince sunucu adresine geçilir.
       setAvatarUri(picked.file.uri);
       const uploaded = await uploadMedia(picked.file, `avatars/${user.id}`);
+      // Varsa karakter, fotoğraf yüklenmeden önce korumaya alınır.
+      await keepCharacterPhoto(user.id);
       await updateAvatar(user.id, uploaded.url, uploaded.key);
       setAvatarUri(uploaded.url);
       setAvatarMessage({ tone: 'ok', key: 'profile.avatar.uploaded' });

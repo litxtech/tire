@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/icons';
+import { DeletedAvatar } from '../components/DeletedAccount';
 import {
   Badge,
   Card,
@@ -72,7 +74,9 @@ function mediaBadge(row: ArchiveRow) {
 }
 
 export function DeletedUsers() {
-  const [search, setSearch] = useState('');
+  const [params] = useSearchParams();
+  /** Kullanıcı sayfasından `?u=<kullanıcı id>` ile doğrudan kayda gelinebilir. */
+  const [search, setSearch] = useState(() => params.get('u') ?? params.get('q') ?? '');
   const [offset, setOffset] = useState(0);
   const debounced = useDebouncedValue(search);
 
@@ -127,8 +131,22 @@ export function DeletedUsers() {
     }
   }
 
-  async function runAction(reason: string) {
-    if (!action) return;
+  /**
+   * `?u=` derin bağlantısı: liste kullanıcının tam kimliğiyle (user_id)
+   * arandığında tek sonuç döner; kaydı kendiliğinden açar.
+   */
+  const [deepLinkDone, setDeepLinkDone] = useState(false);
+  useEffect(() => {
+    const wanted = params.get('u');
+    if (!wanted || deepLinkDone || detail) return;
+    const hit = (data?.rows ?? []).find((row) => row.user_id === wanted);
+    if (hit) {
+      setDeepLinkDone(true);
+      void openDetail(hit);
+    }
+  }, [params, data, detail, deepLinkDone]);
+
+  async function runAction(reason: string) {    if (!action) return;
     setBusy(true);
     setActionError(null);
     try {
@@ -243,9 +261,26 @@ export function DeletedUsers() {
                       <tr key={row.id}>
                         <td>
                           <div className="user-cell">
+                            <DeletedAvatar
+                              size="small"
+                              userId={row.user_id}
+                              avatarUrl={row.avatar_url}
+                              name={row.display_name || row.username || row.user_id}
+                              deleted={false}
+                            />
                             <div>
                               <strong>{row.display_name || row.username || 'Silinmiş kullanıcı'}</strong>
                               <small className="mono">{shortId(row.user_id)}</small>
+                              <small className="block">
+                                <Link
+                                  className="muted"
+                                  to={`/users/${row.user_id}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  kullanıcı sayfası
+                                </Link>
+                              </small>
                             </div>
                           </div>
                         </td>
@@ -329,6 +364,16 @@ export function DeletedUsers() {
         wide
         footer={
           <div className="row gap end">
+            {detail && (
+              <Link
+                className="btn subtle"
+                to={`/users/${detail.user_id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Kullanıcı sayfası
+              </Link>
+            )}
             <button className="btn subtle" onClick={() => setDetail(null)}>
               Kapat
             </button>
@@ -368,6 +413,24 @@ export function DeletedUsers() {
         {detailError && <div className="alert error">{detailError}</div>}
         {detail && (
           <div className="stack">
+            <div className="profile-head">
+              <DeletedAvatar
+                userId={detail.user_id}
+                avatarUrl={detail.profile.avatar_url ?? detail.avatar_url}
+                name={detail.display_name || detail.username || detail.user_id}
+                deleted
+              />
+              <div>
+                <strong>{detail.display_name || detail.username || 'Silinmiş kullanıcı'}</strong>
+                <p className="muted" style={{ margin: 0 }}>
+                  {detail.email || 'e-posta yok'}
+                  {detail.profile.username ? ` · @${detail.profile.username}` : ''}
+                  {detail.profile.created_at
+                    ? ` · Kayıt: ${formatDateTime(detail.profile.created_at)}`
+                    : ''}
+                </p>
+              </div>
+            </div>
             <KeyValue
               rows={[
                 ['Kullanıcı ID', <span className="mono">{detail.user_id}</span>],

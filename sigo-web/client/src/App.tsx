@@ -15,6 +15,13 @@ import { UnreadProvider } from '@/contexts/UnreadContext';
 import { AppShell } from '@/components/AppShell';
 import { CallOverlay } from '@/components/CallOverlay';
 import { Logo } from '@/components/ui';
+import {
+  checkoutSearch,
+  checkoutTargetFromSearch,
+  clearCheckoutReturn,
+  isCheckoutPath,
+  rememberCheckoutReturn,
+} from '@/lib/checkoutReturn';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { VerifyPage } from '@/pages/auth/VerifyPage';
@@ -41,13 +48,36 @@ function Splash() {
 function RequireSession() {
   const { session, loading, onboardingCompleted } = useAuth();
   const location = useLocation();
+  // Ödeme sayfasına ulaşıldıysa sekme işareti işini tamamladı. Bekletmek,
+  // aynı sekmedeki sonraki bir girişi alakasız bir anda Coins/VIP ekranına
+  // gönderebilirdi; `?next=` ile yarışmamak için render'da değil burada silinir.
+  useEffect(() => {
+    if (session && isCheckoutPath(location.pathname)) clearCheckoutReturn();
+  }, [session, location.pathname]);
   if (loading) return <Splash />;
   // The web app is new, so a visitor who taps a link without an account should
   // land on the sign-up screen first. Existing users can switch to sign-in there.
-  if (!session) return <Navigate to="/register" replace state={{ from: location.pathname }} />;
+  if (!session) {
+    // Niyet iki yoldan taşınır: adres çubuğu (`?next=`) ve sekme işareti (OAuth turu).
+    rememberCheckoutReturn(location.pathname, location.search);
+    return (
+      <Navigate
+        to={`/register${checkoutSearch(location.pathname)}`}
+        replace
+        state={{ from: location.pathname }}
+      />
+    );
+  }
+  // Coin ve VIP satın alma, profil tamamlama duvarının dışındadır. UTOPAY'ın
+  // barındırılan ödeme sayfası alıcının ad, e-posta ve ülke bilgilerini kendisi
+  // soruyor ve doğruluyor; sipariş ucu da yalnızca giriş yapmış hesabın
+  // kimliğini istiyor. Aynı bilgiyi ödeme öncesinde ikinci kez sormak,
+  // satıcının en çok müşteri kaybettiği an olan "karta geç" adımıydı.
+  // Keşif ve sohbet tarafında duvar duruyor, eksik profil /profile'dan doldurulabiliyor.
   if (
     onboardingCompleted === false &&
-    location.pathname !== '/complete-profile'
+    location.pathname !== '/complete-profile' &&
+    !isCheckoutPath(location.pathname)
   ) {
     return <Navigate to="/complete-profile" replace />;
   }
@@ -56,8 +86,13 @@ function RequireSession() {
 
 function PublicOnly() {
   const { session, loading, onboardingCompleted } = useAuth();
+  const location = useLocation();
   if (loading) return <Splash />;
   if (session) {
+    // Niyeti bu render'dan da oku: kayıt sayfasının kendi yönlendirmesi oturum
+    // işaretçisiyle yarışıyor, bu yüzden ikisi de aynı hedefi vermeli.
+    const checkout = checkoutTargetFromSearch(location.search);
+    if (checkout) return <Navigate to={checkout} replace />;
     return <Navigate to={onboardingCompleted === false ? '/complete-profile' : '/discover'} replace />;
   }
   return <Outlet />;

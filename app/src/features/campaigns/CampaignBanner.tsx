@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Animated,
+  AppState,
   Easing,
   Pressable,
   StyleSheet,
@@ -12,6 +13,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
+import { useDecorativeMotion } from '@/hooks/useDecorativeMotion';
 import { useI18n } from '@/i18n';
 import { campaignContentOf, type CampaignBannerContent } from './content';
 import { openCampaignTarget, trackCampaignShown } from './targets';
@@ -62,6 +64,7 @@ export function CampaignBannerPill({
   reducedMotion: boolean;
 }) {
   const template = campaignTemplate(banner.template);
+  const { locale } = useI18n();
   const [shine] = useState(() => new Animated.Value(0));
   const [ticker] = useState(() => new Animated.Value(0));
   const [viewportWidth, setViewportWidth] = useState(0);
@@ -69,9 +72,12 @@ export function CampaignBannerPill({
   const [pressedScale] = useState(() => new Animated.Value(1));
 
   const overflow = Math.max(0, textWidth - viewportWidth - 2);
+  // Süs döngüleri (kayan yazı, ışık bandı) yalnızca ekran odaktayken ve
+  // uygulama ön plandayken döner; sekme değişince durur.
+  const motionActive = useDecorativeMotion();
 
   useEffect(() => {
-    if (reducedMotion || overflow <= 0) {
+    if (reducedMotion || overflow <= 0 || !motionActive) {
       ticker.setValue(0);
       return;
     }
@@ -97,10 +103,10 @@ export function CampaignBannerPill({
     );
     loop.start();
     return () => loop.stop();
-  }, [overflow, reducedMotion, ticker]);
+  }, [motionActive, overflow, reducedMotion, ticker]);
 
   useEffect(() => {
-    if (reducedMotion || width <= 0) return;
+    if (reducedMotion || width <= 0 || !motionActive) return;
     const loop = Animated.loop(
       Animated.sequence([
         Animated.delay(1100),
@@ -115,7 +121,7 @@ export function CampaignBannerPill({
     );
     loop.start();
     return () => loop.stop();
-  }, [reducedMotion, shine, width]);
+  }, [motionActive, reducedMotion, shine, width]);
 
   const shineTranslate = shine.interpolate({
     inputRange: [0, 1],
@@ -132,8 +138,9 @@ export function CampaignBannerPill({
   const press = (toValue: number) => {
     Animated.spring(pressedScale, {
       toValue,
-      speed: 34,
-      bounciness: 5,
+      // Hızlı dokunuş: yay kısa sürede oturur, zıplamadan yerine gelir.
+      speed: 50,
+      bounciness: 0,
       useNativeDriver: true,
     }).start();
   };
@@ -187,7 +194,7 @@ export function CampaignBannerPill({
               {banner.badge ? (
                 <View style={[styles.badgeChip, { backgroundColor: template.chip }]}>
                   <AppText numberOfLines={1} color={template.ink} style={styles.badgeText}>
-                    {banner.badge.toLocaleUpperCase('tr-TR')}
+                    {banner.badge.toLocaleUpperCase(locale)}
                   </AppText>
                 </View>
               ) : null}
@@ -206,7 +213,7 @@ export function CampaignBannerPill({
         {banner.ctaLabel ? (
           <View style={[styles.cta, { backgroundColor: template.chip }]}>
             <AppText numberOfLines={1} color={template.ink} style={styles.ctaText}>
-              {banner.ctaLabel.toLocaleUpperCase('tr-TR')}
+              {banner.ctaLabel.toLocaleUpperCase(locale)}
             </AppText>
           </View>
         ) : null}
@@ -252,18 +259,22 @@ export function CampaignBannerBoard({ style }: { style?: StyleProp<ViewStyle> })
   const [progress] = useState(() => new Animated.Value(0));
   const seenRef = useRef<string | null>(null);
   const mountedRef = useRef(false);
+  // Keşfet dışındayken tur zamanlayıcısı ve tur çubuğu animasyonu durur.
+  const motionActive = useDecorativeMotion();
 
   const active = banners.length > 1;
   /** Banner listesi kısaldığında eski endekse düşmemek için tur sonradan hesaplanır. */
   const slot = banners.length ? index % banners.length : 0;
 
   useEffect(() => {
-    if (!active) return;
+    if (!active || !motionActive) return;
     const timer = setInterval(() => {
+      // Arka planda sıra değiştirilmez; öne dönünce döngü kaldığı yerden sürer.
+      if (AppState.currentState !== 'active') return;
       setIndex((current) => (banners.length ? (current + 1) % banners.length : 0));
     }, ROTATE_MS);
     return () => clearInterval(timer);
-  }, [active, banners.length]);
+  }, [active, banners.length, motionActive]);
 
   // Yeni kampanya tahtaya çıktığında içeri süzülür, tur çubuğu baştan dolar.
   useEffect(() => {
@@ -280,7 +291,7 @@ export function CampaignBannerBoard({ style }: { style?: StyleProp<ViewStyle> })
       useNativeDriver: true,
     }).start();
 
-    if (!active) return;
+    if (!active || !motionActive) return;
     if (reducedMotion) {
       progress.setValue(1);
       return;
@@ -294,7 +305,7 @@ export function CampaignBannerBoard({ style }: { style?: StyleProp<ViewStyle> })
     });
     animation.start();
     return () => animation.stop();
-  }, [active, enter, progress, reducedMotion, slot]);
+  }, [active, enter, motionActive, progress, reducedMotion, slot]);
 
   const current = banners.length ? banners[slot] ?? null : null;
 

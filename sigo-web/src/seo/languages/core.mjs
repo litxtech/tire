@@ -50,7 +50,7 @@ export const ES = {
     h1b: 'a tu ritmo.',
     sub: 'Descubre perfiles reales, empieza una conversación privada y pasa a la videollamada solo cuando ambos queráis. Tú marcas el ritmo.',
     free: 'Descarga gratis',
-    noFeed: 'Sin muro público',
+    noFeed: 'Muro opcional',
     adults: 'Solo adultos 18+',
     webApp: 'Abrir Sigo en la web',
     webAppNote: 'La misma cuenta, las mismas conversaciones.',
@@ -138,7 +138,7 @@ export const ES = {
       },
       {
         title: 'Privado por defecto',
-        body: 'Sin muro público ni número de seguidores. Tus conversaciones son entre tú y las personas que eliges.',
+        body: 'El muro es opcional y no hay contador de seguidores. Tus conversaciones son entre tú y las personas que eliges.',
       },
     ],
     panelBadge: 'Solo 18+',
@@ -287,7 +287,7 @@ export const ES = {
     cookieSettings: 'Configurar cookies',
     learnMore: 'Más información',
     free: 'Descarga gratis',
-    noFeed: 'Sin muro público',
+    noFeed: 'Muro opcional',
     adults: 'Solo adultos 18+',
     sameAccount: 'La misma cuenta, las mismas conversaciones.',
     downloadFor: 'Descargar para iOS y Android',
@@ -325,7 +325,7 @@ export const TR = {
     home: {
       title: 'Sigo Chat — Canlı Sohbet, 1v1 Görüntülü ve Sesli Sohbet',
       description:
-        'Sigo Chat ile yakınındaki gerçek kişilerle 1v1 yazış, hazır olduğunda görüntülü veya sesli aramaya geç. Ücretsiz, 18+, herkese açık akış yok, yerleşik çeviri var.',
+        'Sigo Chat ile yakınındaki gerçek kişilerle 1v1 yazış, hazır olduğunda görüntülü veya sesli aramaya geç. Ücretsiz, 18+, paylaşım isteğe bağlı, yerleşik çeviri var.',
     },
     features: {
       title: 'Sigo Özellikleri — Canlı Sohbet, 1v1 Arama ve Çeviri',
@@ -349,7 +349,7 @@ export const TR = {
     h1b: 'kendi ritminde.',
     sub: 'Gerçek profilleri keşfet, özel bir sohbet başlat ve görüntülü aramaya yalnızca iki taraf da istediğinde geç. Tempo sende.',
     free: 'Ücretsiz indir',
-    noFeed: 'Herkese açık akış yok',
+    noFeed: 'Paylaşım isteğe bağlı',
     adults: 'Yalnızca 18+',
     webApp: 'Sigo’yu webde aç',
     webAppNote: 'Aynı hesap, aynı sohbetler.',
@@ -383,7 +383,7 @@ export const TR = {
   featuresPage: {
     h1: 'Keşfetmek, sohbet etmek ve aramak için tek özel alan.',
     intro:
-      'Sigo; yakındaki keşfi, özel sohbetleri, çeviriyi ve aramaları herkese açık akış ya da popülerlik yarışı olmadan tek uygulamada birleştirir. Neleri kullanabileceğini ve her parçanın nasıl çalıştığını burada bulabilirsin.',
+      'Sigo; yakındaki keşfi, özel sohbetleri, çeviriyi ve aramaları isteğe bağlı paylaşım ya da popülerlik yarışı olmadan tek uygulamada birleştirir. Neleri kullanabileceğini ve her parçanın nasıl çalıştığını burada bulabilirsin.',
     sections: [
       {
         h: 'Gizlilik bir söz değil, bir ayar',
@@ -586,7 +586,7 @@ export const TR = {
     cookieSettings: 'Çerez ayarları',
     learnMore: 'Daha fazla bilgi',
     free: 'Ücretsiz indir',
-    noFeed: 'Herkese açık akış yok',
+    noFeed: 'Paylaşım isteğe bağlı',
     adults: 'Yalnızca 18+',
     sameAccount: 'Aynı hesap, aynı sohbetler.',
     downloadFor: 'iOS ve Android için indir',
@@ -648,7 +648,7 @@ export const AR = {
     h1b: 'بشروطك.',
     sub: 'اكتشف ملفات حقيقية، ابدأ محادثة خاصة، وانتقل إلى مكالمة فيديو فقط عندما تريدان ذلك معًا. سيغو يترك لك الإيقاع.',
     free: 'تحميل مجاني',
-    noFeed: 'لا يوجد موجز عام',
+    noFeed: 'الموجز اختياري',
     adults: 'للبالغين 18+',
     webApp: 'افتح سيغو على الويب',
     webAppNote: 'نفس الحساب، نفس المحادثات.',
@@ -736,7 +736,7 @@ export const AR = {
       },
       {
         title: 'خاص بشكل افتراضي',
-        body: 'لا موجز عام ولا عدد متابعين. محادثاتك بينك وبين الأشخاص الذين تختارهم.',
+        body: 'الموجز اختياري ولا عدد متابعين. محادثاتك بينك وبين الأشخاص الذين تختارهم.',
       },
     ],
     panelBadge: '18+ فقط',
@@ -885,7 +885,7 @@ export const AR = {
     cookieSettings: 'إعدادات ملفات الارتباط',
     learnMore: 'اعرف المزيد',
     free: 'تحميل مجاني',
-    noFeed: 'لا يوجد موجز عام',
+    noFeed: 'الموجز اختياري',
     adults: 'للبالغين 18+',
     sameAccount: 'نفس الحساب، نفس المحادثات.',
     downloadFor: 'حمّل لنظامي iOS وAndroid',
@@ -923,7 +923,7 @@ export const FIL = {
     home: {
       title: 'Sigo Chat — Pribadong chat at video call sa mga malapit',
       description:
-        'Ang Sigo Chat ay app para sa 18 pataas: makilala ang mga malapit, mag-usap nang pribado, mag-translate ng chat at tumawag kapag pareho ninyong gusto. Walang public feed.',
+        'Ang Sigo Chat ay app para sa 18 pataas: makilala ang mga malapit, mag-usap nang pribado, mag-translate ng chat at tumawag kapag pareho ninyong gusto. Opsyonal ang public feed.',
     },
     features: {
       title: 'Mga tampok ng Sigo — Pribadong chat, tawag at translation',
@@ -947,7 +947,7 @@ export const FIL = {
     h1b: 'sa sarili mong paraan.',
     sub: 'Tuklasin ang totoong mga profile, magsimula ng pribadong usapan, at lumipat sa video call kapag pareho ninyong gusto. Ikaw ang may kontrol sa bilis.',
     free: 'Libreng i-download',
-    noFeed: 'Walang public feed',
+    noFeed: 'Opsyonal ang public feed',
     adults: '18+ adults lang',
     webApp: 'Buksan ang Sigo sa web',
     webAppNote: 'Parehong account, parehong usapan.',
@@ -981,7 +981,7 @@ export const FIL = {
   featuresPage: {
     h1: 'Isang pribadong lugar para mag-discover, mag-chat at tumawag.',
     intro:
-      'Pinagsasama ng Sigo ang malapit na discovery, pribadong usapan, translation at tawag sa isang app — walang public feed o popularity contest. Narito ang magagamit mo at paano gumagana ang bawat bahagi.',
+      'Pinagsasama ng Sigo ang malapit na discovery, pribadong usapan, translation at tawag sa isang app — opsyonal ang feed, walang popularity contest. Narito ang magagamit mo at paano gumagana ang bawat bahagi.',
     sections: [
       {
         h: 'Ang privacy ay setting, hindi pangako',
@@ -1035,7 +1035,7 @@ export const FIL = {
       },
       {
         title: 'Pribado by default',
-        body: 'Walang public feed at follower count. Ang usapan ninyo lang ng mga taong pinili mo ang nasa Sigo.',
+        body: 'Opsyonal ang public feed at walang follower count. Ang usapan ninyo lang ng mga taong pinili mo ang nasa Sigo.',
       },
     ],
     panelBadge: '18+ lang',
@@ -1184,7 +1184,7 @@ export const FIL = {
     cookieSettings: 'Cookie settings',
     learnMore: 'Matuto pa',
     free: 'Libreng i-download',
-    noFeed: 'Walang public feed',
+    noFeed: 'Opsyonal ang public feed',
     adults: '18+ adults',
     sameAccount: 'Parehong account, parehong usapan.',
     downloadFor: 'I-download para sa iOS at Android',
@@ -1246,7 +1246,7 @@ export const PT = {
     h1b: 'do seu jeito.',
     sub: 'Descubra perfis reais, comece uma conversa privada e passe para a chamada de vídeo só quando os dois quiserem. Você controla o ritmo.',
     free: 'Grátis para baixar',
-    noFeed: 'Sem feed público',
+    noFeed: 'Feed opcional',
     adults: 'Somente 18+',
     webApp: 'Abrir o Sigo na web',
     webAppNote: 'Mesma conta, mesmas conversas.',
@@ -1280,7 +1280,7 @@ export const PT = {
   featuresPage: {
     h1: 'Um lugar privado para descobrir, conversar e chamar.',
     intro:
-      'O Sigo reúne descoberta por perto, conversas privadas, tradução e chamadas em um só app, sem feed público ou disputa de popularidade. Veja o que você pode usar e como cada parte funciona.',
+      'O Sigo reúne descoberta por perto, conversas privadas, tradução e chamadas em um só app, com feed opcional ou disputa de popularidade. Veja o que você pode usar e como cada parte funciona.',
     sections: [
       {
         h: 'Privacidade é um ajuste, não uma promessa',
@@ -1334,7 +1334,7 @@ export const PT = {
       },
       {
         title: 'Privado por padrão',
-        body: 'Sem feed público e sem número de seguidores. Suas conversas ficam entre você e as pessoas que escolher.',
+        body: 'O feed é opcional e não há contador de seguidores. Suas conversas ficam entre você e as pessoas que escolher.',
       },
     ],
     panelBadge: 'Somente 18+',
@@ -1483,7 +1483,7 @@ export const PT = {
     cookieSettings: 'Configurações de cookies',
     learnMore: 'Saiba mais',
     free: 'Grátis para baixar',
-    noFeed: 'Sem feed público',
+    noFeed: 'Feed opcional',
     adults: 'Somente 18+',
     sameAccount: 'Mesma conta, mesmas conversas.',
     downloadFor: 'Baixar para iOS e Android',

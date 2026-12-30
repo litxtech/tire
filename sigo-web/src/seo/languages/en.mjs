@@ -26,7 +26,7 @@ export const EN = {
     home: {
       title: 'Sigo Chat — Private 18+ chat & video calls near you',
       description:
-        'Sigo Chat is an 18+ app for meeting people nearby: private messages, built-in translation and optional video or voice calls. No public feed. Free to download.',
+        'Sigo Chat is an 18+ app for meeting people nearby: private messages, built-in translation and optional video or voice calls, plus an optional feed. Free to download.',
     },
     features: {
       title: 'Sigo features — Private chat, calls and translation',
@@ -50,7 +50,7 @@ export const EN = {
     h1b: 'on your terms.',
     sub: 'Discover real profiles, start a private conversation, and move to a video call only when you both want to. Sigo keeps the pace in your hands.',
     free: 'Free to download',
-    noFeed: 'No public feed',
+    noFeed: 'Feed is optional',
     adults: 'Adults 18+',
     webApp: 'Open Sigo on the web',
     webAppNote: 'Same account, same conversations.',
@@ -84,11 +84,11 @@ export const EN = {
   featuresPage: {
     h1: 'One private place to discover, chat and call.',
     intro:
-      'Sigo brings nearby discovery, private conversations, translation and calls into a single app — without a public feed or a popularity contest. Here is what you can use, and how each part works.',
+      'Sigo brings nearby discovery, private conversations, translation and calls into a single app — no popularity contest, and posting stays optional. Here is what you can use, and how each part works.',
     sections: [
       {
         h: 'Privacy is a setting, not a promise',
-        p: 'Nearby discovery shows an approximate distance, never your exact position. You can adjust location settings on your device and in the app, choose who is allowed to message you, and block or report anyone in a few taps. Sigo does not show a public follower count or a public timeline.',
+        p: 'Nearby discovery shows an approximate distance, never your exact position. You can adjust location settings on your device and in the app, choose who is allowed to message you, and block or report anyone in a few taps. Sigo shows no public follower count, and posting to the feed is optional.',
       },
       {
         h: 'Translation that keeps the conversation moving',
@@ -138,7 +138,7 @@ export const EN = {
       },
       {
         title: 'Private by default',
-        body: 'No public feed, no follower counts. Your conversations are between you and the people you choose.',
+        body: 'The feed is optional and there are no follower counts. Your conversations are between you and the people you choose.',
       },
     ],
     panelBadge: '18+ only',
@@ -287,7 +287,7 @@ export const EN = {
     cookieSettings: 'Cookie settings',
     learnMore: 'Learn more',
     free: 'Free to download',
-    noFeed: 'No public feed',
+    noFeed: 'Feed is optional',
     adults: 'Adults 18+',
     sameAccount: 'Same account, same conversations.',
     downloadFor: 'Download for iOS and Android',

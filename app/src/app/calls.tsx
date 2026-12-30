@@ -9,6 +9,7 @@ import { BackHeader } from '@/components/ui/BackHeader';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { CallHistoryPanel } from '@/features/calls/components/CallHistoryPanel';
+import { WelcomeCallBanner } from '@/features/calls/components/WelcomeCallBanner';
 import { useI18n } from '@/i18n';
 
 export default function CallsScreen() {
@@ -69,6 +70,7 @@ function CallsScreenInner() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top']}>
       <View style={{ paddingHorizontal: spacing.xl }}>
         <BackHeader title={t('calls.title')} subtitle={t('calls.subtitle')} fallbackHref="/messages" />
+        <WelcomeCallBanner withCta style={{ marginTop: spacing.md }} />
       </View>
       <CallHistoryPanel />
     </SafeAreaView>

@@ -2,8 +2,8 @@
 // These pages answer real search intents ("ganar dinero desde casa",
 // "trabajar desde casa", "videollamadas pagadas", "retirar ganancias") with
 // the published call-earning terms: 60% creator share, 40% commission,
-// 20-70 coins per minute, $75 minimum withdrawal, 72-hour hold, monthly
-// payout batch on day 5, KYC and payouts by bank transfer or crypto (USDC).
+// 20-70 coins per minute, $20 minimum withdrawal, 72-hour hold, weekly
+// payout batch on Monday, KYC and payouts by bank transfer or crypto (USDT or USDC).
 // Nothing here promises income or instant payouts.
 
 const UPDATED = '2026-12-20';
@@ -24,7 +24,7 @@ const VE_CITY_EARN_LINKS = [
 ].map(([slug, name]) => link(`/es/venezuela-${slug}-mujeres-ganancias/`, `Ganar en ${name}`));
 
 export const VE_EARN_CALCULATOR = {
-  usdPerCoin: 0.01,
+  usdPerCoin: 0.008,
   creatorShare: 0.6,
   minCoins: 20,
   maxCoins: 70,
@@ -40,18 +40,18 @@ export const VE_EARN_CALCULATOR = {
   grossLabel: 'Valor de las llamadas al mes',
   creatorLabel: 'Tu 60 % estimado al mes',
   note:
-    'Cálculo orientativo: 1 coin = 0,01 USD, comisión de Sigo 40 %, retención de 72 horas y pago mensual el día 5 tras KYC. Los ingresos dependen de llamadas reales que aceptes y no están garantizados.',
+    'Cálculo orientativo: 1 coin = 0,008 USD, comisión de Sigo 40 %, retención de 72 horas y pago semanal del lunes tras KYC. Los ingresos dependen de llamadas reales que aceptes y no están garantizados.',
 };
 
 const VE_SHARE_TEXT = (place = 'Venezuela') =>
-  `Mira cómo ganar dinero desde casa en ${place} con Sigo: llamadas pagadas que tú aceptas, 60 % para ti y pagos por transferencia bancaria o cripto (USDC).`;
+  `Mira cómo ganar dinero desde casa en ${place} con Sigo: llamadas pagadas que tú aceptas, 60 % para ti y pagos por transferencia bancaria o cripto (USDT o USDC).`;
 
 const sharedLinks = (self, extra = []) =>
   [
     link('/es/ganar-dinero-desde-casa-venezuela-mujeres/', 'Ganar dinero desde casa en Venezuela'),
     link('/es/trabajar-desde-casa-venezuela-mujeres/', 'Trabajar desde casa paso a paso'),
     link('/es/videollamadas-pagadas-venezuela-mujeres/', 'Videollamadas pagadas'),
-    link('/es/retiro-ganancias-venezuela-mujeres/', 'Retirar por transferencia o cripto (USDC)'),
+    link('/es/retiro-ganancias-venezuela-mujeres/', 'Retirar por transferencia o cripto (USDT o USDC)'),
     link('/es/venezuela-mujeres/', 'Mujeres en Venezuela: chat seguro'),
     ...extra,
     ...VE_CITY_EARN_LINKS,
@@ -73,16 +73,16 @@ export const WOMEN_VE_EARN_LANDINGS = [
     meta: {
       title: 'Ganar dinero desde casa en Venezuela para mujeres | Sigo',
       description:
-        'Mujeres en Venezuela: gana dinero desde casa con llamadas pagadas que tú aceptas. 60% para ti, pagos por transferencia bancaria o cripto (USDC), KYC y retiro desde 75 USD. 18+.',
+        'Mujeres en Venezuela: gana dinero desde casa con llamadas pagadas que tú aceptas. 60% para ti, pagos por transferencia bancaria o cripto (USDT o USDC), KYC y retiro desde 20 USD. 18+.',
     },
     h1: 'Gana dinero desde casa en Venezuela: tú decides cuándo y con quién.',
     intro:
-      'Si estás en Venezuela y buscas una forma de ganar dinero desde tu teléfono, Sigo te da las reglas claras: descargas la app gratis, eliges cuándo conectarte y solo ganas cuando aceptas una llamada pagada. No hay feed público ni cuota de entrada. Tu parte es el 60 % y los pagos se realizan por transferencia bancaria o cripto (USDC) tras verificar tu identidad. Los ingresos dependen de llamadas reales y no están garantizados.',
+      'Si estás en Venezuela y buscas una forma de ganar dinero desde tu teléfono, Sigo te da las reglas claras: descargas la app gratis, eliges cuándo conectarte y solo ganas cuando aceptas una llamada pagada. El feed es opcional y no hay cuota de entrada. Tu parte es el 60 % y los pagos se realizan por transferencia bancaria o cripto (USDT o USDC) tras verificar tu identidad. Los ingresos dependen de llamadas reales y no están garantizados.',
     quickFacts: [
       '60 % para ti',
-      'Pago por transferencia bancaria o cripto (USDC)',
-      'Retiro desde 75 USD con KYC',
-      'Sin feed público',
+      'Pago por transferencia bancaria o cripto (USDT o USDC)',
+      'Retiro desde 20 USD con KYC',
+      'Feed opcional',
       'Solo adultos 18+',
     ],
     share: {
@@ -107,7 +107,7 @@ export const WOMEN_VE_EARN_LANDINGS = [
       },
       {
         h: 'Verifica tu identidad y cobra',
-        p: 'Al llegar a 75 USD puedes solicitar el retiro. Completa la verificación KYC y elige transferencia bancaria o cripto (USDC). Las ganancias se retienen 72 horas y se pagan en el lote mensual del día 5.',
+        p: 'Al llegar a 20 USD puedes solicitar el retiro. Completa la verificación KYC y elige transferencia bancaria o cripto (USDT o USDC). Las ganancias se retienen 72 horas y se pagan en el lote semanal del lunes.',
       },
     ],
     sections: [
@@ -117,15 +117,15 @@ export const WOMEN_VE_EARN_LANDINGS = [
       },
       {
         h: 'Tu precio, tu horario y tu parte: 60 %',
-        p: 'Tú fijas el precio por minuto entre 20 y 70 coins. De cada llamada pagada, Sigo retiene un 40 % de comisión y el 60 % restante se registra en dólares estadounidenses en una cartera de ganancias separada de tus coins. Las ganancias quedan retenidas 72 horas antes de poder solicitarse y se procesan en un lote mensual el día 5. Muchas cuentas ganan poco o nada: depende de la demanda real de llamadas, de tu disponibilidad y de tu precio.',
+        p: 'Tú fijas el precio por minuto entre 20 y 70 coins. De cada llamada pagada, Sigo retiene un 40 % de comisión y el 60 % restante se registra en dólares estadounidenses en una cartera de ganancias separada de tus coins. Las ganancias quedan retenidas 72 horas antes de poder solicitarse y se procesan en un lote semanal del lunes. Muchas cuentas ganan poco o nada: depende de la demanda real de llamadas, de tu disponibilidad y de tu precio.',
       },
       {
-        h: 'Cobra por transferencia bancaria o cripto (USDC)',
-        p: 'El retiro mínimo es de 75 USD. Antes de solicitar el pago debes completar la verificación de identidad (KYC) y elegir transferencia bancaria o cripto (USDC) como método de cobro; la disponibilidad puede variar según el país. Las solicitudes se revisan y solo se marcan como pagadas cuando la transferencia o el pago en cripto se realiza de verdad. Nunca pagues a nadie para desbloquear un retiro ni compartas contraseñas o códigos de verificación.',
+        h: 'Cobra por transferencia bancaria o cripto (USDT o USDC)',
+        p: 'El retiro mínimo es de 20 USD. Antes de solicitar el pago debes completar la verificación de identidad (KYC) y elegir transferencia bancaria o cripto (USDT o USDC) como método de cobro; la disponibilidad puede variar según el país. Las solicitudes se revisan y solo se marcan como pagadas cuando la transferencia o el pago en cripto se realiza de verdad. Nunca pagues a nadie para desbloquear un retiro ni compartas contraseñas o códigos de verificación.',
       },
       {
         h: 'Privacidad y seguridad para mujeres en Venezuela',
-        p: 'Sigo no tiene feed público ni contador de seguidores. Tu ubicación es opcional y las distancias son aproximadas: nunca se muestra tu dirección ni tus coordenadas exactas. Las llamadas empiezan desde un chat existente y solo cuando ambas personas están de acuerdo; la cámara es opcional. Si alguien te presiona, insiste o pide dinero o fotos íntimas, bloquea y reporta. Sigo es solo para mayores de 18 años y no es un servicio de emergencia.',
+        p: 'Sigo el feed es opcional y no hay contador de seguidores. Tu ubicación es opcional y las distancias son aproximadas: nunca se muestra tu dirección ni tus coordenadas exactas. Las llamadas empiezan desde un chat existente y solo cuando ambas personas están de acuerdo; la cámara es opcional. Si alguien te presiona, insiste o pide dinero o fotos íntimas, bloquea y reporta. Sigo es solo para mayores de 18 años y no es un servicio de emergencia.',
       },
       {
         h: 'Desde Caracas hasta Maracaibo, Barquisimeto o Maturín',
@@ -139,7 +139,7 @@ export const WOMEN_VE_EARN_LANDINGS = [
       },
       {
         q: '¿Cómo me pagan las ganancias en Venezuela?',
-        a: 'El retiro mínimo es de 75 USD y requiere verificación KYC. Los pagos se realizan por transferencia bancaria o cripto (USDC) según el método disponible en tu país. Las ganancias se retienen 72 horas y se procesan en el lote mensual del día 5; la solicitud se marca pagada solo cuando el pago se efectúa.',
+        a: 'El retiro mínimo es de 20 USD y requiere verificación KYC. Los pagos se realizan por transferencia bancaria o cripto (USDT o USDC) según el método disponible en tu país. Las ganancias se retienen 72 horas y se procesan en el lote semanal del lunes; la solicitud se marca pagada solo cuando el pago se efectúa.',
       },
       {
         q: '¿Tengo que mostrar mi cara o aceptar todas las llamadas?',
@@ -168,16 +168,16 @@ export const WOMEN_VE_EARN_LANDINGS = [
     meta: {
       title: 'Trabajar desde casa en Venezuela siendo mujer | Sigo',
       description:
-        'Trabajar desde casa en Venezuela: guía para mujeres que quieren empezar en Sigo sin experiencia, fijar su precio por minuto y cobrar por transferencia bancaria o cripto (USDC). 18+.',
+        'Trabajar desde casa en Venezuela: guía para mujeres que quieren empezar en Sigo sin experiencia, fijar su precio por minuto y cobrar por transferencia o cripto. 18+.',
     },
     h1: 'Trabajar desde casa en Venezuela: empieza sin experiencia y a tu ritmo.',
     intro:
-      'Buscar trabajo desde casa en Venezuela suele significar horarios largos y pagos inciertos. Sigo propone algo distinto: una app para adultos donde tú decides si aceptas llamadas pagadas, cuánto cobras por minuto y cuándo te conectas. No es un empleo con sueldo fijo ni un ingreso garantizado; es una forma flexible de ganar dinero desde el teléfono, con reglas publicadas y pagos por transferencia bancaria o cripto (USDC).',
+      'Buscar trabajo desde casa en Venezuela suele significar horarios largos y pagos inciertos. Sigo propone algo distinto: una app para adultos donde tú decides si aceptas llamadas pagadas, cuánto cobras por minuto y cuándo te conectas. No es un empleo con sueldo fijo ni un ingreso garantizado; es una forma flexible de ganar dinero desde el teléfono, con reglas publicadas y pagos por transferencia bancaria o cripto (USDT o USDC).',
     quickFacts: [
       'Sin experiencia previa',
       'Tú eliges horario y precio',
       '60 % de cada llamada para ti',
-      'Pago por transferencia bancaria o cripto (USDC)',
+      'Pago por transferencia bancaria o cripto (USDT o USDC)',
       'Solo 18+',
     ],
     share: {
@@ -194,7 +194,7 @@ export const WOMEN_VE_EARN_LANDINGS = [
       },
       {
         h: 'Observa cómo funciona el chat privado',
-        p: 'Explora perfiles, responde cuando quieras y prueba la traducción de mensajes escritos. Sin feed público, nadie está mirando tu perfil para competir por seguidores.',
+        p: 'Explora perfiles, responde cuando quieras y prueba la traducción de mensajes escritos. Feed opcional, nadie está mirando tu perfil para competir por seguidores.',
       },
       {
         h: 'Activa llamadas pagadas y elige tu precio',
@@ -202,7 +202,7 @@ export const WOMEN_VE_EARN_LANDINGS = [
       },
       {
         h: 'Cobra tus primeras ganancias',
-        p: 'Cuando acumules 75 USD, completa el KYC y solicita el retiro por transferencia bancaria o cripto (USDC). Recuerda la retención de 72 horas y el pago mensual del día 5.',
+        p: 'Cuando acumules 20 USD, completa el KYC y solicita el retiro por transferencia bancaria o cripto (USDT o USDC). Recuerda la retención de 72 horas y el pago semanal del lunes.',
       },
     ],
     sections: [
@@ -215,8 +215,8 @@ export const WOMEN_VE_EARN_LANDINGS = [
         p: 'Tú decides si te conectas una hora o varias veces por semana. El precio por minuto se mueve entre 20 y 70 coins y puedes cambiarlo cuando quieras. No existe un pago por estar conectada: ganas únicamente cuando otra persona paga coins por una llamada contigo. Por eso conviene probar distintos horarios y precios, sin prometerte resultados que dependen de la demanda real.',
       },
       {
-        h: 'Cómo cobrar por transferencia bancaria o cripto (USDC)',
-        p: 'Sigo registra el 60 % de cada llamada pagada en una cartera de ganancias en dólares. El retiro mínimo es de 75 USD, tras completar la verificación de identidad (KYC) y elegir transferencia bancaria o cripto (USDC), según disponibilidad en tu país. Las ganancias se retienen 72 horas y se procesan en el lote mensual del día 5; la solicitud se marca como pagada solo cuando el pago se realiza de verdad.',
+        h: 'Cómo cobrar por transferencia bancaria o cripto (USDT o USDC)',
+        p: 'Sigo registra el 60 % de cada llamada pagada en una cartera de ganancias en dólares. El retiro mínimo es de 20 USD, tras completar la verificación de identidad (KYC) y elegir transferencia bancaria o cripto (USDT o USDC), según disponibilidad en tu país. Las ganancias se retienen 72 horas y se procesan en el lote semanal del lunes; la solicitud se marca como pagada solo cuando el pago se realiza de verdad.',
       },
       {
         h: 'Cuidados y estafas que debes evitar',
@@ -234,7 +234,7 @@ export const WOMEN_VE_EARN_LANDINGS = [
       },
       {
         q: '¿Cómo recibo el pago de mis ganancias?',
-        a: 'Desde 75 USD y con el KYC completado puedes solicitar el retiro. Los pagos se realizan por transferencia bancaria o cripto (USDC), según disponibilidad, tras 72 horas de retención y en el lote mensual del día 5.',
+        a: 'Desde 20 USD y con el KYC completado puedes solicitar el retiro. Los pagos se realizan por transferencia bancaria o cripto (USDT o USDC), según disponibilidad, tras 72 horas de retención y en el lote semanal del lunes.',
       },
       {
         q: '¿Tengo que pagar algo a Sigo para empezar?',
@@ -242,7 +242,7 @@ export const WOMEN_VE_EARN_LANDINGS = [
       },
       {
         q: '¿Es seguro para mujeres en Venezuela?',
-        a: 'Sigo es solo para adultos 18+, sin feed público y con distancia aproximada. Puedes bloquear o reportar en cualquier momento, mantener la cámara apagada y aceptar solo las llamadas que quieras. Sigo no es un servicio de emergencia.',
+        a: 'Sigo es solo para adultos 18+, con feed opcional y con distancia aproximada. Puedes bloquear o reportar en cualquier momento, mantener la cámara apagada y aceptar solo las llamadas que quieras. Sigo no es un servicio de emergencia.',
       },
     ],
     linksTitle: 'Sigue leyendo',
@@ -259,21 +259,21 @@ export const WOMEN_VE_EARN_LANDINGS = [
     meta: {
       title: 'Videollamadas pagadas en Venezuela para mujeres | Sigo',
       description:
-        'Videollamadas pagadas en Venezuela: mujeres ganan 60% por llamadas que aceptan, con precio de 20 a 70 coins por minuto, cámara opcional y pago por transferencia o cripto (USDC). 18+.',
+        'Videollamadas pagadas en Venezuela: mujeres ganan 60% por llamadas que aceptan, con precio de 20 a 70 coins por minuto, cámara opcional y pago por transferencia o cripto. 18+.',
     },
     h1: 'Videollamadas pagadas en Venezuela: gana por las llamadas que aceptas.',
     intro:
-      'Las videollamadas pagadas de Sigo convierten tu tiempo en ingresos cuando otra persona adulta paga coins por hablar contigo. Tú decides si aceptas la llamada, fijas tu precio por minuto, puedes mantener la cámara apagada y cobras el 60 %. Los pagos se realizan por transferencia bancaria o cripto (USDC), siempre con reglas claras y sin promesas de ingresos.',
+      'Las videollamadas pagadas de Sigo convierten tu tiempo en ingresos cuando otra persona adulta paga coins por hablar contigo. Tú decides si aceptas la llamada, fijas tu precio por minuto, puedes mantener la cámara apagada y cobras el 60 %. Los pagos se realizan por transferencia bancaria o cripto (USDT o USDC), siempre con reglas claras y sin promesas de ingresos.',
     quickFacts: [
       'Tú aceptas cada llamada',
       'Precio de 20 a 70 coins por minuto',
       '60 % para ti, 40 % de comisión',
       'Cámara opcional',
-      'Pago por transferencia o cripto (USDC)',
+      'Pago por transferencia o cripto (USDT o USDC)',
     ],
     share: {
       label: 'Compartir por WhatsApp',
-      text: 'En Sigo puedes ganar con videollamadas pagadas que tú aceptas: 60 % para ti y pagos por transferencia bancaria o cripto (USDC).',
+      text: 'En Sigo puedes ganar con videollamadas pagadas que tú aceptas: 60 % para ti y pagos por transferencia bancaria o cripto (USDT o USDC).',
     },
     sections: [
       {
@@ -289,8 +289,8 @@ export const WOMEN_VE_EARN_LANDINGS = [
         p: 'No tienes que encender la cámara si no quieres: puedes usar una llamada de voz o mantener la cámara apagada. La otra persona debe respetar tus límites. Si alguien insiste en pedir fotos íntimas, datos personales o dinero, bloquea y reporta; no necesitas justificarte. Sigo es exclusivamente para mayores de 18 años.',
       },
       {
-        h: 'Cobrar por transferencia bancaria o cripto (USDC)',
-        p: 'El mínimo de retiro es de 75 USD. Necesitas completar la verificación de identidad (KYC) y elegir transferencia bancaria o cripto (USDC) como método de cobro, según disponibilidad en tu país. Las ganancias se retienen 72 horas antes de solicitarse y se procesan en un lote mensual el día 5; la solicitud se marca pagada solo cuando el pago se realiza de verdad.',
+        h: 'Cobrar por transferencia bancaria o cripto (USDT o USDC)',
+        p: 'El mínimo de retiro es de 20 USD. Necesitas completar la verificación de identidad (KYC) y elegir transferencia bancaria o cripto (USDT o USDC) como método de cobro, según disponibilidad en tu país. Las ganancias se retienen 72 horas antes de solicitarse y se procesan en un lote semanal del lunes; la solicitud se marca pagada solo cuando el pago se realiza de verdad.',
       },
     ],
     faqs: [
@@ -308,7 +308,7 @@ export const WOMEN_VE_EARN_LANDINGS = [
       },
       {
         q: '¿Cómo recibo mis ganancias?',
-        a: 'Con 75 USD acumulados y el KYC completado puedes solicitar el retiro por transferencia bancaria o cripto (USDC). Hay una retención de 72 horas y los pagos se procesan el día 5 de cada mes.',
+        a: 'Con 20 USD acumulados y el KYC completado puedes solicitar el retiro por transferencia bancaria o cripto (USDT o USDC). Hay una retención de 72 horas y los pagos se procesan el lunes de cada semana.',
       },
       {
         q: '¿Las videollamadas pagadas garantizan ingresos?',
@@ -329,33 +329,33 @@ export const WOMEN_VE_EARN_LANDINGS = [
     meta: {
       title: 'Retirar ganancias en Venezuela: transferencia o cripto | Sigo',
       description:
-        'Retira tus ganancias de Sigo desde Venezuela: mínimo 75 USD, KYC, retención de 72 h y pagos el día 5 por transferencia bancaria o cripto (USDC). Condiciones reales, 18+.',
+        'Retira tus ganancias de Sigo desde Venezuela: mínimo 20 USD, KYC, retención de 72 h y pagos el lunes por transferencia bancaria o cripto (USDT o USDC). Condiciones reales, 18+.',
     },
-    h1: 'Cobra tus ganancias en Venezuela por transferencia bancaria o cripto (USDC).',
+    h1: 'Cobra tus ganancias en Venezuela por transferencia bancaria o cripto (USDT o USDC).',
     intro:
-      'Ya convertiste tus llamadas pagadas en ganancias y quieres saber cómo cobrarlas. En Sigo el proceso es transparente: mínimo de 75 USD, verificación de identidad (KYC), una retención de 72 horas y un pago mensual el día 5. El pago se realiza por transferencia bancaria o cripto (USDC), según el método disponible para tu país.',
+      'Ya convertiste tus llamadas pagadas en ganancias y quieres saber cómo cobrarlas. En Sigo el proceso es transparente: mínimo de 20 USD, verificación de identidad (KYC), una retención de 72 horas y un pago semanal del lunes. El pago se realiza por transferencia bancaria o cripto (USDT o USDC), según el método disponible para tu país.',
     quickFacts: [
-      'Retiro mínimo de 75 USD',
-      'Transferencia bancaria o cripto (USDC)',
+      'Retiro mínimo de 20 USD',
+      'Transferencia bancaria o cripto (USDT o USDC)',
       'KYC obligatorio',
       'Retención de 72 horas',
-      'Pago mensual el día 5',
+      'Pago semanal del lunes',
     ],
     share: {
       label: 'Compartir esta guía por WhatsApp',
-      text: 'Así puedes cobrar tus ganancias de Sigo desde Venezuela: transferencia bancaria o cripto (USDC), retiro desde 75 USD y KYC.',
+      text: 'Así puedes cobrar tus ganancias de Sigo desde Venezuela: transferencia bancaria o cripto (USDT o USDC), retiro desde 20 USD y KYC.',
     },
     sections: [
       {
         h: 'Requisitos para solicitar el retiro',
-        p: 'Primero necesitas acumular al menos 75 USD en tu cartera de ganancias. Después debes completar la verificación de identidad (KYC) y elegir tu método de cobro: transferencia bancaria o cripto (USDC). La disponibilidad de métodos puede variar según el país. Si todavía no puedes solicitar el retiro, tus ganancias siguen registradas en tu cartera y no desaparecen.',
+        p: 'Primero necesitas acumular al menos 20 USD en tu cartera de ganancias. Después debes completar la verificación de identidad (KYC) y elegir tu método de cobro: transferencia bancaria o cripto (USDT o USDC). La disponibilidad de métodos puede variar según el país. Si todavía no puedes solicitar el retiro, tus ganancias siguen registradas en tu cartera y no desaparecen.',
       },
       {
-        h: 'Retención de 72 horas y pago el día 5',
-        p: 'Cada ganancia queda retenida 72 horas antes de poder solicitarse, como margen de seguridad frente a fraudes y contracargos. Las solicitudes se procesan en un lote mensual el día 5. El equipo revisa cada solicitud y solo la marca como pagada cuando la transferencia bancaria o el pago en cripto (USDC) se realiza de verdad. Los tiempos de acreditación posteriores dependen de tu banco o de la red que uses. Recuerda que los ingresos no están garantizados: dependen de las llamadas reales que aceptes.',
+        h: 'Retención de 72 horas y pago semanal el lunes',
+        p: 'Cada ganancia queda retenida 72 horas antes de poder solicitarse, como margen de seguridad frente a fraudes y contracargos. Las solicitudes se procesan en un lote semanal del lunes. El equipo revisa cada solicitud y solo la marca como pagada cuando la transferencia bancaria o el pago en cripto (USDT o USDC) se realiza de verdad. Los tiempos de acreditación posteriores dependen de tu banco o de la red que uses. Recuerda que los ingresos no están garantizados: dependen de las llamadas reales que aceptes.',
       },
       {
-        h: 'Transferencia bancaria o cripto (USDC)',
+        h: 'Transferencia bancaria o cripto (USDT o USDC)',
         p: 'Para cobrar por transferencia bancaria necesitas tus datos bancarios correctos y actualizados. Para cobrar en cripto, el pago se realiza en USDC; revisa con cuidado la dirección o los datos que ingreses antes de confirmar. Sigo nunca te pedirá contraseñas, códigos de verificación ni un pago previo para liberar tus ganancias. Si alguien lo hace en nombre de Sigo, bloquéalo y repórtalo.',
       },
       {
@@ -366,19 +366,19 @@ export const WOMEN_VE_EARN_LANDINGS = [
     faqs: [
       {
         q: '¿Cuál es el retiro mínimo en Sigo?',
-        a: 'El retiro mínimo es de 75 USD en ganancias acumuladas. Además debes completar la verificación de identidad (KYC) y elegir transferencia bancaria o cripto (USDC) como método de cobro.',
+        a: 'El retiro mínimo es de 20 USD en ganancias acumuladas. Además debes completar la verificación de identidad (KYC) y elegir transferencia bancaria o cripto (USDT o USDC) como método de cobro.',
       },
       {
         q: '¿Cuándo se paga mi solicitud de retiro?',
-        a: 'Las ganancias se retienen 72 horas antes de poder solicitarse. Las solicitudes se procesan en un lote mensual el día 5 y se marcan como pagadas solo cuando el pago se realiza de verdad.',
+        a: 'Las ganancias se retienen 72 horas antes de poder solicitarse. Las solicitudes se procesan en un lote semanal del lunes y se marcan como pagadas solo cuando el pago se realiza de verdad.',
       },
       {
         q: '¿Puedo cobrar por cripto o por banco?',
-        a: 'Sí. Los pagos se realizan por transferencia bancaria o cripto (USDC), según el método disponible para tu país. Verifica tus datos antes de solicitar el retiro y no compartas contraseñas ni códigos de verificación.',
+        a: 'Sí. Los pagos se realizan por transferencia bancaria o cripto (USDT o USDC), según el método disponible para tu país. Verifica tus datos antes de solicitar el retiro y no compartas contraseñas ni códigos de verificación.',
       },
       {
         q: '¿Por qué todavía no puedo retirar mis ganancias?',
-        a: 'Puede faltar llegar a 75 USD, completar el KYC, esperar las 72 horas de retención o que tu método de pago esté habilitado. Hasta entonces tus ganancias siguen registradas en tu cartera.',
+        a: 'Puede faltar llegar a 20 USD, completar el KYC, esperar las 72 horas de retención o que tu método de pago esté habilitado. Hasta entonces tus ganancias siguen registradas en tu cartera.',
       },
       {
         q: '¿Sigo me pide pagar para retirar?',

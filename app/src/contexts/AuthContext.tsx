@@ -3,7 +3,11 @@ import type { Session, User } from '@supabase/supabase-js';
 import { isAdminUserId } from '@/config/admin';
 import { stopActivitySession } from '@/features/activity/tracker';
 import { rememberAccount } from '@/features/auth/savedAccounts';
+import { resetBulkSendAccess } from '@/features/bulkMessage/api';
+import { notifyImpersonationEnd } from '@/features/impersonation/api';
+import { clearImpersonationMark, readImpersonationMark } from '@/features/impersonation/store';
 import { unregisterCurrentPushDevice } from '@/features/notifications/push';
+import { resetLiveStores } from '@/features/lives/liveStore';
 import { markPresenceOffline } from '@/features/presence/api';
 import { supabase } from '@/services/supabase';
 
@@ -21,6 +25,21 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/**
+ * Kayıtlı hesaplar listesine ekleme yalnızca gerçek hesaplar içindir. Yönetici
+ * hesap takası (impersonation) hedef hesap adına açılmış AYRI bir oturumdur;
+ * hedef hesap lobiye eklenmez. Aktif oturum takas hedefi değilse bayat takas
+ * kaydı (ör. takas oturumu düşüp yönetici yeniden giriş yaptıysa) temizlenir.
+ */
+async function rememberIfNotImpersonation(nextSession: Session, refresh: boolean): Promise<void> {
+  const mark = await readImpersonationMark();
+  if (mark) {
+    if (mark.targetUserId === nextSession.user?.id) return;
+    await clearImpersonationMark();
+  }
+  await rememberAccount(nextSession, refresh);
+}
+
 export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
@@ -31,14 +50,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
       .getSession()
       .then(({ data }) => {
         setSession(data.session);
-        if (data.session) void rememberAccount(data.session, true);
+        if (data.session) void rememberIfNotImpersonation(data.session, true);
       })
       .finally(() => setLoading(false));
 
     const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
       if (nextSession) {
-        void rememberAccount(
+        void rememberIfNotImpersonation(
           nextSession,
           event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'USER_UPDATED'
         );
@@ -82,16 +101,35 @@ export function AuthProvider({ children }: PropsWithChildren) {
         // Oturum kapatmadan önce hesabı cihaz listesine kaydet; yerel çıkış
         // yenileme belirtecini geçersiz kılmaz, lobiden tekrar girilebilir.
         const { data } = await supabase.auth.getSession();
-        if (data.session) {
+        const mark = await readImpersonationMark();
+        const impersonating = Boolean(
+          mark && data.session && mark.targetUserId === data.session.user.id
+        );
+        if (data.session && !impersonating) {
           await rememberAccount(data.session, false);
           // Ziyaretçi oturumu kapatılır; günün ilk oturumuysa Telegram "Çıkış"
           // bildirimi Worker tarafından gönderilir.
           await stopActivitySession('logout');
         }
+        if (impersonating && mark) {
+          // Takas oturumundan tam çıkış: hedef hesap lobiye eklenmez; kapanış
+          // denetim kaydı bekleyen yönetici belirteciyle en iyi çabayla yazılır.
+          await clearImpersonationMark();
+          void notifyImpersonationEnd({
+            adminAccessToken: mark.adminAccessToken,
+            targetUserId: mark.targetUserId,
+            outcome: 'signed_out',
+          });
+        }
         await unregisterCurrentPushDevice();
         // Oturum silinmeden önce çevrimdışı işaretle; cleanup sırasında JWT
         // geçersiz olacağı için bu çağrı burada yapılmalı.
         await markPresenceOffline().catch(() => undefined);
+        // Yayın belleği bir sonraki hesaba taşınmasın: liste, kendi yayını
+        // ve oda anahtarları birlikte düşürülür.
+        resetLiveStores();
+        // Toplu mesaj kapısı bir sonraki hesaba taşınmasın (oturum önbelleği).
+        resetBulkSendAccess();
         await supabase.auth.signOut({ scope: 'local' });
       },
     };

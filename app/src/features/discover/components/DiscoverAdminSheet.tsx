@@ -9,17 +9,16 @@ import { adminErrorMessage, adminRpc } from '@/features/admin/api';
 import { InfoBanner, Sheet } from '@/features/admin/ui';
 import type { FeedAdminAccess } from '@/features/feed/adminAccess';
 import { countryName, getCountry } from '@/features/countries/helpers';
-import { useI18n } from '@/i18n';
+import { useI18n, type TranslationKey } from '@/i18n';
 import type { HiddenDiscoverUser } from '../adminHiddenUsers';
 import type { DiscoverUser } from '../types';
 
 type SheetStep = 'menu' | 'global';
 
-const GLOBAL_STEP_META = {
-  title: 'Profili herkesten gizle',
-  description:
-    'Profil tüm kullanıcıların keşfet listelerinden kaldırılır. Hesap kısıtlanmaz; gerekçe zorunludur ve denetim kaydına yazılır.',
-  confirm: 'Herkesten gizle',
+const GLOBAL_STEP_KEYS: { title: TranslationKey; description: TranslationKey; confirm: TranslationKey } = {
+  title: 'discoverAdmin.hideGlobalTitle',
+  description: 'discoverAdmin.hideGlobalDescription',
+  confirm: 'discoverAdmin.hideGlobalConfirm',
 };
 
 interface DiscoverAdminSheetProps {
@@ -100,7 +99,7 @@ function DiscoverAdminSheetInner({
   onGlobalHidden,
   onOpenHidden,
 }: DiscoverAdminSheetProps & { target: DiscoverUser }) {
-  const { language } = useI18n();
+  const { t, language } = useI18n();
   const [step, setStep] = useState<SheetStep>('menu');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -123,7 +122,7 @@ function DiscoverAdminSheetInner({
     if (busy) return;
     const trimmed = reason.trim();
     if (trimmed.length < 3) {
-      setError('Gerekçe en az 3 karakter olmalı.');
+      setError(t('adminActions.reasonMin'));
       return;
     }
     setBusy(true);
@@ -145,11 +144,11 @@ function DiscoverAdminSheetInner({
   return (
     <Sheet
       visible
-      title={step === 'global' ? GLOBAL_STEP_META.title : 'Yönetici işlemleri'}
+      title={step === 'global' ? t(GLOBAL_STEP_KEYS.title) : t('adminActions.title')}
       subtitle={
         step === 'global'
-          ? `@${target.username} · ${GLOBAL_STEP_META.description}`
-          : `@${target.username} · Yönetici yetkisiyle keşfet listesinden doğrudan işlem yap`
+          ? `@${target.username} · ${t(GLOBAL_STEP_KEYS.description)}`
+          : `@${target.username} · ${t('adminActions.discoverSubtitle')}`
       }
       onClose={close}
       footer={
@@ -161,14 +160,14 @@ function DiscoverAdminSheetInner({
               </AppText>
             ) : null}
             <Button
-              label={busy ? 'İşleniyor…' : GLOBAL_STEP_META.confirm}
+              label={busy ? t('adminActions.processing') : t(GLOBAL_STEP_KEYS.confirm)}
               variant="danger"
               loading={busy}
               disabled={reason.trim().length < 3}
               onPress={() => void submitGlobal()}
             />
             <Button
-              label="Vazgeç"
+              label={t('common.cancel')}
               variant="secondary"
               disabled={busy}
               onPress={() => setStep('menu')}
@@ -200,11 +199,11 @@ function DiscoverAdminSheetInner({
             </View>
           </View>
 
-          <SectionLabel>GİZLENEN İÇERİK</SectionLabel>
+          <SectionLabel>{t('discoverAdmin.sectionHidden')}</SectionLabel>
           <ActionRow
             icon="eye-off-outline"
-            label="Sadece benden gizle"
-            hint="Yalnızca senin keşfet listenden kaldırır; diğer kullanıcılar görmeye devam eder"
+            label={t('discoverAdmin.hideSelf')}
+            hint={t('discoverAdmin.hideSelfHint')}
             onPress={() => {
               onLocalHide(target);
               onClose();
@@ -214,16 +213,16 @@ function DiscoverAdminSheetInner({
             <ActionRow
               icon="earth-outline"
               tone="danger"
-              label="Herkesten gizle"
-              hint="Profil tüm kullanıcıların keşfet listesinden kaldırılır; gerekçe zorunlu"
+              label={t('discoverAdmin.hideGlobalConfirm')}
+              hint={t('discoverAdmin.hideGlobalHint')}
               onPress={openGlobal}
             />
           ) : null}
           {hiddenCount > 0 && onOpenHidden ? (
             <ActionRow
               icon="albums-outline"
-              label={`Gizlenen profiller (${hiddenCount})`}
-              hint="Sadece benden gizlediğin profilleri geri göster"
+              label={t('discoverAdmin.hiddenProfilesLabel', { count: hiddenCount })}
+              hint={t('discoverAdmin.hiddenProfilesHint')}
               onPress={() => {
                 onClose();
                 onOpenHidden();
@@ -236,21 +235,20 @@ function DiscoverAdminSheetInner({
       {step === 'global' ? (
         <View style={{ gap: spacing.sm }}>
           <AppText variant="caption" color={colors.textSecondary}>
-            İşlem nedeni (zorunlu)
+            {t('adminActions.reasonRequired')}
           </AppText>
           <TextInput
             value={reason}
             onChangeText={setReason}
             editable={!busy}
-            placeholder="Nedenini kısaca yazın…"
+            placeholder={t('adminActions.reasonPlaceholder')}
             placeholderTextColor={colors.muted}
             multiline
             maxLength={500}
             style={styles.reasonInput}
           />
           <InfoBanner>
-            Bu işlem yönetici denetim kaydına (kim, ne zaman, gerekçe) yazılır. Profili keşfette
-            yeniden göstermek için kullanıcı yönetiminden geri açabilirsin.
+            {t('discoverAdmin.globalInfo')}
           </InfoBanner>
         </View>
       ) : null}
@@ -273,43 +271,45 @@ export function HiddenDiscoverUsersSheet({
   onRestore,
   onRestoreAll,
 }: HiddenDiscoverUsersSheetProps) {
+  const { t, locale } = useI18n();
   if (!visible) return null;
+  const unknownUser = t('common.user').toLocaleLowerCase(locale);
   return (
     <Sheet
       visible
-      title="Gizlenen profiller"
-      subtitle="Sadece benden gizlediğin keşfet profilleri. Geri gösterdiğinde listende yeniden görünürler."
+      title={t('discoverAdmin.hiddenSheetTitle')}
+      subtitle={t('discoverAdmin.hiddenSheetSubtitle')}
       onClose={onClose}
       footer={
         entries.length > 0 ? (
-          <Button label="Tümünü geri göster" variant="secondary" onPress={onRestoreAll} />
+          <Button label={t('discoverAdmin.restoreAll')} variant="secondary" onPress={onRestoreAll} />
         ) : undefined
       }
     >
       {entries.length === 0 ? (
         <AppText variant="caption" color={colors.textSecondary}>
-          Gizlenen profil yok.
+          {t('discoverAdmin.hiddenEmpty')}
         </AppText>
       ) : (
         entries.map((entry) => (
           <View key={entry.id} style={styles.hiddenRow}>
             <View style={{ flex: 1, gap: 2 }}>
               <AppText variant="caption" style={{ fontWeight: '700' }} numberOfLines={1}>
-                {entry.displayName || `@${entry.username || 'kullanıcı'}`}
+                {entry.displayName || `@${entry.username || unknownUser}`}
               </AppText>
               <AppText variant="small" color={colors.textSecondary} numberOfLines={1}>
-                @{entry.username || 'kullanici'}
+                @{entry.username || unknownUser}
               </AppText>
             </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Profili geri göster"
+              accessibilityLabel={t('discoverAdmin.restoreProfileA11y')}
               onPress={() => onRestore(entry.id)}
               style={({ pressed }) => [styles.restoreButton, pressed ? { opacity: 0.75 } : null]}
             >
               <Ionicons name="eye-outline" size={15} color={colors.accent} />
               <AppText variant="caption" color={colors.accent}>
-                Geri göster
+                {t('discoverAdmin.restore')}
               </AppText>
             </Pressable>
           </View>

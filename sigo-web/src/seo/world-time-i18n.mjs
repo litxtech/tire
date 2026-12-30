@@ -23,7 +23,7 @@ export const WORLD_TIME_I18N = {
       directoryIntro: 'Choose a country to open its own live clock page with time zone details, sharing tips and answers.',
       sections: [
         ['Live world clock across time zones', 'The world is divided into time zones, so when it is morning in New York it can already be evening in Tokyo. Each clock on this page uses the IANA time zone for that place and updates every second in your browser, including daylight saving changes. Use the country list to open a dedicated page for any country.'],
-        ['Sharing from your country on Sigo', 'Sigo lets adults 18+ discover people nearby by approximate distance, send private messages, share photos and voice notes, and translate conversations inside the chat. You can share moments from your country — food, music, daily life, language tips — with people you meet, and move to a voice or video call only when both of you agree. There is no public feed and no follower count.'],
+        ['Sharing from your country on Sigo', 'Sigo lets adults 18+ discover people nearby by approximate distance, send private messages, share photos and voice notes, and translate conversations inside the chat. You can share moments from your country — food, music, daily life, language tips — with people you meet, and move to a voice or video call only when both of you agree. There is no public follower count.'],
         ['Plan conversations across borders', 'Before you message someone in another time zone, check their local clock and avoid late-night or early-morning messages unless they are happy to receive them. Keep your exact address, workplace and live location private, respect local language and culture, and use block and report if anything feels wrong. Sigo works on iOS, Android and the web with the same account.'],
       ],
       faqs: [
@@ -41,7 +41,7 @@ export const WORLD_TIME_I18N = {
       otherZonesTitle: 'Time zones in {country}',
       sections: [
         ['Live time in {country}', '{country} uses the {zone} time zone for its main clock, shown here for {city}. Local time can change with daylight saving in some places; the clock on this page follows the official time zone rules and refreshes every second in your browser, so you always see the current time.'],
-        ['Sharing from {country} on Sigo', 'You can share your day, photos, voice notes and language tips from {country} in private chats on Sigo. Meet adults 18+ by approximate distance, send messages with in-chat translation when languages differ, and start a voice or video call only when both people agree — never from a public feed or random roulette.'],
+        ['Sharing from {country} on Sigo', 'You can share your day, photos, voice notes and language tips from {country} in private chats on Sigo. Meet adults 18+ by approximate distance, send messages with in-chat translation when languages differ, and start a voice or video call only when both people agree, from a chat rather than a feed post.'],
         ['Good timing across time zones', 'Check the clock before messaging someone in another country and avoid writing during their late night unless they have invited it. Keep your home address, workplace and live location private, and use block and report if a conversation feels uncomfortable. Your account works on iOS, Android and the web.'],
       ],
       faqs: [
@@ -99,7 +99,7 @@ export const WORLD_TIME_I18N = {
       otherZonesTitle: '{country} içindeki saat dilimleri',
       sections: [
         ['{country} için canlı saat', '{country} ana saati için {zone} saat dilimini kullanır; burada {city} için gösterilir. Bazı yerlerde yerel saat yaz saati uygulamasıyla değişebilir; bu sayfadaki saat resmî saat dilimi kurallarını izler ve tarayıcında her saniye yenilenir, böylece her zaman güncel saati görürsün.'],
-        ['{country} üzerinden Sigo ile paylaşım', '{country} içinden gününü, fotoğraflarını, sesli notlarını ve dil ipuçlarını Sigo’daki özel sohbetlerde paylaşabilirsin. 18+ yetişkinlerle yaklaşık mesafeyle tanış, diller farklıysa sohbet içi çeviriyle mesajlaş ve sesli veya görüntülü aramaya yalnızca iki taraf da istediğinde geç — herkese açık akıştan veya rastgele ruletten değil.'],
+        ['{country} üzerinden Sigo ile paylaşım', '{country} içinden gününü, fotoğraflarını, sesli notlarını ve dil ipuçlarını Sigo’daki özel sohbetlerde paylaşabilirsin. 18+ yetişkinlerle yaklaşık mesafeyle tanış, diller farklıysa sohbet içi çeviriyle mesajlaş ve sesli veya görüntülü aramaya yalnızca iki taraf da istediğinde geç — paylaşımdan veya rastgele ruletten değil.'],
         ['Saat dilimleri arasında doğru zamanlama', 'Başka bir ülkedeki birine yazmadan önce saate bak ve davet etmedikçe onun gecesinde mesaj atmaktan kaçın. Ev adresini, iş yerini ve canlı konumunu gizli tut; sohbet rahatsız ediciyse engelle ve bildir araçlarını kullan. Hesabın iOS, Android ve webde çalışır.'],
       ],
       faqs: [
@@ -139,7 +139,7 @@ export const WORLD_TIME_I18N = {
       directoryIntro: 'Elige un país para abrir su propia página de reloj en vivo con datos del huso horario, consejos para compartir y respuestas.',
       sections: [
         ['Reloj mundial en vivo entre husos horarios', 'El mundo está dividido en husos horarios: cuando es de mañana en Nueva York, en Tokio ya puede ser de noche. Cada reloj de esta página usa el huso horario IANA de ese lugar y se actualiza cada segundo en tu navegador, incluidos los cambios de horario de verano. Usa la lista de países para abrir una página propia de cualquier país.'],
-        ['Compartir desde tu país en Sigo', 'Sigo permite a adultos 18+ descubrir personas cercanas por distancia aproximada, enviar mensajes privados, compartir fotos y notas de voz y traducir conversaciones dentro del chat. Puedes compartir momentos de tu país —comida, música, vida diaria, consejos de idioma— con las personas que conozcas y pasar a una llamada de voz o vídeo solo cuando ambos quieran. No hay feed público ni contador de seguidores.'],
+        ['Compartir desde tu país en Sigo', 'Sigo permite a adultos 18+ descubrir personas cercanas por distancia aproximada, enviar mensajes privados, compartir fotos y notas de voz y traducir conversaciones dentro del chat. Puedes compartir momentos de tu país —comida, música, vida diaria, consejos de idioma— con las personas que conozcas y pasar a una llamada de voz o vídeo solo cuando ambos quieran. El feed es opcional y no hay contador de seguidores.'],
         ['Planificar conversaciones entre fronteras', 'Antes de escribir a alguien en otro huso horario, mira su reloj local y evita mensajes de madrugada salvo que le guste recibirlos. Mantén privados tu dirección exacta, tu trabajo y tu ubicación en vivo, respeta el idioma y la cultura local y usa bloquear y reportar si algo te incomoda. Sigo funciona en iOS, Android y web con la misma cuenta.'],
       ],
       faqs: [
@@ -197,7 +197,7 @@ export const WORLD_TIME_I18N = {
       directoryIntro: 'اختر بلداً لفتح صفحة ساعته المباشرة الخاصة مع تفاصيل المنطقة الزمنية ونصائح المشاركة والأجوبة.',
       sections: [
         ['ساعة عالمية مباشرة عبر المناطق الزمنية', 'ينقسم العالم إلى مناطق زمنية؛ فحين يصبح الصباح في نيويورك قد يكون المساء في طوكيو. تستخدم كل ساعة في هذه الصفحة المنطقة الزمنية الرسمية IANA لذلك المكان وتُحدَّث كل ثانية في متصفحك، بما في ذلك تغييرات التوقيت الصيفي. استخدم قائمة البلدان لفتح صفحة مخصصة لأي بلد.'],
-        ['المشاركة من بلدك على Sigo', 'يتيح Sigo للبالغين 18+ اكتشاف أشخاص قريبين حسب المسافة التقريبية، وإرسال رسائل خاصة، ومشاركة الصور والملاحظات الصوتية، وترجمة المحادثات داخل الدردشة. يمكنك مشاركة لحظات من بلدك — الطعام والموسيقى والحياة اليومية ونصائح اللغة — مع من تتعرف إليهم، والانتقال إلى مكالمة صوتية أو مرئية فقط عندما يوافق الطرفان. لا توجد خلاصة عامة ولا عدد متابعين.'],
+        ['المشاركة من بلدك على Sigo', 'يتيح Sigo للبالغين 18+ اكتشاف أشخاص قريبين حسب المسافة التقريبية، وإرسال رسائل خاصة، ومشاركة الصور والملاحظات الصوتية، وترجمة المحادثات داخل الدردشة. يمكنك مشاركة لحظات من بلدك — الطعام والموسيقى والحياة اليومية ونصائح اللغة — مع من تتعرف إليهم، والانتقال إلى مكالمة صوتية أو مرئية فقط عندما يوافق الطرفان. الخلاصة اختيارية ولا يوجد عدد متابعين.'],
         ['خطط لمحادثات عبر الحدود', 'قبل مراسلة شخص في منطقة زمنية أخرى، تحقق من ساعته المحلية وتجنب الرسائل في وقت متأخر من الليل أو مبكراً جداً إلا إذا رحب بذلك. احتفظ بعنوانك الدقيق ومكان عملك وموقعك المباشر خاصاً، واحترم اللغة والثقافة المحلية، واستخدم الحظر والإبلاغ إذا شعرت بأي إزعاج. يعمل Sigo على iOS وAndroid والويب بالحساب نفسه.'],
       ],
       faqs: [
@@ -255,7 +255,7 @@ export const WORLD_TIME_I18N = {
       directoryIntro: 'Pumili ng bansa para buksan ang sarili nitong live clock page na may detalye ng time zone, tips sa pagbabahagi at mga sagot.',
       sections: [
         ['Live world clock sa mga time zone', 'Hinahati ang mundo sa mga time zone, kaya kapag umaga sa New York ay maaaring gabi na sa Tokyo. Ginagamit ng bawat orasan dito ang IANA time zone ng lugar at nag-a-update bawat segundo sa browser mo, kasama ang pagbabago sa daylight saving. Gamitin ang listahan ng bansa para buksan ang page ng kahit anong bansa.'],
-        ['Pagbabahagi mula sa iyong bansa sa Sigo', 'Pinapayagan ng Sigo ang adultong 18+ na tumuklas ng mga taong malapit sa pamamagitan ng tinatayang distansya, magpadala ng pribadong mensahe, magbahagi ng litrato at voice note, at mag-translate ng usapan sa loob ng chat. Maaari kang magbahagi ng mga sandali mula sa iyong bansa — pagkain, musika, pang-araw-araw na buhay, tips sa wika — sa mga makikilala mo, at lumipat sa voice o video call kapag pareho ninyong gusto. Walang public feed at walang bilang ng followers.'],
+        ['Pagbabahagi mula sa iyong bansa sa Sigo', 'Pinapayagan ng Sigo ang adultong 18+ na tumuklas ng mga taong malapit sa pamamagitan ng tinatayang distansya, magpadala ng pribadong mensahe, magbahagi ng litrato at voice note, at mag-translate ng usapan sa loob ng chat. Maaari kang magbahagi ng mga sandali mula sa iyong bansa — pagkain, musika, pang-araw-araw na buhay, tips sa wika — sa mga makikilala mo, at lumipat sa voice o video call kapag pareho ninyong gusto. Opsyonal ang feed at walang bilang ng followers.'],
         ['Magplano ng usapan sa ibayong bansa', 'Bago mag-message sa ibang time zone, tingnan ang lokal nilang oras at iwasan ang late-night o madaling-araw na mensahe maliban kung gusto nila. Itago ang eksaktong address, trabaho at live location, igalang ang lokal na wika at kultura, at gamitin ang block at report kapag may hindi komportable. Gumagana ang Sigo sa iOS, Android at web sa iisang account.'],
       ],
       faqs: [
@@ -273,7 +273,7 @@ export const WORLD_TIME_I18N = {
       otherZonesTitle: 'Mga time zone sa {country}',
       sections: [
         ['Live na oras sa {country}', 'Ginagamit ng {country} ang {zone} time zone para sa pangunahing orasan nito, na ipinapakita dito para sa {city}. Maaaring magbago ang lokal na oras dahil sa daylight saving sa ilang lugar; sinusunod ng orasan sa page na ito ang opisyal na time zone rules at nag-a-update bawat segundo sa browser mo, kaya laging tama ang nakikitang oras.'],
-        ['Pagbabahagi mula sa {country} sa Sigo', 'Maaari kang magbahagi ng iyong araw, litrato, voice note at tips sa wika mula sa {country} sa mga pribadong chat sa Sigo. Makipagkita sa adultong 18+ ayon sa tinatayang distansya, magpadala ng mensahe na may translation sa chat kapag magkaiba ang wika, at magsimula ng voice o video call lamang kapag parehong pumayag — hindi mula sa public feed o random roulette.'],
+        ['Pagbabahagi mula sa {country} sa Sigo', 'Maaari kang magbahagi ng iyong araw, litrato, voice note at tips sa wika mula sa {country} sa mga pribadong chat sa Sigo. Makipagkita sa adultong 18+ ayon sa tinatayang distansya, magpadala ng mensahe na may translation sa chat kapag magkaiba ang wika, at magsimula ng voice o video call lamang kapag parehong pumayag — mula sa chat, hindi mula sa feed post.'],
         ['Tamang oras sa pagitan ng time zones', 'Tingnan ang orasan bago mag-message sa ibang bansa at iwasan ang hatinggabi o madaling-araw nila maliban kung inanyayahan ka. Itago ang address ng bahay, trabaho at live location, at gamitin ang block at report kapag hindi komportable ang usapan. Gumagana ang account mo sa iOS, Android at web.'],
       ],
       faqs: [
@@ -313,7 +313,7 @@ export const WORLD_TIME_I18N = {
       directoryIntro: 'Escolha um país para abrir sua própria página de relógio ao vivo com detalhes do fuso horário, dicas para compartilhar e respostas.',
       sections: [
         ['Relógio mundial ao vivo entre fusos horários', 'O mundo é dividido em fusos horários: quando é manhã em Nova York, em Tóquio já pode ser noite. Cada relógio desta página usa o fuso horário IANA daquele lugar e atualiza a cada segundo no seu navegador, incluindo mudanças de horário de verão. Use a lista de países para abrir uma página própria de qualquer país.'],
-        ['Compartilhar do seu país no Sigo', 'O Sigo permite que adultos 18+ descubram pessoas próximas por distância aproximada, enviem mensagens privadas, compartilhem fotos e notas de voz e traduzam conversas dentro do chat. Você pode compartilhar momentos do seu país — comida, música, vida cotidiana, dicas de idioma — com quem conhecer, e passar para uma chamada de voz ou vídeo só quando ambos concordarem. Não há feed público nem contador de seguidores.'],
+        ['Compartilhar do seu país no Sigo', 'O Sigo permite que adultos 18+ descubram pessoas próximas por distância aproximada, enviem mensagens privadas, compartilhem fotos e notas de voz e traduzam conversas dentro do chat. Você pode compartilhar momentos do seu país — comida, música, vida cotidiana, dicas de idioma — com quem conhecer, e passar para uma chamada de voz ou vídeo só quando ambos concordarem. O feed é opcional e não há contador de seguidores.'],
         ['Planeje conversas entre países', 'Antes de mandar mensagem para alguém em outro fuso, veja o relógio local e evite mensagens de madrugada ou muito cedo, a menos que a pessoa tenha convidado. Mantenha privados seu endereço exato, trabalho e localização ao vivo, respeite o idioma e a cultura locais e use bloquear e denunciar se algo incomodar. O Sigo funciona no iOS, Android e web com a mesma conta.'],
       ],
       faqs: [
@@ -371,7 +371,7 @@ export const WORLD_TIME_I18N = {
       directoryIntro: 'Choisissez un pays pour ouvrir sa propre page d’horloge en direct avec les détails du fuseau horaire, des conseils de partage et des réponses.',
       sections: [
         ['Horloge mondiale en direct par fuseau horaire', 'Le monde est divisé en fuseaux horaires : quand il est matin à New York, il peut déjà être soir à Tokyo. Chaque horloge de cette page utilise le fuseau horaire IANA du lieu et se met à jour chaque seconde dans votre navigateur, y compris les changements d’heure d’été. Utilisez la liste des pays pour ouvrir une page dédiée à n’importe quel pays.'],
-        ['Partager depuis votre pays sur Sigo', 'Sigo permet aux adultes 18+ de découvrir des personnes proches par distance approximative, d’envoyer des messages privés, de partager photos et notes vocales et de traduire les conversations dans le chat. Vous pouvez partager des moments de votre pays — cuisine, musique, vie quotidienne, astuces linguistiques — avec les personnes rencontrées, et passer à un appel vocal ou vidéo seulement quand vous êtes deux à le vouloir. Pas de fil public ni de compteur d’abonnés.'],
+        ['Partager depuis votre pays sur Sigo', 'Sigo permet aux adultes 18+ de découvrir des personnes proches par distance approximative, d’envoyer des messages privés, de partager photos et notes vocales et de traduire les conversations dans le chat. Vous pouvez partager des moments de votre pays — cuisine, musique, vie quotidienne, astuces linguistiques — avec les personnes rencontrées, et passer à un appel vocal ou vidéo seulement quand vous êtes deux à le vouloir. Le fil est optionnel ni de compteur d’abonnés.'],
         ['Planifier des conversations entre pays', 'Avant d’écrire à quelqu’un dans un autre fuseau, regardez son horloge locale et évitez les messages au milieu de la nuit ou tôt le matin, sauf si la personne les invite. Gardez privés votre adresse exacte, votre lieu de travail et votre position en direct, respectez la langue et la culture locales et utilisez bloquer et signaler en cas de gêne. Sigo fonctionne sur iOS, Android et le web avec le même compte.'],
       ],
       faqs: [
@@ -429,7 +429,7 @@ export const WORLD_TIME_I18N = {
       directoryIntro: 'Wähle ein Land, um seine eigene Live-Uhr-Seite mit Zeitzonen-Details, Tipps zum Teilen und Antworten zu öffnen.',
       sections: [
         ['Live-Weltzeituhr über Zeitzonen hinweg', 'Die Welt ist in Zeitzonen geteilt: Wenn in New York Morgen ist, kann in Tokio schon Abend sein. Jede Uhr auf dieser Seite nutzt die IANA-Zeitzone des Ortes und aktualisiert sich jede Sekunde in deinem Browser, einschließlich Sommerzeitwechseln. Über die Länderliste öffnest du eine eigene Seite für jedes Land.'],
-        ['Aus deinem Land mit Sigo teilen', 'Sigo ermöglicht Erwachsenen ab 18, Menschen in der Nähe per ungefährer Entfernung zu entdecken, private Nachrichten zu senden, Fotos und Sprachnachrichten zu teilen und Gespräche im Chat zu übersetzen. Du kannst Momente aus deinem Land teilen — Essen, Musik, Alltag, Sprachtipps — und nur dann zu einem Sprach- oder Videoanruf wechseln, wenn beide zustimmen. Es gibt keinen öffentlichen Feed und keine Follower-Zahl.'],
+        ['Aus deinem Land mit Sigo teilen', 'Sigo ermöglicht Erwachsenen ab 18, Menschen in der Nähe per ungefährer Entfernung zu entdecken, private Nachrichten zu senden, Fotos und Sprachnachrichten zu teilen und Gespräche im Chat zu übersetzen. Du kannst Momente aus deinem Land teilen — Essen, Musik, Alltag, Sprachtipps — und nur dann zu einem Sprach- oder Videoanruf wechseln, wenn beide zustimmen. Der Feed ist optional, und es gibt keine Follower-Zahl.'],
         ['Gespräche über Grenzen planen', 'Bevor du jemandem in einer anderen Zeitzone schreibst, prüfe die lokale Uhr und vermeide Nachrichten mitten in der Nacht oder früh morgens, außer sie sind willkommen. Halte deine genaue Adresse, Arbeitsstelle und deinen Live-Standort privat, respektiere Sprache und Kultur vor Ort und nutze Blockieren und Melden, wenn sich etwas unangenehm anfühlt. Sigo läuft mit demselben Konto auf iOS, Android und im Web.'],
       ],
       faqs: [
@@ -603,7 +603,7 @@ export const WORLD_TIME_I18N = {
       directoryIntro: 'Pilih negara untuk membuka halaman jam langsungnya sendiri beserta detail zona waktu, tips berbagi, dan jawaban.',
       sections: [
         ['Jam dunia langsung lintas zona waktu', 'Dunia dibagi ke dalam zona waktu, jadi saat pagi di New York bisa sudah malam di Tokyo. Setiap jam di halaman ini memakai zona waktu IANA tempat tersebut dan diperbarui setiap detik di perambanmu, termasuk perubahan waktu musim panas. Gunakan daftar negara untuk membuka halaman khusus negara mana pun.'],
-        ['Berbagi dari negaramu di Sigo', 'Sigo memungkinkan orang dewasa 18+ menemukan orang di sekitar berdasarkan jarak perkiraan, mengirim pesan pribadi, berbagi foto dan catatan suara, serta menerjemahkan percakapan di dalam obrolan. Kamu bisa berbagi momen dari negaramu — makanan, musik, keseharian, tips bahasa — dengan orang yang kamu temui, dan beralih ke panggilan suara atau video hanya saat keduanya setuju. Tidak ada feed publik dan tidak ada jumlah pengikut.'],
+        ['Berbagi dari negaramu di Sigo', 'Sigo memungkinkan orang dewasa 18+ menemukan orang di sekitar berdasarkan jarak perkiraan, mengirim pesan pribadi, berbagi foto dan catatan suara, serta menerjemahkan percakapan di dalam obrolan. Kamu bisa berbagi momen dari negaramu — makanan, musik, keseharian, tips bahasa — dengan orang yang kamu temui, dan beralih ke panggilan suara atau video hanya saat keduanya setuju. Feed bersifat opsional dan tidak ada jumlah pengikut.'],
         ['Rencanakan percakapan lintas negara', 'Sebelum mengirim pesan ke seseorang di zona waktu lain, cek jam lokalnya dan hindari pesan tengah malam atau dini hari kecuali mereka mengundang. Jaga alamat lengkap, tempat kerja, dan lokasi langsung tetap pribadi, hormati bahasa dan budaya setempat, dan gunakan blokir serta laporkan jika ada yang tidak nyaman. Sigo berjalan di iOS, Android, dan web dengan akun yang sama.'],
       ],
       faqs: [
@@ -661,7 +661,7 @@ export const WORLD_TIME_I18N = {
       directoryIntro: 'เลือกประเทศเพื่อเปิดหน้าหอนาฬิกาสดของประเทศนั้นพร้อมรายละเอียดเขตเวลา เคล็ดลับการแชร์ และคำตอบ',
       sections: [
         ['นาฬิกาโลกสดข้ามเขตเวลา', 'โลกแบ่งเป็นเขตเวลา เมื่อเป็นเช้าที่นิวยอร์กอาจเป็นเย็นที่โตเกียวแล้ว นาฬิกาทุกเรือนในหน้านี้ใช้เขตเวลา IANA ของสถานที่นั้นและอัปเดตทุกวินาทีในเบราว์เซอร์ของคุณ รวมถึงการเปลี่ยนเวลาออมแสง ใช้รายชื่อประเทศเพื่อเปิดหน้าของประเทศใดก็ได้'],
-        ['แชร์จากประเทศของคุณบน Sigo', 'Sigo ให้ผู้ใหญ่อายุ 18+ ค้นพบผู้คนใกล้เคียงตามระยะทางโดยประมาณ ส่งข้อความส่วนตัว แชร์รูปภาพและข้อความเสียง และแปลบทสนทนาในแชท คุณสามารถแชร์ช่วงเวลาจากประเทศของคุณ เช่น อาหาร ดนตรี ชีวิตประจำวัน และเคล็ดลับภาษา กับคนที่พบ และเปลี่ยนไปโทรด้วยเสียงหรือวิดีโอเมื่อทั้งสองฝ่ายตกลงกันเท่านั้น ไม่มีฟีดสาธารณะและไม่มีจำนวนผู้ติดตาม'],
+        ['แชร์จากประเทศของคุณบน Sigo', 'Sigo ให้ผู้ใหญ่อายุ 18+ ค้นพบผู้คนใกล้เคียงตามระยะทางโดยประมาณ ส่งข้อความส่วนตัว แชร์รูปภาพและข้อความเสียง และแปลบทสนทนาในแชท คุณสามารถแชร์ช่วงเวลาจากประเทศของคุณ เช่น อาหาร ดนตรี ชีวิตประจำวัน และเคล็ดลับภาษา กับคนที่พบ และเปลี่ยนไปโทรด้วยเสียงหรือวิดีโอเมื่อทั้งสองฝ่ายตกลงกันเท่านั้น ฟีดสาธารณะเลือกได้และไม่มีจำนวนผู้ติดตาม'],
         ['วางแผนสนทนาข้ามประเทศ', 'ก่อนส่งข้อความถึงคนในเขตเวลาอื่น ให้ดูเวลาท้องถิ่นของเขา และเลี่ยงข้อความช่วงดึกหรือเช้าตรู่ เว้นแต่เขายินดี เก็บที่อยู่จริง ที่ทำงาน และตำแหน่งสดของคุณเป็นความลับ เคารพภาษาและวัฒนธรรมท้องถิ่น และใช้การบล็อกและการรายงานเมื่อรู้สึกไม่สบายใจ Sigo ทำงานบน iOS, Android และเว็บด้วยบัญชีเดียวกัน'],
       ],
       faqs: [
@@ -835,7 +835,7 @@ export const WORLD_TIME_I18N = {
       directoryIntro: '选择一个国家，打开其专属实时时钟页面，查看时区详情、分享提示和常见问答。',
       sections: [
         ['跨时区的实时世界时钟', '世界分为不同时区，所以纽约是早晨时东京可能已是夜晚。此页面的每个时钟都使用该地区的 IANA 时区，并在浏览器中每秒更新，包括夏令时变化。使用国家列表可打开任意国家的专属页面。'],
-        ['从你的国家在 Sigo 上分享', 'Sigo 让 18+ 成年人按大致距离发现附近的人、发送私密消息、分享照片和语音消息，并在聊天内翻译对话。你可以与遇到的人分享来自你所在国家的时刻——美食、音乐、日常生活、语言提示，并且只有在双方都同意时才转为语音或视频通话。没有公开动态，也没有粉丝数。'],
+        ['从你的国家在 Sigo 上分享', 'Sigo 让 18+ 成年人按大致距离发现附近的人、发送私密消息、分享照片和语音消息，并在聊天内翻译对话。你可以与遇到的人分享来自你所在国家的时刻——美食、音乐、日常生活、语言提示，并且只有在双方都同意时才转为语音或视频通话。公开动态可选，也没有粉丝数。'],
         ['规划跨时区对话', '在给另一个时区的人发消息前，先看对方的当地时间；除非对方欢迎，避免深夜或清晨发消息。将准确住址、工作地点和实时位置保密，尊重当地语言和文化，如果感到不适请使用屏蔽和举报。Sigo 使用同一账号在 iOS、Android 和网页上运行。'],
       ],
       faqs: [
@@ -893,7 +893,7 @@ export const WORLD_TIME_I18N = {
       directoryIntro: 'Pilih negara untuk membuka halaman jam langsungnya sendiri dengan butiran zon waktu, tip berkongsi dan jawapan.',
       sections: [
         ['Jam dunia langsung merentas zon waktu', 'Dunia dibahagikan kepada zon waktu, jadi apabila pagi di New York mungkin sudah malam di Tokyo. Setiap jam di halaman ini menggunakan zon waktu IANA bagi tempat itu dan dikemas kini setiap saat dalam pelayar anda, termasuk perubahan waktu musim panas. Gunakan senarai negara untuk membuka halaman khusus mana-mana negara.'],
-        ['Berkongsi dari negara anda di Sigo', 'Sigo membolehkan orang dewasa 18+ menemui orang berdekatan mengikut jarak anggaran, menghantar mesej peribadi, berkongsi foto dan nota suara serta menterjemah perbualan dalam sembang. Anda boleh berkongsi momen dari negara anda — makanan, muzik, kehidupan harian, tip bahasa — dengan orang yang ditemui, dan beralih ke panggilan suara atau video hanya apabila kedua-duanya bersetuju. Tiada suapan awam dan tiada bilangan pengikut.'],
+        ['Berkongsi dari negara anda di Sigo', 'Sigo membolehkan orang dewasa 18+ menemui orang berdekatan mengikut jarak anggaran, menghantar mesej peribadi, berkongsi foto dan nota suara serta menterjemah perbualan dalam sembang. Anda boleh berkongsi momen dari negara anda — makanan, muzik, kehidupan harian, tip bahasa — dengan orang yang ditemui, dan beralih ke panggilan suara atau video hanya apabila kedua-duanya bersetuju. Suapan adalah pilihan dan tiada bilangan pengikut.'],
         ['Rancang perbualan merentas sempadan', 'Sebelum menghantar mesej kepada seseorang di zon waktu lain, semak jam tempatan mereka dan elakkan mesej lewat malam atau awal pagi melainkan mereka mengalu-alukannya. Simpan alamat penuh, tempat kerja dan lokasi langsung sebagai peribadi, hormati bahasa dan budaya tempatan, dan gunakan sekat serta lapor jika tidak selesa. Sigo berfungsi di iOS, Android dan web dengan akaun yang sama.'],
       ],
       faqs: [

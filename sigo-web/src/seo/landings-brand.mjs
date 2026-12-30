@@ -29,15 +29,15 @@ export const BRAND_LANDINGS = [
         'Sigo Chat (sigochat.com) is a private 18+ social discovery app: nearby profiles, one-to-one messages, optional video or voice calls and built-in translation. Not Sugo.',
     },
     'Sigo Chat: private conversations with people nearby.',
-    'Sigo Chat is the web and mobile home of Sigo — an 18+ app for meeting adults nearby and talking privately. There is no public feed, no follower race and no pressure to turn on the camera. Official apps are listed at sigochat.com and published by LitxTech.',
+    'Sigo Chat is the web and mobile home of Sigo — an 18+ app for meeting adults nearby and talking privately. Chats stay between two people, there is no public follower race and no pressure to turn on the camera; posting and live rooms are optional. Official apps are listed at sigochat.com and published by LitxTech.',
     [
       {
         h: 'What you can do on Sigo Chat',
         p: 'Browse nearby profiles by approximate distance, read a short bio and start a private one-to-one conversation. Share photos, videos and voice notes inside the chat, use built-in translation when you speak different languages, and move to a voice or video call only when both people agree.',
       },
       {
-        h: 'Why there is no public feed',
-        p: 'Sigo is built around private messaging instead of public performance. There is no timeline to scroll, no trending page and no public follower count. That keeps conversations calmer and makes it easier to say hello at your own pace.',
+        h: 'Why chat comes before the feed',
+        p: 'Sigo is built around private messaging first. The feed and live rooms are there when you want them, but there is no public follower count or trending leaderboard, so conversations stay calmer and saying hello happens at your own pace.',
       },
       {
         h: 'Is Sigo the same as Sugo?',
@@ -77,7 +77,7 @@ export const BRAND_LANDINGS = [
       },
       {
         h: 'Sigo is built for private one-to-one chat',
-        p: 'Sigo centres on nearby adult profiles, private messages, optional voice and video calls started from inside a chat, and built-in translation. There is no public feed, no follower ranking and no group party room.',
+        p: 'Sigo centres on nearby adult profiles, private messages, optional voice and video calls started from inside a chat, and built-in translation. There is no follower ranking, and the app is built around one-to-one chat rather than crowded party rooms.',
       },
       {
         h: 'SUGO is built around voice chat rooms',
@@ -106,7 +106,7 @@ export const BRAND_LANDINGS = [
     {
       title: 'Sugo alternative — A private, 1v1 alternative called Sigo',
       description:
-        'Looking for a Sugo alternative? Sigo offers private one-to-one chat, nearby adult profiles, optional video calls and built-in translation — with no public feed and no group rooms.',
+        'Looking for a Sugo alternative? Sigo offers private one-to-one chat, nearby adult profiles, optional video calls and built-in translation — chat first, not party rooms.',
     },
     'A Sugo alternative built around private chat.',
     'If group voice rooms are not what you need, Sigo is a separate app that takes a quieter route: private conversations with people nearby, optional calls and clear privacy controls. It is not Su-go and it is not affiliated with SUGO.',
@@ -121,7 +121,7 @@ export const BRAND_LANDINGS = [
       },
       {
         h: 'Private by default, nearby by design',
-        p: 'Nearby discovery shows an approximate distance, not your exact location, and there is no public feed or follower count. Sigo is free to download on iOS and Android, and the same account works in the web app.',
+        p: 'Nearby discovery shows an approximate distance, not your exact location, and there is no public follower count. Sigo is free to download on iOS and Android, and the same account works in the web app.',
       },
     ],
     [
@@ -151,15 +151,15 @@ export const BRAND_LANDINGS = [
         'Sigo Chat (sigochat.com), 18+ yetişkinler için özel mesajlaşma, yakındaki profiller, isteğe bağlı görüntülü veya sesli arama ve yerleşik çeviri sunan bir uygulamadır. Sugo değildir.',
     },
     'Sigo Chat: yakınındaki insanlarla özel sohbet.',
-    'Sigo Chat, Sigo\'nun web ve mobil uygulamasıdır. 18 yaş üstü yetişkinlerin yanındaki kişilerle tanışıp özel sohbet ettiği, herkese açık akışın ve takipçi yarışının olmadığı bir uygulamadır. Resmi uygulamalar sigochat.com\'da listelenir ve LitxTech tarafından yayımlanır.',
+    'Sigo Chat, Sigo\'nun web ve mobil uygulamasıdır. 18 yaş üstü yetişkinlerin yanındaki kişilerle tanışıp özel sohbet ettiği; sohbetin iki kişi arasında kaldığı, takipçi yarışının olmadığı, paylaşım ve canlı odaların isteğe bağlı olduğu bir uygulamadır. Resmi uygulamalar sigochat.com\'da listelenir ve LitxTech tarafından yayımlanır.',
     [
       {
         h: 'Sigo Chat\'te neler yapabilirsin?',
         p: 'Yaklaşık mesafeye göre yakındaki profillere göz at, kısa biyografiyi oku ve bire bir özel sohbete başla. Sohbet içinde fotoğraf, video ve sesli not paylaş; farklı dillerdeyseniz yerleşik çeviriyi kullan; görüntülü ya da sesli aramaya yalnızca iki taraf da istediğinde geç.',
       },
       {
-        h: 'Neden herkese açık akış yok?',
-        p: 'Sigo sahne alma değil, özel mesajlaşma üzerine kurulu. Kaydırılacak bir zaman tüneli, popülerler sayfası veya herkese açık takipçi sayısı yok. Bu da sohbeti sakinleştirir ve "merhaba" demeyi kendi temposuna bırakır.',
+        h: 'Neden önce özel sohbet?',
+        p: 'Sigo sahne alma değil, özel mesajlaşma üzerine kurulu. İsteyenler için isteğe bağlı paylaşım ve canlı odalar var; ama herkese açık takipçi sıralaması yok. Bu da sohbeti sakinleştirir ve "merhaba" demeyi kendi temposuna bırakır.',
       },
       {
         h: 'Sigo ile Sugo aynı şey mi?',
@@ -199,7 +199,7 @@ export const BRAND_LANDINGS = [
       },
       {
         h: 'Sigo özel bire bir sohbet için kurulmuş',
-        p: 'Sigo; yakındaki yetişkin profilleri, özel mesajları, sohbet içinden başlatılan isteğe bağlı sesli/görüntülü aramayı ve yerleşik çeviriyi merkeze alır. Herkese açık akış, takipçi sıralaması veya grup parti odası yoktur.',
+        p: 'Sigo; yakındaki yetişkin profilleri, özel mesajları, sohbet içinden başlatılan isteğe bağlı sesli/görüntülü aramayı ve yerleşik çeviriyi merkeze alır. Takipçi sıralaması yoktur; kalabalık parti odaları yerine iki kişilik sohbet ön planda, paylaşım ve canlı yayın isteğe bağlı.',
       },
       {
         h: 'SUGO sesli sohbet odalarına odaklanır',
@@ -228,7 +228,7 @@ export const BRAND_LANDINGS = [
     {
       title: 'Sugo Alternatifi: Global Video Chat | Sigo',
       description:
-        'Sugo alternatifi ararken özel bire bir sohbet isteyenler için Sigo: yakındaki yetişkin profilleri, isteğe bağlı görüntülü arama, yerleşik çeviri ve gizlilik kontrolleri. Grup odası yok.',
+        'Sugo alternatifi olarak Sigo: yakındaki yetişkin profilleri, isteğe bağlı görüntülü arama, yerleşik çeviri ve gizlilik kontrolü; grup odası değil bire bir sohbet.',
     },
     'Grup odaları yerine özel sohbete odaklanan bir Sugo alternatifi.',
     'Sesli parti odaları aradığın şey değilse Sigo farklı bir yol seçer: yakınındaki kişilerle özel sohbet, isteğe bağlı arama ve net gizlilik kontrolleri. Sigo SUGO ile bağlantılı değildir; kendi yayıncısı ve kendi mağaza kaydı vardır.',
@@ -243,7 +243,7 @@ export const BRAND_LANDINGS = [
       },
       {
         h: 'Varsayılan olarak gizli, tasarım gereği yakın',
-        p: 'Yakındaki kişiler ekranı tam konumunu değil yaklaşık mesafeyi gösterir; herkese açık akış veya takipçi sayısı yoktur. Sigo iOS ve Android\'e ücretsiz indirilir, aynı hesap web uygulamasında da çalışır.',
+        p: 'Yakındaki kişiler ekranı tam konumunu değil yaklaşık mesafeyi gösterir; herkese açık takipçi sayısı yoktur. Sigo iOS ve Android\'e ücretsiz indirilir, aynı hesap web uygulamasında da çalışır.',
       },
     ],
     [
@@ -395,15 +395,15 @@ export const BRAND_LANDINGS = [
         'سيغو شات (sigochat.com) تطبيق تعارف اجتماعي للبالغين 18+: ملفات قريبة، رسائل خاصة فردية، مكالمات صوت وفيديو اختيارية وترجمة مدمجة. ليس تطبيق Sugo.',
     },
     'سيغو شات: محادثات خاصة مع أشخاص قريبين منك.',
-    'سيغو شات هو الاسم العربي لموقع وتطبيق Sigo، منصة للبالغين 18 عاماً فأكثر للتعرف على أشخاص قريبين والتحدث بشكل خاص. لا يوجد منشور عام ولا سباق متابعين ولا ضغط لتشغيل الكاميرا. التطبيقات الرسمية مدرجة على sigochat.com وتنشرها LitxTech.',
+    'سيغو شات هو الاسم العربي لموقع وتطبيق Sigo، منصة للبالغين 18 عاماً فأكثر للتعرف على أشخاص قريبين والتحدث بشكل خاص. تبقى الرسائل بين شخصين، ولا يوجد سباق متابعين ولا ضغط لتشغيل الكاميرا؛ النشر وغرف البث اختيارية. التطبيقات الرسمية مدرجة على sigochat.com وتنشرها LitxTech.',
     [
       {
         h: 'ماذا يمكنك أن تفعل في سيغو شات؟',
         p: 'تصفح الملفات القريبة حسب المسافة التقريبية، واقرأ نبذة قصيرة وابدأ محادثة خاصة فردية. شارك الصور والفيديو والرسائل الصوتية داخل الدردشة، واستخدم الترجمة المدمجة عند اختلاف اللغة، وانتقل إلى مكالمة صوتية أو فيديو فقط عندما يوافق الطرفان.',
       },
       {
-        h: 'لماذا لا يوجد منشور عام؟',
-        p: 'صُمم Sigo حول الرسائل الخاصة لا حول الاستعراض العلني. لا يوجد شريط منشورات للتمرير ولا صفحة رائجة ولا عدد متابعين علني. هذا يجعل المحادثات أهدأ ويترك لك حرية بدء الحديث بسرعتك.',
+        h: 'لماذا تبدأ المحادثة برسالة خاصة؟',
+        p: 'صُمم Sigo حول الرسائل الخاصة لا حول الاستعراض العلني. شريط المنشورات وغرف البث متاحة عند رغبتك، لكن لا يوجد عدد متابعين علني ولا لوحة صدارة. هذا يجعل المحادثات أهدأ ويترك لك حرية بدء الحديث بسرعتك.',
       },
       {
         h: 'هل Sigo هو نفسه Sugo؟',
@@ -443,7 +443,7 @@ export const BRAND_LANDINGS = [
       },
       {
         h: 'Sigo مبني للدردشة الخاصة الفردية',
-        p: 'يركز Sigo على الملفات القريبة للبالغين، والرسائل الخاصة، ومكالمات الصوت والفيديو الاختيارية التي تبدأ من داخل الدردشة، والترجمة المدمجة. لا يوجد منشور عام ولا ترتيب متابعين ولا غرف حفلات جماعية.',
+        p: 'يركز Sigo على الملفات القريبة للبالغين، والرسائل الخاصة، ومكالمات الصوت والفيديو الاختيارية التي تبدأ من داخل الدردشة، والترجمة المدمجة. لا يوجد ترتيب متابعين، والتطبيق مبني على المحادثة الفردية أكثر من غرف الحفلات الجماعية.',
       },
       {
         h: 'SUGO يركز على غرف الدردشة الصوتية',
@@ -472,7 +472,7 @@ export const BRAND_LANDINGS = [
     {
       title: 'بديل Sugo — Sigo للدردشة الخاصة والمكالمات الاختيارية',
       description:
-        'تبحث عن بديل Sugo؟ يقدم Sigo دردشة خاصة فردية وملفات قريبة للبالغين ومكالمات فيديو اختيارية وترجمة مدمجة، بدون منشور عام ولا غرف جماعية. ليس تابعاً لـ SUGO.',
+        'تبحث عن بديل Sugo؟ يقدم Sigo دردشة خاصة فردية وملفات قريبة للبالغين ومكالمات فيديو اختيارية وترجمة مدمجة، مع منشور اختياري وغرف جماعية عند الرغبة. ليس تابعاً لـ SUGO.',
     },
     'بديل Sugo يقوم على الدردشة الخاصة.',
     'إن لم تكن غرف الصوت الجماعية ما تبحث عنه، فـ Sigo يقترح طريقاً أهدأ: محادثات خاصة مع أشخاص قريبين، ومكالمات اختيارية، وأدوات خصوصية واضحة. Sigo تطبيق منفصل وغير تابع لـ SUGO ولا يدّعي تمثيله.',
@@ -487,7 +487,7 @@ export const BRAND_LANDINGS = [
       },
       {
         h: 'خصوصية افتراضية وقرب مصمم بعناية',
-        p: 'يعرض اكتشاف الأشخاص القريبين مسافة تقريبية لا موقعك الدقيق، ولا يوجد منشور عام أو عدد متابعين. التحميل مجاني على iOS وأندرويد، ونفس الحساب يعمل على تطبيق الويب.',
+        p: 'يعرض اكتشاف الأشخاص القريبين مسافة تقريبية لا موقعك الدقيق، ولا يوجد عدد متابعين علني. التحميل مجاني على iOS وأندرويد، ونفس الحساب يعمل على تطبيق الويب.',
       },
     ],
     [
@@ -517,14 +517,14 @@ export const BRAND_LANDINGS = [
         'Ang Sigo Chat (sigochat.com) ay social discovery app para sa 18+: malapit na profile, pribadong 1v1 mensahe, opsyonal na video o voice call at built-in translation. Hindi ito Sugo.',
     },
     'Sigo Chat: pribadong usapan sa mga taong malapit sa iyo.',
-    'Ang Sigo Chat ay ang web at mobile na bahay ng Sigo — isang 18+ app para makilala ang mga adultong malapit sa iyo at makipag-usap nang pribado. Walang public feed, walang takbuhan sa followers at walang pilit na magbukas ng camera. Ang mga opisyal na app ay nakalista sa sigochat.com at inilalathala ng LitxTech.',
+    'Ang Sigo Chat ay ang web at mobile na bahay ng Sigo — isang 18+ app para makilala ang mga adultong malapit sa iyo at makipag-usap nang pribado. Opsyonal ang feed, walang takbuhan sa followers at walang pilit na magbukas ng camera. Ang mga opisyal na app ay nakalista sa sigochat.com at inilalathala ng LitxTech.',
     [
       {
         h: 'Ano ang kaya mong gawin sa Sigo Chat',
         p: 'Mag-browse ng malapit na profile gamit ang tinatayang distansya, basahin ang maikling bio at magsimula ng pribadong 1v1 usapan. Magpadala ng litrato, video at voice note sa loob ng chat, gamitin ang built-in translation kapag magkaiba ang wika, at lumipat sa voice o video call kapag pareho ninyong gusto.',
       },
       {
-        h: 'Bakit walang public feed',
+        h: 'Bakit chat-first ang Sigo',
         p: 'Nakatuon ang Sigo sa pribadong mensahe, hindi sa pagpapasikat. Walang timeline na i-scroll, walang trending page at walang pampublikong bilang ng followers. Mas kalmado ang usapan at makakapag-hello ka sa sarili mong bilis.',
       },
       {
@@ -565,7 +565,7 @@ export const BRAND_LANDINGS = [
       },
       {
         h: 'Ang Sigo ay para sa pribadong 1v1 chat',
-        p: 'Nakasentro ang Sigo sa malapit na adult profile, pribadong mensahe, opsyonal na voice at video call na nagsisimula sa loob ng chat, at built-in translation. Walang public feed, walang ranking ng followers at walang group party room.',
+        p: 'Nakasentro ang Sigo sa malapit na adult profile, pribadong mensahe, opsyonal na voice at video call na nagsisimula sa loob ng chat, at built-in translation. Walang ranking ng followers; ang feed at ang group rooms ay opsyonal.',
       },
       {
         h: 'Ang SUGO ay nakasentro sa voice chat rooms',
@@ -594,7 +594,7 @@ export const BRAND_LANDINGS = [
     {
       title: 'Sugo alternative — Sigo para sa pribadong 1v1 chat',
       description:
-        'Naghahanap ng Sugo alternative? Nag-aalok ang Sigo ng pribadong 1v1 chat, malapit na adult profile, opsyonal na video call at built-in translation, walang public feed o group room.',
+        'Naghahanap ng Sugo alternative? Nag-aalok ang Sigo ng pribadong 1v1 chat, malapit na adult profile, opsyonal na video call at built-in translation, opsyonal ang feed at ang group rooms.',
     },
     'Isang Sugo alternative na nakasentro sa pribadong chat.',
     'Kung hindi group voice rooms ang kailangan mo, may ibang daan ang Sigo: pribadong usapan sa mga taong malapit, opsyonal na tawag at malinaw na privacy controls. Hiwalay ang Sigo at hindi ito konektado sa SUGO.',
@@ -609,7 +609,7 @@ export const BRAND_LANDINGS = [
       },
       {
         h: 'Pribado bilang default, malapit bilang disenyo',
-        p: 'Tinatayang distansya lang ang ipinapakita ng nearby discovery, hindi ang eksaktong lokasyon, at walang public feed o follower count. Libre ang Sigo sa iOS at Android, at gumagana ang parehong account sa web app.',
+        p: 'Tinatayang distansya lang ang ipinapakita ng nearby discovery, hindi ang eksaktong lokasyon, at opsyonal ang feed, walang follower count. Libre ang Sigo sa iOS at Android, at gumagana ang parehong account sa web app.',
       },
     ],
     [
@@ -639,14 +639,14 @@ export const BRAND_LANDINGS = [
         'O Sigo Chat (sigochat.com) é um app de descoberta social 18+: perfis próximos, mensagens privadas 1 a 1, chamadas opcionais de vídeo ou voz e tradução integrada. Não é o Sugo.',
     },
     'Sigo Chat: conversas privadas com pessoas por perto.',
-    'O Sigo Chat é a casa web e mobile do Sigo — um app 18+ para conhecer adultos por perto e conversar em particular. Sem feed público, sem corrida de seguidores e sem pressão para ligar a câmera. Os apps oficiais estão listados em sigochat.com e são publicados pela LitxTech.',
+    'O Sigo Chat é a casa web e mobile do Sigo — um app 18+ para conhecer adultos por perto e conversar em particular. As conversas ficam entre duas pessoas, sem corrida de seguidores e sem pressão para ligar a câmera; publicar e entrar em lives é opcional. Os apps oficiais estão listados em sigochat.com e são publicados pela LitxTech.',
     [
       {
         h: 'O que você pode fazer no Sigo Chat',
         p: 'Explore perfis próximos por distância aproximada, leia a bio e comece uma conversa privada 1 a 1. Compartilhe fotos, vídeos e notas de voz no chat, use a tradução integrada quando falarem idiomas diferentes e passe para chamada de voz ou vídeo só quando os dois quiserem.',
       },
       {
-        h: 'Por que não existe feed público',
+        h: 'Por que o feed é opcional',
         p: 'O Sigo é feito para mensagens privadas, não para exibição pública. Não há linha do tempo para rolar, nem página em alta, nem contador público de seguidores. As conversas ficam mais calmas e você diz oi no seu tempo.',
       },
       {
@@ -687,7 +687,7 @@ export const BRAND_LANDINGS = [
       },
       {
         h: 'O Sigo é feito para chat privado 1 a 1',
-        p: 'O Sigo gira em torno de perfis adultos próximos, mensagens privadas, chamadas de voz e vídeo opcionais iniciadas dentro do chat e tradução integrada. Não há feed público, ranking de seguidores nem sala de festa em grupo.',
+        p: 'O Sigo gira em torno de perfis adultos próximos, mensagens privadas, chamadas de voz e vídeo opcionais iniciadas dentro do chat e tradução integrada. O feed é opcional, ranking de seguidores nem sala de festa em grupo.',
       },
       {
         h: 'O SUGO é focado em salas de voz',
@@ -716,7 +716,7 @@ export const BRAND_LANDINGS = [
     {
       title: 'Alternativa ao Sugo — Sigo, chat privado e chamadas opcionais',
       description:
-        'Procurando uma alternativa ao Sugo? O Sigo oferece chat privado 1 a 1, perfis adultos próximos, chamadas de vídeo opcionais e tradução integrada, sem feed público nem salas em grupo.',
+        'Alternativa ao Sugo com chat privado 1 a 1: perfis adultos próximos, chamadas de vídeo opcionais e tradução integrada; conversa primeiro, festa em grupo depois.',
     },
     'Uma alternativa ao Sugo focada em chat privado.',
     'Se salas de voz em grupo não são o que você procura, o Sigo propõe um caminho mais tranquilo: conversas privadas com pessoas por perto, chamadas opcionais e controles de privacidade claros. O Sigo não tem vínculo com o SUGO.',
@@ -731,7 +731,7 @@ export const BRAND_LANDINGS = [
       },
       {
         h: 'Privado por padrão, próximo por design',
-        p: 'A descoberta próxima mostra distância aproximada, não sua localização exata, e não há feed público nem contagem de seguidores. O Sigo é grátis no iOS e Android, e a mesma conta funciona no app web.',
+        p: 'A descoberta próxima mostra distância aproximada, não sua localização exata, e o feed é opcional e não há contagem de seguidores. O Sigo é grátis no iOS e Android, e a mesma conta funciona no app web.',
       },
     ],
     [
@@ -761,14 +761,14 @@ export const BRAND_LANDINGS = [
         'Sigo Chat (sigochat.com) 18+ वयस्कों के लिए सोशल डिस्कवरी ऐप है: आसपास की प्रोफाइल, प्राइवेट 1-1 मैसेज, वैकल्पिक वीडियो या वॉइस कॉल और बिल्ट-इन ट्रांसलेशन। यह Sugo नहीं है।',
     },
     'Sigo Chat: आसपास के लोगों से प्राइवेट बातचीत।',
-    'Sigo Chat, Sigo का वेब और मोबाइल घर है — 18+ वयस्कों के लिए एक ऐप जहाँ आप आसपास के लोगों से मिलते हैं और निजी तौर पर बात करते हैं। कोई पब्लिक फीड नहीं, फॉलोअर की रेस नहीं और कैमरा ऑन करने का दबाव नहीं। आधिकारिक ऐप sigochat.com पर लिंक हैं और इन्हें LitxTech प्रकाशित करता है।',
+    'Sigo Chat, Sigo का वेब और मोबाइल घर है — 18+ वयस्कों के लिए एक ऐप जहाँ आप आसपास के लोगों से मिलते हैं और निजी तौर पर बात करते हैं। पब्लिक फीड वैकल्पिक है, फॉलोअर की रेस नहीं और कैमरा ऑन करने का दबाव नहीं। आधिकारिक ऐप sigochat.com पर लिंक हैं और इन्हें LitxTech प्रकाशित करता है।',
     [
       {
         h: 'Sigo Chat पर आप क्या कर सकते हैं',
         p: 'अनुमानित दूरी के आधार पर आसपास की प्रोफाइल देखें, छोटा बायो पढ़ें और प्राइवेट 1-1 बातचीत शुरू करें। चैट के अंदर फोटो, वीडियो और वॉइस नोट भेजें, अलग भाषा होने पर बिल्ट-इन ट्रांसलेशन का उपयोग करें और वॉइस या वीडियो कॉल पर तभी जाएँ जब दोनों राज़ी हों।',
       },
       {
-        h: 'पब्लिक फीड क्यों नहीं है',
+        h: 'पब्लिक फीड क्यों वैकल्पिक है',
         p: 'Sigo दिखावे के बजाय प्राइवेट मैसेजिंग पर बना है। स्क्रॉल करने के लिए टाइमलाइन, ट्रेंडिंग पेज या सार्वजनिक फॉलोअर काउंट नहीं है। इससे बातचीत शांत रहती है और आप अपनी रफ़्तार से हैलो कह सकते हैं।',
       },
       {
@@ -809,7 +809,7 @@ export const BRAND_LANDINGS = [
       },
       {
         h: 'Sigo प्राइवेट 1-1 चैट के लिए बना है',
-        p: 'Sigo आसपास की वयस्क प्रोफाइल, प्राइवेट मैसेज, चैट के अंदर से शुरू होने वाली वैकल्पिक वॉइस/वीडियो कॉल और बिल्ट-इन ट्रांसलेशन पर केंद्रित है। कोई पब्लिक फीड, फॉलोअर रैंकिंग या ग्रुप पार्टी रूम नहीं है।',
+        p: 'Sigo आसपास की वयस्क प्रोफाइल, प्राइवेट मैसेज, चैट के अंदर से शुरू होने वाली वैकल्पिक वॉइस/वीडियो कॉल और बिल्ट-इन ट्रांसलेशन पर केंद्रित है। पब्लिक फीड वैकल्पिक है; फॉलोअर रैंकिंग या ग्रुप पार्टी रेस नहीं है।',
       },
       {
         h: 'SUGO वॉइस चैट रूम पर केंद्रित है',
@@ -838,7 +838,7 @@ export const BRAND_LANDINGS = [
     {
       title: 'Sugo का विकल्प — प्राइवेट 1-1 चैट के लिए Sigo',
       description:
-        'Sugo का विकल्प ढूँढ रहे हैं? Sigo प्राइवेट 1-1 चैट, आसपास की वयस्क प्रोफाइल, वैकल्पिक वीडियो कॉल और बिल्ट-इन ट्रांसलेशन देता है — बिना पब्लिक फीड और ग्रुप रूम के।',
+        'Sugo का विकल्प ढूँढ रहे हैं? Sigo प्राइवेट 1-1 चैट, आसपास की वयस्क प्रोफाइल, वैकल्पिक वीडियो कॉल और बिल्ट-इन ट्रांसलेशन देता है — वैकल्पिक पब्लिक फीड और ग्रुप रूम के।',
     },
     'ग्रुप रूम की जगह प्राइवेट चैट पर बना Sugo विकल्प।',
     'अगर ग्रुप वॉइस रूम आपकी ज़रूरत नहीं है, तो Sigo एक अलग रास्ता चुनता है: आसपास के लोगों से प्राइवेट बातचीत, वैकल्पिक कॉल और साफ़ प्राइवेसी कंट्रोल। Sigo, SUGO से जुड़ा नहीं है।',
@@ -853,7 +853,7 @@ export const BRAND_LANDINGS = [
       },
       {
         h: 'डिफ़ॉल्ट रूप से प्राइवेट, डिज़ाइन से आसपास',
-        p: 'नियरबाय डिस्कवरी सटीक लोकेशन नहीं, अनुमानित दूरी दिखाती है; कोई पब्लिक फीड या फॉलोअर काउंट नहीं है। Sigo iOS और Android पर मुफ़्त है और वही अकाउंट वेब ऐप में भी चलता है।',
+        p: 'नियरबाय डिस्कवरी सटीक लोकेशन नहीं, अनुमानित दूरी दिखाती है; पब्लिक फीड वैकल्पिक है, फॉलोअर काउंट नहीं है। Sigo iOS और Android पर मुफ़्त है और वही अकाउंट वेब ऐप में भी चलता है।',
       },
     ],
     [

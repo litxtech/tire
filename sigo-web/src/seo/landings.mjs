@@ -23,6 +23,8 @@ import { VS_COMPETITOR_LANDINGS } from './landings-vs-competitors.mjs';
 import { CALL_EXTRA_LANDINGS } from './landings-call-extra.mjs';
 import { LANG_GAP_LANDINGS } from './landings-lang-gaps.mjs';
 import { GROWTH_CALL_LANDINGS, GROWTH_CALL_TOPICS } from './landings-growth-call.mjs';
+import { LIVE_LANDINGS, LIVE_TOPICS } from './landings-live.mjs';
+import { MONEY_LANDINGS, MONEY_TOPICS } from './landings-money-countries.mjs';
 import { COIN_LANDINGS, COIN_LANDING_TOPICS } from './landings-coins.mjs';
 import { WOMEN_ES_LANDINGS } from './landings-women-es.mjs';
 import { WOMEN_EN_LANDINGS } from './landings-women-en.mjs';
@@ -37,6 +39,7 @@ import { SEARCH_VARIANTS_LANDINGS, SEARCH_VARIANT_TOPICS } from './landings-sear
 import { NIGHT_VIDEO_LANDINGS, NIGHT_VIDEO_TOPICS } from './landings-night-video.mjs';
 import { THEMATIC_LANDINGS, THEMATIC_TOPICS } from './landings-thematic.mjs';
 import { HELP_LANDINGS, HELP_TOPICS } from './landings-help.mjs';
+import { NO_REG_LANDINGS, NO_REG_TOPICS } from './landings-no-registration.mjs';
 import { GLOBAL_COUNTRY_TOPICS, globalCountryLanding } from './country-topics.mjs';
 import { LANGUAGE_PRACTICE_LANDINGS, LANGUAGE_PRACTICE_TOPICS } from './landings-language-practice.mjs';
 import { HOBBY_LANDINGS, HOBBY_TOPICS } from './landings-hobbies.mjs';
@@ -90,6 +93,15 @@ export const LANDING_TOPICS = [
   'coomeetAlt',
   'emeraldAlt',
   'hollaAlt',
+  'chametAlt',
+  'micoAlt',
+  'whoChatAlt',
+  'livuAlt',
+  'livemeAlt',
+  'tumileAlt',
+  'plamfyAlt',
+  'tantanAlt',
+  'berlinChatAlt',
   'vsAzar',
   'vsOmetv',
   'bestVideoApps',
@@ -106,6 +118,7 @@ export const LANDING_TOPICS = [
   ...NIGHT_VIDEO_TOPICS,
   ...THEMATIC_TOPICS,
   ...HELP_TOPICS,
+  ...NO_REG_TOPICS,
   ...GLOBAL_COUNTRY_TOPICS,
   ...LANGUAGE_PRACTICE_TOPICS,
   ...HOBBY_TOPICS,
@@ -120,6 +133,8 @@ export const LANDING_TOPICS = [
   ...IDENTITY_COUNTRY_TOPICS,
   'newFriends',
   ...GROWTH_CALL_TOPICS,
+  ...LIVE_TOPICS,
+  ...MONEY_TOPICS,
   ...COIN_LANDING_TOPICS,
   // Women-first safety clusters. Topics are shared across languages so the
   // hreflang cluster pairs EN with FIL, and FR with AR.
@@ -157,13 +172,13 @@ export const LANDINGS = [
     language: 'en',
     topic: 'onlineChat',
     meta: {
-      title: 'Sigo online chat — Private conversations, no public feed',
+      title: 'Sigo online chat — Private 18+ chat, feed optional',
       description:
         'Chat online with people nearby on Sigo. Private text conversations, photo and video sharing, built-in translation and no public wall. Free to download, 18+.',
     },
     h1: 'Online chat that stays between you two.',
     intro:
-      'Sigo is a text-first way to meet adults nearby. There is no public timeline to perform on and no follower count to chase — just a private conversation you can start when you are ready and leave when you are not.',
+      'Sigo is a text-first way to meet adults nearby. There is no feed to perform on and no follower count to chase — just a private conversation you can start when you are ready and leave when you are not.',
     sections: [
       {
         h: 'Start with a message, not a performance',
@@ -189,7 +204,7 @@ export const LANDINGS = [
       },
       {
         q: 'Does Sigo have a public feed?',
-        a: 'No. Sigo has no public timeline and no public follower count. Your messages stay in private conversations.',
+        a: 'The feed is optional and there is no public follower count. Your messages stay in private conversations.',
       },
     ],
   },
@@ -286,7 +301,7 @@ export const LANDINGS = [
     },
     h1: 'Private messaging, built for real conversations.',
     intro:
-      'Sigo keeps your messages, media and group chats inside the conversation. There is no public wall to manage and no audience to perform for — only the people you chose to talk to.',
+      'Sigo keeps your messages, media and group chats inside the conversation. There is no public wall you have to manage and no audience you have to perform for — only the people you chose to talk to.',
     sections: [
       {
         h: 'Media stays in the chat',
@@ -491,7 +506,7 @@ export const LANDINGS = [
     meta: {
       title: 'Canlı Sohbet — Yakınındaki Kişilerle 1v1 Özel Sohbet | Sigo',
       description:
-        "Hemen canlı sohbete başla: yakınındaki gerçek profillerle özel yazış, fotoğraf ve video paylaş, sohbeti çevir. Ücretsiz, 18+, herkese açık akış yok.",
+        "Hemen canlı sohbete başla: yakınındaki gerçek profillerle özel yazış, fotoğraf ve video paylaş, sohbeti çevir. Ücretsiz, 18+, paylaşım isteğe bağlı.",
     },
     h1: 'İkinizin arasında kalan online sohbet.',
     intro:
@@ -520,7 +535,7 @@ export const LANDINGS = [
         a: 'Evet. Yakındaki kişiler yaklaşık mesafeyle gösterilir; adresin veya kesin konumun paylaşılmaz. Konum iznini cihazından ve uygulamadan değiştirebilirsin.',
       },
       {
-        q: 'Sigo’da herkese açık akış var mı?',
+        q: 'Sigo’da isteğe bağlı paylaşım var mı?',
         a: 'Hayır. Herkese açık zaman tüneli ve takipçi sayısı yoktur. Mesajların özel konuşmalarda kalır.',
       },
     ],
@@ -571,7 +586,7 @@ export const LANDINGS = [
     language: 'tr',
     topic: 'video',
     meta: {
-      title: 'Görüntülü Sohbet — Canlı 1v1 Görüntülü ve Sesli Arama | Sigo',
+      title: 'Görüntülü Sohbet — Ücretsiz 1v1 Görüntülü ve Sesli Arama | Sigo',
       description:
         "Önce yazış, hazır olduğunda sohbetten 1v1 görüntülü veya sesli aramaya geç. Arama içi sohbet, webde çeviri, herkese açık profilden arama yok. 18+.",
     },
@@ -664,7 +679,7 @@ export const LANDINGS = [
     sections: [
       {
         h: 'Gece için sakin bir ritim',
-        p: 'Sigo’da herkese açık akış, takipçi sayısı veya popülerlik yarışı yok. Gece girdiğinde yakınındaki yetişkin profillerine göz atar, ilgini çekene özel bir mesaj yazarsın. Cevap gelmezse bu bir başarısızlık değil; sohbetin zamanlaması ikinize ait.',
+        p: 'Sigo’da isteğe bağlı paylaşım, takipçi sayısı veya popülerlik yarışı yok. Gece girdiğinde yakınındaki yetişkin profillerine göz atar, ilgini çekene özel bir mesaj yazarsın. Cevap gelmezse bu bir başarısızlık değil; sohbetin zamanlaması ikinize ait.',
       },
       {
         h: 'Gece görüntülü arama, karşılıklı istekle',
@@ -701,9 +716,9 @@ export const LANDINGS = [
     language: 'ar',
     topic: 'onlineChat',
     meta: {
-      title: 'Sigo للدردشة عبر الإنترنت — محادثات خاصة بلا موجز عام',
+      title: 'Sigo للدردشة عبر الإنترنت — محادثات خاصة بموجز اختياري',
       description:
-        'تحدّث عبر الإنترنت مع أشخاص قريبين منك على Sigo. محادثات خاصة، مشاركة صور وفيديو، ترجمة داخلية وبلا حائط عام. مجاني للبالغين 18+.',
+        'تحدّث عبر الإنترنت مع أشخاص قريبين منك على Sigo. محادثات خاصة، مشاركة صور وفيديو، ترجمة داخلية وبحائط اختياري. مجاني للبالغين 18+.',
     },
     h1: 'دردشة عبر الإنترنت تبقى بينكما.',
     intro:
@@ -826,11 +841,11 @@ export const LANDINGS = [
     meta: {
       title: 'Sigo الرسائل الخاصة — صور وفيديو ومجموعات بخصوصية',
       description:
-        'أرسل رسائل خاصة وصورًا وفيديوهات ومحادثات جماعية على Sigo. بلا حائط عام، مع حظر وإبلاغ وتوثيق هوية اختياري.',
+        'أرسل رسائل خاصة وصورًا وفيديوهات ومحادثات جماعية على Sigo. بحائط اختياري، مع حظر وإبلاغ وتوثيق هوية اختياري.',
     },
     h1: 'رسائل خاصة مصممة لمحادثات حقيقية.',
     intro:
-      'يحافظ Sigo على رسائلك ووسائطك ومحادثاتك الجماعية داخل المحادثة. لا يوجد حائط عام تديره ولا جمهور تؤدي أمامه — فقط الأشخاص الذين اخترت التحدث معهم.',
+      'يحافظ Sigo على رسائلك ووسائطك ومحادثاتك الجماعية داخل المحادثة. الحائط العام اختياري تديره ولا جمهور تؤدي أمامه — فقط الأشخاص الذين اخترت التحدث معهم.',
     sections: [
       {
         h: 'الوسائط تبقى في الدردشة',
@@ -867,13 +882,13 @@ export const LANDINGS = [
     language: 'fil',
     topic: 'onlineChat',
     meta: {
-      title: 'Sigo online chat — Pribadong usapan, walang public feed',
+      title: 'Sigo online chat — Pribadong usapan, opsyonal ang feed',
       description:
         'Mag-chat online sa mga taong malapit sa iyo sa Sigo. Pribadong usapan, pagbabahagi ng larawan at video, built-in na translation at walang public wall. Libre, 18+.',
     },
     h1: 'Online chat na nananatili sa inyong dalawa.',
     intro:
-      'Ang Sigo ay paraan ng pakikipagkilala sa mga adultong malapit sa iyo na nagsisimula sa text. Walang public timeline na pagtatanghalan at walang follower count na habulin — pribadong usapan lang na masisimulan kapag handa ka at maiiwan kapag hindi.',
+      'Ang Sigo ay paraan ng pakikipagkilala sa mga adultong malapit sa iyo na nagsisimula sa text. Opsyonal ang feed na pagtatanghalan at walang follower count na habulin — pribadong usapan lang na masisimulan kapag handa ka at maiiwan kapag hindi.',
     sections: [
       {
         h: 'Magsimula sa mensahe, hindi sa pagpapasikat',
@@ -899,7 +914,7 @@ export const LANDINGS = [
       },
       {
         q: 'May public feed ba ang Sigo?',
-        a: 'Wala. Walang public timeline at walang public follower count. Nananatili ang mga mensahe sa pribadong usapan.',
+        a: 'Oo, pero opsyonal ang pag-post. Walang public follower count. Nananatili ang mga mensahe sa pribadong usapan.',
       },
     ],
   },
@@ -1033,7 +1048,7 @@ export const LANDINGS = [
     language: 'pt',
     topic: 'onlineChat',
     meta: {
-      title: 'Sigo chat online — Conversas privadas, sem feed público',
+      title: 'Sigo chat online — Conversas privadas, com feed opcional',
       description:
         'Converse online com pessoas próximas no Sigo. Conversas privadas, fotos e vídeos, tradução integrada e nenhum mural público. Grátis para maiores de 18 anos.',
     },
@@ -1205,7 +1220,7 @@ export const LANDINGS = [
     meta: {
       title: 'Sigo is new — what early members get',
       description:
-        'Sigo launched in 2026 as an 18+ social app without a public feed. See how early members chat privately, translate messages and call only when both want to.',
+        'Sigo launched in 2026 as an 18+ social app with an optional feed. See how early members chat privately, translate messages and call only when both want to.',
     },
     h1: 'A new app. A quieter way to meet people.',
     intro:
@@ -1213,7 +1228,7 @@ export const LANDINGS = [
     sections: [
       {
         h: 'What Sigo is — and what it is not',
-        p: 'Sigo is a place to discover adults near you, start a private chat and move to a voice or video call only when both people want to. It is not a public timeline, a follower contest or a swipe game. There is no public wall and no ranking of people by popularity.',
+        p: 'Sigo is a place to discover adults near you, start a private chat and move to a voice or video call only when both people want to. It is chat-first: no follower contest, no swipe game and no ranking of people by popularity, with an optional feed.',
       },
       {
         h: 'Why the first members matter',
@@ -1231,7 +1246,7 @@ export const LANDINGS = [
       },
       {
         q: 'Is Sigo a dating app?',
-        a: 'Sigo is a social discovery app for adults 18 and over. Some people look for dates, others for conversation or language practice. There is no public feed or swipe mechanic forcing a label on every interaction.',
+        a: 'Sigo is a social discovery app for adults 18 and over. Some people look for dates, others for conversation or language practice. There is no swipe mechanic forcing a label on every interaction.',
       },
       {
         q: 'Where can I download Sigo?',
@@ -1247,7 +1262,7 @@ export const LANDINGS = [
     meta: {
       title: 'Sigo es nueva — qué ganas al ser de los primeros',
       description:
-        'Sigo llegó en 2026 como una app social 18+ sin feed público. Descubre cómo los primeros miembros chatean en privado, traducen mensajes y llaman solo cuando ambos quieren.',
+        'Sigo llegó en 2026 como una app social 18+ con feed opcional. Descubre cómo los primeros miembros chatean en privado, traducen mensajes y llaman solo cuando ambos quieren.',
     },
     h1: 'Una app nueva. Una forma más tranquila de conocer gente.',
     intro:
@@ -1255,7 +1270,7 @@ export const LANDINGS = [
     sections: [
       {
         h: 'Qué es Sigo y qué no es',
-        p: 'Sigo sirve para descubrir adultos cerca de ti, iniciar un chat privado y pasar a una llamada de voz o vídeo solo cuando ambos queréis. No es un muro público, un concurso de seguidores ni un juego de deslizar. No hay feed público ni ranking de popularidad.',
+        p: 'Sigo sirve para descubrir adultos cerca de ti, iniciar un chat privado y pasar a una llamada de voz o vídeo solo cuando ambos queréis. No es un muro público, un concurso de seguidores ni un juego de deslizar. El feed es opcional y no hay ranking de popularidad.',
       },
       {
         h: 'Por qué importan los primeros miembros',
@@ -1273,7 +1288,7 @@ export const LANDINGS = [
       },
       {
         q: '¿Sigo es una app de citas?',
-        a: 'Sigo es una app de descubrimiento social para adultos de 18 años o más. Algunas personas buscan citas, otras conversación o practicar idiomas. No hay feed público ni un deslizamiento que etiquete cada interacción.',
+        a: 'Sigo es una app de descubrimiento social para adultos de 18 años o más. Algunas personas buscan citas, otras conversación o practicar idiomas. El feed es opcional y no hay un deslizamiento que etiquete cada interacción.',
       },
       {
         q: '¿Dónde puedo descargar Sigo?',
@@ -1289,7 +1304,7 @@ export const LANDINGS = [
     meta: {
       title: 'Yeni Sohbet Uygulaması Sigo — İlk Üyeler Ne Kazanıyor?',
       description:
-        'Sigo 2026’da 18+ bir sosyal uygulama olarak yayında. Herkese açık akış yok; özel sohbet, çeviri ve iki taraf da isterse 1v1 görüntülü arama var.',
+        'Sigo 2026’da 18+ bir sosyal uygulama olarak yayında. Paylaşım isteğe bağlı; özel sohbet, çeviri ve iki taraf da isterse 1v1 görüntülü arama var.',
     },
     h1: 'Yeni bir uygulama. Daha sakin bir tanışma yolu.',
     intro:
@@ -1315,7 +1330,7 @@ export const LANDINGS = [
       },
       {
         q: 'Sigo bir flört uygulaması mı?',
-        a: 'Sigo 18 yaş ve üstü yetişkinler için bir sosyal keşif uygulamasıdır. Bazıları flört, bazıları sohbet veya dil pratiği arar. Herkese açık akış veya her etkileşime etiket yapıştıran bir kaydırma mekaniği yok.',
+        a: 'Sigo 18 yaş ve üstü yetişkinler için bir sosyal keşif uygulamasıdır. Bazıları flört, bazıları sohbet veya dil pratiği arar. Akış isteğe bağlıdır ve her etkileşime etiket yapıştıran bir kaydırma mekaniği yok.',
       },
       {
         q: 'Sigo’yu nereden indirebilirim?',
@@ -1331,7 +1346,7 @@ export const LANDINGS = [
     meta: {
       title: 'سيغو جديد — ماذا يحصل عليه الأعضاء الأوائل؟',
       description:
-        'أطلق سيغو في 2026 كتطبيق اجتماعي للبالغين 18+ بلا خلاصة عامة. تعرّف على مزايا الأعضاء الأوائل: محادثة خاصة، ترجمة فورية، ومكالمة فقط عندما يريد الطرفان.',
+        'أطلق سيغو في 2026 كتطبيق اجتماعي للبالغين 18+ بخلاصة اختيارية. تعرّف على مزايا الأعضاء الأوائل: محادثة خاصة، ترجمة فورية، ومكالمة فقط عندما يريد الطرفان.',
     },
     h1: 'تطبيق جديد. طريقة أهدأ للتعرف على الناس.',
     intro:
@@ -1357,7 +1372,7 @@ export const LANDINGS = [
       },
       {
         q: 'هل سيغو تطبيق مواعدة؟',
-        a: 'سيغو تطبيق اكتشاف اجتماعي للبالغين من عمر 18 عاماً وأكثر. بعض الناس يبحثون عن مواعدة، وآخرون عن محادثة أو تدريب على اللغة. لا توجد خلاصة عامة ولا آلية سحب تفرض تصنيفاً على كل تفاعل.',
+        a: 'سيغو تطبيق اكتشاف اجتماعي للبالغين من عمر 18 عاماً وأكثر. بعض الناس يبحثون عن مواعدة، وآخرون عن محادثة أو تدريب على اللغة. الخلاصة اختيارية ولا آلية سحب تفرض تصنيفاً على كل تفاعل.',
       },
       {
         q: 'من أين يمكنني تنزيل سيغو؟',
@@ -1373,7 +1388,7 @@ export const LANDINGS = [
     meta: {
       title: 'Bago ang Sigo — ano ang makuha ng unang miyembro',
       description:
-        'Inilunsad ang Sigo noong 2026 bilang 18+ social app na walang public feed. Alamin ang para sa unang miyembro: pribadong chat, translation, at tawag kung pareho ninyong gusto.',
+        'Inilunsad ang Sigo noong 2026 bilang 18+ social app na opsyonal ang feed. Alamin ang para sa unang miyembro: pribadong chat, translation, at tawag kung pareho ninyong gusto.',
     },
     h1: 'Bagong app. Mas tahimik na paraan para makilala ang tao.',
     intro:
@@ -1399,7 +1414,7 @@ export const LANDINGS = [
       },
       {
         q: 'Dating app ba ang Sigo?',
-        a: 'Ang Sigo ay social discovery app para sa mga adult na 18 pataas. May naghahanap ng date, may naghahanap ng usapan o language practice. Walang public feed o swipe mechanic na naglalagay ng label sa bawat interaksyon.',
+        a: 'Ang Sigo ay social discovery app para sa mga adult na 18 pataas. May naghahanap ng date, may naghahanap ng usapan o language practice. Opsyonal ang feed, walang swipe mechanic na naglalagay ng label sa bawat interaksyon.',
       },
       {
         q: 'Saan ko maida-download ang Sigo?',
@@ -1415,7 +1430,7 @@ export const LANDINGS = [
     meta: {
       title: 'O Sigo é novo — o que os primeiros membros ganham',
       description:
-        'O Sigo chegou em 2026 como um app social 18+ sem feed público. Veja o que os primeiros membros ganham: chat privado, tradução de mensagens e chamadas só quando os dois querem.',
+        'O Sigo chegou em 2026 como um app social 18+ com feed opcional. Veja o que os primeiros membros ganham: chat privado, tradução de mensagens e chamadas só quando os dois querem.',
     },
     h1: 'Um app novo. Um jeito mais tranquilo de conhecer gente.',
     intro:
@@ -1441,7 +1456,7 @@ export const LANDINGS = [
       },
       {
         q: 'O Sigo é um app de namoro?',
-        a: 'O Sigo é um app de descoberta social para adultos de 18 anos ou mais. Algumas pessoas procuram namoro, outras conversa ou prática de idiomas. Não há feed público nem um deslizar que rotule cada interação.',
+        a: 'O Sigo é um app de descoberta social para adultos de 18 anos ou mais. Algumas pessoas procuram namoro, outras conversa ou prática de idiomas. O feed é opcional e não há um deslizar que rotule cada interação.',
       },
       {
         q: 'Onde posso baixar o Sigo?',
@@ -1459,9 +1474,9 @@ export const LANDINGS = [
     language: 'en',
     topic: 'agency',
     meta: {
-      title: 'Sigo Agency Program — Grow Sigo, earn transparent commission',
+      title: 'Sigo Agency Program — Video Chat, Build a Team, Earn Commission',
       description:
-        'Apply to the Sigo Global Agency Program: referral codes, creator management, server-calculated commissions, verified payouts and clear compliance rules.',
+        'Apply to the Sigo Global Agency Program: referral codes, creator teams, server-calculated commissions, verified payouts and clear rules. 18+.',
     },
     h1: 'Grow Sigo with people, not tricks.',
     intro:
@@ -1504,9 +1519,9 @@ export const LANDINGS = [
     language: 'tr',
     topic: 'agency',
     meta: {
-      title: 'Sigo Ajans Programı — Komisyon, Ödeme ve Kurallar',
+      title: 'Sigo Ajans Programı — Görüntülü Sohbet, Ekip Kur, Komisyon Al',
       description:
-        'Sigo Global Ajans Programı’na başvur: referans kodları, içerik üretici yönetimi, sunucuda hesaplanan komisyonlar, doğrulanmış ödemeler ve net kurallar.',
+        'Görüntülü sohbet ajanslığı başvurusu: referans kodları, içerik üretici ekibi, sunucuda hesaplanan komisyon ve banka hesabına yapılan doğrulanmış ödemeler. 18+.',
     },
     h1: 'Sigo’yu insanlarla büyüt, kısayollarla değil.',
     intro:
@@ -1616,7 +1631,7 @@ export const LANDINGS = [
       },
       {
         h: 'دعم المنصة عند نقل الوكالة جماعياً',
-        p: 'يمكن للوكالة التي تنقل فريقاً أو قائمة منشئين إلى Sigo طلب دعم تشغيلي وفق عقد الوكالة المكتوب: اجتماع انطلاق، مساعدة في التحقق، إعداد رموز الإحالة والحملات، إرشاد لإدارة المنشئين وشرح مسار payout. هذا دعم إعداد وتوجيه وليس مكافأة نقدية مضمونة أو وعداً بالدخل.',
+        p: 'يمكن للوكالة التي تنقل فريقاً أو قائمة منشئين إلى Sigo طلب دعم تشغيلي وفق عقد الوكالة المكتوب: اجتماع انطلاق، مساعدة في التحقق، إعداد رموز الإحالة والحملات، إرشاد لإدارة المنشئين وشرح مسار الدفع. هذا دعم إعداد وتوجيه وليس مكافأة نقدية مضمونة أو وعداً بالدخل.',
       },
     ],
     faqs: [
@@ -1746,11 +1761,14 @@ export const LANDINGS = [
   ...CALL_EXTRA_LANDINGS,
   ...LANG_GAP_LANDINGS,
   ...GROWTH_CALL_LANDINGS,
+  ...LIVE_LANDINGS,
+  ...MONEY_LANDINGS,
   ...WORLD_HEART_LANDINGS,
   ...SEARCH_VARIANTS_LANDINGS,
   ...NIGHT_VIDEO_LANDINGS,
   ...THEMATIC_LANDINGS,
   ...HELP_LANDINGS,
+  ...NO_REG_LANDINGS,
   ...GLOBAL_COUNTRY_TOPICS.flatMap((topic) => globalCountryLanding(topic)),
   ...COIN_LANDINGS,
   ...WOMEN_ES_LANDINGS,
@@ -1805,6 +1823,8 @@ const HUB_RETURN_LABEL = {
   howToTranslateSigo: 'what',
   howToBuyCoins: 'what',
   safetyCenter: 'what',
+  liveRooms: 'brand',
+  goLive: 'brand',
 };
 
 const landingByTopic = (language, topic) =>
@@ -1832,6 +1852,154 @@ for (const page of LANDINGS) {
   page.links.unshift({ href, label });
 }
 
+// ---------------------------------------------------------------------------
+// Live rooms cluster wiring
+//
+// landings-live.mjs answers two searches that bring people to Sigo: "live video
+// chat rooms" and "how to go live and earn". The 24 pages were built as
+// standalone answers, which left them as crawl islands — nothing but their own
+// language sibling mentioned the slugs, so a crawler only meets them in the XML
+// sitemap. This block hangs the cluster on the pages that already carry traffic
+// (the brand hub, the existing call and earning pages) and gives every live page
+// outbound links so the crawl does not stop there.
+// ---------------------------------------------------------------------------
+const LIVE_LINK_LABELS = {
+  en: { rooms: 'Live video chat rooms', live: 'Go live and earn' },
+  tr: { rooms: 'Canlı yayın odaları', live: 'Canlı yayına geç, kazan' },
+  es: { rooms: 'Salas de vídeo en directo', live: 'Haz un directo y gana' },
+  ar: { rooms: 'غرف بث فيديو مباشرة', live: 'أبث مباشرة واربح' },
+  pt: { rooms: 'Salas de vídeo ao vivo', live: 'Faça uma live e ganhe' },
+  fil: { rooms: 'Live video chat rooms', live: 'Mag-live at kumita' },
+  id: { rooms: 'Ruang video live', live: 'Mulai live, mulai earning' },
+  ru: { rooms: 'Комнаты прямых эфиров', live: 'Эфиры и заработок' },
+  th: { rooms: 'ห้องวิดีโอไลฟ์สด', live: 'เปิดไลฟ์แล้วรับรางวัล' },
+  ms: { rooms: 'Bilik video langsung', live: 'Buat live dan jana' },
+  de: { rooms: 'Live-Video-Räume', live: 'Live gehen und verdienen' },
+  fr: { rooms: 'Salons vidéo en direct', live: 'Lancer un direct et gagner' },
+};
+
+// For each live topic, the established pages in the same language that hand an
+// anchor over. The first list is the room-browsing intent, the second the
+// monetisation intent, so the two pages are fed from different clusters.
+const LIVE_INBOUND_TOPICS = {
+  liveRooms: ['liveCall', 'safeVideoChat', 'freeVideo', 'bigoAlt', 'sugoChat', 'video', 'onlineChat'],
+  goLive: ['earn', 'bestVideoApps', 'howToBuyCoins', 'sigoWiki', 'globalVideo', 'voiceCall'],
+};
+
+// Pages the live cluster reads on to, in preference order.
+const LIVE_OUTBOUND_TOPICS = ['sigoHub', 'liveCall', 'freeVideo', 'earn', 'safetyCenter', 'nearbyChat'];
+
+// Page titles on this site are "keyword phrase: supporting clause". Only the
+// leading phrase makes a natural anchor, so the outbound labels are trimmed to
+// it and capped rather than pasting a whole heading into the related-links row.
+const anchorFromHeading = (text) => String(text || '').split(/[:|(—–-]/)[0].trim().replace(/[.,;:!?]+$/, '').slice(0, 48);
+
+for (const [topic, inboundList] of Object.entries(LIVE_INBOUND_TOPICS)) {
+  for (const page of LIVE_LANDINGS.filter((p) => p.topic === topic)) {
+    const labels = LIVE_LINK_LABELS[page.language];
+    if (!labels) continue;
+    page.links = Array.isArray(page.links) ? page.links : [];
+    const known = new Set(page.links.map((link) => link.href));
+    const siblingTopic = topic === 'liveRooms' ? 'goLive' : 'liveRooms';
+    const sibling = landingByTopic(page.language, siblingTopic);
+    const push = (href, label) => {
+      if (!href || known.has(href) || !label) return;
+      page.links.push({ href, label });
+      known.add(href);
+    };
+    if (sibling) push(`/${page.language}/${sibling.slug}/`, labels[siblingTopic === 'liveRooms' ? 'rooms' : 'live']);
+    let out = 0;
+    for (const target of LIVE_OUTBOUND_TOPICS) {
+      if (out >= 2) break;
+      const dest = landingByTopic(page.language, target);
+      if (!dest) continue;
+      const before = known.size;
+      push(`/${page.language}/${dest.slug}/`, anchorFromHeading(dest.h1 || dest.meta.title));
+      if (known.size > before) out += 1;
+    }
+  }
+  for (const source of LANDINGS) {
+    const labels = LIVE_LINK_LABELS[source.language];
+    if (!labels || !inboundList.includes(source.topic)) continue;
+    const dest = landingByTopic(source.language, topic);
+    if (!dest || dest === source) continue;
+    const href = `/${source.language}/${dest.slug}/`;
+    source.links = Array.isArray(source.links) ? source.links : [];
+    if (source.links.some((link) => link.href === href)) continue;
+    source.links.unshift({ href, label: labels[topic === 'liveRooms' ? 'rooms' : 'live'] });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Country money cluster wiring
+//
+// landings-money-countries.mjs answers the transactional searches that carry the
+// traffic Sigo actually gets — Nigeria first, then Kenya, Ghana, South Africa,
+// the Philippines, Colombia, Peru, Ecuador, the Dominican Republic, Egypt,
+// Morocco, Algeria and Brazil. The pages are built per market, so they are wired
+// to each other (three pages per country), to the matching women-earning country
+// page that already exists, and to the live cluster where hosting is the earning
+// route. The reverse anchors come from the country page and from the generic
+// earn / coin guides, which is where a reader has already shown money intent.
+// ---------------------------------------------------------------------------
+for (const page of MONEY_LANDINGS) {
+  page.links = Array.isArray(page.links) ? page.links : [];
+  const known = new Set(page.links.map((link) => link.href));
+  const push = (dest, label) => {
+    if (!dest || dest === page) return;
+    const href = `/${page.language}/${dest.slug}/`;
+    if (known.has(href) || !label) return;
+    page.links.push({ href, label });
+    known.add(href);
+  };
+  const sameCluster = MONEY_LANDINGS.filter(
+    (other) => other !== page && other.language === page.language && other.cluster === page.cluster,
+  );
+  for (const sibling of sameCluster) push(sibling, anchorFromHeading(sibling.h1 || sibling.meta.title));
+  // The country's existing women-earning page, the live cluster (hosting is an
+  // earning route), and the coin guide (what the coins actually are).
+  for (const topic of [`women-world-${page.cluster}`, page.kind === 'earnHome' ? 'goLive' : 'liveRooms', 'howToBuyCoins']) {
+    const dest = landingByTopic(page.language, topic);
+    if (dest) push(dest, anchorFromHeading(dest.h1 || dest.meta.title));
+  }
+}
+
+for (const page of MONEY_LANDINGS) {
+  const hub = landingByTopic(page.language, SIGO_HUB_TOPIC);
+  if (!hub) continue;
+  const href = `/${page.language}/${hub.slug}/`;
+  if (page.links.some((link) => link.href === href)) continue;
+  page.links.unshift({ href, label: SIGO_HUB_NAV[page.language]?.brand || 'Sigo' });
+}
+
+// Inbound anchors: the country women-earning page hands readers to the two
+// practical pages, and the generic earn / coin guides point at the largest
+// market for their language so the cluster is reachable without a hub visit.
+const MONEY_FIRST_MARKET = { en: 'nigeria', es: 'colombia', ar: 'egypt', pt: 'brasil', fil: 'pilipinas' };
+
+for (const page of MONEY_LANDINGS) {
+  const host = landingByTopic(page.language, `women-world-${page.cluster}`);
+  if (!host || (page.kind !== 'earnHome' && page.kind !== 'withdrawMoney')) continue;
+  host.links = Array.isArray(host.links) ? host.links : [];
+  const href = `/${page.language}/${page.slug}/`;
+  if (host.links.some((link) => link.href === href)) continue;
+  host.links.unshift({ href, label: anchorFromHeading(page.h1 || page.meta.title) });
+}
+
+for (const [language, cluster] of Object.entries(MONEY_FIRST_MARKET)) {
+  const earnHome = MONEY_LANDINGS.find((p) => p.language === language && p.cluster === cluster && p.kind === 'earnHome');
+  const withdraw = MONEY_LANDINGS.find((p) => p.language === language && p.cluster === cluster && p.kind === 'withdrawMoney');
+  const links = { earn: earnHome, howToBuyCoins: withdraw, coins: withdraw, howToUseSigo: earnHome };
+  for (const [topic, target] of Object.entries(links)) {
+    const source = landingByTopic(language, topic);
+    if (!source || !target) continue;
+    const href = `/${language}/${target.slug}/`;
+    source.links = Array.isArray(source.links) ? source.links : [];
+    if (source.links.some((link) => link.href === href)) continue;
+    source.links.unshift({ href, label: anchorFromHeading(target.h1 || target.meta.title) });
+  }
+}
+
 // Link the worldwide gay/lesbian friend guides to the country-specific guides
 // written in the same language, so the editorial cluster is reciprocal.
 for (const guide of IDENTITY_GUIDE_LANDINGS) {
@@ -1841,6 +2009,42 @@ for (const guide of IDENTITY_GUIDE_LANDINGS) {
     if (known.has(countryGuide.href)) continue;
     guide.links.push({ href: countryGuide.href, label: countryGuide.label });
     known.add(countryGuide.href);
+  }
+}
+
+// "Video chat without registering" and "without downloading" are search intents
+// that end in a signup decision, so each page links its sibling plus the three
+// pages a reader needs next (safety, first steps, free chat). The hosts take one
+// link back so the new cluster is reachable without relying on the sitemap.
+const NO_REG_SIBLING = {
+  noRegisterVideoChat: 'noDownloadVideoChat',
+  noDownloadVideoChat: 'noRegisterVideoChat',
+};
+const NO_REG_HOSTS = ['safetyCenter', 'howToUseSigo', 'freeVideo', 'strangers', SIGO_HUB_TOPIC];
+
+for (const page of NO_REG_LANDINGS) {
+  page.links = Array.isArray(page.links) ? page.links : [];
+  const targets = [
+    landingByTopic(page.language, NO_REG_SIBLING[page.topic]),
+    landingByTopic(page.language, 'safetyCenter'),
+    landingByTopic(page.language, 'howToUseSigo'),
+    landingByTopic(page.language, 'freeVideo'),
+  ].filter(Boolean);
+  for (const target of targets) {
+    const href = `/${page.language}/${target.slug}/`;
+    if (page.links.some((link) => link.href === href)) continue;
+    page.links.push({ href, label: anchorFromHeading(target.h1 || target.meta.title) });
+  }
+}
+
+for (const hostTopic of NO_REG_HOSTS) {
+  for (const page of NO_REG_LANDINGS) {
+    const host = landingByTopic(page.language, hostTopic);
+    if (!host || host.topic === page.topic) continue;
+    host.links = Array.isArray(host.links) ? host.links : [];
+    const href = `/${page.language}/${page.slug}/`;
+    if (host.links.some((link) => link.href === href)) continue;
+    host.links.push({ href, label: anchorFromHeading(page.h1 || page.meta.title) });
   }
 }
 

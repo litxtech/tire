@@ -117,6 +117,18 @@ export function LaunchSplash({ onFinish }: LaunchSplashProps) {
   );
 }
 
+/**
+ * Açılış kaplamasını kendi durumuyla yönetir. Kaplama bitince yalnızca bu
+ * küçük bileşen yeniden çizilir; sağlayıcı ağacının tamamı gereksiz yere
+ * yeniden render edilmez (kaplama kapanırken kare düşmesi/takılma olmaz).
+ */
+export function LaunchSplashHost() {
+  const [done, setDone] = useState(false);
+  const finish = useCallback(() => setDone(true), []);
+  if (done) return null;
+  return <LaunchSplash onFinish={finish} />;
+}
+
 const styles = StyleSheet.create({
   overlay: {
     alignItems: 'center',

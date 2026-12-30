@@ -32,6 +32,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { VipBadge } from '@/components/ui/VipBadge';
+import { UserName } from '@/features/nameBadges/components/UserName';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchCoinWallet } from '@/features/coins/api';
@@ -41,18 +42,21 @@ import {
   deleteFeedComment,
   deleteFeedPost,
   editFeedCaption,
+  editFeedComment,
   fetchFeedComments,
   fetchFeedPost,
   fetchMyDiscoverCover,
   recordFeedView,
   reportFeedContent,
   setDiscoverCover,
+  setFeedCommentLike,
   setFeedLike,
   toFeedError,
 } from '@/features/feed/api';
 import { notifyDiscoverCoverChanged } from '@/features/discover/cache';
 import { hideFeedWindow, useFeedAdminAccess } from '@/features/feed/adminAccess';
 import { FeedAdminSheet } from '@/features/feed/components/FeedAdminSheet';
+import { readFeedPaneCache } from '@/features/feed/paneCache';
 import { markFeedDirty } from '@/features/feed/refreshFlag';
 import type { FeedComment, FeedMedia, FeedMyReport, FeedPost } from '@/features/feed/types';
 import { FriendButton } from '@/features/friends/FriendButton';
@@ -152,6 +156,12 @@ function parseIdList(raw: string | string[] | undefined): string[] | null {
   }
 }
 
+function firstMediaPreviewUri(post: FeedPost | null): string | null {
+  const media = post && post.status !== 'removed' ? post.media[0] ?? null : null;
+  if (!media) return null;
+  return media.kind === 'video' ? media.thumbUrl : media.url;
+}
+
 export default function PostViewerScreen() {
   const { t } = useI18n();
   const { user } = useAuth();
@@ -202,9 +212,25 @@ export default function PostViewerScreen() {
     return found >= 0 ? found : 0;
   });
   const activeId = idList[index] ?? postId;
+  // Komşu katmanlar sayfa değişiminden bir kare sonra güncellenir: aksi halde
+  // kaydırma tamamlanırken yeni komşu görseli hedefin yerine bir an görünüp
+  // hemen kayboluyordu.
+  const [previewIndex, setPreviewIndex] = useState(index);
 
   const [fetched, setFetched] = useState<FeedPost | null>(null);
-  const [postCache, setPostCache] = useState<Record<string, FeedPost>>({});
+  // Izgaradan açıldıysa sıradaki gönderiler zaten akış önbelleğinde hazır:
+  // dikey kaydırmada ekran boşalmasın, her karede ağ beklemesin.
+  const [postCache, setPostCache] = useState<Record<string, FeedPost>>(() => {
+    const snapshot = readFeedPaneCache(user?.id);
+    if (!snapshot || snapshot.items.length === 0) return {};
+    const queue = new Set(idList);
+    const initial: Record<string, FeedPost> = {};
+    for (const item of snapshot.items) {
+      if (queue.has(item.id)) initial[item.id] = item;
+    }
+    return initial;
+  });
+  const pendingFetchesRef = useRef<Set<string>>(new Set());
   const [errorState, setErrorState] = useState<{ id: string; key: TranslationKey } | null>(null);
   const [mediaIndex, setMediaIndex] = useState(0);
   const [liking, setLiking] = useState(false);
@@ -214,6 +240,9 @@ export default function PostViewerScreen() {
   const [reportStatusOpen, setReportStatusOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [notice, setNotice] = useState<TranslationKey | null>(null);
+  // Sayfa değişimi karesinde yeni medya çizilene kadar önceki karenin
+  // görüntüsünü üstte tut; böylece siyah/boş kare oluşmaz.
+  const [handoff, setHandoff] = useState<{ id: string; uri: string } | null>(null);
   const [giftOpen, setGiftOpen] = useState(false);
   const [giftWallet, setGiftWallet] = useState<CoinWallet | null>(null);
   const [overlayGift, setOverlayGift] = useState<PostGiftEvent | null>(null);
@@ -325,14 +354,24 @@ export default function PostViewerScreen() {
     };
   }, [activeId]);
 
-  // Komşu gönderileri önceden yükle: aşağı/yukarı kaydırmada bekleme olmasın.
+  // Komşu gönderileri (başa/sona sarmalı) birkaç adım önceden yükle:
+  // hızlı üst üste kaydırmalarda bile hedef gönderi hazır olsun.
   useEffect(() => {
-    for (const neighbor of [index - 1, index + 1]) {
-      const neighborId = idList[neighbor];
-      if (!neighborId || postCache[neighborId]) continue;
+    const count = idList.length;
+    if (count < 2) return;
+    const offsets = [-2, -1, 1, 2];
+    for (const offset of offsets) {
+      if (count === 2 && Math.abs(offset) === 2) continue;
+      if (count === 3 && Math.abs(offset) === 2) continue;
+      const neighborId = idList[(((index + offset) % count) + count) % count];
+      if (!neighborId || postCache[neighborId] || pendingFetchesRef.current.has(neighborId)) continue;
+      pendingFetchesRef.current.add(neighborId);
       fetchFeedPost(neighborId)
         .then((data) => setPostCache((prev) => (prev[neighborId] ? prev : { ...prev, [neighborId]: data })))
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          pendingFetchesRef.current.delete(neighborId);
+        });
     }
   }, [index, idList, postCache]);
 
@@ -366,8 +405,90 @@ export default function PostViewerScreen() {
   const isVideo = stageKind === 'video';
   const loading = !post && !stageUri && !error;
 
+  const loopCount = idList.length;
+  const nextNeighborPost =
+    loopCount > 1 ? postCache[idList[(index + 1) % loopCount]] ?? null : null;
+  const prevNeighborPost =
+    loopCount > 1 ? postCache[idList[(index - 1 + loopCount) % loopCount]] ?? null : null;
+  const nextPreviewPost =
+    loopCount > 1 ? postCache[idList[(previewIndex + 1) % loopCount]] ?? null : null;
+  const prevPreviewPost =
+    loopCount > 1 ? postCache[idList[(previewIndex - 1 + loopCount) % loopCount]] ?? null : null;
+
+  // Komşu medyaları belleğe önceden çöz: kaydırmada ilk kare anında görünsün.
+  useEffect(() => {
+    const uris = [prevNeighborPost, nextNeighborPost]
+      .map(firstMediaPreviewUri)
+      .filter((uri): uri is string => Boolean(uri));
+    if (uris.length === 0) return;
+    void Image.prefetch([...new Set(uris)], 'memory-disk').catch(() => undefined);
+  }, [prevNeighborPost, nextNeighborPost]);
+
+  // Handoff görüntüsü medya hazır olmazsa sonsuza kadar ekranda kalmasın.
+  useEffect(() => {
+    if (!handoff) return undefined;
+    const timer = setTimeout(() => {
+      setHandoff((current) => (current === handoff ? null : current));
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [handoff]);
+
   const [translateX] = useState(() => new Animated.Value(0));
   const [translateY] = useState(() => new Animated.Value(0));
+  const transitioningRef = useRef(false);
+  const pendingSwapRef = useRef(false);
+  const animationRef = useRef<Animated.CompositeAnimation | null>(null);
+  const dragAxisRef = useRef<'x' | 'y' | null>(null);
+  const dragStartRef = useRef({ dx: 0, dy: 0 });
+
+  // Dikey geçişte sıradaki/önceki gönderinin medyası alttan/üstten akar;
+  // böylece parmak hareketi sırasında siyah boşluk ve sıçrama görünmez.
+  const nextTranslate = useMemo(
+    () =>
+      translateY.interpolate({
+        inputRange: [-height, 0, height],
+        outputRange: [0, height, height * 2],
+      }),
+    [height, translateY]
+  );
+  const prevTranslate = useMemo(
+    () =>
+      translateY.interpolate({
+        inputRange: [-height, 0, height],
+        outputRange: [-height * 2, -height, 0],
+      }),
+    [height, translateY]
+  );
+
+  useEffect(
+    () => () => {
+      animationRef.current?.stop();
+    },
+    []
+  );
+
+  // Sayfa değişimi React'e yansıyıp yeni medya gerçekten çizilene kadar
+  // bekle (iki kare): imleç ancak ondan sonra sıfırlanır. Böylece eski sayfa
+  // bir an görünüp kaybolmaz; bekleme süresince hedefin önizlemesi ekranda
+  // kalır. Yeni komşular da aynı anda güncellenir, geçiş kilidi açılır.
+  useEffect(() => {
+    if (!pendingSwapRef.current) return undefined;
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        if (!pendingSwapRef.current) return;
+        pendingSwapRef.current = false;
+        translateY.setValue(0);
+        setPreviewIndex(index);
+        transitioningRef.current = false;
+      });
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [index, translateY]);
+
   const handleCountChange = useCallback(
     (count: number) => {
       patchPost(activeId, { commentCount: count });
@@ -375,68 +496,171 @@ export default function PostViewerScreen() {
     [activeId, patchPost]
   );
 
-  const goTo = useCallback(
-    (next: number) => {
-      if (next < 0 || next >= idList.length) {
-        Animated.spring(translateY, { toValue: 0, useNativeDriver: true }).start();
-        return;
-      }
-      const direction = next > index ? -1 : 1;
-      Animated.timing(translateY, {
-        toValue: direction * height,
-        duration: 160,
-        useNativeDriver: true,
-      }).start(() => {
-        setMediaIndex(0);
-        setNotice(null);
-        setIndex(next);
-        translateX.setValue(0);
-        translateY.setValue(-direction * height);
-        Animated.timing(translateY, { toValue: 0, duration: 180, useNativeDriver: true }).start();
+  const clearActiveHandoff = useCallback(() => {
+    setHandoff((current) => (current && current.id === activeId ? null : current));
+  }, [activeId]);
+
+  const snapBack = useCallback(
+    (velocityY = 0, velocityX = 0) => {
+      if (transitioningRef.current) return;
+      transitioningRef.current = true;
+      const clampVelocity = (value: number) => Math.max(-3200, Math.min(3200, value * 1000));
+      const animation = Animated.parallel([
+        Animated.spring(translateY, {
+          toValue: 0,
+          velocity: clampVelocity(velocityY),
+          stiffness: 320,
+          damping: 35,
+          mass: 1,
+          overshootClamping: true,
+          restDisplacementThreshold: 0.5,
+          restSpeedThreshold: 20,
+          useNativeDriver: true,
+        }),
+        Animated.spring(translateX, {
+          toValue: 0,
+          velocity: clampVelocity(velocityX),
+          stiffness: 320,
+          damping: 35,
+          mass: 1,
+          overshootClamping: true,
+          restDisplacementThreshold: 0.5,
+          restSpeedThreshold: 20,
+          useNativeDriver: true,
+        }),
+      ]);
+      animationRef.current = animation;
+      animation.start(() => {
+        animationRef.current = null;
+        transitioningRef.current = false;
       });
     },
-    [height, idList.length, index, translateX, translateY]
+    [translateX, translateY]
   );
 
+  const advancePage = useCallback(
+    (step: number, velocityY: number) => {
+      if (transitioningRef.current || loopCount < 2) return;
+      const target = (((index + step) % loopCount) + loopCount) % loopCount;
+      const toValue = step > 0 ? -height : height;
+      transitioningRef.current = true;
+      const animation = Animated.spring(translateY, {
+        toValue,
+        velocity: Math.max(-3200, Math.min(3200, velocityY * 1000)),
+        stiffness: 250,
+        damping: 33,
+        mass: 1,
+        overshootClamping: true,
+        restDisplacementThreshold: 0.5,
+        restSpeedThreshold: 20,
+        useNativeDriver: true,
+      });
+      animationRef.current = animation;
+      animation.start(({ finished }) => {
+        animationRef.current = null;
+        if (!finished) {
+          transitioningRef.current = false;
+          return;
+        }
+        const targetPost = step > 0 ? nextNeighborPost : prevNeighborPost;
+        const targetUri = firstMediaPreviewUri(targetPost);
+        setHandoff(targetUri ? { id: idList[target], uri: targetUri } : null);
+        pendingSwapRef.current = true;
+        setMediaIndex(0);
+        setNotice(null);
+        setIndex(target);
+        translateX.setValue(0);
+      });
+    },
+    [
+      height,
+      idList,
+      index,
+      loopCount,
+      nextNeighborPost,
+      prevNeighborPost,
+      translateX,
+      translateY,
+    ]
+  );
+
+  // Ref'ler yalnızca dokunuş geri çağrılarında okur, render sırasında değil.
   const panResponder = useMemo(
     () =>
+      // eslint-disable-next-line react-hooks/refs
       PanResponder.create({
         onMoveShouldSetPanResponder: (_event, gesture) => {
+          if (transitioningRef.current) return false;
           const absX = Math.abs(gesture.dx);
           const absY = Math.abs(gesture.dy);
-          if (absY > 16 && absY > absX * 1.2) return true;
-          return Boolean(isVideo) && gesture.dx > 16 && absX > absY * 1.4;
+          if (absY > 10 && absY > absX * 1.2) return true;
+          return Boolean(isVideo) && gesture.dx > 14 && absX > absY * 1.4;
+        },
+        onPanResponderGrant: (_event, gesture) => {
+          dragAxisRef.current = Math.abs(gesture.dy) >= Math.abs(gesture.dx) ? 'y' : 'x';
+          dragStartRef.current = { dx: gesture.dx, dy: gesture.dy };
         },
         onPanResponderMove: (_event, gesture) => {
-          if (Math.abs(gesture.dy) >= Math.abs(gesture.dx)) {
-            translateY.setValue(gesture.dy);
-          } else {
-            translateX.setValue(Math.max(0, gesture.dx));
+          if (dragAxisRef.current === 'y') {
+            const raw = gesture.dy - dragStartRef.current.dy;
+            const limit = height;
+            const softened =
+              Math.abs(raw) <= limit
+                ? raw
+                : Math.sign(raw) * (limit + (Math.abs(raw) - limit) * 0.18);
+            translateY.setValue(loopCount > 1 ? softened : softened * 0.35);
+          } else if (dragAxisRef.current === 'x' && isVideo) {
+            translateX.setValue(Math.max(0, gesture.dx - dragStartRef.current.dx));
           }
         },
         onPanResponderRelease: (_event, gesture) => {
-          if (Math.abs(gesture.dy) >= Math.abs(gesture.dx)) {
-            if (gesture.dy < -90 || gesture.vy < -0.6) goTo(index + 1);
-            else if (gesture.dy > 90 || gesture.vy > 0.6) goTo(index - 1);
-            else Animated.spring(translateY, { toValue: 0, useNativeDriver: true }).start();
+          const axis = dragAxisRef.current;
+          dragAxisRef.current = null;
+          if (axis === 'y') {
+            const dy = gesture.dy - dragStartRef.current.dy;
+            if (loopCount > 1) {
+              const projected = dy + gesture.vy * 160;
+              const threshold = Math.max(56, Math.min(96, height * 0.11));
+              if (projected <= -threshold) {
+                advancePage(1, gesture.vy);
+                return;
+              }
+              if (projected >= threshold) {
+                advancePage(-1, gesture.vy);
+                return;
+              }
+            }
+            snapBack(gesture.vy, 0);
             return;
           }
-          if (gesture.dx > 110 || gesture.vx > 0.7) {
-            Animated.timing(translateX, {
+          const dx = gesture.dx - dragStartRef.current.dx;
+          if (isVideo && (dx > 96 || gesture.vx > 0.65)) {
+            transitioningRef.current = true;
+            const animation = Animated.timing(translateX, {
               toValue: width,
               duration: 180,
               useNativeDriver: true,
-            }).start(() => router.back());
+            });
+            animationRef.current = animation;
+            animation.start(({ finished }) => {
+              animationRef.current = null;
+              if (!finished) {
+                transitioningRef.current = false;
+                return;
+              }
+              router.back();
+            });
           } else {
-            Animated.spring(translateX, { toValue: 0, useNativeDriver: true }).start();
+            snapBack(0, gesture.vx);
           }
         },
         onPanResponderTerminate: () => {
-          Animated.spring(translateX, { toValue: 0, useNativeDriver: true }).start();
-          Animated.spring(translateY, { toValue: 0, useNativeDriver: true }).start();
+          dragAxisRef.current = null;
+          snapBack(0, 0);
         },
+        onPanResponderTerminationRequest: () => false,
       }),
-    [goTo, index, isVideo, router, translateX, translateY, width]
+    [advancePage, height, isVideo, loopCount, router, snapBack, translateX, translateY, width]
   );
 
   async function toggleLike() {
@@ -606,7 +830,7 @@ export default function PostViewerScreen() {
           {adminAccess.available && adminPostOn ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Yönetici işlemleri"
+              accessibilityLabel={t('adminActions.title')}
               hitSlop={10}
               onPress={() => setAdminOpen(true)}
               style={styles.roundButton}
@@ -688,17 +912,41 @@ export default function PostViewerScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
+      {loopCount > 1 ? (
+        <>
+          <Animated.View
+            pointerEvents="none"
+            style={[StyleSheet.absoluteFill, { transform: [{ translateY: prevTranslate }] }]}
+          >
+            <NeighborPreview post={prevPreviewPost} width={width} height={height} />
+          </Animated.View>
+          <Animated.View
+            pointerEvents="none"
+            style={[StyleSheet.absoluteFill, { transform: [{ translateY: nextTranslate }] }]}
+          >
+            <NeighborPreview post={nextPreviewPost} width={width} height={height} />
+          </Animated.View>
+        </>
+      ) : null}
       <Animated.View
-        style={{ flex: 1, transform: [{ translateX }, { translateY }] }}
+        style={{ flex: 1, backgroundColor: '#000', transform: [{ translateX }, { translateY }] }}
         {...panResponder.panHandlers}
       >
         {isVideo ? (
-          <VideoStage key={`${activeId}-${stageUri}`} postId={activeId} uri={stageUri} thumbUri={stageThumb} />
+          <VideoStage
+            key={`${activeId}-${stageUri}`}
+            postId={activeId}
+            uri={stageUri}
+            thumbUri={stageThumb}
+            onReady={clearActiveHandoff}
+          />
         ) : stageMedia ? (
           <PhotoStage
+            key={`${activeId}-photo`}
             media={stageMedia}
             index={mediaIndex}
             onIndexChange={setMediaIndex}
+            onFirstReady={clearActiveHandoff}
             width={width}
             height={height}
           />
@@ -708,8 +956,21 @@ export default function PostViewerScreen() {
             style={{ width, height }}
             contentFit="contain"
             cachePolicy="memory-disk"
+            transition={0}
           />
         )}
+
+        {handoff && handoff.id === activeId ? (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Image
+              source={{ uri: handoff.uri }}
+              style={{ width, height }}
+              contentFit="contain"
+              cachePolicy="memory-disk"
+              transition={0}
+            />
+          </View>
+        ) : null}
 
         {/* Açık renkli görsellerde üst/alt beyaz yazı ve düğmelerin kaybolmaması
             için izleyicinin üstüne ve altına koyu geçiş katmanı eklenir. */}
@@ -786,12 +1047,19 @@ export default function PostViewerScreen() {
             >
               <Avatar uri={post.avatarUrl} name={post.username} size={34} userId={post.userId} />
               <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <AppText variant="caption" style={{ color: '#FFFFFF', fontWeight: '600' }} numberOfLines={1}>
-                    @{post.username}
-                  </AppText>
-                  {postVip.isVip ? <VipBadge size="xs" /> : null}
-                </View>
+                <UserName
+                  name={`@${post.username}`}
+                  userId={post.userId}
+                  surface="feed"
+                  badgeSize="xs"
+                  variant="caption"
+                  color="#FFFFFF"
+                  numberOfLines={1}
+                  gap={4}
+                  style={{ color: '#FFFFFF', fontWeight: '600' }}
+                  rowStyle={{ minWidth: 0 }}
+                  trailing={postVip.isVip ? <VipBadge size="xs" /> : null}
+                />
                 <AppText variant="small" style={{ color: 'rgba(255,255,255,0.7)', fontSize: 10 }}>
                   {new Date(post.createdAt).toLocaleDateString()}
                 </AppText>
@@ -814,7 +1082,7 @@ export default function PostViewerScreen() {
           {post && adminAccess.available && adminPostOn ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Yönetici işlemleri"
+              accessibilityLabel={t('adminActions.title')}
               hitSlop={10}
               onPress={() => setAdminOpen(true)}
               style={styles.roundButton}
@@ -1052,16 +1320,42 @@ function RailAction({
   );
 }
 
+function NeighborPreview({
+  post,
+  width,
+  height,
+}: {
+  post: FeedPost | null;
+  width: number;
+  height: number;
+}) {
+  const uri = firstMediaPreviewUri(post);
+  if (!uri) return <View style={{ width, height, backgroundColor: '#000' }} />;
+  return (
+    <View style={{ width, height, backgroundColor: '#000' }}>
+      <Image
+        source={{ uri }}
+        style={{ width, height }}
+        contentFit="contain"
+        cachePolicy="memory-disk"
+        transition={0}
+      />
+    </View>
+  );
+}
+
 function PhotoStage({
   media,
   index,
   onIndexChange,
+  onFirstReady,
   width,
   height,
 }: {
   media: FeedMedia[];
   index: number;
   onIndexChange: (index: number) => void;
+  onFirstReady?: () => void;
   width: number;
   height: number;
 }) {
@@ -1076,14 +1370,15 @@ function PhotoStage({
       }}
       style={{ flex: 1 }}
     >
-      {media.map((item) => (
+      {media.map((item, itemIndex) => (
         <View key={item.id} style={{ width, height, alignItems: 'center', justifyContent: 'center' }}>
           <Image
             source={{ uri: item.url }}
             style={{ width, height }}
             contentFit="contain"
             cachePolicy="memory-disk"
-            transition={120}
+            transition={0}
+            onLoad={itemIndex === 0 ? onFirstReady : undefined}
           />
         </View>
       ))}
@@ -1091,7 +1386,17 @@ function PhotoStage({
   );
 }
 
-function VideoStage({ postId, uri, thumbUri }: { postId: string; uri: string; thumbUri: string | null }) {
+function VideoStage({
+  postId,
+  uri,
+  thumbUri,
+  onReady,
+}: {
+  postId: string;
+  uri: string;
+  thumbUri: string | null;
+  onReady?: () => void;
+}) {
   const { t } = useI18n();
   const player = useVideoPlayer(uri, (instance) => {
     instance.loop = false;
@@ -1168,6 +1473,7 @@ function VideoStage({ postId, uri, thumbUri }: { postId: string; uri: string; th
       setFailed(false);
     } else if (nextStatus === 'error') {
       setFailed(true);
+      onReady?.();
     }
   });
 
@@ -1259,6 +1565,7 @@ function VideoStage({ postId, uri, thumbUri }: { postId: string; uri: string; th
         style={StyleSheet.absoluteFill}
         nativeControls={false}
         contentFit="contain"
+        onFirstFrameRender={onReady}
       />
 
       {thumbUri && !ready && !error ? (
@@ -1267,6 +1574,8 @@ function VideoStage({ postId, uri, thumbUri }: { postId: string; uri: string; th
           style={StyleSheet.absoluteFill}
           contentFit="contain"
           cachePolicy="memory-disk"
+          transition={0}
+          onLoad={onReady}
           pointerEvents="none"
         />
       ) : null}
@@ -1360,6 +1669,7 @@ function CommentsSheet({
   onCountChange: (count: number) => void;
 }) {
   const { t, isRTL } = useI18n();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const cachedComments = commentsCache.get(postId);
@@ -1372,6 +1682,16 @@ function CommentsSheet({
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const clientKey = useRef(newClientKey());
   const listRef = useRef<ScrollViewInstance>(null);
+  const likeBusy = useRef(new Set<string>());
+
+  // Yorum listesi (beğeni/düzenleme/silme farkları dahil) önbelleğe anında yazılır;
+  // panel kapanıp açıldığında güncel hâli beklemeden görünür. İlk açılışta boş
+  // liste yazılmaz; sunucu yanıtı gelene kadar yükleme durumu korunur.
+  useEffect(() => {
+    if (comments.length > 0 || commentsCache.has(postId)) {
+      writeCommentsCache(postId, comments);
+    }
+  }, [postId, comments]);
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -1389,7 +1709,6 @@ function CommentsSheet({
     setError(null);
     try {
       const items = await fetchFeedComments(postId);
-      writeCommentsCache(postId, items);
       setComments(items);
       onCountChange(items.length);
     } catch (caught) {
@@ -1404,7 +1723,6 @@ function CommentsSheet({
     fetchFeedComments(postId)
       .then((items) => {
         if (!active) return;
-        writeCommentsCache(postId, items);
         setComments(items);
         onCountChange(items.length);
       })
@@ -1431,7 +1749,9 @@ function CommentsSheet({
     if (!text || sending) return;
     setSending(true);
     try {
-      await addFeedComment(postId, text, replyTo?.id ?? null, clientKey.current);
+      // Yanıta yanıt da kök yoruma bağlanır; sunucu iki seviyeden fazlasını kabul etmez.
+      const parentId = replyTo ? (replyTo.parentId ?? replyTo.id) : null;
+      await addFeedComment(postId, text, parentId, clientKey.current);
       setBody('');
       setReplyTo(null);
       clientKey.current = newClientKey();
@@ -1443,6 +1763,59 @@ function CommentsSheet({
     }
   }
 
+  async function toggleCommentLike(comment: FeedComment) {
+    if (likeBusy.current.has(comment.id)) return;
+    likeBusy.current.add(comment.id);
+    const nextLiked = !comment.likedByMe;
+    setComments((prev) =>
+      prev.map((item) =>
+        item.id === comment.id
+          ? { ...item, likedByMe: nextLiked, likeCount: Math.max(0, item.likeCount + (nextLiked ? 1 : -1)) }
+          : item
+      )
+    );
+    try {
+      const result = await setFeedCommentLike(comment.id, nextLiked);
+      setComments((prev) =>
+        prev.map((item) =>
+          item.id === comment.id ? { ...item, likedByMe: result.liked, likeCount: result.likeCount } : item
+        )
+      );
+    } catch (caught) {
+      setComments((prev) =>
+        prev.map((item) =>
+          item.id === comment.id
+            ? { ...item, likedByMe: comment.likedByMe, likeCount: comment.likeCount }
+            : item
+        )
+      );
+      Alert.alert(t('feed.errorTitle'), t(toFeedError(caught, 'feed.errors.like').messageKey));
+    } finally {
+      likeBusy.current.delete(comment.id);
+    }
+  }
+
+  async function editComment(comment: FeedComment, text: string): Promise<boolean> {
+    try {
+      const result = await editFeedComment(comment.id, text);
+      setComments((prev) =>
+        prev.map((item) =>
+          item.id === comment.id ? { ...item, body: result.body, editedAt: result.editedAt } : item
+        )
+      );
+      return true;
+    } catch (caught) {
+      Alert.alert(t('feed.errorTitle'), t(toFeedError(caught, 'feed.errors.commentEdit').messageKey));
+      return false;
+    }
+  }
+
+  function openCommentProfile(comment: FeedComment) {
+    onClose();
+    prefetchPublicProfile({ id: comment.userId, username: comment.username });
+    router.push({ pathname: '/u/[username]', params: { username: comment.username, id: comment.userId } });
+  }
+
   function removeComment(comment: FeedComment) {
     Alert.alert(t('feed.deleteCommentTitle'), t('feed.deleteCommentBody'), [
       { text: t('common.cancel'), style: 'cancel' },
@@ -1451,7 +1824,12 @@ function CommentsSheet({
         style: 'destructive',
         onPress: () => {
           deleteFeedComment(comment.id)
-            .then(() => reload())
+            .then(() => {
+              setReplyTo((current) =>
+                current && (current.id === comment.id || current.parentId === comment.id) ? null : current
+              );
+              return reload();
+            })
             .catch((caught) =>
               Alert.alert(t('feed.errorTitle'), t(toFeedError(caught, 'feed.errors.delete').messageKey))
             );
@@ -1522,13 +1900,23 @@ function CommentsSheet({
               ) : (
                 groups.map(({ root, replies }) => (
                   <View key={root.id} style={{ gap: spacing.md }}>
-                    <CommentRow comment={root} onReply={() => setReplyTo(root)} onDelete={() => removeComment(root)} />
+                    <CommentRow
+                      comment={root}
+                      onReply={() => setReplyTo(root)}
+                      onDelete={() => removeComment(root)}
+                      onLike={() => void toggleCommentLike(root)}
+                      onEdit={(text) => editComment(root, text)}
+                      onOpenProfile={() => openCommentProfile(root)}
+                    />
                     {replies.map((reply) => (
                       <View key={reply.id} style={{ paddingStart: 42 }}>
                         <CommentRow
                           comment={reply}
-                          onReply={() => setReplyTo(root)}
+                          onReply={() => setReplyTo(reply)}
                           onDelete={() => removeComment(reply)}
+                          onLike={() => void toggleCommentLike(reply)}
+                          onEdit={(text) => editComment(reply, text)}
+                          onOpenProfile={() => openCommentProfile(reply)}
                           compact
                         />
                       </View>
@@ -1624,18 +2012,53 @@ function CommentRow({
   comment,
   onReply,
   onDelete,
+  onLike,
+  onEdit,
+  onOpenProfile,
   compact = false,
 }: {
   comment: FeedComment;
   onReply: () => void;
   onDelete: () => void;
+  onLike: () => void;
+  onEdit: (text: string) => Promise<boolean>;
+  onOpenProfile: () => void;
   compact?: boolean;
 }) {
   const { t } = useI18n();
   const commentVip = useVipFlags(comment.userId);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(comment.body);
+  const [saving, setSaving] = useState(false);
+
+  function startEdit() {
+    setDraft(comment.body);
+    setEditing(true);
+  }
+
+  async function saveEdit() {
+    const text = draft.trim();
+    if (!text || saving) return;
+    if (text === comment.body) {
+      setEditing(false);
+      return;
+    }
+    setSaving(true);
+    const ok = await onEdit(text);
+    setSaving(false);
+    if (ok) setEditing(false);
+  }
+
   return (
     <View style={{ flexDirection: 'row', gap: 10 }}>
-      <Avatar uri={comment.avatarUrl} name={comment.username} size={compact ? 26 : 32} userId={comment.userId} />
+      <Avatar
+        uri={comment.avatarUrl}
+        name={comment.username}
+        size={compact ? 26 : 32}
+        userId={comment.userId}
+        onPress={onOpenProfile}
+        accessibilityLabel={comment.username}
+      />
       <View style={{ flex: 1, gap: 3 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <AppText variant="body" style={{ fontSize: 14, lineHeight: 19, fontWeight: '600' }}>
@@ -1643,23 +2066,100 @@ function CommentRow({
           </AppText>
           {commentVip.isVip ? <VipBadge size="xs" /> : null}
         </View>
-        <AppText variant="body" style={{ fontSize: 14, lineHeight: 19 }}>
-          {comment.body}
-        </AppText>
-        <View style={{ flexDirection: 'row', gap: spacing.lg, alignItems: 'center' }}>
-          <Pressable hitSlop={8} onPress={onReply}>
-            <AppText variant="small" color={colors.muted} style={{ fontSize: 12 }}>
-              {t('feed.reply')}
+        {editing ? (
+          <>
+            <TextInput
+              value={draft}
+              onChangeText={setDraft}
+              multiline
+              maxLength={1000}
+              autoFocus
+              style={{
+                fontSize: 14,
+                lineHeight: 19,
+                color: colors.text,
+                backgroundColor: colors.surface,
+                borderRadius: radius.md,
+                paddingHorizontal: spacing.sm + 2,
+                paddingVertical: 8,
+              }}
+            />
+            <View style={{ flexDirection: 'row', gap: spacing.lg, alignItems: 'center' }}>
+              <Pressable hitSlop={8} disabled={saving} onPress={() => setEditing(false)}>
+                <AppText variant="small" color={colors.muted} style={{ fontSize: 12 }}>
+                  {t('common.cancel')}
+                </AppText>
+              </Pressable>
+              <Pressable hitSlop={8} disabled={!draft.trim() || saving} onPress={() => void saveEdit()}>
+                {saving ? (
+                  <ActivityIndicator size="small" color={colors.accent} />
+                ) : (
+                  <AppText
+                    variant="small"
+                    color={draft.trim() ? colors.accent : colors.muted}
+                    style={{ fontSize: 12, fontWeight: '600' }}
+                  >
+                    {t('common.save')}
+                  </AppText>
+                )}
+              </Pressable>
+            </View>
+          </>
+        ) : (
+          <>
+            <AppText variant="body" style={{ fontSize: 14, lineHeight: 19 }}>
+              {comment.body}
             </AppText>
-          </Pressable>
-          {comment.isOwner ? (
-            <Pressable hitSlop={8} onPress={onDelete}>
-              <AppText variant="small" color={colors.danger} style={{ fontSize: 12 }}>
-                {t('common.delete')}
+            {comment.editedAt ? (
+              <AppText variant="small" color={colors.muted} style={{ fontSize: 11 }}>
+                {t('feed.edited')}
               </AppText>
-            </Pressable>
-          ) : null}
-        </View>
+            ) : null}
+            <View style={{ flexDirection: 'row', gap: spacing.lg, alignItems: 'center' }}>
+              <Pressable
+                hitSlop={8}
+                onPress={onLike}
+                accessibilityRole="button"
+                accessibilityLabel={t(comment.likedByMe ? 'feed.unlike' : 'feed.like')}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}
+              >
+                <Ionicons
+                  name={comment.likedByMe ? 'heart' : 'heart-outline'}
+                  size={14}
+                  color={comment.likedByMe ? '#FF4D6D' : colors.muted}
+                />
+                {comment.likeCount > 0 ? (
+                  <AppText
+                    variant="small"
+                    color={comment.likedByMe ? '#FF4D6D' : colors.muted}
+                    style={{ fontSize: 12 }}
+                  >
+                    {comment.likeCount}
+                  </AppText>
+                ) : null}
+              </Pressable>
+              <Pressable hitSlop={8} onPress={onReply}>
+                <AppText variant="small" color={colors.muted} style={{ fontSize: 12 }}>
+                  {t('feed.reply')}
+                </AppText>
+              </Pressable>
+              {comment.isOwner ? (
+                <Pressable hitSlop={8} onPress={startEdit}>
+                  <AppText variant="small" color={colors.muted} style={{ fontSize: 12 }}>
+                    {t('common.edit')}
+                  </AppText>
+                </Pressable>
+              ) : null}
+              {comment.canDelete ? (
+                <Pressable hitSlop={8} onPress={onDelete}>
+                  <AppText variant="small" color={colors.danger} style={{ fontSize: 12 }}>
+                    {t('common.delete')}
+                  </AppText>
+                </Pressable>
+              ) : null}
+            </View>
+          </>
+        )}
       </View>
     </View>
   );

@@ -12,7 +12,7 @@ export const VIDEO_CHAT_LANDINGS = [
     meta: {
       title: 'Chat vidéo entre adultes à proximité — Sigo',
       description:
-        'Le chat vidéo sur Sigo prolonge une conversation privée : rencontrez des adultes près de chez vous et lancez l’appel quand vous le souhaitez. Communauté 18+, sans fil public.',
+        'Le chat vidéo sur Sigo prolonge une conversation privée : rencontrez des adultes près de chez vous et lancez l’appel quand vous le souhaitez. Communauté 18+, avec un fil optionnel.',
     },
     h1: 'Le chat vidéo commence par un bonjour.',
     intro:
@@ -96,9 +96,9 @@ export const VIDEO_CHAT_LANDINGS = [
     language: 'ru',
     topic: 'video',
     meta: {
-      title: 'Видеочат со взрослыми рядом — Sigo',
+      title: 'Видеочат 1 на 1 со взрослыми рядом — бесплатно | Sigo',
       description:
-        'В Sigo видеочат продолжает личную переписку: знакомьтесь со взрослыми рядом и переходите к видеозвонку только по обоюдному желанию. Сообщество 18+, без публичной ленты.',
+        'В Sigo видеочат продолжает личную переписку: знакомьтесь со взрослыми рядом и переходите к видеозвонку только по обоюдному желанию. Сообщество 18+, публичная лента — по желанию.',
     },
     h1: 'Видеочат начинается с приветствия.',
     intro:
@@ -184,7 +184,7 @@ export const VIDEO_CHAT_LANDINGS = [
     meta: {
       title: 'Video chat dengan orang dewasa di sekitar — Sigo',
       description:
-        'Di Sigo, video chat berlanjut dari obrolan pribadi: kenalan dengan orang dewasa di sekitar dan mulai panggilan video hanya saat kalian berdua mau. Komunitas 18+, tanpa feed publik.',
+        'Di Sigo, video chat berlanjut dari obrolan pribadi: kenalan dengan orang dewasa di sekitar dan mulai panggilan video hanya saat kalian berdua mau. Komunitas 18+, dengan feed opsional.',
     },
     h1: 'Video chat dimulai dengan sapaan.',
     intro:
@@ -227,7 +227,7 @@ export const VIDEO_CHAT_LANDINGS = [
     meta: {
       title: 'วิดีโอแชทกับผู้ใหญ่ใกล้ตัว — Sigo',
       description:
-        'วิดีโอแชทบน Sigo ต่อยอดจากการสนทนาส่วนตัว: ทำความรู้จักผู้ใหญ่ใกล้คุณ แล้วเริ่มวิดีโอคอลเมื่อทั้งคู่พร้อมเท่านั้น ชุมชน 18+ ไม่มีฟีดสาธารณะ และไม่มีการจับคู่แบบสุ่ม',
+        'วิดีโอแชทบน Sigo ต่อยอดจากการสนทนาส่วนตัว: ทำความรู้จักผู้ใหญ่ใกล้คุณ แล้วเริ่มวิดีโอคอลเมื่อทั้งคู่พร้อมเท่านั้น ชุมชน 18+ ฟีดสาธารณะเลือกได้ และไม่มีการจับคู่แบบสุ่ม',
     },
     h1: 'วิดีโอแชทเริ่มต้นด้วยคำทักทาย',
     intro:
@@ -270,7 +270,7 @@ export const VIDEO_CHAT_LANDINGS = [
     meta: {
       title: 'ビデオチャット — 近くの大人とライブ通話 | Sigo',
       description:
-        'Sigoのビデオチャットはプライベートな会話の続きです。近くにいる大人と知り合い、二人とも望んだときだけビデオ通話へ。18歳以上限定、公開フィードなし、位置はおおよその距離のみ。',
+        'Sigoのビデオチャットはプライベートな会話の続きです。近くにいる大人と知り合い、二人とも望んだときだけビデオ通話へ。18歳以上限定、公開フィードは任意、位置はおおよその距離のみ。',
     },
     h1: 'ビデオチャットは「こんにちは」から。',
     intro:
@@ -313,7 +313,7 @@ export const VIDEO_CHAT_LANDINGS = [
     meta: {
       title: '영상 채팅 — 근처 성인과 실시간 화상 통화 | Sigo',
       description:
-        'Sigo의 영상 채팅은 개인 대화의 연장입니다. 근처 성인과 만나 두 사람 모두 원할 때만 화상 통화로 넘어가세요. 18세 이상 커뮤니티, 공개 피드 없음, 정확한 위치는 공유되지 않습니다.',
+        'Sigo의 영상 채팅은 개인 대화의 연장입니다. 근처 성인과 만나 두 사람 모두 원할 때만 화상 통화로 넘어가세요. 18세 이상 커뮤니티, 공개 피드는 선택, 정확한 위치는 공유되지 않습니다.',
     },
     h1: '영상 채팅은 인사로 시작됩니다.',
     intro:
@@ -356,7 +356,7 @@ export const VIDEO_CHAT_LANDINGS = [
     meta: {
       title: '视频聊天 — 与附近的成年人实时视频 | Sigo',
       description:
-        'Sigo 的视频聊天从一段私密对话开始：认识附近的成年人，只有在双方都愿意时才进行视频通话。18+ 成人社区，没有公开动态，位置只显示大概距离，随时可以拉黑或举报。',
+        'Sigo 的视频聊天从一段私密对话开始：认识附近的成年人，只有在双方都愿意时才进行视频通话。18+ 成人社区，公开动态可选，位置只显示大概距离，随时可以拉黑或举报。',
     },
     h1: '视频聊天，从一句你好开始。',
     intro:
@@ -399,7 +399,7 @@ export const VIDEO_CHAT_LANDINGS = [
     meta: {
       title: 'Sembang video dengan orang dewasa berdekatan — Sigo',
       description:
-        'Di Sigo, sembang video menyambung perbualan peribadi: kenali orang dewasa berdekatan dan mulakan panggilan video hanya apabila kedua-dua pihak bersetuju. Komuniti 18+, tiada suapan.',
+        'Di Sigo, sembang video menyambung perbualan peribadi: kenali orang dewasa berdekatan dan mulakan panggilan video hanya jika kedua-dua pihak setuju. Komuniti 18+, suapan boleh dipilih.',
     },
     h1: 'Sembang video bermula dengan sapaan.',
     intro:
@@ -442,7 +442,7 @@ export const VIDEO_CHAT_LANDINGS = [
     meta: {
       title: 'چت ویدیویی با بزرگسالان نزدیک — Sigo',
       description:
-        'در Sigo چت ویدیویی ادامه یک گفت‌وگوی خصوصی است: با بزرگسالان نزدیک آشنا شوید و فقط وقتی هر دو خواستید تماس ویدیویی بگیرید. جامعه ۱۸+، بدون فید عمومی و بدون تطبیق تصادفی.',
+        'در Sigo چت ویدیویی ادامه یک گفت‌وگوی خصوصی است: با بزرگسالان نزدیک آشنا شوید و فقط وقتی هر دو خواستید تماس ویدیویی بگیرید. جامعه ۱۸+، فید عمومی اختیاری و بدون تطبیق تصادفی.',
     },
     h1: 'چت ویدیویی با یک سلام شروع می‌شود.',
     intro:

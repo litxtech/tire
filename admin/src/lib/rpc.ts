@@ -30,14 +30,28 @@ const MESSAGES: Record<string, string> = {
   session_not_found: 'Ziyaretçi oturumu bulunamadı.',
   invalid_reason: 'Geçersiz gerekçe.',
   user_not_found: 'Kullanıcı bulunamadı.',
+  invalid_document_title: 'Belge başlığı 2-120 karakter arasında olmalıdır.',
+  invalid_document_note: 'Belge notu en fazla 500 karakter olabilir.',
+  invalid_document_type:
+    'Bu dosya türü kabul edilmiyor. Yalnızca PDF, JPEG, PNG veya WebP yükleyin.',
+  invalid_document_size: 'Dosya boyutu 1 bayt ile 10 MB arasında olmalıdır.',
+  document_file_missing:
+    'Belge dosyası depoda bulunamadı. Lütfen dosyayı yeniden yükleyin.',
+  invalid_document_id: 'Geçersiz belge kimliği.',
+  wallet_document_not_found: 'Belge bulunamadı; zaten silinmiş olabilir.',
   invalid_target: 'Geçersiz alıcı seçildi.',
   invalid_message: 'Mesaj 1-4000 karakter arasında olmalıdır.',
   account_not_active: 'Hesap etkin değil; bu kullanıcıya mesaj gönderilemez.',
   blocked: 'Engel nedeniyle bu kullanıcıya mesaj gönderilemez.',
   conversation_not_found: 'Bu sohbet resmî hesabın gelen kutusunda değil.',
+  chat_not_found: 'Sohbet bulunamadı veya erişimden kaldırıldı.',
   message_not_delivered: 'Mesaj teslim edilemedi; lütfen tekrar deneyin.',
   cannot_modify_self: 'Kendi hesabınızda bu işlemi yapamazsınız.',
   super_admin_required: 'Bu işlem yalnızca Süper Admin tarafından yapılabilir.',
+  platform_health_config_missing: 'Alarm ayarları kaydı yok; migration tam uygulanmamış olabilir.',
+  invalid_quota: 'Limit sıfırdan büyük bir sayı olmalıdır.',
+  invalid_key: 'Tanımsız limit satırı.',
+  no_recipient: 'Alarm alıcısı tanımlı değil. Önce e-posta adresi ekleyin.',
   cannot_delete_self: 'Kendi hesabınızı silemezsiniz.',
   user_is_admin: 'Yönetici hesapları bu ekrandan silinemez; önce yönetici kaydını kaldırın.',
   user_is_official: 'Resmî Sigo hesabı silinemez.',
@@ -46,6 +60,18 @@ const MESSAGES: Record<string, string> = {
   document_not_attached:
     'Belge henüz bir ajansa bağlı değil; başvuru belgeleri onay sonrası ajansa devrolur.',
   rejection_reason_required: 'Ret kararı için gerekçe zorunludur.',
+  agency_approve_requires_provision:
+    'Ajans başvuruları doğrudan onaylanamaz. "Onayla ve Hesap Aç" ile panel hesabını oluştur.',
+  not_an_agency_application: 'Bu başvuru bir ajans başvurusu değil; bu işlem yalnızca ajans programları için geçerlidir.',
+  rejected_application: 'Bu başvuru reddedilmiş; hesap açılamaz.',
+  contact_email_in_use:
+    'Bu e-posta adresinde başka bir hesap var. Ajans hesabı açmak güvenlik nedeniyle mevcut şifre sıfırlaması yapmaz; devam etmek için sentetik adresle yeni ajans hesabı oluştur.',
+  username_taken: 'Bu kullanıcı adı zaten kullanılıyor.',
+  invalid_username:
+    'Kullanıcı adı kurala uymuyor (3-24 karakter; küçük harf, rakam, alt çizgi; harf veya alt çizgiyle başlar).',
+  owner_user_not_found: 'Ajans sahibi hesabı bulunamadı.',
+  provision_failed: 'Ajans hesabı oluşturulamadı. Lütfen tekrar deneyin veya sunucu kaydını kontrol edin.',
+  already_provisioned: 'Bu başvuru için ajans hesabı zaten açılmış.',
   pending_withdrawals:
     'Bekleyen para çekme talebi olduğu için kullanıcı silinemez. Önce talepleri sonuçlandırın.',
   deletion_in_progress: 'Bu kullanıcı için zaten bir kurtarma arşivi var.',
@@ -59,7 +85,7 @@ const MESSAGES: Record<string, string> = {
   media_job_not_found: 'Medya işi bulunamadı.',
   invalid_user: 'Geçersiz kullanıcı.',
   invalid_recipients: 'Geçerli alıcı seçilmedi.',
-  no_recipients: 'Seçilen kullanıcıların geçerli bir e-posta adresi yok.',
+  no_recipients: 'Seçilen filtrede gönderilecek uygun alıcı yok.',
   invalid_subject: 'Konu 1-200 karakter arasında olmalıdır.',
   invalid_email_body: 'Mesaj 1-20.000 karakter arasında olmalıdır.',
   invalid_schedule_time: 'Zamanlanmış gönderim en az 1 dakika ve en fazla 1 yıl sonrası için olmalıdır.',
@@ -107,6 +133,14 @@ const MESSAGES: Record<string, string> = {
   invalid_hold_hours: 'Bekleme süresi 0-720 saat arasında olmalıdır.',
   invalid_min_withdrawal: 'Minimum çekim tutarı en az 20 USD olmalıdır.',
   invalid_max_withdrawal: 'Maksimum tutar minimumdan küçük olamaz.',
+  invalid_module: 'Modül geçersiz (cüzdan, davet veya ajans olmalıdır).',
+  invalid_note_window: 'Bitiş zamanı başlangıçtan sonra olmalıdır.',
+  content_note_body_required: 'Not metni en az bir dilde dolu olmalıdır.',
+  content_note_not_found: 'Not bulunamadı; liste yenilenmiş olabilir.',
+  invalid_text_key: 'Metin anahtarı geçersiz.',
+  content_text_key_not_allowed: 'Bu anahtar Cüzdan, Davet veya Ajans modüllerine ait değil.',
+  invalid_text: 'Özel metin 1-2000 karakter arasında olmalıdır.',
+  content_text_not_found: 'Özel metin bulunamadı; liste yenilenmiş olabilir.',
   invalid_usd_per_coin: 'Coin başına USD değeri sıfırdan büyük olmalıdır.',
   invalid_adjustment: 'Düzeltme tutarı veya gerekçesi geçersiz.',
   insufficient_coin_balance: "Coin bakiyesi bu düzeltme için yetersiz.",
@@ -116,11 +150,21 @@ const MESSAGES: Record<string, string> = {
   kyc_reason_required: 'Doğrulama dışındaki KYC kararları için gerekçe zorunludur.',
   withdrawal_not_found: 'Çekim talebi bulunamadı.',
   invalid_state_transition: 'Bu durum geçişine izin verilmiyor.',
+  invalid_payout_details: 'Ödeme bilgileri 2-500 karakter arasında olmalı.',
+  invalid_provider_reference: 'İşlem referansı 3-200 karakter arasında olmalı ya da boş olmalı.',
   payout_provider_not_configured:
     'Ödeme sağlayıcısı tanımlı değil. İşlem başlatılamaz veya tamamlanamaz.',
   provider_reference_required:
     'Tamamlanma için sağlayıcı doğrulama referansı zorunludur. Butona basmak tek başına ödeme sonucu değildir.',
   withdrawal_reason_required: 'Red veya başarısızlık için gerekçe zorunludur.',
+  invalid_payout_note: 'Ödeme notu en fazla 300 karakter olabilir.',
+  insufficient_earnings: 'Çekilebilir kazanç bakiyesi bu tutar için yetersiz.',
+  withdrawal_already_open:
+    'Bu kullanıcının zaten açık bir çekim talebi var; önce onu sonuçlandırın.',
+  payout_method_not_found: 'Kullanıcının aktif ödeme yöntemi bulunamadı.',
+  kyc_required: 'Kullanıcı kimlik doğrulamasını (KYC) tamamlamadan çekim talebi açılamaz.',
+  below_minimum_withdrawal: 'Tutar, kullanıcı için izin verilen minimum çekim tutarının altında.',
+  above_maximum_withdrawal: 'Tutar, izin verilen maksimum çekim tutarının üzerinde.',
   report_not_found: 'Şikayet bulunamadı.',
   resolution_required: 'Sonuçlandırma veya reddetme için sonuç notu zorunludur.',
   invalid_report_status: 'Geçersiz şikayet durumu.',
@@ -130,6 +174,23 @@ const MESSAGES: Record<string, string> = {
   slug_exists: 'Bu politika adresi zaten kullanılıyor.',
   invalid_sort: 'Sıra 0-1000 arasında olmalıdır.',
   invalid_status: 'Geçersiz politika durumu.',
+  invalid_wardrobe_name: 'Parça adı gerekli (Türkçe veya İngilizce, en fazla 60 karakter).',
+  invalid_wardrobe_color_name: 'Renk adı en fazla 40 karakter olabilir.',
+  invalid_wardrobe_gender: 'Cinsiyet kadın veya erkek olmalıdır.',
+  invalid_wardrobe_slot: 'Kategori geçersiz (sakal yalnızca erkek karakterde olur).',
+  invalid_wardrobe_code:
+    'Parça kodu geçersiz. Kod f-top-… / m-hair-… biçiminde, küçük harf, rakam ve tire içermelidir.',
+  invalid_wardrobe_swatch: 'Renk kodu #RRGGBB biçiminde olmalıdır (ör. #E5E7EB).',
+  invalid_wardrobe_layer_url: 'Katman görseli adresi https:// ile başlamalıdır (önce PNG yükleyin).',
+  invalid_wardrobe_box:
+    'Katman konumu/boyutu tuvale sığmıyor. Genişlik 8-768, yükseklik 8-1024 piksel ve x+w ≤ 768, y+h ≤ 1024 olmalıdır.',
+  invalid_wardrobe_sort_order: 'Sıra 0-100000 arasında olmalıdır.',
+  wardrobe_code_taken: 'Bu parça kodu zaten kullanılıyor. Farklı bir kısa ad seçin.',
+  wardrobe_code_locked:
+    'Kayıtlı karakterler bu koda bağlı olduğu için cinsiyet, kategori ve kod sonradan değiştirilemez.',
+  wardrobe_status_transition:
+    'Yayındaki parça doğrudan taslağa çekilemez; önce “Gizle” ile yayından kaldırın.',
+  wardrobe_item_not_found: 'Gardırop parçası bulunamadı; silinmiş olabilir.',
   translation_required:
     'Politikayı yayına almadan önce en az bir dilde metin eklemelisiniz.',
   invalid_locale: 'Geçersiz dil.',
@@ -141,6 +202,8 @@ const MESSAGES: Record<string, string> = {
   invalid_ticket_subject: 'Konu 3-120 karakter olmalıdır.',
   invalid_ticket_body: 'Mesaj 1-4000 karakter olmalıdır.',
   invalid_ticket_status: 'Geçersiz talep durumu.',
+  invalid_ticket_attachment: 'Destek eki geçersiz.',
+  too_many_ticket_attachments: 'Bir destek bildirimine en fazla 4 medya eklenebilir.',
   invalid_assignee: 'Atanacak yönetici aktif değil.',
   invalid_admin_member: 'Geçersiz yönetici kaydı.',
   invalid_display_name: 'Görünen ad 80 karakteri aşamaz.',
@@ -215,7 +278,7 @@ const MESSAGES: Record<string, string> = {
   cannot_rate_self: 'Kullanıcı kendi gönderisini puanlayamaz.',
   rating_invalidated: 'Puan geçersiz kılınmış.',
   account_too_new: 'Puanlayan hesap yeterince eski değil.',
-  rate_limited: 'Puanlama hız sınırı aşıldı.',
+  rate_limited: 'Çok fazla istek yapıldı; lütfen biraz sonra tekrar deneyin.',
   post_not_found: 'Gönderi bulunamadı.',
   contest_not_found: 'Yarışma bulunamadı.',
   contest_locked: 'Yarışma bu durumda düzenlenemez.',
@@ -227,7 +290,7 @@ const MESSAGES: Record<string, string> = {
   invalid_minimum_account_age: 'Minimum hesap yaşı 0-3650 gün arasında olmalıdır.',
   invalid_minimum_content_age: 'Minimum içerik yaşı 0-8760 saat arasında olmalıdır.',
   invalid_winners_count: 'Kazanan sayısı 1-10 arasında olmalıdır.',
-  invalid_coins: 'Ödül coin miktarı geçersiz.',
+  invalid_coins: 'Coin miktarı sıfırdan büyük bir tam sayı olmalıdır.',
   invalid_featured_days: 'Öne çıkarma süresi 0-90 gün arasında olmalıdır.',
   invalid_configuration: 'Yarışma yapılandırması geçersiz.',
   invalid_timezone: 'Saat dilimi geçersiz. UTC gibi geçerli bir IANA dilimi girin.',
@@ -242,6 +305,9 @@ const MESSAGES: Record<string, string> = {
   reward_not_pending: 'Yalnızca bekleyen ödüller dağıtılabilir.',
   reward_inconsistent: 'Ödül cüzdanı ile kayıt tutarsız; işlem durduruldu.',
   placement_not_found: 'Öne çıkarma kaydı bulunamadı.',
+  story_not_found: 'Hikâye bulunamadı; zaten kaldırılmış olabilir.',
+  invalid_cursor: 'Sayfa imleci geçersiz, listeyi yeniden yükleyin.',
+  invalid_media_kind: 'Hikâye medyası yalnızca foto veya video olabilir.',
   invalid_badge: 'Rozet türü geçersiz.',
   invalid_name: 'Ad 1-60 karakter olmalıdır.',
   invalid_description: 'Açıklama 300 karakteri aşamaz.',
@@ -292,6 +358,7 @@ const MESSAGES: Record<string, string> = {
   referral_too_long: 'Davet mesajı en fazla 900 karakter olabilir.',
   // Uygulama güncelleme kapısı (platform_settings) — sunucu kalıp redleri.
   invalid_min_version: 'Sürüm 1.3 ya da 1.3.0 biçiminde olmalıdır (rakam, en fazla üç bölüm).',
+  invalid_update_platform: 'Geçersiz işletim sistemi seçimi.',
   update_note_too_long: 'Karşılama notu en fazla 280 karakter olabilir.',
   note_too_long: 'Notlar en fazla 240 karakter olabilir.',
   partner_bank_not_found: 'Öneri banka kaydı bulunamadı; liste değişmiş olabilir, yenileyip tekrar deneyin.',
@@ -313,6 +380,12 @@ const MESSAGES: Record<string, string> = {
   fee_already_recorded: 'Bu ödeme için gerçek kesinti zaten kaydedilmiş; kayıtlar değiştirilemez.',
   invalid_report: 'Geçersiz finansal rapor isteği.',
   call_not_found: 'Görüşme kaydı bulunamadı.',
+  call_mismatch: 'Ödeme bu görüşmeye bağlanamadı: alıcı görüşmenin tarafı değil.',
+  call_not_answered: 'Görüşme henüz cevaplanmadığı için paket bu görüşmeye bağlanamaz.',
+  call_not_active: 'Görüşme aktif değil; paket yalnızca süren görüşmeye bağlanabilir.',
+  call_ended: 'Görüşme sona erdikten sonra paket bu görüşmeye bağlanamaz.',
+  invalid_payment_call: 'Geçersiz ödeme/görüşme bağlantısı.',
+  invalid_environment: 'Geçersiz ortam filtresi (live veya test).',
   invalid_call: 'Geçersiz görüşme filtresi.',
   invalid_agency: 'Geçersiz ajans seçildi.',
   alert_settings_missing: 'Anomali ayarları bulunamadı; varsayılanlar kullanılıyor.',
@@ -341,10 +414,27 @@ const MESSAGES: Record<string, string> = {
   immutable_financial_record: 'Finansal kayıtlar değiştirilemez veya silinemez; düzeltme yeni ters kayıtla yapılır.',
   invalid_feature_key: 'Özellik anahtarı geçersiz.',
   invalid_feature_state: 'Geçersiz özellik durumu.',
+  invalid_most_loved_mode: 'En Sevilenler sıralama kaynağı geçersiz.',
+  invalid_most_loved_gender: 'En Sevilenler cinsiyet filtresi geçersiz.',
+  // Kişi penceresi boyutu (20270531000000_discover_card_size.sql).
+  discover_card_columns_1_3: 'Kişi penceresi boyutu 1, 2 veya 3 sütun olabilir.',
+  // Yerleşim Stüdyosu (20270229600000_app_layout_designer.sql) — sunucu kalıp redleri.
+  invalid_layout_doc: 'Yerleşim belgesi okunamadı. Sayfayı yenileyip tekrar deneyin.',
+  invalid_layout_node: 'Yerleşim kayıtlarından biri bozuk. Taslağı geri alıp yeniden deneyin.',
+  invalid_layout_key: 'Öğe anahtarı geçersiz (küçük harf, rakam, alt çizgi; nokta ile ayrılır).',
+  duplicate_layout_key: 'Aynı öğe belgede iki kez var. Taslağı yenileyip tekrar deneyin.',
+  invalid_layout_screen: 'Bu ekran yerleşim tasarımında desteklenmiyor.',
+  invalid_layout_zone: 'Bölge adı geçersiz (2-40 karakter; küçük harf, rakam, nokta, alt çizgi).',
+  invalid_layout_place: 'Yerleştirme biçimi "flow" (akış) veya "float" (serbest) olmalıdır.',
+  invalid_layout_size: 'Boyut yalnızca sm, md veya lg olabilir.',
+  invalid_layout_shape: 'Seçilen şekil desteklenmiyor.',
+  invalid_layout_position:
+    'Serbest konum ekranın dışında kalıyor. Konumu sürükleyerek güvenli alanın içine getirin.',
+  layout_too_large: 'Yerleşim belgesi çok büyük (en fazla 400 öğe kaydı).',
   invalid_category: 'Geçersiz duyuru kategorisi.',
   invalid_cover_url: 'Kapak görseli adresi https:// ile başlamalıdır.',
   invalid_cover_alt: 'Kapak görseli alt metni en fazla 300 karakter olabilir.',
-  slug_taken: 'Bu URL adresi başka bir duyuruda kullanılıyor.',
+  slug_taken: 'Bu adres zaten kullanılıyor.',
   announcement_not_found: 'Duyuru bulunamadı; silinmiş olabilir.',
   invalid_excerpt: 'Kısa açıklama en fazla 600 karakter olabilir.',
   invalid_meta_title: 'Meta başlık en fazla 200 karakter olabilir.',
@@ -383,7 +473,7 @@ const MESSAGES: Record<string, string> = {
   too_many_documents: 'Bu alan için izin verilenden fazla görsel yüklenmiş.',
   document_already_declared: 'Bu görsel beyanda zaten kayıtlı.',
   // Resmî hesap toplu mesajı (20270228680000_official_broadcast.sql)
-  invalid_audience: 'Geçersiz hedef kitlesi (all/segment/selected).',
+  invalid_audience: 'Geçersiz hedef kitlesi seçildi.',
   no_sendable_targets:
     'Seçilen filtrede gönderilebilecek aktif kullanıcı yok. Filtreyi genişlet veya hedef kitleyi değiştir.',
   broadcast_not_found: 'Kampanya bulunamadı; liste yenilenmiş olabilir.',
@@ -393,6 +483,152 @@ const MESSAGES: Record<string, string> = {
     'Görev coin değerleri geçerli değil. Her satırda görev kodu (veya id) ile 1-100000 arasında bir coin değeri olmalı.',
   reward_copy_outdated:
     'Bazı dillerde coin rakımı otomatik taşınmadı; görev metnini o diller için elle güncelleyin.',
+  // Kripto ödeme adresleri (20270228860000_crypto_payout_rail.sql) — sunucu kalıp redleri.
+  crypto_payouts_disabled:
+    'Kripto ile ödeme şu anda kapalı. Adres kaydedilemez; önce finans ayarlarından açın.',
+  crypto_country_not_supported:
+    'Bu ülke kripto ödeme için kapalı listede. Kullanıcı banka hesabıyla çekmeye devam edebilir.',
+  crypto_platform_not_supported:
+    'Bu mağaza derlemesinde kripto varış adresi kaydı kapalı. Mevcut adreslerin ödemesi etkilenmez.',
+  invalid_crypto_platform: 'Geçersiz cihaz kapısı; yalnızca ios veya android engellenebilir.',
+  invalid_crypto_asset: 'Geçersiz kripto varlık; yalnızca USDT veya USDC desteklenir.',
+  invalid_crypto_network: 'Geçersiz ağ; tron, ethereum veya polygon olmalıdır.',
+  invalid_crypto_address:
+    'Adres biçimi geçersiz veya seçilen ağla uyuşmuyor. Kullanıcının tam adresini kontrol et.',
+  crypto_address_confirm_required:
+    'Adres doğrulaması tamamlanmamış; kullanıcı adresin son karakterlerini elle onaylamalı.',
+  // Hoş geldin arama hakkı (20270501000000_welcome_call_allowance.sql).
+  bonus_minor_usd_cents_0_100000:
+    'Cevap hediyesi ABD senti olarak 0 ile 100000 arasında olmalıdır (50 = 0,50 $, 100000 = 1000 $).',
+  daily_budget_minor_usd_cents_0_100000000:
+    'Günlük bütçe ABD senti olarak 0 ile 100000000 arasında olmalıdır (0 = sınırsız, 100000 = 1000 $).',
+  card_valid_hours_1_72: 'Kart geçerlilik süresi 1 ile 72 saat arasında olmalıdır.',
+  // Web mağazası bağlantısı (20270228890000_web_checkout_linkout_gate.sql).
+  linkout_needs_country_and_platform:
+    'Bağlantı açıkken en az bir ülke ve bir mağaza derlemesi seçili olmalı; boş liste hiçbir yerde göstermek anlamına gelir.',
+  invalid_linkout_url:
+    'Web mağazası adresi https:// ile başlamalı ve en fazla 300 karakter olmalıdır.',
+  too_many_countries: 'En fazla 250 ülke kodu girilebilir.',
+  invalid_flag: 'Açık/kapalı değeri gönderilmedi.',
+  payout_method_in_use:
+    'Bu ödeme adresi açık bir çekim talebine bağlı; talep sonuçlanana kadar hedef değiştirilemez.',
+  // Sigo Yayıncıları (20270230400000, 20270230410000) — sunucu kalıp redleri.
+  applications_closed:
+    'Yayıncı başvuru programı kapalı. Program Ayarları sekmesinden tekrar açabilirsin.',
+  application_already_submitted: 'Bu başvuru zaten gönderilmiş; tekrar göndermeye gerek yok.',
+  application_locked: 'Başvuru inceleme aşamasında; bu aşamada alanlar kilitlidir.',
+  application_approved_locked:
+    'Yayıncılık onaylandıktan sonra başvuru bilgileri bu ekrandan değiştirilemez.',
+  account_not_person:
+    'Bu hesap kişi hesabı değil (resmî/ortak hesap); yayıncılık başvurusu kabul edilemez.',
+  conditions_required: 'Zorunlu çalışma şartlarının tamamı kabul edilmemiş.',
+  photos_required: 'Başvuru için istenen sayıda fotoğraf yüklenmemiş.',
+  photo_limit_reached: 'İstenen sayıda fotoğrafa ulaşılmış; fazla fotoğraf kaydedilemez.',
+  photo_not_found: 'Fotoğraf kovada bulunamadı; kullanıcı yeniden yüklemeli.',
+  private_photo_not_found: 'Özel fotoğraf ilanı bulunamadı; listeyi yenileyin.',
+  photo_already_removed: 'Bu özel fotoğraf ilanı zaten kaldırılmış.',
+  private_photo_media_unavailable:
+    'Orijinal içeriğe ulaşılamadı. Arşivde dosya olmayabilir veya oturumunuz süresi dolmuş olabilir.',
+  photo_already_registered: 'Bu fotoğraf yolu zaten bir başvuruya kayıtlı.',
+  invalid_photo_path: 'Fotoğraf yolu beklenen biçimde değil (kullanıcı/publishers/… olmalı).',
+  invalid_photo_count: 'İstenen fotoğraf sayısı 1-10 arasında olmalıdır.',
+  invalid_application_payload:
+    'Başvuru içeriği okunamadı; form alanlarından biri beklenen biçimde değil.',
+  invalid_wallet_address:
+    'Cüzdan adresi seçilen varlık/ağ için geçersiz. Ödemeden önce adresi doğrula.',
+  invalid_contact_email: 'İletişim e-posta adresi geçersiz.',
+  invalid_amount: 'Ödeme tutarı sıfırdan büyük olmalıdır.',
+  publisher_not_approved: 'Bu işlem yalnızca onaylı yayıncılar için geçerlidir.',
+  payout_address_missing:
+    'Başvuruda kullanılabilir cüzdan adresi yok (gizlenmiş olabilir); ödeme kanalı açılamaz.',
+  payout_method_missing:
+    'Kullanıcının aktif kripto ödeme kanalı yok. Başvuruyu onayladığında kanal otomatik açılır.',
+  no_payout_balance: 'Çekilebilir kazanç bakiyesi yok; bu hesap için gönderilecek ödeme bulunmuyor.',
+  insufficient_available:
+    'İstenen tutar çekilebilir bakiyeden fazla. Önce bakiyeyi kontrol et veya tüm bakiyeyi öde.',
+  payout_already_confirmed: 'Bu makbuz kullanıcı tarafından onaylanmış; tekrar işlenemez.',
+  payout_closed: 'Bu makbuz sonuçlanmış; itiraz edilemez veya yeniden açılamaz.',
+  payout_not_disputed: 'Sonuçlandırma yalnızca itirazlı makbuzlar için kullanılabilir.',
+  // Ad rozetleri — unvan/tik (20270230540000_name_badges.sql)
+  invalid_name_badge_code: 'Rozet kodu 3-40 karakter olmalı; küçük harf, rakam ve alt çizgi kullanın.',
+  invalid_name_badge_kind: 'Rozet türü tik veya unvan olmalıdır.',
+  invalid_name_badge_label: 'Unvan metni 1-40 karakter olmalı (en az bir dilde dolu).',
+  invalid_name_badge_description: 'Rozet açıklaması geçersiz (nesne biçimi veya 240 karakterden uzun).',
+  invalid_name_badge_design: 'Geçersiz tasarım anahtarı.',
+  invalid_name_badge_icon: 'Geçersiz ikon adı.',
+  invalid_name_badge_color: 'Renk #RRGGBB biçiminde olmalıdır.',
+  invalid_name_badge_placement: 'Yerleşim yönü "before" veya "after" olmalıdır.',
+  invalid_name_badge_sort: 'Sıra 1-1000 arasında bir tam sayı olmalıdır.',
+  name_badge_code_exists: 'Bu rozet kodu zaten kullanılıyor.',
+  name_badge_not_found: 'Rozet bulunamadı; silinmiş olabilir.',
+
+  // Karakter pankartı ve bildirimleri (20270303000000_character_banner_and_notices.sql)
+  invalid_banner_text: 'Pankart yazısı en fazla 40 karakter olabilir.',
+  invalid_notice_kind: 'Geçersiz bildirim türü (haber/duyuru/istek).',
+  invalid_notice_title: 'Başlık 1-60 karakter arasında olmalıdır.',
+  invalid_notice_body: 'Açıklama en fazla 240 karakter olabilir.',
+  invalid_target_route:
+    'Hedef sayfa adresi "/" ile başlamalı; boşluk ve köşeli parantez içermemelidir (en fazla 200 karakter).',
+  invalid_expires_days: 'Geçerlilik süresi 1-90 gün arasında olmalıdır.',
+  notice_limit_reached:
+    'Bu kullanıcının zaten 5 açık bildirimi var. Yeni göndermek için birini iptal edin veya kullanıcının açmasını bekleyin.',
+  notice_not_found: 'Bildirim bulunamadı; silinmiş olabilir.',
+  notice_not_active:
+    'Yalnızca açık (okunmamış, iptal edilmemiş, süresi dolmamış) bildirimler iptal edilebilir.',
+
+  // Platform sahibi denetimi (20270230770000_platform_owner_oversight.sql)
+  user_required: 'Önce platform sahibi olacak kullanıcıyı seçin.',
+  oversight_disabled: 'Denetim modu şu an kapalı.',
+  room_banned: 'Bu odaya erişiminiz kısıtlanmış.',
+  room_overflow: 'Oda kapasitesi doldu, biraz sonra tekrar deneyin.',
+
+  // Yetkili satıcılar — Fastcoin (20270310000000_fastcoin_seller.sql)
+  seller_not_found: 'Satıcı bulunamadı veya pasif durumda.',
+  seller_badge_missing: 'Satıcı unvan rozeti (seller_title) bulunamadı; önce unvan rozetini oluşturun.',
+  invalid_seller: 'Satıcı bilgileri geçersiz (ad en fazla 60, unvan en fazla 40 karakter).',
+  invalid_welcome: 'Tanıtım metni en fazla 4000 karakter olabilir.',
+  unauthenticated: 'Oturumunuz sona erdi. Yeniden giriş yapın.',
+  member_not_admin: 'Seçilen kişi aktif bir yönetici değil.',
+  invalid_member: 'Geçersiz ekip üyesi seçildi.',
+  package_code_taken: 'Bu paket kodu bu satıcıda zaten kullanılıyor.',
+  store_package_not_found: 'Karşılaştırılacak mağaza paketi bulunamadı.',
+  invalid_code: 'Paket kodu 3-24 karakter olmalı; küçük harf, rakam ve alt çizgi içermelidir.',
+  invalid_package: 'Paket için coin miktarı ve fiyat zorunludur.',
+  invalid_price: 'Paket fiyatı sıfırdan büyük olmalıdır.',
+  invalid_compare_price: 'Mağaza karşılaştırma fiyatı sıfırdan büyük olmalıdır.',
+  invalid_instructions: 'Ödeme talimatları en fazla 2000 karakter olabilir.',
+  invalid_details: 'Ek bilgiler en fazla 4000 karakterlik geçerli bir JSON nesnesi olmalıdır.',
+  payment_method_taken: 'Bu satıcıda bu ödeme türü zaten tanımlı.',
+  payment_method_not_found: 'Ödeme yöntemi bulunamadı.',
+  order_not_found: 'Sipariş bulunamadı.',
+  order_not_open: 'Sipariş açık değil; yalnızca ödeme bekleyen veya dekont gönderilmiş siparişler onaylanabilir.',
+  order_already_completed: 'Tamamlanan sipariş iptal edilemez.',
+  order_payment_pending:
+    'Siparişin online ödeme bağlantısı hâlâ açık; ödeme tamamlanınca sipariş otomatik onaylanır. Elle onaylamak için önce mevcut ödeme bağlantısının kapanmasını bekleyin.',
+  order_already_paid: 'Siparişin ödemesi zaten alındı; coinler otomatik olarak yüklendi.',
+  order_cancelled: 'Sipariş iptal edilmiş.',
+  method_not_link: 'Banka havalesi için online ödeme bağlantısı açılmaz; dekont onayı kullanılır.',
+  invalid_order: 'Sipariş bilgileri geçersiz.',
+  seller_inactive: 'Satıcı pasif durumda; kampanya gönderilemez.',
+  invalid_gender: 'Geçersiz cinsiyet seçimi (tümü / kadın / erkek).',
+  invalid_offer: 'Kampanya teklif kartı geçersiz; en az bir aktif paket seçin.',
+  too_many_recipients: 'Tek seferde en fazla 2000 hesap seçilebilir.',
+
+  // Görüşme kayıtları (20270421000000_call_recordings.sql + Worker)
+  recording_not_found: 'Görüşme kaydı bulunamadı.',
+  recording_not_ready: 'Kayıt henüz hazır değil; dosya işlendikten sonra tekrar deneyin.',
+  recording_file_missing: 'Kayıt dosyası depoda bulunamadı.',
+  invalid_recording_id: 'Geçersiz kayıt kimliği.',
+  invalid_signature: 'Kayıt bağlantısı geçersiz.',
+  link_expired: 'Kayıt bağlantısının süresi doldu; tekrar deneyin.',
+  recordings_not_configured: 'Görüşme kaydı sistemi yapılandırılmamış.',
+  audit_log_failed: 'Denetim kaydı yazılamadığı için erişim bağlantısı verilmedi.',
+  // Ban Merkezi (20270608000000_ban_center.sql)
+  auto_ban_case_not_found: 'Bu otomatik ban vakası bulunamadı; liste yenilenmiş olabilir.',
+  auto_ban_not_found: 'Otomatik ban kaydı bulunamadı; liste yenilenmiş olabilir.',
+  ban_reason_not_suspended:
+    'Bu hesap artık askıda değil; gerekçe yalnızca askıdaki hesaplara gönderilebilir.',
+  invalid_auto_ban_source: 'Geçersiz otomatik ban türü.',
 };
 
 export function friendlyError(error: unknown): string {

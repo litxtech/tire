@@ -38,7 +38,7 @@ export const SEARCH_VARIANTS_B = {
     sections: [
       [
         `Sigo पर {label} का मतलब`,
-        `{angle} एक प्रोफ़ाइल खोलें, बायो और रुचियाँ पढ़ें और सीधा नमस्ते भेजें। कोई पब्लिक फ़ीड, फ़ॉलोअर स्कोर या रैंडम कैमरा रूलेट नहीं है; आपका पहला संपर्क आपके चुने हुए व्यक्ति से निजी बातचीत है, और संदेश चैट के अंदर अनुवादित हो सकते हैं जबकि मूल टेक्स्ट दिखता रहता है।`,
+        `{angle} एक प्रोफ़ाइल खोलें, बायो और रुचियाँ पढ़ें और सीधा नमस्ते भेजें। पब्लिक फ़ीड वैकल्पिक है, फ़ॉलोअर स्कोर या रैंडम कैमरा रूलेट नहीं है; आपका पहला संपर्क आपके चुने हुए व्यक्ति से निजी बातचीत है, और संदेश चैट के अंदर अनुवादित हो सकते हैं जबकि मूल टेक्स्ट दिखता रहता है।`,
       ],
       [
         `निजी चैट, तस्वीरें और अनुवाद`,
@@ -114,7 +114,7 @@ export const SEARCH_VARIANTS_B = {
     sections: [
       [
         `Apa arti {label} di Sigo`,
-        `{angle} Buka profil, baca bio dan minat, lalu kirim sapaan sederhana. Tidak ada feed publik, skor pengikut atau rolet kamera acak; kontak pertamamu adalah percakapan pribadi dengan orang yang kamu pilih, dan pesan bisa diterjemahkan di dalam chat sementara teks aslinya tetap terlihat.`,
+        `{angle} Buka profil, baca bio dan minat, lalu kirim sapaan sederhana. Feed bersifat opsional, tidak ada skor pengikut, dan rolet kamera tidak otomatis; kontak pertamamu adalah percakapan pribadi dengan orang yang kamu pilih, dan pesan bisa diterjemahkan di dalam chat sementara teks aslinya tetap terlihat.`,
       ],
       [
         `Chat pribadi, foto dan terjemahan`,
@@ -190,7 +190,7 @@ export const SEARCH_VARIANTS_B = {
     sections: [
       [
         `{label} หมายถึงอะไรใน Sigo`,
-        `{angle} เปิดโปรไฟล์ อ่านประวัติและความสนใจ แล้วส่งคำทักทายง่าย ๆ ไม่มีฟีดสาธารณะ ไม่มีคะแนนผู้ติดตาม และไม่มีการสุ่มกล้องแบบสุ่มเสี่ยง การติดต่อครั้งแรกของคุณคือบทสนทนาส่วนตัวกับคนที่คุณเลือก และข้อความสามารถแปลภายในแชทได้โดยข้อความต้นฉบับยังมองเห็นได้`,
+        `{angle} เปิดโปรไฟล์ อ่านประวัติและความสนใจ แล้วส่งคำทักทายง่าย ๆ ฟีดสาธารณะเลือกได้ ไม่มีคะแนนผู้ติดตาม และไม่มีการสุ่มกล้องแบบสุ่มเสี่ยง การติดต่อครั้งแรกของคุณคือบทสนทนาส่วนตัวกับคนที่คุณเลือก และข้อความสามารถแปลภายในแชทได้โดยข้อความต้นฉบับยังมองเห็นได้`,
       ],
       [
         `แชทส่วนตัว รูปภาพ และการแปล`,
@@ -266,7 +266,7 @@ export const SEARCH_VARIANTS_B = {
     sections: [
       [
         `Sigo における {label} とは`,
-        `{angle} プロフィールを開き、自己紹介と興味を読み、簡単な挨拶を送りましょう。公開フィードもフォロワー数もランダムなカメラルーレットもありません。最初の接触は自分で選んだ相手との非公開の会話で、メッセージはチャット内で翻訳でき、原文も表示されたままです。`,
+        `{angle} プロフィールを開き、自己紹介と興味を読み、簡単な挨拶を送りましょう。公開フィードは任意で、フォロワー数もランダムなカメラルーレットもありません。最初の接触は自分で選んだ相手との非公開の会話で、メッセージはチャット内で翻訳でき、原文も表示されたままです。`,
       ],
       [
         `非公開チャット、写真、翻訳`,
@@ -418,7 +418,7 @@ export const SEARCH_VARIANTS_B = {
     sections: [
       [
         `Sigo 上的 {label} 是什么`,
-        `{angle} 打开一份资料，阅读简介和兴趣，然后发一句简单的问候。这里没有公开动态、没有粉丝分数，也没有随机摄像头轮盘；第一次接触是你与自选对象之间的私密对话，消息可在聊天内翻译，同时保留原文可见。`,
+        `{angle} 打开一份资料，阅读简介和兴趣，然后发一句简单的问候。这里的动态是可选功能，没有粉丝分数，也没有匿名摄像头轮盘；第一次接触是你与自选对象之间的私密对话，消息可在聊天内翻译，同时保留原文可见。`,
       ],
       [
         `私密聊天、照片和翻译`,
@@ -494,7 +494,7 @@ export const SEARCH_VARIANTS_B = {
     sections: [
       [
         `Maksud {label} di Sigo`,
-        `{angle} Buka profil, baca bio dan minat, kemudian hantar sapaan ringkas. Tiada suapan awam, tiada skor pengikut dan tiada rolet kamera rawak; hubungan pertama anda ialah perbualan peribadi dengan seseorang yang anda pilih, dan mesej boleh diterjemah dalam sembang sementara teks asal kekal kelihatan.`,
+        `{angle} Buka profil, baca bio dan minat, kemudian hantar sapaan ringkas. Suapan adalah pilihan, tiada skor pengikut dan tiada rolet kamera rawak; hubungan pertama anda ialah perbualan peribadi dengan seseorang yang anda pilih, dan mesej boleh diterjemah dalam sembang sementara teks asal kekal kelihatan.`,
       ],
       [
         `Sembang peribadi, foto dan terjemahan`,

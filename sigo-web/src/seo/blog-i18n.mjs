@@ -112,7 +112,7 @@ export const EXTRA_POSTS = [
     'Sigo Chat keeps the experience small on purpose: one profile, one private conversation, and a call only when it makes sense. This guide walks through the everyday parts so your first days feel simple and safe.',
     [
       ['Build a profile that invites replies', 'Add a clear photo, a short bio and a few interests so people have something real to respond to. You do not need to share your workplace, address or daily schedule — nearby discovery already uses approximate distance.'],
-      ['Private messages, photos and translation', 'Every conversation stays between the two people in it. Send text, photos, videos or voice notes, and turn on translation when you speak different languages. There is no public feed, follower count or group stage to manage.'],
+      ['Private messages, photos and translation', 'Every conversation stays between the two people in it. Send text, photos, videos or voice notes, and turn on translation when you speak different languages. There is no follower count or group stage to manage.'],
       ['Calls on your terms, with controls', 'Voice and video calls start only from inside an existing chat, so nobody can ring you out of nowhere. If a conversation feels off, block or report from the chat; both are quick, normal tools. The same account works on iOS, Android and the web app.'],
     ],
     [
@@ -188,7 +188,7 @@ export const EXTRA_POSTS = [
     'Sigo Chat mantiene la experiencia pequeña a propósito: un perfil, una conversación privada y una llamada solo cuando tiene sentido. Esta guía repasa lo cotidiano para que tus primeros días sean simples y seguros.',
     [
       ['Prepara un perfil que invite a responder', 'Añade una foto clara, una biografía breve y algunos intereses para que la otra persona tenga algo real que decir. No necesitas compartir tu trabajo, dirección u horario: la búsqueda cercana ya usa distancia aproximada.'],
-      ['Mensajes privados, fotos y traducción', 'Cada conversación queda entre las dos personas. Envía texto, fotos, vídeos o notas de voz y activa la traducción si habláis idiomas distintos. No hay feed público, seguidores ni salas de grupo que gestionar.'],
+      ['Mensajes privados, fotos y traducción', 'Cada conversación queda entre las dos personas. Envía texto, fotos, vídeos o notas de voz y activa la traducción si habláis idiomas distintos. El feed es opcional, seguidores ni salas de grupo que gestionar.'],
       ['Llamadas a tu ritmo y con controles', 'Las llamadas de voz y vídeo solo empiezan desde un chat existente, así nadie puede llamarte de la nada. Si algo no te cuadra, bloquea o denuncia desde la conversación; son herramientas rápidas y normales. La misma cuenta funciona en iOS, Android y la web.'],
     ],
     [
@@ -264,7 +264,7 @@ export const EXTRA_POSTS = [
     'Sadyang maliit ang karanasan sa Sigo Chat: isang profile, isang pribadong usapan, at tawag lang kapag may saysay ito. Tinutulungan ka ng gabay na ito sa araw-araw na paggamit para simple at ligtas ang mga unang araw mo.',
     [
       ['Gumawa ng profile na imbitasyon sa sagot', 'Magdagdag ng malinaw na litrato, maikling bio at ilang interes para may tunay na bagay na masagot ang iba. Hindi mo kailangang ibahagi ang trabaho, tirahan o araw-araw na iskedyul — gumagamit na ang nearby discovery ng tinatayang distansya.'],
-      ['Pribadong mensahe, litrato at translation', 'Nananatili ang bawat usapan sa dalawang tao lang. Magpadala ng text, litrato, video o voice note, at buksan ang translation kapag magkaiba ang wika ninyo. Walang public feed, follower count o group stage na aalagaan.'],
+      ['Pribadong mensahe, litrato at translation', 'Nananatili ang bawat usapan sa dalawang tao lang. Magpadala ng text, litrato, video o voice note, at buksan ang translation kapag magkaiba ang wika ninyo. Walang follower count o group stage na aalagaan, at opsyonal ang feed.'],
       ['Tawag sa iyong mga tuntunin', 'Nagsisimula lang ang voice at video call mula sa umiiral na chat, kaya walang biglaang tawag mula sa wala. Kung hindi komportable ang usapan, i-block o i-report mula sa chat; mabilis at normal na tool ang dalawa. Gumagana ang parehong account sa iOS, Android at web app.'],
     ],
     [
@@ -302,7 +302,7 @@ export const EXTRA_POSTS = [
     'O Sigo Chat mantém a experiência pequena de propósito: um perfil, uma conversa privada e uma chamada só quando faz sentido. Este guia cobre o dia a dia para que seus primeiros dias sejam simples e seguros.',
     [
       ['Monte um perfil que convida a responder', 'Adicione uma foto nítida, uma bio curta e alguns interesses para a outra pessoa ter algo real para comentar. Você não precisa compartilhar trabalho, endereço ou rotina — a descoberta por perto já usa distância aproximada.'],
-      ['Mensagens privadas, fotos e tradução', 'Cada conversa fica só entre as duas pessoas. Envie texto, fotos, vídeos ou áudios e ative a tradução quando falarem idiomas diferentes. Não há feed público, contagem de seguidores ou sala de grupo para administrar.'],
+      ['Mensagens privadas, fotos e tradução', 'Cada conversa fica só entre as duas pessoas. Envie texto, fotos, vídeos ou áudios e ative a tradução quando falarem idiomas diferentes. O feed é opcional, contagem de seguidores ou sala de grupo para administrar.'],
       ['Chamadas do seu jeito, com controles', 'Chamadas de voz e vídeo só começam de dentro de um chat existente, então ninguém liga do nada. Se algo parecer estranho, bloqueie ou denuncie no chat; são ferramentas rápidas e normais. A mesma conta funciona no iOS, Android e na web.'],
     ],
     [

@@ -332,6 +332,91 @@ export function renderSigoAccountDeletedEmail(options: SigoAccountDeletedEmailOp
   });
 }
 
+export interface SigoAgencyPortalCredentialsEmailOptions {
+  locale?: string | null;
+  agencyName?: string | null;
+  email: string;
+  password: string;
+  portalUrl?: string;
+}
+
+export function renderSigoAgencyPortalCredentialsEmail(
+  options: SigoAgencyPortalCredentialsEmailOptions
+): string {
+  const tr = String(options.locale ?? '').toLowerCase().startsWith('tr');
+  const agencyName = String(options.agencyName ?? '').trim();
+  const portalUrl = options.portalUrl || 'https://agency.sigochat.com/login';
+  const email = escapeHtml(options.email);
+  const password = escapeHtml(options.password);
+  const displayAgency = agencyName ? escapeHtml(agencyName) : '';
+
+  const boxLabel = (label: string, value: string, size: number, spacing: string) => `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px;">
+      <tr>
+        <td style="background-color:#FFF7FB;border:1px solid ${SIGO_EMAIL.border};border-radius:16px;padding:14px 18px;">
+          <div style="font-size:10px;line-height:1.4;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:${SIGO_EMAIL.muted};margin-bottom:6px;">${escapeHtml(label)}</div>
+          <div style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:${size}px;line-height:1.35;font-weight:800;letter-spacing:${spacing};color:${SIGO_EMAIL.pinkDeep};word-break:break-all;">${value}</div>
+        </td>
+      </tr>
+    </table>`;
+
+  const bodyHtml = tr
+    ? `
+      ${boxLabel('E-posta adresi', email, 17, '0')}
+      ${boxLabel('Geçici şifre', password, 22, '2px')}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 0;">
+        <tr>
+          <td style="background-color:#FFF0F7;border:1px solid ${SIGO_EMAIL.border};border-radius:14px;padding:13px 16px;font-size:13px;line-height:1.65;color:${SIGO_EMAIL.body};">
+            Güvenliğiniz için ilk girişte yeni şifrenizi iki kez yazmanız istenir. Sonraki girişlerde şifre değiştirme kartı bir daha açılmaz.
+          </td>
+        </tr>
+      </table>`
+    : `
+      ${boxLabel('Email address', email, 17, '0')}
+      ${boxLabel('Temporary password', password, 22, '2px')}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 0;">
+        <tr>
+          <td style="background-color:#FFF0F7;border:1px solid ${SIGO_EMAIL.border};border-radius:14px;padding:13px 16px;font-size:13px;line-height:1.65;color:${SIGO_EMAIL.body};">
+            For your security, you will be asked to enter your new password twice on first sign-in. The password change card will not open again on later sign-ins.
+          </td>
+        </tr>
+      </table>`;
+
+  return renderSigoEmail({
+    preheader: tr
+      ? 'Ajans paneli giriş bilgileriniz hazır.'
+      : 'Your agency portal sign-in details are ready.',
+    badge: 'AGENCY PORTAL',
+    title: tr ? 'Ajans paneli giriş bilgileriniz' : 'Your agency portal sign-in details',
+    intro: tr
+      ? [
+          displayAgency
+            ? `${displayAgency} ajans başvurunuz için panel giriş hesabınız oluşturuldu.`
+            : 'Ajans başvurunuz için panel giriş hesabınız oluşturuldu.',
+          'Aşağıdaki e-posta adresi ve geçici şifre ile ajans panelinize giriş yapabilirsiniz.',
+        ]
+      : [
+          displayAgency
+            ? `Your portal sign-in account is ready for the ${displayAgency} agency application.`
+            : 'Your portal sign-in account is ready for your agency application.',
+          'Use the email address and temporary password below to sign in to the agency portal.',
+        ],
+    bodyHtml,
+    ctaLabel: tr ? 'Ajans paneline giriş yap' : 'Sign in to the agency portal',
+    ctaUrl: portalUrl,
+    fallbackText: tr
+      ? 'Düğme çalışmazsa bu bağlantıyı tarayıcınıza yapıştırın:'
+      : 'If the button does not work, paste this link into your browser:',
+    note: tr
+      ? 'Bu şifre yalnızca sizin içindir. Siz istemediyseniz bu e-postayı dikkate almayın ve destek ekibine bildirin.'
+      : 'This password is only for you. If you did not request it, ignore this email and notify support.',
+    footerNote: tr
+      ? 'Bu işlemsel e-posta Sigo Ajans Paneli tarafından gönderildi.'
+      : 'This transactional email was sent by the Sigo Agency Portal.',
+    showStoreBadges: false,
+  });
+}
+
 export interface SigoMissedCallEmailOptions {
   firstName?: string | null;
   unsubscribeUrl?: string;

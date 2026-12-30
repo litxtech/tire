@@ -17,7 +17,7 @@ export const WORLD_COUNTRIES = [
     },
     h1: 'Lerne Erwachsene in deiner Nähe in Deutschland kennen.',
     intro:
-      'Von Berlin bis München, von Hamburg bis Köln: Sigo bietet einen ruhigen Weg, Erwachsene in deiner Region kennenzulernen. Kein öffentlicher Feed, keine Follower-Jagd — nur Profile, private Nachrichten und Grenzen, die du selbst setzt.',
+      'Von Berlin bis München, von Hamburg bis Köln: Sigo bietet einen ruhigen Weg, Erwachsene in deiner Region kennenzulernen. Feed ist optional, keine Follower-Jagd — nur Profile, private Nachrichten und Grenzen, die du selbst setzt.',
     sections: [
       {
         h: 'Nähe wird gezeigt, deine Adresse nicht',
@@ -61,7 +61,7 @@ export const WORLD_COUNTRIES = [
     },
     h1: 'Rencontrez des adultes près de chez vous en France.',
     intro:
-      'De Paris à Lyon, de Marseille à Lille : Sigo propose une façon tranquille de rencontrer des adultes dans votre région. Pas de fil public, pas de course aux abonnés — seulement des profils, des messages privés et des limites que vous choisissez.',
+      'De Paris à Lyon, de Marseille à Lille : Sigo propose une façon tranquille de rencontrer des adultes dans votre région. Le fil est optionnel, pas de course aux abonnés — seulement des profils, des messages privés et des limites que vous choisissez.',
     sections: [
       {
         h: 'La proximité s’affiche, pas votre adresse',
@@ -189,11 +189,11 @@ export const WORLD_COUNTRIES = [
     meta: {
       title: 'Sigo ประเทศไทย — ทำความรู้จักผู้ใหญ่ใกล้คุณอย่างเป็นส่วนตัว',
       description:
-        'Sigo ในประเทศไทยช่วยให้คุณพบผู้ใหญ่ 18 ปีขึ้นไปใกล้ตัว ส่งข้อความส่วนตัว แปลข้อความ และเริ่มวิดีโอคอลเมื่อทั้งสองฝ่ายยินยอม ดาวน์โหลดฟรี ไม่มีฟีดสาธารณะ',
+        'Sigo ในประเทศไทยช่วยให้คุณพบผู้ใหญ่ 18 ปีขึ้นไปใกล้ตัว ส่งข้อความส่วนตัว แปลข้อความ และเริ่มวิดีโอคอลเมื่อทั้งสองฝ่ายยินยอม ดาวน์โหลดฟรี ฟีดสาธารณะเลือกได้',
     },
     h1: 'ทำความรู้จักผู้ใหญ่ใกล้คุณในประเทศไทย',
     intro:
-      'ตั้งแต่กรุงเทพฯ ถึงเชียงใหม่ จากภูเก็ตถึงขอนแก่น Sigo เป็นวิธีสงบ ๆ ในการทำความรู้จักผู้ใหญ่ในพื้นที่ของคุณ ไม่มีฟีดสาธารณะและไม่มีการไล่ตามผู้ติดตาม มีเพียงโปรไฟล์ ข้อความส่วนตัว และขอบเขตที่คุณกำหนดเอง',
+      'ตั้งแต่กรุงเทพฯ ถึงเชียงใหม่ จากภูเก็ตถึงขอนแก่น Sigo เป็นวิธีสงบ ๆ ในการทำความรู้จักผู้ใหญ่ในพื้นที่ของคุณ ฟีดสาธารณะเลือกได้และไม่มีการไล่ตามผู้ติดตาม มีเพียงโปรไฟล์ ข้อความส่วนตัว และขอบเขตที่คุณกำหนดเอง',
     sections: [
       {
         h: 'เห็นเพียงระยะใกล้เคียง ไม่เห็นที่อยู่จริง',
@@ -321,11 +321,11 @@ export const WORLD_COUNTRIES = [
     meta: {
       title: 'Sigo 中国——与附近成年人私密交流的社交应用',
       description:
-        'Sigo 在中国为 18 岁以上成年人提供附近资料浏览、私信聊天、消息翻译，以及在双方同意后视频通话的功能。应用免费下载，没有公开动态，位置只显示大致距离，下载简单快捷。',
+        'Sigo 在中国为 18 岁以上成年人提供附近资料浏览、私信聊天、消息翻译，以及在双方同意后视频通话的功能。应用免费下载，公开动态可选，位置只显示大致距离，下载简单快捷。',
     },
     h1: '在中国，与附近的成年人从容认识。',
     intro:
-      '从北京到上海，从广州到成都，Sigo 提供一种安静的方式认识所在地区的成年人。没有公开动态，也没有粉丝竞赛，只有资料、私信，以及由你决定的边界。',
+      '从北京到上海，从广州到成都，Sigo 提供一种安静的方式认识所在地区的成年人。公开动态可选，也没有粉丝竞赛，只有资料、私信，以及由你决定的边界。',
     sections: [
       {
         h: '显示大致距离，不显示住址',
@@ -369,7 +369,7 @@ export const WORLD_COUNTRIES = [
     },
     h1: 'Kenali orang dewasa berdekatan di Malaysia dengan tenang.',
     intro:
-      'Dari Kuala Lumpur ke Pulau Pinang, dari Johor Bahru ke Kuching: Sigo menawarkan cara tenang untuk berkenalan dengan orang dewasa di kawasan kamu. Tiada suapan awam dan tiada perlumbaan pengikut — hanya profil, mesej peribadi dan batas yang kamu tentukan sendiri.',
+      'Dari Kuala Lumpur ke Pulau Pinang, dari Johor Bahru ke Kuching: Sigo menawarkan cara tenang untuk berkenalan dengan orang dewasa di kawasan kamu. Suapan adalah pilihan dan tiada perlumbaan pengikut — hanya profil, mesej peribadi dan batas yang kamu tentukan sendiri.',
     sections: [
       {
         h: 'Jarak kelihatan, alamat tidak',
@@ -413,7 +413,7 @@ export const WORLD_COUNTRIES = [
     },
     h1: 'در ایران، با بزرگسالان نزدیک خود آرام آشنا شوید.',
     intro:
-      'از تهران تا مشهد، از شیراز تا تبریز: Sigo راهی آرام برای آشنایی با بزرگسالان منطقه شماست. بدون فید عمومی و بدون رقابت دنبال‌کننده — فقط پروفایل، پیام خصوصی و مرزهایی که خودتان تعیین می‌کنید.',
+      'از تهران تا مشهد، از شیراز تا تبریز: Sigo راهی آرام برای آشنایی با بزرگسالان منطقه شماست. فید عمومی اختیاری و بدون رقابت دنبال‌کننده — فقط پروفایل، پیام خصوصی و مرزهایی که خودتان تعیین می‌کنید.',
     sections: [
       {
         h: 'فاصله دیده می‌شود، نشانی نه',

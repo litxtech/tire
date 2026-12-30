@@ -32,7 +32,7 @@ export const NIGHT_VIDEO_A = {
     sections: [
       [
         `How {label} starts on Sigo`,
-        `{angle} Open a profile, read the bio and interests, and send a friendly first message in your own language. There is no public feed, no follower score and no random camera roulette; your first contact is a private conversation with someone you picked.`,
+        `{angle} Open a profile, read the bio and interests, and send a friendly first message in your own language. There is no follower score and no random camera roulette; your first contact is a private conversation with someone you picked.`,
       ],
       [
         `Private chat, translation and boundaries`,
@@ -97,7 +97,7 @@ export const NIGHT_VIDEO_A = {
     sections: [
       [
         `Sigo’da {label} nasıl başlar`,
-        `{angle} Bir profili aç, biyografiyi ve ilgi alanlarını oku, kendi dilinde samimi bir ilk mesaj gönder. Herkese açık akış, takipçi puanı ya da rastgele kamera ruleti yoktur; ilk temasın kendi seçtiğin biriyle özel bir sohbettir.`,
+        `{angle} Bir profili aç, biyografiyi ve ilgi alanlarını oku, kendi dilinde samimi bir ilk mesaj gönder. Akış isteğe bağlıdır; takipçi puanı ya da rastgele kamera ruleti yoktur; ilk temasın kendi seçtiğin biriyle özel bir sohbettir.`,
       ],
       [
         `Özel sohbet, çeviri ve sınırlar`,
@@ -292,7 +292,7 @@ export const NIGHT_VIDEO_A = {
     sections: [
       [
         `Paano nagsisimula ang {label} sa Sigo`,
-        `{angle} Buksan ang profile, basahin ang bio at interes, at magpadala ng magalang na unang mensahe sa sarili mong wika. Walang public feed, walang follower score at walang random camera roulette; ang unang contact mo ay pribadong usapan sa taong pinili mo.`,
+        `{angle} Buksan ang profile, basahin ang bio at interes, at magpadala ng magalang na unang mensahe sa sarili mong wika. Walang follower score, at ang camera roulette ay opt-in lamang; ang unang contact mo ay pribadong usapan sa taong pinili mo.`,
       ],
       [
         `Pribadong chat, translation at hangganan`,
@@ -357,7 +357,7 @@ export const NIGHT_VIDEO_A = {
     sections: [
       [
         `Como {label} começa no Sigo`,
-        `{angle} Abra um perfil, leia a bio e os interesses e envie uma primeira mensagem gentil no seu idioma. Não há feed público, pontuação de seguidores nem roleta aleatória de câmera; seu primeiro contato é uma conversa privada com alguém que você escolheu.`,
+        `{angle} Abra um perfil, leia a bio e os interesses e envie uma primeira mensagem gentil no seu idioma. O feed é opcional, pontuação de seguidores nem roleta aleatória de câmera; seu primeiro contato é uma conversa privada com alguém que você escolheu.`,
       ],
       [
         `Chat privado, tradução e limites`,
@@ -487,7 +487,7 @@ export const NIGHT_VIDEO_A = {
     sections: [
       [
         `Wie {label} auf Sigo beginnt`,
-        `{angle} Öffne ein Profil, lies Bio und Interessen und schicke eine freundliche erste Nachricht in deiner Sprache. Es gibt keinen öffentlichen Feed, keine Follower-Punkte und kein zufälliges Kamera-Roulette; dein erster Kontakt ist ein privates Gespräch mit jemandem, den du ausgewählt hast.`,
+        `{angle} Öffne ein Profil, lies Bio und Interessen und schicke eine freundliche erste Nachricht in deiner Sprache. Es gibt einen optionalen Feed, keine Follower-Punkte und kein zufälliges Kamera-Roulette; dein erster Kontakt ist ein privates Gespräch mit jemandem, den du ausgewählt hast.`,
       ],
       [
         `Privater Chat, Übersetzung und Grenzen`,
@@ -552,7 +552,7 @@ export const NIGHT_VIDEO_A = {
     sections: [
       [
         `Как начинается {label} в Sigo`,
-        `{angle} Откройте анкету, прочитайте описание и интересы и отправьте доброжелательное первое сообщение на своём языке. Здесь нет публичной ленты, очков подписчиков и случайной видеорулетки; первый контакт — личный разговор с тем, кого выбрали вы.`,
+        `{angle} Откройте анкету, прочитайте описание и интересы и отправьте доброжелательное первое сообщение на своём языке. Здесь публичная лента необязательна, очков подписчиков и случайной видеорулетки; первый контакт — личный разговор с тем, кого выбрали вы.`,
       ],
       [
         `Личный чат, перевод и границы`,

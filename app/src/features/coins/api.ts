@@ -5,6 +5,7 @@ import {
   fetchMySales,
 } from '@/features/privatePhotos/api';
 import { mapCoinPackage, type CoinPackage, type CoinPackageRow } from './packages';
+import { registerCoinPackageProducts } from '@/features/payments/coinProducts';
 import {
   mapCoinTransaction,
   mapCoinWallet,
@@ -25,7 +26,11 @@ export async function fetchCoinPackages(): Promise<CoinPackage[]> {
     .order('sort_order', { ascending: true });
 
   if (error) throw toDataError(error, 'errors.loadFailed');
-  return ((data ?? []) as CoinPackageRow[]).map(mapCoinPackage);
+  const packages = ((data ?? []) as CoinPackageRow[]).map(mapCoinPackage);
+  // Mağaza SKU eşlemesi sunucudan gelir; yeni paketlerin derlenebilmesi için
+  // kataloğun bir kez okunması yeterlidir.
+  registerCoinPackageProducts(packages);
+  return packages;
 }
 
 export async function fetchCoinWallet(): Promise<CoinWallet> {

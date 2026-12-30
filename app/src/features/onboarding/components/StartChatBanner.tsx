@@ -100,6 +100,8 @@ export function StartChatBanner({ style }: { style?: StyleProp<ViewStyle> }) {
       try {
         const conversationId = await startDirectConversation(contact.id);
         primeChatConversation(userId, {
+        kind: 'direct',
+        room: null,
           id: conversationId,
           peer: {
             id: contact.id,

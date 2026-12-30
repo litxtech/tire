@@ -55,6 +55,7 @@ export const AI_ACTION_RPCS = new Set([
   'admin_update_report',
   'admin_review_kyc_verification',
   'admin_transition_withdrawal',
+  'admin_complete_withdrawal',
   'admin_reply_support_ticket',
   'admin_assign_support_ticket',
   'admin_adjust_coin_wallet',
@@ -63,6 +64,7 @@ export const AI_ACTION_RPCS = new Set([
   'admin_set_usd_per_coin',
   'admin_update_payout_settings',
   'admin_set_payout_batch_day',
+  'admin_set_payout_weekday',
   'admin_upsert_coin_package',
   'admin_upsert_country',
   'admin_set_country_active',
@@ -117,6 +119,26 @@ export function saveAiConfig(input: {
 
 export function testAiConnection(): Promise<{ ok: boolean; latency_ms: number }> {
   return aiRequest<{ ok: boolean; latency_ms: number }>('/ai/config/test', {
+    method: 'POST',
+    body: '{}',
+  });
+}
+
+export interface PlatformProbeResult {
+  ok: boolean;
+  elapsed_ms?: number;
+  error?: string;
+  summary?: Record<string, unknown>;
+  services?: string;
+  sources?: Record<string, unknown>;
+}
+
+/**
+ * tire-media-api üzerinden tek seferlik platform sağlığı ölçümü.
+ * Ağır sayımlar veritabanında koşar; panel yalnızca sonucu okur.
+ */
+export function probePlatformHealth(): Promise<PlatformProbeResult> {
+  return aiRequest<PlatformProbeResult>('/admin/platform-health/probe', {
     method: 'POST',
     body: '{}',
   });
@@ -237,8 +259,10 @@ export async function translateSupportMessages(input: {
 /**
  * Yedek çeviri hattı: yayındaki worker'da /admin/translations yoksa (eski
  * sürüm) uygulamanın normal mesaj çevirisi kullanılır. Sunucu önbelleği
- * yazılamaz, sonuç yalnızca bellekte durur ve yöneticinin günlük 300 çeviri
- * kotası işler. Worker yayınlandığında bu yol devreye girmez.
+ * yazılamaz, sonuç yalnızca bellekte durur. `admin: true` bayrağı eski worker
+ * sürümleriyle uyumluluk için gönderilir; günlük kullanıcı çeviri kotası
+ * kaldırıldığı için yeni worker bu alanı yok sayar. Worker yayınlandığında bu
+ * yol devreye girmez.
  */
 async function translateSupportFallback(input: {
   language: string;
@@ -258,7 +282,7 @@ async function translateSupportFallback(input: {
       try {
         const data = await aiRequest<{ translation?: string }>('/messages/translate', {
           method: 'POST',
-          body: JSON.stringify({ text: item.text.trim(), target: input.language }),
+          body: JSON.stringify({ text: item.text.trim(), target: input.language, admin: true }),
         });
         if (data.translation) translations[item.id] = data.translation;
         else failed += 1;
@@ -309,8 +333,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   service_key_missing: 'Sunucu yapılandırması eksik; çeviri devre dışı.',
   storage_not_configured: 'Çeviri önbelleği sunucuda kapalı; çeviriler yalnızca bu oturum için tutulur.',
   translation_unavailable: 'Çeviri servisi şu anda çalışmıyor; birazdan tekrar deneyin.',
-  translation_quota_exceeded:
-    'Günlük çeviri hakkınız doldu. Yarın tekrar deneyin veya worker yayınını kontrol edin.',
   // Ayraçları normalize edilmiş hâliyle de eşleşir ("not found" gibi).
   not_found: 'Bu özellik sunucuda hazır değil (worker henüz yayınlanmamış olabilir).',
 };

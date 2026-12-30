@@ -10,8 +10,14 @@ import {
   markNotificationsRead,
 } from '@/features/notifications/api';
 import type { AdminAlert } from './api';
+import {
+  AGENCY_ADMIN_EVENT_LABELS,
+  agencyAdminLink,
+} from '@/features/notifications/agencyAdmin';
+import { normalizeAdminDeepLink } from '@/features/notifications/adminLinks';
 
 const EVENT_LABELS: Record<string, string> = {
+  ...AGENCY_ADMIN_EVENT_LABELS,
   registered: 'Kayıt',
   deleted: 'Hesap silindi',
   kyc_pending: 'KYC',
@@ -23,11 +29,87 @@ const EVENT_LABELS: Record<string, string> = {
   coin_purchase_paid: 'Satın alma',
   official_inbox_message: 'Sigo mesajı',
   official_inbox_reply: 'Sigo yanıtı',
+  publisher_application: 'Yayıncı',
+  call_pattern_auto_ban: 'Arama banı',
+  device_multi_account_auto_ban: 'Cihaz banı',
 };
 
 function dataString(data: Record<string, unknown>, key: string): string | null {
   const value = data[key];
   return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+/**
+ * Bildirimin bağlantısını yönetici alanı için doğrular: yalnızca `/admin` ve
+ * uygulama içi destek kutusu `/destek` altındaki hedefler kabul edilir, eski
+ * ara yönlendirme adresleri doğrudan hedefe çevrilir. Ana ekranın kendisine
+ * (`/admin`) giden bağlantılar görünür bir değişiklik yaratmadığından boş sayılır.
+ */
+function normalizeAlertLink(link: string | null): string | null {
+  if (!link) return null;
+  const trimmed = normalizeAdminDeepLink(link);
+  if (
+    !trimmed.startsWith('/admin') &&
+    !trimmed.startsWith('/destek') &&
+    !trimmed.startsWith('/fastcoin/')
+  ) {
+    return null;
+  }
+  const pathEnd = trimmed.search(/[?#]/);
+  const pathname = pathEnd < 0 ? trimmed : trimmed.slice(0, pathEnd);
+  if (pathname === '/admin' || pathname === '/admin/') return null;
+  return trimmed;
+}
+
+/**
+ * Bağlantısı taşınmayan veya bozuk gelen bildirimler için olay türüne göre
+ * makul hedef ekran. Hiçbiri uymazsa bildirim merkezine gidilir; böylece
+ * avatar dokunuşu sessiz kalmaz.
+ */
+function fallbackAlertLink(alert: AdminAlert): string {
+  const userId = alert.userId ? encodeURIComponent(alert.userId) : null;
+  switch (alert.event) {
+    case 'registered':
+      return userId ? `/admin/users/${userId}` : '/admin/users';
+    case 'report_created':
+      return '/admin/moderation';
+    case 'coin_purchase_paid':
+      return '/admin/finance-center?section=purchases';
+    case 'deleted':
+      return '/admin/dashboard';
+    case 'kyc_pending':
+      return '/admin/kyc';
+    case 'withdrawal_requested':
+      return '/admin/finance?tab=withdrawals';
+    case 'task_submission':
+    case 'task_submission_resubmitted':
+    case 'task_appeal':
+      return '/admin/task-earn';
+    case 'publisher_application':
+      return '/admin/publishers';
+    case 'call_pattern_auto_ban':
+      return '/admin/auto-bans?tab=call';
+    case 'device_multi_account_auto_ban':
+      return '/admin/auto-bans?tab=device';
+    case 'official_inbox_message':
+    case 'official_inbox_reply':
+      return '/destek';
+    case 'application_submitted':
+    case 'payout_requested':
+    case 'payout_profile_review':
+    case 'agency_document_uploaded':
+    case 'agency_verification_review':
+    case 'agency_verification_completed':
+    case 'agency_contact_request':
+      return '/admin/agencies';
+    default:
+      return userId ? `/admin/users/${userId}` : '/notifications';
+  }
+}
+
+/** Dokunuşta açılacak adres: önce bildirimin bağlantısı, yoksa olay yedeği. */
+function alertTarget(alert: AdminAlert): Href {
+  return (normalizeAlertLink(alert.deepLink) ?? fallbackAlertLink(alert)) as Href;
 }
 
 /**
@@ -45,15 +127,20 @@ export function AdminAlertsStrip() {
         const mapped: AdminAlert[] = items
           .filter(
             (item) =>
-              item.data.source === 'admin_alert' && item.kind === 'system'
+              item.kind === 'system' &&
+              (item.data.source === 'admin_alert' || agencyAdminLink(item.data) !== null)
           )
           .slice(0, 14)
           .map((item) => ({
             id: item.id,
-            event: dataString(item.data, 'event') ?? 'update',
+            event:
+              dataString(item.data, 'event') ??
+              dataString(item.data, 'agency_kind') ??
+              'update',
             title: dataString(item.data, 'title'),
             body: dataString(item.data, 'body'),
-            deepLink: dataString(item.data, 'deep_link'),
+            deepLink:
+              dataString(item.data, 'deep_link') ?? agencyAdminLink(item.data),
             readAt: item.readAt,
             createdAt: item.createdAt,
             userId: item.actor?.id ?? dataString(item.data, 'user_id'),
@@ -87,9 +174,11 @@ export function AdminAlertsStrip() {
         )
       );
     }
-    const link = alert.deepLink;
-    if (link && link.startsWith('/admin')) {
-      router.push(link as Href);
+    try {
+      router.push(alertTarget(alert));
+    } catch {
+      // Yönlendirme başarısız olursa dokunuş sessiz kalmasın: bildirim merkezi açılır.
+      router.push('/notifications' as Href);
     }
   };
 
@@ -136,9 +225,13 @@ export function AdminAlertsStrip() {
               <Pressable
                 key={alert.id}
                 accessibilityRole="button"
-                accessibilityLabel={alert.title ?? alert.event}
+                accessibilityLabel={alert.title ?? EVENT_LABELS[alert.event] ?? 'Yönetim bildirimi'}
+                hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                 onPress={() => open(alert)}
-                style={{ width: 66, alignItems: 'center', gap: 4, opacity: isUnread ? 1 : 0.55 }}
+                style={({ pressed }) => [
+                  { width: 70, alignItems: 'center', gap: 4, opacity: isUnread ? 1 : 0.55 },
+                  pressed ? { opacity: 0.7, transform: [{ scale: 0.94 }] } : null,
+                ]}
               >
                 <View
                   style={{
@@ -155,7 +248,12 @@ export function AdminAlertsStrip() {
                     size={46}
                   />
                 </View>
-                <AppText variant="small" color={colors.textSecondary} numberOfLines={1} style={{ fontSize: 10 }}>
+                <AppText
+                  variant="small"
+                  color={colors.textSecondary}
+                  numberOfLines={1}
+                  style={{ fontSize: 10, textAlign: 'center' }}
+                >
                   {EVENT_LABELS[alert.event] ?? 'Yönetim'}
                 </AppText>
               </Pressable>

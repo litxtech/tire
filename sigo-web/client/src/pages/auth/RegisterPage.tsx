@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Eye, EyeOff, UserPlus } from 'lucide-react';
 import { Button, CountrySelect, Field, TextInput } from '@/components/ui';
 import { SocialAuthButtons } from '@/components/SocialAuthButtons';
@@ -8,6 +8,11 @@ import {
   isUsernameAvailable,
   signUpWithEmail,
 } from '@/lib/api';
+import {
+  authLandingPath,
+  checkoutSearch,
+  checkoutTargetFromSearch,
+} from '@/lib/checkoutReturn';
 import { COUNTRIES } from '@/lib/countries';
 import { GENDER_OPTIONS } from '@/lib/genders';
 import type { AppLanguage, Gender } from '@/lib/types';
@@ -48,6 +53,10 @@ function detectLanguage(): AppLanguage {
 
 export function RegisterPage() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  // Adres çubuğundaki coin/VIP niyeti, bu sayfadan çıkılan her adıma (giriş,
+  // doğrulama) taşınır; kullanıcı bir bağlantıya tıklayınca niyetini kaybetmesin.
+  const nextSearch = checkoutSearch(checkoutTargetFromSearch(params.toString()) ?? '');
   const formId = useId();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -145,7 +154,12 @@ export function RegisterPage() {
       if (gender) window.localStorage.setItem(`sigo.pendingGender.${email.trim().toLowerCase()}`, gender);
 
       if (result.needsVerification) {
-        navigate(`/verify?email=${encodeURIComponent(email.trim().toLowerCase())}`, { replace: true });
+        const verifyParams = new URLSearchParams({
+          email: email.trim().toLowerCase(),
+        });
+        const intent = checkoutTargetFromSearch(params.toString());
+        if (intent) verifyParams.set('next', intent);
+        navigate(`/verify?${verifyParams.toString()}`, { replace: true });
         return;
       }
 
@@ -157,7 +171,8 @@ export function RegisterPage() {
           await supabase.from('profiles').update({ gender }).eq('id', user.id);
         }
       }
-      navigate('/discover', { replace: true });
+      // Ödeme niyeti varsa kullanıcı doğrudan Coins/VIP ekranına döner.
+      navigate(authLandingPath(params.toString()), { replace: true });
     } catch (caught) {
       setFormError(friendlyError(caught));
     } finally {
@@ -168,8 +183,8 @@ export function RegisterPage() {
   return (
     <AuthLayout
       title="Create your account"
-      subtitle="A few details, then you can start meeting people. Your profile stays private until you say hello."
-      backTo="/login"
+      subtitle="Sign up and your account is ready. You can add the rest from your profile later."
+      backTo={`/login${nextSearch}`}
       backLabel="Back to sign in"
     >
       {formError ? <FormNotice>{formError}</FormNotice> : null}
@@ -314,7 +329,7 @@ export function RegisterPage() {
       </form>
 
       <p className="auth__switch">
-        Already have an account? <Link to="/login">Sign in</Link>
+        Already have an account? <Link to={`/login${nextSearch}`}>Sign in</Link>
       </p>
     </AuthLayout>
   );

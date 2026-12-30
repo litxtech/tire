@@ -148,12 +148,12 @@ export default function AdminLeaderboardScreen() {
         {board.entries.length === 0 ? (
           <EmptyBlock title="Bu hafta katılımcı yok" />
         ) : (
-          board.entries.map((entry) => {
+          board.entries.map((entry, index) => {
             const overridden = overrideFor(entry.user_id);
             const editable = canManage && isUuid(entry.user_id);
             return (
               <SectionCard
-                key={entry.user_id ?? `${entry.rank}-${entry.username}`}
+                key={`${entry.user_id ?? `${entry.rank}-${entry.username}`}-${index}`}
                 title={`${entry.rank}. @${entry.username}`}
                 subtitle={entry.level_name?.tr ?? entry.level_code ?? '—'}
                 right={<AppText variant="title" color={colors.accent}>{fmtCoins(entry.coins)}</AppText>}

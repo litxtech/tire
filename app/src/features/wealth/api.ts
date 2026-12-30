@@ -139,3 +139,16 @@ export async function unregisterPushDevice(token: string): Promise<void> {
   const { error } = await supabase.rpc('unregister_push_device', { p_token: token });
   if (error) throw new DataError('errors.saveFailed');
 }
+
+/**
+ * Cihazın Android native tam ekran gelen çağrı bildirimini desteklediğini
+ * işaretler. Sunucu bu bayrağa göre data-only fullscreen push gönderir; eski
+ * yapılar bildirim bloğuyla gönderilmeye devam eder.
+ */
+export async function markPushDeviceNativeCalls(token: string): Promise<void> {
+  const { error } = await supabase.rpc('set_push_device_native_calls', {
+    p_token: token,
+    p_enabled: true,
+  });
+  if (error) throw toDataError(error, 'errors.saveFailed');
+}

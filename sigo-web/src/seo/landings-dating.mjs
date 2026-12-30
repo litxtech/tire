@@ -10,14 +10,14 @@ const COMPETITORS = [
     slug: 'tinder-alternative',
     topic: 'tinderAlt',
     what: 'Tinder is a swipe-based dating app focused on quick matching and romantic connections, with public profiles and a matching algorithm.',
-    differ: 'Sigo does not use swipe matching or a public feed. You discover profiles by approximate distance, send a private message and move to a video call only when both people agree. There is no matching algorithm deciding who you see.',
+    differ: 'Sigo is not built around swipe matching: discovery is profile-first and the feed is optional. You discover profiles by approximate distance, send a private message and move to a video call only when both people agree. There is no matching algorithm deciding who you see.',
   },
   {
     key: 'Bumble',
     slug: 'bumble-alternative',
     topic: 'bumbleAlt',
     what: 'Bumble is a dating and networking app where women message first, with swipe-based matching and public profiles.',
-    differ: 'Sigo does not require anyone to message first and does not use swipe matching. You browse profiles by approximate distance, send a private message and start a video call only from an existing chat when both adults agree. There is no public feed or matching algorithm.',
+    differ: 'Sigo does not require anyone to message first and does not use swipe matching. You browse profiles by approximate distance, send a private message and start a video call only from an existing chat when both adults agree. There is no matching algorithm.',
   },
   {
     key: 'Hinge',
@@ -52,14 +52,14 @@ const COMPETITORS = [
     slug: 'lovoo-alternative',
     topic: 'lovooAlt',
     what: 'Lovoo is a dating and live-streaming app with swipe matching, live streams and a focus on casual dating.',
-    differ: 'Sigo does not have swipe matching, live streams or a public feed. You discover profiles by approximate distance, send private messages and move to video calls only from an existing chat when both people agree. There is no casual dating focus.',
+    differ: 'Sigo is not a swipe app, and live rooms are optional rather than the main event. You discover profiles by approximate distance, send private messages and move to video calls only from an existing chat when both people agree. There is no casual dating focus.',
   },
   {
     key: 'Badoo',
     slug: 'badoo-alternative',
     topic: 'badooAlt',
     what: 'Badoo is a dating and social discovery app with swipe matching, public profiles and a focus on meeting new people.',
-    differ: 'Sigo is communication-first, not dating-first. You discover profiles by approximate distance, send private messages and start video calls only from an existing chat when both adults agree. There is no swipe matching or public feed.',
+    differ: 'Sigo is communication-first, not dating-first. You discover profiles by approximate distance, send private messages and start video calls only from an existing chat when both adults agree. There is no swipe matching, and the feed is optional.',
   },
 ];
 
@@ -68,11 +68,11 @@ const RELATIONSHIP_PAGES = [
     slug: 'sigo-for-long-distance-relationships',
     topic: 'longDistanceRelationship',
     h1: 'Sigo for long-distance relationships: private chat and optional video calls.',
-    intro: 'Long-distance relationships need reliable private messaging and video calls that work across time zones. Sigo is a communication-first app where you can keep a private conversation going and move to video calls only when both people agree, without a public feed or swipe matching getting in the way.',
+    intro: 'Long-distance relationships need reliable private messaging and video calls that work across time zones. Sigo is a communication-first app where you can keep a private conversation going and move to video calls only when both people agree, with an optional feed and no swipe matching getting in the way.',
     sections: [
       {
         h: 'Private chat that stays between you two',
-        p: 'Sigo conversations are private and stay between the people in the chat. There is no public feed, no stories and no one else can see your messages. Written chat translation is available for messages, so language barriers are easier to work around, though the original text stays visible and spoken audio on voice notes and calls is not auto-translated.',
+        p: 'Sigo conversations are private and stay between the people in the chat. There are no automatic stories, and no one else can see your messages. Written chat translation is available for messages, so language barriers are easier to work around, though the original text stays visible and spoken audio on voice notes and calls is not auto-translated.',
       },
       {
         h: 'Video calls from an existing chat',
@@ -109,12 +109,12 @@ const RELATIONSHIP_PAGES = [
   {
     slug: 'sigo-for-couples',
     topic: 'couplesChat',
-    h1: 'Sigo for couples: private chat and video calls without a public feed.',
-    intro: 'Couples who want a private space to chat and video call without a public feed or swipe matching can use Sigo. Conversations stay between the people in the chat, and video calls start only from an existing private chat when both adults agree.',
+    h1: 'Sigo for couples: private chat and video calls with an optional feed.',
+    intro: 'Couples who want a private space to chat and video call with an optional feed and no swipe matching can use Sigo. Conversations stay between the people in the chat, and video calls start only from an existing private chat when both adults agree.',
     sections: [
       {
-        h: 'Private conversations with no public feed',
-        p: 'Sigo does not have a public feed, stories or posts that other people can see. Your conversations are private and stay between the people in the chat. Written chat translation is available for messages, though the original text stays visible and spoken audio on voice notes and calls is not auto-translated.',
+        h: 'Private conversations, feed optional',
+        p: 'Sigo is conversation-first: posting to the feed and adding stories is optional, and you decide who sees what. Your conversations are private and stay between the people in the chat. Written chat translation is available for messages, though the original text stays visible and spoken audio on voice notes and calls is not auto-translated.',
       },
       {
         h: 'Video calls from an existing chat',
@@ -136,7 +136,7 @@ const RELATIONSHIP_PAGES = [
       },
       {
         q: 'Are Sigo conversations private?',
-        a: 'Yes. Sigo conversations are private and stay between the people in the chat. There is no public feed, stories or posts that other people can see.',
+        a: 'Yes. Sigo conversations are private and stay between the people in the chat. Nothing appears in a feed unless you publish it: chats stay between the people in the conversation.',
       },
       {
         q: 'How do video calls work on Sigo?',
@@ -170,11 +170,11 @@ function buildCompetitorPage(comp) {
       },
       {
         h: 'How Sigo is different',
-        p: `${comp.differ} Sigo is for adults aged 18 and over, and there is no public feed or random roulette.`,
+        p: `${comp.differ} Sigo is for adults aged 18 and over, and there is no random camera roulette.`,
       },
       {
         h: 'Private messaging without a matching algorithm',
-        p: 'On Sigo, you discover profiles by approximate distance and interests, send a private message and move to a video call only from an existing chat when both adults agree. There is no swipe matching, no public feed and no matching algorithm deciding who you see.',
+        p: 'On Sigo, you discover profiles by approximate distance and interests, send a private message and move to a video call only from an existing chat when both adults agree. There is no swipe matching and no matching algorithm deciding who you see.',
       },
       {
         h: 'Video calls that stay optional',

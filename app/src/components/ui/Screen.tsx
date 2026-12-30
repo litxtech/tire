@@ -1,4 +1,4 @@
-import type { ComponentProps, PropsWithChildren, RefObject } from 'react';
+import type { ComponentProps, PropsWithChildren, ReactNode, RefObject } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -34,6 +34,12 @@ interface ScreenProps extends PropsWithChildren {
   keyboardDismissMode?: ComponentProps<typeof ScrollView>['keyboardDismissMode'];
   /** Güvenli alan kenarları; varsayılan yalnızca üst. */
   edges?: Edge[];
+  /**
+   * Kaydırma alanının üstünde sabit kalan içerik (ör. geri başlığı ve
+   * kaydırmadan etkilenmeyen karakter önizlemesi). Yatay iç boşluk `padded`
+   * değerine göre uygulanır ve RTL yönü korunur.
+   */
+  pinned?: ReactNode;
 }
 
 export function Screen({
@@ -47,6 +53,7 @@ export function Screen({
   scrollEventThrottle = 16,
   keyboardDismissMode = 'on-drag',
   edges = ['top'],
+  pinned,
 }: ScreenProps) {
   const { isRTL } = useI18n();
   const contentStyle: StyleProp<ViewStyle> = [
@@ -67,6 +74,16 @@ export function Screen({
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
+        {pinned ? (
+          <View
+            style={{
+              paddingHorizontal: padded ? spacing.xl : 0,
+              direction: isRTL ? 'rtl' : 'ltr',
+            }}
+          >
+            {pinned}
+          </View>
+        ) : null}
         {scroll ? (
           <ScrollView
             ref={scrollRef}

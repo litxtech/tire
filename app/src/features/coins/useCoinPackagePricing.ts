@@ -46,8 +46,20 @@ function loadRate(currency: string): Promise<FxRateInfo | null> {
   return request;
 }
 
-export interface PackagePriceDisplay {
-  primary: string;
+/** Mağaza kataloğu en az bir fiyat döndürdüyse yüklenmiş sayılır. */
+export function storeCatalogLoaded(priceByCode: Record<string, CoinPriceInfo>): boolean {
+  return Object.values(priceByCode).some((entry) => Boolean(entry.displayPrice?.trim()));
+}
+
+/** Bu paket mağazada gerçekten satılabilir mi (fiyatı var mı)? */
+export function hasStorePrice(
+  priceByCode: Record<string, CoinPriceInfo>,
+  code: string
+): boolean {
+  return Boolean(priceByCode[code]?.displayPrice?.trim());
+}
+
+export interface PackagePriceDisplay {  primary: string;
   /** Dönüştürülmüş/gösterim amaçlı fiyat mı? */
   converted: boolean;
   /** Mağazanın gerçekte tahsil edeceği para birimi (biliniyorsa). */
@@ -111,10 +123,14 @@ export function useCoinPackagePricing(
 
   const formatPrice = useCallback(
     (pkg: CoinPackage, playPrice: CoinPriceInfo | null): PackagePriceDisplay => {
+      // Mağaza ürünü yayında ama fiyatı boşsa (Play'de oluşturulmamış, Active
+      // olmayan veya ülke fiyatı eksik SKU) bunu fiyat sayma; kartta fiyat satırı
+      // yok olur ve kullanıcı basınca hiçbir şey olmaz.
+      const playDisplay = playPrice?.displayPrice?.trim() ?? '';
       const playCurrency = playPrice?.currency?.trim().toUpperCase() || null;
-      if (playPrice && playCurrency === displayCurrency) {
+      if (playDisplay && playPrice && playCurrency === displayCurrency) {
         return {
-          primary: playPrice.displayPrice,
+          primary: playDisplay,
           converted: false,
           chargeCurrency: playCurrency,
         };
@@ -134,9 +150,9 @@ export function useCoinPackagePricing(
           chargeCurrency: playCurrency ?? 'USD',
         };
       }
-      if (playPrice) {
+      if (playDisplay && playPrice) {
         return {
-          primary: playPrice.displayPrice,
+          primary: playDisplay,
           converted: false,
           chargeCurrency: playCurrency,
         };

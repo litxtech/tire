@@ -31,6 +31,8 @@ interface CoinPackageCardProps {
   displayPrice: string;
   configured: boolean;
   buying: boolean;
+  /** Mağaza kataloğunda fiyatı olmayan SKU: kart durur ama satın alma kapalıdır. */
+  unavailable?: boolean;
   onBuy: () => void;
   palette: CoinPackageCardPalette;
   /** Liste içindeki en verimsiz pakete göre avantaj yüzdesi (varsa rozet olur). */
@@ -48,6 +50,7 @@ export function CoinPackageCard({
   displayPrice,
   configured,
   buying,
+  unavailable = false,
   onBuy,
   palette,
   valuePercent,
@@ -68,8 +71,8 @@ export function CoinPackageCard({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${t('wallet.buy')} · ${title} · ${displayPrice}`}
-      accessibilityState={{ disabled: !configured || buying }}
-      disabled={!configured || buying}
+      accessibilityState={{ disabled: !configured || buying || unavailable }}
+      disabled={!configured || buying || unavailable}
       onPress={onBuy}
       style={({ pressed }) => [
         styles.card,
@@ -77,6 +80,7 @@ export function CoinPackageCard({
           backgroundColor: highlighted ? palette.accent : palette.card,
           borderColor: highlighted ? palette.accent : palette.border,
           shadowColor: palette.shadow,
+          opacity: unavailable ? 0.62 : 1,
         },
         pressed ? styles.pressed : null,
       ]}
@@ -205,7 +209,9 @@ export function CoinPackageCard({
           minimumFontScale={0.65}
           style={styles.price}
         >
-          {displayPrice}
+          {/* Satışta olmayan pakette uydurma fiyat gösterilmez; altındaki kilit
+              satırı durumu söyler. */}
+          {unavailable ? '—' : displayPrice}
         </AppText>
         <View
           style={[
@@ -232,6 +238,13 @@ export function CoinPackageCard({
         <AppText variant="small" color={mutedColor} numberOfLines={1}>
           {t('wallet.paymentStarting')}
         </AppText>
+      ) : unavailable ? (
+        <View style={styles.lockRow}>
+          <Ionicons name="lock-closed" size={10} color={mutedColor} />
+          <AppText variant="small" color={mutedColor} numberOfLines={1}>
+            {t('wallet.packageNotOnSale')}
+          </AppText>
+        </View>
       ) : !configured ? (
         <View style={styles.lockRow}>
           <Ionicons name="lock-closed" size={10} color={mutedColor} />

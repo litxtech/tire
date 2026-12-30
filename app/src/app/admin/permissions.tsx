@@ -144,12 +144,12 @@ export default function AdminPermissionsScreen() {
         <AppText variant="heading" style={{ marginTop: spacing.md }}>Yönetici hesapları</AppText>
         {members.loading && !members.data ? <LoadingBlock /> : null}
         {members.error && !members.data ? <ErrorBlock message={members.error} onRetry={members.reload} /> : null}
-        {members.data?.rows.map((member) => {
+        {members.data?.rows.map((member, index) => {
           const meta = adminRole(member.role);
           const isSelf = member.user_id === user?.id;
           return (
             <SectionCard
-              key={member.user_id}
+              key={`${member.user_id}-${index}`}
               title={`@${member.username}${isSelf ? ' (siz)' : ''}`}
               subtitle={`${member.email} · atandı ${fmtDateTime(member.created_at)}`}
               right={<StatusBadge label={member.active ? meta.label : `${meta.label} (pasif)`} tone={member.active ? meta.tone : 'neutral'} />}

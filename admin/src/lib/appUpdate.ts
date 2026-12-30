@@ -16,6 +16,24 @@ export const APP_STORE_URL = 'https://apps.apple.com/app/sigo-video-call/id68458
 
 export const DEFAULT_MIN_SUPPORTED_VERSION = '1.0.0';
 
+/** Güncelleme ekranının hedef işletim sistemi (sunucu CHECK kısıtıyla aynı). */
+export type UpdateGatePlatform = 'all' | 'android' | 'ios';
+
+export const UPDATE_GATE_PLATFORMS: { value: UpdateGatePlatform; label: string }[] = [
+  { value: 'all', label: 'Tümü (Android + iOS)' },
+  { value: 'android', label: 'Android' },
+  { value: 'ios', label: 'iOS' },
+];
+
+export function updateGatePlatformOr(value: unknown): UpdateGatePlatform {
+  return value === 'android' || value === 'ios' ? value : 'all';
+}
+
+export function updateGatePlatformLabel(value: unknown): string {
+  const platform = updateGatePlatformOr(value);
+  return UPDATE_GATE_PLATFORMS.find((item) => item.value === platform)?.label ?? 'Tümü (Android + iOS)';
+}
+
 /** Sunucu kısıtı: char_length(update_note_tr/en) <= 280. */
 export const MAX_UPDATE_NOTE = 280;
 

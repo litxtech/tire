@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/services/supabase';
+import { accountDisplayEmail } from '@/features/identitySwitch/personalAccount';
 
 /**
  * Cihazda daha önce oturum açmış hesaplar. Amaç, giriş lobisinde avatar
@@ -98,7 +99,7 @@ export async function rememberAccount(session: Session, refreshProfile: boolean)
 
   const next: SavedAccount = {
     userId: user.id,
-    email: user.email ?? existing?.email ?? null,
+    email: accountDisplayEmail(user) ?? existing?.email ?? null,
     username,
     displayName,
     avatarUrl,

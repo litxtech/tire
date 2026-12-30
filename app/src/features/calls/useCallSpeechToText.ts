@@ -9,6 +9,8 @@ type SpeechSubscription = { remove: () => void };
 const MAX_TRANSCRIPT_LENGTH = 600;
 // Durdurma sonrası nihai sonuç gecikirse elde edilen kısmi metni göndermek için bekleme.
 const STOP_FALLBACK_MS = 1_200;
+// Hiç metin gelmeden 'end' olayı da düşerse oturum takılı kalmasın.
+const STOP_END_FALLBACK_MS = 2_500;
 
 const SPEECH_LOCALES: Partial<Record<AppLanguage, string>> = {
   zh: 'zh-CN',
@@ -34,7 +36,13 @@ export interface CallSpeechToText {
   busy: boolean;
   /** Dinleme sırasında canlı (kısmi) metin. */
   transcript: string;
-  start: () => void;
+  /**
+   * Ücretlendirmeden önce ön kontrol: modül, servis ve izin hazır mı.
+   * Hazır değilse kullanıcıya nedeni gösterilir ve false döner.
+   */
+  prepare: () => Promise<boolean>;
+  /** Tanımayı başlatır; servis gerçekten başladıysa true döner. */
+  start: () => Promise<boolean>;
   stop: () => void;
   toggle: () => void;
   cancel: () => void;
@@ -92,6 +100,12 @@ export function useCallSpeechToText({
   useEffect(() => {
     tRef.current = t;
   }, [t]);
+
+  // Çağrı ekranı açılırken modülü önden yükle: ilk dokunuşta paket indirme
+  // gecikmesi yaşanmasın (eski derlemelerde sessizce null kalır).
+  useEffect(() => {
+    if (enabled) void loadSpeechModule();
+  }, [enabled]);
 
   const clearFallback = useCallback(() => {
     if (fallbackTimerRef.current) {
@@ -158,44 +172,49 @@ export function useCallSpeechToText({
     removeListeners();
   }, [clearFallback, finishSession, removeListeners]);
 
-  const start = useCallback(() => {
-    if (busyRef.current || activeRef.current || !enabledRef.current) return;
+  const prepare = useCallback(async (): Promise<boolean> => {
+    const module = await loadSpeechModule();
+    if (!mountedRef.current) return false;
+    if (!module) {
+      Alert.alert(tRef.current('calls.voiceTitle'), tRef.current('calls.voiceUnavailable'));
+      return false;
+    }
+    moduleRef.current = module;
+    try {
+      if (!module.isRecognitionAvailable()) {
+        showError('service-not-allowed');
+        return false;
+      }
+      const permission = await module.requestPermissionsAsync();
+      if (!mountedRef.current) return false;
+      if (!permission.granted) {
+        showError('not-allowed');
+        return false;
+      }
+      return true;
+    } catch {
+      if (mountedRef.current) showError('unknown');
+      return false;
+    }
+  }, [showError]);
+
+  const start = useCallback((): Promise<boolean> => {
+    if (busyRef.current || activeRef.current || !enabledRef.current) {
+      return Promise.resolve(false);
+    }
     busyRef.current = true;
     setBusy(true);
 
-    void (async () => {
-      const module = await loadSpeechModule();
-      if (!mountedRef.current) {
+    return (async () => {
+      const ready = await prepare();
+      const module = moduleRef.current;
+      if (!mountedRef.current || !ready || !module) {
         busyRef.current = false;
-        return;
+        if (mountedRef.current) setBusy(false);
+        return false;
       }
-      if (!module) {
-        busyRef.current = false;
-        setBusy(false);
-        Alert.alert(tRef.current('calls.voiceTitle'), tRef.current('calls.voiceUnavailable'));
-        return;
-      }
-      moduleRef.current = module;
 
       try {
-        if (!module.isRecognitionAvailable()) {
-          busyRef.current = false;
-          setBusy(false);
-          showError('service-not-allowed');
-          return;
-        }
-        const permission = await module.requestPermissionsAsync();
-        if (!mountedRef.current) {
-          busyRef.current = false;
-          return;
-        }
-        if (!permission.granted) {
-          busyRef.current = false;
-          setBusy(false);
-          showError('not-allowed');
-          return;
-        }
-
         const session = ++sessionRef.current;
         const isCurrent = () => mountedRef.current && sessionRef.current === session;
         removeListeners();
@@ -246,11 +265,10 @@ export function useCallSpeechToText({
             errorRef.current = true;
             clearFallback();
             finishSession();
+            setTranscript('');
             if (event.error === 'aborted') return;
-            if (event.error === 'no-speech' || event.error === 'speech-timeout') {
-              setTranscript('');
-              return;
-            }
+            // 'no-speech' / 'speech-timeout' dâhil her hata kullanıcıya görünür;
+            // sessizce yutulursa düğme "çalışmıyor" gibi algılanır.
             showError(event.error);
           }),
           module.addListener('end', () => {
@@ -277,10 +295,14 @@ export function useCallSpeechToText({
           addsPunctuation: true,
           // Çağrı sesi ön planda kalır; tanıma çağrının ses yönlendirmesini bozmaz.
           androidAudioFocus: false,
+          // iOS: kategori/mod/opsiyonlar LiveKit'in görüşme ses oturumuyla
+          // birebir aynı tutulur (playAndRecord + videoChat; mixWithOthers yok).
+          // Farklı bir kombinasyon AVAudioSession'ı yeniden yapılandırıp
+          // kategori değişikliği üretir ve çalışan görüşmenin ses/yakalama
+          // düzenini sarsabilir. Aynı ayar verilince çağrının oturumu korunur.
           iosCategory: {
             category: 'playAndRecord',
             categoryOptions: [
-              'mixWithOthers',
               'allowBluetooth',
               'allowBluetoothA2DP',
               'allowAirPlay',
@@ -290,23 +312,26 @@ export function useCallSpeechToText({
           },
           iosTaskHint: 'dictation',
         });
-        if (!isCurrent()) return;
+        if (!isCurrent()) return false;
         busyRef.current = false;
         setBusy(false);
         setListening(true);
+        return true;
       } catch {
         busyRef.current = false;
         setBusy(false);
         activeRef.current = false;
         removeListeners();
         showError('unknown');
+        return false;
       }
     })();
-  }, [clearFallback, finishSession, removeListeners, sendText, showError]);
+  }, [clearFallback, finishSession, prepare, removeListeners, sendText, showError]);
 
   const stop = useCallback(() => {
     if (!activeRef.current) return;
     const module = moduleRef.current;
+    const session = sessionRef.current;
     // Nihai sonuç gönderildiyse yeni oturum başlamadan önce kalan oturumu kapat.
     if (sentRef.current) {
       clearFallback();
@@ -326,27 +351,35 @@ export function useCallSpeechToText({
       // Oturum kapanmışsa aşağıdaki zamanlayıcı temizler.
     }
     // Bazı cihazlarda sonuç olayı gecikebilir; elde edilen metni yine de gönder.
-    if (finalTextRef.current || partialTextRef.current) {
-      clearFallback();
-      fallbackTimerRef.current = setTimeout(() => {
-        fallbackTimerRef.current = null;
-        if (!mountedRef.current || sentRef.current || errorRef.current) return;
-        const text = (finalTextRef.current || partialTextRef.current).trim();
-        if (text) sendText(text);
-        try {
-          module.abort();
-        } catch {
-          // Yoksay.
-        }
-        finishSession();
-        setTranscript('');
-      }, STOP_FALLBACK_MS);
-    }
+    // Hiç metin yoksa da 'end' gecikirse oturum takılı kalmasın.
+    const waitMs =
+      finalTextRef.current || partialTextRef.current ? STOP_FALLBACK_MS : STOP_END_FALLBACK_MS;
+    clearFallback();
+    fallbackTimerRef.current = setTimeout(() => {
+      fallbackTimerRef.current = null;
+      if (
+        !mountedRef.current ||
+        sessionRef.current !== session ||
+        sentRef.current ||
+        errorRef.current
+      ) {
+        return;
+      }
+      const text = (finalTextRef.current || partialTextRef.current).trim();
+      if (text) sendText(text);
+      try {
+        module.abort();
+      } catch {
+        // Yoksay.
+      }
+      finishSession();
+      setTranscript('');
+    }, waitMs);
   }, [clearFallback, finishSession, sendText]);
 
   const toggle = useCallback(() => {
     if (activeRef.current) stop();
-    else start();
+    else void start();
   }, [start, stop]);
 
   // Çağrı kapandığında veya bileşen kalktığında tanıma oturumu kapatılır.
@@ -396,5 +429,5 @@ export function useCallSpeechToText({
     };
   }, [clearFallback]);
 
-  return { listening, busy, transcript, start, stop, toggle, cancel };
+  return { listening, busy, transcript, prepare, start, stop, toggle, cancel };
 }

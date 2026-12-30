@@ -34,14 +34,152 @@ import { formatCoins, formatTime, formatUsd } from '@/lib/format';
 import type { CoinPackage, CoinTransaction } from '@/lib/types';
 
 const APP_STORE_URL = 'https://apps.apple.com/app/sigo-video-call/id6845802520';
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.sigo.litxtech';
+const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.sigo.litxtech?referrer=utm_source%3Dweb%26utm_medium%3Dcoins';
 const PENDING_PAYMENT_KEY = 'sigo:pendingCoinPayment';
+/** Uygulamadan gelen kullanıcı: ödeme sonrası uygulamaya dönüş köprüsü gösterilir. */
+const RETURN_APP_KEY = 'sigo:coinsCameFromApp';
+const UTOPAY_CHECKOUT_ORIGIN = 'https://api.utopay.app';
+/** Kart uygunluk sorgusu uzun sürerse akışı bekletmemek için üst sınır (ms). */
+const CARD_PROBE_TIMEOUT_MS = 6000;
+/**
+ * UTOPAY kart kanalını proje seviyesinde kapattığında bu işaret tarayıcıya yazılır
+ * (localStorage: sonraki ziyaretlerde de kripto birincil görünsün) ve paket kartlarında
+ * kripto birincil seçenek olur. Süre dolunca (veya sorgu kartı açık döndürünce) işaret
+ * silinir; yani sağlayıcı kanalı açtığında arayüz kendiliğinden karta döner.
+ */
+const CARDS_OFF_KEY = 'sigo:cardsUnavailableAt';
+const CARDS_OFF_TTL_MS = 30 * 60 * 1000;
+
+type CardAvailability = {
+  state: 'available' | 'provider_disabled' | 'region_unavailable' | 'unknown';
+  crypto: boolean;
+};
+
+type CardFallback = {
+  state: 'provider_disabled' | 'region_unavailable';
+  crypto: boolean;
+  paymentId: string;
+  redirectUrl: string;
+};
+
+function utopayOrderIdFromRedirect(url: string): string | null {
+  try {
+    const match = new URL(url).pathname.match(/\/pay\/(ord_[A-Za-z0-9_]+)/);
+    return match?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function withCryptoTab(url: string): string {
+  try {
+    const parsed = new URL(url);
+    parsed.searchParams.set('tab', 'crypto');
+    return parsed.toString();
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * UTOPAY barındırılan ödeme sayfası kart yöntemini göstermeden önce, alıcının
+ * tarayıcısından o sipariş için gerçekten kart yöntemi olup olmadığını sorar.
+ * UTOPAY kart kanalı geçici olarak kapalıysa (proje seviyesinde `methods.cards=false`)
+ * veya alıcının ülkesinde çalışan kart sağlayıcısı yoksa, kullanıcıyı kırmızı
+ * hataya düşürmek yerine burada net bir mesaj ve kripto alternatifi gösterilir.
+ * Sağlayıcı listesindeki Stix (`applepay`/`creditcard`), `coinbase` ve
+ * `rampnetwork` birçok ülkede (ör. Türkiye) "active" görünse de ödeme sayfası
+ * açmıyor; yalnızca `stripe` ve `transak` doğrulanmış kart kanalı sayılır.
+ * Ağ hatası/zaman aşımında 'unknown' döner; akış engellenmez.
+ */
+const VERIFIED_CARD_PROVIDERS = new Set(['stripe', 'transak']);
+
+async function probeUtopayCardAvailability(orderId: string): Promise<CardAvailability> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), CARD_PROBE_TIMEOUT_MS);
+  const encoded = encodeURIComponent(orderId);
+  try {
+    const [orderRes, providersRes] = await Promise.all([
+      fetch(`${UTOPAY_CHECKOUT_ORIGIN}/api/checkout/${encoded}`, {
+        signal: controller.signal,
+        headers: { accept: 'application/json' },
+      }),
+      fetch(`${UTOPAY_CHECKOUT_ORIGIN}/api/checkout/${encoded}/providers`, {
+        signal: controller.signal,
+        headers: { accept: 'application/json' },
+      }),
+    ]);
+    if (!orderRes.ok || !providersRes.ok) return { state: 'unknown', crypto: true };
+    const order = (await orderRes.json()) as {
+      status?: string;
+      methods?: { cards?: boolean; crypto?: boolean };
+    };
+    const crypto = order?.methods?.crypto !== false;
+    if (order?.methods?.cards === false) return { state: 'provider_disabled', crypto };
+    const providers = (await providersRes.json()) as {
+      providers?: { id?: unknown; status?: unknown }[];
+    };
+    const rows = Array.isArray(providers?.providers) ? providers.providers : [];
+    const cardReady = rows.some((row) => {
+      const id = typeof row?.id === 'string' ? row.id.toLowerCase() : '';
+      const status = typeof row?.status === 'string' ? row.status.toLowerCase() : '';
+      return VERIFIED_CARD_PROVIDERS.has(id) && (!status || status === 'active');
+    });
+    if (!cardReady) return { state: 'region_unavailable', crypto };
+    return { state: 'available', crypto };
+  } catch {
+    return { state: 'unknown', crypto: true };
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+function readCardsOffFlag(): boolean {
+  try {
+    const raw = window.localStorage.getItem(CARDS_OFF_KEY);
+    if (!raw) return false;
+    const at = Number(raw);
+    if (!at || Date.now() - at > CARDS_OFF_TTL_MS) {
+      window.localStorage.removeItem(CARDS_OFF_KEY);
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function writeCardsOffFlag(): void {
+  try {
+    window.localStorage.setItem(CARDS_OFF_KEY, String(Date.now()));
+  } catch {
+    // Depolama kapalıysa yalnızca rozet kaçırılır, akış etkilenmez.
+  }
+}
+
+function clearCardsOffFlag(): void {
+  try {
+    window.localStorage.removeItem(CARDS_OFF_KEY);
+  } catch {
+    // yoksay
+  }
+}
 
 type CheckoutBanner = {
   tone: 'success' | 'info' | 'error';
   title: string;
   body: string;
 };
+
+/**
+ * Uygulamaya dönüş köprüsü: `/sigo/<yol>` açılış sayfası `sigo://` ve Android
+ * intent üzerinden uygulamayı döndürür, açılmazsa mağaza rozetlerine iner.
+ * Host yazılmaz; kendi origin'i kullanılır (yerel önizleme de çalışsın).
+ */
+function appReturnUrl(outcome: string | null): string {
+  const query = outcome === 'success' || outcome === 'cancelled' ? `?checkout=${outcome}` : '';
+  return `${window.location.origin}/sigo/wallet${query}`;
+}
 
 export function CoinsPage() {
   const { user } = useAuth();
@@ -60,6 +198,17 @@ export function CoinsPage() {
       paymentId: searchParams.get('payment_id') ?? storedPaymentId,
     };
   });
+  // `?from=app` tek isteklik bir işaret: ödeme sağlayıcısına gidilip dönünce
+  // query kaybolur, bu yüzden oturum boyunca sessionStorage'da tutulur.
+  const [cameFromApp] = useState(() => {
+    const flagged = searchParams.get('from') === 'app';
+    try {
+      if (flagged) window.sessionStorage.setItem(RETURN_APP_KEY, '1');
+      return flagged || window.sessionStorage.getItem(RETURN_APP_KEY) === '1';
+    } catch {
+      return flagged;
+    }
+  });
   const [packages, setPackages] = useState<CoinPackage[]>([]);
   const [transactions, setTransactions] = useState<CoinTransaction[]>([]);
   const [config, setConfig] = useState<PaymentConfig | null>(null);
@@ -68,6 +217,8 @@ export function CoinsPage() {
   const [payingId, setPayingId] = useState<string | null>(null);
   const [banner, setBanner] = useState<CheckoutBanner | null>(null);
   const [verifying, setVerifying] = useState(false);
+  const [cardFallback, setCardFallback] = useState<CardFallback | null>(null);
+  const [cardsOff, setCardsOff] = useState(() => readCardsOffFlag());
 
   useEffect(() => {
     let active = true;
@@ -198,7 +349,13 @@ export function CoinsPage() {
     };
   }, [checkoutIntent, refreshWallet, setSearchParams, user?.id]);
 
-  async function buyCoins(pkg: CoinPackage) {
+  /**
+   * `prefer`: 'card' → kartla ödeme (kart kapalıysa modal + kripto önerisi),
+   * 'crypto' → aynı UTOPAY sayfasının kripto sekmesi. Her iki yolda da sipariş
+   * oluşturulduktan sonra tek bir uygunluk sorgusu yapılır; sorgu kartı açık
+   * döndürürse oturum işareti silinir ve arayüz sonraki render'da karta döner.
+   */
+  async function beginCheckout(pkg: CoinPackage, prefer: 'card' | 'crypto') {
     if (!config?.configured) {
       setNotice(true);
       return;
@@ -207,18 +364,53 @@ export function CoinsPage() {
     try {
       const purchase =
         config?.provider === 'utopay'
-          ? await startCoinCharge(pkg.id)
+          ? await startCoinCharge(pkg.id, prefer)
           : await startCoinPurchase(pkg.id);
-      if (purchase.redirectUrl) {
-        try {
-          window.sessionStorage.setItem(PENDING_PAYMENT_KEY, purchase.paymentId);
-        } catch {
-          // ignore storage restrictions
-        }
-        window.location.assign(purchase.redirectUrl);
+      if (!purchase.redirectUrl) {
+        toast.show('Checkout opened. Finish payment to receive your coins.', 'info');
         return;
       }
-      toast.show('Checkout opened. Finish payment to receive your coins.', 'info');
+      let redirectUrl = purchase.redirectUrl;
+      if (config?.provider === 'utopay' && config.mode === 'live') {
+        const orderId = utopayOrderIdFromRedirect(purchase.redirectUrl);
+        const availability = orderId
+          ? await probeUtopayCardAvailability(orderId)
+          : { state: 'unknown' as const, crypto: true };
+        // Kart rozeti yalnızca kart niyetiyle açılan siparişten gelen sinyalle
+        // yanar. Kripto niyetinde UTOPAY kart sekmesini siparişin kendi
+        // kaydında kapatıyor; oradan dönen "kart yok" yanlış bir yorum olur ve
+        // sağlayıcı kartları açıkken sayfayı 30 dakikalığına "kart kapalı"
+        // moduna sokardı.
+        if (prefer === 'card') {
+          if (availability.state === 'provider_disabled') {
+            writeCardsOffFlag();
+            setCardsOff(true);
+          } else if (availability.state === 'available') {
+            clearCardsOffFlag();
+            setCardsOff(false);
+          }
+        }
+        const cardsBlocked =
+          availability.state === 'provider_disabled' || availability.state === 'region_unavailable';
+        if (prefer === 'crypto' ? !availability.crypto : cardsBlocked) {
+          // Kullanıcıyı UTOPAY sayfasındaki kırmızı hataya göndermek yerine
+          // burada "para çekilmedi" mesajı ve çalışan seçenek sun.
+          setCardFallback({
+            state: availability.state === 'region_unavailable' ? 'region_unavailable' : 'provider_disabled',
+            crypto: availability.crypto,
+            paymentId: purchase.paymentId,
+            redirectUrl: purchase.redirectUrl,
+          });
+          return;
+        }
+        if (prefer === 'crypto') redirectUrl = withCryptoTab(purchase.redirectUrl);
+      }
+      try {
+        window.sessionStorage.setItem(PENDING_PAYMENT_KEY, purchase.paymentId);
+      } catch {
+        // ignore storage restrictions
+      }
+      window.location.assign(redirectUrl);
     } catch (caught) {
       if (caught instanceof ApiError && caught.code === 'payment_not_configured') {
         setConfig({
@@ -231,22 +423,58 @@ export function CoinsPage() {
         setNotice(true);
         return;
       }
+      if (caught instanceof ApiError && caught.code === 'card_unavailable' && prefer === 'card') {
+        // Sunucu bu ülke/tutar için doğrulanmış kart sağlayıcısı bulamadı.
+        // Kullanıcıyı sağlayıcının hata sayfasına göndermek yerine aynı paketin
+        // kripto siparişini açıp "kart yok, kriptoyla öde" modalını göster.
+        try {
+          const cryptoPurchase = await startCoinCharge(pkg.id, 'crypto');
+          if (cryptoPurchase.redirectUrl) {
+            setCardFallback({
+              state: 'region_unavailable',
+              crypto: true,
+              paymentId: cryptoPurchase.paymentId,
+              redirectUrl: cryptoPurchase.redirectUrl,
+            });
+            return;
+          }
+        } catch {
+          // Kripto siparişi de açılamazsa aşağıdaki genel hata gösterilir.
+        }
+      }
       toast.show(friendlyError(caught), 'error');
     } finally {
       setPayingId(null);
     }
   }
 
-  // Canlı UTOPAY'de 2 USD'lik pakette yalnızca Coinbase Pay çıkıyor; Türkiye'den
-  // Coinbase'e bağlantı kesildiği için bu paket web'de tamamlanamıyor. Kart
-  // (Stix) minimumu 6 USD olduğundan canlı web'de 6 USD altını göstermiyoruz.
-  // 1.99 USD'lik mini paket uygulama içi satışta kalır.
+  function continueWithCrypto() {
+    if (!cardFallback) return;
+    try {
+      window.sessionStorage.setItem(PENDING_PAYMENT_KEY, cardFallback.paymentId);
+    } catch {
+      // ignore storage restrictions
+    }
+    window.location.assign(withCryptoTab(cardFallback.redirectUrl));
+  }
+
+  // Canlı UTOPAY'de 6 USD altındaki paketlerde yalnızca Coinbase Pay listeleniyor;
+  // Coinbase Türkiye'den kullanılamadığı için bu paketler web'de tamamlanamıyor.
+  // 6 USD ve üzeri paketlerde kripto kanalı her zaman açık; kart ise ülkeye göre
+  // sunucuda doğrulanıyor. 1.99 USD'lik mini paket uygulama içi satışta kalır.
   const MIN_LIVE_WEB_PRICE_MINOR = 600;
   const visiblePackages = [
     ...(config?.provider === 'utopay' && config.mode === 'live'
       ? packages.filter((pkg) => pkg.priceMinor >= MIN_LIVE_WEB_PRICE_MINOR)
       : packages),
   ].sort((a, b) => a.priceMinor - b.priceMinor);
+
+  /**
+   * Kart kanalı sağlayıcı tarafından kapatılmışsa (bu oturumda en az bir kez
+   * doğrulanmış) kripto birincil seçenek olur; kart butonu rozetle ikincil kalır.
+   */
+  const cryptoFirst =
+    cardsOff && config?.provider === 'utopay' && config.mode === 'live' && Boolean(config.configured);
 
   return (
     <div className="page">
@@ -275,6 +503,24 @@ export function CoinsPage() {
           <div>
             <strong>{banner.title}</strong>
             <p>{banner.body}</p>
+          </div>
+        </div>
+      ) : null}
+
+      {cameFromApp ? (
+        <div className="checkout-banner checkout-banner--info">
+          <span className="checkout-banner__icon">
+            <Smartphone size={19} />
+          </span>
+          <div>
+            <strong>Coins land in the same wallet.</strong>
+            <p>
+              Your balance is already updated here. Open the Sigo app again to spend them &mdash;
+              same account, same coins.
+            </p>
+            <a className="btn btn--secondary btn--sm" href={appReturnUrl(checkoutIntent.outcome)}>
+              <Smartphone size={15} /> Back to the Sigo app
+            </a>
           </div>
         </div>
       ) : null}
@@ -350,6 +596,16 @@ export function CoinsPage() {
               pkg.baseCoins > 0 ? Math.round((pkg.bonusCoins / pkg.baseCoins) * 100) : 0;
             const coinsPerDollar =
               pkg.priceMinor > 0 ? Math.round(pkg.totalCoins / (pkg.priceMinor / 100)) : 0;
+            const busy = payingId === pkg.id;
+            const buttonLabel = busy
+              ? 'Redirecting to checkout…'
+              : cryptoFirst
+                ? 'Buy coins with crypto'
+                : !config?.configured
+                  ? 'Buy coins'
+                  : config.mode === 'test'
+                    ? 'Test checkout'
+                    : 'Buy coins securely';
             return (
               <article
                 key={pkg.id}
@@ -387,23 +643,59 @@ export function CoinsPage() {
                   ) : (
                     <span className="bonus-pill bonus-pill--muted">One-time purchase</span>
                   )}
+                  {cryptoFirst ? (
+                    <span className="bonus-pill bonus-pill--warn">
+                      <CreditCard size={11} /> Card paused
+                    </span>
+                  ) : null}
                 </div>
-                <p className="coin-methods">{paymentMethodsFor(pkg.priceMinor)}</p>
+                <p className="coin-methods">
+                  {cryptoFirst
+                    ? 'Crypto: USDT, USDC, BTC and more on the same secure page'
+                    : paymentMethodsFor(pkg.priceMinor)}
+                </p>
                 <Button
                   variant={pkg.highlighted ? 'primary' : 'secondary'}
                   block
-                  disabled={payingId === pkg.id}
-                  onClick={() => void buyCoins(pkg)}
+                  disabled={busy}
+                  onClick={() => void beginCheckout(pkg, cryptoFirst ? 'crypto' : 'card')}
                 >
-                  {config?.configured ? <CreditCard size={16} /> : <Smartphone size={16} />}
-                  {payingId === pkg.id
-                    ? 'Redirecting to checkout…'
-                    : config?.configured
-                      ? config.mode === 'test'
-                        ? 'Test checkout'
-                        : 'Buy coins securely'
-                      : 'Buy coins'}
+                  {cryptoFirst ? (
+                    <Coins size={16} />
+                  ) : config?.configured ? (
+                    <CreditCard size={16} />
+                  ) : (
+                    <Smartphone size={16} />
+                  )}
+                  {buttonLabel}
                 </Button>
+                {cryptoFirst ? (
+                  <button
+                    type="button"
+                    className="coin-card__alt"
+                    disabled={busy}
+                    onClick={() => void beginCheckout(pkg, 'card')}
+                  >
+                    <CreditCard size={13} />
+                    <span>Try card payment — paused by the provider, tap to check</span>
+                  </button>
+                ) : null}
+                {!cryptoFirst && config?.provider === 'utopay' ? (
+                  // Kripto niyeti sunucuya taşınır (rail=crypto): UTOPAY sayfası
+                  // yalnızca doğrudan ağ transferiyle açılır, böylece ülkeye göre
+                  // değişen kart/cüzdan on-ramp'leri (Cash App, PayPal …) hiç
+                  // gösterilmez ve alıcı üçüncü tarafın "yöntem yok" ekranında
+                  // sıkışıp kalmaz.
+                  <button
+                    type="button"
+                    className="coin-card__alt"
+                    disabled={busy}
+                    onClick={() => void beginCheckout(pkg, 'crypto')}
+                  >
+                    <Coins size={13} />
+                    <span>Pay with crypto instead — USDT, USDC or BTC from any wallet</span>
+                  </button>
+                ) : null}
               </article>
             );
           })}
@@ -411,16 +703,27 @@ export function CoinsPage() {
       )}
 
       {!loading && visiblePackages.length > 0 ? (
-        <div className="coin-methods-note">
+        <div className={`coin-methods-note${cryptoFirst ? ' coin-methods-note--warn' : ''}`}>
           <Info size={15} />
-          <p>
-            Card payments accept Visa and Mastercard debit or credit cards. Web checkout starts at
-            $6.00 because lower amounts only offer crypto providers that may not be reachable in
-            every country; the $1.99 mini pack remains available in the Sigo app. Apple Pay
-            appears from $10.00. Google Pay is available only through UTOPAY&apos;s Stripe provider
-            (US/EU). Coinbase Pay availability depends on your country and network; if it does not
-            open, choose a card pack.
-          </p>
+          {cryptoFirst ? (
+            <p>
+              Our payment provider has paused card acquiring on this account for the moment, so
+              crypto is the main option here: USDT, USDC, BTC and more on the same secure page, and
+              your coins land as soon as the transfer is seen. The card button stays on every pack —
+              tapping it checks whether cards are back and takes you straight to checkout if they
+              are. Prefer to pay by card? Coin packs inside the Sigo app are billed by the App Store
+              or Google Play and work as usual.
+            </p>
+          ) : (
+            <p>
+              Card availability depends on your country and is confirmed before checkout opens;
+              supported regions get Visa/Mastercard (and Apple Pay or Google Pay where the card
+              provider offers them). Web checkout starts at $6.00 because lower amounts only offer
+              providers that may not be reachable in every country; the $1.99 mini pack remains
+              available in the Sigo app. If card payment is not available for your country, you can
+              pay with cryptocurrency (USDT, USDC, BTC and more) on the same secure page.
+            </p>
+          )}
         </div>
       ) : null}
 
@@ -501,6 +804,56 @@ export function CoinsPage() {
           </ul>
         )}
       </section>
+
+      <Modal
+        open={cardFallback !== null}
+        onClose={() => setCardFallback(null)}
+        title={
+          cardFallback?.state === 'region_unavailable'
+            ? 'Card payment is not available in your region'
+            : 'Card payments are temporarily unavailable'
+        }
+        footer={
+          <div className="modal__actions">
+            <Button variant="ghost" onClick={() => setCardFallback(null)}>
+              Close
+            </Button>
+            {cardFallback?.crypto ? (
+              <Button variant="primary" onClick={continueWithCrypto}>
+                Pay with crypto instead
+              </Button>
+            ) : null}
+          </div>
+        }
+      >
+        <div className="app-download-card">
+          <div className="app-download-card__icon">
+            <CreditCard size={26} />
+          </div>
+          <div className="app-download-card__copy">
+            <h3>You have not been charged</h3>
+            {cardFallback?.state === 'region_unavailable' ? (
+              <p>
+                Card payment methods are not available from your country right now. You can pay
+                with cryptocurrency (USDT, BTC and more) on the same secure checkout, or try again
+                in a few minutes.
+              </p>
+            ) : (
+              <p>
+                Our payment provider&apos;s card channel is temporarily unavailable. You can pay
+                with cryptocurrency (USDT, BTC and more) on the same secure checkout, or try again
+                in a few minutes.
+              </p>
+            )}
+            {cardFallback && !cardFallback.crypto ? (
+              <p>
+                Crypto checkout is not available at the moment either. Please try again in a few
+                minutes or buy coins in the Sigo app.
+              </p>
+            ) : null}
+          </div>
+        </div>
+      </Modal>
 
       <Modal open={notice} onClose={() => setNotice(false)} title="Buy coins in the Sigo app">
         <div className="app-download-card">
@@ -584,9 +937,9 @@ function packageCopy(pkg: CoinPackage): { label: string; tagline: string } {
 }
 
 function paymentMethodsFor(priceMinor: number): string {
-  if (priceMinor < 600) return 'Coinbase Pay';
-  if (priceMinor < 1000) return 'Visa/Mastercard · Coinbase Pay';
-  return 'Visa/Mastercard · Apple Pay · Coinbase Pay';
+  if (priceMinor < 600) return 'Crypto';
+  if (priceMinor < 1000) return 'Card where available · Crypto';
+  return 'Card & mobile wallets where available · Crypto';
 }
 
 function labelForEntry(type: string): string {

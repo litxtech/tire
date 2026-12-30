@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { MailCheck, Send } from 'lucide-react';
 import { Button, Field, TextInput } from '@/components/ui';
 import { friendlyError, sendVerificationCode, verifyEmailCode } from '@/lib/api';
+import { authLandingPath } from '@/lib/checkoutReturn';
 import { supabase } from '@/lib/supabase';
 import { isValidEmail } from '@/lib/validation';
 import { AuthLayout, FormNotice } from './AuthLayout';
@@ -48,7 +49,8 @@ export function VerifyPage() {
         await supabase.from('profiles').update({ gender: pendingGender }).eq('id', user.id);
       }
       window.localStorage.removeItem(`sigo.pendingGender.${normalized}`);
-      navigate('/discover', { replace: true });
+      // Doğrulama sonrası kaldığı ödeme sayfasına dönsün.
+      navigate(authLandingPath(params.toString()), { replace: true });
     } catch (caught) {
       setError(friendlyError(caught));
     } finally {

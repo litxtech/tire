@@ -9,6 +9,7 @@ import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
 import {
   adminAuthAction,
+  adminErrorMessage,
   adminRpc,
   newIdempotencyKey,
   type AdminFrameRow,
@@ -31,6 +32,7 @@ import {
   fmtRelative,
   shortId,
 } from '@/features/admin/format';
+import { cryptoNetworkLabel } from '@/features/earnings/crypto';
 import { useAdminQuery } from '@/features/admin/hooks';
 import {
   accountStatus,
@@ -69,6 +71,8 @@ import {
 } from '@/features/admin/UserRestrictionsSheet';
 import { InfoRequestsPanel } from '@/features/admin/InfoRequestsPanel';
 import { InfoRequestQuickActions } from '@/features/admin/InfoRequestQuickActions';
+import { PayoutMethodForm, type PayoutMethodDraft } from '@/features/admin/PayoutMethodForm';
+import { useImpersonationStart } from '@/features/impersonation/useImpersonationStart';
 
 const TABS = [
   { key: 'overview', label: 'Genel Bakış' },
@@ -134,6 +138,7 @@ export default function AdminUserDetailScreen() {
   const userId = typeof params.id === 'string' ? params.id : '';
   const router = useRouter();
   const { me, has, isSuper } = useAdmin();
+  const { confirmAndEnter: confirmImpersonation } = useImpersonationStart();
   const [tab, setTab] = useState('overview');
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -148,6 +153,7 @@ export default function AdminUserDetailScreen() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [coinSheet, setCoinSheet] = useState(false);
+  const [kycSheet, setKycSheet] = useState(false);
   const [discoverSheet, setDiscoverSheet] = useState<'hide' | 'show' | null>(null);
   const [restrictionsOpen, setRestrictionsOpen] = useState(false);
   const [restrictionsReloadKey, setRestrictionsReloadKey] = useState(0);
@@ -169,6 +175,7 @@ export default function AdminUserDetailScreen() {
     setDeleteError(null);
     setSessionsSheet(false);
     setCoinSheet(false);
+    setKycSheet(false);
     setDiscoverSheet(null);
     setRestrictionsOpen(false);
     setReason('');
@@ -359,6 +366,30 @@ export default function AdminUserDetailScreen() {
     }
   };
 
+  const runManualKyc = async () => {
+    if (!user || busy) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await adminRpc('admin_review_kyc_verification', {
+        p_user_id: user.user_id,
+        p_status: 'verified',
+        p_reason: reason.trim() || 'Manuel doğrulama',
+        p_provider_reference: null,
+      });
+      setBusy(false);
+      setKycSheet(false);
+      setReason('');
+      setNotice(
+        'Kimlik doğrulaması manuel olarak onaylandı; kullanıcıya bildirim gönderildi ve denetim kaydına yazıldı.'
+      );
+      query.reload();
+    } catch (caught) {
+      setBusy(false);
+      setActionError(adminErrorMessage(caught));
+    }
+  };
+
   if (!userId) {
     return (
       <AdminPage>
@@ -393,6 +424,8 @@ export default function AdminUserDetailScreen() {
   const isSelf = user.user_id === me?.user_id;
   const canToggleDiscover =
     canManage && !isSelf && (!user.admin_member || isSuper);
+  // Başka bir yönetici hesabına geçiş yalnızca süper yöneticiye açıktır (sunucu da aynı kuralı uygular).
+  const canImpersonate = has('users.impersonate') && !isSelf && (!user.admin_member || isSuper);
   const openDiscoverSheet = (kind: 'hide' | 'show') => {
     setActionError(null);
     setReason('');
@@ -442,6 +475,17 @@ export default function AdminUserDetailScreen() {
                 params: { username: user.username, id: user.user_id },
               })
             }
+            onImpersonate={
+              canImpersonate
+                ? () =>
+                    confirmImpersonation({
+                      adminUserId: me?.user_id ?? '',
+                      adminEmail: me?.email ?? null,
+                      targetUserId: user.user_id,
+                      targetUsername: user.username,
+                    })
+                : undefined
+            }
             onCoinAdjust={canAdjust ? () => setCoinSheet(true) : undefined}
             onDiscoverToggle={
               canToggleDiscover ? () => openDiscoverSheet(user.discoverable ? 'hide' : 'show') : undefined
@@ -466,6 +510,12 @@ export default function AdminUserDetailScreen() {
             }
             onNotice={(message) => setNotice(message)}
             canRequestInfo={has('users.info_requests.manage')}
+            canReviewKyc={has('kyc.review')}
+            onManualKyc={() => {
+              setActionError(null);
+              setReason('');
+              setKycSheet(true);
+            }}
           />
         ) : null}
         {tab === 'levels' ? <LevelTab userId={user.user_id} /> : null}
@@ -475,6 +525,7 @@ export default function AdminUserDetailScreen() {
             canAdjust={canAdjust}
             onCoinAdjust={() => setCoinSheet(true)}
             onNotice={(message) => setNotice(message)}
+            onPayoutChanged={query.reload}
           />
         ) : null}
         {tab === 'transactions' ? <TransactionsTab userId={user.user_id} /> : null}
@@ -649,6 +700,27 @@ export default function AdminUserDetailScreen() {
       />
 
       <ReasonSheet
+        visible={kycSheet}
+        title="Manuel kimlik doğrulama"
+        description={user ? `@${user.username} belge veya bilgi olmadan doğrulanır.` : undefined}
+        reason={reason}
+        onChangeReason={setReason}
+        reasonLabel="Doğrulama notu (isteğe bağlı)"
+        reasonPlaceholder="Örn. Görüşme veya ek kontrol ile doğrulandı…"
+        confirmLabel="Kimliği doğrula"
+        busy={busy}
+        error={actionError}
+        infoText="Belge veya kullanıcı bilgisi gerekmez. Kullanıcıya doğrulama bildirimi gider ve işlem denetim kaydına yazılır."
+        onCancel={closeActionSheet}
+        onConfirm={runManualKyc}
+      >
+        <InfoBanner>
+          Doğrulama profildeki kimlik tikini açar. Cinsiyet, varsa KYC kaydından yoksa profil
+          cinsiyetinden alınır.
+        </InfoBanner>
+      </ReasonSheet>
+
+      <ReasonSheet
         visible={coinSheet}
         title="Coin bakiyesi düzenle"
         description="Pozitif değer ekler, negatif değer düşer. İşlem karar defterine yazılır."
@@ -731,6 +803,7 @@ function OverviewTab({
   canManage,
   onAction,
   onOpenProfile,
+  onImpersonate,
   onCoinAdjust,
   onDiscoverToggle,
   restrictionsReloadKey,
@@ -738,11 +811,14 @@ function OverviewTab({
   onWalletCoins,
   onNotice,
   canRequestInfo,
+  canReviewKyc,
+  onManualKyc,
 }: {
   user: UserDetailData;
   canManage: boolean;
   onAction: (key: keyof typeof STATUS_ACTIONS) => void;
   onOpenProfile: () => void;
+  onImpersonate?: () => void;
   onCoinAdjust?: () => void;
   onDiscoverToggle?: () => void;
   restrictionsReloadKey: number;
@@ -750,6 +826,8 @@ function OverviewTab({
   onWalletCoins?: () => void;
   onNotice: (message: string) => void;
   canRequestInfo: boolean;
+  canReviewKyc: boolean;
+  onManualKyc: () => void;
 }) {
   const status = user.status;
   const email = user.email;
@@ -782,6 +860,9 @@ function OverviewTab({
         ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
           <ActionPill label="Profile git" icon="person-circle-outline" tone="neutral" onPress={onOpenProfile} />
+          {onImpersonate ? (
+            <ActionPill label="Hesabına gir" icon="log-in-outline" tone="accent" onPress={onImpersonate} />
+          ) : null}
           {onWalletCoins ? (
             <ActionPill label="Cüzdan coin kaynağı" icon="wallet-outline" tone="neutral" onPress={onWalletCoins} />
           ) : null}
@@ -812,6 +893,43 @@ function OverviewTab({
           ]}
         />
       </SectionCard>
+
+      {canReviewKyc ? (
+        <SectionCard
+          title="Kimlik doğrulama"
+          subtitle="Belge veya kullanıcı bilgisi olmadan manuel doğrulama"
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: spacing.sm,
+            }}
+          >
+            <StatusBadge label={kyc.label} tone={kyc.tone} />
+            {user.kyc?.status === 'verified' ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Ionicons name="shield-checkmark" size={16} color={colors.success} />
+                <AppText variant="caption" color={colors.success}>
+                  Kimlik doğrulandı
+                </AppText>
+              </View>
+            ) : (
+              <ActionPill
+                label="Kimliği doğrula"
+                icon="shield-checkmark-outline"
+                onPress={onManualKyc}
+              />
+            )}
+          </View>
+          <AppText variant="small" color={colors.textSecondary}>
+            Kullanıcının belge veya bilgi göndermesi gerekmez. Doğrulama profildeki kimlik tikini
+            açar, kullanıcıya bildirim gönderir ve denetim kaydına yazılır.
+          </AppText>
+        </SectionCard>
+      ) : null}
 
       {canRequestInfo ? (
         <SectionCard
@@ -1082,16 +1200,21 @@ function FinanceTab({
   canAdjust,
   onCoinAdjust,
   onNotice,
+  onPayoutChanged,
 }: {
   user: UserDetailData;
   canAdjust: boolean;
   onCoinAdjust: () => void;
   onNotice: (message: string) => void;
+  onPayoutChanged: () => void;
 }) {
   const [withdrawOffset, setWithdrawOffset] = useState(0);
   const { has } = useAdmin();
   const canFinance = has('finance.view');
   const canWithdrawals = has('withdrawals.view');
+  // Yönetici ödeme bilgisi ekleme/düzenleme (admin_upsert_payout_method).
+  const canManagePayout = has('withdrawals.manage');
+  const [payoutForm, setPayoutForm] = useState<{ existing: PayoutMethodDraft | null } | null>(null);
   const coin = user.coin_wallet;
   const earn = user.earnings_wallet;
   return (
@@ -1114,7 +1237,24 @@ function FinanceTab({
         <StatTile label="Çekilen" value={fmtMoney(earn.withdrawn_minor)} />
       </StatGrid>
 
-      <SectionCard title="Banka bilgileri" subtitle="Kullanıcının kendi eklediği hesaplardır.">
+      <SectionCard
+        title="Banka bilgileri"
+        subtitle={
+          canManagePayout
+            ? 'Kullanıcının hesapları; yönetici olarak ekleyebilir veya düzeltebilirsiniz.'
+            : 'Kullanıcının kendi eklediği hesaplardır.'
+        }
+        right={
+          canManagePayout && !payoutForm ? (
+            <ActionPill
+              label="Ödeme bilgisi ekle"
+              icon="add-circle-outline"
+              tone="neutral"
+              onPress={() => setPayoutForm({ existing: null })}
+            />
+          ) : null
+        }
+      >
         {!canFinance ? (
           <InfoBanner tone="warning">
             Kayıtlı banka hesaplarını görüntüleme yetkiniz yok (finance.view gerekir). Bilgi talebi
@@ -1123,7 +1263,8 @@ function FinanceTab({
         ) : user.payout_methods.length === 0 ? (
           <AppText variant="caption" color={colors.textSecondary}>
             Bu kullanıcının kaydettiği banka hesabı yok. Banka bilgilerini kullanıcıdan talep etmek
-            için aşağıdaki kısayolu kullanın.
+            için aşağıdaki kısayolu kullanın
+            {canManagePayout ? ' ya da yönetici olarak ödeme bilgisi ekleyin.' : '.'}
           </AppText>
         ) : (
           user.payout_methods.map((method) => (
@@ -1137,18 +1278,71 @@ function FinanceTab({
               }}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                <Ionicons name="business-outline" size={18} color={colors.muted} />
+                <Ionicons
+                  name={
+                    method.method === 'crypto'
+                      ? 'cash-outline'
+                      : method.method === 'custom'
+                        ? 'document-text-outline'
+                        : 'business-outline'
+                  }
+                  size={18}
+                  color={colors.muted}
+                />
                 <AppText variant="caption" style={{ flex: 1, fontWeight: '600' }}>
-                  {method.bank_name ?? '—'}
+                  {method.method === 'crypto'
+                    ? `${(method.asset ?? 'usdt').toUpperCase()} · ${cryptoNetworkLabel(method.network)}`
+                    : method.bank_name ||
+                      (method.method === 'custom' ? 'Serbest ödeme bilgisi' : '—')}
                 </AppText>
                 {method.is_default ? <Badge label="Varsayılan" tone="success" /> : null}
                 {!method.active ? <Badge label="Pasif" tone="neutral" /> : null}
+                {canManagePayout && !payoutForm ? (
+                  <ActionPill
+                    label="Düzenle"
+                    icon="create-outline"
+                    tone="neutral"
+                    onPress={() =>
+                      setPayoutForm({
+                        existing: {
+                          id: method.id,
+                          method: method.method,
+                          account_holder: method.account_holder ?? '',
+                          bank_name: method.bank_name,
+                          iban: method.iban,
+                          account_number: method.account_number,
+                          bank_country: method.bank_country ?? '',
+                          bank_address: method.bank_address,
+                          payout_details: method.payout_details ?? null,
+                          note: null,
+                          is_default: method.is_default,
+                          asset: method.asset ?? null,
+                          network: method.network ?? null,
+                          address: method.address ?? null,
+                        },
+                      })
+                    }
+                  />
+                ) : null}
               </View>
-              <AppText variant="caption">
-                {method.method === 'iban' ? 'IBAN' : 'Hesap no'}: {method.iban ?? method.account_number ?? '—'}
-              </AppText>
+              {method.method === 'custom' ? (
+                <AppText selectable variant="caption">
+                  Ödeme bilgileri: {method.payout_details ?? '—'}
+                </AppText>
+              ) : (
+                <AppText variant="caption" style={{ fontFamily: 'monospace' }}>
+                  {method.method === 'crypto'
+                    ? `Kripto adresi: ${method.address ?? '—'}`
+                    : `${method.method === 'iban' ? 'IBAN' : 'Hesap no'}: ${method.iban ?? method.account_number ?? '—'}`}
+                </AppText>
+              )}
               <AppText variant="small" color={colors.textSecondary}>
-                Hesap sahibi: {method.account_holder ?? '—'} · {method.bank_country ?? '—'}
+                Hesap sahibi: {method.account_holder ?? '—'} ·{' '}
+                {method.method === 'crypto'
+                  ? `Adres sonu ${method.crypto_last4 ?? '—'}`
+                  : method.method === 'custom'
+                    ? `Serbest ödeme · ${method.bank_country ?? '—'}`
+                    : method.bank_country ?? '—'}
               </AppText>
               {method.bank_address ? (
                 <AppText variant="small" color={colors.textSecondary}>
@@ -1179,6 +1373,21 @@ function FinanceTab({
           ) : null}
         </View>
       </SectionCard>
+
+      {canManagePayout && payoutForm ? (
+        <PayoutMethodForm
+          key={payoutForm.existing?.id ?? 'new'}
+          userId={user.user_id}
+          existing={payoutForm.existing}
+          defaultCountry={user.country_code}
+          onSaved={(result) => {
+            setPayoutForm(null);
+            onNotice(result.created ? 'Ödeme bilgisi eklendi.' : 'Ödeme bilgisi güncellendi.');
+            onPayoutChanged();
+          }}
+          onCancel={() => setPayoutForm(null)}
+        />
+      ) : null}
 
       <SectionTitle>Çekim geçmişi</SectionTitle>
       {canWithdrawals ? (

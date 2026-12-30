@@ -9,6 +9,7 @@ import {
   saveAccountNotice,
   type AccountNotice,
 } from '@/features/account/notice';
+import { exitImpersonation, readImpersonationMark } from '@/features/impersonation/store';
 import { useI18n } from '@/i18n';
 import { supabase } from '@/services/supabase';
 
@@ -31,11 +32,32 @@ export function SessionGuard() {
     async (notice: Omit<AccountNotice, 'createdAt'>) => {
       if (handledRef.current) return;
       handledRef.current = true;
+
+      // Yönetici hesap takasındaysa hedefin takas oturumu kapatılır ve
+      // yönetici hesabına dönülür; kullanıcının kendi oturumu kapatılmaz.
+      const mark = await readImpersonationMark();
+      const { data: sessionData } = await supabase.auth.getSession();
+      const text = describeAccountNotice(notice, t, formatDateTime);
+      if (mark && sessionData.session?.user.id === mark.targetUserId) {
+        const exited = await exitImpersonation('target_restricted');
+        if (exited.ok) {
+          handledRef.current = false;
+          router.replace(`/admin/users/${mark.targetUserId}`);
+          Alert.alert(
+            text.title,
+            `${text.body}\n\n${t('impersonation.sessionClosedNotice')}`
+          );
+        } else {
+          router.replace('/login');
+          Alert.alert(text.title, text.body, [{ text: t('common.close') }], { cancelable: false });
+        }
+        return;
+      }
+
       await saveAccountNotice(notice);
       await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
       // Kullanıcı uyarıyı kapatmadan lobiye döner; bildirim lobide de görünür.
       router.replace('/login');
-      const text = describeAccountNotice(notice, t, formatDateTime);
       Alert.alert(text.title, text.body, [{ text: t('common.close') }], { cancelable: false });
     },
     [formatDateTime, router, t]
@@ -59,6 +81,7 @@ export function SessionGuard() {
       const notice = {
         until,
         reason: state.suspensionReason,
+        reasonCode: state.suspensionCode,
       };
       if (state.banned) {
         await forceSignOut({ kind: 'banned', ...notice });

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { colors, spacing } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
 import { useAdminQuery } from '@/features/admin/hooks';
+import { cryptoNetworkLabel } from '@/features/earnings/crypto';
 import { fcRpc, logFinanceAction, type Rec } from './api';
 import { buildFilters, hourValue, type FinanceDrillExtra } from './filters';
 import { fCoins, fDate, fMin, fNum, fText, FieldInput, ListRow, RefreshPill, rpcRange, TonePill, type FinanceTabProps } from './common';
@@ -132,14 +133,26 @@ function WithdrawalsView({
               const cur = fText(r.currency ?? 'USD');
               const st = String(r.status ?? '');
               const snapshot = r.payout_snapshot && typeof r.payout_snapshot === 'object' ? (r.payout_snapshot as Rec) : null;
+              const isCrypto = snapshot?.method === 'crypto';
               const bank = snapshot
-                ? [snapshot.bank_name, snapshot.iban_last4, snapshot.account_holder].filter(Boolean).join(' · ')
+                ? isCrypto
+                  ? [
+                      String(snapshot.asset ?? 'usdt').toUpperCase(),
+                      cryptoNetworkLabel(snapshot.network),
+                      snapshot.address_masked ?? snapshot.address,
+                      snapshot.account_holder,
+                    ].filter(Boolean).join(' · ')
+                  : [
+                      snapshot.bank_name,
+                      snapshot.iban_masked ?? snapshot.iban_last4,
+                      snapshot.account_holder,
+                    ].filter(Boolean).join(' · ')
                 : '';
               return (
                 <ListRow
                   key={String(r.withdrawal_id)}
                   title={`@${fText(r.username)} · ${fMin(r.amount_minor, cur)}`}
-                  subtitle={`Talep: ${fDate(r.requested_at)} · Durum: ${WITHDRAWAL_STATUS_LABEL[st] ?? fText(st)}${r.resolved_at ? ` · Sonuç: ${fDate(r.resolved_at)}` : ''}\nSağlayıcı: ${fText(r.provider)}${r.provider_reference ? ` · Ref: ${fText(r.provider_reference)}` : ''}${bank ? `\nHesap: ${bank}` : ''}${r.failure_reason ? `\nHata: ${fText(r.failure_reason)}` : ''}${r.client_reference ? `\nTalep ref: ${fText(r.client_reference)}` : ''}`}
+                  subtitle={`Talep: ${fDate(r.requested_at)} · Durum: ${WITHDRAWAL_STATUS_LABEL[st] ?? fText(st)}${r.resolved_at ? ` · Sonuç: ${fDate(r.resolved_at)}` : ''}\nSağlayıcı: ${fText(r.provider)}${r.provider_reference ? ` · Ref: ${fText(r.provider_reference)}` : ''}${bank ? `\n${isCrypto ? 'Kripto varış: ' : 'Hesap: '}${bank}` : ''}${r.failure_reason ? `\nHata: ${fText(r.failure_reason)}` : ''}${r.client_reference ? `\nTalep ref: ${fText(r.client_reference)}` : ''}`}
                   right={<TonePill label={WITHDRAWAL_STATUS_LABEL[st] ?? fText(st)} tone={st === 'completed' ? 'success' : st === 'failed' || st === 'rejected' || st === 'cancelled' ? 'danger' : 'warning'} />}
                 />
               );

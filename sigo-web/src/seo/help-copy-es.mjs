@@ -7,19 +7,19 @@ export const HELP_ES = {
     desc: 'Aprende a usar Sigo paso a paso: descarga la app, crea tu perfil, explora perfiles cercanos, envía un mensaje privado y haz una llamada solo si ambos aceptan.',
     h1: 'Cómo usar Sigo paso a paso.',
     intro: 'Sigo es una app de descubrimiento social para adultos 18+ con chat privado, traducción de mensajes escritos y llamadas basadas en el consentimiento. Esta guía te lleva desde la descarga hasta tu primera conversación.',
-    quickFacts: ['Descarga gratuita', 'Sin feed público', 'Solo adultos 18+'],
+    quickFacts: ['Descarga gratuita', 'Feed opcional', 'Solo adultos 18+'],
     stepsKicker: 'Inicio rápido',
     stepsTitle: 'De la descarga a tu primer chat privado',
     steps: [
       { h: 'Descarga Sigo', p: 'Consigue la app de iOS en la App Store o instala la de Android desde Google Play. También puedes abrir la app web de Sigo con la misma cuenta.' },
       { h: 'Prepara tu perfil', p: 'Añade una foto, una biografía breve y tus intereses. Un perfil claro ayuda a que otros adultos cercanos se animen a responder, y tú decides qué compartir.' },
-      { h: 'Explora perfiles cercanos', p: 'El descubrimiento muestra adultos con una distancia aproximada, nunca tu ubicación exacta. No hay feed público ni recuento de seguidores.' },
+      { h: 'Explora perfiles cercanos', p: 'El descubrimiento muestra adultos con una distancia aproximada, nunca tu ubicación exacta. El feed es opcional y no hay recuento de seguidores.' },
       { h: 'Envía un mensaje privado', p: 'Abre un perfil y escribe un saludo breve y amable. La conversación queda privada entre tú y la otra persona.' },
       { h: 'Traduce o inicia una llamada', p: 'Traduce mensajes escritos dentro del chat mientras el original sigue visible. Las videollamadas y llamadas de voz solo empiezan desde el chat y cuando ambos adultos están de acuerdo.' },
     ],
     sections: [
       { h: 'Qué puedes hacer en Sigo', p: 'Leer perfiles cercanos de adultos, enviar mensajes privados, compartir fotos, vídeos y notas de voz, traducir mensajes escritos en el chat y pasar a una llamada de voz o vídeo uno a uno cuando ambos quieren.' },
-      { h: 'Qué no hace Sigo', p: 'Sigo no tiene feed público, carrera de seguidores ni ruleta aleatoria de cámara. Las llamadas nunca empiezan con un desconocido al azar y el audio hablado no se traduce automáticamente.' },
+      { h: 'Qué no hace Sigo', p: 'En Sigo el feed es opcional, carrera de seguidores ni ruleta aleatoria de cámara. Las llamadas nunca empiezan con un desconocido al azar y el audio hablado no se traduce automáticamente.' },
       { h: 'Base gratuita, extras opcionales', p: 'Descargar Sigo, explorar perfiles y enviar mensajes de texto privados es gratis. Las monedas para regalos virtuales y extras selectos son opcionales y solo se compran dentro de la app mediante la tienda.' },
     ],
     faqs: [
@@ -124,12 +124,12 @@ export const HELP_ES = {
     ],
     sections: [
       { h: 'Bloquear y denunciar', p: 'Bloquea a alguien desde cualquier perfil o chat para detener mensajes y llamadas al instante. Denuncia perfiles, mensajes o llamadas inapropiadas desde el mismo menú; las denuncias se revisan y pueden acabar en retirada.' },
-      { h: 'Privacidad desde el diseño', p: 'El descubrimiento muestra solo una distancia aproximada, nunca tu ubicación exacta, y no hay feed público. Tus conversaciones, fotos y notas de voz son privadas entre tú y la otra persona.' },
+      { h: 'Privacidad desde el diseño', p: 'El descubrimiento muestra solo una distancia aproximada, nunca tu ubicación exacta, y el feed es opcional. Tus conversaciones, fotos y notas de voz son privadas entre tú y la otra persona.' },
       { h: 'Controles de cuenta y eliminación', p: 'Gestiona notificaciones, usuarios bloqueados y tu perfil en ajustes. Puedes eliminar tu cuenta dentro de la app o desde la página de eliminación de cuenta, y escribir a soporte por cualquier problema de seguridad.' },
     ],
     faqs: [
       { q: '¿Cómo bloqueo o denuncio a alguien en Sigo?', a: 'Abre su perfil o tu chat, toca el menú y elige bloquear o denunciar. El bloqueo detiene mensajes y llamadas, y el equipo de Sigo revisa las denuncias.' },
-      { q: '¿Sigo muestra mi ubicación exacta?', a: 'No. El descubrimiento usa solo una distancia aproximada y no hay feed público, así que nadie puede ver tu dirección ni localizarte desde un perfil.' },
+      { q: '¿Sigo muestra mi ubicación exacta?', a: 'No. El descubrimiento usa solo una distancia aproximada y el feed es opcional, así que nadie puede ver tu dirección ni localizarte desde un perfil.' },
       { q: '¿Cómo elimino mi cuenta de Sigo?', a: 'Puedes iniciar la eliminación en los ajustes de la app o en la página de eliminación de cuenta. Al confirmar, tu perfil se elimina y se cierra la sesión.' },
     ],
   },
@@ -157,7 +157,7 @@ export const HELP_ES = {
     faqs: [
       { q: '¿Sigo es lo mismo que SUGO, BIGO Live o Azar?', a: 'No. Sigo es una app independiente publicada por LITXTECH LTD y no está afiliada a SUGO, BIGO Live, Azar, OmeTV ni a ninguna otra marca mencionada en este sitio.' },
       { q: '¿Qué incluye VIP?', a: 'VIP es una suscripción opcional de la tienda que desbloquea funciones extra cuando están disponibles. Los beneficios exactos se listan en la app antes de comprar y el cobro lo gestiona Apple o Google.' },
-      { q: '¿Sigo es solo para citas?', a: 'Sigo es para adultos que quieren conversación privada, ya sea amistad, intercambio de idiomas o citas. No hay feed público ni promesa de romance o de ganancias.' },
+      { q: '¿Sigo es solo para citas?', a: 'Sigo es para adultos que quieren conversación privada, ya sea amistad, intercambio de idiomas o citas. El feed es opcional, y no hay promesa de romance ni de ganancias.' },
     ],
   },
 };

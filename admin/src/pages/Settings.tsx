@@ -30,11 +30,20 @@ import {
   APP_STORE_URL,
   MAX_UPDATE_NOTE,
   PLAY_STORE_URL,
+  UPDATE_GATE_PLATFORMS,
   isValidVersion,
   noteOr,
+  updateGatePlatformLabel,
+  updateGatePlatformOr,
   versionOr,
+  type UpdateGatePlatform,
 } from '../lib/appUpdate';
 import { PartnerBanksCard } from '../components/PartnerBanksCard';
+import { MostLovedCard } from '../components/MostLovedCard';
+import { DiscoverWindowSizeCard } from '../components/DiscoverWindowSizeCard';
+import { CryptoPayoutCard } from '../components/CryptoPayoutCard';
+import { WebLinkoutCard } from '../components/WebLinkoutCard';
+import { WelcomeCallCard } from '../components/WelcomeCallCard';
 import { PERMISSION_LABELS, ROLE_LABELS, type AdminRole } from '../lib/types';
 import {
   getGateCode,
@@ -112,6 +121,7 @@ interface PlatformSettings {
     min_supported_version: string;
     update_note_tr: string | null;
     update_note_en: string | null;
+    update_gate_platform: string;
     updated_at: string;
   };
   finance: {
@@ -122,6 +132,8 @@ interface PlatformSettings {
     max_withdrawal_minor: number | null;
     earnings_hold_hours: number | null;
     payout_provider: string | null;
+    payout_cadence: 'weekly' | 'monthly';
+    payout_weekday: number;
     payout_batch_day: number;
     distribution_ready: boolean;
   };
@@ -315,6 +327,14 @@ function PlatformTab({
 
       <div style={{ gridColumn: '1 / -1' }}>
         <DiscoverCountryOrderCard canManage={canManage} />
+      </div>
+
+      <div style={{ gridColumn: '1 / -1' }}>
+        <MostLovedCard canManage={canManage} />
+      </div>
+
+      <div style={{ gridColumn: '1 / -1' }}>
+        <DiscoverWindowSizeCard canManage={canManage} />
       </div>
 
       <div style={{ gridColumn: '1 / -1' }}>
@@ -685,12 +705,16 @@ function UpdateGateCard({
     min_supported_version: string;
     update_note_tr: string | null;
     update_note_en: string | null;
+    update_gate_platform: string;
     updated_at: string;
   };
   canManage: boolean;
   onChanged: () => void;
 }) {
   const [min, setMin] = useState(versionOr(platform.min_supported_version));
+  const [target, setTarget] = useState<UpdateGatePlatform>(
+    updateGatePlatformOr(platform.update_gate_platform)
+  );
   const [noteTr, setNoteTr] = useState(noteOr(platform.update_note_tr));
   const [noteEn, setNoteEn] = useState(noteOr(platform.update_note_en));
   const [reason, setReason] = useState('');
@@ -700,6 +724,7 @@ function UpdateGateCard({
 
   useEffect(() => {
     setMin(versionOr(platform.min_supported_version));
+    setTarget(updateGatePlatformOr(platform.update_gate_platform));
     setNoteTr(noteOr(platform.update_note_tr));
     setNoteEn(noteOr(platform.update_note_en));
   }, [platform]);
@@ -707,6 +732,7 @@ function UpdateGateCard({
   const versionValid = isValidVersion(min);
   const unchanged =
     versionOr(min) === versionOr(platform.min_supported_version) &&
+    target === updateGatePlatformOr(platform.update_gate_platform) &&
     noteTr.trim() === noteOr(platform.update_note_tr).trim() &&
     noteEn.trim() === noteOr(platform.update_note_en).trim();
 
@@ -732,17 +758,22 @@ function UpdateGateCard({
         min_supported_version?: string;
         update_note_tr?: string | null;
         update_note_en?: string | null;
+        update_gate_platform?: string;
       }>('admin_set_app_update_gate', {
         p_min_version: min.trim(),
         p_note_tr: noteTr.trim() || null,
         p_note_en: noteEn.trim() || null,
         p_reason: reason.trim(),
+        p_platform: target,
       });
       setMin(versionOr(saved?.min_supported_version, min.trim()));
+      setTarget(updateGatePlatformOr(saved?.update_gate_platform ?? target));
       setNoteTr(noteOr(saved?.update_note_tr));
       setNoteEn(noteOr(saved?.update_note_en));
       setReason('');
-      setNotice(`Güncelleme kapısı canlı: en az ${versionOr(saved?.min_supported_version, min.trim())} gerekiyor.`);
+      setNotice(
+        `Güncelleme ekranı yayınlandı: ${updateGatePlatformLabel(saved?.update_gate_platform ?? target)} · en az ${versionOr(saved?.min_supported_version, min.trim())}. Kullanıcılar uygulamayı kapatıp yeniden açtığında görecek.`
+      );
       onChanged();
     } catch (caught) {
       setError(friendlyError(caught));
@@ -753,15 +784,33 @@ function UpdateGateCard({
 
   return (
     <Card
-      title="Uygulama güncelleme kapısı"
-      subtitle={`Eski yapımdaki kullanıcı yeni özellik bağlantısına dokununca güncelleme ekranı görür. Son güncelleme: ${formatDateTime(
+      title="Uygulama güncelleme ekranı"
+      subtitle={`Seçilen işletim sistemindeki eski sürüm kullanıcılar uygulamayı kapatıp yeniden açtığında güncelleme ekranını görür. Son güncelleme: ${formatDateTime(
         platform.updated_at
       )}`}
     >
       <div className="form-grid">
+        <div className="field checks">
+          <span>Hedef işletim sistemi</span>
+          {UPDATE_GATE_PLATFORMS.map((option) => (
+            <label key={option.value} className="check-row">
+              <input
+                type="radio"
+                name="update-gate-platform"
+                checked={target === option.value}
+                disabled={!canManage}
+                onChange={() => setTarget(option.value)}
+              />
+              <span>{option.label}</span>
+            </label>
+          ))}
+          <small className="muted">
+            Ekran yalnızca seçilen işletim sistemindeki eski yapılara gösterilir.
+          </small>
+        </div>
         <Field
           label="Gereken en eski sürüm"
-          hint="Bu değerin altındaki yapımlar eski sayılır. Bildirimde min_version taşınıyorsa bağlantı açılmaz, güncelleme ekranı gelir."
+          hint="Bu değerin altındaki yapımlar eski sayılır. Kapatmak için 1.0.0 yaz: hiçbir yapım bu değerin altında olmadığı için açılış ekranı gösterilmez."
         >
           <input
             value={min}
@@ -802,6 +851,10 @@ function UpdateGateCard({
       </div>
       <div className="mini-stats">
         <div>
+          <span>Hedef</span>
+          <strong>{updateGatePlatformLabel(platform.update_gate_platform)}</strong>
+        </div>
+        <div>
           <span>Gereken sürüm</span>
           <strong>{versionOr(platform.min_supported_version)}</strong>
         </div>
@@ -815,17 +868,19 @@ function UpdateGateCard({
         </div>
       </div>
       <InfoBanner tone="warning">
-        Buraya yazacağın sürüm mağazadaki yayınlayacağın sürümden yüksek olmasın; o zaman güncel
-        kullanıcılar da kapıya takılır. Uygulamanın OTA (js) güncelleme kanalı yoktur, bu yüzden
-        ekran yalnızca bu özelliği içeren yapılardan itibaren görünür — daha eski yapılardaki
-        kullanıcı bildirimin kendi metnini okur.
+        Buraya yazacağın sürüm mağazadaki yayınlanan sürümden yüksek olmasın; o zaman güncel
+        kullanıcılar da güncelleme ekranına takılır. Uygulamanın OTA (js) güncelleme kanalı yoktur;
+        ekran yalnızca güncelleme ekranını içeren yeni yapılardan itibaren görünür. 1.0.0 yazarsan
+        açılış ekranı kimseye gösterilmez.
       </InfoBanner>
       <InfoBanner tone="info">
-        Kapı iki yerde çalışır: bildirimin min_version alanı kullanıcının yapımla çelişirse
-        bağlantı hiç açılmaz; yapımda olmayan bir rotaya giden bağlantı ise aynı ekranı karşılar.
-        Toplu duyuruda bağlantı alanına /update-required?reason=version yazarak herkesi tek
-        dokunuşla bu ekrana da gönderebilirsin. Mağaza bağlantısı cihazda seçilir: Android →{' '}
-        {PLAY_STORE_URL} · iOS → {APP_STORE_URL}
+        Kaydettiğinde seçilen işletim sistemindeki eski sürüm kullanıcılar uygulamayı tamamen
+        kapatıp yeniden açtığında güncelleme ekranını görür. Görüşme, canlı yayın veya sohbet
+        sırasında ekran açılmaz; uygulama arka plandan öne gelince de gösterilmez. Ek olarak
+        bildirimin min_version alanı ve yapımda olmayan bağlantı kapısı çalışmaya devam eder.
+        Uygulama içi yönetici panelindeki toplu duyuruda “Güncelleme ekranı” düğmesi de bağlantıyı
+        kendiliğinden doldurur (/update-required?reason=version). Mağaza bağlantısı cihazda
+        seçilir: Android → {PLAY_STORE_URL} · iOS → {APP_STORE_URL}
       </InfoBanner>
       {error && <div className="alert error">{error}</div>}
       {notice && <div className="alert success">{notice}</div>}
@@ -840,7 +895,7 @@ function UpdateGateCard({
             />
           </Field>
           <button className="btn primary" onClick={save} disabled={busy || unchanged || !versionValid}>
-            {busy ? 'Kaydediliyor…' : 'Güncelleme kapısını kaydet'}
+            {busy ? 'Kaydediliyor…' : 'Güncelleme ekranını yayınla'}
           </button>
         </>
       ) : (
@@ -1075,6 +1130,16 @@ function DiscoverCountryOrderCard({ canManage }: { canManage: boolean }) {
   );
 }
 
+const PAYOUT_WEEKDAYS: { value: number; label: string }[] = [
+  { value: 1, label: 'Pazartesi' },
+  { value: 2, label: 'Salı' },
+  { value: 3, label: 'Çarşamba' },
+  { value: 4, label: 'Perşembe' },
+  { value: 5, label: 'Cuma' },
+  { value: 6, label: 'Cumartesi' },
+  { value: 7, label: 'Pazar' },
+];
+
 function FinanceTab({
   settings,
   canManage,
@@ -1085,7 +1150,7 @@ function FinanceTab({
   onChanged: () => void;
 }) {
   const [provider, setProvider] = useState(settings.finance.payout_provider ?? '');
-  const [batchDay, setBatchDay] = useState(String(settings.finance.payout_batch_day));
+  const [payoutWeekday, setPayoutWeekday] = useState(String(settings.finance.payout_weekday));
   const [holdHours, setHoldHours] = useState(
     settings.finance.earnings_hold_hours == null ? '' : String(settings.finance.earnings_hold_hours),
   );
@@ -1109,7 +1174,7 @@ function FinanceTab({
 
   useEffect(() => {
     setProvider(settings.finance.payout_provider ?? '');
-    setBatchDay(String(settings.finance.payout_batch_day));
+    setPayoutWeekday(String(settings.finance.payout_weekday));
     setHoldHours(
       settings.finance.earnings_hold_hours == null ? '' : String(settings.finance.earnings_hold_hours),
     );
@@ -1141,9 +1206,9 @@ function FinanceTab({
       setError('Bekleme süresi 0-720 saat arasında olmalıdır.');
       return;
     }
-    const day = Number(batchDay);
-    if (!Number.isInteger(day) || day < 1 || day > 28) {
-      setError('Aylık ödeme günü 1-28 arasında olmalıdır.');
+    const weekday = Number(payoutWeekday);
+    if (!Number.isInteger(weekday) || weekday < 1 || weekday > 7) {
+      setError('Haftalık ödeme günü Pazartesi–Pazar arasında olmalıdır.');
       return;
     }
     setBusy(true);
@@ -1156,9 +1221,9 @@ function FinanceTab({
         p_max_withdrawal_minor: maxMinor,
         p_reason: payoutReason.trim(),
       });
-      if (day !== settings.finance.payout_batch_day) {
-        await rpc('admin_set_payout_batch_day', {
-          p_day: day,
+      if (weekday !== settings.finance.payout_weekday || settings.finance.payout_cadence !== 'weekly') {
+        await rpc('admin_set_payout_weekday', {
+          p_weekday: weekday,
           p_reason: payoutReason.trim(),
         });
       }
@@ -1217,15 +1282,18 @@ function FinanceTab({
                 placeholder="örn. stripe / payoneer (henüz kesin değil)"
               />
             </Field>
-            <Field label="Aylık ödeme günü" hint="1-28. Ödemeler bu gün tek seferde gönderilir.">
-              <input
-                type="number"
-                min={1}
-                max={28}
-                value={batchDay}
+            <Field label="Haftalık ödeme günü" hint="Ödemeler her hafta bu gün tek seferde gönderilir (Europe/Istanbul).">
+              <select
+                value={payoutWeekday}
                 disabled={!canManage}
-                onChange={(event) => setBatchDay(event.target.value)}
-              />
+                onChange={(event) => setPayoutWeekday(event.target.value)}
+              >
+                {PAYOUT_WEEKDAYS.map((day) => (
+                  <option key={day.value} value={String(day.value)}>
+                    Her {day.label}
+                  </option>
+                ))}
+              </select>
             </Field>
             <Field label="Kazanç bekleme süresi (saat)" hint="Boş = otomatik çevirim yok.">
               <input
@@ -1323,6 +1391,12 @@ function FinanceTab({
           </p>
         </Card>
       </div>
+
+      <CryptoPayoutCard canManage={canManage} />
+
+      <WelcomeCallCard canManage={canManage} />
+
+      <WebLinkoutCard canManage={canManage} />
 
       <ReasonModal
         open={usdModal}

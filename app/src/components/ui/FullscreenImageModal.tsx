@@ -21,6 +21,12 @@ interface FullscreenImageModalProps {
   visible: boolean;
   uri: string | null;
   onClose: () => void;
+  /**
+   * Korunan ekranlarda native Modal kullanmak yerine aynı pencere içinde
+   * kaplama olarak çizer. Native Modal ayrı bir pencere/dialog açtığından
+   * Android FLAG_SECURE ve iOS güvenli canvas korumasını aşabiliyordu.
+   */
+  inline?: boolean;
 }
 
 type Box = { width: number; height: number };
@@ -37,7 +43,12 @@ function distanceOf(
  * yakınlaştırılır ve tek parmakla kaydırılır. Görselin dışındaki boşluğa
  * dokununca veya kapat düğmesiyle kapanır.
  */
-export function FullscreenImageModal({ visible, uri, onClose }: FullscreenImageModalProps) {
+export function FullscreenImageModal({
+  visible,
+  uri,
+  onClose,
+  inline = false,
+}: FullscreenImageModalProps) {
   const { t } = useI18n();
   const [area, setArea] = useState<Box | null>(null);
   const [loaded, setLoaded] = useState<{ uri: string; width: number; height: number } | null>(null);
@@ -183,61 +194,81 @@ export function FullscreenImageModal({ visible, uri, onClose }: FullscreenImageM
     />
   );
 
-  return (
-    <Modal visible animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#000' }} edges={['top', 'bottom']}>
-        {/* Boşluk: dokununca kapatır. */}
+  const content = (
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#000' }} edges={['top', 'bottom']}>
+      {/* Boşluk: dokununca kapatır. */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('common.close')}
+        onPress={onClose}
+        style={StyleSheet.absoluteFill}
+      />
+
+      <View
+        pointerEvents="box-none"
+        style={{ alignItems: 'flex-end', paddingHorizontal: spacing.md, paddingTop: spacing.sm }}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('common.close')}
+          hitSlop={10}
           onPress={onClose}
-          style={StyleSheet.absoluteFill}
-        />
-
-        <View
-          pointerEvents="box-none"
-          style={{ alignItems: 'flex-end', paddingHorizontal: spacing.md, paddingTop: spacing.sm }}
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            backgroundColor: 'rgba(255,255,255,0.16)',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('common.close')}
-            hitSlop={10}
-            onPress={onClose}
+          <Ionicons name="close" size={20} color="#fff" />
+        </Pressable>
+      </View>
+
+      <View
+        pointerEvents="box-none"
+        onLayout={handleAreaLayout}
+        style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+      >
+        {box ? (
+          // Yalnızca görselin kendisi dokunuşları yutar; etrafı boşluktur.
+          <Animated.View
+            {...panResponder.panHandlers}
             style={{
-              width: 36,
-              height: 36,
-              borderRadius: 18,
-              backgroundColor: 'rgba(255,255,255,0.16)',
-              alignItems: 'center',
-              justifyContent: 'center',
+              width: box.width,
+              height: box.height,
+              transform: [...translateAnim.getTranslateTransform(), { scale: scaleAnim }],
             }}
           >
-            <Ionicons name="close" size={20} color="#fff" />
-          </Pressable>
-        </View>
+            {image}
+          </Animated.View>
+        ) : (
+          image
+        )}
+      </View>
+    </SafeAreaView>
+  );
 
-        <View
-          pointerEvents="box-none"
-          onLayout={handleAreaLayout}
-          style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
-        >
-          {box ? (
-            // Yalnızca görselin kendisi dokunuşları yutar; etrafı boşluktur.
-            <Animated.View
-              {...panResponder.panHandlers}
-              style={{
-                width: box.width,
-                height: box.height,
-                transform: [...translateAnim.getTranslateTransform(), { scale: scaleAnim }],
-              }}
-            >
-              {image}
-            </Animated.View>
-          ) : (
-            image
-          )}
-        </View>
-      </SafeAreaView>
+  if (inline) {
+    return (
+      <View style={[StyleSheet.absoluteFill, styles.inlineOverlay]} pointerEvents="auto">
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <Modal visible animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose}>
+      {content}
     </Modal>
   );
 }
+
+const styles = StyleSheet.create({
+  inlineOverlay: {
+    backgroundColor: '#000',
+    zIndex: 3000,
+    elevation: 3000,
+  },
+});
