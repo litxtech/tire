@@ -878,7 +878,7 @@ export const SIGO_HUB_LANDINGS = Object.entries(COPY).map(([language, cfg]) => (
   language,
   topic: SIGO_HUB_TOPIC,
   slug: 'sigo',
-  updated: '2026-12-23',
+  updated: '2026-12-30',
   meta: { title: cfg.title, description: cfg.desc },
   h1: cfg.h1,
   intro: cfg.intro,

@@ -13,7 +13,7 @@ import { WORLD_TIME_NAMES } from './world-time-names.mjs';
 import { worldTimeCopy, fillWorldCopy } from './world-time-i18n.mjs';
 import { GROWTH_CALL_TOPICS } from './landings-growth-call.mjs';
 import { COIN_LANDING_TOPICS } from './landings-coins.mjs';
-import { SIGO_HUB_NAV } from './landings-sigo-hub.mjs';
+import { SIGO_HUB_LANDINGS, SIGO_HUB_NAV } from './landings-sigo-hub.mjs';
 import {
   agencyHubGrid,
   agencyHubGridNote,
@@ -1159,6 +1159,7 @@ ${renderCoins(lang)}    <section class="section section--tight" id="safety">
       </div>
     </section>
 
+${brandTeaser(lang.code)}
 ${aboutTeaser(lang)}
     ${faqBlock(lang, lang.faqs.slice(0, 4), lang.faqPage.h1)}
     <div class="wrap"><p class="center-link"><a class="btn btn--ghost" href="/${lang.code}/${lang.slugs.faq}/">${escapeHtml(labels.readFaq)} ${ICONS.arrow}</a></p></div>
@@ -1783,6 +1784,7 @@ function renderCountry(page) {
     <section class="section">
       <div class="wrap prose">${figure}${sections}</div>
     </section>
+${brandTeaser(lang.code)}
     ${faqBlock(lang, country.faqs, lang.faqPage.h1)}
     ${
       cityCards.length
@@ -3733,6 +3735,29 @@ function brandHubHref(langCode) {
 
 function brandHubNav(langCode) {
   return SIGO_HUB_NAV[langCode] || SIGO_HUB_NAV.en;
+}
+
+// Footer anchors repeat on all 8,000+ pages, so Google treats them as boilerplate
+// and hands the hub only ~38 real inbound links. This panel puts the same link
+// inside the visible body of the two templates that get crawled most: the
+// language home pages and the country pages.
+function brandTeaser(langCode) {
+  const hub = SIGO_HUB_LANDINGS.find((item) => item.language === langCode) || SIGO_HUB_LANDINGS[0];
+  const nav = brandHubNav(langCode);
+  return `    <section class="section section--tight" id="what-is-sigo">
+      <div class="wrap">
+        <div class="guide-panel about-panel">
+          <p class="kicker">${escapeHtml(nav.brand)}</p>
+          <h2>${escapeHtml(hub.h1.replace(/[.。]$/, ''))}</h2>
+          <p>${escapeHtml(hub.intro)}</p>
+          <p class="about-links">
+            <a class="btn btn--ghost" href="${brandHubHref(langCode)}">${escapeHtml(nav.what)} ${ICONS.arrow}</a>
+            <a href="${aboutPathFor(langCode)}">${escapeHtml(ABOUT_TEASERS[langCode]?.cta || ABOUT_TEASERS.en.cta)}</a>
+          </p>
+        </div>
+      </div>
+    </section>
+`;
 }
 
 function renderFooter(page) {
