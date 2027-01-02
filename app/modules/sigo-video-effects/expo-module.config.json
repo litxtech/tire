@@ -1,0 +1,9 @@
+{
+  "platforms": ["android", "ios"],
+  "android": {
+    "modules": ["expo.modules.sigovideoeffects.SigoVideoEffectsModule"]
+  },
+  "ios": {
+    "modules": ["SigoVideoEffectsModule"]
+  }
+}

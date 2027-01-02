@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { View } from 'react-native';
 import { colors, radius, spacing } from '@/constants/theme';
 import { AppText } from './AppText';
@@ -24,7 +25,7 @@ function toneStyleFor(tone: BadgeTone): { background: string; text: string } {
   }
 }
 
-export function Badge({ label, tone = 'neutral' }: BadgeProps) {
+export const Badge = memo(function Badge({ label, tone = 'neutral' }: BadgeProps) {
   const toneStyle = toneStyleFor(tone);
   return (
     <View
@@ -41,4 +42,4 @@ export function Badge({ label, tone = 'neutral' }: BadgeProps) {
       </AppText>
     </View>
   );
-}
+});

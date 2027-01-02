@@ -16,8 +16,16 @@ import { PulseDot } from '@/components/ui/PulseDot';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { WelcomeCardBadge } from '@/features/calls/components/WelcomeCardBadge';
+import { useCallableCallee } from '@/features/calls/calleePolicy';
 import { useWelcomeCardHolder } from '@/features/calls/welcomeCardHolders';
+import { isOfficialSigoAccount } from '@/features/profile/official';
 import { LevelBadge } from '@/features/frames/components/LevelBadge';
+import {
+  isFemaleBroadcasterGender,
+  useBroadcasterLevel,
+} from '@/features/broadcasterLevels/cache';
+import { BroadcasterLevelBadge } from '@/features/broadcasterLevels/BroadcasterLevelCard';
+import { BroadcasterWindowFrame } from '@/features/broadcasterLevels/BroadcasterWindowFrame';
 import { subscribeTabReset } from '@/features/tabs/tabReset';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
@@ -353,6 +361,10 @@ export function NewMembersPane({
       data={loading || failed ? [] : visible}
       keyExtractor={keyExtractor}
       renderItem={renderItem}
+      initialNumToRender={6}
+      maxToRenderPerBatch={6}
+      windowSize={5}
+      updateCellsBatchingPeriod={40}
       ListHeaderComponent={header}
       ListEmptyComponent={empty}
       showsVerticalScrollIndicator={false}
@@ -427,8 +439,10 @@ const NewMemberCard = memo(function NewMemberCard({
         sortOrder: member.level.sortOrder,
       }
     : null;
-  const genderLabel =
-    member.gender === 'female'
+  const isOfficialAccount = isOfficialSigoAccount(member.id);
+  const genderLabel = isOfficialAccount
+    ? null
+    : member.gender === 'female'
       ? t('discover.new.genderWomen')
       : member.gender === 'male'
         ? t('discover.new.genderMen')
@@ -436,8 +450,19 @@ const NewMemberCard = memo(function NewMemberCard({
   const genderTint = member.gender === 'female' ? '#F472B6' : '#60A5FA';
   const genderIcon: IconName = member.gender === 'female' ? 'female' : 'male';
   const welcomeCard = useWelcomeCardHolder(member.id);
+  // Yalnızca kadınlar aranabilir (calls.women_only_callees): kadın olmayan
+  // üyelerde arama düğmesi çizilmez; kural sunucudaki create_call'da da var.
+  const canCallCallee = useCallableCallee();
+  // Kadın yayıncılarda eski coin seviyesi çipi yerine yeni yayıncı seviyesi
+  // çipi ve seviyeye göre modern kart çerçevesi kullanılır.
+  const broadcasterHint = isFemaleBroadcasterGender(member.gender);
+  const broadcasterLevel = useBroadcasterLevel(member.id, broadcasterHint);
+  const broadcasterFrameLevel =
+    broadcasterHint && broadcasterLevel?.isBroadcaster && broadcasterLevel.level
+      ? broadcasterLevel.level.code
+      : null;
 
-  return (
+  const card = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={
@@ -468,7 +493,9 @@ const NewMemberCard = memo(function NewMemberCard({
         ) : null}
 
         <View style={styles.metaRow}>
-          {level ? (
+          {isOfficialAccount ? null : broadcasterHint ? (
+            <BroadcasterLevelBadge info={broadcasterLevel} compact />
+          ) : level ? (
             <LevelBadge level={level} />
           ) : (
             <View style={styles.noLevelChip}>
@@ -478,12 +505,14 @@ const NewMemberCard = memo(function NewMemberCard({
               </AppText>
             </View>
           )}
-          <View style={styles.priceChip}>
-            <Ionicons name="logo-bitcoin" size={11} color={colors.coin} />
-            <AppText variant="small" color={colors.coin} style={{ fontWeight: '700' }}>
-              {t('discover.priceShort', { price: member.pricePerMinute })}
-            </AppText>
-          </View>
+          {isOfficialAccount ? null : (
+            <View style={styles.priceChip}>
+              <Ionicons name="logo-bitcoin" size={11} color={colors.coin} />
+              <AppText variant="small" color={colors.coin} style={{ fontWeight: '700' }}>
+                {t('discover.priceShort', { price: member.pricePerMinute })}
+              </AppText>
+            </View>
+          )}
           {genderLabel ? (
             <View style={styles.genderChip}>
               <Ionicons name={genderIcon} size={11} color={genderTint} />
@@ -510,22 +539,33 @@ const NewMemberCard = memo(function NewMemberCard({
               {t('discover.new.message')}
             </AppText>
           </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${t('discover.new.call')} · ${title}`}
-            hitSlop={6}
-            onPress={() => onCall(member)}
-            style={({ pressed }) => [styles.actionPrimary, pressed ? { opacity: 0.86 } : null]}
-          >
-            <Ionicons name="call" size={13} color={colors.onPrimary} />
-            <AppText variant="small" color={colors.onPrimary} style={{ fontWeight: '800' }}>
-              {t('discover.new.call')}
-            </AppText>
-          </Pressable>
+          {canCallCallee(member.gender) && !isOfficialAccount ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${t('discover.new.call')} · ${title}`}
+              hitSlop={6}
+              onPress={() => onCall(member)}
+              style={({ pressed }) => [styles.actionPrimary, pressed ? { opacity: 0.86 } : null]}
+            >
+              <Ionicons name="call" size={13} color={colors.onPrimary} />
+              <AppText variant="small" color={colors.onPrimary} style={{ fontWeight: '800' }}>
+                {t('discover.new.call')}
+              </AppText>
+            </Pressable>
+          ) : null}
         </View>
       </View>
     </Pressable>
   );
+
+  if (broadcasterFrameLevel) {
+    return (
+      <BroadcasterWindowFrame level={broadcasterFrameLevel} radius={radius.lg}>
+        {card}
+      </BroadcasterWindowFrame>
+    );
+  }
+  return card;
 });
 
 function NewMembersSkeleton() {

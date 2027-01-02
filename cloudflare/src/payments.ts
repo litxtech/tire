@@ -1,4 +1,5 @@
 import { fetchProfileRow, istanbulTimestamp, sendTelegramText } from "./telegram";
+import { normalizeCampaignCode } from "./campaignCode";
 
 /**
  * Web ödeme altyapısı: Stripe Checkout (coin paketleri + VIP abonelik),
@@ -946,7 +947,8 @@ async function createCoinCheckout(
   user: PaymentsAuthUser,
   packageId: string,
   origin: ClientOrigin,
-  callId: string | null = null
+  callId: string | null = null,
+  campaignCode: string | null = null
 ): Promise<Response> {
   if (!isStripeConfigured(env)) return json({ error: "payment_not_configured" }, 503);
   const packages = await supabaseSelect<CoinPackageRow>(
@@ -998,6 +1000,22 @@ async function createCoinCheckout(
     }
   }
 
+  if (campaignCode) {
+    // Kampanya atfı ek bilgidir: bağlama başarısız olsa da ödeme akışı sürer.
+    try {
+      await supabaseRpcService(env, "payments_attach_campaign", {
+        p_payment_id: payment.id,
+        p_campaign_code: campaignCode,
+        p_user_id: user.id,
+      });
+    } catch (err) {
+      console.warn("stripe_checkout_campaign_attach_failed", {
+        paymentId: payment.id,
+        message: err instanceof Error ? err.message.slice(0, 200) : "unknown",
+      });
+    }
+  }
+
   const totalCoins = payment.base_coins + payment.bonus_coins;
   const metadata: Record<string, string> = {
     kind: "coin_package",
@@ -1007,6 +1025,7 @@ async function createCoinCheckout(
     package_code: pkg.code,
     package_name: pkg.name,
     coins: String(totalCoins),
+    ...(campaignCode ? { campaign_code: campaignCode } : {}),
     ...originMetadata(origin),
   };
   const site = stripeSiteUrl(env);
@@ -1228,7 +1247,13 @@ export async function handlePaymentCheckout(
   user: PaymentsAuthUser
 ): Promise<Response> {
   const body = (await req.json().catch(() => null)) as
-    | { packageId?: string; productCode?: string; platform?: string; callId?: string }
+    | {
+        packageId?: string;
+        productCode?: string;
+        platform?: string;
+        callId?: string;
+        campaignCode?: string;
+      }
     | null;
   const platform = typeof body?.platform === "string" ? body.platform : "";
   if (!["ios", "android", "web"].includes(platform)) {
@@ -1251,8 +1276,9 @@ export async function handlePaymentCheckout(
     // Geçersiz değer yok sayılır; atıf sunucuda ayrıca doğrulanır.
     const callIdRaw = typeof body?.callId === "string" ? body.callId.trim() : "";
     const callId = UUID_PATTERN.test(callIdRaw) ? callIdRaw : null;
+    const campaignCode = normalizeCampaignCode(body?.campaignCode);
     try {
-      return await createCoinCheckout(env, user, packageId, origin, callId);
+      return await createCoinCheckout(env, user, packageId, origin, callId, campaignCode);
     } catch (err) {
       console.warn("stripe_coin_checkout_error", {
         message: err instanceof Error ? err.message.slice(0, 300) : "unknown",

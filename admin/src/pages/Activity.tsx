@@ -138,6 +138,8 @@ const ACTION_LABELS: Record<string, string> = {
   call_started: 'Arama başlattı',
   gift_sent: 'Hediye gönderdi',
   purchase_completed: 'Coin satın aldı',
+  campaign_tapped: 'Kampanyaya tıkladı',
+  campaign_shown: 'Kampanya gösterildi',
 };
 
 const META_LABELS: Record<string, string> = {
@@ -151,6 +153,11 @@ const META_LABELS: Record<string, string> = {
   packageCode: 'Paket',
   referrer: 'Geldiği yer',
   query: 'Giriş linki parametresi',
+  bannerCode: 'Kampanya kodu',
+  campaignCode: 'Kampanya kodu',
+  template: 'Kampanya şablonu',
+  targetKey: 'Kampanya hedefi',
+  slot: 'Kampanya yeri',
 };
 
 function sourceMeta(source: string): { label: string; tone: BadgeTone } {

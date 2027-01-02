@@ -16,6 +16,7 @@ import {
   GlassSurface,
 } from '@/features/auth/components/AuthGlass';
 import { AuthHeroLobby } from '@/features/auth/components/AuthHeroLobby';
+import { AuthWhatsAppSupport } from '@/features/auth/components/AuthWhatsAppSupport';
 import { LegalLinks } from '@/features/auth/components/LegalLinks';
 import { SocialAuthButtons } from '@/features/auth/components/SocialAuthButtons';
 import { AuthError, toAuthError } from '@/features/auth/errors';
@@ -572,6 +573,8 @@ export default function RegisterScreen() {
           </AppText>
         </Pressable>
       </View>
+
+      <AuthWhatsAppSupport />
 
       <CountryPicker
         visible={pickerOpen}

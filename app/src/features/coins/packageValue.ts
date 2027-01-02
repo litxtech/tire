@@ -7,8 +7,19 @@ import type { CoinPackage } from './packages';
  * fiyatından hesaplandığı için kur çevirisinden etkilenmez ve mağaza
  * fiyatları farklı para biriminde olsa da tutarlı kalır.
  */
-export function coinValuePercentByCode(packages: CoinPackage[]): Record<string, number> {
+export function coinValuePercentByCode(
+  packages: CoinPackage[],
+  options?: { android?: boolean }
+): Record<string, number> {
+  const useAndroidPrice = options?.android === true;
   const rates = packages
+    .map((pkg) => ({
+      code: pkg.code,
+      totalCoins: pkg.totalCoins,
+      priceMinor: useAndroidPrice
+        ? pkg.androidPriceMinor ?? pkg.priceMinor
+        : pkg.priceMinor,
+    }))
     .filter((pkg) => pkg.priceMinor > 0 && pkg.totalCoins > 0)
     .map((pkg) => ({ code: pkg.code, rate: pkg.priceMinor / pkg.totalCoins }));
   if (rates.length < 2) return {};

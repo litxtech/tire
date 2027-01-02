@@ -13,12 +13,14 @@ import type {
   VipBillingPeriod,
   VipEvent,
   VipFlags,
+  VipLevel,
   VipPlatform,
   VipPrice,
   VipProduct,
   VipStatus,
   VipStatusSnapshot,
   VipSubscription,
+  VipTenure,
   VipTheme,
   VipVerifyResult,
 } from './types';
@@ -110,6 +112,9 @@ export async function fetchVipStatus(): Promise<VipStatusSnapshot> {
     profileTheme: (raw.profile_theme as VipTheme | null) ?? null,
     coverUrl: (raw.cover_url as string | null) ?? null,
     graceUntil: (raw.grace_until as string | null) ?? null,
+    memberSince: (raw.member_since as string | null) ?? null,
+    memberMonths: Math.max(0, asNumber(raw.member_months)),
+    memberLevel: parseVipLevel(raw.member_level),
     subscription: raw.subscription ? mapSubscription(raw.subscription as Record<string, unknown>) : null,
     entitlements: Array.isArray(raw.entitlements) ? raw.entitlements.map(String) : [],
     products: Array.isArray(raw.products)
@@ -117,6 +122,36 @@ export async function fetchVipStatus(): Promise<VipStatusSnapshot> {
       : [],
     history: Array.isArray(raw.history) ? raw.history.map((e) => mapEvent(e as Record<string, unknown>)) : [],
   };
+}
+
+function parseVipLevel(value: unknown): VipLevel | null {
+  return value === 'member' || value === 'silver' || value === 'gold' || value === 'elite'
+    ? value
+    : null;
+}
+
+/** Toplu VIP kidem/seviye bilgisi; yalnizca su an aktif VIP'ler doner. */
+export async function fetchVipTenure(userIds: string[]): Promise<Map<string, VipTenure>> {
+  const ids = [...new Set(userIds)].slice(0, 100);
+  const result = new Map<string, VipTenure>();
+  if (ids.length === 0) return result;
+  const { data, error } = await supabase.rpc('get_vip_tenure', { p_user_ids: ids });
+  if (error) return result;
+  for (const row of (data ?? []) as {
+    user_id: string;
+    member_since: string | null;
+    member_months: number | null;
+    member_level: string | null;
+  }[]) {
+    const level = parseVipLevel(row.member_level);
+    if (!level) continue;
+    result.set(row.user_id, {
+      memberSince: row.member_since ?? null,
+      memberMonths: Math.max(0, asNumber(row.member_months)),
+      memberLevel: level,
+    });
+  }
+  return result;
 }
 
 export async function fetchVipFlags(userIds: string[]): Promise<Map<string, VipFlags>> {

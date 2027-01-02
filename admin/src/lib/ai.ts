@@ -73,6 +73,8 @@ export const AI_ACTION_RPCS = new Set([
   'admin_update_platform_settings',
   'admin_upsert_admin_member',
   'admin_deactivate_admin_member',
+  'admin_ban_user',
+  'admin_toggle_call_recording_user',
 ]);
 
 async function aiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -148,6 +150,76 @@ export function chatWithAi(messages: AiChatMessage[]): Promise<AiChatReply> {
   return aiRequest<AiChatReply>('/ai/chat', {
     method: 'POST',
     body: JSON.stringify({ messages }),
+  });
+}
+
+export interface AiTraining {
+  instructions: string;
+  updated_at: string | null;
+  updated_by: string | null;
+  can_manage: boolean;
+  max_chars: number;
+}
+
+export function fetchAiTraining(): Promise<AiTraining> {
+  return aiRequest<AiTraining>('/ai/training');
+}
+
+export function saveAiTraining(instructions: string): Promise<AiTraining> {
+  return aiRequest<AiTraining>('/ai/training', {
+    method: 'PUT',
+    body: JSON.stringify({ instructions }),
+  });
+}
+
+export interface AiReplySuggestion {
+  reply: string;
+  reply_tr: string;
+  reasoning_tr: string;
+  risks: string[];
+  alternatives: Array<{ label: string; text: string }>;
+}
+
+export function suggestAiReply(input: {
+  kind: 'ticket' | 'official' | 'fastcoin' | 'chat';
+  context?: string;
+  messages: Array<{ role: 'user' | 'admin'; text: string }>;
+}): Promise<AiReplySuggestion> {
+  return aiRequest<AiReplySuggestion>('/ai/suggest-reply', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export interface RecordingTranscriptTurn {
+  original: string;
+  english: string;
+  turkish: string;
+  note_tr: string;
+}
+
+export interface RecordingTranscript {
+  recording_id: string;
+  call_id: string | null;
+  duration_seconds: number | null;
+  generated_at: string;
+  transcription_model: string;
+  transcript: string;
+  detected_language: string;
+  summary_tr: string;
+  summary_en: string;
+  risk_flags: string[];
+  advice_tr: string;
+  turns: RecordingTranscriptTurn[];
+}
+
+export function transcribeRecording(
+  recordingId: string,
+  refresh = false,
+): Promise<RecordingTranscript> {
+  return aiRequest<RecordingTranscript>('/admin/call-recordings/transcribe', {
+    method: 'POST',
+    body: JSON.stringify({ recordingId, refresh }),
   });
 }
 

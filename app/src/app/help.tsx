@@ -23,7 +23,7 @@ import { refreshVipStatus, useVipStatusState } from '@/features/vip/statusStore'
 import { VIP_COLORS } from '@/features/vip/vipTheme';
 import { SUPPORT_CATEGORY_META, SUPPORT_STATUS_META } from '@/features/support/meta';
 import { useSupportUnread } from '@/features/support/unread';
-import { openWhatsAppSupport, SUPPORT_WHATSAPP_DISPLAY } from '@/features/support/whatsapp';
+import { openWhatsAppSupport } from '@/features/support/whatsapp';
 import { openSupportLink, supportLinkDisplay } from '@/features/support/telegram';
 import { useSupportChannels } from '@/features/support/SupportChannelsProvider';
 import type { TranslationKey } from '@/i18n';
@@ -206,7 +206,8 @@ function HelpScreenInner() {
   const whatsappOn = useFeature('support.whatsapp');
   const telegramOn = useFeature('support.telegram');
   const supportQuickOn = useFeature('support.quick');
-  const { telegramUrl } = useSupportChannels();
+  const guideOn = useFeature('guide.screen');
+  const { telegramUrl, whatsappNumber, whatsappDisplay } = useSupportChannels();
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [purchases, setPurchases] = useState<MyPurchase[]>([]);
   const [loading, setLoading] = useState(true);
@@ -384,11 +385,52 @@ function HelpScreenInner() {
         ) : null}
       </LinearGradient>
 
+      {guideOn ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/guide')}
+          style={({ pressed }) => ({ marginTop: spacing.lg, opacity: pressed ? 0.9 : 1 })}
+        >
+          <View
+            style={{
+              borderRadius: radius.xl,
+              padding: spacing.lg,
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.border,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: spacing.md,
+            }}
+          >
+            <View
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: radius.full,
+                backgroundColor: colors.accentSoft,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="book-outline" size={22} color={colors.accent} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="heading">{t('guide.title')}</AppText>
+              <AppText variant="small" color={colors.textSecondary}>
+                {t('guide.helpLinkHint')}
+              </AppText>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+          </View>
+        </Pressable>
+      ) : null}
+
       {whatsappOn ? (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${t('support.whatsappTitle')} · ${SUPPORT_WHATSAPP_DISPLAY}`}
-        onPress={() => openWhatsAppSupport(t('support.whatsappPrefill'))}
+        accessibilityLabel={`${t('support.whatsappTitle')} · ${whatsappDisplay}`}
+        onPress={() => openWhatsAppSupport(t('support.whatsappPrefill'), whatsappNumber)}
         style={({ pressed }) => ({ marginTop: spacing.lg, opacity: pressed ? 0.9 : 1 })}
       >
         <LinearGradient
@@ -438,7 +480,7 @@ function HelpScreenInner() {
           </View>
 
           <AppText variant="title" color="#FFFFFF" style={{ letterSpacing: 0.4 }}>
-            {SUPPORT_WHATSAPP_DISPLAY}
+            {whatsappDisplay}
           </AppText>
 
           <View

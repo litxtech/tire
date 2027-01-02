@@ -22,6 +22,7 @@ import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { callErrorMessage, fetchCallHistory, hideCallsFromHistory } from '@/features/calls/api';
 import { useCall } from '@/features/calls/CallContext';
+import { useCallableCallee } from '@/features/calls/calleePolicy';
 import type { CallHistoryEntry } from '@/features/calls/types';
 import { formatCallRange, formatDuration, resolvedDuration } from '@/features/calls/utils';
 import { BottomSheet } from '@/features/messages/components/BottomSheet';
@@ -155,6 +156,9 @@ function HistoryRow({
 }) {
   const { t, locale } = useI18n();
   const { call, peer, direction } = entry;
+  // Yalnızca kadınlar aranabilir (calls.women_only_callees): kadın olmayan
+  // geçmiş satırlarında "tekrar ara" düğmesi çizilmez.
+  const canCallCallee = useCallableCallee();
   const vip = useVipFlags(peer?.id);
   const duration = resolvedDuration(call);
   const ongoing = call.status === 'ringing' || call.status === 'accepted';
@@ -265,6 +269,7 @@ function HistoryRow({
             >
               <Ionicons name="ellipsis-horizontal" size={15} color={colors.textSecondary} />
             </Pressable>
+            {canCallCallee(peer.gender) ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('calls.callAgain')}
@@ -287,6 +292,7 @@ function HistoryRow({
             >
               <Ionicons name="videocam" size={15} color={colors.accent} />
             </Pressable>
+            ) : null}
           </View>
         ) : null}
       </View>
@@ -300,6 +306,7 @@ export function CallHistoryPanel() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const { startCall } = useCall();
+  const canCallCallee = useCallableCallee();
 
   const userId = user?.id ?? null;
   const initialCache = userId ? callHistoryCache.get(userId) ?? null : null;
@@ -509,12 +516,12 @@ export function CallHistoryPanel() {
 
   const handleCall = useCallback(
     (entry: CallHistoryEntry) => {
-      if (!entry.peer) return;
+      if (!entry.peer || !canCallCallee(entry.peer.gender)) return;
       startCall(entry.peer.id).catch((err) => {
         Alert.alert(t('calls.errorTitle'), t(callErrorMessage(err)));
       });
     },
-    [startCall, t]
+    [canCallCallee, startCall, t]
   );
 
   return (
@@ -595,6 +602,10 @@ export function CallHistoryPanel() {
         <FlatList
           data={filteredEntries}
           keyExtractor={(entry) => entry.call.id}
+          initialNumToRender={10}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          updateCellsBatchingPeriod={40}
           contentContainerStyle={{
             paddingHorizontal: spacing.xl,
             paddingTop: spacing.md,

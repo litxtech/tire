@@ -10,6 +10,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useI18n } from '@/i18n';
 import { AdminProvider, useAdmin } from './AdminContext';
 import { AdminVerifyGate } from './AdminMfaGate';
+import { LiveVisitorsProvider } from './liveVisitors/LiveVisitorsProvider';
 
 /**
  * Admin alanı koruması: bu ekran yalnızca UX kilididir,
@@ -64,12 +65,24 @@ function AdminGate() {
   }
 
   return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        contentStyle: { backgroundColor: colors.background },
-      }}
-    />
+    <LiveVisitorsProvider>
+      <Stack
+        screenOptions={({ route }) => {
+          const isMapRoute = route.name === 'user-map' || route.name.endsWith('/user-map');
+          return {
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.background },
+            ...(isMapRoute
+              ? {
+                  gestureEnabled: false,
+                  fullScreenGestureEnabled: false,
+                  animation: 'fade' as const,
+                }
+              : null),
+          };
+        }}
+      />
+    </LiveVisitorsProvider>
   );
 }
 

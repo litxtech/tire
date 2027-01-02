@@ -1,22 +1,33 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useFeature } from '@/features/featureControls';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import type { ComponentRef } from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+} from 'react';
 import {
   ActivityIndicator,
   Alert,
   Animated,
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   TextInput,
   View,
+  type ListRenderItem,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
@@ -25,27 +36,61 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/Notice';
+import { DataError } from '@/services/dataErrors';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import { StickerPicker } from '@/features/stickers/StickerPicker';
 import {
+  STICKER_ACTION_PREVIEW_SIZE,
+  stickerCreatorLabel,
+  type Sticker,
+  type StickerSnapshot,
+} from '@/features/stickers/types';
+import { stickerOutgoingAttachment } from '@/features/stickers/outgoing';
+import { saveStickerToLibrary } from '@/features/stickers/save';
+import {
+  consumeViewOnceAttachment,
   deleteMessage,
+  fetchMessage,
   markMessagesDelivered,
   markMessagesRead,
+  openViewOnceAttachment,
   resolveStatus,
   sendMessage,
 } from '@/features/messages/api';
 import { buildLocalMessage } from '@/features/messages/useChat';
+import { removeViewOnceAttachment } from '@/features/messages/viewOnce';
+import { AttachmentSendBar } from '@/features/messages/components/AttachmentSendBar';
 import { BottomSheet } from '@/features/messages/components/BottomSheet';
-import { MediaComposerModal } from '@/features/messages/components/MediaComposerModal';
+import { useRoomTopCardsPref } from '@/features/messages/useRoomTopCardsPref';
+import { ChatCameraModal } from '@/features/messages/components/ChatCameraModal';
+import { ComposerMediaPreviewModal } from '@/features/messages/components/ComposerMediaPreviewModal';
+import { ComposerMediaStrip } from '@/features/messages/components/ComposerMediaStrip';
 import { MediaSendTray } from '@/features/messages/components/MediaSendTray';
 import { MediaViewerModal } from '@/features/messages/components/MediaViewerModal';
+import {
+  ViewOnceViewer,
+  type ViewOnceViewerMedia,
+} from '@/features/messages/components/ViewOnceViewer';
 import { MessageBubble } from '@/features/messages/components/MessageBubble';
 import { ReplyQuoteBar } from '@/features/messages/components/ReplyQuoteBar';
+import {
+  PERSONAL_BUBBLE_COLORS,
+  personalBubbleColorLabel,
+} from '@/features/messages/personalBubbleColors';
+import { usePersonalBubbleColor } from '@/features/messages/usePersonalBubbleColor';
 import { SheetAction } from '@/features/messages/components/SheetAction';
+import { linkCopyValue, messageLinks } from '@/features/messages/links';
+import { openMessageLink, openMessageLinkExternally } from '@/features/messages/openMessageLink';
+import { VoiceRecorderBar } from '@/features/messages/components/VoiceRecorderBar';
+import { buildNextVoiceIdMap } from '@/features/messages/audioChain';
+import type { ChatAttachmentDestination } from '@/features/messages/attachmentDestination';
 import { replyTick } from '@/features/messages/haptics';
 import { useAutoTranslate } from '@/features/messages/useAutoTranslate';
 import { useChatMediaComposer } from '@/features/messages/useChatMediaComposer';
 import type { ChatMediaGroupDestination } from '@/features/messages/useChatMediaSend';
+import { usePdfSender } from '@/features/messages/usePdfSender';
+import { useVoiceMessageSender } from '@/features/messages/useVoiceMessageSender';
 import { useKeyboardLift } from '@/features/messages/useKeyboardLift';
 import {
   addRoomMembers,
@@ -55,6 +100,8 @@ import {
   fetchRoomInfo,
   fetchRoomMembers,
   fetchRoomMessages,
+  groupInviteLink,
+  joinRoomByCode,
   leaveRoom,
   muteRoomMember,
   pinRoomMessage,
@@ -74,11 +121,15 @@ import {
   type RoomSettingsPatch,
 } from '@/features/messages/rooms';
 import { useRoomUserSearch } from '@/features/messages/useRoomUserSearch';
+import {
+  subscribeRoomTyping,
+  type RoomTypingSubscription,
+} from '@/features/messages/roomTyping';
 import { PublisherSuggestionsStrip } from '@/features/suggestions/components/PublisherSuggestionsStrip';
 import { uploadMedia } from '@/features/media/upload';
 import { AvatarPickError, pickAvatar } from '@/features/profile/avatar';
 import { enqueueMessage, queuedForConversation, removeQueuedMessage } from '@/features/messages/queue';
-import { canAuditReaders, readerIds, type MessageReader } from '@/features/messages/readers';
+import { canAuditReaders, readerIds, unreadIds, type MessageReader } from '@/features/messages/readers';
 import { newClientId, sameDay } from '@/features/messages/utils';
 import { prefetchPublicProfile } from '@/features/profile/publicProfileCache';
 import type {
@@ -90,8 +141,34 @@ import type {
 } from '@/features/messages/types';
 import { realtimeTopic } from '@/services/realtimeTopic';
 import { supabase } from '@/services/supabase';
+import { useAdminAccount } from '@/features/security/adminCaptureAccess';
+import { useScreenProtection } from '@/features/security/useScreenProtection';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
+import {
+  AdminProfilePanel,
+  useAdminProfileMe,
+  type AdminProfileTarget,
+} from '@/features/admin/AdminProfilePanel';
+import { PublisherProfileSheet, type PublisherProfileTarget } from '@/features/publishers/PublisherProfileSheet';
+import { PublisherWallpaper } from '@/features/publishers/PublisherWallpaper';
+import { PublishersLiveStrip } from '@/features/publishers/PublishersLiveStrip';
+import { PublishersEarningsSheet } from '@/features/publishers/PublishersEarningsSheet';
+import { RoomVoiceStrip } from '@/features/roomVoice/RoomVoiceStrip';
+import { useRoomVoiceSession } from '@/features/roomVoice/RoomVoiceSession';
+import { RoomMusicGroupBar } from '@/features/roomVoice/RoomMusicGroupBar';
+import { SenderHeader } from '@/features/publishers/SenderHeader';
+import { usdMinor } from '@/features/publishers/format';
+import { MentionSuggestions } from '@/features/mentions/MentionSuggestions';
+import {
+  applyMention,
+  caretAfterEdit,
+  filterMentionCandidates,
+  findActiveMention,
+  type MentionCandidate,
+} from '@/features/mentions/core';
+import { usePublishersAdmin } from '@/features/publishers/usePublishersAdmin';
+import type { PublisherGroupMember } from '@/features/publishers/types';
 
 /**
  * Oda sohbet ekranı (§11.6).
@@ -119,9 +196,15 @@ type Sheet = 'none' | 'members' | 'settings' | 'add' | 'message' | 'identity' | 
 
 const PAGE = 30;
 
+/** Gün ayıracının kararlı anahtarı: yerel gün sınırı. */
+function localDayKey(iso: string): string {
+  const date = new Date(iso);
+  return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+}
+
 /** Liste satırı: mesaj ya da gün ayıracı. DM ekranındaki iki türle aynı. */
 type Row =
-  | { type: 'message'; id: string; message: ChatMessage }
+  | { type: 'message'; id: string; message: ChatMessage; tightTop: boolean }
   | { type: 'date'; id: string; date: string };
 
 /** "Kimler gördü" sayfasının satırı: ad, kullanıcı adı ve avatar. */
@@ -171,6 +254,11 @@ function mergeMessages(existing: ChatMessage[], incoming: ChatMessage[]): ChatMe
   return sortByNewest([...byClient.values()]);
 }
 
+type ActiveViewOnce = ViewOnceViewerMedia & {
+  messageId: string;
+  attachmentId: string;
+};
+
 function keyOfError(error: unknown, fallback: TranslationKey): TranslationKey {
   return (error as { messageKey?: TranslationKey }).messageKey ?? fallback;
 }
@@ -194,6 +282,27 @@ function memberDisplayName(
   return member.username ? `@${member.username}` : '—';
 }
 
+function messageSenderName(message: ChatMessage): string {
+  const full = [message.sender.firstName, message.sender.lastName]
+    .filter(Boolean)
+    .join(' ')
+    .trim();
+  if (full) return full;
+  return message.sender.username ? `@${message.sender.username}` : 'Kullanıcı';
+}
+
+/** Son görülme / okuma zamanı: bugünse saat, değilse tarih + saat. */
+function stampLabel(
+  value: string | null,
+  formatTime: (iso: string) => string,
+  formatDate: (iso: string) => string
+): string {
+  if (!value) return '';
+  return sameDay(value, new Date().toISOString())
+    ? formatTime(value)
+    : `${formatDate(value)} ${formatTime(value)}`;
+}
+
 function memberRoleKey(role: RoomMember['role']): TranslationKey {
   if (role === 'owner') return 'rooms.roleOwner';
   if (role === 'admin') return 'rooms.roleAdmin';
@@ -214,11 +323,26 @@ function isMemberMuted(member: RoomMember): boolean {
 }
 
 export default function RoomChatScreen() {
-  const params = useLocalSearchParams<{ id: string }>();
+  return (
+    <FeatureGuard feature="chat.groups" fallback="/rooms">
+      <FeatureGuard feature="chat.group_screen" fallback="/rooms">
+        <RoomChatScreenInner />
+      </FeatureGuard>
+    </FeatureGuard>
+  );
+}
+
+function RoomChatScreenInner() {
+  const params = useLocalSearchParams<{ id: string; code?: string }>();
   const conversationId = params.id ?? '';
+  /** Davet bağlantısından gelen kod (`/rooms/<oda>?code=<kod>`); yoksa boş. */
+  const inviteCode = typeof params.code === 'string' ? params.code.trim() : '';
   const router = useRouter();
+  const { openFull: openVoiceRoom } = useRoomVoiceSession();
   const { t, language, formatTime, formatDate, isRTL } = useI18n();
   const { user } = useAuth();
+  // Yönetici hesapta DM ekranıyla aynı şekilde ekran görüntüsü serbesttir.
+  const isAdminAccount = useAdminAccount(user?.id ?? null);
   const insets = useSafeAreaInsets();
   // DM ekranıyla aynı klavye davranışı: Android 15+ edge-to-edge nedeniyle pencere
   // klavye için küçülmüyor, giriş kutusu elle kaldırılıyor.
@@ -226,11 +350,54 @@ export default function RoomChatScreen() {
   const { lift: keyboardLift, height: keyboardHeight } = useKeyboardLift({
     enabled: androidManualLift,
   });
+  // Yazarken üst kartlar (sesli sohbet, canlı özet, öneri şeridi) geçici
+  // olarak gizlenir: klavye açıkken sohbete daha fazla dikey alan kalır.
+  // Bileşenler monte kalır (display: none), böylece açık/kapalı durumları ve
+  // abonelikleri klavye kapanınca kaybolmaz.
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  // Grup müziği paneli açıkken klavye açılsa bile onu barındıran üst kartlar
+  // gizlenmemelidir: display:none olan kapsayıcı içindeki Modal kapanıp
+  // açılıyor, arama alanına odaklanınca kart titriyordu.
+  const [musicSheetOpen, setMusicSheetOpen] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+      () => setKeyboardOpen(true)
+    );
+    const hide = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+      () => setKeyboardOpen(false)
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
   const viewerId = user?.id ?? null;
+  useScreenProtection(`room:${conversationId || 'unknown'}`, !isAdminAccount, {
+    surface: 'chat',
+    entityType: 'conversation',
+    entityId: conversationId || null,
+    targetUserId: null,
+    targetUsername: null,
+  });
+  // Kullanıcının grup sohbetlerindeki kendi baloncuk rengi; hesap başına
+  // saklanır ve elle değiştirilene kadar tüm gruplarda aynı renk korunur.
+  const {
+    colorKey: myBubbleColorKey,
+    colorHex: myBubbleColorHex,
+    setColorKey: setMyBubbleColorKey,
+  } = usePersonalBubbleColor(viewerId);
   // DM ekranıyla aynı özellik anahtarları: medya kapalıysa “+” hiç çizilmez.
   const mediaOn = useFeature('chat.media');
+  const stickersOn = useFeature('chat.stickers');
+  const deleteMessageOn = useFeature('chat.delete_message');
   const cameraPhotoOn = useFeature('chat.camera_photo');
   const cameraVideoOn = useFeature('chat.camera_video');
+  // Grup sesli sohbeti: başlık altındaki katılımcı avatar şeridi + salonu.
+  const roomVoiceMasterOn = useFeature('chat.room_voice');
+  const roomVoiceGroupsOn = useFeature('chat.room_voice_groups');
+  const roomVoiceOn = roomVoiceMasterOn && roomVoiceGroupsOn;
 
   const [room, setRoom] = useState<RoomInfo | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -239,12 +406,38 @@ export default function RoomChatScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [text, setText] = useState('');
+  /** Metin girişindeki imleç konumu; aktif `@etiket` sorgusunu bulmak için. */
+  const [caret, setCaret] = useState(0);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   // Alıntının hedefi olan balon: kaydırma sonrası kısa süre vurgulanır.
   const [flashMessageId, setFlashMessageId] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
   const [sheet, setSheet] = useState<Sheet>('none');
   const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
+  const [stickerOpen, setStickerOpen] = useState(false);
+  const [stickerNotice, setStickerNotice] = useState<{
+    tone: 'info' | 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const stickerNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stickerSaveBusyRef = useRef(false);
+  // Uzun basma menüsündeki bağlantı eylemleri (DM sohbetiyle aynı düzen):
+  // aynı adres tek satırda gösterilir, açılış uygulama içindeki sayfada olur.
+  const actionLinks = useMemo(() => {
+    if (!actionMessage?.body) return [];
+    const seen = new Set<string>();
+    return messageLinks(actionMessage.body).filter((link) => {
+      if (seen.has(link.href)) return false;
+      seen.add(link.href);
+      return true;
+    });
+  }, [actionMessage]);
+  const actionSticker = useMemo(() => {
+    if (!actionMessage || actionMessage.deletedForAll) return null;
+    return actionMessage.attachments.find((attachment) => attachment.sticker)?.sticker ?? null;
+  }, [actionMessage]);
+  // Uzun basma panelinden yanıt seçilince panel kapanışı bitince girişe odak
+  // verilir; BottomSheet'in kapanışta klavye indirmesiyle yarışmaz.
+  const replyFocusOnSheetDismissRef = useRef(false);
   const [agency, setAgency] = useState<AsAgencyStatus | null>(null);
   const [members, setMembers] = useState<RoomMember[]>([]);
   const [memberTotal, setMemberTotal] = useState(0);
@@ -270,6 +463,8 @@ export default function RoomChatScreen() {
    * çağrısıyla topluyoruz.
    */
   const [people, setPeople] = useState<RoomMember[]>([]);
+  /** Şu an bu odada yazmakta olan diğer üyelerin kimlikleri. */
+  const [typingUsers, setTypingUsers] = useState<string[]>([]);
   // Uzun basma menüsündeki "Görenler" düğmesinin açtığı liste.
   const [readersMessage, setReadersMessage] = useState<ChatMessage | null>(null);
   const [readersRemote, setReadersRemote] = useState<{
@@ -281,15 +476,38 @@ export default function RoomChatScreen() {
   const [media, setMedia] = useState<{ attachments: MessageAttachment[]; index: number } | null>(
     null
   );
+  /** Tek kullanımlık medya: URL yalnızca görüntüleyici açıkken bellekte tutulur. */
+  const [viewOnceMedia, setViewOnceMedia] = useState<ActiveViewOnce | null>(null);
+  const viewOnceMediaRef = useRef<ActiveViewOnce | null>(null);
+  /** Açma RPC'si sürerken çift dokunuşu engeller (ikinci istek already_viewed hatası verir). */
+  const viewOnceOpeningRef = useRef(false);
+  /** Sigo Yayıncılar: yönetici kişi kartı ve yönetici işlemleri paneli hedefi. */
+  const [publisherProfileTarget, setPublisherProfileTarget] = useState<PublisherProfileTarget | null>(
+    null
+  );
+  /** Sigo Yayıncılar: toplam şeridine dokununca açılan kazanç dağılımı paneli. */
+  const [earningsOpen, setEarningsOpen] = useState(false);
+  const [adminActionTarget, setAdminActionTarget] = useState<AdminProfileTarget | null>(null);
   // DM ekranındaki "en alta dön" düğmesi: ters listede offset 0 alt kenardır.
   const listRef = useRef<FlatList<Row>>(null);
+  /** En güncel satır listesi: alıntı hedefine kaydırma geri çağrısını sabit tutar. */
+  const rowsRef = useRef<Row[]>([]);
   const [atBottom, setAtBottom] = useState(true);
+  /** Davet bağlantısıyla yeni katılınınca üye/ajans defterini tazelemek için sayaç. */
+  const [inviteJoinTick, setInviteJoinTick] = useState(0);
 
   const mountedRef = useRef(true);
   const messagesRef = useRef<ChatMessage[]>([]);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const caretRef = useRef(0);
+  /** Davet koduyla katılma denemesi yapılan `oda:kod` çifti; aynı kodla döngüye girilmez. */
+  const inviteAttemptRef = useRef<string | null>(null);
+  const roomTypingRef = useRef<RoomTypingSubscription | null>(null);
+  const typingTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const lastTypingSentRef = useRef(0);
+  const lastSendPressAtRef = useRef(0);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -297,8 +515,56 @@ export default function RoomChatScreen() {
       mountedRef.current = false;
       if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
       if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+      if (stickerNoticeTimerRef.current) clearTimeout(stickerNoticeTimerRef.current);
+      // Görüntüleyici açıkken odadan çıkılırsa tek kullanımlık ek yine tüketilsin.
+      const openViewOnce = viewOnceMediaRef.current;
+      viewOnceMediaRef.current = null;
+      if (openViewOnce) {
+        void consumeViewOnceAttachment(openViewOnce.attachmentId).catch(() => undefined);
+      }
     };
   }, []);
+
+  const showStickerNotice = useCallback(
+    (tone: 'info' | 'success' | 'error', message: string) => {
+      if (stickerNoticeTimerRef.current) {
+        clearTimeout(stickerNoticeTimerRef.current);
+        stickerNoticeTimerRef.current = null;
+      }
+      setStickerNotice({ tone, message });
+      if (tone !== 'info') {
+        stickerNoticeTimerRef.current = setTimeout(() => {
+          stickerNoticeTimerRef.current = null;
+          setStickerNotice(null);
+        }, 4000);
+      }
+    },
+    []
+  );
+
+  const handleSaveSticker = useCallback(
+    async (sticker: StickerSnapshot) => {
+      if (stickerSaveBusyRef.current) return;
+      stickerSaveBusyRef.current = true;
+      showStickerNotice('info', t('stickers.savingToLibrary'));
+      try {
+        const result = await saveStickerToLibrary(sticker, t('stickers.savedPackTitle'));
+        if (!mountedRef.current) return;
+        showStickerNotice(
+          'success',
+          result.alreadySaved ? t('stickers.alreadyInLibrary') : t('stickers.savedToLibrary')
+        );
+      } catch (error) {
+        if (!mountedRef.current) return;
+        const message =
+          error instanceof DataError ? t(error.messageKey) : t('stickers.errors.save');
+        showStickerNotice('error', message);
+      } finally {
+        stickerSaveBusyRef.current = false;
+      }
+    },
+    [showStickerNotice, t]
+  );
 
   useEffect(() => {
     messagesRef.current = messages;
@@ -314,9 +580,9 @@ export default function RoomChatScreen() {
     );
   }, []);
 
-  // Oda mesajları görüntüleyenin diline otomatik çevrilir. Balon, çeviri hazır
-  // olduğunda tek adımda büyür; "Çevriliyor…" bekleme satırı çizilmez (balonu
-  // iki kez büyütüp sohbeti oynatıyordu).
+  // Oda mesajları görüntüleyenin diline otomatik çevrilir. Çeviri balonun
+  // altına ayrı blok olarak eklenmez; gövde metninin yerini alır (bkz.
+  // MessageBubble). Böylece geç gelen çeviri balonu büyütüp listeyi oynatmaz.
   useAutoTranslate({
     conversationId,
     messages,
@@ -330,11 +596,43 @@ export default function RoomChatScreen() {
   const loadRoom = useCallback(
     async (options: { silent?: boolean } = {}) => {
       if (!options.silent) setLoading(true);
-      try {
-        const [info, page] = await Promise.all([
+      const inviteKey = inviteCode ? `${conversationId}:${inviteCode}` : '';
+      let joinedByInvite = false;
+      const fetchBundle = () =>
+        Promise.all([
           fetchRoomInfo(conversationId),
           fetchRoomMessages(conversationId, { limit: PAGE }),
         ]);
+      const joinThenFetch = async () => {
+        inviteAttemptRef.current = inviteKey;
+        await joinRoomByCode(inviteCode);
+        joinedByInvite = true;
+        return fetchBundle();
+      };
+      try {
+        let bundle: Awaited<ReturnType<typeof fetchBundle>>;
+        try {
+          bundle = await fetchBundle();
+          // Davet bağlantısından gelen kişi henüz üye değilse (oda bilgisi
+          // null dönerse) kodla katılır. Üyede join çağrılmaz; böylece
+          // mevcut üyeye yeni bir "katıldı" sistem mesajı yazılmaz.
+          if (!bundle[0] && inviteKey && inviteAttemptRef.current !== inviteKey) {
+            bundle = await joinThenFetch();
+          }
+        } catch (firstError) {
+          // group_info üye olmayana not_a_member döndürür; davet kodu varsa
+          // katılım denenir ve oda yeniden okunur.
+          if (
+            keyOfError(firstError, 'rooms.loadFailed') === 'rooms.notMember' &&
+            inviteKey &&
+            inviteAttemptRef.current !== inviteKey
+          ) {
+            bundle = await joinThenFetch();
+          } else {
+            throw firstError;
+          }
+        }
+        const [info, page] = bundle;
         if (!mountedRef.current) return;
         if (!info) {
           setError('rooms.noAccessTitle');
@@ -344,15 +642,16 @@ export default function RoomChatScreen() {
           setError(null);
           setMessages((prev) => mergeMessages(prev, page.messages));
           setHasMore(page.hasMore);
+          if (joinedByInvite) setInviteJoinTick((value) => value + 1);
         }
       } catch (loadError) {
         if (!mountedRef.current) return;
-        setError(keyOfError(loadError, 'rooms.loadFailed'));
+        setError(keyOfError(loadError, inviteCode ? 'rooms.joinFailed' : 'rooms.loadFailed'));
       } finally {
         if (mountedRef.current) setLoading(false);
       }
     },
-    [conversationId]
+    [conversationId, inviteCode]
   );
 
   // Liderin ajans kimliğiyle yazıp yazamayacağının dürüst durumu: sunucu karar
@@ -408,6 +707,15 @@ export default function RoomChatScreen() {
     void loadAgencyStatus();
     void loadPeople();
   }, [conversationId, loadRoom, loadAgencyStatus, loadPeople]);
+
+  // Davet bağlantısıyla sonradan katılan kişide açılış istekleri üyelikten
+  // önce yapılmıştı; üye ve ajans defterini katılımdan sonra bir kez tazele.
+  useEffect(() => {
+    if (inviteJoinTick === 0) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadAgencyStatus();
+    void loadPeople();
+  }, [inviteJoinTick, loadAgencyStatus, loadPeople]);
 
   const loadMore = useCallback(async () => {
     const oldest = messagesRef.current[messagesRef.current.length - 1];
@@ -489,6 +797,43 @@ export default function RoomChatScreen() {
     };
   }, [conversationId, viewerId]);
 
+  const clearTypingUser = useCallback((userId: string) => {
+    const timer = typingTimersRef.current.get(userId);
+    if (timer) clearTimeout(timer);
+    typingTimersRef.current.delete(userId);
+    setTypingUsers((prev) => (prev.includes(userId) ? prev.filter((id) => id !== userId) : prev));
+  }, []);
+
+  // Grup "yazıyor…" yayını: mesaj dinleyicilerinden ayrı, deterministik konulu
+  // bir broadcast kanalı kullanır; böylece odadaki her istemci aynı yayını alır.
+  useEffect(() => {
+    if (!conversationId || !viewerId) return undefined;
+    const timers = typingTimersRef.current;
+    const subscription = subscribeRoomTyping(conversationId, (userId) => {
+      if (!mountedRef.current || !userId || userId === viewerId) return;
+      setTypingUsers((prev) => (prev.includes(userId) ? prev : [...prev, userId]));
+      const existing = timers.get(userId);
+      if (existing) clearTimeout(existing);
+      timers.set(
+        userId,
+        setTimeout(() => {
+          timers.delete(userId);
+          if (mountedRef.current) {
+            setTypingUsers((prev) => prev.filter((id) => id !== userId));
+          }
+        }, 4000)
+      );
+    });
+    roomTypingRef.current = subscription;
+    return () => {
+      roomTypingRef.current = null;
+      subscription.unsubscribe();
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
+      setTypingUsers([]);
+    };
+  }, [conversationId, viewerId]);
+
   // Yeni mesajlar: payload'ı kendimiz yeniden kurmak yerine oda RPC'sinden
   // geçen sayfayı tazele. RLS'de SELECT politikası olduğu gibi durur, böylece
   // Realtime satırındaki ham alanlar hiçbir ekrana sızmaz.
@@ -507,6 +852,7 @@ export default function RoomChatScreen() {
         },
         (payload: { new?: Record<string, unknown> }) => {
           const sender = payload.new?.sender_id;
+          if (typeof sender === 'string') clearTypingUser(sender);
           if (sender && sender !== viewerId) {
             void markMessagesDelivered(conversationId).catch(() => undefined);
           }
@@ -524,6 +870,66 @@ export default function RoomChatScreen() {
               }
             })();
           }, 350);
+        }
+      )
+      // UPDATE: tek kullanımlık ek tüketildiğinde mesaj/ek iki taraftan da
+      // anında düşsün; düzenleme/silme gibi diğer değişiklikler de tazelensin.
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'messages',
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload: { new?: Record<string, unknown> }) => {
+          const id = payload.new?.id;
+          if (typeof id !== 'string' || !id) return;
+          void fetchMessage(id)
+            .then((message) => {
+              if (!mountedRef.current) return;
+              setMessages((prev) => {
+                if (message.viewOnceConsumed) {
+                  return prev.filter(
+                    (entry) =>
+                      entry.id !== message.id && entry.clientId !== message.clientId
+                  );
+                }
+                const incoming = {
+                  ...message,
+                  status: resolveStatus(message, viewerId),
+                };
+                const index = prev.findIndex(
+                  (entry) =>
+                    entry.id === message.id ||
+                    (entry.id.startsWith('local:') &&
+                      entry.clientId === message.clientId)
+                );
+                if (index < 0) return mergeMessages(prev, [incoming]);
+                const next = [...prev];
+                next[index] = incoming;
+                return sortByNewest(next);
+              });
+            })
+            .catch(() => {
+              if (!mountedRef.current) return;
+              if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+              refreshTimerRef.current = setTimeout(() => {
+                refreshTimerRef.current = null;
+                void (async () => {
+                  try {
+                    const page = await fetchRoomMessages(conversationId, {
+                      limit: PAGE,
+                      viewerId,
+                    });
+                    if (!mountedRef.current) return;
+                    setMessages((prev) => mergeMessages(prev, page.messages));
+                  } catch {
+                    // Sessiz: sonraki realtime/yenileme tetikleyicisi dener.
+                  }
+                })();
+              }, 350);
+            });
         }
       )
       // Okundu/bildirildi makbuzları: odada biri mesajı görünce yazarın
@@ -568,15 +974,94 @@ export default function RoomChatScreen() {
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [conversationId, markRead, viewerId]);
+  }, [clearTypingUser, conversationId, markRead, viewerId]);
 
   useEffect(() => {
     if (!loading && !error) markRead();
   }, [error, loading, markRead, messages.length]);
 
   const roomPolicy = room?.room;
+  /**
+   * Grup içi @etiketleme: öneriler odanın aktif üyelerinden yerel olarak
+   * süzülür; yazdıkça liste daralır. Kendimiz, ayrılmış ve çıkarılmış üyeler
+   * önerilmez. Tekli (DM) ekranında bu akış hiç kurulmaz.
+   */
+  const mentionCandidates = useMemo<MentionCandidate[]>(
+    () =>
+      people
+        .filter(
+          (person) =>
+            !person.leftAt &&
+            !person.bannedAt &&
+            !person.isMe &&
+            person.userId !== viewerId &&
+            Boolean(person.username)
+        )
+        .map((person) => ({
+          id: person.userId,
+          username: person.username,
+          displayName:
+            [person.firstName, person.lastName].filter(Boolean).join(' ').trim() || null,
+          avatarUrl: person.avatarUrl,
+        })),
+    [people, viewerId]
+  );
+  const activeMention = useMemo(() => findActiveMention(text, caret), [text, caret]);
+  const mentionMatches = useMemo(
+    () =>
+      activeMention ? filterMentionCandidates(mentionCandidates, activeMention.query, 6) : [],
+    [activeMention, mentionCandidates]
+  );
   const canModerate = roomPolicy?.role === 'owner' || roomPolicy?.role === 'admin';
+  const isOwner = (roomPolicy?.myRank ?? 0) >= 4;
+  const onlineCount = useMemo(
+    () => members.filter((member) => !member.bannedAt && member.online).length,
+    [members]
+  );
+  /** Paylaşılabilir davet bağlantısı; davet kodu yalnız yöneticilere gelir. */
+  const inviteLink =
+    roomPolicy?.inviteCode && conversationId
+      ? groupInviteLink(conversationId, roomPolicy.inviteCode)
+      : null;
   const addSearch = useRoomUserSearch(conversationId, addQuery, sheet === 'add' && canModerate);
+
+  // Sigo Yayıncılar: yönetici için üyelerin canlı özeti (kazanç, süre, aktif
+  // çağrı, cihaz). Normal kullanıcıda ve diğer odalarda hiç istek atılmaz.
+  const isPublishersRoom = roomPolicy?.settings.systemRoom === 'publishers';
+  const adminMe = useAdminProfileMe(isPublishersRoom && viewerId ? viewerId : null);
+  const publishers = usePublishersAdmin(conversationId, adminMe, isPublishersRoom);
+  // Üst kartların (sesli sohbet, canlı özet, öneriler) görünürlüğü hesap başına
+  // kalıcıdır; kullanıcı istediği zaman başlıktaki göz düğmesiyle açıp kapatır.
+  const topCards = useRoomTopCardsPref(viewerId);
+  const topCardsVisible = topCards.visible !== false;
+  const hasTopCards = Boolean(
+    (roomVoiceOn &&
+      conversationId &&
+      !roomPolicy?.archived &&
+      !roomPolicy?.left &&
+      !roomPolicy?.banned) ||
+      publishers.active ||
+      (isPublishersRoom && viewerId)
+  );
+  const canAdminChats = Boolean(
+    adminMe && (adminMe.role === 'super_admin' || adminMe.permissions.includes('chats.view'))
+  );
+  // Sigo Yayıncılar erkek yükleyen avatar şeridi: platform yöneticisi ya da
+  // oda moderatörü/sahibi kişileri gizleyebilir ve şeridin tamamını kapatabilir.
+  const canManagePublisherSuggestions = Boolean(
+    canModerate ||
+      (adminMe &&
+        (adminMe.role === 'super_admin' ||
+          adminMe.permissions.includes('publishers.view') ||
+          adminMe.permissions.includes('chats.view')))
+  );
+  // Yeni mesaj geldikçe üyelerin bugünkü kazancı/aktif çağrısı tazelenir.
+  const newestMessageId = messages[0]?.id ?? null;
+  const refreshPublishers = publishers.refresh;
+  useEffect(() => {
+    if (!publishers.active || !newestMessageId) return;
+    refreshPublishers();
+  }, [newestMessageId, publishers.active, refreshPublishers]);
 
   const closed = Boolean(
     roomPolicy && (roomPolicy.banned || roomPolicy.left || roomPolicy.archived || !roomPolicy.canSend)
@@ -614,11 +1099,14 @@ export default function RoomChatScreen() {
       createdAt: new Date().toISOString(),
       attempts: 0,
     };
-    setSending(true);
     setMessages((prev) =>
       mergeMessages(prev, [buildLocalMessage(item, viewerId ?? '', asAgency ? agencyStamp : null)])
     );
     setReplyTo(null);
+    // Gönderilen balon her zaman görünür kalsın: ters listede offset 0 alt kenardır.
+    requestAnimationFrame(() => {
+      listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    });
     await enqueueMessage(item).catch(() => undefined);
     try {
       const server = await sendMessage(item);
@@ -650,8 +1138,6 @@ export default function RoomChatScreen() {
       // Ajans yolu reddedildiyse anahtarın gerçek durumu yeniden okunur; liderlik
       // yitirilmişse bir sonraki yazı kendiliğinden kişisel hale geçer.
       if (asAgency) void loadAgencyStatus();
-    } finally {
-      if (mountedRef.current) setSending(false);
     }
   }
 
@@ -681,6 +1167,8 @@ export default function RoomChatScreen() {
         durationMs: entry.durationMs,
         width: entry.width,
         height: entry.height,
+        viewOnce: entry.viewOnce || undefined,
+        preview: entry.preview,
       })),
       createdAt: new Date().toISOString(),
       attempts: 0,
@@ -715,26 +1203,188 @@ export default function RoomChatScreen() {
     }
   }
 
+  /**
+   * Yüklenmiş tek eki (sesli mesaj veya PDF) odaya yazar. Hata balonu
+   * "başarısız" durumuna alır ve kullanıcıya bildirir; yükleme zaten bittiği
+   * için gönderim hatası yeniden denenebilir bir mesaj satırı bırakır.
+   */
+  async function deliverAttachment(destination: ChatAttachmentDestination) {
+    if (!viewerId) throw new Error('missing_viewer');
+    const clientId = newClientId();
+    const attachment = {
+      kind: destination.kind,
+      url: destination.url,
+      storageKey: destination.storageKey,
+      fileName: destination.fileName,
+      contentType: destination.contentType,
+      sizeBytes: destination.sizeBytes ?? undefined,
+      durationMs: destination.durationMs,
+    };
+    const item: QueuedMessage = {
+      conversationId,
+      clientId,
+      body: null,
+      kind: destination.kind,
+      replyToId: replyTo?.id ?? null,
+      attachment,
+      createdAt: new Date().toISOString(),
+      attempts: 0,
+    };
+    setMessages((prev) => mergeMessages(prev, [buildLocalMessage(item, viewerId)]));
+    setReplyTo(null);
+    await enqueueMessage(item).catch(() => undefined);
+    try {
+      const server = await sendMessage(item);
+      await removeQueuedMessage(conversationId, clientId);
+      if (!mountedRef.current) return;
+      setMessages((prev) =>
+        prev.map((message) =>
+          message.clientId === clientId && message.id.startsWith('local:')
+            ? { ...server, status: 'sent' }
+            : message
+        )
+      );
+      markRead();
+    } catch (sendError) {
+      if (!mountedRef.current) return;
+      const key = keyOfError(sendError, 'messages.sendFailed');
+      setMessages((prev) =>
+        prev.map((message) =>
+          message.clientId === clientId && message.id.startsWith('local:')
+            ? { ...message, status: 'failed', errorKey: key }
+            : message
+        )
+      );
+      Alert.alert(t('messages.errorTitle'), t(key));
+    }
+  }
+
+  /**
+   * Çıkartma (caps) gönderimi: görsel R2'de zaten bir kez yüklenmiş nesnedir,
+   * mesaj yalnızca `send_sticker_message` ile bu nesneye başvurur. Oda medyası
+   * gibi kişinin kendi hesabından gider; hata balonu yeniden denenebilir kalır.
+   */
+  async function deliverSticker(sticker: Sticker) {
+    if (!viewerId) return;
+    const clientId = newClientId();
+    const item: QueuedMessage = {
+      conversationId,
+      clientId,
+      body: null,
+      kind: 'image',
+      replyToId: replyTo?.id ?? null,
+      attachment: stickerOutgoingAttachment(sticker),
+      createdAt: new Date().toISOString(),
+      attempts: 0,
+    };
+    setMessages((prev) => mergeMessages(prev, [buildLocalMessage(item, viewerId)]));
+    setReplyTo(null);
+    requestAnimationFrame(() => {
+      listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    });
+    await enqueueMessage(item).catch(() => undefined);
+    try {
+      const server = await sendMessage(item);
+      await removeQueuedMessage(conversationId, clientId);
+      if (!mountedRef.current) return;
+      setMessages((prev) =>
+        prev.map((message) =>
+          message.clientId === clientId && message.id.startsWith('local:')
+            ? { ...server, status: 'sent' }
+            : message
+        )
+      );
+      markRead();
+    } catch (sendError) {
+      if (!mountedRef.current) return;
+      const key = keyOfError(sendError, 'messages.sendFailed');
+      setMessages((prev) =>
+        prev.map((message) =>
+          message.clientId === clientId && message.id.startsWith('local:')
+            ? { ...message, status: 'failed', errorKey: key }
+            : message
+        )
+      );
+      Alert.alert(t('messages.errorTitle'), t(key));
+    }
+  }
+
   // Fotoğraf/video seçimi DM ile aynı paylaşılan akıştır (`useChatMediaComposer`).
   const composer = useChatMediaComposer(async (group) => {
     await deliverMediaGroup(group);
   });
   const mediaComposerOn = mediaOn && roomPolicy?.settings.allowMedia !== false;
+  const stickersRoomOn = stickersOn && mediaComposerOn && !closed;
+  // Sesli mesaj ve PDF gönderimi: yükleme Worker'a gider, mesaj yukarıdaki
+  // tek-ek yoluyla yazılır. İkisi de medya iznine tabidir.
+  const voiceSender = useVoiceMessageSender(deliverAttachment);
+  const pdfSender = usePdfSender(deliverAttachment);
+  const voiceOn = mediaComposerOn && voiceSender.available && !closed;
+  const attachmentBusy = voiceSender.uploading || pdfSender.busy;
+
+  /** Metin değişiminde imleci günceller; `@etiket` önerileri doğru yerde kalsın. */
+  function handleTextChange(next: string) {
+    const nextCaret = caretAfterEdit(text, next, caretRef.current);
+    setText(next);
+    caretRef.current = nextCaret;
+    setCaret(nextCaret);
+    // Yazarken odadaki diğer üyelere "yazıyor…" sinyali gönder (2,2 sn'de bir).
+    if (!closed && viewerId && next.trim().length > 0) {
+      const now = Date.now();
+      if (now - lastTypingSentRef.current >= 2200) {
+        lastTypingSentRef.current = now;
+        roomTypingRef.current?.sendTyping(viewerId);
+      }
+    }
+  }
+
+  /** Öneriden kişi seçilince aktif `@sorgu`yu `@kullanici ` ile değiştirir. */
+  function insertMention(candidate: MentionCandidate) {
+    if (!activeMention) return;
+    const next = applyMention(text, activeMention, candidate.username);
+    setText(next.text);
+    caretRef.current = next.caret;
+    setCaret(next.caret);
+    requestAnimationFrame(() => {
+      inputRef.current?.focus();
+      inputRef.current?.setSelection(next.caret, next.caret);
+    });
+  }
 
   async function submit(options: { asSelf?: boolean } = {}) {
+    // Girişin üstündeki önizleme şeridinde bekleyen medya varsa gönder düğmesi
+    // onları yollar (oda medyası her zaman kişinin kendi hesabından gider).
+    if (composer.composerAssets.length > 0) {
+      if (!viewerId || closed) return;
+      const mediaReplyId = replyTo?.id ?? null;
+      setReplyTo(null);
+      composer.handleComposerSend(composer.composerAssets, mediaReplyId);
+      return;
+    }
     const body = text.trim();
-    if (!body || sending || !viewerId || closed) return;
+    if (!body || !viewerId || closed) return;
     const clientId = newClientId();
     setText('');
+    caretRef.current = 0;
+    setCaret(0);
     // Liderin varsayılanı ajans kimliğidir; uzun basma “kendi hesabımla” derse
     // aynı metin kişisel yoldan gider. Üyelere anahtar zaten kapalıdır.
     const asAgency = !options.asSelf && Boolean(agencyStamp);
-    await deliverText(body, clientId, asAgency);
+    // Ağ beklemeden iyimser balon anında düşer; ardışık mesajlar birbirini kilitlemez.
+    void deliverText(body, clientId, asAgency);
+  }
+
+  /** Önizleme ekranındaki gönder düğmesi: bekleyen medyayı doğrudan yollar. */
+  function handlePreviewMediaSend() {
+    if (composer.composerAssets.length === 0 || !viewerId || closed) return;
+    const mediaReplyId = replyTo?.id ?? null;
+    setReplyTo(null);
+    composer.handleComposerSend(composer.composerAssets, mediaReplyId);
   }
 
   /** Gönderme düğmesine uzun basma: kimliği seçtirten kaçış yolu. */
   function askIdentity() {
-    if (!text.trim() || sending || closed) return;
+    if (!text.trim() || closed) return;
     if (!agencyStamp) {
       // Tek kimlik var: sorulacak bir şey yok, kural yine de gösterilir.
       Alert.alert(t('rooms.asAgency'), t('rooms.asAgencyHint'));
@@ -743,7 +1393,8 @@ export default function RoomChatScreen() {
     setSheet('identity');
   }
 
-  async function retry(message: ChatMessage) {
+  const retry = useCallback(
+    async (message: ChatMessage) => {
     if (!viewerId) return;
     const item: QueuedMessage = {
       conversationId,
@@ -762,6 +1413,10 @@ export default function RoomChatScreen() {
         width: entry.width ?? undefined,
         height: entry.height ?? undefined,
         metadata: entry.metadata ?? undefined,
+        stickerId: entry.sticker?.id,
+        sticker: entry.sticker ?? undefined,
+        viewOnce: entry.viewOnce || undefined,
+        preview: entry.preview ?? undefined,
       })),
       replyToId: message.replyToId,
       // Balonda ajans damgası varsa yeniden deneme de aynı kimlikle gider.
@@ -788,7 +1443,69 @@ export default function RoomChatScreen() {
         )
       );
     }
-  }
+  },
+    [conversationId, viewerId]
+  );
+
+  /**
+   * Tek kullanımlık ek: sunucu URL'yi yalnızca bu ilk açışta döndürür.
+   * Yerel mesajdaki ek "görüldü" işaretlenir ve içerik görüntüleyicide açılır;
+   * URL durumda tutulmadığı için kapatınca yeniden açılamaz.
+   */
+  const handleOpenViewOnce = useCallback(
+    async (message: ChatMessage, attachment: MessageAttachment) => {
+      const markViewed = () => {
+        setMessages((prev) =>
+          prev.map((entry) =>
+            entry.id !== message.id
+              ? entry
+              : {
+                  ...entry,
+                  attachments: entry.attachments.map((item) =>
+                    item.id === attachment.id ? { ...item, url: '', viewed: true } : item
+                  ),
+                }
+          )
+        );
+      };
+      if (viewOnceOpeningRef.current) return;
+      viewOnceOpeningRef.current = true;
+      try {
+        const opened = await openViewOnceAttachment(attachment.id);
+        markViewed();
+        const active: ActiveViewOnce = {
+          kind: opened.kind === 'video' ? 'video' : 'image',
+          url: opened.url,
+          messageId: message.id,
+          attachmentId: attachment.id,
+        };
+        viewOnceMediaRef.current = active;
+        setViewOnceMedia(active);
+      } catch (openError) {
+        const key = keyOfError(openError, 'messages.viewOnceOpenFailed');
+        if (key === 'messages.viewOnceAlreadyOpened') markViewed();
+        Alert.alert(t('messages.errorTitle'), t(key));
+      } finally {
+        viewOnceOpeningRef.current = false;
+      }
+    },
+    [t]
+  );
+
+  /**
+   * Alıcı görüntüleyiciyi kapatınca ek sunucuda tüketilir, yerel balondan
+   * hemen düşürülür ve realtime UPDATE ile diğer üyelerden de kaldırılır.
+   */
+  const handleCloseViewOnce = useCallback(() => {
+    const current = viewOnceMediaRef.current;
+    viewOnceMediaRef.current = null;
+    setViewOnceMedia(null);
+    if (!current) return;
+    setMessages((prev) =>
+      removeViewOnceAttachment(prev, current.messageId, current.attachmentId)
+    );
+    void consumeViewOnceAttachment(current.attachmentId).catch(() => undefined);
+  }, []);
 
   async function openMembers() {
     setSheet('members');
@@ -884,6 +1601,20 @@ export default function RoomChatScreen() {
     }
   }
 
+  /** Davet kodu yoksa üretir; kodu döndürür (hata halinde null). */
+  async function ensureInviteCode(): Promise<string | null> {
+    if (roomPolicy?.inviteCode) return roomPolicy.inviteCode;
+    try {
+      const fresh = await resetRoomInvite(conversationId);
+      if (!fresh.code) return null;
+      setRoom((prev) => (prev ? { ...prev, room: { ...prev.room, inviteCode: fresh.code } } : prev));
+      return fresh.code;
+    } catch (inviteError) {
+      Alert.alert(t('messages.errorTitle'), t(keyOfError(inviteError, 'rooms.inviteFailed')));
+      return null;
+    }
+  }
+
   async function commitInvite() {
     const code = roomPolicy?.inviteCode;
     if (code) {
@@ -891,14 +1622,61 @@ export default function RoomChatScreen() {
       Alert.alert(t('rooms.inviteCodeLabel'), t('rooms.inviteCopied'));
       return;
     }
+    const fresh = await ensureInviteCode();
+    if (!fresh) return;
+    await Clipboard.setStringAsync(fresh);
+    Alert.alert(t('rooms.inviteCodeLabel'), t('rooms.inviteCopied'));
+  }
+
+  /** Davet bağlantısını panoya kopyalar; kod yoksa önce üretir. */
+  async function handleCopyInviteLink() {
+    const code = await ensureInviteCode();
+    if (!code) return;
+    await Clipboard.setStringAsync(groupInviteLink(conversationId, code));
+    Alert.alert(t('rooms.inviteLinkTitle'), t('rooms.inviteLinkCopied'));
+  }
+
+  /** Davet bağlantısını sistem paylaşım sayfasıyla paylaşır. */
+  async function handleShareInviteLink() {
+    const code = await ensureInviteCode();
+    if (!code) return;
+    const link = groupInviteLink(conversationId, code);
+    const title = roomPolicy?.title || t('rooms.title');
+    try {
+      await Share.share({
+        title: t('rooms.inviteLinkTitle'),
+        message: t('rooms.inviteLinkShareMessage', { title, link }),
+      });
+    } catch (shareError) {
+      Alert.alert(t('messages.errorTitle'), t(keyOfError(shareError, 'rooms.inviteShareFailed')));
+    }
+  }
+
+  async function rotateInviteCode() {
     try {
       const fresh = await resetRoomInvite(conversationId);
+      if (!fresh.code) return;
       setRoom((prev) => (prev ? { ...prev, room: { ...prev.room, inviteCode: fresh.code } } : prev));
-      await Clipboard.setStringAsync(fresh.code);
-      Alert.alert(t('rooms.inviteCodeLabel'), t('rooms.inviteCopied'));
+      Alert.alert(t('rooms.inviteLinkTitle'), t('rooms.inviteLinkResetDone'));
     } catch (inviteError) {
       Alert.alert(t('messages.errorTitle'), t(keyOfError(inviteError, 'rooms.inviteFailed')));
     }
+  }
+
+  /** Eski bağlantıyı geçersiz kılacağı için yöneticiden onay ister. */
+  function handleResetInviteLink() {
+    if (!roomPolicy?.inviteCode) {
+      void rotateInviteCode();
+      return;
+    }
+    Alert.alert(t('rooms.inviteLinkResetTitle'), t('rooms.inviteLinkResetBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('rooms.inviteLinkReset'),
+        style: 'destructive',
+        onPress: () => void rotateInviteCode(),
+      },
+    ]);
   }
 
   function openSettings() {
@@ -1009,6 +1787,35 @@ export default function RoomChatScreen() {
     }
   }
 
+  /** Sahiplik devri: yalnız mevcut sahip yapabilir; eski sahip moderatör olur. */
+  function handleTransferOwner(member: RoomMember) {
+    if (memberBusyId || member.userId === viewerId) return;
+    const name = memberDisplayName(member);
+    Alert.alert(t('rooms.transferOwnerTitle', { name }), t('rooms.transferOwnerBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('rooms.transferOwner'),
+        onPress: () => {
+          void (async () => {
+            setMemberBusyId(member.userId);
+            try {
+              await setRoomMemberRole(conversationId, member.userId, 'owner');
+              await refreshRoomAndMembers();
+              Alert.alert(
+                t('rooms.memberRole'),
+                t('rooms.roleUpdated', { name, role: t('rooms.roleOwner') })
+              );
+            } catch (roleError) {
+              Alert.alert(t('messages.errorTitle'), t(keyOfError(roleError, 'rooms.roleFailed')));
+            } finally {
+              setMemberBusyId(null);
+            }
+          })();
+        },
+      },
+    ]);
+  }
+
   function handleRemoveMember(member: RoomMember) {
     if (memberBusyId || member.userId === viewerId) return;
     const name = memberDisplayName(member);
@@ -1094,7 +1901,7 @@ export default function RoomChatScreen() {
         await refreshRoomAndMembers();
         addSearch.reload();
       } else if (state === 'gender_blocked') {
-        // Sigo Yayıncılar: erkek hesaplar gruba eklenemez (sunucu kuralı).
+        // Sigo Yayıncılar: erkek hesap yalnızca "Moderatör" rolüyle eklenebilir.
         setAddError('rooms.addGenderBlocked');
       } else {
         setAddError('rooms.addFailed');
@@ -1135,7 +1942,7 @@ export default function RoomChatScreen() {
     }
   }
 
-  async function handleDelete(message: ChatMessage) {
+  async function handleDeleteForEveryone(message: ChatMessage) {
     setActionMessage(null);
     setSheet('none');
     try {
@@ -1148,6 +1955,54 @@ export default function RoomChatScreen() {
     } catch (deleteError) {
       Alert.alert(t('messages.errorTitle'), t(keyOfError(deleteError, 'messages.deleteFailed')));
     }
+  }
+
+  /** Yalnızca bu kullanıcının listesinden siler; karşı tarafın mesajı değişmez. */
+  async function handleDeleteForMe(message: ChatMessage) {
+    setActionMessage(null);
+    setSheet('none');
+    try {
+      await deleteMessage(message.id, false);
+      setMessages((prev) => prev.filter((entry) => entry.id !== message.id));
+    } catch (deleteError) {
+      Alert.alert(t('messages.errorTitle'), t(keyOfError(deleteError, 'messages.deleteFailed')));
+    }
+  }
+
+  /** Uzun basılan mesaj için onay ister; kendi mesajında iki silme seçeneği sunar. */
+  function confirmDeleteMessage(message: ChatMessage) {
+    setActionMessage(null);
+    setSheet('none');
+    const canForAll = message.senderId === viewerId && !message.deletedForAll;
+    Alert.alert(t('messages.deleteConfirmTitle'), t('messages.deleteConfirmBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('messages.deleteForMe'),
+        style: 'destructive',
+        onPress: () => void handleDeleteForMe(message),
+      },
+      ...(canForAll
+        ? [
+            {
+              text: t('messages.deleteForAll'),
+              style: 'destructive' as const,
+              onPress: () => void handleDeleteForEveryone(message),
+            },
+          ]
+        : []),
+    ]);
+  }
+
+  /** Moderatör başkasının mesajını silerken onay ister (geri alınamaz). */
+  function handleModeratorDelete(message: ChatMessage) {
+    Alert.alert(t('rooms.moderatorDeleteTitle'), t('rooms.moderatorDeleteBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('messages.delete'),
+        style: 'destructive',
+        onPress: () => void handleDeleteForEveryone(message),
+      },
+    ]);
   }
 
   /**
@@ -1184,14 +2039,33 @@ export default function RoomChatScreen() {
     // basılır, gün değişiminde araya ayıraç girer. DM ekranıyla aynı sıra.
     const result: Row[] = [];
     messages.forEach((message, index) => {
-      result.push({ type: 'message', id: message.id, message });
       const older = messages[index + 1];
+      // Kararlı anahtar: iyimser `local:` satırı sunucu UUID'sine dönüşünce
+      // balon yeniden monte edilmez (titreme/kayma olmaz).
+      const key = message.clientId || message.id;
+      // Aynı gönderenin ardışık mesajlarında üst boşluk kısalır (WhatsApp düzeni).
+      const tightTop = Boolean(
+        older &&
+          older.senderId === message.senderId &&
+          older.kind !== 'system' &&
+          older.kind !== 'call' &&
+          message.kind !== 'system' &&
+          message.kind !== 'call' &&
+          sameDay(message.createdAt, older.createdAt)
+      );
+      result.push({ type: 'message', id: key, message, tightTop });
       if (!older || !sameDay(message.createdAt, older.createdAt)) {
-        result.push({ type: 'date', id: `date-${message.id}`, date: message.createdAt });
+        result.push({ type: 'date', id: `date-${localDayKey(message.createdAt)}`, date: message.createdAt });
       }
     });
     return result;
   }, [messages]);
+
+  useEffect(() => {
+    rowsRef.current = rows;
+  }, [rows]);
+
+  const nextVoiceById = useMemo(() => buildNextVoiceIdMap(messages), [messages]);
 
   // Alıntının çözüldüğü harita: DM ekranıyla aynı davranış — yanıtlanan mesaj
   // yüklenmişse balonun başında görünür, değilse alıntı çizilmez.
@@ -1255,6 +2129,30 @@ export default function RoomChatScreen() {
     });
   }, [peopleById, readersById, readersMessage, readersRemote, t]);
 
+  /** "Henüz görmeyenler": makbuzu düşüp okumamış katılımcılar. */
+  const unreadRows = useMemo<ReaderRow[]>(() => {
+    if (!readersMessage) return [];
+    const readSet = new Set<string>();
+    for (const reader of readersById.get(readersMessage.id) ?? []) readSet.add(reader.id);
+    if (readersRemote && readersRemote.messageId === readersMessage.id) {
+      for (const person of readersRemote.people) readSet.add(person.id);
+    }
+    return unreadIds(readersMessage, viewerId)
+      .filter((id) => !readSet.has(id))
+      .map((id) => {
+        const person = peopleById.get(id);
+        return {
+          id,
+          name: person
+            ? [person.firstName, person.lastName].filter(Boolean).join(' ') || `@${person.username}`
+            : t('rooms.readersUnknown'),
+          username: person?.username ?? null,
+          avatarUrl: person?.avatarUrl ?? null,
+          readAt: null,
+        };
+      });
+  }, [peopleById, readersById, readersMessage, readersRemote, viewerId, t]);
+
   const readersTotal = readersMessage
     ? Math.max(
         readersMessage.readCount ?? 0,
@@ -1270,18 +2168,30 @@ export default function RoomChatScreen() {
    * Yazılmış metin silinmez: WhatsApp'ta da yanıtlamaya geçmek taslağı korur,
    * şerit yalnızca gönderilecek mesajın kimi yanıtladığını söyler.
    */
-  function startRoomReply(message: ChatMessage) {
+  const startRoomReply = useCallback((message: ChatMessage) => {
     setReplyTo(message);
     setSheet('none');
     setActionMessage(null);
     inputRef.current?.focus();
-  }
+  }, []);
+
+  const handleLongPressMessage = useCallback((target: ChatMessage) => {
+    replyFocusOnSheetDismissRef.current = false;
+    // Açılışta klavye kapanır; kart klavye lift animasyonuyla çakışmadan açılır.
+    Keyboard.dismiss();
+    setActionMessage(target);
+    setSheet('message');
+  }, []);
+
+  const handleOpenMedia = useCallback((attachments: MessageAttachment[], index: number) => {
+    setMedia({ attachments, index });
+  }, []);
 
   // Alıntı bloğuna dokunmak yanıtlanan mesaja gider; ters listede indeks en
   // yeniden başladığı için bulunan satır doğrudan kaydırma hedefidir.
   const handleOpenReplyTo = useCallback(
     (target: ChatMessage) => {
-      const index = rows.findIndex(
+      const index = rowsRef.current.findIndex(
         (row) => row.type === 'message' && row.message.id === target.id
       );
       if (index >= 0) {
@@ -1294,7 +2204,7 @@ export default function RoomChatScreen() {
         setFlashMessageId(null);
       }, 1400);
     },
-    [rows]
+    []
   );
 
   /**
@@ -1319,6 +2229,11 @@ export default function RoomChatScreen() {
   // Balondaki gönderen avatarına dokunuş: ajans kimliğiyle yazılmış mesajda
   // avatar ajansın logosudur ve ajans vitrin sayfasına gider; kişisel mesajda
   // gönderenin profiline, kendi mesajımızda kendi profiline gider.
+  const publishersRef = useRef(publishers);
+  useEffect(() => {
+    publishersRef.current = publishers;
+  }, [publishers]);
+
   const handlePressAvatar = useCallback(
     (message: ChatMessage) => {
       const agencyName = message.asAgency?.username?.trim();
@@ -1330,9 +2245,137 @@ export default function RoomChatScreen() {
         router.push('/(tabs)/profile');
         return;
       }
+      // Yayıncılar grubunda yönetici, profil sayfasına gitmeden kişi kartını açar.
+      const live = publishersRef.current;
+      if (live.active && message.senderId) {
+        const stats = live.members[message.senderId] ?? null;
+        setPublisherProfileTarget({
+          userId: message.senderId,
+          name: stats?.name ?? messageSenderName(message),
+          username: stats?.username ?? message.sender.username ?? null,
+          avatarUrl: stats?.avatar_url ?? message.sender.avatarUrl ?? null,
+        });
+        return;
+      }
       openProfile(message.senderId, message.sender.username);
     },
     [openProfile, router, viewerId]
+  );
+
+  const handlePressPublisherSender = useCallback(
+    (message: ChatMessage, stats: PublisherGroupMember | null) => {
+      if (!message.senderId) return;
+      setPublisherProfileTarget({
+        userId: message.senderId,
+        name: stats?.name ?? messageSenderName(message),
+        username: stats?.username ?? message.sender.username ?? null,
+        avatarUrl: stats?.avatar_url ?? message.sender.avatarUrl ?? null,
+      });
+    },
+    []
+  );
+
+  const keyExtractor = useCallback((row: Row) => row.id, []);
+
+  // Satır çizici sabit referanslıdır ve MessageRow memo'ludur: yazı yazmak ya
+  // da yeni mesaj göndermek görünürdeki eski balonları yeniden çizmez.
+  const renderRow = useCallback<ListRenderItem<Row>>(
+    ({ item }) => {
+      /* Gün ayıracı: DM ekranındaki yüzey renkli hap. */
+      if (item.type === 'date') {
+        return (
+          <View style={{ alignItems: 'center', marginVertical: spacing.md }}>
+            <View
+              style={{
+                backgroundColor: colors.surface,
+                borderRadius: radius.full,
+                paddingHorizontal: spacing.md,
+                paddingVertical: 3,
+              }}
+            >
+              <AppText variant="small" color={colors.textSecondary}>
+                {dayLabel(
+                  item.date,
+                  { today: t('messages.today'), yesterday: t('messages.yesterday') },
+                  formatDate
+                )}
+              </AppText>
+            </View>
+          </View>
+        );
+      }
+      const own = item.message.senderId === viewerId;
+      // Okuyan bilgisi: balonun altında "N kişi gördü" satırı yalnız
+      // mesajı denetleyebilen kişiye (kendi mesajı; ajans damgalıysa
+      // yazan kişi veya oda yöneticisi) çizilir. Sunucu da tam listeyi
+      // yalnız onlara verir; satıra dokununca "Görenler" sayfası açılır.
+      const seenCount = Math.max(
+        item.message.readCount ?? 0,
+        readersById.get(item.message.id)?.length ?? 0
+      );
+      const canSeeReaders =
+        seenCount > 0 &&
+        canAuditReaders(item.message, { viewerId, myRank: roomPolicy?.myRank ?? 0 });
+      // Sigo Yayıncılar: yöneticide gönderen başlığına canlı kazanç/aktif
+      // çağrı özeti eklenir; diğer odalarda yalnız ad ve profil bağlantısı.
+      const memberStats = isPublishersRoom
+        ? (publishers.members[item.message.senderId] ?? null)
+        : null;
+      return (
+        <MessageRow
+          message={item.message}
+          own={own}
+          viewerId={viewerId}
+          language={language}
+          replyTo={
+            item.message.replyToId ? (messageById.get(item.message.replyToId) ?? null) : null
+          }
+          isPublishersRoom={Boolean(isPublishersRoom)}
+          memberStats={memberStats}
+          publishersActive={publishers.active}
+          onPressPublisher={handlePressPublisherSender}
+          onLongPress={handleLongPressMessage}
+          onReply={startRoomReply}
+          onOpenReplyTo={handleOpenReplyTo}
+          highlighted={flashMessageId === item.message.id}
+          onRetry={retry}
+          onOpenMedia={handleOpenMedia}
+          onOpenViewOnce={handleOpenViewOnce}
+          onPressAvatar={handlePressAvatar}
+          seenCount={canSeeReaders ? seenCount : 0}
+          onOpenReaders={openReaders}
+          tightTop={item.tightTop}
+          ownBubbleColor={myBubbleColorHex}
+          audioNextMessageId={
+            nextVoiceById.get(item.message.clientId || item.message.id) ?? null
+          }
+        />
+      );
+    },
+    [
+      t,
+      formatDate,
+      viewerId,
+      language,
+      readersById,
+      roomPolicy?.myRank,
+      messageById,
+      isPublishersRoom,
+      publishers.active,
+      publishers.members,
+      flashMessageId,
+      handleLongPressMessage,
+      startRoomReply,
+      handleOpenReplyTo,
+      retry,
+      handleOpenMedia,
+      handleOpenViewOnce,
+      handlePressAvatar,
+      handlePressPublisherSender,
+      openReaders,
+      myBubbleColorHex,
+      nextVoiceById,
+    ]
   );
 
   const title = roomPolicy?.title?.trim() || t('rooms.title');
@@ -1351,6 +2394,20 @@ export default function RoomChatScreen() {
   if (roomPolicy?.role === 'owner') subtitleParts.push(t('rooms.roleOwner'));
   else if (roomPolicy?.role === 'admin') subtitleParts.push(t('rooms.roleAdmin'));
 
+  const typingLabel = (() => {
+    if (typingUsers.length === 0) return null;
+    const source = people.length ? people : members;
+    const names = typingUsers.map((userId) => {
+      const person = source.find((member) => member.userId === userId);
+      if (!person) return t('rooms.typingSomeone');
+      const full = [person.firstName, person.lastName].filter(Boolean).join(' ').trim();
+      if (full) return full;
+      return person.username ? `@${person.username}` : t('rooms.typingSomeone');
+    });
+    if (names.length === 1) return t('rooms.typingOne', { name: names[0] });
+    return t('rooms.typingMany', { count: names.length });
+  })();
+
   const roomAvatar = roomPolicy?.avatarUrl ?? roomPolicy?.agencyLogoUrl ?? null;
   const headerAvatar = ownerName ? (agencyOwner?.avatarUrl ?? null) : roomAvatar;
 
@@ -1365,9 +2422,10 @@ export default function RoomChatScreen() {
             alignItems: 'center',
             gap: spacing.sm,
             paddingHorizontal: spacing.md,
-            paddingVertical: spacing.sm,
+            paddingVertical: 9,
             borderBottomWidth: 1,
             borderBottomColor: colors.border,
+            backgroundColor: colors.background,
           }}
         >
           <Pressable
@@ -1395,12 +2453,16 @@ export default function RoomChatScreen() {
             <Avatar
               uri={headerAvatar}
               name={headerName}
-              size={38}
+              size={40}
               userId={agencyOwner?.id}
             />
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                <AppText variant="body" style={{ fontWeight: '600', flexShrink: 1 }} numberOfLines={1}>
+                <AppText
+                  variant="body"
+                  style={{ fontWeight: '800', flexShrink: 1 }}
+                  numberOfLines={1}
+                >
                   {headerName}
                 </AppText>
                 {roomPolicy?.kind === 'agency' ? (
@@ -1416,10 +2478,33 @@ export default function RoomChatScreen() {
                   <Badge label={t('rooms.badgeCourt')} tone="warning" />
                 ) : null}
                 {roomPolicy?.settings.systemRoom === 'publishers' ? (
-                  <Badge label={t('rooms.badgePublishers')} tone="success" />
+                  /* Telegram'daki doğrulanmış rozet gibi: uzun etiket yerine
+                     başlığın yanında kompakt onay işareti; ad tam sığar. */
+                  <View accessible accessibilityLabel={t('rooms.badgePublishers')}>
+                    <Ionicons name="checkmark-circle" size={16} color={colors.accent} />
+                  </View>
                 ) : null}
               </View>
-              {subtitleParts.length ? (
+              {typingLabel ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <View
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: 3,
+                      backgroundColor: colors.accent,
+                    }}
+                  />
+                  <AppText
+                    variant="small"
+                    color={colors.accent}
+                    style={{ fontWeight: '700' }}
+                    numberOfLines={1}
+                  >
+                    {typingLabel}
+                  </AppText>
+                </View>
+              ) : subtitleParts.length ? (
                 <AppText variant="small" color={colors.muted} numberOfLines={1}>
                   {subtitleParts.join(' · ')}
                 </AppText>
@@ -1427,6 +2512,46 @@ export default function RoomChatScreen() {
             </View>
           </Pressable>
 
+          {hasTopCards ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t(
+                topCardsVisible ? 'rooms.hideTopCards' : 'rooms.showTopCards'
+              )}
+              hitSlop={8}
+              onPress={topCards.toggle}
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 18,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons
+                name={topCardsVisible ? 'eye-off-outline' : 'eye-outline'}
+                size={20}
+                color={colors.text}
+              />
+            </Pressable>
+          ) : null}
+          {canAdminChats && isPublishersRoom ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('publishers.adminChats')}
+              hitSlop={8}
+              onPress={() => router.push('/admin/chats' as Href)}
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 18,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="chatbubbles-outline" size={20} color={colors.text} />
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('rooms.membersTitle')}
@@ -1460,21 +2585,69 @@ export default function RoomChatScreen() {
         </View>
 
         {banner ? (
-          <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }}>
+          <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>
             <Notice tone={banner.tone} message={banner.message} />
           </View>
         ) : null}
-
-        {roomPolicy?.settings.systemRoom === 'publishers' &&
-        roomPolicy.settings.publisherSuggestions !== false &&
-        viewerId ? (
-          /* Sigo Yayıncılar: yükleme yapan erkek önerileri her zaman ilk sırada,
-             sohbet listesinin (ters FlatList) dışında sabit durur. Sunucu yalnız
-             bu gruptaki kadın yayıncılara öneri döner; diğer herkese boş gelir. */
-          <View style={{ paddingHorizontal: spacing.lg }}>
-            <PublisherSuggestionsStrip viewerId={viewerId} />
+        {stickerNotice ? (
+          <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>
+            <Notice tone={stickerNotice.tone} message={stickerNotice.message} />
           </View>
         ) : null}
+
+        <View
+          style={
+            !musicSheetOpen && (keyboardOpen || !topCardsVisible)
+              ? { display: 'none' }
+              : undefined
+          }
+        >
+        {roomVoiceOn && conversationId && !roomPolicy?.archived && !roomPolicy?.left && !roomPolicy?.banned ? (
+          /* Sesli sohbet şeridi: başlığın hemen altında, o an sohbette olanların
+             modern avatarları ve tek dokunuşluk "Katıl" düğmesi. Şerit yokken
+             (özellik kapalı / sunucu hazır değil) hiçbir şey çizilmez. */
+          <RoomVoiceStrip
+            conversationId={conversationId}
+            onOpen={() => openVoiceRoom(conversationId, title)}
+            onPressParticipant={(participant) => {
+              if (participant.is_me) {
+                openVoiceRoom(conversationId, title);
+                return;
+              }
+              openProfile(participant.user_id, participant.username);
+            }}
+          />
+        ) : null}
+
+        {roomVoiceOn && conversationId && !roomPolicy?.archived && !roomPolicy?.left && !roomPolicy?.banned ? (
+          <RoomMusicGroupBar
+            conversationId={conversationId}
+            onJoinVoice={() => openVoiceRoom(conversationId, title)}
+            onSheetOpenChange={setMusicSheetOpen}
+          />
+        ) : null}
+
+        {publishers.active ? (
+          <PublishersLiveStrip
+            members={publishers.members}
+            onPressTotal={() => setEarningsOpen(true)}
+          />
+        ) : null}
+
+        {roomPolicy?.settings.systemRoom === 'publishers' && viewerId ? (
+          /* Sigo Yayıncılar: yükleme yapan erkeklerin modern avatarları her
+             zaman ilk sırada, sohbet listesinin (ters FlatList) dışında sabit
+             durur. Sunucu normalde yalnız bu gruptaki kadın yayıncılara öneri
+             döner; yönetici tüm adayları görür, tek tek gizler ve şeridi
+             tamamen kapatabilir. Kapalıyken kadın yayıncılara hiç çizilmez. */
+          <PublisherSuggestionsStrip
+            viewerId={viewerId}
+            enabled={roomPolicy.settings.publisherSuggestions !== false}
+            canManage={canManagePublisherSuggestions}
+            onReloadRoom={() => void loadRoom({ silent: true })}
+          />
+        ) : null}
+        </View>
 
         {loading ? (
           /* DM ekranındaki gibi balon iskeleti: tek spinner yerine sohbetin
@@ -1502,8 +2675,10 @@ export default function RoomChatScreen() {
             <Button label={t('common.retry')} variant="secondary" onPress={() => void loadRoom()} />
           </View>
         ) : (
-          <FlatList
-            ref={listRef}
+          <View style={{ flex: 1 }}>
+            {isPublishersRoom ? <PublisherWallpaper /> : null}
+            <FlatList
+              ref={listRef}
             data={rows}
             inverted
             onScrollToIndexFailed={(info) => {
@@ -1514,14 +2689,16 @@ export default function RoomChatScreen() {
                 animated: true,
               });
             }}
-            keyExtractor={(row) => row.id}
+            keyExtractor={keyExtractor}
             contentContainerStyle={{
-              paddingHorizontal: spacing.lg,
+              paddingHorizontal: spacing.md,
               paddingTop: spacing.sm,
               paddingBottom: spacing.md,
               flexGrow: 1,
             }}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+            showsVerticalScrollIndicator={false}
             onScroll={(event) => setAtBottom(event.nativeEvent.contentOffset.y < 120)}
             scrollEventThrottle={120}
             onEndReached={() => void loadMore()}
@@ -1529,66 +2706,8 @@ export default function RoomChatScreen() {
             initialNumToRender={14}
             maxToRenderPerBatch={14}
             windowSize={7}
-            renderItem={({ item }) => {
-              /* Gün ayıracı: DM ekranındaki yüzey renkli hap. */
-              if (item.type === 'date') {
-                return (
-                  <View style={{ alignItems: 'center', marginVertical: spacing.md }}>
-                    <View
-                      style={{
-                        backgroundColor: colors.surface,
-                        borderRadius: radius.full,
-                        paddingHorizontal: spacing.md,
-                        paddingVertical: 3,
-                      }}
-                    >
-                      <AppText variant="small" color={colors.textSecondary}>
-                        {dayLabel(
-                          item.date,
-                          { today: t('messages.today'), yesterday: t('messages.yesterday') },
-                          formatDate
-                        )}
-                      </AppText>
-                    </View>
-                  </View>
-                );
-              }
-              const own = item.message.senderId === viewerId;
-              // Okuyan bilgisi: balonun altında "N kişi gördü" satırı yalnız
-              // mesajı denetleyebilen kişiye (kendi mesajı; ajans damgalıysa
-              // yazan kişi veya oda yöneticisi) çizilir. Sunucu da tam listeyi
-              // yalnız onlara verir; satıra dokununca "Görenler" sayfası açılır.
-              const seenCount = Math.max(
-                item.message.readCount ?? 0,
-                readersById.get(item.message.id)?.length ?? 0
-              );
-              const canSeeReaders =
-                seenCount > 0 &&
-                canAuditReaders(item.message, { viewerId, myRank: roomPolicy?.myRank ?? 0 });
-              return (
-                <MessageRow
-                  message={item.message}
-                  own={own}
-                  viewerId={viewerId}
-                  language={language}
-                  replyTo={
-                    item.message.replyToId ? (messageById.get(item.message.replyToId) ?? null) : null
-                  }
-                  onLongPress={(target) => {
-                    setActionMessage(target);
-                    setSheet('message');
-                  }}
-                  onReply={startRoomReply}
-                  onOpenReplyTo={handleOpenReplyTo}
-                  highlighted={flashMessageId === item.message.id}
-                  onRetry={(target) => void retry(target)}
-                  onOpenMedia={(attachments, index) => setMedia({ attachments, index })}
-                  onPressAvatar={handlePressAvatar}
-                  seenCount={canSeeReaders ? seenCount : 0}
-                  onOpenReaders={openReaders}
-                />
-              );
-            }}
+            updateCellsBatchingPeriod={40}
+            renderItem={renderRow}
             ListFooterComponent={
               <>
                 {roomPolicy?.settings.oversight ? (
@@ -1641,53 +2760,48 @@ export default function RoomChatScreen() {
                   </View>
                 ) : null}
                 {roomPolicy?.settings.systemRoom === 'publishers' ? (
-                  /* Sigo Yayıncılar tanıtım kartı: oda Sigo tarafından yönetilir,
-                     üyelik yayıncı onayıyla gelir, bildirimler sessiz kanaldan
-                     çalar. Ters listede alt bileşen sohbetin en üstünde durur. */
+                  /* Sigo Yayıncılar tanıtım kartı: Telegram'daki grup açıklama
+                     kartı gibi sade yüzeyli, koyu reklam bandı değil. Ters
+                     listede alt bileşen sohbetin en üstünde durur. */
                   <View
                     style={{
+                      alignSelf: 'center',
+                      maxWidth: '92%',
                       borderRadius: radius.lg,
-                      overflow: 'hidden',
+                      backgroundColor: colors.surface,
                       borderWidth: 1,
-                      borderColor: 'rgba(129,140,248,0.45)',
+                      borderColor: colors.border,
+                      padding: spacing.md,
+                      gap: 6,
                       marginVertical: spacing.sm,
+                      shadowColor: colors.text,
+                      shadowOpacity: 0.05,
+                      shadowRadius: 6,
+                      shadowOffset: { width: 0, height: 1 },
+                      elevation: 1,
                     }}
                   >
-                    <LinearGradient
-                      colors={['#0F172A', '#1E3A8A', '#4338CA']}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
-                      style={StyleSheet.absoluteFill}
-                    />
-                    <View style={{ padding: spacing.md, gap: 6 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                        <View
-                          style={{
-                            width: 30,
-                            height: 30,
-                            borderRadius: 15,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            backgroundColor: 'rgba(165,180,252,0.2)',
-                            borderWidth: 1,
-                            borderColor: 'rgba(165,180,252,0.55)',
-                          }}
-                        >
-                          <Ionicons name="megaphone" size={16} color="#C7D2FE" />
-                        </View>
-                        <AppText
-                          variant="body"
-                          color="#FFFFFF"
-                          style={{ fontWeight: '800', flex: 1 }}
-                          numberOfLines={2}
-                        >
-                          {t('rooms.publishersCardTitle')}
-                        </AppText>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                      <View
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: 16,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: colors.accentSoft,
+                        }}
+                      >
+                        <Ionicons name="megaphone" size={16} color={colors.accent} />
                       </View>
-                      <AppText variant="small" color="rgba(255,255,255,0.88)" style={{ lineHeight: 18 }}>
-                        {t('rooms.publishersCardBody')}
+                      <AppText variant="body" style={{ fontWeight: '700', flex: 1 }} numberOfLines={1}>
+                        {t('rooms.publishersCardTitle')}
                       </AppText>
+                      <Ionicons name="checkmark-circle" size={16} color={colors.accent} />
                     </View>
+                    <AppText variant="small" color={colors.textSecondary} style={{ lineHeight: 18 }}>
+                      {t('rooms.publishersCardBody')}
+                    </AppText>
                   </View>
                 ) : null}
                 {roomPolicy?.settings.court ? (
@@ -1766,16 +2880,30 @@ export default function RoomChatScreen() {
                   justifyContent: 'center',
                   transform: [{ scaleY: -1 }],
                   paddingVertical: spacing.xxl,
-                  gap: spacing.sm,
+                  gap: spacing.md,
                 }}
               >
-                <Ionicons name="people-outline" size={34} color={colors.muted} />
-                <AppText variant="body" color={colors.muted}>
+                <View
+                  style={{
+                    width: 68,
+                    height: 68,
+                    borderRadius: 34,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                  }}
+                >
+                  <Ionicons name="chatbubbles-outline" size={30} color={colors.accent} />
+                </View>
+                <AppText variant="caption" color={colors.muted} style={{ textAlign: 'center' }}>
                   {t('messages.chatEmpty')}
                 </AppText>
               </View>
             }
           />
+          </View>
         )}
 
         {/* En alta dön: DM ekranındaki aynı yüzen düğme. */}
@@ -1807,15 +2935,17 @@ export default function RoomChatScreen() {
           </Pressable>
         ) : null}
 
-        {/* Yazma alanı: DM ekranındaki blokla birebir aynı — solda “+”, ortada
-            yüzey renkli giriş, sağda dairesel gönderme düğmesi; medya şeridi ve
-            yanıt önizlemesi girişin hemen üstünde aynı bloğun içinde durur. */}
+        {/* Yazma alanı: Telegram tarzı — solda ataç, ortada yüzey renkli
+            yuvarlak giriş, sağda dairesel gönderme düğmesi; zemin duvar
+            kâğıdından ayrı dursun diye arka plan rengiyle kapanır. */}
         <View
           style={{
             borderTopWidth: 1,
             borderTopColor: colors.border,
+            backgroundColor: colors.background,
             paddingHorizontal: spacing.md,
-            paddingBottom: keyboardHeight > 0 ? 0 : insets.bottom > 0 ? insets.bottom : 0,
+            paddingTop: 6,
+            paddingBottom: keyboardHeight > 0 ? spacing.xs : Math.max(insets.bottom, spacing.sm),
           }}
         >
           {replyTo ? (
@@ -1831,86 +2961,248 @@ export default function RoomChatScreen() {
             />
           ) : null}
 
+          {composer.composerAssets.length > 0 ? (
+            <ComposerMediaStrip
+              assets={composer.composerAssets}
+              onPreview={composer.openComposerPreview}
+              onRemove={composer.removeComposerAsset}
+              onToggleViewOnce={composer.toggleComposerViewOnce}
+              onPickMore={composer.openMediaSheet}
+            />
+          ) : null}
+
+          {pdfSender.busy ? (
+            <View style={{ paddingTop: spacing.xs }}>
+              <AttachmentSendBar
+                icon="document-text-outline"
+                label={t('messages.pdfUploading', {
+                  percent: Math.round(pdfSender.progress * 100),
+                })}
+                progress={pdfSender.progress}
+              />
+            </View>
+          ) : null}
+
+          {!closed &&
+          !voiceSender.recording &&
+          !voiceSender.draft &&
+          activeMention &&
+          mentionMatches.length > 0 ? (
+            <MentionSuggestions candidates={mentionMatches} onSelect={insertMention} />
+          ) : null}
+
           {!closed ? (
+            voiceSender.recording || voiceSender.draft ? (
+              <VoiceRecorderBar
+                mode={voiceSender.draft ? 'preview' : 'recording'}
+                durationMs={
+                  voiceSender.draft ? voiceSender.previewPositionMs : voiceSender.durationMs
+                }
+                totalMs={voiceSender.draft?.durationMs}
+                preparing={voiceSender.preparing}
+                playing={voiceSender.previewPlaying}
+                uploading={voiceSender.uploading}
+                uploadProgress={voiceSender.uploadProgress}
+                onCancel={() => void voiceSender.cancel()}
+                onStop={() => void voiceSender.stopRecording()}
+                onTogglePlay={() => void voiceSender.togglePreview()}
+                onSend={() => void voiceSender.sendDraft()}
+              />
+            ) : (
             <View
               style={{
                 flexDirection: 'row',
                 alignItems: 'flex-end',
-                gap: spacing.sm,
+                gap: 8,
                 paddingTop: spacing.xs,
-                paddingBottom: spacing.sm,
+                paddingBottom: 2,
               }}
             >
-              {mediaComposerOn ? (
+              {stickersRoomOn ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={t('messages.addMedia')}
-                  onPress={composer.openMediaSheet}
-                  style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 19,
+                  accessibilityLabel={t('stickers.title')}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setStickerOpen(true);
+                  }}
+                  style={({ pressed }) => ({
+                    width: 40,
+                    height: 40,
+                    borderRadius: 20,
                     alignItems: 'center',
                     justifyContent: 'center',
                     backgroundColor: colors.surface,
-                  }}
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    opacity: pressed ? 0.72 : 1,
+                  })}
                 >
-                  <Ionicons name="add" size={22} color={colors.accent} />
+                  <Ionicons name="happy-outline" size={21} color={colors.accent} />
                 </Pressable>
               ) : null}
 
-              <TextInput
-                ref={inputRef}
-                value={text}
-                onChangeText={setText}
-                placeholder={t('rooms.sendPlaceholder')}
-                placeholderTextColor={colors.muted}
-                multiline
-                maxLength={4000}
-                submitBehavior="newline"
-                style={{
-                  flex: 1,
-                  minHeight: 40,
-                  maxHeight: 110,
-                  borderRadius: radius.lg,
-                  backgroundColor: colors.surface,
-                  paddingHorizontal: spacing.md,
-                  paddingTop: 10,
-                  paddingBottom: 10,
-                  fontSize: 15,
-                  color: colors.text,
-                  textAlign: isRTL ? 'right' : 'left',
-                  writingDirection: isRTL ? 'rtl' : 'ltr',
-                }}
-              />
-              {/* Uzun basma: lider için kimlik kaçış yolu ("kendi hesabımla"). */}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('messages.send')}
-                accessibilityHint={agencyStamp ? t('rooms.identityAskTitle') : undefined}
-                disabled={!text.trim() || sending}
-                onPress={() => void submit()}
-                onLongPress={askIdentity}
-                style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 20,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: text.trim() && !sending ? colors.accent : colors.surfaceStrong,
-                }}
-              >
-                {sending ? (
-                  <ActivityIndicator size="small" color={colors.onPrimary} />
-                ) : (
+              <View style={{ flex: 1, justifyContent: 'center' }}>
+                <TextInput
+                  ref={inputRef}
+                  value={text}
+                  onChangeText={handleTextChange}
+                  onSelectionChange={(event) => {
+                    const nextCaret = event.nativeEvent.selection.end;
+                    caretRef.current = nextCaret;
+                    if (nextCaret !== caret) setCaret(nextCaret);
+                  }}
+                  placeholder={t('rooms.sendPlaceholder')}
+                  placeholderTextColor={colors.muted}
+                  multiline
+                  maxLength={4000}
+                  submitBehavior="newline"
+                  style={{
+                    minHeight: 42,
+                    maxHeight: 112,
+                    borderRadius: 21,
+                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    paddingLeft: spacing.md,
+                    paddingRight: mediaComposerOn
+                      ? cameraPhotoOn || cameraVideoOn
+                        ? 86
+                        : 46
+                      : spacing.md,
+                    paddingTop: 11,
+                    paddingBottom: 11,
+                    fontSize: 15,
+                    color: colors.text,
+                    textAlign: isRTL ? 'right' : 'left',
+                    writingDirection: isRTL ? 'rtl' : 'ltr',
+                  }}
+                />
+                {mediaComposerOn ? (
+                  <View
+                    pointerEvents="box-none"
+                    style={{
+                      position: 'absolute',
+                      right: 4,
+                      top: 0,
+                      bottom: 0,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t('messages.addMedia')}
+                      hitSlop={4}
+                      onPress={composer.openMediaSheet}
+                      style={({ pressed }) => ({
+                        width: 34,
+                        height: 34,
+                        borderRadius: 17,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        opacity: pressed ? 0.68 : 1,
+                      })}
+                    >
+                      <Ionicons name="attach-outline" size={21} color={colors.textSecondary} />
+                    </Pressable>
+                    {cameraPhotoOn || cameraVideoOn ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t(cameraPhotoOn ? 'feed.cameraPhoto' : 'feed.recordVideo')}
+                        hitSlop={4}
+                        onPress={() =>
+                          void composer.openCamera(cameraPhotoOn ? 'image' : 'video')
+                        }
+                        style={({ pressed }) => ({
+                          width: 34,
+                          height: 34,
+                          borderRadius: 17,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          opacity: pressed ? 0.68 : 1,
+                        })}
+                      >
+                        <Ionicons name="camera-outline" size={21} color={colors.textSecondary} />
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+
+              {!text.trim() && voiceOn && composer.composerAssets.length === 0 ? (
+                /* Metin yokken gönderme düğmesi yeşil mikrofon olur: basınca ses
+                   kaydı başlar, kayıt önizlemesi girişin yerini alır. */
+                <Pressable
+                  key="composer-voice"
+                  accessibilityRole="button"
+                  accessibilityLabel={t('messages.recordVoice')}
+                  disabled={voiceSender.preparing || attachmentBusy}
+                  onPress={() => {
+                    // Gönderimden hemen sonra düğme mikrofon olarak yeniden
+                    // çizilse de aynı dokunuşun kaydı başlatmasını engelle.
+                    if (Date.now() - lastSendPressAtRef.current < 700) return;
+                    void voiceSender.start();
+                  }}
+                  hitSlop={4}
+                  style={({ pressed }) => ({
+                    width: 44,
+                    height: 44,
+                    borderRadius: 22,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor:
+                      voiceSender.preparing || attachmentBusy
+                        ? colors.surfaceStrong
+                        : colors.success,
+                    opacity: pressed ? 0.84 : 1,
+                  })}
+                >
+                  {voiceSender.preparing ? (
+                    <ActivityIndicator size="small" color={colors.muted} />
+                  ) : (
+                    <Ionicons name="mic" size={21} color={colors.onPrimary} />
+                  )}
+                </Pressable>
+              ) : (
+                /* Uzun basma: lider için kimlik kaçış yolu ("kendi hesabımla"). */
+                <Pressable
+                  key="composer-send"
+                  accessibilityRole="button"
+                  accessibilityLabel={t('messages.send')}
+                  accessibilityHint={agencyStamp ? t('rooms.identityAskTitle') : undefined}
+                  disabled={!text.trim() && composer.composerAssets.length === 0}
+                  onPress={() => {
+                    lastSendPressAtRef.current = Date.now();
+                    void submit();
+                  }}
+                  onLongPress={askIdentity}
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 22,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor:
+                      text.trim() || composer.composerAssets.length > 0
+                        ? colors.accent
+                        : colors.surfaceStrong,
+                  }}
+                >
                   <Ionicons
-                    name="send"
+                    name="paper-plane"
                     size={19}
-                    color={text.trim() ? colors.onPrimary : colors.muted}
+                    color={
+                      text.trim() || composer.composerAssets.length > 0
+                        ? colors.onPrimary
+                        : colors.muted
+                    }
+                    style={isRTL ? undefined : { marginLeft: -2 }}
                   />
-                )}
-              </Pressable>
+                </Pressable>
+              )}
             </View>
+            )
           ) : null}
         </View>
 
@@ -1928,23 +3220,170 @@ export default function RoomChatScreen() {
           setSheet('none');
           setActionMessage(null);
         }}
+        dismissKeyboardOnHide={false}
+        keyboardAware={false}
+        onDismiss={() => {
+          if (!replyFocusOnSheetDismissRef.current) return;
+          replyFocusOnSheetDismissRef.current = false;
+          inputRef.current?.focus();
+        }}
       >
         {actionMessage ? (
           <>
+            {actionSticker ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: spacing.md,
+                  padding: spacing.sm,
+                  marginBottom: spacing.xs,
+                  borderRadius: radius.md,
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                }}
+              >
+                <Image
+                  source={{ uri: actionSticker.url }}
+                  style={{
+                    width: STICKER_ACTION_PREVIEW_SIZE,
+                    height: STICKER_ACTION_PREVIEW_SIZE,
+                  }}
+                  contentFit="contain"
+                  transition={100}
+                />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <AppText variant="body" numberOfLines={1} style={{ fontWeight: '700' }}>
+                    {stickerCreatorLabel(actionSticker)
+                      ? t('stickers.stickerOf', {
+                          creator: stickerCreatorLabel(actionSticker),
+                        })
+                      : t('stickers.unknownCreator')}
+                  </AppText>
+                  {actionSticker.creatorUsername && actionSticker.creatorName ? (
+                    <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
+                      @{actionSticker.creatorUsername}
+                    </AppText>
+                  ) : null}
+                  {actionSticker.packTitle ? (
+                    <AppText variant="caption" color={colors.muted} numberOfLines={1}>
+                      {t('stickers.fromPack', { pack: actionSticker.packTitle })}
+                    </AppText>
+                  ) : null}
+                </View>
+              </View>
+            ) : null}
+            {actionSticker ? (
+              <SheetAction
+                icon="download-outline"
+                label={t('stickers.addToLibrary')}
+                onPress={() => {
+                  const target = actionSticker;
+                  setSheet('none');
+                  setActionMessage(null);
+                  void handleSaveSticker(target);
+                }}
+              />
+            ) : null}
             <SheetAction
               icon="chatbox-outline"
               label={t('messages.reply')}
               onPress={() => {
                 replyTick();
+                replyFocusOnSheetDismissRef.current = true;
                 startRoomReply(actionMessage);
+                if (Platform.OS === 'android') {
+                  setTimeout(() => {
+                    if (!replyFocusOnSheetDismissRef.current) return;
+                    replyFocusOnSheetDismissRef.current = false;
+                    inputRef.current?.focus();
+                  }, 240);
+                }
               }}
             />
-            {actionMessage.senderId === viewerId ? (
+            {actionMessage.body ? (
+              <SheetAction
+                icon="copy-outline"
+                label={t('messages.copy')}
+                onPress={() => {
+                  const body = actionMessage.body ?? '';
+                  void Clipboard.setStringAsync(body);
+                  setSheet('none');
+                  setActionMessage(null);
+                }}
+              />
+            ) : null}
+            {actionLinks.length > 0 ? (
+              <>
+                {actionLinks.slice(0, 3).map((link) => (
+                  <SheetAction
+                    key={link.href}
+                    icon="open-outline"
+                    label={
+                      actionLinks.length > 1
+                        ? `${t('messages.openLink')} · ${link.host}`
+                        : t('messages.openLink')
+                    }
+                    onPress={() => {
+                      openMessageLink(link);
+                      setSheet('none');
+                      setActionMessage(null);
+                    }}
+                  />
+                ))}
+                <SheetAction
+                  icon="link-outline"
+                  label={t('messages.copyLink')}
+                  onPress={() => {
+                    void Clipboard.setStringAsync(linkCopyValue(actionLinks[0]));
+                    setSheet('none');
+                    setActionMessage(null);
+                  }}
+                />
+                {actionLinks.some((link) => link.kind === 'web') ? (
+                  <SheetAction
+                    icon="globe-outline"
+                    label={t('messages.openInBrowser')}
+                    onPress={() => {
+                      openMessageLinkExternally(actionLinks.find((link) => link.kind === 'web'));
+                      setSheet('none');
+                      setActionMessage(null);
+                    }}
+                  />
+                ) : null}
+              </>
+            ) : null}
+            {deleteMessageOn &&
+            actionMessage.senderId === viewerId &&
+            !actionMessage.deletedForAll ? (
               <SheetAction
                 icon="trash-outline"
                 label={t('messages.delete')}
                 tone="danger"
-                onPress={() => void handleDelete(actionMessage)}
+                onPress={() => confirmDeleteMessage(actionMessage)}
+              />
+            ) : null}
+            {deleteMessageOn &&
+            actionMessage.senderId !== viewerId &&
+            actionMessage.kind !== 'system' &&
+            !actionMessage.deletedForAll ? (
+              <SheetAction
+                icon="trash-outline"
+                label={t('messages.deleteForMe')}
+                tone="danger"
+                onPress={() => confirmDeleteMessage(actionMessage)}
+              />
+            ) : null}
+            {canModerate &&
+            actionMessage.senderId !== viewerId &&
+            actionMessage.kind !== 'system' &&
+            !actionMessage.deletedForAll ? (
+              <SheetAction
+                icon="trash-outline"
+                label={t('rooms.moderatorDelete')}
+                tone="danger"
+                onPress={() => handleModeratorDelete(actionMessage)}
               />
             ) : null}
             {actionMessage.status === 'sent' &&
@@ -1974,8 +3413,7 @@ export default function RoomChatScreen() {
             {/* Eskiden bu satır yalnız GELLEN mesajlarda çiziliyordu; oysa
                 sunucu listeyi yazan hesaptan başkasına vermiyor. Artık satır
                 balonu denetleyebilen herkese, denetleyemediğine hiç çıkmaz. */}
-            {actionSeenCount > 0 &&
-            canAuditReaders(actionMessage, { viewerId, myRank: roomPolicy?.myRank ?? 0 }) ? (
+            {canAuditReaders(actionMessage, { viewerId, myRank: roomPolicy?.myRank ?? 0 }) ? (
               <SheetAction
                 icon="eye-outline"
                 label={t('rooms.viewedBy', { count: actionSeenCount })}
@@ -2046,7 +3484,22 @@ export default function RoomChatScreen() {
             onPress={() => composer.runMediaAction(() => composer.openCamera('video'))}
           />
         ) : null}
+        <SheetAction
+          icon="document-text-outline"
+          label={t('messages.attachPdf')}
+          onPress={() => composer.runMediaAction(pdfSender.pickAndSend)}
+        />
       </BottomSheet>
+
+      <StickerPicker
+        visible={stickerOpen && stickersRoomOn}
+        onClose={() => setStickerOpen(false)}
+        onSend={(sticker) => {
+          void deliverSticker(sticker);
+        }}
+        onOpenManage={() => router.push('/settings/stickers')}
+        onOpenDiscover={() => router.push({ pathname: '/settings/stickers', params: { tab: 'discover' } })}
+      />
 
       <BottomSheet visible={sheet === 'members'} title={t('rooms.membersTitle')} onClose={() => setSheet('none')}>
         <Input
@@ -2058,6 +3511,23 @@ export default function RoomChatScreen() {
           returnKeyType="search"
           style={{ height: 42, marginBottom: spacing.sm }}
         />
+        {members.length > 0 ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              marginBottom: spacing.sm,
+            }}
+          >
+            <View
+              style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.success }}
+            />
+            <AppText variant="caption" color={colors.textSecondary}>
+              {t('rooms.onlineCount', { count: onlineCount })}
+            </AppText>
+          </View>
+        ) : null}
         {canModerate ? (
           <Button
             label={t('rooms.addMembers')}
@@ -2079,6 +3549,10 @@ export default function RoomChatScreen() {
             data={members}
             keyExtractor={(item) => item.userId}
             style={{ maxHeight: 380 }}
+            initialNumToRender={8}
+            maxToRenderPerBatch={8}
+            windowSize={5}
+            updateCellsBatchingPeriod={40}
             keyboardShouldPersistTaps="handled"
             renderItem={({ item }) => {
               const active = !item.bannedAt;
@@ -2086,42 +3560,147 @@ export default function RoomChatScreen() {
               const manageable =
                 canModerate && active && item.userId !== viewerId && item.role !== 'owner';
               const muted = isMemberMuted(item);
+              const stats = publishers.active
+                ? (publishers.members[item.userId] ?? null)
+                : null;
+              const canOpenPublisherCard = publishers.active && Boolean(item.userId);
               return (
                 <View style={{ paddingVertical: 8, gap: 6 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-                    <Avatar uri={item.avatarUrl} name={item.username} size={34} userId={item.userId} />
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <AppText variant="body" numberOfLines={1} style={{ fontWeight: '600' }}>
-                        {memberDisplayName(item)}
-                      </AppText>
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 6,
-                          flexWrap: 'wrap',
-                          marginTop: 1,
-                        }}
-                      >
-                        {item.username ? (
-                          <AppText variant="small" color={colors.muted} numberOfLines={1}>
-                            @{item.username}
-                          </AppText>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        canOpenPublisherCard
+                          ? t('publishers.openProfile', { name: memberDisplayName(item) })
+                          : undefined
+                      }
+                      disabled={!canOpenPublisherCard}
+                      onPress={() => {
+                        if (!canOpenPublisherCard) return;
+                        const target: PublisherProfileTarget = {
+                          userId: item.userId,
+                          name: memberDisplayName(item),
+                          username: item.username ?? null,
+                          avatarUrl: item.avatarUrl ?? null,
+                        };
+                        // Üyeler sheet'i kapanış animasyonunu bitirmeden ikinci
+                        // modal açmamak için kısa gecikmeyle kişi kartı açılır.
+                        setSheet('none');
+                        setTimeout(() => setPublisherProfileTarget(target), 240);
+                      }}
+                      style={{
+                        flex: 1,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: spacing.md,
+                      }}
+                    >
+                      <Avatar uri={item.avatarUrl} name={item.username} size={34} userId={item.userId} />
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <AppText variant="body" numberOfLines={1} style={{ fontWeight: '600' }}>
+                          {memberDisplayName(item)}
+                        </AppText>
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 6,
+                            flexWrap: 'wrap',
+                            marginTop: 1,
+                          }}
+                        >
+                          {item.username ? (
+                            <AppText variant="small" color={colors.muted} numberOfLines={1}>
+                              @{item.username}
+                            </AppText>
+                          ) : null}
+                          {item.bannedAt ? (
+                            <AppText variant="small" color={colors.danger}>
+                              {t('rooms.memberBanned')}
+                            </AppText>
+                          ) : item.role ? (
+                            <AppText variant="small" color={colors.textSecondary}>
+                              {t(memberRoleKey(item.role))}
+                            </AppText>
+                          ) : null}
+                          {active && muted ? (
+                            <Ionicons name="mic-off-outline" size={15} color={colors.danger} />
+                          ) : null}
+                        </View>
+                        {active && (item.online || item.lastSeenAt) ? (
+                          <View
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 4,
+                              marginTop: 2,
+                            }}
+                          >
+                            {item.online ? (
+                              <View
+                                style={{
+                                  width: 7,
+                                  height: 7,
+                                  borderRadius: 4,
+                                  backgroundColor: colors.success,
+                                }}
+                              />
+                            ) : (
+                              <Ionicons name="time-outline" size={12} color={colors.muted} />
+                            )}
+                            <AppText
+                              variant="small"
+                              color={item.online ? colors.success : colors.muted}
+                              numberOfLines={1}
+                            >
+                              {item.online
+                                ? t('rooms.online')
+                                : t('rooms.lastSeen', {
+                                    time: stampLabel(item.lastSeenAt, formatTime, formatDate),
+                                  })}
+                            </AppText>
+                          </View>
                         ) : null}
-                        {item.bannedAt ? (
-                          <AppText variant="small" color={colors.danger}>
-                            {t('rooms.memberBanned')}
-                          </AppText>
-                        ) : item.role ? (
-                          <AppText variant="small" color={colors.textSecondary}>
-                            {t(memberRoleKey(item.role))}
-                          </AppText>
-                        ) : null}
-                        {active && muted ? (
-                          <Ionicons name="mic-off-outline" size={15} color={colors.danger} />
+                        {stats ? (
+                          <View
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 6,
+                              flexWrap: 'wrap',
+                              marginTop: 2,
+                            }}
+                          >
+                            <AppText variant="small" color={colors.coin} style={{ fontWeight: '700' }}>
+                              {usdMinor(stats.today_minor)}
+                            </AppText>
+                            {stats.today_minutes > 0 ? (
+                              <AppText variant="small" color={colors.textSecondary}>
+                                {`${Math.round(stats.today_minutes)} dk`}
+                              </AppText>
+                            ) : null}
+                            {stats.active_call ? (
+                              <AppText
+                                variant="small"
+                                color={
+                                  stats.active_call.status === 'accepted'
+                                    ? colors.success
+                                    : colors.warning
+                                }
+                                numberOfLines={1}
+                              >
+                                {stats.active_call.status === 'accepted'
+                                  ? `${stats.active_call.peer_name} ile`
+                                  : `${stats.active_call.peer_name} aranıyor`}
+                              </AppText>
+                            ) : null}
+                          </View>
                         ) : null}
                       </View>
-                    </View>
+                      {canOpenPublisherCard ? (
+                        <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+                      ) : null}
+                    </Pressable>
                     {canModerate && item.bannedAt && item.userId !== viewerId ? (
                       <Pressable
                         accessibilityRole="button"
@@ -2183,6 +3762,23 @@ export default function RoomChatScreen() {
                         >
                           <AppText variant="small" color={colors.textSecondary}>
                             {t('rooms.removeModerator')}
+                          </AppText>
+                        </Pressable>
+                      ) : null}
+                      {isOwner && active ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          disabled={busy}
+                          onPress={() => handleTransferOwner(item)}
+                          style={{
+                            paddingHorizontal: 9,
+                            paddingVertical: 5,
+                            borderRadius: radius.full,
+                            backgroundColor: colors.accentSoft,
+                          }}
+                        >
+                          <AppText variant="small" color={colors.accent}>
+                            {t('rooms.transferOwner')}
                           </AppText>
                         </Pressable>
                       ) : null}
@@ -2317,6 +3913,10 @@ export default function RoomChatScreen() {
             data={addSearch.items}
             keyExtractor={(item) => item.id}
             style={{ maxHeight: 320 }}
+            initialNumToRender={8}
+            maxToRenderPerBatch={8}
+            windowSize={5}
+            updateCellsBatchingPeriod={40}
             keyboardShouldPersistTaps="handled"
             renderItem={({ item }) => {
               const busy = addBusyId === item.id;
@@ -2423,26 +4023,26 @@ export default function RoomChatScreen() {
         <AppText variant="caption" color={colors.textSecondary} style={{ marginBottom: spacing.sm }}>
           {t('rooms.viewedBy', { count: readersTotal })}
         </AppText>
-        {readerRows.length === 0 ? (
-          <AppText variant="caption" color={colors.textSecondary} style={{ paddingVertical: spacing.md }}>
-            {t('rooms.readersEmpty')}
-          </AppText>
-        ) : (
-          <FlatList
-            data={readerRows}
-            keyExtractor={(item) => item.id}
-            style={{ maxHeight: 380 }}
-            renderItem={({ item }) => {
+        <ScrollView style={{ maxHeight: 380 }} keyboardShouldPersistTaps="handled">
+          {readerRows.length === 0 ? (
+            <AppText variant="caption" color={colors.textSecondary} style={{ paddingVertical: spacing.md }}>
+              {t('rooms.readersEmpty')}
+            </AppText>
+          ) : (
+            readerRows.map((item) => {
               const seenAt = item.readAt
                 ? `${sameDay(item.readAt, new Date().toISOString()) ? '' : `${formatDate(item.readAt)} `}${formatTime(item.readAt)}`
                 : null;
               return (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 7 }}>
+                <View
+                  key={item.id}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 7 }}
+                >
                   <Avatar
                     uri={item.avatarUrl}
                     name={item.name}
                     size={34}
-                    frame={null}
+                    userId={item.id}
                     onPress={() => openProfile(item.id, item.username)}
                     accessibilityLabel={item.name}
                   />
@@ -2461,24 +4061,114 @@ export default function RoomChatScreen() {
                   </View>
                 </View>
               );
-            }}
-            ListFooterComponent={
-              readersTotal > readerRows.length ? (
-                <AppText variant="small" color={colors.muted} style={{ paddingVertical: spacing.sm }}>
-                  {t('rooms.readersMore', { count: readersTotal - readerRows.length })}
+            })
+          )}
+          {readersTotal > readerRows.length ? (
+            <AppText variant="small" color={colors.muted} style={{ paddingVertical: spacing.sm }}>
+              {t('rooms.readersMore', { count: readersTotal - readerRows.length })}
+            </AppText>
+          ) : readersRemote?.restricted ? (
+            <AppText variant="small" color={colors.muted} style={{ paddingVertical: spacing.sm }}>
+              {t('rooms.readersRestricted')}
+            </AppText>
+          ) : null}
+          {unreadRows.length > 0 ? (
+            <>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  marginTop: spacing.md,
+                  marginBottom: spacing.xs,
+                  paddingTop: spacing.sm,
+                  borderTopWidth: 1,
+                  borderTopColor: colors.border,
+                }}
+              >
+                <Ionicons name="ellipse-outline" size={14} color={colors.muted} />
+                <AppText variant="body" style={{ fontWeight: '700' }}>
+                  {t('rooms.unreadTitle')}
                 </AppText>
-              ) : readersRemote?.restricted ? (
-                <AppText variant="small" color={colors.muted} style={{ paddingVertical: spacing.sm }}>
-                  {t('rooms.readersRestricted')}
+                <AppText variant="small" color={colors.muted}>
+                  {unreadRows.length}
                 </AppText>
-              ) : undefined
-            }
-          />
-        )}
+              </View>
+              {unreadRows.map((item) => (
+                <View
+                  key={item.id}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 7 }}
+                >
+                  <Avatar
+                    uri={item.avatarUrl}
+                    name={item.name}
+                    size={34}
+                    userId={item.id}
+                    onPress={() => openProfile(item.id, item.username)}
+                    accessibilityLabel={item.name}
+                  />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <AppText variant="body" numberOfLines={1} style={{ fontWeight: '600' }}>
+                      {item.name}
+                    </AppText>
+                    <AppText variant="caption" color={colors.muted} numberOfLines={1}>
+                      {t('rooms.notSeenYet')}
+                    </AppText>
+                  </View>
+                </View>
+              ))}
+            </>
+          ) : null}
+        </ScrollView>
       </BottomSheet>
 
       <BottomSheet visible={sheet === 'settings'} title={t('rooms.settingsTitle')} onClose={() => setSheet('none')}>
         <ScrollView style={{ maxHeight: 460 }} keyboardShouldPersistTaps="handled">
+        <AppText variant="caption" color={colors.textSecondary} style={{ marginBottom: 4 }}>
+          {t('rooms.bubbleMineTitle')}
+        </AppText>
+        <AppText variant="small" color={colors.muted} style={{ marginBottom: spacing.sm }}>
+          {t('rooms.bubbleMineHint')}
+        </AppText>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: spacing.xs }}>
+          {PERSONAL_BUBBLE_COLORS.map((entry) => {
+            const active = myBubbleColorKey === entry.key;
+            const swatch = entry.hex ?? colors.accent;
+            return (
+              <Pressable
+                key={entry.key}
+                accessibilityRole="button"
+                accessibilityLabel={t(entry.nameKey)}
+                accessibilityState={{ selected: active }}
+                hitSlop={2}
+                onPress={() => {
+                  setMyBubbleColorKey(entry.key);
+                  replyTick();
+                }}
+                style={({ pressed }) => ({
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  backgroundColor: swatch,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderWidth: active ? 2.5 : 1,
+                  borderColor: active ? colors.text : 'rgba(255,255,255,0.28)',
+                  opacity: pressed ? 0.85 : 1,
+                })}
+              >
+                {active ? (
+                  <Ionicons name="checkmark" size={16} color={colors.onPrimary} />
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
+        <AppText variant="small" color={colors.textSecondary} style={{ marginBottom: spacing.md }}>
+          {t('rooms.bubbleMineSelected', {
+            color: personalBubbleColorLabel(myBubbleColorKey, t),
+          })}
+        </AppText>
         <AppText variant="caption" color={colors.textSecondary} style={{ marginBottom: 4 }}>
           {t('rooms.notifTitle')}
         </AppText>
@@ -2519,15 +4209,63 @@ export default function RoomChatScreen() {
           </View>
         ) : null}
         {canModerate ? (
-          <SheetAction
-            icon="link-outline"
-            label={
-              roomPolicy?.inviteCode
-                ? `${t('rooms.inviteCodeLabel')}: ${roomPolicy.inviteCode}`
-                : t('rooms.resetInvite')
-            }
-            onPress={() => void commitInvite()}
-          />
+          <View style={{ marginBottom: spacing.md, gap: spacing.xs }}>
+            <AppText variant="caption" color={colors.textSecondary}>
+              {t('rooms.inviteLinkTitle')}
+            </AppText>
+            <AppText variant="small" color={colors.muted}>
+              {t('rooms.inviteLinkHint')}
+            </AppText>
+            {inviteLink ? (
+              <AppText
+                variant="small"
+                color={colors.text}
+                selectable
+                style={{
+                  backgroundColor: colors.surface,
+                  borderRadius: radius.sm,
+                  paddingHorizontal: spacing.sm,
+                  paddingVertical: spacing.sm,
+                }}
+              >
+                {inviteLink}
+              </AppText>
+            ) : (
+              <AppText variant="small" color={colors.muted}>
+                {t('rooms.inviteLinkEmpty')}
+              </AppText>
+            )}
+            <View style={{ flexDirection: 'row', gap: spacing.xs, marginTop: spacing.xs }}>
+              <Button
+                label={inviteLink ? t('rooms.inviteLinkCopy') : t('rooms.inviteLinkCreate')}
+                variant="secondary"
+                onPress={() => void handleCopyInviteLink()}
+                style={{ flex: 1, minHeight: 40 }}
+              />
+              {inviteLink ? (
+                <Button
+                  label={t('rooms.inviteLinkShare')}
+                  variant="secondary"
+                  onPress={() => void handleShareInviteLink()}
+                  style={{ flex: 1, minHeight: 40 }}
+                />
+              ) : null}
+            </View>
+            {roomPolicy?.inviteCode ? (
+              <>
+                <SheetAction
+                  icon="copy-outline"
+                  label={`${t('rooms.inviteCodeLabel')}: ${roomPolicy.inviteCode}`}
+                  onPress={() => void commitInvite()}
+                />
+                <SheetAction
+                  icon="refresh-outline"
+                  label={t('rooms.inviteLinkReset')}
+                  onPress={handleResetInviteLink}
+                />
+              </>
+            ) : null}
+          </View>
         ) : null}
         {canModerate && roomPolicy ? (
           <View style={{ marginTop: spacing.sm, gap: spacing.md }}>
@@ -2829,41 +4567,120 @@ export default function RoomChatScreen() {
         onClose={() => setMedia(null)}
       />
 
-      <MediaComposerModal
-        visible={composer.composerOpen}
-        assets={composer.composerAssets}
-        onClose={composer.closeComposer}
-        onSend={composer.handleComposerSend}
-        onPickMore={() => void composer.openMediaLibrary()}
-        onRemove={composer.removeComposerAsset}
-        onMove={composer.moveComposerAsset}
+      <ChatCameraModal
+        visible={composer.cameraOpen}
+        session={composer.cameraSession}
+        initialMode={composer.cameraInitialMode}
+        photoEnabled={cameraPhotoOn}
+        videoEnabled={cameraVideoOn}
+        onClose={composer.closeCamera}
+        onDismiss={composer.handleCameraDismiss}
+        onCaptured={composer.handleCameraCaptured}
+        onFallback={composer.handleCameraFallback}
       />
+      <ComposerMediaPreviewModal
+        visible={composer.composerPreviewIndex !== null}
+        assets={composer.composerAssets}
+        initialIndex={composer.composerPreviewIndex ?? 0}
+        onClose={composer.closeComposerPreview}
+        onToggleViewOnce={composer.toggleComposerViewOnce}
+        onSend={handlePreviewMediaSend}
+      />
+
+      <PublishersEarningsSheet
+        visible={earningsOpen}
+        members={publishers.members}
+        loading={publishers.loading}
+        onClose={() => setEarningsOpen(false)}
+        onOpenProfile={(member) => {
+          const target: PublisherProfileTarget = {
+            userId: member.user_id,
+            name: member.name,
+            username: member.username,
+            avatarUrl: member.avatar_url,
+          };
+          // Sheet kapanış animasyonu bitmeden ikinci modal açmamak için kısa
+          // gecikmeyle kişi kartı açılır (üyeler sheet'indeki akışın aynısı).
+          setEarningsOpen(false);
+          setTimeout(() => setPublisherProfileTarget(target), 240);
+        }}
+      />
+
+      <PublisherProfileSheet
+        visible={Boolean(publisherProfileTarget)}
+        target={publisherProfileTarget}
+        adminMe={adminMe}
+        member={
+          publisherProfileTarget
+            ? (publishers.members[publisherProfileTarget.userId] ?? null)
+            : null
+        }
+        onClose={() => setPublisherProfileTarget(null)}
+        onOpenAdminActions={(target) => {
+          setPublisherProfileTarget(null);
+          setAdminActionTarget({
+            id: target.userId,
+            username: target.username ?? null,
+            name: target.name ?? null,
+            avatarUrl: target.avatarUrl ?? null,
+          });
+        }}
+      />
+
+      {adminMe && adminActionTarget ? (
+        <AdminProfilePanel
+          me={adminMe}
+          target={adminActionTarget}
+          visible
+          onClose={() => setAdminActionTarget(null)}
+          onChanged={publishers.refresh}
+          onDeleted={() => {
+            setAdminActionTarget(null);
+            publishers.refresh();
+          }}
+        />
+      ) : null}
+
+      <ViewOnceViewer media={viewOnceMedia} onClose={handleCloseViewOnce} />
     </SafeAreaView>
   );
 }
 
 /** Balon + oda bağlamı: DM balonu birebir aynı kullanılır (avatar balonun yanında). */
-function MessageRow({
+const MessageRow = memo(function MessageRow({
   message,
   own,
   viewerId,
   language,
   replyTo,
+  isPublishersRoom,
+  memberStats,
+  publishersActive,
+  onPressPublisher,
   onLongPress,
   onReply,
   onOpenReplyTo,
   highlighted,
   onRetry,
   onOpenMedia,
+  onOpenViewOnce,
   onPressAvatar,
   seenCount,
   onOpenReaders,
+  tightTop,
+  ownBubbleColor,
+  audioNextMessageId,
 }: {
   message: ChatMessage;
   own: boolean;
   viewerId: string | null;
   language: string;
   replyTo: ChatMessage | null;
+  isPublishersRoom: boolean;
+  /** Sigo Yayıncılar yönetici özeti; diğer odalarda null. */
+  memberStats: PublisherGroupMember | null;
+  publishersActive: boolean;
+  onPressPublisher: (message: ChatMessage, stats: PublisherGroupMember | null) => void;
   onLongPress: (message: ChatMessage) => void;
   /** Balona çift dokunuş: yanıt şeridini bağlar. */
   onReply: (message: ChatMessage) => void;
@@ -2872,15 +4689,46 @@ function MessageRow({
   highlighted: boolean;
   onRetry: (message: ChatMessage) => void;
   onOpenMedia: (attachments: MessageAttachment[], index: number) => void;
+  /** Tek kullanımlık ek açma isteği (alıcı). */
+  onOpenViewOnce: (message: ChatMessage, attachment: MessageAttachment) => void;
   /** Balon yanındaki avatara dokunuş: gönderenin profiline/ajans sayfasına gider. */
   onPressAvatar: (message: ChatMessage) => void;
   /** Grup mesajını okuyan sayısı; yalnız denetleyebilen kişide > 0 gelir. */
   seenCount?: number;
   /** "N kişi gördü" satırına dokunuş: "Görenler" listesini açar. */
   onOpenReaders?: (message: ChatMessage) => void;
+  /** Aynı gönderenin ardışık mesajı: üst boşluk kısalır. */
+  tightTop?: boolean;
+  /** Kullanıcının kendi balonu için seçtiği renk (grup sohbeti). */
+  ownBubbleColor?: string | null;
+  /** Hemen sonraki ardışık sesli mesajın anahtarı (otomatik geçiş). */
+  audioNextMessageId?: string | null;
 }) {
   const { t } = useI18n();
   const readers = seenCount ?? 0;
+  // Grup balonlarında kendi avatarımız ve kendi gönderen başlığımız çizilmez
+  // (WhatsApp düzeni); gelen mesajlarda ad üstte, yöneticide canlı özetle.
+  const senderHeader =
+    !own && message.kind !== 'system' && message.kind !== 'call' ? (
+      isPublishersRoom ? (
+        <SenderHeader
+          name={memberStats?.name ?? messageSenderName(message)}
+          stats={memberStats}
+          showStats={publishersActive && Boolean(memberStats)}
+          onPress={
+            publishersActive && message.senderId
+              ? () => onPressPublisher(message, memberStats)
+              : undefined
+          }
+        />
+      ) : (
+        <SenderHeader
+          name={message.asAgency?.name || messageSenderName(message)}
+          showStats={false}
+          onPress={() => onPressAvatar(message)}
+        />
+      )
+    ) : undefined;
   return (
     <View>
       <MessageBubble
@@ -2890,15 +4738,23 @@ function MessageRow({
         replyTo={replyTo}
         translation={message.translations[language] ?? null}
         showAvatar
+        showOwnAvatar={false}
+        animateIn={own && message.id.startsWith('local:')}
+        tightTop={tightTop}
+        senderHeader={senderHeader}
+        highlightMentions
         onLongPress={onLongPress}
         onReply={onReply}
         onOpenReplyTo={onOpenReplyTo}
         highlighted={highlighted}
         onRetry={onRetry}
         onOpenMedia={onOpenMedia}
+        onOpenViewOnce={onOpenViewOnce}
+        audioNextMessageId={audioNextMessageId}
         onPressAvatar={onPressAvatar}
         onOpenImage={(url) => onOpenMedia(message.attachments, message.attachments.findIndex((entry) => entry.url === url))}
         onOpenVideo={(url) => onOpenMedia(message.attachments, message.attachments.findIndex((entry) => entry.url === url))}
+        ownBubbleColor={ownBubbleColor}
       />
       {/* Okuyan bilgisi: mesajı kimlerin gördüğü balonun hemen altında tek
           satırda durur; ad listesi için uzun basma menüsünü aramaya gerek kalmaz. */}
@@ -2928,4 +4784,4 @@ function MessageRow({
       ) : null}
     </View>
   );
-}
+});

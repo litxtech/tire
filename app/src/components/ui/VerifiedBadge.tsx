@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { memo } from 'react';
 import { View } from 'react-native';
 import { colors } from '@/constants/theme';
 import { useI18n } from '@/i18n';
@@ -18,7 +19,7 @@ export function resolveBadgeGender(
 }
 
 /** Kimlik doğrulaması onaylı kullanıcıların adının yanında gösterilen tik. */
-export function VerifiedBadge({
+export const VerifiedBadge = memo(function VerifiedBadge({
   gender,
   size = 14,
 }: {
@@ -36,4 +37,4 @@ export function VerifiedBadge({
       />
     </View>
   );
-}
+});

@@ -76,7 +76,7 @@ const ERROR_KEYS: Record<string, TranslationKey> = {
   internal_error: 'agency.personal.errCreateFailed',
 };
 
-const SYNTHETIC_EMAIL_RE = /^personal\+[a-z0-9]{16,32}@agency\.sigochat\.com$/i;
+const SYNTHETIC_EMAIL_RE = /^(personal\+[a-z0-9]{16,32}@agency\.sigochat\.com|unlinked\+[a-z0-9]{16,32}@id\.sigochat\.com)$/i;
 
 /** Sentetik auth adresi istemcide asla gösterilmez; ajans giriş e-postası görünür. */
 export function accountDisplayEmail(user: User | null | undefined): string | null {

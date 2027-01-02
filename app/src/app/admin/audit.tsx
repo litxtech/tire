@@ -3,6 +3,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { colors, spacing } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
+import { useAdminTabGate } from '@/features/admin/tabGate';
 import { adminRpc, type AuditRow, type FinanceAuditRow, type Paged } from '@/features/admin/api';
 import {
   auditActionLabel,
@@ -34,14 +35,21 @@ const TABS = [
 ];
 
 export default function AdminAuditScreen() {
-  const [tab, setTab] = useState('admin');
+  const [rawTab, setTab] = useState('admin');
+  const canTab = useAdminTabGate('admin_audit');
+  const visibleTabs = TABS.filter((item) => canTab(item.key));
+  // Sekme bazlı yasak (Admin Yetkileri > Ekran sekmeleri). Tümü kapatılırsa
+  // ekran tek sekmeyle çalışmaya devam eder; tamamen kapatmak için ana
+  // özellik iznini kaldırın.
+  const tab = (canTab(rawTab) ? rawTab : visibleTabs[0]?.key ?? rawTab);
+
   return (
     <AdminPage>
       <AdminHeader
         title="İşlem Geçmişi"
         subtitle="Kim, ne zaman, neyi değiştirdi? Kayıtlar silinemez."
       />
-      <TabsBar tabs={TABS} value={tab} onChange={setTab} />
+      <TabsBar tabs={visibleTabs} value={tab} onChange={setTab} />
       <InfoBanner>
         Her kart bir işlemi Türkçe özetler. “Ne değişti?” bölümü eski ve yeni değerleri
         yan yana gösterir; teknik kayıt yalnızca gerektiğinde açılır.

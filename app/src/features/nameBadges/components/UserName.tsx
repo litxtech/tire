@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import { View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import type { TypographyVariant } from '@/constants/theme';
@@ -58,7 +58,7 @@ function splitBadges(badges: NameBadgeDef[], surface: NameBadgeSurface): SplitBa
  * Yerleşik rozetler `trailing` olarak verilir: ismin hemen ardından, "tiklerin
  * önü" rozetlerinden sonra ve "tiklerin arkası" rozetlerinden önce çizilir.
  */
-export function UserName({
+export const UserName = memo(function UserName({
   name,
   userId,
   surface = 'list',
@@ -98,4 +98,4 @@ export function UserName({
       ))}
     </View>
   );
-}
+});

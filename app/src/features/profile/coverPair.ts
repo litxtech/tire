@@ -13,8 +13,11 @@ import type { ProfileRelation, RelationKind } from '@/features/friends/types';
  * profilde de göründüğü için düzen iki tarafta da kendiliğinden kurulur:
  * profil sahibi solda, diğer kişi sağda.
  *
- * Sevgilide kapak hazır sarılma pozuyla çizilir (karşı cinsteki çiftte);
- * dost ve arkadaşta iki karakter birbirine iyice sokulup hafifçe içe eğilir.
+ * Sevgilide kapak hazır sarılma pozuyla çizilir; ama yalnızca karşı cinsteki
+ * çiftte ve iki taraf da hiç özelleştirilmemiş hazır kombin giyiyorsa. Aksi
+ * halde (saç/sakal/kıyafet/ten/yüz seçilmişse) hazır poz o seçimleri siler, bu
+ * yüzden dost ve arkadaşta olduğu gibi iki karakter birbirine iyice sokulup
+ * hafifçe içe eğilir.
  */
 
 /** Kapağa çift olarak çıkan ilişki türleri: sevgili, dost ve arkadaş. */
@@ -49,6 +52,10 @@ export type PairHugFlip = 'default' | 'flipped' | null;
  * sevgililerde kullanılır; böylece kıyafetler sabit kalmakla birlikte poz
  * gerçek bir sarılma olur. Aynı cinsiyetteki sevgililerde ve dost/arkadaş
  * ilişkilerinde kullanıcıların kendi karakterleri yan yana sokulur.
+ *
+ * Bu fonksiyon yalnızca cinsiyet/kind kararını verir. Hazır poz tek parça bir
+ * görsel olduğu için çağırıcı ayrıca iki karakterin de özelleştirilmemiş hazır
+ * kombin olmasını şart koşar (bkz. ProfileHero'daki usesPhotoArt kontrolü).
  */
 export function coverPairHug(
   kind: RelationKind,

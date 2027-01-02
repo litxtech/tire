@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { colors, spacing } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
+import { useAdminTabGate } from '@/features/admin/tabGate';
 import { logFinanceAction } from '@/features/admin/financeCenter/api';
 import { AgenciesTab } from '@/features/admin/financeCenter/AgenciesTab';
 import { AuditTab } from '@/features/admin/financeCenter/AuditTab';
@@ -37,10 +38,15 @@ export default function AdminFinanceCenterScreen() {
   const sectionParam = Array.isArray(params.section) ? params.section[0] : params.section;
   const paymentParam = Array.isArray(params.payment_id) ? params.payment_id[0] : params.payment_id;
   const presetParam = Array.isArray(params.preset) ? params.preset[0] : params.preset;
-  const [tab, setTab] = useState<FinanceSectionKey>(() => {
+  const [rawTab, setTab] = useState<FinanceSectionKey>(() => {
     const found = FINANCE_TABS.find((item) => item.key === sectionParam);
     return found ? found.key : 'overview';
   });
+  // Sekme bazlı yasak: Admin Yetkileri ekranından kapatılan bölümler ne
+  // şeritte görünür ne de içerik olarak çizilir (derin bağlantı dahil).
+  const canTab = useAdminTabGate('finance_center');
+  const visibleTabs = useMemo(() => FINANCE_TABS.filter((item) => canTab(item.key)), [canTab]);
+  const tab = (canTab(rawTab) ? rawTab : visibleTabs[0]?.key ?? rawTab) as FinanceSectionKey;
   const [state, setState] = useState<FinanceFiltersState>(() => {
     let next: FinanceFiltersState = { ...INITIAL_FINANCE_FILTERS };
     if (presetParam && FINANCE_PRESETS.some((preset) => preset.id === presetParam)) {
@@ -197,7 +203,7 @@ export default function AdminFinanceCenterScreen() {
         right={<ActionPill label="Filtreler" icon="options-outline" tone="neutral" onPress={openFilters} />}
       />
       <TabsBar
-        tabs={FINANCE_TABS}
+        tabs={visibleTabs}
         value={tab}
         onChange={(key) => {
           setDrillExtra({ nonce: Date.now() });

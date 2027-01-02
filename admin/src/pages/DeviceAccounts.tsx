@@ -15,7 +15,7 @@ import {
 } from '../components/ui';
 import { useAsync, useDebouncedValue } from '../lib/hooks';
 import { rpc } from '../lib/rpc';
-import { formatDate, formatDateTime, formatNumber, relativeTime, shortId } from '../lib/format';
+import { formatDate, formatDateTime, formatMoneyMinor, formatNumber, initials, relativeTime, shortId } from '../lib/format';
 import { accountStatus, ageStatus, kycStatus, roleLabel } from '../lib/labels';
 
 /**
@@ -72,6 +72,16 @@ interface DeviceGroupsResponse {
 }
 
 const LIMIT = 20;
+
+/** Hesap odaklı görünümde cihaz grubu listesi yüklenmez; boş sonuç kullanılır. */
+const EMPTY_GROUPS: DeviceGroupsResponse = {
+  total: 0,
+  total_accounts: 0,
+  limit: LIMIT,
+  offset: 0,
+  min_accounts: 2,
+  rows: [],
+};
 
 const PLATFORM_LABELS: Record<string, string> = {
   ios: 'iOS',
@@ -159,11 +169,285 @@ function shortHash(hash: string): string {
   return `${hash.slice(0, 12)}…`;
 }
 
+/** Aynı kalıcı cihaz imzasını paylaşan hesaplar ve aktiviteleri (`admin_list_device_siblings`). */
+interface SiblingAccount {
+  user_id: string;
+  username: string | null;
+  display_name: string | null;
+  avatar_url: string | null;
+  email_domain: string | null;
+  device_country: string | null;
+  country_name: string | null;
+  profile_country: string | null;
+  city: string | null;
+  device_model: string | null;
+  is_emulator: boolean | null;
+  signup_ip: string | null;
+  registered_at: string | null;
+  device_first_seen_at: string | null;
+  device_last_seen_at: string | null;
+  account_status: string | null;
+  account_status_label: string | null;
+  banned_until: string | null;
+  suspended_until: string | null;
+  is_self: boolean;
+  is_official: boolean;
+  official_kind: string | null;
+  is_admin: boolean;
+  out_calls: number | null;
+  out_seconds: number | null;
+  out_coins: number | null;
+  in_calls: number | null;
+  in_seconds: number | null;
+  in_coins: number | null;
+  messages: number | null;
+  coins_balance: number | null;
+  coins_purchased: number | null;
+  coins_spent: number | null;
+  task_coins: number | null;
+  earnings_usd_minor: number | null;
+  screenshots: number | null;
+  posts: number | null;
+  risk_score: number | null;
+  risk_status: string | null;
+}
+
+interface SiblingGroup {
+  kind: 'stable' | 'install';
+  kind_label: string | null;
+  hash: string;
+  hash_short: string | null;
+  device_model: string | null;
+  os_name: string | null;
+  os_version: string | null;
+  platform: string | null;
+  is_emulator: boolean | null;
+  first_seen_at: string | null;
+  last_seen_at: string | null;
+  account_count: number | null;
+  distinct_countries: number | null;
+  accounts: SiblingAccount[];
+}
+
+interface SiblingsResponse {
+  user_id: string;
+  account: { username: string | null; display_name: string | null } | null;
+  groups: SiblingGroup[];
+  summary: { stable_groups: number; install_groups: number; total_accounts: number } | null;
+}
+
+function siblingMetric(label: string, value: string, tone?: 'amber' | 'red') {
+  return (
+    <span
+      key={label}
+      className={`badge ${tone === 'red' ? 'red' : tone === 'amber' ? 'amber' : 'slate'}`}
+      title={label}
+    >
+      <strong>{value}</strong> {label}
+    </span>
+  );
+}
+
+function SiblingCard({ account }: { account: SiblingAccount }) {
+  const name = account.display_name ?? account.username ?? 'Adsız hesap';
+  const minutes = Math.round(Number(account.out_seconds ?? 0) / 60);
+  const restricted = Boolean(account.banned_until) || Boolean(account.account_status && account.account_status !== 'active');
+  const countryMismatch =
+    Boolean(account.device_country) &&
+    Boolean(account.profile_country) &&
+    account.device_country !== account.profile_country;
+
+  return (
+    <div className="row gap wrap" style={{ alignItems: 'flex-start', gap: 12 }}>
+      {account.avatar_url ? (
+        <img src={account.avatar_url} alt="" className="avatar small" loading="lazy" />
+      ) : (
+        <span className="avatar placeholder small">{initials(name)}</span>
+      )}
+      <div style={{ flex: 1, minWidth: 220 }}>
+        <div className="row gap wrap" style={{ alignItems: 'center' }}>
+          <Link to={`/users/${account.user_id}`}>
+            <strong>{name}</strong>
+          </Link>
+          {account.username ? <span className="muted small">@{account.username}</span> : null}
+          {account.is_self ? <Badge tone="blue">Bu hesap</Badge> : null}
+          {account.is_official ? (
+            <Badge tone="green">Resmi{account.official_kind ? ` · ${account.official_kind}` : ''}</Badge>
+          ) : null}
+          {account.is_admin ? <Badge tone="amber">Yönetici</Badge> : null}
+          {account.is_emulator ? <Badge tone="red">Sahte cihaz</Badge> : null}
+          {restricted ? <Badge tone="red">{account.account_status_label ?? 'Engelli'}</Badge> : null}
+          {account.risk_score ? <Badge tone="red">Risk {account.risk_score}</Badge> : null}
+        </div>
+        <div className="muted small">
+          {[
+            countryMismatch
+              ? `cihaz ${account.device_country} · profil ${account.profile_country}`
+              : account.device_country ?? account.country_name ?? account.profile_country,
+            account.email_domain,
+            account.registered_at ? `Kayıt ${formatDate(account.registered_at)}` : null,
+            account.device_last_seen_at ? `Son ${relativeTime(account.device_last_seen_at)}` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </div>
+        <div className="row gap wrap" style={{ marginTop: 6 }}>
+          {siblingMetric('arama', `${formatNumber(account.out_calls)} · ${formatNumber(minutes)} dk`)}
+          {siblingMetric(
+            'aramada harcadı',
+            `${formatNumber(account.out_coins)} coin`,
+            account.out_coins ? 'amber' : undefined,
+          )}
+          {siblingMetric('gelen arama', formatNumber(account.in_calls))}
+          {siblingMetric('kazandığı', `${formatNumber(account.in_coins)} coin`)}
+          {siblingMetric('mesaj', formatNumber(account.messages))}
+          {siblingMetric('bakiye', `${formatNumber(account.coins_balance)} coin`)}
+          {siblingMetric(
+            'satın aldı',
+            `${formatNumber(account.coins_purchased)} coin`,
+            account.coins_purchased ? 'red' : undefined,
+          )}
+          {siblingMetric('toplam harcadı', `${formatNumber(account.coins_spent)} coin`)}
+          {siblingMetric('görev kazancı', `${formatNumber(account.task_coins)} coin`)}
+          {siblingMetric('çekilebilir', formatMoneyMinor(account.earnings_usd_minor ?? 0))}
+          {siblingMetric(
+            'ekran görüntüsü',
+            formatNumber(account.screenshots),
+            account.screenshots ? 'amber' : undefined,
+          )}
+          {siblingMetric('gönderi', formatNumber(account.posts))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SiblingsView({ userId }: { userId: string }) {
+  const { data, loading, error, reload } = useAsync<SiblingsResponse>(
+    () => rpc('admin_list_device_siblings', { p_user_id: userId, p_limit: 60 }),
+    [userId],
+  );
+
+  const groups = data?.groups ?? [];
+  const summary = data?.summary;
+  const stableCount = groups.find((group) => group.kind === 'stable')?.account_count ?? 0;
+  const accountName = data?.account
+    ? `${data.account.display_name ?? ''}${data.account.username ? ` @${data.account.username}` : ''}`.trim()
+    : '';
+
+  return (
+    <>
+      <PageHeader
+        title="Aynı cihazdaki hesaplar"
+        subtitle={
+          data
+            ? `${accountName || userId} · ${formatNumber(summary?.total_accounts)} hesap`
+            : 'Bu hesabın kullandığı cihazlarda açılmış diğer hesaplar ve her birinin aktivitesi.'
+        }
+        actions={
+          <div className="row gap">
+            <Link className="btn small" to={`/users/${userId}`}>
+              Kişi dosyası
+            </Link>
+            <button className="btn small subtle" onClick={reload} disabled={loading}>
+              <Icon name="refresh" size={15} /> Yenile
+            </button>
+          </div>
+        }
+      />
+
+      <div className="stack">
+        <Link className="btn small subtle" to="/device-accounts">
+          ← Tüm çoklu hesap cihazları
+        </Link>
+
+        {error && <ErrorBox error={error} onRetry={reload} />}
+        {loading && !data && <Loading label="Cihazdaki hesaplar yükleniyor…" />}
+        {data && groups.length === 0 && (
+          <Empty
+            title="Cihaz kaydı yok"
+            hint="Bu hesabın kalıcı cihaz imzası ya da kurulum cihazı kaydı bulunamadı. Eski sürüm kayıtlarında cihaz izi tutulmamış olabilir."
+          />
+        )}
+
+        {groups.length > 0 && (
+          <>
+            <div className="stats-grid">
+              <Stat
+                label="Kalıcı imza"
+                value={formatNumber(summary?.stable_groups)}
+                hint={`${formatNumber(stableCount)} hesap`}
+                tone="accent"
+              />
+              <Stat
+                label="Kurulum cihazı"
+                value={formatNumber(summary?.install_groups)}
+                hint="uygulama yeniden kurulunca değişir"
+              />
+              <Stat
+                label="Toplam hesap"
+                value={formatNumber(summary?.total_accounts)}
+                hint="bu cihazlarda görülen"
+                tone="danger"
+              />
+            </div>
+
+            <InfoBanner title="Nasıl okumalı?">
+              Kalıcı cihaz imzası donanım bilgilerinden üretilir; aynı model ve ayarlardaki iki
+              telefon aynı imzayı verebilir. Ülke farkı, cihazın değil profilin bildirdiği konumu
+              gösterir.
+            </InfoBanner>
+
+            {groups.map((group, index) => (
+              <Card
+                key={`${group.kind}-${group.hash}-${index}`}
+                title={
+                  <span className="row gap wrap" style={{ alignItems: 'center' }}>
+                    <span>{group.kind_label ?? 'Cihaz'}</span>
+                    <Badge tone={(group.account_count ?? 0) >= 3 ? 'red' : 'amber'}>
+                      {formatNumber(group.account_count)} hesap
+                    </Badge>
+                    {group.is_emulator ? <Badge tone="red">Sahte cihaz</Badge> : null}
+                  </span>
+                }
+                subtitle={
+                  [
+                    [
+                      group.device_model,
+                      group.os_name ? `${group.os_name} ${group.os_version ?? ''}`.trim() : null,
+                      group.hash_short ? `imza ${group.hash_short}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · '),
+                    group.distinct_countries
+                      ? `${group.distinct_countries} farklı ülke bildirimi`
+                      : null,
+                    group.last_seen_at ? `Son kullanım ${relativeTime(group.last_seen_at)}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
+                }
+              >
+                <div className="stack">
+                  {(group.accounts ?? []).map((account, subIndex) => (
+                    <SiblingCard key={`${account.user_id}-${subIndex}`} account={account} />
+                  ))}
+                </div>
+              </Card>
+            ))}
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
 export function DeviceAccounts() {
   const { hasPermission } = useAuth();
   const canSeeEmail = hasPermission('users.email.view');
   const [searchParams] = useSearchParams();
   const rawTab = searchParams.get('tab');
+  const focusUser = searchParams.get('user');
   const legacyTab = rawTab === 'auto-banned' ? 'device' : rawTab === 'call-banned' ? 'call' : null;
   const [search, setSearch] = useState('');
   const [minAccounts, setMinAccounts] = useState('2');
@@ -172,13 +456,15 @@ export function DeviceAccounts() {
 
   const { data, loading, error, reload } = useAsync<DeviceGroupsResponse>(
     () =>
-      rpc('admin_list_device_accounts', {
-        p_search: debouncedSearch.trim() || null,
-        p_min_accounts: Number(minAccounts) || 2,
-        p_limit: LIMIT,
-        p_offset: offset,
-      }),
-    [debouncedSearch, minAccounts, offset],
+      focusUser
+        ? Promise.resolve(EMPTY_GROUPS)
+        : rpc('admin_list_device_accounts', {
+            p_search: debouncedSearch.trim() || null,
+            p_min_accounts: Number(minAccounts) || 2,
+            p_limit: LIMIT,
+            p_offset: offset,
+          }),
+    [debouncedSearch, minAccounts, offset, focusUser],
   );
 
   const rows = data?.rows ?? [];
@@ -186,6 +472,11 @@ export function DeviceAccounts() {
     (best, group) => Math.max(best, Number(group.account_count) || 0),
     0,
   );
+
+  // Hesap bazlı inceleme: "bu cihazdaki hesaplar ne yapmış?" ekranı.
+  if (focusUser) {
+    return <SiblingsView userId={focusUser} />;
+  }
 
   // Eski bağlantılar (Aynı Cihazdaki Hesaplar sekmeleri) Ban Merkezi'ne gider.
   if (legacyTab) {

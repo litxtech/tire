@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, View } from 'react-native';
@@ -139,6 +140,14 @@ function Action({ label, onPress, primary }: { label: string; onPress: () => voi
 }
 
 export default function UploadStatusScreen() {
+  return (
+    <FeatureGuard feature="feed.upload_screen" fallback="/">
+      <UploadStatusScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function UploadStatusScreenInner() {
   const { t } = useI18n();
   const jobs = useUploadJobs();
 

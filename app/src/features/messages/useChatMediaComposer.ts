@@ -1,8 +1,12 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useRef, useState } from 'react';
-import { Alert, Platform } from 'react-native';
+import { Alert, Keyboard, Platform } from 'react-native';
 import { mediaCompressionAvailable } from '@/features/media/compress';
 import { useI18n } from '@/i18n';
+import {
+  CHAT_CAMERA_MAX_VIDEO_SECONDS,
+  chatCameraAvailable,
+} from './components/ChatCameraModal';
 import {
   MAX_CHAT_MEDIA,
   useChatMediaSend,
@@ -20,6 +24,26 @@ import {
  * çünkü DM `useChat.send`, oda ise kendi kuyruk/identity yolunu kullanır
  * (ajans odasında medya kişinin kendi kimliğiyle paylaşılır).
  */
+
+/** Sistem kamerası yedek yolunda izin bir kez verildiyse yeniden sorulmaz. */
+let pickerCameraGranted = false;
+
+async function ensurePickerCameraPermission(): Promise<boolean> {
+  if (pickerCameraGranted) return true;
+  try {
+    const current = await ImagePicker.getCameraPermissionsAsync();
+    if (current.granted) {
+      pickerCameraGranted = true;
+      return true;
+    }
+    if (!current.canAskAgain) return false;
+    const next = await ImagePicker.requestCameraPermissionsAsync();
+    pickerCameraGranted = Boolean(next.granted);
+    return Boolean(next.granted);
+  } catch {
+    return false;
+  }
+}
 
 const IMAGE_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const VIDEO_CONTENT_TYPES = ['video/mp4', 'video/quicktime', 'video/webm', 'video/x-m4v', 'video/3gpp'];
@@ -56,9 +80,17 @@ export function useChatMediaComposer(
   const { t } = useI18n();
   const mediaSend = useChatMediaSend(sendGroup);
   const [mediaOpen, setMediaOpen] = useState(false);
-  const [composerOpen, setComposerOpen] = useState(false);
   const [composerAssets, setComposerAssets] = useState<ChatMediaAsset[]>([]);
+  // Seçilen medyanın büyük önizlemesi (Telegram tarzı: girişin üstündeki
+  // şeritten bir kareye dokununca açılır).
+  const [composerPreviewIndex, setComposerPreviewIndex] = useState<number | null>(null);
   const pendingMediaActionRef = useRef<(() => void) | null>(null);
+  // Uygulama içi kamera oturumu: görünürlük, açılış modu ve kapanıştan sonra
+  // çalıştırılacak iş (önizlemeyi ya da sistem kamerasını açmak).
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraSession, setCameraSession] = useState(0);
+  const [cameraInitialMode, setCameraInitialMode] = useState<'picture' | 'video'>('picture');
+  const pendingCameraCloseRef = useRef<(() => void) | null>(null);
 
   function assetsFromPicker(picked: ImagePicker.ImagePickerAsset[]): ChatMediaAsset[] {
     return picked.flatMap((asset) => {
@@ -100,18 +132,20 @@ export function useChatMediaComposer(
     });
   }
 
-  function appendComposerAssets(assets: ChatMediaAsset[]) {
-    if (assets.length === 0) return;
+  /** Şeride ekler ve ilk yeni öğenin sırasını döndürür (önizlemeyi açmak için). */
+  function appendComposerAssets(assets: ChatMediaAsset[]): number | null {
+    if (assets.length === 0) return null;
     const room = MAX_CHAT_MEDIA - composerAssets.length;
     if (room <= 0) {
       Alert.alert(t('messages.errorTitle'), t('messages.mediaTooMany'));
-      return;
+      return null;
     }
     if (assets.length > room) {
       Alert.alert(t('messages.errorTitle'), t('messages.mediaTooMany'));
     }
+    const firstIndex = composerAssets.length;
     setComposerAssets([...composerAssets, ...assets.slice(0, room)]);
-    setComposerOpen(true);
+    return firstIndex;
   }
 
   /**
@@ -183,9 +217,14 @@ export function useChatMediaComposer(
     }
   }
 
-  async function openCamera(kind: 'image' | 'video') {
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) {
+  /**
+   * Sistem kamerası yedek yolu: uygulama içi kamera modülü olmayan eski
+   * derlemelerde ya da önizleme açılamadığında kullanılır. Çekim sonrası
+   * önizleme yine otomatik açılır.
+   */
+  async function openSystemCamera(kind: 'image' | 'video') {
+    const granted = await ensurePickerCameraPermission();
+    if (!granted) {
       Alert.alert(t('messages.cameraPermissionTitle'), t('messages.cameraPermissionBody'));
       return;
     }
@@ -196,29 +235,124 @@ export function useChatMediaComposer(
         // iPhone kamera videoları .MOV/HEVC olabilir; H.264 MP4'e çevrim
         // seçim anında değil gönderim sırasında (ilerleme göstergesiyle) yapılır.
         quality: fastCapture ? 1 : 0.8,
+        ...(kind === 'video'
+          ? {
+              maxDuration: CHAT_CAMERA_MAX_VIDEO_SECONDS,
+              ...(Platform.OS === 'ios'
+                ? { videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720 }
+                : null),
+            }
+          : null),
       });
       if (result.canceled) return;
-      appendComposerAssets(assetsFromPicker(result.assets));
+      const firstIndex = appendComposerAssets(assetsFromPicker(result.assets));
+      if (firstIndex != null) setComposerPreviewIndex(firstIndex);
     } catch (error) {
       const detail = __DEV__ && error instanceof Error ? `\n${error.message}` : '';
       Alert.alert(t('messages.errorTitle'), `${t('messages.mediaUploadFailed')}${detail}`);
     }
   }
 
-  function handleComposerSend(assets: ChatMediaAsset[]) {
+  /**
+   * Kamera modalı kapanırken iOS'ta sunum animasyonunun bitmesini bekler;
+   * ardından sıradaki ekranı (önizleme veya sistem kamerası) açar. Android'de
+   * modal aynı karede kalktığı için bir sonraki karede devam edilir.
+   */
+  function closeCameraThen(run: () => void) {
+    if (Platform.OS === 'ios') {
+      pendingCameraCloseRef.current = run;
+      setCameraOpen(false);
+      return;
+    }
+    setCameraOpen(false);
+    requestAnimationFrame(() => {
+      run();
+    });
+  }
+
+  /**
+   * Girişteki kamera düğmesi. Uygulama içi kamera varsa modal anında açılır
+   * (sistem kamerasına geçiş yok); yoksa eski sistem kamerası kullanılır.
+   */
+  async function openCamera(kind: 'image' | 'video') {
+    if (composerAssets.length >= MAX_CHAT_MEDIA) {
+      Alert.alert(t('messages.errorTitle'), t('messages.mediaTooMany'));
+      return;
+    }
+    Keyboard.dismiss();
+    if (chatCameraAvailable()) {
+      setCameraInitialMode(kind === 'video' ? 'video' : 'picture');
+      setCameraSession((current) => current + 1);
+      setCameraOpen(true);
+      return;
+    }
+    await openSystemCamera(kind);
+  }
+
+  function closeCamera() {
+    pendingCameraCloseRef.current = null;
+    setCameraOpen(false);
+  }
+
+  function handleCameraDismiss() {
+    const run = pendingCameraCloseRef.current;
+    pendingCameraCloseRef.current = null;
+    if (run) run();
+  }
+
+  /** Çekilen fotoğraf/video şeride eklenir ve büyük önizlemesi açılır. */
+  function handleCameraCaptured(asset: ChatMediaAsset) {
+    const firstIndex = appendComposerAssets([asset]);
+    if (firstIndex == null) {
+      setCameraOpen(false);
+      return;
+    }
+    closeCameraThen(() => {
+      setComposerPreviewIndex(firstIndex);
+    });
+  }
+
+  function handleCameraFallback(kind: 'image' | 'video') {
+    closeCameraThen(() => {
+      void openSystemCamera(kind);
+    });
+  }
+
+  function handleComposerSend(assets: ChatMediaAsset[], replyToId: string | null = null) {
     if (assets.length === 0) return;
-    mediaSend.start(assets);
+    mediaSend.start(assets, replyToId);
     setComposerAssets([]);
-    setComposerOpen(false);
+    setComposerPreviewIndex(null);
   }
 
   function closeComposer() {
-    setComposerOpen(false);
+    setComposerPreviewIndex(null);
     setComposerAssets([]);
   }
 
   function removeComposerAsset(index: number) {
     setComposerAssets((prev) => prev.filter((_, itemIndex) => itemIndex !== index));
+    setComposerPreviewIndex((current) => {
+      if (current == null) return current;
+      if (index === current) return null;
+      return current > index ? current - 1 : current;
+    });
+  }
+
+  function toggleComposerViewOnce(index: number) {
+    setComposerAssets((prev) =>
+      prev.map((asset, itemIndex) =>
+        itemIndex === index ? { ...asset, viewOnce: !asset.viewOnce } : asset
+      )
+    );
+  }
+
+  function openComposerPreview(index: number) {
+    setComposerPreviewIndex(index);
+  }
+
+  function closeComposerPreview() {
+    setComposerPreviewIndex(null);
   }
 
   function moveComposerAsset(from: number, to: number) {
@@ -250,15 +384,25 @@ export function useChatMediaComposer(
     mediaOpen,
     setMediaOpen,
     openMediaSheet,
-    composerOpen,
     composerAssets,
+    composerPreviewIndex,
     closeComposer,
     removeComposerAsset,
     moveComposerAsset,
+    toggleComposerViewOnce,
+    openComposerPreview,
+    closeComposerPreview,
     runMediaAction,
     handleMediaSheetDismiss,
     openMediaLibrary,
     openCamera,
+    cameraOpen,
+    cameraSession,
+    cameraInitialMode,
+    closeCamera,
+    handleCameraCaptured,
+    handleCameraDismiss,
+    handleCameraFallback,
     handleComposerSend,
     handleDismissMedia,
   };

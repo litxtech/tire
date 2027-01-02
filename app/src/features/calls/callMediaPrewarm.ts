@@ -1,4 +1,5 @@
 import { AudioSession } from '@livekit/react-native';
+import { Platform } from 'react-native';
 import {
   createLocalTracks,
   Track,
@@ -33,8 +34,15 @@ const pending = new Map<string, PrewarmedMedia>();
 /** Aynı çağrı için ikinci kez çağrılırsa mevcut hazırlık korunur. */
 export function prewarmCallMedia(callId: string): void {
   if (!callId || pending.has(callId)) return;
-  // Ses oturumu da kamerayla birlikte erkenden açılır; kabul anında hazır olur.
-  void AudioSession.startAudioSession().catch(() => undefined);
+  // Android'de ses oturumu burada başlatılmaz: çalma sırasındaki zil/geri arama
+  // sesi expo-audio ile Android ses modunu MODE_NORMAL'e çeker; LiveKit'in
+  // AudioSwitch'i önceden kurulursa kabul anındaki `startAudioSession` etkisiz
+  // kalır ve görüşme sesi bozulur. Oturum, kabul anında çağrı sesleri
+  // durdurulduktan sonra CallStage içinde bir kez açılır. iOS'ta mevcut
+  // erken hazırlık davranışı korunur.
+  if (Platform.OS === 'ios') {
+    void AudioSession.startAudioSession().catch(() => undefined);
+  }
   const entry: PrewarmedMedia = {
     callId,
     tracks: [],
@@ -100,7 +108,12 @@ export function discardPrewarmedCallMedia(callId: string): void {
   void entry.promise.then((tracks) => {
     tracks.forEach((track) => track.stop());
   });
-  void AudioSession.stopAudioSession().catch(() => undefined);
+  // Yalnızca iOS'ta ön-hazırlıkla açılmış ortak ses oturumunu kapat. Android'de
+  // prewarm oturum açmadığı için burada durdurmak, aynı ses oturumunu paylaşan
+  // sesli oda gibi başka bir akışı sessize bırakabilir.
+  if (Platform.OS === 'ios') {
+    void AudioSession.stopAudioSession().catch(() => undefined);
+  }
 }
 
 /** Parçalar arasında kamera/mikrofon ayrımı için yardımcı. */

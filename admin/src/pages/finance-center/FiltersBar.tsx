@@ -4,6 +4,8 @@ import { PRESETS, TIMEZONES, useFinanceFilters } from './filters';
 
 const TXN_TYPES = [
   'call_spend',
+  'call_voice_spend',
+  'message_unlock_spend',
   'gift_spend',
   'private_photo_purchase',
   'frame_purchase',

@@ -1,0 +1,14 @@
+diff --git a/node_modules/@expo/metro-file-map/build/watchers/NativeWatcher.js b/node_modules/@expo/metro-file-map/build/watchers/NativeWatcher.js
+index 1593ef7..f2810df 100644
+--- a/node_modules/@expo/metro-file-map/build/watchers/NativeWatcher.js
++++ b/node_modules/@expo/metro-file-map/build/watchers/NativeWatcher.js
+@@ -103,7 +103,8 @@ const RECRAWL_EVENT = 'recrawl';
+ class NativeWatcher extends _AbstractWatcher.AbstractWatcher {
+     #fsWatcher;
+     static isSupported() {
+-        return (0, _os().platform)() === 'darwin';
++        const platform = (0, _os().platform)();
++        return platform === 'darwin' || platform === 'win32';
+     }
+     // fs.watch can return before any changes are reported: libuv starts the
+     // FSEvents stream on another thread, and the stream reports only changes

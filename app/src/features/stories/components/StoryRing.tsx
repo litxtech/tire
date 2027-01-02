@@ -5,12 +5,21 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, radius } from '@/constants/theme';
 import { Avatar } from '@/components/ui/Avatar';
 import type { StoryMediaKind } from '../types';
+import {
+  STORY_RING_GLOW,
+  STORY_RING_GRADIENT,
+  storyRingBorder,
+  storyRingGap,
+  storyRingSeenBorder,
+} from '../ring';
+
+export { STORY_RING_GRADIENT };
 
 /**
- * Şerit halkası. Instagram'daki gibi: okunmamış hikâyede kalın degrade
- * çerceve, okunmuşta ince gri ve **soluk** — halka hem çerçevesiyle hem
- * karanlığıyla "bu hikâye izlendi" der. Son paylaşım, avatarın içinde
- * önizleme olarak durur; böylece kullanıcı kime dokunacağını resme bakarak anlar.
+ * Şerit halkası. Okunmamış hikâyede kalın degrade çerçeve kullanılır;
+ * okunmuşta avatar solmaz, çerçeve belirgin ama sade gri bir çembere döner.
+ * Böylece "hikâye paylaştı" bilgisi görünür kalır ama yeni hikâye varmış gibi
+ * görünmez. Son paylaşım, avatarın içinde önizleme olarak durur.
  */
 
 /**
@@ -19,19 +28,12 @@ import type { StoryMediaKind } from '../types';
  * ışık halkası gibi okunsun. Dış parlama (gölge/glow) kenarı arka plandan
  * yumuşakça ayırır.
  */
-export const STORY_RING_GRADIENT = ['#FF8FC2', '#CC8AF5', '#7FA9FF'] as const;
 const GLOW = {
-  shadowColor: '#C98AF4',
-  shadowOpacity: 0.3,
-  shadowRadius: 8,
-  shadowOffset: { width: 0, height: 0 },
+  ...STORY_RING_GLOW,
   // Android'de renkli gölge elevation ile taşınır; rozetin altında ezilmesin.
   elevation: 2,
 } as const;
-/** İzlenen hikâye: çerçeve silikleşir, avatar solar. */
-const SEEN_OPACITY = 0.55;
-/** Halka ile avatar arasındaki zemin boşluğu: kenar yumuşak, oval okunur. */
-const RING_GAP = 2;
+
 
 /**
  * Sağ alta düşen artı rozeti.
@@ -75,6 +77,10 @@ function CornerBadge({
     height: size,
     zIndex: 6,
     elevation: 6,
+    borderRadius: size / 2,
+    // Gölgenin şekli yuvarlak zeminden hesaplanır: saydam kabukta iOS her
+    // karede pahalı gölge hesabı yapıyordu.
+    backgroundColor: background,
     shadowColor: '#000000',
     shadowOpacity: 0.3,
     shadowRadius: 4,
@@ -163,9 +169,9 @@ export function StoryRing({
   status = null,
 }: StoryRingProps) {
   const seen = variant === 'plain';
-  // Yuvarlatılmış, ince tutulmuş halka: kalın kenar yerine yumuşak bir çizgi.
-  const border = seen ? 1.5 : Math.max(3, Math.round(size * 0.055));
-  const ringGap = variant === 'none' ? 0 : RING_GAP;
+  // Okunmamış hikâyede kalın degrade çember; okunmuşta sade, ince gri çember.
+  const border = seen ? storyRingSeenBorder(size) : storyRingBorder(size);
+  const ringGap = variant === 'none' ? 0 : storyRingGap(size);
   const inner = size - border * 2 - ringGap * 2;
   const badge = Math.max(22, Math.round(size * 0.4));
 
@@ -204,7 +210,7 @@ export function StoryRing({
         {playDot}
       </View>
     ) : (
-      <Avatar uri={avatarUri} name={username} size={inner} userId={userId} frame={null} />
+      <Avatar uri={avatarUri} name={username} size={inner} userId={userId} storyRing={false} />
     );
 
   const ring =
@@ -221,7 +227,7 @@ export function StoryRing({
       </View>
     ) : (
       <LinearGradient
-        colors={seen ? [colors.border, colors.border] : [...STORY_RING_GRADIENT]}
+        colors={seen ? [colors.muted, colors.muted] : [...STORY_RING_GRADIENT]}
         start={{ x: 0, y: 1 }}
         end={{ x: 1, y: 0 }}
         style={{
@@ -231,9 +237,12 @@ export function StoryRing({
           padding: border,
           alignItems: 'center',
           justifyContent: 'center',
-          // İzlenen hikâye söner: çerçeve ince gri kalır, tüm halka karanlığa
-          // karışır. Yeni hikâyede ise renkli kenar hafifçe parlar.
-          ...(seen ? { opacity: SEEN_OPACITY } : GLOW),
+          // Altındaki opak zemin gölgenin şeklini sabitler; aksi hâlde iOS
+          // degrade çocuklu saydam görünümde gölgeyi verimli hesaplayamaz.
+          backgroundColor: seen ? colors.muted : STORY_RING_GRADIENT[0],
+          // İzlenen hikâyede avatarın kendisi solmaz; yalnızca renkli
+          // parlama kalkar ve çerçeve sade gri çember olur.
+          ...(seen ? null : GLOW),
         }}
       >
         {/* Halka ile avatar arasında zemin renginde ince boşluk: degrade

@@ -1,7 +1,6 @@
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { CharacterStage } from '@/features/avatarBuilder/components/CharacterStage';
-import { resolveFigureConfig } from '@/features/avatarBuilder/catalog';
 import { RELATION_COLOR } from '@/features/friends/relationMeta';
 import type { ProfileRelation } from '@/features/friends/types';
 import { prefetchPublicProfile } from '@/features/profile/publicProfileCache';
@@ -45,8 +44,9 @@ export function CoverCompanion({
 }: CoverCompanionProps) {
   const { t } = useI18n();
   const router = useRouter();
-  const rawCharacter = relation.avatarCharacter;
-  const character = resolveFigureConfig(rawCharacter) ?? rawCharacter;
+  // Kapağa çıkan kişinin karakteri de kendi seçimleriyle çizilir (saç, sakal,
+  // yüz, ten); yalnızca hiç özelleştirilmemiş hazır kombin tek parça figürdür.
+  const character = relation.avatarCharacter ?? null;
   if (!character) return null;
 
   const label = `${t(`relations.kind.${relation.kind}` as TranslationKey)} · @${relation.username}`;

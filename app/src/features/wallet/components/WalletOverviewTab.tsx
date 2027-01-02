@@ -138,6 +138,7 @@ export function WalletOverviewTab({
   onOpenDocumentNotification: (notification: FinanceNotification) => void;
 }) {
   const { t, locale, isRTL } = useI18n();
+  const earningsDashboardOn = useFeature('earnings.dashboard');
   const router = useRouter();
   const { mode } = useTheme();
   const v: WalletVisuals = walletVisuals(mode);
@@ -145,6 +146,7 @@ export function WalletOverviewTab({
   const withdrawTabOn = useFeature('wallet.tab_withdraw');
   const earnedTabOn = useFeature('wallet.tab_earned');
   const historyTabOn = useFeature('wallet.tab_history');
+  const guideOn = useFeature('guide.screen');
   const recentCoin = coinTransactions.slice(0, 3);
   const recentEarnings = earningsTransactions.slice(0, 3);
   const recentWithdrawals = withdrawals.slice(0, 2);
@@ -287,7 +289,10 @@ export function WalletOverviewTab({
       >
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.push('/earnings/dashboard')}
+          disabled={!earningsDashboardOn}
+          onPress={() => {
+            if (earningsDashboardOn) router.push('/earnings/dashboard');
+          }}
           style={({ pressed }) => ({
             flexDirection: 'row',
             alignItems: 'center',
@@ -539,6 +544,18 @@ export function WalletOverviewTab({
               {t('legal.earningsPayoutTitle')}
             </AppText>
           </Pressable>
+          {guideOn ? (
+            <>
+              <AppText variant="small" color={v.muted}>
+                ·
+              </AppText>
+              <Pressable accessibilityRole="link" onPress={() => router.push('/guide')}>
+                <AppText variant="small" color={SIGO_BRAND.primary}>
+                  {t('guide.title')}
+                </AppText>
+              </Pressable>
+            </>
+          ) : null}
         </View>
       </View>
 

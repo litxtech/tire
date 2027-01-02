@@ -5,6 +5,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Animated, AppState, Easing, StyleSheet, View } from 'react-native';
 import { colors, radius } from '@/constants/theme';
 import { getFrameAsset } from '@/features/frames/frameAssets';
+import { useDecorativeMotion } from '@/hooks/useDecorativeMotion';
 
 export interface AvatarFrameStyle {
   design: string;
@@ -156,12 +157,15 @@ export function AvatarFrame({ frame, size, children }: AvatarFrameProps) {
   const localAsset = frame ? getFrameAsset(frame.design) : null;
   const isVipDesign = Boolean(frame && VIP_DESIGNS.has(frame.design));
   const animated = localAsset !== null && size >= 56;
+  // Paylaşılan çerçeve döngüleri yalnızca ekran odaktayken ve uygulama ön
+  // plandayken döner; arka planda kalan sekme/sayfaların çerçeveleri durur.
+  const motion = useDecorativeMotion();
 
   useEffect(() => {
-    if (!animated) return;
+    if (!animated || !motion) return;
     retainFrameAnimations();
     return () => releaseFrameAnimations();
-  }, [animated]);
+  }, [animated, motion]);
 
   if (!frame) return <>{children(size)}</>;
 

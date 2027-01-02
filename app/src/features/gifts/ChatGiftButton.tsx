@@ -51,6 +51,12 @@ export function ChatGiftButton({ conversationId, selfId, onMessage }: ChatGiftBu
       .catch(() => undefined);
   }, []);
 
+  // Hediye paneli ilk açılışta da bakiyeyi hazır göstersin diye cüzdan önceden
+  // çekilir; panel açılırken yine tazelenir.
+  useEffect(() => {
+    refreshWallet();
+  }, [conversationId, refreshWallet]);
+
   const openSheet = useCallback(() => {
     setOpen(true);
     refreshWallet();

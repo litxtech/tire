@@ -385,6 +385,7 @@ export function FieldControl(props: FieldControlProps) {
       );
     }
 
+    const isWhatsapp = field.key === 'whatsapp_number';
     return (
       <View ref={wrapRef}>
         <Input
@@ -393,11 +394,17 @@ export function FieldControl(props: FieldControlProps) {
           onChangeText={onChange}
           onFocus={revealField}
           editable={!disabled}
-          placeholder={type === 'date' ? t('infoRequests.datePlaceholder') : undefined}
-          autoCapitalize={field.uppercase ? 'characters' : type === 'date' ? 'none' : 'sentences'}
+          placeholder={
+            type === 'date'
+              ? t('infoRequests.datePlaceholder')
+              : isWhatsapp
+                ? hint || '+90 5xx xxx xx xx'
+                : undefined
+          }
+          autoCapitalize={field.uppercase ? 'characters' : type === 'date' || isWhatsapp ? 'none' : 'sentences'}
           autoCorrect={false}
           maxLength={maxLength}
-          keyboardType={type === 'date' ? 'numeric' : 'default'}
+          keyboardType={type === 'date' ? 'numeric' : isWhatsapp ? 'phone-pad' : 'default'}
           error={issue ? issueText : undefined}
         />
       </View>

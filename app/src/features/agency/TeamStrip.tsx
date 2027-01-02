@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
+import { useFeature } from '@/features/featureControls';
 import { useI18n } from '@/i18n';
 import { fetchAgencyMembersLive, type AgencyLiveMemberRow } from './command';
 import { LiveDot, personName } from './commandBits';
@@ -33,6 +34,7 @@ function targetOf(row: AgencyLiveMemberRow): MemberSheetTarget {
 export function TeamStrip({ agencyId }: { agencyId: string }) {
   const { t, locale } = useI18n();
   const router = useRouter();
+  const membersOn = useFeature('agency.members');
   const loader = useCallback(
     () => (agencyId ? fetchAgencyMembersLive(agencyId) : Promise.resolve<AgencyLiveMemberRow[]>([])),
     [agencyId]
@@ -97,6 +99,7 @@ export function TeamStrip({ agencyId }: { agencyId: string }) {
             </AppText>
           </View>
         ) : null}
+        {membersOn ? (
         <Pressable
           accessibilityRole="button"
           onPress={() =>
@@ -120,6 +123,7 @@ export function TeamStrip({ agencyId }: { agencyId: string }) {
           </AppText>
           <Ionicons name="chevron-forward" size={13} color={colors.accent} />
         </Pressable>
+        ) : null}
       </View>
 
       <ScrollView

@@ -7,17 +7,28 @@ import { useAdmin } from '@/features/admin/AdminContext';
 import { adminErrorMessage } from '@/features/admin/api';
 import { useAdminQuery } from '@/features/admin/hooks';
 import {
+  INFO_CRYPTO_ASSET_OPTIONS,
+  INFO_CRYPTO_NETWORK_OPTIONS,
   createInfoRequest,
   fetchInfoRequestCatalog,
+  infoCryptoAssetLabel,
+  infoCryptoNetworkLabel,
   infoFieldLabel,
   infoGroupLabel,
+  type InfoCryptoAsset,
+  type InfoCryptoNetwork,
   type InfoFieldDef,
 } from '@/features/admin/infoRequests';
 import { ActionPill, ChipBar, ErrorBlock, InfoBanner, LoadingBlock, Sheet } from '@/features/admin/ui';
 
-export type InfoRequestKind = 'bank' | 'identity';
+export type InfoRequestKind = 'bank' | 'identity' | 'crypto' | 'whatsapp';
 
 const MAX_MESSAGE = 600;
+
+/** Alan kataloğu yerine sabit tek alan isteyen türler. */
+function isForcedKind(kind: InfoRequestKind | null): boolean {
+  return kind === 'crypto' || kind === 'whatsapp';
+}
 
 /**
  * Hızlı talep ön ayarları. Yalnızca sunucu kataloğunda var olan anahtarlar
@@ -26,7 +37,19 @@ const MAX_MESSAGE = 600;
 const QUICK_FIELDS: Record<InfoRequestKind, string[]> = {
   bank: ['account_holder', 'bank_name', 'iban', 'bank_country', 'swift_bic'],
   identity: ['full_name', 'national_id'],
+  crypto: ['crypto_address'],
+  whatsapp: ['whatsapp_number'],
 };
+
+const CRYPTO_ASSET_OPTIONS = INFO_CRYPTO_ASSET_OPTIONS.map((option) => ({
+  value: option.key,
+  label: option.label,
+}));
+
+const CRYPTO_NETWORK_OPTIONS = INFO_CRYPTO_NETWORK_OPTIONS.map((option) => ({
+  value: option.key,
+  label: `${option.label} (${option.standard})`,
+}));
 
 const KIND_COPY: Record<InfoRequestKind, { pill: string; sheetTitle: string; icon: keyof typeof Ionicons.glyphMap; intro: string }> = {
   bank: {
@@ -42,6 +65,20 @@ const KIND_COPY: Record<InfoRequestKind, { pill: string; sheetTitle: string; ico
     icon: 'id-card-outline',
     intro:
       'Kimlik alanları kullanıcıdan beyan olarak istenir. İstersen KYC belge yüklemesini de zorunlu tut; kullanıcı doğrudan kimlik doğrulama akışına yönlendirilir.',
+  },
+  crypto: {
+    pill: 'Kripto adresi iste',
+    sheetTitle: 'Kullanıcıdan kripto ödeme adresi iste',
+    icon: 'logo-bitcoin',
+    intro:
+      'Seçtiğin varlık ve ağ için kullanıcıdan ödeme adresi istenir. Talep açılır açılmaz kullanıcının ekranına kart düşer ve bildirim gider; kullanıcı “Sonra” derse bildirime tekrar dokunduğunda form kendiliğinden açılır. Yalnızca adres istenir; farklı ağdaki adres reddedilir.',
+  },
+  whatsapp: {
+    pill: 'WhatsApp numarası iste',
+    sheetTitle: 'Kullanıcıdan WhatsApp numarası iste',
+    icon: 'logo-whatsapp',
+    intro:
+      'Kullanıcıdan ülke koduyla WhatsApp numarası istenir. Talep açılır açılmaz ekranına bilgi kartı düşer ve bildirim gider; kullanıcı “Sonra” derse bildirime tekrar dokunduğunda form kendiliğinden açılır. Numara gönderildiğinde yöneticilere bildirim gider ve Rehber sekmesinde toplanır; karta tıklayınca WhatsApp açılır.',
   },
 };
 
@@ -120,7 +157,7 @@ function FieldChecklist({
 export function InfoRequestQuickActions({
   userId,
   username,
-  kinds = ['bank', 'identity'],
+  kinds = ['whatsapp', 'crypto', 'bank', 'identity'],
   onCreated,
 }: {
   userId: string;
@@ -129,26 +166,32 @@ export function InfoRequestQuickActions({
   onCreated?: (message: string) => void;
 }) {
   const { has } = useAdmin();
-  const canManage = has('users.info_requests.manage');
-  const [openKind, setOpenKind] = useState<InfoRequestKind | null>(null);
+  const canManage = has('users.info_requests.manage');  const [openKind, setOpenKind] = useState<InfoRequestKind | null>(null);
   /** Katalog ağdan geç gelebiliyor; seçim, ön seçime göre fark olarak tutulur. */
   const [dropped, setDropped] = useState<string[]>([]);
   const [extra, setExtra] = useState<string[]>([]);
   const [message, setMessage] = useState('');
   const [dueDays, setDueDays] = useState('7');
   const [requireDocs, setRequireDocs] = useState(false);
+  const [cryptoAsset, setCryptoAsset] = useState<InfoCryptoAsset>('usdt');
+  const [cryptoNetwork, setCryptoNetwork] = useState<InfoCryptoNetwork>('tron');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadCatalog = useCallback(() => fetchInfoRequestCatalog(), []);
-  const catalog = useAdminQuery(loadCatalog, canManage && openKind !== null);
+  const catalog = useAdminQuery(
+    loadCatalog,
+    canManage && openKind !== null && !isForcedKind(openKind)
+  );
 
   const fields = useMemo<InfoFieldDef[]>(
-    () => (openKind ? catalog.data?.[openKind] ?? [] : []),
+    () => (openKind && !isForcedKind(openKind) ? catalog.data?.[openKind] ?? [] : []),
     [openKind, catalog.data]
   );
 
   const selectedKeys = useMemo(() => {
+    if (openKind === 'crypto') return ['crypto_address'];
+    if (openKind === 'whatsapp') return ['whatsapp_number'];
     const wanted = new Set<string>([
       ...(openKind ? QUICK_FIELDS[openKind] : []),
       ...fields.filter((field) => field.required).map((field) => field.key),
@@ -162,7 +205,9 @@ export function InfoRequestQuickActions({
 
   if (!canManage || kinds.length === 0) return null;
 
-  const missingRequired = fields.filter((field) => field.required && !selectedKeys.includes(field.key));
+  const missingRequired = isForcedKind(openKind)
+    ? []
+    : fields.filter((field) => field.required && !selectedKeys.includes(field.key));
 
   const close = () => {
     if (busy) return;
@@ -176,6 +221,8 @@ export function InfoRequestQuickActions({
     setMessage('');
     setDueDays('7');
     setRequireDocs(false);
+    setCryptoAsset('usdt');
+    setCryptoNetwork('tron');
     setError(null);
     setOpenKind(kind);
   };
@@ -208,15 +255,21 @@ export function InfoRequestQuickActions({
       await createInfoRequest({
         userId,
         kind: openKind,
-        fields: selectedKeys,
+        fields: openKind === 'crypto' ? ['crypto_address'] : openKind === 'whatsapp' ? ['whatsapp_number'] : selectedKeys,
         message: message.trim() || null,
         dueDays: dueDays ? Number(dueDays) : null,
         requireDocuments: openKind === 'identity' ? requireDocs : false,
+        cryptoAsset: openKind === 'crypto' ? cryptoAsset : null,
+        cryptoNetwork: openKind === 'crypto' ? cryptoNetwork : null,
       });
       const label =
         openKind === 'bank'
           ? 'Banka bilgisi talebi gönderildi; kullanıcıya bildirim iletildi.'
-          : 'Kimlik bilgisi talebi gönderildi; kullanıcıya bildirim iletildi.';
+          : openKind === 'crypto'
+            ? 'Kripto ödeme adresi talebi gönderildi; kullanıcının ekranına kart düştü ve bildirim iletildi.'
+            : openKind === 'whatsapp'
+              ? 'WhatsApp numarası talebi gönderildi; kullanıcının ekranına kart düştü ve bildirim iletildi.'
+              : 'Kimlik bilgisi talebi gönderildi; kullanıcıya bildirim iletildi.';
       setOpenKind(null);
       onCreated?.(label);
     } catch (caught) {
@@ -236,7 +289,7 @@ export function InfoRequestQuickActions({
             key={kind}
             label={KIND_COPY[kind].pill}
             icon={KIND_COPY[kind].icon}
-            tone={kind === 'bank' ? 'accent' : 'neutral'}
+            tone={kind === 'bank' || kind === 'crypto' || kind === 'whatsapp' ? 'accent' : 'neutral'}
             onPress={() => start(kind)}
           />
         ))}
@@ -272,11 +325,92 @@ export function InfoRequestQuickActions({
       >
         <View style={{ gap: spacing.md }}>
           <InfoBanner>{copy?.intro ?? ''}</InfoBanner>
-          {catalog.loading && !catalog.data ? <LoadingBlock label="Alan kataloğu yükleniyor…" /> : null}
-          {catalog.error && !catalog.data ? (
+          {isForcedKind(openKind) ? (
+            <>
+              {openKind === 'crypto' ? (
+                <>
+                  <View style={{ gap: spacing.xs }}>
+                    <AppText variant="caption" color={colors.textSecondary}>
+                      Kripto varlık
+                    </AppText>
+                    <ChipBar
+                      options={CRYPTO_ASSET_OPTIONS}
+                      value={cryptoAsset}
+                      onChange={(value) => setCryptoAsset(value === 'usdc' ? 'usdc' : 'usdt')}
+                      scroll={false}
+                    />
+                  </View>
+                  <View style={{ gap: spacing.xs }}>
+                    <AppText variant="caption" color={colors.textSecondary}>
+                      Ağ
+                    </AppText>
+                    <ChipBar
+                      options={CRYPTO_NETWORK_OPTIONS}
+                      value={cryptoNetwork}
+                      onChange={(value) =>
+                        setCryptoNetwork(
+                          value === 'ethereum' ? 'ethereum' : value === 'polygon' ? 'polygon' : 'tron'
+                        )
+                      }
+                      scroll={false}
+                    />
+                  </View>
+                  <InfoBanner>
+                    Kullanıcıya <AppText variant="caption">{infoCryptoAssetLabel(cryptoAsset)} ·{' '}
+                    {infoCryptoNetworkLabel(cryptoNetwork)}</AppText> ödeme adresi sorulur. Farklı ağdaki
+                    adres kullanıcı tarafında ve sunucuda reddedilir.
+                  </InfoBanner>
+                </>
+              ) : (
+                <InfoBanner>
+                  Kullanıcıdan ülke koduyla geçerli bir WhatsApp numarası istenir (8–15 rakam).
+                  Numara yalnızca bu talebin beyanında saklanır, bilgi defterine kaydedilmez;
+                  gönderildiğinde Rehber sekmesinde toplanır ve karta tıklayınca WhatsApp açılır.
+                </InfoBanner>
+              )}
+              <View style={{ gap: spacing.xs }}>
+                <AppText variant="caption" color={colors.textSecondary}>
+                  Kullanıcıya not (opsiyonel, en fazla {MAX_MESSAGE} karakter)
+                </AppText>
+                <TextInput
+                  value={message}
+                  onChangeText={setMessage}
+                  multiline
+                  maxLength={MAX_MESSAGE}
+                  placeholder={
+                    openKind === 'crypto'
+                      ? 'Örn: Ödemeni gönderebilmemiz için adresini iletmen gerekiyor.'
+                      : 'Örn: Görüşme planlaması için WhatsApp numaranı iletmen gerekiyor.'
+                  }
+                  placeholderTextColor={colors.muted}
+                  style={{
+                    minHeight: 76,
+                    borderRadius: radius.md,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    backgroundColor: colors.surface,
+                    padding: spacing.md,
+                    fontSize: 15,
+                    color: colors.text,
+                    textAlignVertical: 'top',
+                  }}
+                />
+              </View>
+              <View style={{ gap: spacing.xs }}>
+                <AppText variant="caption" color={colors.textSecondary}>
+                  Yanıt için süre
+                </AppText>
+                <ChipBar options={DUE_OPTIONS} value={dueDays} onChange={setDueDays} scroll={false} />
+              </View>
+            </>
+          ) : null}
+          {!isForcedKind(openKind) && catalog.loading && !catalog.data ? (
+            <LoadingBlock label="Alan kataloğu yükleniyor…" />
+          ) : null}
+          {!isForcedKind(openKind) && catalog.error && !catalog.data ? (
             <ErrorBlock message={catalog.error} onRetry={catalog.reload} />
           ) : null}
-          {catalog.data ? (
+          {!isForcedKind(openKind) && catalog.data ? (
             <>
               <View style={{ gap: spacing.xs }}>
                 <AppText variant="caption" color={colors.textSecondary}>

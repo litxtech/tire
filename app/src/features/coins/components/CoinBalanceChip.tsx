@@ -385,6 +385,9 @@ const styles = themedStyles(() =>
       borderWidth: 1,
       borderColor: 'rgba(255,255,255,0.34)',
       overflow: 'hidden',
+      // Gölge şeklinin opak zemin üzerinden hesaplanması için (üstteki
+      // degrade zaten örtüyor).
+      backgroundColor: GLASS_COLORS[0],
       shadowColor: '#000000',
       shadowOpacity: 0.3,
       shadowRadius: 10,

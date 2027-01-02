@@ -85,7 +85,11 @@ function uploadErrorFrom(status: number, responseText: string, contentType: stri
   const message = (body.error ?? '').toLowerCase();
   if (status === 413 || message.includes('size') || message.includes('büyük')) {
     return new DataError(
-      contentType.startsWith('video/') ? 'feed.errors.videoTooLarge' : 'feed.errors.imageTooLarge'
+      contentType === 'application/pdf'
+        ? 'messages.pdfTooLarge'
+        : contentType.startsWith('video/')
+          ? 'feed.errors.videoTooLarge'
+          : 'feed.errors.imageTooLarge'
     );
   }
   if (message.includes('type')) return new DataError('feed.errors.unsupportedType');
@@ -378,9 +382,11 @@ export function uploadDirect(
         if (xhr.status === 413 || message.includes('size')) {
           reject(
             new DataError(
-              file.contentType.startsWith('video/')
-                ? 'feed.errors.videoTooLarge'
-                : 'feed.errors.imageTooLarge'
+              file.contentType === 'application/pdf'
+                ? 'messages.pdfTooLarge'
+                : file.contentType.startsWith('video/')
+                  ? 'feed.errors.videoTooLarge'
+                  : 'feed.errors.imageTooLarge'
             )
           );
         } else if (message.includes('type')) {

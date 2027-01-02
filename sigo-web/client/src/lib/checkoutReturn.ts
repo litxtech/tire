@@ -17,6 +17,16 @@
  */
 
 const RETURN_KEY = 'sigo:checkoutReturnPath';
+export const PENDING_PAYMENT_KEY = 'sigo:pendingCoinPayment';
+
+export function paymentReturnId(search: URLSearchParams): string | null {
+  const id = search.get('payment_id');
+  return id && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id) ? id : null;
+}
+
+export function isPaymentReturn(search: URLSearchParams): boolean {
+  return ['success', 'cancelled'].includes(search.get('checkout') ?? '');
+}
 /** CoinsPage'in ödeme sonrası uygulamaya dönüş köprüsü için kullandığı işaret. */
 const CAME_FROM_APP_KEY = 'sigo:coinsCameFromApp';
 
@@ -52,7 +62,12 @@ export function rememberCheckoutReturn(path: string, search = ''): void {
   if (!isCheckoutPath(path)) return;
   try {
     window.sessionStorage.setItem(RETURN_KEY, path);
-    if (new URLSearchParams(search).get('from') === 'app') {
+    const params = new URLSearchParams(search);
+    const paymentId = paymentReturnId(params);
+    if (path === '/coins' && isPaymentReturn(params) && paymentId) {
+      window.sessionStorage.setItem(PENDING_PAYMENT_KEY, paymentId);
+    }
+    if (params.get('from') === 'app' || params.has('seller_order')) {
       window.sessionStorage.setItem(CAME_FROM_APP_KEY, '1');
     }
   } catch {

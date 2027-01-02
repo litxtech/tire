@@ -8,16 +8,27 @@ import { AppText } from '@/components/ui/AppText';
 import { ConnectionChip } from './ConnectionChip';
 import { PulseDot } from '@/components/ui/PulseDot';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
+import { VipBadge } from '@/components/ui/VipBadge';
+import { useVipFlags } from '@/features/vip/flagsCache';
+import { useVipTenure } from '@/features/vip/tenureCache';
+import { VipWindowFrame } from '@/features/vip/components/VipWindowFrame';
+import {
+  isFemaleBroadcasterGender,
+  useBroadcasterLevel,
+} from '@/features/broadcasterLevels/cache';
+import { BroadcasterWindowFrame } from '@/features/broadcasterLevels/BroadcasterWindowFrame';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useIsAgencyAccount } from '@/features/agencies/accountKind';
 import { WelcomeCardBadge } from '@/features/calls/components/WelcomeCardBadge';
+import { useCallableCallee } from '@/features/calls/calleePolicy';
 import { useWelcomeCardHolder } from '@/features/calls/welcomeCardHolders';
 import { countryName, flagEmoji, getCountry } from '@/features/countries/helpers';
 import type { DiscoverUser } from '@/features/discover/types';
 import { UserName } from '@/features/nameBadges/components/UserName';
 import { fetchProfileAge } from '@/features/profile/preview';
+import { isOfficialSigoAccount } from '@/features/profile/official';
 import type { DeclaredGender } from '@/features/profile/identityBadges';
-import { wasHereRecently } from '../utils';
+import { formatLastSeenClock, wasHereRecently } from '../utils';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 
@@ -63,6 +74,8 @@ interface DiscoverCardProps {
   onReport: () => void;
   /** Yönetici yetkili hesaplarda kart üzerinden moderasyon menüsünü açar. */
   onAdmin?: () => void;
+  /** Uzun basışta kişiyi yalnızca kendi listesinden gizleme penceresini açar. */
+  onHide?: () => void;
   /** Seçim önizlemesi gibi etkileşimsiz kullanımlarda şikâyet düğmesini gizler. */
   preview?: boolean;
   /**
@@ -79,31 +92,60 @@ export const DiscoverCard = memo(function DiscoverCard({
   onCall,
   onReport,
   onAdmin,
+  onHide,
   preview = false,
   width,
 }: DiscoverCardProps) {
-  const callEnabled = useFeature('discover.card_call');
+  const isOfficialAccount = isOfficialSigoAccount(user.id);
+  // Yalnızca kadınlar aranabilir (calls.women_only_callees): kadın olmayan
+  // kartlarda arama düğmesi çizilmez; kural sunucudaki create_call'da da var.
+  const canCallCallee = useCallableCallee();
+  const callEnabled =
+    useFeature('discover.card_call') && !isOfficialAccount && canCallCallee(user.gender);
   const reportEnabled = useFeature('discover.card_report');
   const adminCardOn = useFeature('discover.card_admin');
   const pingChipOn = useFeature('discover.card_ping');
   const metaChipsOn = useFeature('discover.card_meta_chips');
   const agencyBadgeOn = useFeature('discover.agency_badge');
   const isAgencyAccount = useIsAgencyAccount(user.id);
+  // VIP rozeti: sunucu `get_vip_flags` yanıtına göre çizilir; kullanıcı
+  // rozetini kapattıysa gösterilmez. Referans kopyada ek istek açılmaz.
+  const vipFlags = useVipFlags(preview ? null : user.id);
+  const showVipBadge = preview ? Boolean(user.isVip) : vipFlags.showBadge;
+  const vipTenure = useVipTenure(preview ? null : user.id);
+  // Kadın yayıncılarda kişi kartı penceresi eski coin seviyesi yerine yeni
+  // yayıncı seviyesi çerçevesiyle sarılır; yüklenene kadar eski VIP çerçevesi
+  // kısa süreliğine görünmesin diye kadın yayıncıda VIP çerçevesi kapatılır.
+  const broadcasterHint = isFemaleBroadcasterGender(user.gender);
+  const broadcasterLevel = useBroadcasterLevel(
+    preview ? null : user.id,
+    !preview && broadcasterHint
+  );
+  const broadcasterFrameLevel =
+    !preview && broadcasterHint && broadcasterLevel?.isBroadcaster && broadcasterLevel.level
+      ? broadcasterLevel.level.code
+      : null;
+  // VIP penceresi: üyenin kişi kartı penceresi seviyesine göre çerçevelenir.
+  const showVipFrame = !broadcasterHint && (preview ? Boolean(user.isVip) : vipFlags.isVip);
+  const vipFrameLevel = vipTenure.memberLevel ?? 'member';
   const { t, language } = useI18n();
   const [failedCoverUrl, setFailedCoverUrl] = useState<string | null>(null);
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   // Referans kartta isim yaşla birlikte ("Rojita, 25") görünür; yaş payload'da
   // olmadığı için önbellekli get_profile_age RPC'sinden gelir.
   const [age, setAge] = useState<number | null>(null);
-  const country = getCountry(user.countryCode);
+  // Resmî hesapta ülke/bayrak, yaş, cinsiyet ve dakika ücreti gösterilmez.
+  const country = isOfficialAccount ? null : getCountry(user.countryCode);
   // Cinsiyet ve dakika ücreti: ücret keşfet sorgusuyla hemen gelir, cinsiyet
   // rozetlerle birlikte ikinci toplu sorguda dolar. Yönetici anahtarı kapalıysa
   // ikisi de çizilmez (kart eski hâline döner).
   const genderChip =
-    metaChipsOn && user.gender ? GENDER_PRESENTATION[user.gender] ?? null : null;
+    metaChipsOn && !isOfficialAccount && user.gender
+      ? GENDER_PRESENTATION[user.gender] ?? null
+      : null;
   const pricePerMinute = Number(user.pricePerMinute) || 0;
   const priceLabel =
-    metaChipsOn && pricePerMinute > 0
+    metaChipsOn && !isOfficialAccount && pricePerMinute > 0
       ? t('discover.priceShort', { price: pricePerMinute })
       : null;
   const displayName = user.firstName?.trim() || `@${user.username}`;
@@ -113,9 +155,12 @@ export const DiscoverCard = memo(function DiscoverCard({
   // Hoş geldin (2 dk) kartı rozeti: yeni üyenin kartı hâlâ geçerli mi (sunucu
   // yanıtı toplu önbellekten gelir). Önizleme kopyalarında istek açılmaz.
   const welcomeCard = useWelcomeCardHolder(preview ? null : user.id);
-  // Çevrimdışı kartta "Buradaydı · Ara" yalnızca son 4 gün içinde görülenlerde
+  // Çevrimdışı kartta son görülme saati yalnızca son 4 gün içinde görülenlerde
   // çizilir; 4 gündür girmeyenlerde (veya son görülme gizliyse) etiket boş kalır.
   const showRecentVisit = !user.inCall && !user.isOnline && wasHereRecently(user.lastSeenAt);
+  const lastSeenClock = showRecentVisit
+    ? formatLastSeenClock(user.lastSeenAt, language)
+    : null;
   const avatarUri =
     user.avatarUrl && failedAvatarUrl !== user.avatarUrl ? user.avatarUrl : null;
   const coverUri = user.coverUrl && failedCoverUrl !== user.coverUrl ? user.coverUrl : null;
@@ -136,13 +181,7 @@ export const DiscoverCard = memo(function DiscoverCard({
     };
   }, [user.id]);
 
-  return (
-    // Kabuk `overflow: hidden` TAŞIMAZ: bağlantı rozeti kartın üst kenarının
-    // tam üzerine oturur (pencere dışı), görsel ise media içinde kırpılır.
-    // Sabit genişlikte `flex: 1` KULLANILMAZ: Yoga'da `flex: 1` varken
-    // `flexBasis: 'auto'` es geçilip esnek taban 0'a çekilir; kart 0 genişliğe
-    // düşer, görsel oranı da 0 yükseklik verir ve Kişiler listesi boş görünür.
-    <View style={width === undefined ? styles.shell : [styles.shellFixed, { width }]}>
+  const card = (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={[
@@ -154,6 +193,8 @@ export const DiscoverCard = memo(function DiscoverCard({
           .filter(Boolean)
           .join(' · ')}
         onPress={onPress}
+        onLongPress={!preview && onHide ? onHide : undefined}
+        delayLongPress={350}
         style={({ pressed }) => [styles.card, pressed ? { opacity: 0.94 } : null]}
       >
         <View style={styles.media}>
@@ -200,12 +241,16 @@ export const DiscoverCard = memo(function DiscoverCard({
                   ) : (
                     <Ionicons name="time-outline" size={10} color="#FFFFFF" />
                   )}
-                  <AppText variant="small" style={styles.statusText}>
+                  <AppText variant="small" style={styles.statusText} numberOfLines={1}>
                     {user.inCall
                       ? t('discover.inCall')
                       : user.isOnline
                         ? t('discover.online')
-                        : t('discover.wasHere')}
+                        : lastSeenClock
+                          ? compact
+                            ? lastSeenClock
+                            : t('discover.lastSeen', { time: lastSeenClock })
+                          : t('discover.wasHere')}
                   </AppText>
                 </View>
               ) : null}
@@ -259,7 +304,9 @@ export const DiscoverCard = memo(function DiscoverCard({
               <View style={styles.infoColumn}>
                 <View style={styles.nameRow}>
                   <UserName
-                    name={age === null ? displayName : `${displayName}, ${age}`}
+                    name={
+                      age === null || isOfficialAccount ? displayName : `${displayName}, ${age}`
+                    }
                     userId={user.id}
                     surface="list"
                     badgeSize="sm"
@@ -271,27 +318,35 @@ export const DiscoverCard = memo(function DiscoverCard({
                       compact ? { fontSize: 12.5, lineHeight: 15 } : null,
                     ]}
                     trailing={
-                      user.identityVerified ? (
-                        <VerifiedBadge size={13} gender={user.identityGender} />
-                      ) : null
+                      <>
+                        {user.identityVerified ? (
+                          <VerifiedBadge size={13} gender={user.identityGender} />
+                        ) : null}
+                        {showVipBadge ? <VipBadge size="xs" /> : null}
+                      </>
                     }
                   />
                 </View>
-                <View style={styles.countryRow}>
-                  {country ? (
-                    <AppText style={styles.flag}>{flagEmoji(country.code)}</AppText>
-                  ) : (
-                    <Ionicons name="earth-outline" size={12} color="rgba(255,255,255,0.82)" />
-                  )}
-                  <AppText
-                    variant="small"
-                    color="rgba(255,255,255,0.92)"
-                    numberOfLines={1}
-                    style={[styles.countryText, compact ? { fontSize: 10, lineHeight: 13 } : null]}
-                  >
-                    {country ? countryName(country, language) : '—'}
-                  </AppText>
-                </View>
+                {!isOfficialAccount ? (
+                  <View style={styles.countryRow}>
+                    {country ? (
+                      <AppText style={styles.flag}>{flagEmoji(country.code)}</AppText>
+                    ) : (
+                      <Ionicons name="earth-outline" size={12} color="rgba(255,255,255,0.82)" />
+                    )}
+                    <AppText
+                      variant="small"
+                      color="rgba(255,255,255,0.92)"
+                      numberOfLines={1}
+                      style={[
+                        styles.countryText,
+                        compact ? { fontSize: 10, lineHeight: 13 } : null,
+                      ]}
+                    >
+                      {country ? countryName(country, language) : '—'}
+                    </AppText>
+                  </View>
+                ) : null}
                 {genderChip || priceLabel ? (
                   <View style={styles.chipRow}>
                     {genderChip ? (
@@ -342,6 +397,25 @@ export const DiscoverCard = memo(function DiscoverCard({
           </View>
         </View>
       </Pressable>
+  );
+  const framedCard = broadcasterFrameLevel ? (
+    <BroadcasterWindowFrame level={broadcasterFrameLevel} radius={radius.lg}>
+      {card}
+    </BroadcasterWindowFrame>
+  ) : (
+    <VipWindowFrame enabled={showVipFrame} level={vipFrameLevel} radius={radius.lg}>
+      {card}
+    </VipWindowFrame>
+  );
+
+  return (
+    // Kabuk `overflow: hidden` TAŞIMAZ: bağlantı rozeti kartın üst kenarının
+    // tam üzerine oturur (pencere dışı), görsel ise media içinde kırpılır.
+    // Sabit genişlikte `flex: 1` KULLANILMAZ: Yoga'da `flex: 1` varken
+    // `flexBasis: 'auto'` es geçilip esnek taban 0'a çekilir; kart 0 genişliğe
+    // düşer, görsel oranı da 0 yükseklik verir ve Kişiler listesi boş görünür.
+    <View style={width === undefined ? styles.shell : [styles.shellFixed, { width }]}>
+      {framedCard}
       {pingChipOn && user.pingMs && !preview ? (
         <View style={styles.chipAnchor} pointerEvents="none">
           <ConnectionChip pingMs={user.pingMs} />
@@ -405,11 +479,13 @@ const styles = themedStyles(() =>
     statusPill: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: 8,
-      paddingVertical: 3,
+      gap: 5,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
       borderRadius: radius.full,
-      backgroundColor: 'rgba(0,0,0,0.55)',
+      backgroundColor: 'rgba(0,0,0,0.58)',
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.16)',
     },
     agencyPill: {
       flexDirection: 'row',
@@ -432,6 +508,8 @@ const styles = themedStyles(() =>
       fontSize: 10.5,
       lineHeight: 13,
       fontWeight: '600',
+      letterSpacing: 0.1,
+      fontVariant: ['tabular-nums'],
     },
     topRightActions: {
       position: 'absolute',

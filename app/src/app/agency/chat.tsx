@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -82,6 +83,14 @@ function errorKeyOf(error: unknown, fallback: TranslationKey): TranslationKey {
  * olmayan üyeler mevcut ajans odasını kendi sohbet listesinden bulur.
  */
 export default function AgencyChatScreen() {
+  return (
+    <FeatureGuard feature="agency.chat" fallback="/agency">
+      <AgencyChatScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyChatScreenInner() {
   const { t, formatTime, isRTL } = useI18n();
   const params = useLocalSearchParams<{ agencyId?: string }>();
   const { user } = useAuth();

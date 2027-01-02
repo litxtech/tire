@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { BackHeader } from '@/components/ui/BackHeader';
@@ -25,12 +25,19 @@ import {
   type MyInfoRequest,
 } from '@/features/infoRequests/api';
 import { invalidateMyInfoRequests } from '@/features/infoRequests/InfoRequestBanner';
+import {
+  cryptoRequestMeta,
+  isCryptoAnswerPlausible,
+  normalizeCryptoAnswer,
+} from '@/features/infoRequests/crypto';
 import { FieldControl } from '@/features/infoRequests/FieldControl';
+import { normalizeWhatsappNumber } from '@/features/infoRequests/whatsapp';
 import { declaredImages, type InfoImageItem } from '@/features/infoRequests/documents';
 import { useKeyboardReveal } from '@/features/forms/useKeyboardReveal';
 import { PartnerBankCards } from '@/features/partnerBanks/PartnerBankCards';
 import { DataError } from '@/services/dataErrors';
 import type { TranslationKey } from '@/i18n';
+import { useFeature } from '@/features/featureControls';
 import { useI18n } from '@/i18n';
 
 const STATUS_KEYS: Record<string, TranslationKey> = {
@@ -53,6 +60,8 @@ const ISSUE_KEYS: Record<Exclude<FieldIssue, null>, TranslationKey> = {
   invalidDate: 'infoRequests.invalidDate',
   invalidFormat: 'infoRequests.invalidFormat',
   invalidOption: 'infoRequests.invalidOption',
+  invalidCrypto: 'infoRequests.invalidCryptoAddress',
+  invalidWhatsapp: 'infoRequests.invalidWhatsappNumber',
 };
 
 function statusTone(status: string): 'neutral' | 'accent' | 'success' | 'warning' | 'danger' {
@@ -71,7 +80,17 @@ function statusTone(status: string): 'neutral' | 'accent' | 'success' | 'warning
 }
 
 function kindIcon(kind: string): keyof typeof Ionicons.glyphMap {
-  return kind === 'bank' ? 'business-outline' : 'id-card-outline';
+  if (kind === 'bank') return 'business-outline';
+  if (kind === 'crypto') return 'logo-bitcoin';
+  if (kind === 'whatsapp') return 'logo-whatsapp';
+  return 'id-card-outline';
+}
+
+function kindKeyFor(kind: string): TranslationKey {
+  if (kind === 'bank') return 'infoRequests.kind.bank';
+  if (kind === 'crypto') return 'infoRequests.kind.crypto';
+  if (kind === 'whatsapp') return 'infoRequests.kind.whatsapp';
+  return 'infoRequests.kind.identity';
 }
 
 /** Banka çekmecesi hangi ülkenin listesini gösterecek: talepteki ülke alanı. */
@@ -88,6 +107,9 @@ export default function InfoRequestsScreen() {
   const { t, language, formatDateTime } = useI18n();
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
+  /** Bildirimden / ekran üstü karttan gelindiyse açılacak talep kimliği. */
+  const { request: requestParam } = useLocalSearchParams<{ request?: string }>();
+  const autoOpenedRef = useRef<string | null>(null);
   /** Klavye açılınca odakta kalan alanı üste çeker; yazılan asla klavyede kaybolmaz. */
   const keyboard = useKeyboardReveal();
 
@@ -102,7 +124,32 @@ export default function InfoRequestsScreen() {
   const [fieldIssues, setFieldIssues] = useState<Record<string, FieldIssue>>({});
   const [submitting, setSubmitting] = useState(false);
 
-  const load = useCallback(async () => {
+  /** Formu açar ve son beyandan (varsa) önceden doldurur. */
+  const openForm = useCallback((request: MyInfoRequest) => {
+    // Eksik bilgi için yeniden açılan talep, gönderilen değerlerle dolu açılır.
+    const prefill = buildPrefill(request);
+    const docs = request.documents ?? [];
+    const nextImages: Record<string, InfoImageItem[]> = {};
+    for (const field of request.fields) {
+      if ((field.field_type ?? 'text') !== 'image') continue;
+      const paths = prefill.images[field.key] ?? [];
+      nextImages[field.key] = declaredImages(paths, docs, field.key);
+    }
+    setAnswers(prefill.answers);
+    setImages(nextImages);
+    setFieldIssues({});
+    setError(null);
+    setNotice(null);
+    setOpenId(request.id);
+  }, []);
+
+  /**
+   * Talepleri tazeler. Bildirimden / ekran üstü karttan `?request=<id>` ile
+   * gelindiyse ilgili talebin formu listeden bulunur bulunmaz kendiliğinden
+   * açılır. Aynı parametreyle ikinci kez açılmaz; kullanıcı formu kapatırsa
+   * kapatma kararına saygı duyulur.
+   */
+  const load = useCallback(async (requestId?: string) => {
     setLoading(true);
     setLoadError(null);
     try {
@@ -110,18 +157,25 @@ export default function InfoRequestsScreen() {
       setRequests(next);
       // Cüzdan/ayar girişlerindeki şerit aynı listeyi kullanır; tazeleyelim.
       invalidateMyInfoRequests();
+      if (requestId && autoOpenedRef.current !== requestId) {
+        const target = next.find((request) => request.id === requestId);
+        if (target) {
+          autoOpenedRef.current = requestId;
+          if (target.status === 'pending' && !target.overdue) openForm(target);
+        }
+      }
     } catch (err) {
       setLoadError(err instanceof DataError ? err.messageKey : 'errors.loadFailed');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [openForm]);
 
   useFocusEffect(
     useCallback(() => {
       if (!user) return;
-      void load();
-    }, [user, load])
+      void load(requestParam);
+    }, [user, load, requestParam])
   );
 
   const documentsByRequest = useMemo(() => {
@@ -152,21 +206,7 @@ export default function InfoRequestsScreen() {
       setOpenId(null);
       return;
     }
-    // Eksik bilgi için yeniden açılan talep, gönderilen değerlerle dolu açılır.
-    const prefill = buildPrefill(request);
-    const docs = request.documents ?? [];
-    const nextImages: Record<string, InfoImageItem[]> = {};
-    for (const field of request.fields) {
-      if ((field.field_type ?? 'text') !== 'image') continue;
-      const paths = prefill.images[field.key] ?? [];
-      nextImages[field.key] = declaredImages(paths, docs, field.key);
-    }
-    setAnswers(prefill.answers);
-    setImages(nextImages);
-    setFieldIssues({});
-    setError(null);
-    setNotice(null);
-    setOpenId(request.id);
+    openForm(request);
   }
 
   function setAnswer(field: InfoRequestField, raw: string) {
@@ -184,6 +224,7 @@ export default function InfoRequestsScreen() {
 
   async function handleSubmit(request: MyInfoRequest) {
     setError(null);
+    const cryptoMeta = cryptoRequestMeta(request, t);
     const issues: Record<string, FieldIssue> = {};
     let hasIssue = false;
     let filledCount = 0;
@@ -197,10 +238,29 @@ export default function InfoRequestsScreen() {
         if (paths.length) filledCount += 1;
         continue;
       }
-      const issue = validateAnswer(field, answers[field.key] ?? '');
+      const isCryptoAddress = request.kind === 'crypto' && field.key === 'crypto_address';
+      const isWhatsappNumber = request.kind === 'whatsapp' && field.key === 'whatsapp_number';
+      const raw = answers[field.key] ?? '';
+      const normalized = isCryptoAddress
+        ? normalizeCryptoAnswer(raw)
+        : isWhatsappNumber
+          ? normalizeWhatsappNumber(raw) ?? raw.trim()
+          : raw;
+      let issue = validateAnswer(field, normalized);
+      if (
+        !issue &&
+        isCryptoAddress &&
+        normalized &&
+        (!cryptoMeta || !isCryptoAnswerPlausible(cryptoMeta.asset, cryptoMeta.network, normalized))
+      ) {
+        issue = 'invalidCrypto';
+      }
+      if (!issue && isWhatsappNumber && raw.trim() && !normalizeWhatsappNumber(raw)) {
+        issue = 'invalidWhatsapp';
+      }
       issues[field.key] = issue;
       if (issue) hasIssue = true;
-      if ((answers[field.key] ?? '').trim()) filledCount += 1;
+      if (raw.trim()) filledCount += 1;
     }
     setFieldIssues(issues);
     if (hasIssue) {
@@ -220,7 +280,15 @@ export default function InfoRequestsScreen() {
         continue;
       }
       const raw = answers[field.key] ?? '';
-      if (raw.trim()) payload[field.key] = raw;
+      if (raw.trim()) {
+        if (request.kind === 'crypto' && field.key === 'crypto_address') {
+          payload[field.key] = normalizeCryptoAnswer(raw);
+        } else if (request.kind === 'whatsapp' && field.key === 'whatsapp_number') {
+          payload[field.key] = normalizeWhatsappNumber(raw) ?? raw.trim();
+        } else {
+          payload[field.key] = raw;
+        }
+      }
     }
     setSubmitting(true);
     try {
@@ -250,6 +318,14 @@ export default function InfoRequestsScreen() {
     const countryField = countryKey
       ? request.fields.find((field) => field.key === countryKey)
       : request.fields.find((field) => (field.field_type ?? 'text') === 'country');
+    const cryptoMeta = cryptoRequestMeta(request, t);
+    const hasDefaults = request.fields.some(
+      (field) =>
+        field.key !== 'crypto_address' &&
+        field.key !== 'whatsapp_number' &&
+        typeof request.defaults?.[field.key] === 'string' &&
+        Boolean(request.defaults?.[field.key])
+    );
     return (
       <View style={{ gap: spacing.md, marginTop: spacing.xs }}>
         {request.kind === 'bank' ? (
@@ -258,10 +334,14 @@ export default function InfoRequestsScreen() {
             countryCode={countryField ? answers[countryField.key] ?? '' : ''}
           />
         ) : null}
+        {cryptoMeta ? <Notice tone="info" message={cryptoMeta.hint} /> : null}
+        {request.kind === 'whatsapp' ? (
+          <Notice tone="info" message={t('infoRequests.whatsappHint')} />
+        ) : null}
         <AppText variant="caption" color={colors.textSecondary}>
           {t('infoRequests.asteriskNote')}
         </AppText>
-        {request.submission || Object.keys(request.defaults ?? {}).length
+        {request.submission || hasDefaults
           ? (
             <Notice tone="info" message={t('infoRequests.prefilledNote')} />
           )
@@ -313,8 +393,8 @@ export default function InfoRequestsScreen() {
   }
 
   function renderRequest(request: MyInfoRequest) {
-    const kindKey: TranslationKey =
-      request.kind === 'bank' ? 'infoRequests.kind.bank' : 'infoRequests.kind.identity';
+    const kindKey = kindKeyFor(request.kind);
+    const cryptoMeta = cryptoRequestMeta(request, t);
     const statusKey = STATUS_KEYS[request.status] ?? 'infoRequests.status.pending';
     // Süresi geçmiş talepte sunucu gönderimi reddeder; form hiç açılmaz.
     const canAnswer = request.status === 'pending' && !request.overdue;
@@ -351,9 +431,31 @@ export default function InfoRequestsScreen() {
             />
           ) : null}
         </View>
-        <AppText variant="caption" color={colors.textSecondary}>
-          {t('infoRequests.fieldsCount', { count: request.fields.length })}
-        </AppText>
+        {cryptoMeta ? (
+          <View style={{ gap: spacing.xs }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+              <Badge label={cryptoMeta.assetLabel} tone="accent" />
+              <Badge label={`${cryptoMeta.networkLabel} (${cryptoMeta.standard})`} tone="neutral" />
+            </View>
+            <AppText variant="caption" color={colors.textSecondary}>
+              {cryptoMeta.hint}
+            </AppText>
+          </View>
+        ) : request.kind === 'whatsapp' ? (
+          <View style={{ gap: spacing.xs }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+              <Badge label={t('infoRequests.kind.whatsapp')} tone="accent" />
+              <Badge label="WhatsApp" tone="success" />
+            </View>
+            <AppText variant="caption" color={colors.textSecondary}>
+              {t('infoRequests.whatsappHint')}
+            </AppText>
+          </View>
+        ) : (
+          <AppText variant="caption" color={colors.textSecondary}>
+            {t('infoRequests.fieldsCount', { count: request.fields.length })}
+          </AppText>
+        )}
         {request.message ? (
           <View style={{ gap: 2 }}>
             <AppText variant="caption" color={colors.muted}>
@@ -473,7 +575,13 @@ export default function InfoRequestsScreen() {
       {loadError ? (
         <>
           <Notice tone="error" message={t(loadError)} />
-          <Button label={t('common.retry')} variant="secondary" onPress={load} />
+          <Button
+            label={t('common.retry')}
+            variant="secondary"
+            onPress={() => {
+              void load(requestParam);
+            }}
+          />
         </>
       ) : null}
       {notice ? <Notice tone="success" message={t(notice)} /> : null}
@@ -493,18 +601,28 @@ export default function InfoRequestsScreen() {
         </View>
       )}
 
-      <View style={{ marginTop: spacing.md, gap: spacing.xs }}>
-        <AppText variant="caption" color={colors.muted}>
-          {t('infoRequests.myInfo.body')}
-        </AppText>
-        <Button
-          label={t('infoRequests.myInfo.title')}
-          variant="secondary"
-          onPress={() => router.push('/settings/info-details')}
-        />
-      </View>
+      <InfoDetailsLink />
 
       <Notice tone="info" message={t('infoRequests.securityNote')} />
     </Screen>
+  );
+}
+
+function InfoDetailsLink() {
+  const { t } = useI18n();
+  const router = useRouter();
+  const infoDetailsOn = useFeature('settings.info_details');
+  if (!infoDetailsOn) return null;
+  return (
+    <View style={{ marginTop: spacing.md, gap: spacing.xs }}>
+      <AppText variant="caption" color={colors.muted}>
+        {t('infoRequests.myInfo.body')}
+      </AppText>
+      <Button
+        label={t('infoRequests.myInfo.title')}
+        variant="secondary"
+        onPress={() => router.push('/settings/info-details')}
+      />
+    </View>
   );
 }

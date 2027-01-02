@@ -1,9 +1,11 @@
 import type { NotificationResponse } from 'expo-notifications';
 import { usePathname, useRouter, type Href } from 'expo-router';
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import { gateLink, notificationNeedsUpdate } from '@/features/appUpdate/config';
+import { callErrorMessage } from '@/features/calls/api';
 import { silenceCallTone } from '@/features/calls/callToneEngine';
+import { startCallFromBridge } from '@/features/calls/startCallBridge';
 import { useAuth } from '@/contexts/AuthContext';
 import { useI18n } from '@/i18n';
 import { normalizeAdminDeepLink } from './adminLinks';
@@ -11,6 +13,7 @@ import { agencyAdminPushLink, agencySchemeLink } from './agencyAdmin';
 import {
   CALL_ACCEPT_ACTION_ID,
   CALL_DECLINE_ACTION_ID,
+  CALL_RETURN_ACTION_ID,
   MESSAGE_REPLY_ACTION_ID,
   addPushTokenRefreshListener,
   refreshNotificationRegistration,
@@ -95,7 +98,7 @@ function deepLinkOf(response: NotificationResponse): Href | null {
 
 export function PushBridge() {
   const { user, loading } = useAuth();
-  const { language } = useI18n();
+  const { t, language } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -186,6 +189,25 @@ export function PushBridge() {
               .finally(clearLast);
             return;
           }
+          if (response.actionIdentifier === CALL_RETURN_ACTION_ID) {
+            // Yayıncının "geri döndüm" bildirimindeki "Ara": bildirimi gönderen
+            // yayıncıyı (callee) normal arama akışıyla ara.
+            const rawTarget = data?.callee_id ?? data?.target_user_id ?? data?.actor_id;
+            const targetId = typeof rawTarget === 'string' ? rawTarget.trim() : '';
+            if (targetId) {
+              void startCallFromBridge(targetId)
+                .then(() =>
+                  Notifications.dismissNotificationAsync(request.identifier).catch(() => undefined)
+                )
+                .catch((error) => {
+                  // Aynı bildirimden yeniden denenebilsin.
+                  handledResponses.delete(key);
+                  Alert.alert(t('calls.errorTitle'), t(callErrorMessage(error)));
+                })
+                .finally(clearLast);
+              return;
+            }
+          }
           const link = callActionLink(data, response.actionIdentifier) ?? deepLinkOf(response);
           if (link) router.push(link as Href);
           // Son bildirim yanıtı temizlenmezse uygulama sonraki soğuk
@@ -206,7 +228,7 @@ export function PushBridge() {
       active = false;
       unsubscribe?.();
     };
-  }, [router, user]);
+  }, [router, t, user]);
 
   // Uygulama ön plandayken gelen arama push'u ekranı kendiliğinden açar.
   // Çağrı ekranı zaten açıksa (Realtime yolu) mükerrer bildirim kapatılır.

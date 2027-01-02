@@ -277,7 +277,10 @@ export async function fetchProfileViewers(limit = 50): Promise<ProfileViewer[]> 
 }
 
 export async function updateMyProfile(userId: string, input: ProfileUpdateInput): Promise<void> {
-  const { error } = await supabase
+  // Güncellenen satır geri okunur: RLS/kolon yetkisi ya da kayıt bulunamadığı
+  // için 0 satır etkilenirse sessizce "kaydedildi" denmesin (ör. kullanıcı adı
+  // değişmez ama ekran yeni adı gösteriyor sanılır).
+  const { data, error } = await supabase
     .from('profiles')
     .update({
       username: input.username.trim().toLowerCase(),
@@ -289,8 +292,12 @@ export async function updateMyProfile(userId: string, input: ProfileUpdateInput)
       price_per_minute: input.pricePerMinute,
       discoverable: input.discoverable,
     })
-    .eq('id', userId);
+    .eq('id', userId)
+    .select('id');
   if (error) throw profileError(error, 'errors.saveFailed');
+  if (!Array.isArray(data) || data.length === 0) {
+    throw new DataError('errors.saveFailed');
+  }
 }
 
 /** Yalnızca cinsiyet alanını günceller; cinsiyet kartındaki hızlı seçim için. */

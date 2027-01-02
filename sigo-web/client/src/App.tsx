@@ -20,6 +20,7 @@ import {
   checkoutTargetFromSearch,
   clearCheckoutReturn,
   isCheckoutPath,
+  isPaymentReturn,
   rememberCheckoutReturn,
 } from '@/lib/checkoutReturn';
 import { LoginPage } from '@/pages/auth/LoginPage';
@@ -60,6 +61,24 @@ function RequireSession() {
   if (!session) {
     // Niyet iki yoldan taşınır: adres çubuğu (`?next=`) ve sekme işareti (OAuth turu).
     rememberCheckoutReturn(location.pathname, location.search);
+    // Mobil ödeme sekmesi Sigo oturumunu paylaşmayabilir. Dönüş URL'si
+    // tahsilat kanıtı değildir; cüzdan verisi göstermeden geri dönüş sun.
+    if (location.pathname === '/coins' && isPaymentReturn(new URLSearchParams(location.search))) {
+      const tr = navigator.language.toLowerCase().startsWith('tr');
+      return (
+        <main className="splash">
+          <Logo />
+          <h1>{tr ? 'Ödeme durumunu kontrol et' : 'Check your payment status'}</h1>
+          <p>{tr ? 'Bu sayfa ödeme onayı değildir. Tekrar ödeme yapmadan önce cüzdanını ve banka hareketlerini kontrol et.' : 'This page is not a receipt. Check your wallet and bank activity before paying again.'}</p>
+          <a className="btn btn--primary btn--md" href="/sigo/wallet">
+            {tr ? 'Sigo cüzdanını aç' : 'Open Sigo wallet'}
+          </a>
+          <a className="btn btn--secondary btn--md" href="/app/login?next=%2Fcoins">
+            {tr ? 'Web’den giriş yap' : 'Sign in on the web'}
+          </a>
+        </main>
+      );
+    }
     return (
       <Navigate
         to={`/register${checkoutSearch(location.pathname)}`}

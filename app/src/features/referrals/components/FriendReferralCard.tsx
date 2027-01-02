@@ -127,7 +127,7 @@ export function FriendReferralCard({
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <Avatar uri={friend.avatar_url} name={displayName} size={48} />
+        <Avatar uri={friend.avatar_url} name={displayName} size={48} userId={friend.invitee_id} />
         <View style={{ flex: 1, gap: 3 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
             <AppText style={{ flexShrink: 1, fontWeight: '700' }} numberOfLines={1}>

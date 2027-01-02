@@ -5,7 +5,8 @@ import { Image, Linking, Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Card } from '@/components/ui/Card';
 import { colors, radius, spacing } from '@/constants/theme';
-import { SUPPORT_WHATSAPP_DISPLAY, openWhatsAppSupport } from '@/features/support/whatsapp';
+import { useSupportChannels } from '@/features/support/SupportChannelsProvider';
+import { openWhatsAppSupport } from '@/features/support/whatsapp';
 import { useI18n } from '@/i18n';
 import {
   bankInitials,
@@ -253,6 +254,7 @@ export function PartnerBankCards({
   variant?: 'request' | 'notebook';
 }) {
   const { t, language } = useI18n();
+  const { whatsappNumber, whatsappDisplay } = useSupportChannels();
   const country = (countryCode ?? '').toUpperCase().trim();
   /**
    * Ülke değişebildiği için önbellek anahtarı durumla birlikte tutulur; böylece
@@ -384,7 +386,8 @@ export function PartnerBankCards({
                 accessibilityRole="link"
                 onPress={() =>
                   openWhatsAppSupport(
-                    t('partnerBanks.whatsappMessage', { bank: bank.name, code: code ?? '—' })
+                    t('partnerBanks.whatsappMessage', { bank: bank.name, code: code ?? '—' }),
+                    whatsappNumber
                   )
                 }
                 style={({ pressed }) => ({
@@ -414,7 +417,7 @@ export function PartnerBankCards({
       ) : null}
 
       <AppText variant="small" color={colors.muted}>
-        {t('partnerBanks.whatsappLine', { number: SUPPORT_WHATSAPP_DISPLAY })}
+        {t('partnerBanks.whatsappLine', { number: whatsappDisplay })}
       </AppText>
     </View>
   );

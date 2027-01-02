@@ -2,6 +2,7 @@ import type { TranslationKey } from '@/i18n';
 import type { CallEndReason, CallStatus } from '@/features/calls/types';
 import type { GiftRarity } from '@/features/gifts/types';
 import type { LocationMetadata } from '@/features/maps/types';
+import type { StickerSnapshot } from '@/features/stickers/types';
 import type { SellerOffer } from '@/features/sellers/types';
 import type { SupporterTier } from '@/features/supporter/types';
 
@@ -58,6 +59,17 @@ export interface MessageAttachment {
   width: number | null;
   height: number | null;
   metadata: LocationMetadata | null;
+  /** Caps (çıkartma) mesajıysa üretici + paket anlık görüntüsü. */
+  sticker?: StickerSnapshot | null;
+  /** Tek kullanımlık (view once) fotoğraf/video: sunucu URL'yi hiç yayınlamaz. */
+  viewOnce?: boolean;
+  /** Tek kullanımlık ek için 24 px bulanık JPEG önizleme (data URI); URL değildir. */
+  preview?: string | null;
+  /**
+   * view_once ek: görüntüleyen açtı mı? Gönderen için herhangi bir alıcı açtı mı?
+   * Normal eklerde null.
+   */
+  viewed?: boolean | null;
 }
 
 export interface MessageReaction {
@@ -102,6 +114,8 @@ export interface ChatMessage {
   editedAt: string | null;
   deletedAt: string | null;
   deletedForAll: boolean;
+  /** Tek kullanımlık ek tüketildi ve mesaj iki taraftan da silindi (istemci gizler). */
+  viewOnceConsumed?: boolean;
   createdAt: string;
   sender: ChatPeer;
   /** Yalnızca `kind === 'gift'` mesajlarında dolu. */
@@ -128,6 +142,11 @@ export interface ChatMessage {
   asAgency?: AgencyAuthorStamp | null;
   /** Anahtarı çeviren kişinin id'si (denetim gösterimi). */
   sentByPerson?: string | null;
+  /**
+   * Resmî @sigo hesabından yazan mesajlarda destek personelinin görünen adı;
+   * sunucu `messages.support_name` sütunundan gelir (yanıt anında donar).
+   */
+  supportName?: string | null;
   /** Odada bahsedilenler; `all` = @tüm ekip. */
   mentions?: MessageMentions | null;
   /** Oda mesajını kaç kişi okudu (yalnız odada anlam taşır). */
@@ -167,9 +186,23 @@ export interface ConversationSummary {
   lastMessageAt: string | null;
   lastMessagePreview: string | null;
   lastMessageKind: MessageKind | null;
+  /** Son mesaj kullanıcının kendisine aitse makbuz durumu (gitti/okundu tiki). */
+  lastMessageStatus?: MessageStatus | null;
 }
 
 export type ConversationKind = 'direct' | 'group' | 'agency';
+
+/** Kadınlara ilk mesaj açılış ücreti (sunucu `get_direct_message_fee` ile aynı). */
+export const DIRECT_MESSAGE_FEE_COINS = 12;
+
+export interface DirectMessageFee {
+  enabled: boolean;
+  eligible: boolean;
+  required: boolean;
+  unlocked: boolean;
+  priceCoins: number;
+  balanceTotal: number;
+}
 
 export type RoomNotifMode = 'all' | 'mentions' | 'mute';
 
@@ -270,6 +303,14 @@ export interface OutgoingAttachment {
   width?: number;
   height?: number;
   metadata?: LocationMetadata | null;
+  /** Caps çıkartması gönderimi: sunucu `send_sticker_message` yolunu seçer. */
+  stickerId?: string;
+  /** İyimser balonda hemen çıkartma çizmek için üretici özeti. */
+  sticker?: StickerSnapshot | null;
+  /** Tek kullanımlık (view once) fotoğraf/video olarak gönder. */
+  viewOnce?: boolean;
+  /** Tek kullanımlık kartta gösterilecek küçük bulanık önizleme (data URI). */
+  preview?: string;
 }
 
 export interface QueuedMessage {

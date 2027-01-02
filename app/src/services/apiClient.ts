@@ -3,7 +3,7 @@ import { supabase } from './supabase';
 import { ApiError } from './errors';
 
 interface ApiRequestInit {
-  method?: 'GET' | 'POST' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: BodyInit;
   headers?: Record<string, string>;
   /** Yalnızca herkese açık uç noktalar (/health) için true. */

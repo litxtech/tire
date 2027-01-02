@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -52,6 +53,16 @@ const NO_VIEWERS: StoryViewer[] = [];
 const NO_REPLIERS: StoryReplier[] = [];
 
 export default function StoryViewersScreen() {
+  return (
+    <FeatureGuard feature="stories.enabled" fallback="/">
+    <FeatureGuard feature="stories.viewers_screen" fallback="/">
+      <StoryViewersScreenInner />
+    </FeatureGuard>
+    </FeatureGuard>
+  );
+}
+
+function StoryViewersScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -226,6 +237,10 @@ export default function StoryViewersScreen() {
           data={viewers}
           keyExtractor={(item) => item.userId}
           style={{ flex: 1 }}
+          initialNumToRender={10}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          updateCellsBatchingPeriod={40}
           contentContainerStyle={listContent}
           onEndReachedThreshold={0.4}
           onEndReached={() => void loadMore()}
@@ -239,6 +254,10 @@ export default function StoryViewersScreen() {
           data={repliers}
           keyExtractor={(item) => item.userId}
           style={{ flex: 1 }}
+          initialNumToRender={10}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          updateCellsBatchingPeriod={40}
           contentContainerStyle={listContent}
           renderItem={({ item }) => (
             <ReplierRow

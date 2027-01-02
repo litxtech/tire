@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
@@ -59,6 +60,14 @@ const ROWS: Row[] = [
 ];
 
 export default function InfoDetailsScreen() {
+  return (
+    <FeatureGuard feature="settings.info_details" fallback="/settings">
+      <InfoDetailsScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function InfoDetailsScreenInner() {
   const { t, language } = useI18n();
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();

@@ -149,6 +149,7 @@ export const PAGE_LABELS: Record<string, string> = {
   '/admin/tasks': 'Görev yönetimi',
   '/admin/task-earn': 'Görev kazançları',
   '/admin/publishers': 'Yayıncılar',
+  '/admin/publishers/moderator': 'Yetkili moderatör ekle',
   '/admin/agencies': 'Ajanslar',
   '/admin/kyc': 'Kimlik doğrulama yönetimi',
   '/admin/settings/language': 'Dil ayarları',

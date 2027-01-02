@@ -24,13 +24,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { adminRpc, type AdminMe } from '@/features/admin/api';
 import { useAdminQuery } from '@/features/admin/hooks';
 import { signOutLocal } from '@/features/auth/api';
+import { accountDisplayEmail } from '@/features/identitySwitch/personalAccount';
 import { checkLivekitStatus } from '@/features/livekit/api';
 import { unregisterCurrentPushDevice } from '@/features/notifications/push';
 import { fetchRichBadgeState, setRichBadgeHidden, type RichBadgeState } from '@/features/profile/api';
 import { markProfileDirty } from '@/features/profile/refreshFlag';
 import { ThemeModeStrip } from '@/features/theme/ThemeModeStrip';
 import { LANGUAGES, useI18n } from '@/i18n';
-import { openWhatsAppSupport, SUPPORT_WHATSAPP_DISPLAY } from '@/features/support/whatsapp';
+import { openWhatsAppSupport } from '@/features/support/whatsapp';
 import { openSupportLink, supportLinkDisplay } from '@/features/support/telegram';
 import { openStoreListing } from '@/features/storeReview/prompt';
 import { useSupportChannels } from '@/features/support/SupportChannelsProvider';
@@ -90,13 +91,20 @@ function SettingsScreenInner() {
   const langOn = useFeature('settings.language');
   const locOn = useFeature('settings.localization');
   const publisherOn = useFeature('settings.publisher');
+  const publisherScreenOn = useFeature('publisher.screen');
   // Tüm bildirim anahtarları Bildirim ayarları ekranında yaşar; burada yalnızca
   // o ekrana giriş satırı kalır.
   const notifPrefsOn = useFeature('settings.notification_preferences');
   const autoMsgOn = useFeature('settings.auto_message');
+  const capsOn = useFeature('settings.caps');
   const appearanceOn = useFeature('settings.appearance');
+  const callFxOn = useFeature('settings.call_effects');
   const sessionsOn = useFeature('settings.sessions');
   const infoRequestsOn = useFeature('settings.info_requests');
+  const linkedAccountsOn = useFeature('settings.linked_accounts');
+  const infoDetailsOn = useFeature('settings.info_details');
+  const guideOn = useFeature('settings.guide');
+  const commissionCardsOn = useFeature('settings.commission_cards');
   const helpOn = useFeature('settings.help');
   const rateStoreOn = useFeature('settings.rate_store');
   const shareAppOn = useFeature('settings.share_app');
@@ -105,6 +113,7 @@ function SettingsScreenInner() {
   const telegramOn = useFeature('support.telegram');
   const blockedOn = useFeature('settings.blocked');
   const reportsOn = useFeature('settings.reports');
+  const hiddenOn = useFeature('settings.hidden');
   const friendsOn = useFeature('settings.friends');
   const richBadgeOn = useFeature('settings.rich_badge');
   const legalOn = useFeature('settings.legal');
@@ -112,9 +121,10 @@ function SettingsScreenInner() {
   const deleteAccountOn = useFeature('settings.delete_account');
   const signInOn = useFeature('settings.sign_in');
   const adminChecksOn = useFeature('settings.admin_checks');
-  const { telegramUrl } = useSupportChannels();
+  const { telegramUrl, whatsappNumber, whatsappDisplay } = useSupportChannels();
   const router = useRouter();
   const { user, session, isAdmin: isListedAdmin } = useAuth();
+  const displayEmail = accountDisplayEmail(user);
   // Bağlantı durumu yalnızca yöneticilere gösterilir; listede olmayan ama
   // sunucuda yetkili hesaplar da görebilsin diye admin_me ile doğrulanır.
   const adminCheck = useAdminQuery(
@@ -259,33 +269,35 @@ function SettingsScreenInner() {
                 backgroundColor: 'rgba(255,255,255,0.14)',
               }}
             >
-              <Avatar name={user.email?.split('@')[0]} size={56} userId={user.id} />
+              <Avatar name={displayEmail?.split('@')[0] ?? t('common.user')} size={56} userId={user.id} />
             </View>
             <View style={{ flex: 1, gap: 5 }}>
               <AppText variant="heading" color={colors.lobbyText} numberOfLines={1}>
-                {user.email ?? t('profile.notSignedIn')}
+                {displayEmail ?? t('linkedAccounts.noEmail')}
               </AppText>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 5,
-                  alignSelf: 'flex-start',
-                  backgroundColor: 'rgba(255,255,255,0.14)',
-                  borderRadius: radius.full,
-                  paddingHorizontal: spacing.sm,
-                  paddingVertical: 3,
-                }}
-              >
-                <Ionicons
-                  name={user.email_confirmed_at ? 'checkmark-circle' : 'alert-circle'}
-                  size={12}
-                  color={user.email_confirmed_at ? '#86EFAC' : '#FCD34D'}
-                />
-                <AppText variant="small" color={colors.lobbyText}>
-                  {user.email_confirmed_at ? t('profile.emailConfirmed') : t('profile.emailUnconfirmed')}
-                </AppText>
-              </View>
+              {displayEmail ? (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 5,
+                    alignSelf: 'flex-start',
+                    backgroundColor: 'rgba(255,255,255,0.14)',
+                    borderRadius: radius.full,
+                    paddingHorizontal: spacing.sm,
+                    paddingVertical: 3,
+                  }}
+                >
+                  <Ionicons
+                    name={user.email_confirmed_at ? 'checkmark-circle' : 'alert-circle'}
+                    size={12}
+                    color={user.email_confirmed_at ? '#86EFAC' : '#FCD34D'}
+                  />
+                  <AppText variant="small" color={colors.lobbyText}>
+                    {user.email_confirmed_at ? t('profile.emailConfirmed') : t('profile.emailUnconfirmed')}
+                  </AppText>
+                </View>
+              ) : null}
             </View>
             {editOn ? (
               <Pressable
@@ -376,6 +388,21 @@ function SettingsScreenInner() {
         </>
       ) : null}
 
+      {callFxOn ? (
+        <>
+          <SectionLabel icon="sparkles-outline" title={t('settings.callEffects')} />
+          <RowGroup>
+            <SettingsRow
+              icon="sparkles"
+              title={t('settings.callEffects')}
+              subtitle={t('settings.callEffectsHint')}
+              showChevron
+              onPress={() => router.push('/settings/call-effects')}
+            />
+          </RowGroup>
+        </>
+      ) : null}
+
       <SectionLabel icon="language-outline" title={t('localization.title')} />
       <RowGroup>
         {langOn ? (
@@ -399,7 +426,7 @@ function SettingsScreenInner() {
         ) : null}
         {/* Yayıncılık başvurusu dil/bölge kartının altında: kazanç değil,
             platformda çalışma başvurusu olduğu için ayrı bir bölüm açılmaz. */}
-        {publisherOn ? (
+        {publisherOn && publisherScreenOn ? (
           <SettingsRow
             icon="megaphone-outline"
             title={t('publisher.settingsEntry')}
@@ -427,22 +454,33 @@ function SettingsScreenInner() {
         </>
       ) : null}
 
-      {user && autoMsgOn ? (
+      {user && (autoMsgOn || capsOn) ? (
         <>
           <SectionLabel icon="chatbubbles-outline" title={t('settings.messaging')} />
           <RowGroup>
-            <SettingsRow
-              icon="chatbubble-ellipses-outline"
-              title={t('settings.autoMessage')}
-              subtitle={t('settings.autoMessageHint')}
-              showChevron
-              onPress={() => router.push('/settings/auto-message')}
-            />
+            {capsOn ? (
+              <SettingsRow
+                icon="happy-outline"
+                title={t('settings.caps')}
+                subtitle={t('settings.capsHint')}
+                showChevron
+                onPress={() => router.push('/settings/stickers')}
+              />
+            ) : null}
+            {autoMsgOn ? (
+              <SettingsRow
+                icon="chatbubble-ellipses-outline"
+                title={t('settings.autoMessage')}
+                subtitle={t('settings.autoMessageHint')}
+                showChevron
+                onPress={() => router.push('/settings/auto-message')}
+              />
+            ) : null}
           </RowGroup>
         </>
       ) : null}
 
-      {blockedOn || reportsOn || friendsOn || (richBadgeOn && richBadge?.active) ? (
+      {blockedOn || reportsOn || hiddenOn || friendsOn || (richBadgeOn && richBadge?.active) ? (
         <>
           <SectionLabel icon="shield-checkmark-outline" title={t('settings.privacy')} />
           <RowGroup>
@@ -464,6 +502,15 @@ function SettingsScreenInner() {
                 iconBackground={colors.warningSoft}
                 showChevron
                 onPress={() => router.push('/safety/reports')}
+              />
+            ) : null}
+            {user && hiddenOn ? (
+              <SettingsRow
+                icon="eye-off-outline"
+                title={t('settings.hidden')}
+                subtitle={t('settings.hiddenHint')}
+                showChevron
+                onPress={() => router.push('/settings/hidden')}
               />
             ) : null}
             {friendsOn ? (
@@ -526,13 +573,24 @@ function SettingsScreenInner() {
       <RowGroup>
         <SettingsRow
           icon="mail-outline"
-          title={user?.email ?? t('profile.notSignedIn')}
+          title={displayEmail ?? t('linkedAccounts.noEmail')}
           subtitle={
-            user?.email_confirmed_at
-              ? t('profile.emailConfirmed')
-              : t('profile.emailUnconfirmed')
+            displayEmail
+              ? user?.email_confirmed_at
+                ? t('profile.emailConfirmed')
+                : t('profile.emailUnconfirmed')
+              : t('linkedAccounts.noEmailHint')
           }
         />
+        {user && linkedAccountsOn ? (
+          <SettingsRow
+            icon="at-outline"
+            title={t('settings.linkedAccounts')}
+            subtitle={t('settings.linkedAccountsHint')}
+            showChevron
+            onPress={() => router.push('/settings/linked-accounts')}
+          />
+        ) : null}
         {sessionsOn ? (
           <SettingsRow
             icon="phone-portrait-outline"
@@ -551,13 +609,35 @@ function SettingsScreenInner() {
             onPress={() => router.push('/info-requests')}
           />
         ) : null}
-        {infoRequestsOn ? (
+        {infoRequestsOn && infoDetailsOn ? (
           <SettingsRow
             icon="bookmark-outline"
             title={t('infoRequests.myInfo.title')}
             subtitle={t('infoRequests.myInfo.hint')}
             showChevron
             onPress={() => router.push('/settings/info-details')}
+          />
+        ) : null}
+        {guideOn ? (
+          <SettingsRow
+            icon="book-outline"
+            title={t('settings.guide')}
+            subtitle={t('settings.guideHint')}
+            iconColor={colors.accent}
+            iconBackground={colors.accentSoft}
+            showChevron
+            onPress={() => router.push('/guide')}
+          />
+        ) : null}
+        {commissionCardsOn ? (
+          <SettingsRow
+            icon="albums-outline"
+            title={t('settings.commissionCards')}
+            subtitle={t('settings.commissionCardsHint')}
+            iconColor={colors.coin}
+            iconBackground={colors.coinSoft}
+            showChevron
+            onPress={() => router.push('/guide/cards')}
           />
         ) : null}
         {helpOn ? (
@@ -597,11 +677,11 @@ function SettingsScreenInner() {
           <SettingsRow
             icon="logo-whatsapp"
             title={t('support.whatsappTitle')}
-            subtitle={SUPPORT_WHATSAPP_DISPLAY}
+            subtitle={whatsappDisplay}
             iconColor="#128C7E"
             iconBackground="rgba(18,140,126,0.14)"
             showChevron
-            onPress={() => openWhatsAppSupport(t('support.whatsappPrefill'))}
+            onPress={() => openWhatsAppSupport(t('support.whatsappPrefill'), whatsappNumber)}
           />
         ) : null}
         {telegramOn ? (

@@ -55,6 +55,7 @@ import { Kyc } from './pages/Kyc';
 import { Calls } from './pages/Calls';
 import { CallRecordings } from './pages/CallRecordings';
 import { CallPackageSales } from './pages/CallPackageSales';
+import { Campaigns } from './pages/Campaigns';
 import { LiveCalls } from './pages/LiveCalls';
 import { Reports } from './pages/Reports';
 import { Takedowns } from './pages/Takedowns';
@@ -537,6 +538,14 @@ export function App() {
               element={
                 <Guard any={['call_sales.view']}>
                   <CallPackageSales />
+                </Guard>
+              }
+            />
+            <Route
+              path="campaigns"
+              element={
+                <Guard any={['campaigns.view']}>
+                  <Campaigns />
                 </Guard>
               }
             />

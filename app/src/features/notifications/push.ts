@@ -21,6 +21,10 @@ export const INCOMING_CALL_CATEGORY_ID = 'sigo_incoming_call';
 export const CALL_ACCEPT_ACTION_ID = 'sigo_call_accept';
 /** Gelen arama bildirimindeki "Reddet" eylemi. */
 export const CALL_DECLINE_ACTION_ID = 'sigo_call_decline';
+/** Yayıncının "geri döndü" bildirimiyle aynı sistem kategori kimliği (cloudflare/src/push.ts). */
+export const CALL_RETURN_CATEGORY_ID = 'sigo_call_return';
+/** Geri dönüş bildirimindeki "Ara" eylemi: doğrudan arama başlatır. */
+export const CALL_RETURN_ACTION_ID = 'sigo_call_return_call';
 
 // expo-device/expo-notifications are loaded lazily so an older native build that
 // lacks them can still boot; push simply stays unavailable there.
@@ -117,12 +121,13 @@ export async function registerNotificationCategories(language?: AppLanguage): Pr
   try {
     const read = (key: Parameters<typeof translateForLanguage>[1]) =>
       language ? translateForLanguage(language, key) : translateCurrentLanguage(key);
-    const [reply, send, placeholder, answer, decline] = await Promise.all([
+    const [reply, send, placeholder, answer, decline, returnCall] = await Promise.all([
       read('messages.reply'),
       read('messages.send'),
       read('messages.messagePlaceholder'),
       read('calls.answer'),
       read('calls.decline'),
+      read('calls.returnCard.actionCall'),
     ]);
     await runtime.Notifications.setNotificationCategoryAsync(MESSAGE_REPLY_CATEGORY_ID, [
       {
@@ -154,6 +159,17 @@ export async function registerNotificationCategories(language?: AppLanguage): Pr
       {
         identifier: CALL_ACCEPT_ACTION_ID,
         buttonTitle: answer,
+        options: {
+          opensAppToForeground: true,
+        },
+      },
+    ]);
+    // Yayıncının "geri döndüm" bildirimi: tek "Ara" düğmesi. Uygulama öne
+    // gelir, PushBridge yayıncı adına aramayı başlatıp çağrı ekranını açar.
+    await runtime.Notifications.setNotificationCategoryAsync(CALL_RETURN_CATEGORY_ID, [
+      {
+        identifier: CALL_RETURN_ACTION_ID,
+        buttonTitle: returnCall,
         options: {
           opensAppToForeground: true,
         },

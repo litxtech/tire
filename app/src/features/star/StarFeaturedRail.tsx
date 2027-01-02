@@ -369,6 +369,10 @@ export function StarFeaturedRail({ refreshToken = 0 }: { refreshToken?: number }
           data={items}
           keyExtractor={(item) => `${item.placementType}:${item.post.id}`}
           showsHorizontalScrollIndicator={false}
+          initialNumToRender={4}
+          maxToRenderPerBatch={4}
+          windowSize={3}
+          updateCellsBatchingPeriod={40}
           contentContainerStyle={styles.cardsRow}
           renderItem={({ item, index }) => (
             <FeaturedCard item={item} onPress={() => openPost(item.post, index)} />

@@ -8,6 +8,8 @@ import type { FeedCursor, FeedPost, FeedSettings } from './types';
  */
 export interface FeedPaneSnapshot {
   items: FeedPost[];
+  /** Ekranda oturan kararlı sıra; yeniden girişte pencereler yer değiştirmez. */
+  orderIds?: string[];
   cursor: FeedCursor | null;
   hasMore: boolean;
   settings: FeedSettings | null;

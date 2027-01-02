@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -28,6 +29,14 @@ function money(minor: number): string {
 }
 
 export default function PublisherPayoutsScreen() {
+  return (
+    <FeatureGuard feature="publisher.payouts" fallback="/publisher">
+      <PublisherPayoutsScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function PublisherPayoutsScreenInner() {
   const { t, formatDateTime } = useI18n();
   const { user, loading: authLoading } = useAuth();
 

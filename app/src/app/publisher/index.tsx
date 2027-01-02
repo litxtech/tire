@@ -1,3 +1,4 @@
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -59,7 +60,16 @@ function conditionIcon(code: string): IconName {
 }
 
 export default function PublisherScreen() {
+  return (
+    <FeatureGuard feature="publisher.screen" fallback="/settings">
+      <PublisherScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function PublisherScreenInner() {
   const { t, language, formatDateTime } = useI18n();
+  const payoutsOn = useFeature('publisher.payouts');
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const keyboard = useKeyboardReveal();
@@ -332,7 +342,7 @@ export default function PublisherScreen() {
               <AppText variant="body">{application.decisionNote}</AppText>
             </View>
           ) : null}
-          {status === 'approved' ? (
+          {status === 'approved' && payoutsOn ? (
             <Button
               label={t('publisher.openPayouts')}
               variant="secondary"

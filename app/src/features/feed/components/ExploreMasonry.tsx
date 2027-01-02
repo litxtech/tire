@@ -12,6 +12,7 @@ import {
   type RefObject,
 } from 'react';
 import {
+  Animated,
   FlatList,
   Pressable,
   RefreshControl,
@@ -26,7 +27,9 @@ import {
 } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { colors, themedStyles } from '@/constants/theme';
+import { useCallableCallee } from '@/features/calls/calleePolicy';
 import { flagEmoji } from '@/features/countries/helpers';
+import { isOfficialSigoAccount } from '@/features/profile/official';
 import { useI18n } from '@/i18n';
 import { useFeedAuthorSignals } from '../authorSignals';
 import type { FeedPost } from '../types';
@@ -66,10 +69,12 @@ const Pin = memo(function Pin({
   onPress,
   adminEnabled,
   onAdminPress,
+  onHidePress,
   isLive,
   countryCode,
   price,
   onCall,
+  gender,
 }: {
   post: FeedPost;
   width: number;
@@ -77,6 +82,8 @@ const Pin = memo(function Pin({
   /** Yönetici yetkili hesaplarda pencereye uzun basış moderasyonu açar. */
   adminEnabled?: boolean;
   onAdminPress?: (post: FeedPost) => void;
+  /** Yönetici değilse uzun basışta gönderiyi kullanıcı tarafında gizleme penceresini açar. */
+  onHidePress?: (post: FeedPost) => void;
   /** Yazar şu anda başkasıyla görüşmede. */
   isLive?: boolean;
   /** Yazarın ülkesi; yoksa gönderinin ülkesi kullanılır. */
@@ -84,10 +91,15 @@ const Pin = memo(function Pin({
   /** Dakikalık coin ücreti; 0 ise rozet gösterilmez. */
   price?: number;
   onCall?: (userId: string) => void;
+  /** Yazarın profil cinsiyeti; undefined ise henüz bilinmiyor (düğme gizlenmez). */
+  gender?: string | null;
 }) {
   const { formatNumber, t } = useI18n();
   const adminOn = useFeature('post.admin');
   const callFeatureOn = useFeature('discover.card_call');
+  // Arama düğmesi aranabilirlik kuralına uyar: aynı cinsiyet yasağı (kadın
+  // kadını, erkek erkeği arayamaz) ve calls.women_only_callees.
+  const canCallCallee = useCallableCallee();
   const canModerate = Boolean(adminEnabled && adminOn);
   const handleCall = useCallback(
     (event: GestureResponderEvent) => {
@@ -105,16 +117,32 @@ const Pin = memo(function Pin({
     value >= 1000
       ? formatNumber(value, { notation: 'compact', maximumFractionDigits: 1 })
       : formatNumber(value);
+  // Resmî Sigo hesabının paylaşımlarında bayrak, dakikalık ücret ve arama
+  // düğmesi gösterilmez; yalnızca içerik kartı görünür.
+  const isOfficialAccount = isOfficialSigoAccount(post.userId);
   const flag =
-    countryCode && /^[A-Za-z]{2}$/.test(countryCode) ? flagEmoji(countryCode) : null;
-  const showCall = Boolean(callFeatureOn && onCall) && !post.isOwner;
+    !isOfficialAccount && countryCode && /^[A-Za-z]{2}$/.test(countryCode)
+      ? flagEmoji(countryCode)
+      : null;
+  const showCall =
+    !isOfficialAccount &&
+    Boolean(callFeatureOn && onCall) &&
+    !post.isOwner &&
+    canCallCallee(gender);
+  const showPrice = !isOfficialAccount && Boolean(price && price > 0);
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={post.caption ?? `@${post.username}`}
       onPress={() => onPress(post)}
-      onLongPress={canModerate && onAdminPress ? () => onAdminPress(post) : undefined}
+      onLongPress={
+        canModerate && onAdminPress
+          ? () => onAdminPress(post)
+          : onHidePress
+            ? () => onHidePress(post)
+            : undefined
+      }
       delayLongPress={350}
       style={({ pressed }) => [{ width }, pressed ? { opacity: 0.92 } : null]}
     >
@@ -183,11 +211,11 @@ const Pin = memo(function Pin({
         </View>
 
         <View style={styles.bottomRight}>
-          {price && price > 0 ? (
+          {showPrice ? (
             <View style={styles.pricePill} pointerEvents="none">
               <Ionicons name="logo-bitcoin" size={10} color="#FFD24A" />
               <AppText style={styles.priceText} numberOfLines={1}>
-                {formatCount(price)}
+                {formatCount(price ?? 0)}
               </AppText>
             </View>
           ) : null}
@@ -235,6 +263,8 @@ interface ExploreMasonryProps {
   /** Yönetici yetkisi olan hesaplarda pencereden doğrudan moderasyon açar. */
   adminEnabled?: boolean;
   onAdminPress?: (post: FeedPost) => void;
+  /** Yönetici olmayanlarda uzun basışla gönderiyi gizleme penceresini açar. */
+  onHidePress?: (post: FeedPost) => void;
   /** Pencerenin sağ altındaki arama düğmesi; verilmezse düğme çizilmez. */
   onCallUser?: (userId: string) => void;
   /** Izgaraya sabitlenecek bannerlar; boşsa akış eskisi gibi yalnızca pencere basar. */
@@ -378,6 +408,7 @@ export function ExploreMasonry({
   onPressPost,
   adminEnabled,
   onAdminPress,
+  onHidePress,
   onCallUser,
   insertions,
   refreshing = false,
@@ -417,14 +448,16 @@ export function ExploreMasonry({
           onPress={onPressPost}
           adminEnabled={adminEnabled}
           onAdminPress={onAdminPress}
+          onHidePress={onHidePress}
           isLive={liveIds.has(post.userId)}
           countryCode={meta?.countryCode ?? post.countryCode}
           price={meta?.pricePerMinute ?? 0}
           onCall={onCallUser}
+          gender={meta?.gender}
         />
       );
     },
-    [columnWidth, onPressPost, adminEnabled, onAdminPress, onCallUser, signals, liveIds]
+    [columnWidth, onPressPost, adminEnabled, onAdminPress, onHidePress, onCallUser, signals, liveIds]
   );
 
   const blocks = useMemo(
@@ -501,19 +534,12 @@ export function ExploreMasonry({
     setHeaderHeight((prev) => (prev === next ? prev : next));
   }, []);
 
-  const handleScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      onScroll?.(event);
-    },
-    [onScroll]
-  );
-
   const headerNode = header ? (
     <View onLayout={handleHeaderLayout}>{header}</View>
   ) : undefined;
 
   return (
-    <FlatList
+    <Animated.FlatList
       ref={listRef as unknown as RefObject<FlatList<Block> | null>}
       data={blocks}
       keyExtractor={(block) => block.key}
@@ -533,8 +559,8 @@ export function ExploreMasonry({
       // Liste görünümündeki gibi: Android'de subview kırpma, pencereler ekran
       // dışına çıkıp geri geldiğinde yeniden bağlanma titremesi yapıyordu.
       removeClippedSubviews={false}
-      onScroll={onScroll ? handleScroll : undefined}
-      scrollEventThrottle={onScroll ? 32 : undefined}
+      onScroll={onScroll}
+      scrollEventThrottle={onScroll ? 16 : undefined}
       onEndReached={onEndReached}
       onEndReachedThreshold={0.6}
       refreshControl={

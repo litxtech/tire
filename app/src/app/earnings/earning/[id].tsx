@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
@@ -17,6 +18,16 @@ import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 
 export default function EarningDetailScreen() {
+  return (
+    <FeatureGuard feature="earnings.dashboard" fallback="/wallet">
+    <FeatureGuard feature="earnings.detail" fallback="/earnings/dashboard">
+      <EarningDetailScreenInner />
+    </FeatureGuard>
+    </FeatureGuard>
+  );
+}
+
+function EarningDetailScreenInner() {
   const { t, locale, formatNumber } = useI18n();
   const { user, loading: authLoading } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();

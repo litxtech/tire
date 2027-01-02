@@ -29,8 +29,26 @@ import { formatNumberValue } from '@/i18n/formatting';
 import { useI18n } from '@/i18n';
 import { flagEmoji } from '@/features/countries/helpers';
 
+/** Çok kişili odalarda balonun gönderenini çizmek için hafif kimlik. */
+export interface CallChatSender {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+  countryCode?: string | null;
+}
+
 interface CallChatOverlayProps {
   peer: PublicProfile | null;
+  /** Çok kişili odalarda gönderenin adı/avatarı; verilmezse `peer` kullanılır. */
+  resolveSender?: (senderId: string) => CallChatSender | null;
+  /** Karşı taraf balonlarında gönderen adını göster (grup sesli odası). */
+  showSenderNames?: boolean;
+  /** Sesle yazma düğmesi gösterilsin mi? Varsayılan açık. */
+  showSpeech?: boolean;
+  /** Panelin altından ek boşluk (sesli odada alt dock üstünde durması için). */
+  bottomOffset?: number;
+  /** Çağıran ekran SafeAreaView içindeyse güvenli alan payını tekrar ekleme. */
+  insideSafeArea?: boolean;
   visible: boolean;
   /** Yerel kullanıcının kimliği; kendi mesajlarını ayırt etmek için. */
   viewerId: string | null;
@@ -43,7 +61,7 @@ interface CallChatOverlayProps {
   onSend: (text: string) => void;
   onRetry: (id: string) => void;
   /** Sohbet kartı açıkken de hediye gönderimi erişilebilir kalır. */
-  onOpenGift: () => void;
+  onOpenGift?: (() => void) | null;
   canSend: boolean;
   /** Sesle yazma: mikrofon düğmesiyle konuşma metne çevrilir. */
   speechListening: boolean;
@@ -81,6 +99,11 @@ function clamp(value: number, min: number, max: number): number {
 
 export function CallChatOverlay({
   peer,
+  resolveSender,
+  showSenderNames,
+  showSpeech = true,
+  bottomOffset = 0,
+  insideSafeArea = false,
   visible,
   viewerId,
   messages,
@@ -149,7 +172,7 @@ export function CallChatOverlay({
   }, [visible]);
 
   const raised = NEEDS_MANUAL_LIFT ? keyboard : 0;
-  const available = screen - raised - TOP_RESERVED;
+  const available = screen - raised - TOP_RESERVED - (raised > 0 ? 0 : bottomOffset);
   const ratio = composing ? COMPOSING_RATIO : PANEL_RATIO;
   const panelHeight = Math.round(screen * ratio);
   const boundedHeight = Math.max(
@@ -160,7 +183,24 @@ export function CallChatOverlay({
   // ile güvenli alan arasındaki fark kadar yukarı taşınır. Composer'ın alt
   // boşluğu sabit kalır: eskiden `bottomSafe` aniden sıfırlanıp 30+ px'lik
   // zıplama yapıyordu.
-  const liftTarget = -Math.max(0, raised - insets.bottom);
+  const liftTarget = -Math.max(0, raised - insets.bottom - bottomOffset);
+  // SafeAreaView içindeki ekranlarda güvenli alan zaten dış kabukta ayrıldığı
+  // için overlay tabanı kökün alt kenarıdır; çift pay eklenmez.
+  const baseBottom = insideSafeArea ? 0 : insets.bottom;
+
+  const senderOf = useCallback(
+    (senderId: string): CallChatSender | null => {
+      if (resolveSender) return resolveSender(senderId);
+      if (!peer) return null;
+      return {
+        id: peer.id,
+        name: displayName(peer),
+        avatarUrl: peer.avatarUrl,
+        countryCode: peer.countryCode ?? null,
+      };
+    },
+    [peer, resolveSender]
+  );
 
   useEffect(() => {
     if (!visible) {
@@ -203,14 +243,20 @@ export function CallChatOverlay({
     const translated = translationTarget
       ? peekMessage.translations[translationTarget] ?? null
       : null;
-    const label = own ? t('messages.you') : peer ? displayName(peer) : null;
+    const sender = own ? null : senderOf(peekMessage.senderId);
+    const label = own ? t('messages.you') : sender?.name ?? null;
+    const peekBottom =
+      baseBottom +
+      (bottomOffset > 0
+        ? bottomOffset + spacing.sm
+        : spacing.md + CLOSED_BAR_HEIGHT + spacing.sm + spacing.xs);
     return (
       <Animated.View
         pointerEvents="none"
         style={[
           styles.peekWrap,
           {
-            bottom: insets.bottom + spacing.md + CLOSED_BAR_HEIGHT + spacing.sm + spacing.xs,
+            bottom: peekBottom,
             opacity: peekOpacity,
             transform: [
               {
@@ -224,8 +270,8 @@ export function CallChatOverlay({
         ]}
       >
         <View style={styles.bubbleRow}>
-          {!own && peer ? (
-            <Avatar uri={peer.avatarUrl} name={displayName(peer)} userId={peer.id} size={22} />
+          {!own && sender ? (
+            <Avatar uri={sender.avatarUrl} name={sender.name} userId={sender.id} size={22} />
           ) : null}
           <View style={[styles.bubble, own ? styles.bubbleOwn : styles.bubblePeer]}>
             {label ? (
@@ -270,7 +316,7 @@ export function CallChatOverlay({
       style={[
         styles.overlay,
         {
-          bottom: insets.bottom,
+          bottom: baseBottom + bottomOffset,
           transform: [{ translateY: liftAnim }],
         },
       ]}
@@ -283,13 +329,16 @@ export function CallChatOverlay({
         <View style={styles.panel}>
           <ChatBody
             peer={peer}
+            senderOf={senderOf}
+            showSenderNames={showSenderNames}
+            showSpeech={showSpeech}
             viewerId={viewerId}
             messages={messages}
             peerLanguage={peerLanguage}
             translatingIds={translatingIds}
             onSend={onSend}
             onRetry={onRetry}
-            onOpenGift={onOpenGift}
+            onOpenGift={onOpenGift ?? null}
             canSend={canSend}
             speechListening={speechListening}
             speechBusy={speechBusy}
@@ -307,6 +356,9 @@ export function CallChatOverlay({
 
 function ChatBody({
   peer,
+  senderOf,
+  showSenderNames,
+  showSpeech,
   viewerId,
   messages,
   peerLanguage,
@@ -323,6 +375,9 @@ function ChatBody({
   onComposingChange,
 }: {
   peer: PublicProfile | null;
+  senderOf: (senderId: string) => CallChatSender | null;
+  showSenderNames?: boolean;
+  showSpeech: boolean;
   viewerId: string | null;
   messages: CallChatMessage[];
   peerLanguage: string | null;
@@ -333,7 +388,7 @@ function ChatBody({
   translatingIds: Set<string>;
   onSend: (text: string) => void;
   onRetry: (id: string) => void;
-  onOpenGift: () => void;
+  onOpenGift: (() => void) | null;
   canSend: boolean;
   speechListening: boolean;
   speechBusy: boolean;
@@ -346,6 +401,16 @@ function ChatBody({
   const { t, language, locale } = useI18n();
   const [draft, setDraft] = useState('');
   const [focused, setFocused] = useState(false);
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+
+  // Sohbet paneli açıldığında bestecinin input'unu tek seferde odakla:
+  // alttaki mesaj çubuğuna ilk dokunuşta klavye açılır, ikinci dokunuş gerekmez.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      inputRef.current?.focus();
+    }, 180);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Input'a dokunulduğunda ya da yazı yazıldığında panel ekranın yarısına
   // yükselir; odak ve taslak boşalınca normal yüksekliğe döner.
@@ -400,7 +465,8 @@ function ChatBody({
     <View style={styles.body}>
       <View style={styles.listWrap}>
         {displayed.length === 0 ? (
-          <View style={styles.emptyBox}>
+          // Mesaj yokken ScrollView yok; boş alana dokunuş klavyeyi kapatsın.
+          <Pressable style={styles.emptyBox} onPress={() => Keyboard.dismiss()}>
             <Ionicons name="chatbubble-ellipses-outline" size={22} color="rgba(255,255,255,0.7)" />
             <AppText
               variant="small"
@@ -409,7 +475,7 @@ function ChatBody({
             >
               {t('calls.chatEmpty')}
             </AppText>
-          </View>
+          </Pressable>
         ) : (
           <ScrollView
             ref={scrollRef}
@@ -445,12 +511,15 @@ function ChatBody({
               }
             }}
             scrollEventThrottle={16}
-            keyboardShouldPersistTaps="handled"
+            // Boşluk (balon olmayan alan) dokunuşu klavyeyi kapatsın; balon
+            // üstündeki dokunuşlar (bağlantı, çeviri, tekrar gönder) çalışmaya devam eder.
+            keyboardShouldPersistTaps="never"
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
           >
             {displayed.map((message) => {
               const own = message.senderId === viewerId;
+              const sender = own ? null : senderOf(message.senderId);
               // Gelen mesajlar bana, giden mesajlar karşı tarafa çevrilir.
               const translationTarget = own
                 ? peerLanguage && peerLanguage !== language
@@ -468,11 +537,11 @@ function ChatBody({
                   key={message.id}
                   style={[styles.bubbleRow, own ? styles.bubbleRowOwn : null]}
                 >
-                  {!own && peer ? (
+                  {!own && sender ? (
                     <Avatar
-                      uri={peer.avatarUrl}
-                      name={displayName(peer)}
-                      userId={peer.id}
+                      uri={sender.avatarUrl}
+                      name={sender.name}
+                      userId={sender.id}
                       size={22}
                     />
                   ) : null}
@@ -492,6 +561,10 @@ function ChatBody({
                     {own ? (
                       <AppText variant="small" color="#DDE2FF" style={styles.chatMeta}>
                         {t('messages.you')}
+                      </AppText>
+                    ) : showSenderNames && sender?.name ? (
+                      <AppText variant="small" color="#93C5FD" style={styles.chatMeta}>
+                        {sender.name}
                       </AppText>
                     ) : null}
                     {gift ? (
@@ -577,6 +650,7 @@ function ChatBody({
 
       <View style={styles.composer}>
         <TextInput
+          ref={inputRef}
           value={speechListening ? speechTranscript : draft}
           onChangeText={setDraft}
           editable={!speechListening}
@@ -590,6 +664,7 @@ function ChatBody({
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
         />
+        {showSpeech ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={
@@ -626,6 +701,8 @@ function ChatBody({
             </View>
           ) : null}
         </Pressable>
+        ) : null}
+        {onOpenGift ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('gifts.open')}
@@ -640,6 +717,7 @@ function ChatBody({
           />
           <Ionicons name="gift" size={17} color="#FFFFFF" />
         </Pressable>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('messages.send')}

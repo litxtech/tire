@@ -10,12 +10,15 @@ import { fmtDateTime, fmtNumber } from '@/features/admin/format';
 import { useAdminQuery } from '@/features/admin/hooks';
 import { kycStatus } from '@/features/admin/labels';
 import {
+  INFO_CRYPTO_ASSET_OPTIONS,
+  INFO_CRYPTO_NETWORK_OPTIONS,
   adminInfoDocUrls,
   cancelInfoRequest,
   createInfoRequest,
   fetchInfoRequestCatalog,
   fetchInfoRequestDetail,
   fetchInfoRequests,
+  infoCryptoPairLabel,
   infoFieldLabel,
   infoFieldValueText,
   infoGroupLabel,
@@ -23,7 +26,10 @@ import {
   infoStatusMeta,
   reopenInfoRequest,
   reviewInfoRequest,
+  type InfoCryptoAsset,
+  type InfoCryptoNetwork,
   type InfoFieldDef,
+  type InfoRequestCatalog,
   type InfoRequestDetailData,
   type InfoRequestRow,
 } from '@/features/admin/infoRequests';
@@ -52,7 +58,19 @@ const MAX_REOPEN_NOTE = 600;
 const KIND_OPTIONS = [
   { value: 'identity', label: 'Kimlik Bilgileri' },
   { value: 'bank', label: 'Banka Hesabı' },
+  { value: 'crypto', label: 'Kripto Ödeme Adresi' },
+  { value: 'whatsapp', label: 'WhatsApp Numarası' },
 ];
+
+const CRYPTO_ASSET_OPTIONS = INFO_CRYPTO_ASSET_OPTIONS.map((option) => ({
+  value: option.key,
+  label: option.label,
+}));
+
+const CRYPTO_NETWORK_OPTIONS = INFO_CRYPTO_NETWORK_OPTIONS.map((option) => ({
+  value: option.key,
+  label: `${option.label} (${option.standard})`,
+}));
 
 const LIST_KIND_OPTIONS = [{ value: '', label: 'Tüm türler' }, ...KIND_OPTIONS];
 
@@ -103,6 +121,8 @@ export function InfoRequestsPanel({ userId, canManage }: { userId: string; canMa
   const [message, setMessage] = useState('');
   const [dueDays, setDueDays] = useState('');
   const [requireDocs, setRequireDocs] = useState(false);
+  const [cryptoAsset, setCryptoAsset] = useState<InfoCryptoAsset>('usdt');
+  const [cryptoNetwork, setCryptoNetwork] = useState<InfoCryptoNetwork>('tron');
   const [createBusy, setCreateBusy] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -152,11 +172,16 @@ export function InfoRequestsPanel({ userId, canManage }: { userId: string; canMa
     setMessage('');
     setDueDays('');
     setRequireDocs(false);
+    setCryptoAsset('usdt');
+    setCryptoNetwork('tron');
     setCreateError(null);
   };
 
   const submitCreate = async () => {
-    if (selectedKeys.length === 0) {
+    const isCrypto = createKind === 'crypto';
+    const isWhatsapp = createKind === 'whatsapp';
+    const isForced = isCrypto || isWhatsapp;
+    if (!isForced && selectedKeys.length === 0) {
       setCreateError('En az bir alan seçmelisiniz.');
       return;
     }
@@ -171,10 +196,12 @@ export function InfoRequestsPanel({ userId, canManage }: { userId: string; canMa
       await createInfoRequest({
         userId,
         kind: createKind,
-        fields: selectedKeys,
+        fields: isCrypto ? ['crypto_address'] : isWhatsapp ? ['whatsapp_number'] : selectedKeys,
         message: message.trim() || null,
         dueDays: parsedDays,
         requireDocuments: createKind === 'identity' ? requireDocs : false,
+        cryptoAsset: isCrypto ? cryptoAsset : null,
+        cryptoNetwork: isCrypto ? cryptoNetwork : null,
       });
       resetCreateForm();
       setNotice('Bilgi talebi oluşturuldu; kullanıcıya bildirim gönderildi.');
@@ -302,7 +329,7 @@ export function InfoRequestsPanel({ userId, canManage }: { userId: string; canMa
       {query.error && !data ? <ErrorBlock message={query.error} onRetry={query.reload} /> : null}
 
       {data && data.rows.length === 0 ? (
-        <EmptyBlock title="Bu kullanıcı için bilgi talebi yok" hint="Yeni bir kimlik/banka bilgisi talebi oluşturabilirsiniz." />
+        <EmptyBlock title="Bu kullanıcı için bilgi talebi yok" hint="Yeni bir kimlik, banka, kripto ödeme adresi veya WhatsApp numarası talebi oluşturabilirsiniz." />
       ) : null}
 
       {data?.rows.map((row) => {
@@ -317,7 +344,7 @@ export function InfoRequestsPanel({ userId, canManage }: { userId: string; canMa
           <SectionCard
             key={row.id}
             title={infoKindLabel(row.kind)}
-            subtitle={`${fmtDateTime(row.created_at)}${row.requested_by_username ? ` · Talep eden @${row.requested_by_username}` : ''}`}
+            subtitle={`${fmtDateTime(row.created_at)}${row.kind === 'crypto' ? ` · ${infoCryptoPairLabel(row.crypto_asset, row.crypto_network)}` : ''}${row.requested_by_username ? ` · Talep eden @${row.requested_by_username}` : ''}`}
             right={
               <View style={{ alignItems: 'flex-end', gap: 4 }}>
                 <StatusBadge label={meta.label} tone={meta.tone} />
@@ -417,7 +444,17 @@ export function InfoRequestsPanel({ userId, canManage }: { userId: string; canMa
           <View style={{ gap: spacing.sm }}>
             {createError ? <InfoBanner tone="danger">{createError}</InfoBanner> : null}
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-              <ActionPill label="Gönder" icon="send" disabled={createBusy || selectedKeys.length === 0} onPress={submitCreate} />
+              <ActionPill
+                label="Gönder"
+                icon="send"
+                disabled={
+                  createBusy ||
+                  (createKind !== 'crypto' &&
+                    createKind !== 'whatsapp' &&
+                    selectedKeys.length === 0)
+                }
+                onPress={submitCreate}
+              />
               <ActionPill label="Vazgeç" tone="neutral" disabled={createBusy} onPress={resetCreateForm} />
             </View>
           </View>
@@ -432,10 +469,55 @@ export function InfoRequestsPanel({ userId, canManage }: { userId: string; canMa
               setSelectedFields({});
             }}
           />
-          {catalogQuery.loading && !catalogQuery.data ? <LoadingBlock /> : null}
-          {catalogQuery.error ? <InfoBanner tone="danger">{catalogQuery.error}</InfoBanner> : null}
-          {renderFieldGroups(catalogQuery.data?.[createKind as 'identity' | 'bank'] ?? [], selectedFields, (key) =>
-            setSelectedFields((prev) => ({ ...prev, [key]: !prev[key] })),
+          {createKind === 'crypto' ? (
+            <>
+              <View style={{ gap: spacing.xs }}>
+                <AppText variant="caption" color={colors.textSecondary}>
+                  Kripto varlık
+                </AppText>
+                <ChipBar
+                  options={CRYPTO_ASSET_OPTIONS}
+                  value={cryptoAsset}
+                  onChange={(value) => setCryptoAsset(value === 'usdc' ? 'usdc' : 'usdt')}
+                  scroll={false}
+                />
+              </View>
+              <View style={{ gap: spacing.xs }}>
+                <AppText variant="caption" color={colors.textSecondary}>
+                  Ağ
+                </AppText>
+                <ChipBar
+                  options={CRYPTO_NETWORK_OPTIONS}
+                  value={cryptoNetwork}
+                  onChange={(value) =>
+                    setCryptoNetwork(
+                      value === 'ethereum' ? 'ethereum' : value === 'polygon' ? 'polygon' : 'tron'
+                    )
+                  }
+                  scroll={false}
+                />
+              </View>
+              <InfoBanner>
+                Yalnızca ödeme adresi istenir. Kullanıcının ekranına kart düşer; farklı ağdaki adres
+                kullanıcı tarafında ve sunucuda reddedilir.
+              </InfoBanner>
+            </>
+          ) : createKind === 'whatsapp' ? (
+            <InfoBanner>
+              Kullanıcıdan ülke koduyla geçerli bir WhatsApp numarası istenir (8–15 rakam).
+              Numara bu talebin beyanında saklanır, bilgi defterine kaydedilmez; gönderildiğinde
+              yöneticilere bildirim gider ve Rehber sekmesinde toplanır.
+            </InfoBanner>
+          ) : (
+            <>
+              {catalogQuery.loading && !catalogQuery.data ? <LoadingBlock /> : null}
+              {catalogQuery.error ? <InfoBanner tone="danger">{catalogQuery.error}</InfoBanner> : null}
+              {renderFieldGroups(
+                catalogQuery.data?.[createKind as Exclude<keyof InfoRequestCatalog, 'crypto'>] ?? [],
+                selectedFields,
+                (key) => setSelectedFields((prev) => ({ ...prev, [key]: !prev[key] })),
+              )}
+            </>
           )}
           <View style={{ gap: spacing.xs }}>
             <AppText variant="caption" color={colors.textSecondary}>
@@ -745,7 +827,7 @@ function ReopenSheet({
   const keepMap: Record<string, boolean> = {};
   for (const field of current) keepMap[field.key] = !removed[field.key];
   const currentKeys = new Set(current.map((field) => field.key.toLowerCase()));
-  const pool = (catalog.data?.[row.kind as 'identity' | 'bank'] ?? []).filter(
+  const pool = (catalog.data?.[row.kind as keyof InfoRequestCatalog] ?? []).filter(
     (field) => !currentKeys.has(field.key.toLowerCase()),
   );
   const addFields = Object.keys(added).filter((key) => added[key]);

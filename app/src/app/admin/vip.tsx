@@ -5,6 +5,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
+import { useAdminTabGate } from '@/features/admin/tabGate';
 import { fmtDateTime, fmtMoney, fmtNumber, shortId } from '@/features/admin/format';
 import { useAdminQuery, useDebouncedValue } from '@/features/admin/hooks';
 import type { Tone } from '@/features/admin/labels';
@@ -101,11 +102,18 @@ function fieldStyle() {
 }
 
 export default function AdminVipScreen() {
-  const [tab, setTab] = useState('overview');
+  const [rawTab, setTab] = useState('overview');
+  const canTab = useAdminTabGate('vip');
+  const visibleTabs = TABS.filter((item) => canTab(item.key));
+  // Sekme bazlı yasak (Admin Yetkileri > Ekran sekmeleri). Tümü kapatılırsa
+  // ekran tek sekmeyle çalışmaya devam eder; tamamen kapatmak için ana
+  // özellik iznini kaldırın.
+  const tab = (canTab(rawTab) ? rawTab : visibleTabs[0]?.key ?? rawTab);
+
   return (
     <AdminPage>
       <AdminHeader title="VIP Yönetimi" subtitle="SIGO VIP abonelikleri, ürünler ve ayrıcalıklar" />
-      <TabsBar tabs={TABS} value={tab} onChange={setTab} />
+      <TabsBar tabs={visibleTabs} value={tab} onChange={setTab} />
       <View style={{ flex: 1 }}>
         {tab === 'overview' ? (
           <Overview />

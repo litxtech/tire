@@ -12,9 +12,18 @@ import { colors, radius, spacing } from '@/constants/theme';
 import { createTicket, type SupportCategory } from '@/features/support/api';
 import { SUPPORT_CATEGORY_META, SUPPORT_CATEGORY_ORDER } from '@/features/support/meta';
 import { useI18n } from '@/i18n';
+import { FeatureGuard } from '@/features/featureControls';
 import { DataError } from '@/services/dataErrors';
 
 export default function NewTicketScreen() {
+  return (
+    <FeatureGuard feature="support.new_ticket" fallback="/help">
+      <NewTicketScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function NewTicketScreenInner() {
   const router = useRouter();
   const { t, formatDateTime } = useI18n();
   const params = useLocalSearchParams<{

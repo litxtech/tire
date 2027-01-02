@@ -167,7 +167,9 @@ async function main() {
     last_name: 'Bot',
     bio: 'Görüntülü görüşme testi için otomatik yanıt veren demo hesap',
     country_code: BOT_COUNTRY,
-    gender: 'male',
+    // calls.women_only_callees açıkken erkek profiller aranamaz (callee_unavailable);
+    // test botunun aranabilmesi için kadın profille tohumlanır.
+    gender: 'female',
     price_per_minute: BOT_PRICE,
     discoverable: true,
   });

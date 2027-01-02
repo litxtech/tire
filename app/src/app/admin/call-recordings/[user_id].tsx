@@ -14,6 +14,11 @@ import { colors, spacing } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
 import { adminErrorMessage, adminRpc } from '@/features/admin/api';
 import {
+  adminAiErrorMessage,
+  analyzeCallRecording,
+  type RecordingTranscript,
+} from '@/features/admin/aiAssistant';
+import {
   downloadRecordingLink,
   openRecordingLink,
   recordingFailureText,
@@ -39,6 +44,7 @@ import {
   ReasonSheet,
   SectionCard,
   SectionTitle,
+  Sheet,
   StatusBadge,
 } from '@/features/admin/ui';
 
@@ -67,6 +73,10 @@ export default function AdminUserCallRecordingsScreen() {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [toggleError, setToggleError] = useState<string | null>(null);
+  const [analysisRow, setAnalysisRow] = useState<UserCallRow | null>(null);
+  const [transcript, setTranscript] = useState<RecordingTranscript | null>(null);
+  const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   const load = useCallback(
     () =>
@@ -110,6 +120,29 @@ export default function AdminUserCallRecordingsScreen() {
     } finally {
       setWorking((current) => (current === key ? null : current));
     }
+  };
+
+  const analyzeRecording = async (row: UserCallRow, refresh = false) => {
+    if (!row.recording_id || analysisLoading) return;
+    setAnalysisRow(row);
+    setTranscript(null);
+    setAnalysisError(null);
+    setAnalysisLoading(true);
+    try {
+      const result = await analyzeCallRecording(row.recording_id, refresh);
+      setTranscript(result);
+    } catch (caught) {
+      setAnalysisError(adminAiErrorMessage(caught));
+    } finally {
+      setAnalysisLoading(false);
+    }
+  };
+
+  const closeAnalysis = () => {
+    if (analysisLoading) return;
+    setAnalysisRow(null);
+    setTranscript(null);
+    setAnalysisError(null);
   };
 
   const confirmToggle = async () => {
@@ -348,6 +381,15 @@ export default function AdminUserCallRecordingsScreen() {
                         disabled={Boolean(working)}
                         onPress={() => void openRecording(row, true)}
                       />
+                      {row.recording_status === 'ready' ? (
+                        <ActionPill
+                          label="AI analiz"
+                          icon="sparkles-outline"
+                          tone="neutral"
+                          disabled={analysisLoading}
+                          onPress={() => void analyzeRecording(row)}
+                        />
+                      ) : null}
                     </View>
                   ) : null}
                 </SectionCard>
@@ -362,6 +404,149 @@ export default function AdminUserCallRecordingsScreen() {
           </>
         ) : null}
       </ScrollView>
+
+      <Sheet
+        visible={Boolean(analysisRow)}
+        title="AI görüşme analizi"
+        subtitle={
+          analysisRow
+            ? `${fmtDateTime(analysisRow.created_at)} · ${fmtDuration(
+                analysisRow.recording_duration_seconds ?? analysisRow.duration_seconds
+              )}`
+            : undefined
+        }
+        onClose={closeAnalysis}
+        footer={
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <View style={{ flex: 1 }}>
+              <ActionPill
+                label={analysisLoading ? 'Analiz ediliyor…' : 'Yeniden analiz et'}
+                icon="refresh-outline"
+                tone="neutral"
+                disabled={analysisLoading || !analysisRow}
+                onPress={() => {
+                  if (analysisRow) void analyzeRecording(analysisRow, true);
+                }}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <ActionPill
+                label="Kapat"
+                icon="close-outline"
+                tone="accent"
+                disabled={analysisLoading}
+                onPress={closeAnalysis}
+              />
+            </View>
+          </View>
+        }
+      >
+        <View style={{ gap: spacing.md }}>
+          {analysisLoading ? (
+            <>
+              <LoadingBlock label="Kayıt deşifre ediliyor ve çift dilli analiz hazırlanıyor…" />
+              <AppText variant="small" color={colors.textSecondary}>
+                Bu işlem kaydın uzunluğuna göre birkaç dakika sürebilir. Sonuç sunucuda önbelleğe
+                alınır; aynı kayıt tekrar açıldığında hazır gelir.
+              </AppText>
+            </>
+          ) : null}
+
+          {!analysisLoading && analysisError ? (
+            <>
+              <InfoBanner tone="danger">{analysisError}</InfoBanner>
+              <ActionPill
+                label="Tekrar dene"
+                icon="refresh-outline"
+                onPress={() => {
+                  if (analysisRow) void analyzeRecording(analysisRow, false);
+                }}
+              />
+            </>
+          ) : null}
+
+          {!analysisLoading && transcript ? (
+            <>
+              <KeyValueList
+                rows={[
+                  {
+                    label: 'Algılanan dil',
+                    value: transcript.detected_language || '—',
+                  },
+                  {
+                    label: 'Analiz',
+                    value: [transcript.transcription_model, fmtDateTime(transcript.generated_at)]
+                      .filter(Boolean)
+                      .join(' · ') || '—',
+                  },
+                ]}
+              />
+
+              {transcript.risk_flags.length > 0 ? (
+                <InfoBanner tone="warning">
+                  Risk işaretleri: {transcript.risk_flags.join(' · ')}
+                </InfoBanner>
+              ) : null}
+
+              <SectionCard title="Türkçe özet">
+                <AppText variant="body">{transcript.summary_tr || '—'}</AppText>
+              </SectionCard>
+
+              <SectionCard title="English summary">
+                <AppText variant="body">{transcript.summary_en || '—'}</AppText>
+              </SectionCard>
+
+              {transcript.advice_tr ? (
+                <InfoBanner tone="info">{transcript.advice_tr}</InfoBanner>
+              ) : null}
+
+              {transcript.turns.length > 0 ? (
+                <SectionCard title="Konuşma · Orijinal / English / Türkçe">
+                  <View style={{ gap: spacing.sm }}>
+                    {transcript.turns.map((turn, index) => (
+                      <View
+                        key={index}
+                        style={{
+                          borderRadius: 12,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          backgroundColor: colors.surface,
+                          padding: spacing.sm,
+                          gap: 4,
+                        }}
+                      >
+                        <AppText variant="small" color={colors.textSecondary}>
+                          Orijinal: {turn.original}
+                        </AppText>
+                        <AppText variant="body">English: {turn.english}</AppText>
+                        <AppText variant="body">Türkçe: {turn.turkish}</AppText>
+                        {turn.note_tr ? (
+                          <AppText variant="small" color={colors.muted}>
+                            Not: {turn.note_tr}
+                          </AppText>
+                        ) : null}
+                      </View>
+                    ))}
+                  </View>
+                </SectionCard>
+              ) : null}
+
+              {transcript.transcript ? (
+                <SectionCard title="Ham deşifre metni">
+                  <AppText variant="small" color={colors.textSecondary}>
+                    {transcript.transcript}
+                  </AppText>
+                </SectionCard>
+              ) : null}
+
+              <AppText variant="small" color={colors.muted}>
+                Konuşmacı ayrımı otomatik yapılmaz; model konuşmacı uydurmaz. Analiz, kayıt erişimi
+                denetlenerek önbelleğe alınmıştır.
+              </AppText>
+            </>
+          ) : null}
+        </View>
+      </Sheet>
 
       <ReasonSheet
         visible={toggleOpen}

@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
@@ -159,6 +160,14 @@ function footnote(channel: SupportThreadKind, scope: string): string {
  * satır dili ve boş durum metni vardır.
  */
 export default function AdminSupportInboxScreen() {
+  return (
+    <FeatureGuard feature="support.inbox" fallback="/">
+      <AdminSupportInboxScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AdminSupportInboxScreenInner() {
   const { has, me } = useAdmin();
   const seeOfficial = has('official_messages.view');
   const seeTickets = has('support.view');

@@ -178,6 +178,31 @@ export function AppSimulator({
         </div>
       ) : null}
 
+      {screen === 'call' ? (
+        <div className="as-call">
+          <div className="as-call-topbar">
+            <div className="as-call-left">
+              <div className="as-call-peer">
+                <span className="as-call-avatar">A</span>
+                <span className="as-call-peer-text">
+                  <strong>
+                    Ayşe <em>✓</em>
+                  </strong>
+                  <span>
+                    <i /> Görüşmede · 03:24
+                  </span>
+                </span>
+              </div>
+              <div className="as-call-coin-zone">{paintZone('call', 'header')}</div>
+              <span className="as-call-minute">120 coin/dk · kalan 03:12</span>
+            </div>
+            <div className="as-call-topcontrols">{paintZone('call', 'top')}</div>
+          </div>
+          <div className="as-call-spacer" />
+          <div className="as-call-bottom">{paintZone('call', 'bottom')}</div>
+        </div>
+      ) : null}
+
       {screen === 'tabs' ? (
         <div className="as-scroll as-tabs-stage">
           <div className="as-stage-note">
@@ -192,12 +217,17 @@ export function AppSimulator({
       ) : null}
 
       {screen !== 'tabs' ? (
-        <div className="as-floatlayer" data-floathost={screen}>
+        <div
+          className={`as-floatlayer${screen === 'call' ? ' is-call' : ''}`}
+          data-floathost={screen}
+        >
           {paintFloats(screen)}
         </div>
       ) : null}
 
-      {screen !== 'tabs' ? <div className="as-tabbar">{paintZone('tabs', 'bar')}</div> : null}
+      {screen !== 'tabs' && screen !== 'call' ? (
+        <div className="as-tabbar">{paintZone('tabs', 'bar')}</div>
+      ) : null}
 
       {pending ? (
         <div

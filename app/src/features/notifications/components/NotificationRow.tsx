@@ -14,6 +14,11 @@ import {
 import type { NotificationEntry } from '@/features/notifications/types';
 import { useNow } from '@/features/notifications/useNow';
 import { actorName, dataString } from '@/features/notifications/utils';
+import {
+  isAdminSignupAlert,
+  isAdminSignupPending,
+  isAdminSignupUpdated,
+} from '@/features/notifications/adminSignup';
 
 interface NotificationRowProps {
   entry: NotificationEntry;
@@ -42,6 +47,10 @@ export const NotificationRow = memo(function NotificationRow({
 
   const badge = NOTIFICATION_BADGES[entry.kind] ?? NOTIFICATION_BADGES.system;
   const vipSource = dataString(entry.data, 'source') === 'vip';
+  const adminAlert = dataString(entry.data, 'source') === 'admin_alert';
+  const adminSignup = isAdminSignupAlert(entry.data);
+  const signupUpdated = isAdminSignupUpdated(entry.data);
+  const signupPending = isAdminSignupPending(entry.data);
   const created = new Date(entry.createdAt);
   const ageMinutes = Math.max(0, Math.floor((now - created.getTime()) / 60_000));
   let timeLabel: string;
@@ -69,7 +78,13 @@ export const NotificationRow = memo(function NotificationRow({
         paddingVertical: 10,
         paddingHorizontal: spacing.lg,
         borderRadius: radius.lg,
-        backgroundColor: pressed ? colors.surface : 'transparent',
+        backgroundColor: pressed
+          ? colors.surface
+          : signupUpdated
+            ? colors.successSoft
+            : 'transparent',
+        borderWidth: signupUpdated ? 1 : 0,
+        borderColor: signupUpdated ? colors.success : 'transparent',
       })}
     >
       {selecting ? (
@@ -94,12 +109,16 @@ export const NotificationRow = memo(function NotificationRow({
               width: 48,
               height: 48,
               borderRadius: radius.full,
-              backgroundColor: colors.surfaceStrong,
+              backgroundColor: signupUpdated ? colors.successSoft : colors.surfaceStrong,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <Ionicons name={badge.icon} size={22} color={colors.accent} />
+            <Ionicons
+              name={signupUpdated ? 'checkmark-circle' : badge.icon}
+              size={22}
+              color={signupUpdated ? colors.success : colors.accent}
+            />
           </View>
         )}
         {actor ? (
@@ -126,7 +145,7 @@ export const NotificationRow = memo(function NotificationRow({
       <View style={{ flex: 1, gap: 2 }}>
         {title ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <AppText variant="body" style={{ fontWeight: '600', flexShrink: 1 }} numberOfLines={2}>
+            <AppText variant="body" style={{ fontWeight: '800', flexShrink: 1 }} numberOfLines={2}>
               {title}
             </AppText>
             {vipSource ? <VipBadge size="xs" /> : null}
@@ -142,7 +161,11 @@ export const NotificationRow = memo(function NotificationRow({
           </AppText>
         )}
         {detail ? (
-          <AppText variant="caption" color={colors.textSecondary} numberOfLines={2}>
+          <AppText
+            variant="caption"
+            color={signupUpdated ? colors.success : colors.textSecondary}
+            numberOfLines={adminSignup ? 8 : adminAlert ? 6 : 2}
+          >
             {detail}
           </AppText>
         ) : null}
@@ -155,6 +178,21 @@ export const NotificationRow = memo(function NotificationRow({
           <AppText variant="small" color={colors.muted}>
             {timeLabel}
           </AppText>
+          {signupUpdated ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+              <Ionicons name="checkmark-circle" size={13} color={colors.success} />
+              <AppText variant="small" color={colors.success} style={{ fontWeight: '700' }}>
+                {t('notifications.adminSignupUpdated')}
+              </AppText>
+            </View>
+          ) : signupPending ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+              <Ionicons name="arrow-up-circle-outline" size={13} color={colors.warning} />
+              <AppText variant="small" color={colors.warning} style={{ fontWeight: '700' }}>
+                {t('notifications.adminSignupPending')}
+              </AppText>
+            </View>
+          ) : null}
         </View>
       </View>
 

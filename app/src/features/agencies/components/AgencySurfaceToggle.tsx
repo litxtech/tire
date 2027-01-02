@@ -111,8 +111,10 @@ export function AgencySurfaceToggle({
   // Ray Keşfet başlığında yaşar; sekme odakta değilken yoklama ve realtime
   // aboneliği durur, başka sekmede boşuna istek atılmaz.
   const focused = useIsFocused();
-  const newState = useNewMembersFeed(focused);
+  const newTabOn = useFeature('discover.new_tab');
+  const newState = useNewMembersFeed(focused && newTabOn);
   const directoryOn = useFeature('live.directory');
+  const options = OPTIONS.filter((option) => (option.key === 'new' ? newTabOn : true));
   const { items: liveItems, unseen: liveUnseen } = useLiveDirectory();
 
   useEffect(() => {
@@ -148,12 +150,14 @@ export function AgencySurfaceToggle({
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
+      alwaysBounceVertical={false}
+      contentInsetAdjustmentBehavior="never"
       style={styles.scroll}
       contentContainerStyle={styles.scrollContent}
     >
       {showToggle ? (
         <View style={styles.track} accessibilityRole="tablist">
-          {OPTIONS.map((option) => {
+          {options.map((option) => {
             const active = surface === option.key;
             const badge = alertOf(option.key);
             const label = t(`discover.surface.${option.key}`);
@@ -230,16 +234,25 @@ export function AgencySurfaceToggle({
   );
 }
 
+/** Yatay rayın hem çerçeve hem içerik kutusu yüksekliği. */
+const TOGGLE_HEIGHT = 34;
+
 const styles = StyleSheet.create({
   scroll: {
     flexGrow: 0,
     flexShrink: 0,
     // Android'de yatay ScrollView kolon içinde yüksekliğini içerikten
     // alamıyor; sabit yükseklik rayın her platformda görünmesini sağlar.
-    height: 34,
+    height: TOGGLE_HEIGHT,
     maxWidth: '100%',
   },
+  // iOS'ta (Fabric) yatay ScrollView'ın içerik kutusu çerçevesinden birkaç dp
+  // yüksek ölçülürse görünüm düşeyde kaydırılabilir hâle geliyor; parmağın
+  // düşey hareketi hapları yukarı itiyor, içerik çerçevenin üst kenarında düz
+  // kesilip orada takılı kalıyor. Çerçeve ve içerik kutusu aynı sabit
+  // yükseklikte olunca düşey kaydırma aralığı sıfırdır (bkz. StoryTray).
   scrollContent: {
+    height: TOGGLE_HEIGHT,
     alignItems: 'center',
     gap: 6,
     paddingRight: 2,

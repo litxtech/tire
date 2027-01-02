@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
@@ -49,6 +50,14 @@ function targetOf(row: AgencyLiveMemberRow): MemberSheetTarget {
  * ekranından adayların dakika/coin katkısını görür.
  */
 export default function AgencyMembersScreen() {
+  return (
+    <FeatureGuard feature="agency.members" fallback="/agency">
+      <AgencyMembersScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyMembersScreenInner() {
   const { t, locale, language } = useI18n();
   const params = useLocalSearchParams<{ agencyId?: string }>();
   const { agencyId, capabilities } = useAgencyContext(params.agencyId ?? null);

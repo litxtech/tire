@@ -42,6 +42,7 @@ import {
   entryIds,
   groupNotifications,
 } from '@/features/notifications/utils';
+import { useAdminAccount } from '@/features/security/adminCaptureAccess';
 import { useScreenProtection } from '@/features/security/useScreenProtection';
 import { supabase } from '@/services/supabase';
 import { realtimeTopic } from '@/services/realtimeTopic';
@@ -84,9 +85,15 @@ function NotificationsScreenInner() {
   const insets = useSafeAreaInsets();
   const { user, loading: authLoading } = useAuth();
   const { setUnread, markAllRead, refresh } = useNotifications();
-  useScreenProtection('notifications:inbox', Boolean(user) && !authLoading, {
-    surface: 'notifications',
-  });
+  // Yönetici hesaplar bildirim kanıtı alabilsin diye bu ekranda kilit yok.
+  const isAdminAccount = useAdminAccount(user?.id ?? null);
+  useScreenProtection(
+    'notifications:inbox',
+    Boolean(user) && !authLoading && !isAdminAccount,
+    {
+      surface: 'notifications',
+    }
+  );
 
   const userId = user?.id ?? null;
   const initialCache = userId ? notificationsCache.get(userId) ?? null : null;
@@ -244,11 +251,11 @@ function NotificationsScreenInner() {
   useFocusEffect(
     useCallback(() => {
       if (!userId) return;
-      const scheduleRefresh = () => {
+      const scheduleRefresh = (markRead = true) => {
         if (realtimeTimer.current) clearTimeout(realtimeTimer.current);
         realtimeTimer.current = setTimeout(() => {
           void load('quiet');
-          void markVisibleRead();
+          if (markRead) void markVisibleRead();
         }, 800);
       };
       const channel = supabase
@@ -266,9 +273,17 @@ function NotificationsScreenInner() {
           'postgres_changes',
           { event: 'UPDATE', schema: 'public', table: 'notifications' },
           (payload) => {
-            const row = payload.new as { user_id?: string; read_at?: string | null } | undefined;
-            if (row?.user_id !== userId || row.read_at) return;
-            scheduleRefresh();
+            const row = payload.new as {
+              user_id?: string;
+              read_at?: string | null;
+              data?: Record<string, unknown> | null;
+            } | undefined;
+            if (row?.user_id !== userId) return;
+            // Okundu işaretlemesi zaten iyimser olarak uygulanır; okunmuş bir
+            // yönetici kayıt bildiriminin verisi (cihaz/sürüm/güncelleme
+            // durumu) sonradan zenginleştiğinde de satır yeşile dönebilsin.
+            if (row.read_at && row.data?.source !== 'admin_alert') return;
+            scheduleRefresh(!row.read_at);
           }
         )
         .subscribe();

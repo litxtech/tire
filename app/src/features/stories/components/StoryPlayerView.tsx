@@ -25,6 +25,7 @@ import { AppText } from '@/components/ui/AppText';
 import { colors, radius, spacing } from '@/constants/theme';
 import { CampaignWebStage, type CampaignWebSheetState } from '@/features/campaigns';
 import { useCall } from '@/features/calls/CallContext';
+import { useCallableCallee, useProfileGender } from '@/features/calls/calleePolicy';
 import { useCoinPurchaseSheet } from '@/features/coins/components/useCoinPurchaseSheet';
 import { useKeyboardLift } from '@/features/messages/useKeyboardLift';
 import { useI18n } from '@/i18n';
@@ -253,7 +254,7 @@ export function StoryPlayerView({
   const focusedRef = useRef(true);
   const [dismissing, setDismissing] = useState(false);
   const focused = useIsFocused();
-  const lift = useKeyboardLift();
+  const lift = useKeyboardLift({ nativeDriver: true });
 
   const current = shardAt(queue, index);
   const story: Story | null = current
@@ -267,6 +268,13 @@ export function StoryPlayerView({
    */
   const isOwner = Boolean(story?.isOwner) || authorId === userId || story?.userId === userId;
   const authorInfo = useStoryAuthorInfo(isOwner ? null : authorId, !isOwner && focused);
+  // "Ara" düğmesi aranabilirlik kuralına uyar: aynı cinsiyet yasağı (kadın
+  // kadını, erkek erkeği arayamaz) ve calls.women_only_callees. Yazarın
+  // cinsiyeti önbellekten gelir, yoksa tek seferlik sorguyla alınır; bilinene
+  // kadar düğme gizlenmez, kural sunucudaki create_call içinde de denetlenir.
+  const canCallCallee = useCallableCallee();
+  const authorGender = useProfileGender(isOwner ? null : authorId);
+  const authorCallable = canCallCallee(authorGender);
   /**
    * "Ara" düğmesi katmanında görünen dakika başı coin. Aramada sunucunun
    * faturaladığı değerle aynıdır: izleyicide yazarın herkese açık profili,
@@ -1239,9 +1247,9 @@ export function StoryPlayerView({
    */
   const openCall = useCallback(() => {
     const target = story?.userId ?? authorId;
-    if (!target || isOwner) return;
+    if (!target || isOwner || !authorCallable) return;
     startCall(target).catch(coins.alertCallError);
-  }, [authorId, coins.alertCallError, isOwner, startCall, story?.userId]);
+  }, [authorCallable, authorId, coins.alertCallError, isOwner, startCall, story?.userId]);
 
   const closeLink = useCallback(() => {
     setLinkSheet(null);
@@ -1571,14 +1579,20 @@ export function StoryPlayerView({
         </View>
       ) : null}
 
-      {/* Klavye kaldırması JS sürücüyle, arayüz opaklığı native sürücüyle yürür.
-          Aynı stil ağacında dururlarsa React Native kaldırma düğümünü de native'e
-          taşıyor ve klavye açıldığında "JS driven animation on native node" hatası
-          çıkıyor; bu yüzden kaldırma dışta, opaklık içte. İç düğüm de box-none
-          kalır ki satır aralarına dokunan dokunuşlar hikâyeyi ilerletmeye devam etsin. */}
+      {/* Klavye kaldırması ve arayüz opaklığı ayrı düğümlerde, ikisi de native
+          sürücüyle yürür. İç düğüm box-none kalır ki satır aralarına dokunan
+          dokunuşlar hikâyeyi ilerletmeye devam etsin. */}
       <Animated.View
         pointerEvents={sheetOpen ? 'none' : 'box-none'}
-        style={[styles.footer, { bottom, transform: [{ translateY: Animated.multiply(lift.lift, -1) }] }]}
+        style={[
+          styles.footer,
+          {
+            bottom,
+            transform: [
+              { translateY: lift.lift.interpolate({ inputRange: [0, 1], outputRange: [0, -1] }) },
+            ],
+          },
+        ]}
       >
         <Animated.View style={{ opacity: chrome }} pointerEvents="box-none">
           {story && story.caption ? (
@@ -1597,7 +1611,7 @@ export function StoryPlayerView({
             </View>
           ) : null}
 
-          {!isOwner && story && !replyOpen ? (
+          {!isOwner && story && !replyOpen && authorCallable ? (
             <StoryAuthorCallBar
               username={story.username}
               pricePerMinute={authorInfo.pricePerMinute}

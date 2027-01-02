@@ -15,6 +15,9 @@ import { supabase } from '@/services/supabase';
 
 const STORAGE_KEY = 'sigo.feature-controls.v1';
 
+/** Açılışta Realtime kanalının bağlanma ertelemesi (ms); ilk senkron beklemiyor. */
+const STARTUP_CHANNEL_DELAY_MS = 900;
+
 interface FeatureControlsContextValue {
   /** Kapalı özellik anahtarları. Listede olmayan her özellik açıktır. */
   disabled: ReadonlySet<string>;
@@ -119,37 +122,44 @@ export function FeatureControlsProvider({ children }: PropsWithChildren) {
     void refresh();
 
     // Realtime: benzersiz konu adı (paylaşılan kanal yeniden kullanımı hatasını önler).
+    // Soğuk açılışta ilk çekim zaten ağdan yapılır; kanal kısa bir ertelemeyle
+    // bağlanır ki açılış karesi WebSocket kurulumuyla şişmesin. Önbellekteki
+    // durum ve ilk senkron beklemeden çalışmaya devam eder (kill-switch güvenliği).
     const topic = `feature-controls-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
     let channel: ReturnType<typeof supabase.channel> | null = null;
-    try {
-      channel = supabase
-        .channel(topic)
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'feature_controls' },
-          (payload) => {
-            const next = new Set(disabledRef.current);
-            const record = (payload.new ?? payload.old) as
-              | { feature_key?: string; enabled?: boolean }
-              | null;
-            const key = record?.feature_key;
-            if (!key) return;
-            if (payload.eventType === 'DELETE') {
-              next.delete(key);
-            } else if (record?.enabled === false) {
-              next.add(key);
-            } else {
-              next.delete(key);
+    const startChannel = () => {
+      if (cancelled) return;
+      try {
+        channel = supabase
+          .channel(topic)
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'feature_controls' },
+            (payload) => {
+              const next = new Set(disabledRef.current);
+              const record = (payload.new ?? payload.old) as
+                | { feature_key?: string; enabled?: boolean }
+                | null;
+              const key = record?.feature_key;
+              if (!key) return;
+              if (payload.eventType === 'DELETE') {
+                next.delete(key);
+              } else if (record?.enabled === false) {
+                next.add(key);
+              } else {
+                next.delete(key);
+              }
+              disabledRef.current = next;
+              setDisabled(next);
+              persist(next);
             }
-            disabledRef.current = next;
-            setDisabled(next);
-            persist(next);
-          }
-        )
-        .subscribe();
-    } catch {
-      channel = null;
-    }
+          )
+          .subscribe();
+      } catch {
+        channel = null;
+      }
+    };
+    const channelTimer = setTimeout(startChannel, STARTUP_CHANNEL_DELAY_MS);
 
     const appStateSub = AppState.addEventListener('change', (state) => {
       if (state === 'active') void refresh();
@@ -158,6 +168,7 @@ export function FeatureControlsProvider({ children }: PropsWithChildren) {
     return () => {
       cancelled = true;
       mountedRef.current = false;
+      clearTimeout(channelTimer);
       appStateSub.remove();
       if (channel) {
         void supabase.removeChannel(channel).catch(() => undefined);

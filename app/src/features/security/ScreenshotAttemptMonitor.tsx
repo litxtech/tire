@@ -6,7 +6,7 @@ import { supabase } from '@/services/supabase';
 import {
   isAdminAccountCached,
   isAdminScreenshotSurfaceFree,
-  loadAdminAccountStatus,
+  resolveAdminAccountStatus,
 } from './adminCaptureAccess';
 import { buildScreenshotAttemptPayload } from './captureContext';
 
@@ -15,8 +15,10 @@ import { buildScreenshotAttemptPayload } from './captureContext';
  * gönderir. Tek global dinleyici vardır; ekranlar yalnızca odaktaki bağlamı
  * (hangi sohbet/çağrı/fotoğraf) yayınlar. Ağ hatası kullanıcı akışını bozmaz.
  *
- * Yönetici hesaplarda sohbet ve canlı görüşme ekranlarında ekran görüntüsü
- * serbesttir; bu yüzeylerde alınan görüntüler deneme kaydı olarak yazılmaz.
+ * Yönetici hesaplarda `ADMIN_FREE_SCREENSHOT_SURFACES` listesindeki ekranlarda
+ * (sohbet, canlı görüşme, sohbet listesi/yeni sohbet, bildirimler) ekran
+ * görüntüsü serbesttir; bu yüzeylerde alınan görüntüler deneme kaydı olarak
+ * yazılmaz.
  *
  * Platform notu: Android 14+'ta FLAG_SECURE açık ekranlarda sistem yakalama
  * geri bildirimi üretmez; iOS'ta güvenli canvas ekran görüntüsünü boşaltır ama
@@ -30,21 +32,35 @@ export function ScreenshotAttemptMonitor() {
     if (!userId || Platform.OS === 'web') return undefined;
     let active = true;
     let subscription: { remove: () => void } | null = null;
-    void loadAdminAccountStatus(userId);
+    void resolveAdminAccountStatus(userId);
 
     try {
       subscription = addScreenshotListener(() => {
         if (!active) return;
         const payload = buildScreenshotAttemptPayload();
-        if (isAdminAccountCached(userId) && isAdminScreenshotSurfaceFree(payload.p_surface)) {
+        const report = () => {
+          if (!active) return;
+          void supabase
+            .rpc('report_screenshot_attempt', payload)
+            .then(
+              () => undefined,
+              () => undefined
+            );
+        };
+        // Özel fotoğraf yüzeyleri yöneticilerde de serbest değildir.
+        if (!isAdminScreenshotSurfaceFree(payload.p_surface)) {
+          report();
           return;
         }
-        void supabase
-          .rpc('report_screenshot_attempt', payload)
-          .then(
-            () => undefined,
-            () => undefined
-          );
+        // Yönetici hesap sohbet/canlı görüşme/gelen kutusu gibi yüzeylerde
+        // serbesttir; deneme kaydı bile yazılmaz. Bilgi henüz önbellekte
+        // değilse (ör. uygulama açılır açılmaz alınan ilk kare) kaydı
+        // göndermeden önce doğrula.
+        if (isAdminAccountCached(userId)) return;
+        void resolveAdminAccountStatus(userId).then((status) => {
+          if (status.isAdmin) return;
+          report();
+        });
       });
     } catch {
       return undefined;

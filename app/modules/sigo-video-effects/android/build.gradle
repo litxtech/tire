@@ -1,0 +1,22 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'host.exp.exponent'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.sigovideoeffects"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // Efekt arayüzleri (ProcessorProvider / VideoFrameProcessor) LiveKit'in
+  // React Native WebRTC fork'unda yaşar; proje adı RN autolinking'in
+  // ürettiktği addır ve @livekit/react-native ile aynı şekilde çözülür.
+  implementation project(':livekit_react-native-webrtc')
+}

@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
@@ -164,6 +165,14 @@ function ProgressBar({ percent, tone }: { percent: number; tone: string }) {
  * Yönetici olmayan üyeler yalnızca kendilerine düşen "Görevlerim" listesini görür.
  */
 export default function AgencyTasksScreen() {
+  return (
+    <FeatureGuard feature="agency.tasks" fallback="/agency">
+      <AgencyTasksScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyTasksScreenInner() {
   const { t, locale } = useI18n();
   const params = useLocalSearchParams<{ agencyId?: string }>();
   const { agencyId, capabilities } = useAgencyContext(params.agencyId ?? null);

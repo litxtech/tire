@@ -50,6 +50,21 @@ export function useAsync<T>(loader: () => Promise<T>, deps: unknown[], options?:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run, ...deps]);
 
+  // Sekmeye/pencereye geri dönüldüğünde veri tazelenir: kullanıcı adı gibi
+  // alanlar başka cihazda/ekranda değiştiyse açık panel eski adı göstermesin.
+  useEffect(() => {
+    if (!enabled) return;
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void run();
+    };
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [enabled, run]);
+
   const reload = useCallback(() => {
     void run();
   }, [run]);

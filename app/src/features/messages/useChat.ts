@@ -1,9 +1,11 @@
+import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import type { TranslationKey } from '@/i18n';
 import { useAuth } from '@/contexts/AuthContext';
 import { DataError } from '@/services/dataErrors';
+import { realtimeTopic } from '@/services/realtimeTopic';
 import { supabase } from '@/services/supabase';
 import {
   deleteMessage as deleteMessageApi,
@@ -32,6 +34,7 @@ import type {
   QueuedMessage,
 } from './types';
 import { isLocalId, localMessageId, newClientId } from './utils';
+import { removeViewOnceAttachment as removeViewOnceFromMessages } from './viewOnce';
 
 interface SendOptions {
   replyToId?: string | null;
@@ -39,6 +42,11 @@ interface SendOptions {
   /** Aynı mesajda gönderilecek fotoğraf/video grubu. */
   attachments?: OutgoingAttachment[] | null;
   kind?: MessageKind;
+}
+
+export interface SendResult {
+  errorKey: TranslationKey | null;
+  clientId: string;
 }
 
 function outgoingAttachments(options: SendOptions): OutgoingAttachment[] {
@@ -140,6 +148,10 @@ export function buildLocalMessage(
       width: attachment.width ?? null,
       height: attachment.height ?? null,
       metadata: attachment.metadata ?? null,
+      sticker: attachment.sticker ?? null,
+      viewOnce: Boolean(attachment.viewOnce),
+      preview: attachment.viewOnce ? (attachment.preview ?? null) : null,
+      viewed: attachment.viewOnce ? false : null,
     })),
     reactions: [],
     receipts: [],
@@ -229,9 +241,17 @@ function keepKnownIdentity(
 }
 
 // realtime-js aynı topic'teki kanalı yeniden kullanır ve abone edilmiş (joined)
-// bir kanala `postgres_changes` callback eklemek istisna fırlatır. Aynı konuşma aynı
-// anda iki yerde açılabildiği için (çağrı içi sohbet katmanı + sohbet ekranı), kanal
-// konuşma başına TEK tutulur ve gelen olaylar JS seviyesinde tüm dinleyicilere dağıtılır.
+// bir kanala `postgres_changes` callback eklemek istisna fırlatır. Ayrıca
+// `removeChannel` asenkron olduğundan hızlı çıkış/girişte eski kanal hâlâ
+// istemcinin listesinde ('leaving') kalır; aynı topic ile yeni abonelik o ölü
+// kanalı devralır ve hiç olay almaz — mesajlar sohbetten çıkıp girilene kadar
+// görünmezdi. Bu yüzden: kanal konuşma başına modül düzeyinde TEK tutulur, her
+// (yeniden) bağlanma benzersiz topic alır, son dinleyiciden sonra kısa bir
+// bekleme payı bırakılır ve kanal hatası/kapanmasında otomatik yeniden
+// bağlanılır. Gelen olaylar JS seviyesinde tüm dinleyicilere dağıtılır; kanal
+// her bağlandığında (SUBSCRIBED) dinleyicilere 'resync' yayını gider ki
+// abonelik kurulmadan hemen önce veya bağlantı kopukluğunda kaçan mesajlar
+// son sayfa tazelenerek yakalansın.
 type ChatChannelEvent =
   | {
       kind: 'pg';
@@ -239,42 +259,44 @@ type ChatChannelEvent =
       table: 'messages' | 'message_receipts' | 'message_reactions' | 'message_translations';
       payload: RealtimePostgresChangesPayload<Record<string, unknown>>;
     }
-  | { kind: 'typing'; userId: string };
+  | { kind: 'typing'; userId: string }
+  | { kind: 'resync' };
 
 interface ChatChannelHub {
-  topic: string;
-  channel: ReturnType<typeof supabase.channel>;
+  conversationId: string;
+  channel: ReturnType<typeof supabase.channel> | null;
   listeners: Set<(event: ChatChannelEvent) => void>;
   refs: number;
+  disposed: boolean;
+  teardown: ReturnType<typeof setTimeout> | null;
+  reconnect: ReturnType<typeof setTimeout> | null;
 }
 
 const chatChannelHubs = new Map<string, ChatChannelHub>();
+/** Son dinleyici sonrası bekleme payı: hızlı çıkış/girişte kanal churn'ü olmaz. */
+const CHAT_CHANNEL_GRACE_MS = 1_500;
+/** Kanal hatası/zaman aşımı/kapanmasında yeniden bağlanma gecikmesi. */
+const CHAT_CHANNEL_RETRY_MS = 1_500;
 
-function findJoinedChannel(topic: string): boolean {
-  const realtimeTopic = `realtime:${topic}`;
-  return supabase.getChannels().some(
-    (channel) =>
-      channel.topic === realtimeTopic &&
-      (channel.state === 'joined' || channel.state === 'joining')
-  );
-}
-
-function createChatChannelHub(conversationId: string): ChatChannelHub {
-  let topic = `chat:${conversationId}`;
-  // Fast Refresh veya önceki oturumdan 'joined' kalmış bir kanal varsa callback
-  // eklenemez; bu nadir durumda ayrı bir topic kullanılır (çökmekten iyidir).
-  if (findJoinedChannel(topic)) {
-    topic = `chat:${conversationId}:r${Date.now().toString(36)}`;
-  }
-
-  const hub: ChatChannelHub = {
-    topic,
-    channel: null as unknown as ReturnType<typeof supabase.channel>,
-    listeners: new Set(),
-    refs: 0,
-  };
+function connectChatChannel(hub: ChatChannelHub) {
+  if (hub.disposed || hub.refs <= 0) return;
+  const conversationId = hub.conversationId;
+  const topic = realtimeTopic(`chat:${conversationId}`);
   const dispatch = (event: ChatChannelEvent) => {
     for (const listener of hub.listeners) listener(event);
+  };
+
+  const scheduleReconnect = (failed: ReturnType<typeof supabase.channel>) => {
+    if (hub.disposed || hub.refs <= 0 || hub.reconnect) return;
+    if (hub.channel && hub.channel !== failed) return;
+    hub.reconnect = setTimeout(() => {
+      hub.reconnect = null;
+      if (hub.disposed || hub.refs <= 0) return;
+      if (hub.channel !== failed) return;
+      hub.channel = null;
+      void supabase.removeChannel(failed);
+      connectChatChannel(hub);
+    }, CHAT_CHANNEL_RETRY_MS);
   };
 
   const channel = supabase
@@ -331,29 +353,79 @@ function createChatChannelHub(conversationId: string): ChatChannelHub {
       (event: { payload?: { userId?: string } }) =>
         dispatch({ kind: 'typing', userId: event.payload?.userId ?? '' })
     )
-    .subscribe();
+    .subscribe((status) => {
+      // Eski/kapalı kanaldan gecikmiş durum bildirimi yeni bağlantıyı etkilemesin.
+      if (hub.disposed || hub.channel !== channel) return;
+      const state = String(status);
+      if (state === 'SUBSCRIBED') {
+        // İlk bağlanma ve yeniden bağlanmalar: son sayfa tazelenerek abonelik
+        // aktif olmadan hemen önce düşen mesajlar da yakalanır.
+        dispatch({ kind: 'resync' });
+        return;
+      }
+      if (state === 'CHANNEL_ERROR' || state === 'TIMED_OUT' || state === 'CLOSED') {
+        scheduleReconnect(channel);
+      }
+    });
 
   hub.channel = channel;
-  chatChannelHubs.set(conversationId, hub);
-  return hub;
 }
 
 function subscribeChatChannel(
   conversationId: string,
   listener: (event: ChatChannelEvent) => void
-): { channel: ReturnType<typeof supabase.channel>; unsubscribe: () => void } {
-  const hub = chatChannelHubs.get(conversationId) ?? createChatChannelHub(conversationId);
-  hub.listeners.add(listener);
-  hub.refs += 1;
+): {
+  getChannel: () => ReturnType<typeof supabase.channel> | null;
+  unsubscribe: () => void;
+} {
+  let hub = chatChannelHubs.get(conversationId);
+  if (hub?.disposed) hub = undefined;
+
+  if (!hub) {
+    hub = {
+      conversationId,
+      channel: null,
+      listeners: new Set(),
+      refs: 0,
+      disposed: false,
+      teardown: null,
+      reconnect: null,
+    };
+    chatChannelHubs.set(conversationId, hub);
+    hub.listeners.add(listener);
+    hub.refs = 1;
+    connectChatChannel(hub);
+  } else {
+    if (hub.teardown) {
+      clearTimeout(hub.teardown);
+      hub.teardown = null;
+    }
+    hub.listeners.add(listener);
+    hub.refs += 1;
+  }
+
+  const currentHub = hub;
   return {
-    channel: hub.channel,
+    getChannel: () => (currentHub.disposed ? null : currentHub.channel),
     unsubscribe: () => {
-      hub.listeners.delete(listener);
-      hub.refs -= 1;
-      if (hub.refs <= 0) {
-        chatChannelHubs.delete(conversationId);
-        void supabase.removeChannel(hub.channel);
-      }
+      if (!currentHub.listeners.delete(listener)) return;
+      currentHub.refs = Math.max(0, currentHub.refs - 1);
+      if (currentHub.refs > 0 || currentHub.disposed || currentHub.teardown) return;
+      currentHub.teardown = setTimeout(() => {
+        currentHub.teardown = null;
+        if (currentHub.refs > 0 || currentHub.disposed) return;
+        currentHub.disposed = true;
+        if (currentHub.reconnect) {
+          clearTimeout(currentHub.reconnect);
+          currentHub.reconnect = null;
+        }
+        if (chatChannelHubs.get(conversationId) === currentHub) {
+          chatChannelHubs.delete(conversationId);
+        }
+        const channel = currentHub.channel;
+        currentHub.channel = null;
+        if (channel) void supabase.removeChannel(channel);
+      }, CHAT_CHANNEL_GRACE_MS);
     },
   };
 }
@@ -361,6 +433,9 @@ function subscribeChatChannel(
 export function useChat(conversationId: string) {
   const { user } = useAuth();
   const viewerId = user?.id ?? null;
+  // Sohbet ekranı üstüne başka sayfa açıldığında (ör. profil) ekran ağaçta
+  // mounted kalır; görünürlük yoklaması odak dışındayken çalışmaz.
+  const focused = useIsFocused();
 
   const [state, setState] = useState<ChatState>(() => {
     const key = chatCacheKey(viewerId, conversationId);
@@ -389,12 +464,22 @@ export function useChat(conversationId: string) {
   });
 
   const messagesRef = useRef<ChatMessage[]>([]);
-  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const channelGetterRef = useRef<
+    (() => ReturnType<typeof supabase.channel> | null) | null
+  >(null);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTypingSentRef = useRef(0);
   const lastReadCallRef = useRef(0);
   const readRetryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const resyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingResyncRef = useRef(false);
+  const loadingRef = useRef(state.loading);
+  const firstFocusRef = useRef(true);
   const mountedRef = useRef(true);
+
+  useEffect(() => {
+    loadingRef.current = state.loading;
+  }, [state.loading]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -420,6 +505,14 @@ export function useChat(conversationId: string) {
     (incoming: ChatMessage) => {
       const next = withStatus(incoming, viewerId);
       setState((prev) => {
+        if (next.viewOnceConsumed) {
+          return {
+            ...prev,
+            messages: prev.messages.filter(
+              (message) => message.id !== next.id && message.clientId !== next.clientId
+            ),
+          };
+        }
         const existing = prev.messages.findIndex(
           (message) => message.id === next.id || message.clientId === next.clientId
         );
@@ -455,8 +548,42 @@ export function useChat(conversationId: string) {
     fire();
   }, [conversationId]);
 
+  // Son sayfayı tazeleyip mevcut listeyle birleştirir. Realtime kanalı her
+  // bağlandığında, uygulama öne gelince, sohbet odağına dönünce ve odaktayken
+  // periyodik olarak çağrılır; böylece abonelik kurulmadan önce veya bağlantı
+  // kopukluğunda düşen mesajlar sohbetten çıkmadan görünür.
+  const syncLatest = useCallback(async () => {
+    if (!conversationId) return;
+    if (loadingRef.current) {
+      // İlk yükleme sürüyor: tamamlanınca tazeleme yeniden denenir.
+      pendingResyncRef.current = true;
+      return;
+    }
+    try {
+      const page = await fetchMessages(conversationId, null);
+      if (!mountedRef.current || loadingRef.current) return;
+      const knownIds = new Set(messagesRef.current.map((message) => message.id));
+      const hasNewIncoming = page.messages.some(
+        (message) => message.senderId !== viewerId && !knownIds.has(message.id)
+      );
+      setState((prev) => {
+        if (prev.loading) return prev;
+        const known = new Map(prev.messages.map((message) => [message.id, message]));
+        const incoming = page.messages.map((message) => {
+          const next = withStatus(message, viewerId);
+          const older = known.get(message.id);
+          return older ? keepKnownTranslations(older, next) : next;
+        });
+        return { ...prev, messages: mergeUnique(prev.messages, incoming) };
+      });
+      if (hasNewIncoming) markReadSoon();
+    } catch {
+      // Ağ dalgalanması: sonraki tetikleyici (odak/aralık/realtime) yeniden dener.
+    }
+  }, [conversationId, markReadSoon, viewerId]);
+
   const deliver = useCallback(
-    async (item: QueuedMessage) => {
+    async (item: QueuedMessage): Promise<TranslationKey | null> => {
       setState((prev) => ({
         ...prev,
         messages: prev.messages.map((message) =>
@@ -478,8 +605,14 @@ export function useChat(conversationId: string) {
               : message
           ),
         }));
+        return null;
       } catch (error) {
         const key = error instanceof DataError ? error.messageKey : 'messages.sendFailed';
+        // Yetersiz bakiye kuyrukta kalırsa otomatik yeniden deneme her 15
+        // saniyede aynı hatayı üretir; kullanıcı coin alana kadar bekletilmez.
+        if (key === 'messages.insufficientCoins') {
+          await removeQueuedMessage(item.conversationId, item.clientId);
+        }
         setState((prev) => ({
           ...prev,
           messages: prev.messages.map((message) =>
@@ -491,6 +624,7 @@ export function useChat(conversationId: string) {
               : message
           ),
         }));
+        return key;
       }
     },
     [applyServerMessage, viewerId]
@@ -498,9 +632,17 @@ export function useChat(conversationId: string) {
 
   const runFlush = useCallback(async () => {
     const result = await flushQueue(async (item) => {
-      const server = await sendMessage(item);
-      applyServerMessage(server);
-      return server;
+      try {
+        const server = await sendMessage(item);
+        applyServerMessage(server);
+        return server;
+      } catch (error) {
+        const key = error instanceof DataError ? error.messageKey : null;
+        if (key === 'messages.insufficientCoins') {
+          await removeQueuedMessage(item.conversationId, item.clientId);
+        }
+        throw error;
+      }
     });
 
     if (result.failed.length > 0 && mountedRef.current) {
@@ -524,6 +666,8 @@ export function useChat(conversationId: string) {
   // İlk yükleme + çevrimdışı kuyruğun birleştirilmesi.
   useEffect(() => {
     let cancelled = false;
+    pendingResyncRef.current = false;
+    loadingRef.current = true;
 
     (async () => {
       try {
@@ -554,6 +698,11 @@ export function useChat(conversationId: string) {
             typing: prev.typing,
           };
         });
+        loadingRef.current = false;
+        if (pendingResyncRef.current) {
+          pendingResyncRef.current = false;
+          void syncLatest();
+        }
 
         // Kimlik rozetleri sohbeti bekletmeden ayrı istekte birleşir.
         if (fetchedConversation) {
@@ -591,22 +740,28 @@ export function useChat(conversationId: string) {
         void runFlush();
       } catch (error) {
         if (cancelled || !mountedRef.current) return;
+        loadingRef.current = false;
         setState((prev) => ({
           ...prev,
           loading: false,
           error: error instanceof DataError ? error.messageKey : 'errors.loadFailed',
         }));
+        if (pendingResyncRef.current) {
+          pendingResyncRef.current = false;
+          void syncLatest();
+        }
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [conversationId, markReadSoon, runFlush, viewerId]);
+  }, [conversationId, markReadSoon, runFlush, syncLatest, viewerId]);
 
   // Presence son görülme bilgisini taze tut. Arka planda (Android'de arka plan
   // sesiyle JS çalışmaya devam etse bile) yoklama yapılmaz.
   useEffect(() => {
+    if (!focused) return undefined;
     const interval = setInterval(() => {
       if (AppState.currentState !== 'active') return;
       void fetchConversation(conversationId, { includeBadges: false })
@@ -621,7 +776,24 @@ export function useChat(conversationId: string) {
         .catch(() => undefined);
     }, 30_000);
     return () => clearInterval(interval);
-  }, [conversationId]);
+  }, [conversationId, focused]);
+
+  // Sohbet görünürken son sayfayı düzenli tazele: realtime soketi sessizce
+  // ölmüş olsa bile yeni mesajlar en geç birkaç saniye içinde düşer. Önceki
+  // ekrandan dönüşte de anında tazelenir.
+  useEffect(() => {
+    if (!focused || !conversationId) return undefined;
+    if (firstFocusRef.current) {
+      firstFocusRef.current = false;
+    } else {
+      void syncLatest();
+    }
+    const interval = setInterval(() => {
+      if (AppState.currentState !== 'active') return;
+      void syncLatest();
+    }, 10_000);
+    return () => clearInterval(interval);
+  }, [conversationId, focused, syncLatest]);
 
   // Bekleyen kuyruğu periyodik ve uygulama öne gelince dene.
   useEffect(() => {
@@ -630,13 +802,16 @@ export function useChat(conversationId: string) {
       void runFlush();
     }, 15_000);
     const subscription = AppState.addEventListener('change', (status) => {
-      if (status === 'active') void runFlush();
+      if (status === 'active') {
+        void runFlush();
+        void syncLatest();
+      }
     });
     return () => {
       clearInterval(interval);
       subscription.remove();
     };
-  }, [runFlush]);
+  }, [runFlush, syncLatest]);
 
   // Realtime aboneliği. Kanal konuşma başına tek tutulur (bkz. subscribeChatChannel):
   // aynı konuşma çağrı içi sohbet + sohbet ekranında aynı anda açıkken realtime-js'in
@@ -644,7 +819,18 @@ export function useChat(conversationId: string) {
   useEffect(() => {
     if (!conversationId) return undefined;
 
+    let disposed = false;
+    const scheduleResync = (delay = 350) => {
+      if (disposed) return;
+      if (resyncTimerRef.current) clearTimeout(resyncTimerRef.current);
+      resyncTimerRef.current = setTimeout(() => {
+        resyncTimerRef.current = null;
+        if (!disposed) void syncLatest();
+      }, delay);
+    };
+
     const handleEvent = (event: ChatChannelEvent) => {
+      if (disposed) return;
       if (event.kind === 'typing') {
         const sender = event.userId;
         if (!sender || sender === viewerId) return;
@@ -656,16 +842,28 @@ export function useChat(conversationId: string) {
         return;
       }
 
+      if (event.kind === 'resync') {
+        // Kanal (yeniden) bağlandı: abonelik öncesi/sırasında kaçan mesajları
+        // son sayfayı tazeleyerek yakala.
+        scheduleResync(350);
+        return;
+      }
+
       const payload = event.payload;
       if (event.table === 'messages') {
         const id = (payload.new as { id?: string } | null)?.id;
         if (!id) return;
         void fetchMessage(id)
           .then((message) => {
+            if (disposed) return;
             applyServerMessage(message);
             if (event.event === 'INSERT' && message.senderId !== viewerId) markReadSoon();
           })
-          .catch(() => undefined);
+          .catch(() => {
+            // Satır bilgisi geldi ama ayrıntı çekilemedi (ağ dalgalanması):
+            // mesaj kaybolmasın diye son sayfa kısa süre sonra tazelenir.
+            scheduleResync(800);
+          });
         return;
       }
 
@@ -705,8 +903,10 @@ export function useChat(conversationId: string) {
         const row = (payload.new ?? payload.old) as { message_id?: string } | null;
         if (!row?.message_id) return;
         void fetchMessage(row.message_id)
-          .then((message) => applyServerMessage(message))
-          .catch(() => undefined);
+          .then((message) => {
+            if (!disposed) applyServerMessage(message);
+          })
+          .catch(() => scheduleResync(800));
         return;
       }
 
@@ -729,10 +929,15 @@ export function useChat(conversationId: string) {
     };
 
     const subscription = subscribeChatChannel(conversationId, handleEvent);
-    channelRef.current = subscription.channel;
+    channelGetterRef.current = subscription.getChannel;
 
     return () => {
-      channelRef.current = null;
+      disposed = true;
+      channelGetterRef.current = null;
+      if (resyncTimerRef.current) {
+        clearTimeout(resyncTimerRef.current);
+        resyncTimerRef.current = null;
+      }
       if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
       if (readRetryRef.current) {
         clearTimeout(readRetryRef.current);
@@ -741,15 +946,17 @@ export function useChat(conversationId: string) {
       lastReadCallRef.current = 0;
       subscription.unsubscribe();
     };
-  }, [applyServerMessage, conversationId, markReadSoon, viewerId]);
+  }, [applyServerMessage, conversationId, markReadSoon, syncLatest, viewerId]);
 
   const send = useCallback(
-    async (body: string, options: SendOptions = {}) => {
-      if (!viewerId) return;
+    async (body: string, options: SendOptions = {}): Promise<SendResult> => {
+      if (!viewerId) return { errorKey: 'messages.sendFailed', clientId: '' };
       const attachments = outgoingAttachments(options);
       const kind = options.kind ?? attachments[0]?.kind ?? 'text';
       const trimmed = body.trim();
-      if (kind === 'text' && !trimmed) return;
+      if (kind === 'text' && !trimmed) {
+        return { errorKey: 'messages.emptyMessage', clientId: '' };
+      }
 
       const clientId = newClientId();
       const item: QueuedMessage = {
@@ -771,6 +978,10 @@ export function useChat(conversationId: string) {
                 width: attachment.width ?? undefined,
                 height: attachment.height ?? undefined,
                 metadata: attachment.metadata ?? undefined,
+                stickerId: attachment.stickerId,
+                sticker: attachment.sticker ?? undefined,
+                viewOnce: attachment.viewOnce || undefined,
+                preview: attachment.preview,
               }))
             : undefined,
         createdAt: new Date().toISOString(),
@@ -784,13 +995,14 @@ export function useChat(conversationId: string) {
       }));
 
       await enqueueMessage(item);
-      await deliver(item);
+      const errorKey = await deliver(item);
+      return { errorKey, clientId };
     },
     [conversationId, deliver, viewerId]
   );
 
   const retry = useCallback(
-    async (message: ChatMessage) => {
+    async (message: ChatMessage): Promise<SendResult> => {
       const queued = (await queuedForConversation(conversationId)).find(
         (item) => item.clientId === message.clientId
       );
@@ -813,6 +1025,10 @@ export function useChat(conversationId: string) {
                   width: attachment.width ?? undefined,
                   height: attachment.height ?? undefined,
                   metadata: attachment.metadata ?? undefined,
+                  stickerId: attachment.sticker?.id,
+                  sticker: attachment.sticker ?? undefined,
+                  viewOnce: attachment.viewOnce || undefined,
+                  preview: attachment.preview ?? undefined,
                 }))
               : undefined,
           createdAt: new Date().toISOString(),
@@ -820,9 +1036,25 @@ export function useChat(conversationId: string) {
         };
 
       if (!queued) await enqueueMessage(item);
-      await deliver(item);
+      const errorKey = await deliver(item);
+      return { errorKey, clientId: message.clientId };
     },
     [conversationId, deliver]
+  );
+
+  /** Yerel iyimser balonu ve kuyruk kaydını geri alır (ör. yetersiz bakiye). */
+  const discardLocal = useCallback(
+    (clientId: string) => {
+      if (!clientId) return;
+      setState((prev) => ({
+        ...prev,
+        messages: prev.messages.filter(
+          (message) => !(message.clientId === clientId && isLocalId(message.id))
+        ),
+      }));
+      void removeQueuedMessage(conversationId, clientId);
+    },
+    [conversationId]
   );
 
   const loadOlder = useCallback(async () => {
@@ -979,11 +1211,18 @@ export function useChat(conversationId: string) {
     const now = Date.now();
     if (now - lastTypingSentRef.current < 2200) return;
     lastTypingSentRef.current = now;
-    void channelRef.current?.send({
-      type: 'broadcast',
-      event: 'typing',
-      payload: { userId: viewerId },
-    });
+    try {
+      const activeChannel = channelGetterRef.current?.();
+      if (!activeChannel) return;
+      const pending = activeChannel.send({
+        type: 'broadcast',
+        event: 'typing',
+        payload: { userId: viewerId },
+      }) as Promise<unknown> | undefined;
+      void pending?.catch(() => undefined);
+    } catch {
+      // Kanal geçici olarak bağlı değilse yazma göstergesi sessizce atlanır.
+    }
   }, [viewerId]);
 
   const addTranslation = useCallback((messageId: string, language: string, body: string) => {
@@ -1011,12 +1250,47 @@ export function useChat(conversationId: string) {
     [conversationId]
   );
 
+  /**
+   * Tek kullanımlık ek açıldıktan sonra yerel mesajı günceller: URL artık
+   * istemcide tutulmaz, ek "görüldü" işaretlenir. Sunucu da aynı durumu döner.
+   */
+  const markViewOnceOpened = useCallback((messageId: string, attachmentId: string) => {
+    setState((prev) => ({
+      ...prev,
+      messages: prev.messages.map((message) =>
+        message.id !== messageId
+          ? message
+          : {
+              ...message,
+              attachments: message.attachments.map((attachment) =>
+                attachment.id !== attachmentId
+                  ? attachment
+                  : { ...attachment, url: '', viewed: true }
+              ),
+            }
+      ),
+    }));
+  }, []);
+
+  /**
+   * Alıcı görüntüleyiciyi kapatınca tek kullanımlık ek yerel listeden hemen
+   * düşer; mesajın başka içeriği yoksa balon da kaldırılır. Sunucu tüketimi
+   * ayrı RPC ile yapılır, bu adım iyimser arayüz içindir.
+   */
+  const dropViewOnceAttachment = useCallback((messageId: string, attachmentId: string) => {
+    setState((prev) => ({
+      ...prev,
+      messages: removeViewOnceFromMessages(prev.messages, messageId, attachmentId),
+    }));
+  }, []);
+
   return {
     ...state,
     viewerId,
     peer: state.conversation?.peer ?? null,
     send,
     retry,
+    discardLocal,
     loadOlder,
     edit,
     remove,
@@ -1029,5 +1303,7 @@ export function useChat(conversationId: string) {
     updateFlags,
     addTranslation,
     applyServerMessage,
+    markViewOnceOpened,
+    dropViewOnceAttachment,
   };
 }

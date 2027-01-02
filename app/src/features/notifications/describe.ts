@@ -2,7 +2,7 @@ import type { Href } from 'expo-router';
 import type { TranslationKey } from '@/i18n';
 import { storyHref } from '@/features/stories/routes';
 import type { NotificationEntry, NotificationKind } from './types';
-import { dataString } from './utils';
+import { dataBoolean, dataString } from './utils';
 import { agencyAdminLink, agencySchemeLink } from './agencyAdmin';
 import { agencyOwnerCopy, agencyOwnerLink } from './agencyOwner';
 import { normalizeAdminDeepLink } from './adminLinks';
@@ -33,6 +33,7 @@ export const NOTIFICATION_BADGES: Record<NotificationKind, { icon: NotificationB
   profile_view: { icon: 'eye' },
   message: { icon: 'chatbubble-ellipses' },
   missed_call: { icon: 'call' },
+  call_return: { icon: 'call' },
   task: { icon: 'gift' },
   gift: { icon: 'gift' },
   private_photo_sale: { icon: 'pricetag' },
@@ -181,9 +182,11 @@ export function describeNotification(
           : t('notifications.likeRest');
       break;
     case 'comment':
-      rest = dataString(entry.data, 'reply')
-        ? t('notifications.commentReplyRest')
-        : t('notifications.commentRest');
+      rest = dataBoolean(entry.data, 'mention')
+        ? t('notifications.commentMentionRest')
+        : dataString(entry.data, 'reply')
+          ? t('notifications.commentReplyRest')
+          : t('notifications.commentRest');
       detail = dataString(entry.data, 'body');
       break;
     case 'friend_request': {
@@ -224,6 +227,9 @@ export function describeNotification(
     }
     case 'missed_call':
       rest = t('notifications.missedCallRest');
+      break;
+    case 'call_return':
+      rest = t('notifications.callReturnRest');
       break;
     case 'task': {
       const taskKind = dataString(entry.data, 'task_kind') ?? '';
@@ -492,6 +498,7 @@ export function notificationTarget(entry: NotificationEntry): Href | null {
       return conversationId ? { pathname: '/chat/[id]', params: { id: conversationId } } : null;
     }
     case 'missed_call':
+    case 'call_return':
       return '/calls';
     case 'private_photo_sale':
       return '/private-photos/sales';

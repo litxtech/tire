@@ -36,6 +36,7 @@ import {
   type CallRow,
 } from './api';
 import { prewarmCallMedia } from './callMediaPrewarm';
+import { ensureCallMediaPermissions } from './callPermissions';
 import {
   dismissNativeRingingCall,
   resumeCallTone,
@@ -44,12 +45,15 @@ import {
   stopCallTonesAndWait,
 } from './callToneEngine';
 import {
+  PENDING_CALL_PREFIX,
   isActiveCall,
+  isPendingCallId,
   type CallPhase,
   type CallRecord,
   type ClientCallEndReason,
 } from './types';
 import { useCallPreferences } from './preferences';
+import { registerStartCallHandler } from './startCallBridge';
 import { invalidateWelcomeCardHolder } from './welcomeCardHolders';
 
 export interface OfflineCallNotice {
@@ -90,12 +94,6 @@ const CallContext = createContext<CallContextValue | null>(null);
 // kaydı arka planda yeniden denenerek kapatılır.
 const END_CALL_TIMEOUT_MS = 8_000;
 const END_RETRY_DELAYS_MS = [2_000, 5_000, 10_000];
-const PENDING_CALL_PREFIX = 'pending-';
-
-function isPendingCallId(id: string): boolean {
-  return id.startsWith(PENDING_CALL_PREFIX);
-}
-
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);
@@ -144,6 +142,8 @@ export function CallProvider({ children }: PropsWithChildren) {
   const openedCallRef = useRef<string | null>(null);
   const vibratedCallRef = useRef<string | null>(null);
   const startSeqRef = useRef(0);
+  // İzin penceresi açıkken ikinci dokunuşun ikinci arama başlatmasını engeller.
+  const permissionPendingRef = useRef(false);
   const peerRef = useRef<PublicProfile | null>(null);
   const processRecoveredRef = useRef(false);
   // Açılıştaki ilk kurtarma akışı tamamlanmadan ön plan/rota kontrollerinin
@@ -391,6 +391,17 @@ export function CallProvider({ children }: PropsWithChildren) {
       if (!userId) throw new DataError('errors.sessionRequired');
       // Yayındayken arama başlatılmaz: kamera ve ses oturumu yayının odasında.
       if (isMyLiveActive()) throw new DataError('calls.busyLiveStart');
+      // Android'de mikrofon (ve kamera) çalışma zamanı izni verilmeden WebRTC
+      // ses hattı açılamaz; izin çağrı ekranı açılmadan önce istenir.
+      if (permissionPendingRef.current) return;
+      permissionPendingRef.current = true;
+      let allowed = false;
+      try {
+        allowed = await ensureCallMediaPermissions();
+      } finally {
+        permissionPendingRef.current = false;
+      }
+      if (!allowed) throw new DataError('calls.error.permission');
 
       const requestSeq = ++startSeqRef.current;
       noticeRequestRef.current += 1;
@@ -595,6 +606,22 @@ export function CallProvider({ children }: PropsWithChildren) {
     const latest = callRef.current;
     if (!latest || latest.id !== current.id || latest.status !== 'ringing') {
       // Zil kesilirken çağrı zaten iptal edilmiş/zaman aşımına uğramış.
+      busyRef.current = false;
+      setBusy(false);
+      return;
+    }
+    if (!(await ensureCallMediaPermissions())) {
+      const afterPermission = callRef.current;
+      if (afterPermission?.id === current.id && afterPermission.status === 'ringing') {
+        setFailure('calls.error.permission');
+        resumeCallTone(current.id);
+      }
+      busyRef.current = false;
+      setBusy(false);
+      return;
+    }
+    const afterPermission = callRef.current;
+    if (!afterPermission || afterPermission.id !== current.id || afterPermission.status !== 'ringing') {
       busyRef.current = false;
       setBusy(false);
       return;
@@ -913,6 +940,9 @@ export function CallProvider({ children }: PropsWithChildren) {
     });
     return () => subscription.remove();
   }, [applyServerCall, refreshCurrent, userId]);
+
+  // Bildirimdeki "Ara" eylemi (PushBridge) normal arama akışını kullanabilsin.
+  useEffect(() => registerStartCallHandler(startCall), [startCall]);
 
   const phase = useMemo<CallPhase>(() => {
     if (!call) return 'idle';

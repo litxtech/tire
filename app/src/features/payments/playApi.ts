@@ -1,4 +1,5 @@
 import { mediaApiFetch } from '@/services/apiClient';
+import { purchaseAppVersion } from './purchaseAppVersion';
 
 export interface PlayPurchaseVerification {
   ok: boolean;
@@ -16,11 +17,19 @@ export interface PlayPurchaseVerification {
 export function verifyPlayPurchase(
   productId: string,
   purchaseToken: string,
-  callId?: string | null
+  callId?: string | null,
+  campaignCode?: string | null
 ): Promise<PlayPurchaseVerification> {
+  const appVersion = purchaseAppVersion();
   return mediaApiFetch<PlayPurchaseVerification>('/payments/play/verify', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ productId, purchaseToken, ...(callId ? { callId } : {}) }),
+    body: JSON.stringify({
+      productId,
+      purchaseToken,
+      ...(callId ? { callId } : {}),
+      ...(campaignCode ? { campaignCode } : {}),
+      ...(appVersion ? { appVersion } : {}),
+    }),
   });
 }

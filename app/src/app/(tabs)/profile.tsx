@@ -24,6 +24,7 @@ import { TextButton } from '@/components/ui/TextButton';
 import { useTabBarBottomInset } from '@/constants/tabBar';
 import { colors, isDarkTheme, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import { accountDisplayEmail } from '@/features/identitySwitch/personalAccount';
 import { adminRpc, type AdminMe } from '@/features/admin/api';
 import { useAdminQuery } from '@/features/admin/hooks';
 import { fetchCoinWallet } from '@/features/coins/api';
@@ -66,6 +67,12 @@ import {
   type LayoutNodeMap,
 } from '@/features/appLayout';
 import { ProfileLevelCard } from '@/features/frames/components/LevelBadge';
+import {
+  isFemaleBroadcasterGender,
+  refreshBroadcasterLevel,
+  useBroadcasterLevel,
+} from '@/features/broadcasterLevels/cache';
+import { BroadcasterLevelCard } from '@/features/broadcasterLevels/BroadcasterLevelCard';
 import { markAllFramesSeen, useFramesLiveState } from '@/features/frames/live';
 import type { AvatarFrameStore } from '@/features/frames/types';
 import { useAgencyMe } from '@/features/agency/hooks';
@@ -234,6 +241,7 @@ export default function ProfileScreen() {
   const { user, loading, isAdmin: isListedAdmin } = useAuth();
   const { openUserPreview } = useUserPreview();
   const editOn = useFeature('profile.edit');
+  const earningsDashboardOn = useFeature('earnings.dashboard');
   const inviteOn = useFeature('profile.invite');
   const supportOn = useFeature('profile.support');
   const adminOn = useFeature('profile.admin');
@@ -332,6 +340,12 @@ export default function ProfileScreen() {
 
   // Hesap değişince önceki hesabın önbelleği gösterilmez (render sırasında senkronlanır).
   const currentUserId = user?.id ?? null;
+  const broadcasterLevel = useBroadcasterLevel(currentUserId);
+  // Kadın yayıncılarda eski coin seviye kartı kapatılır; sunucu yanıtı
+  // gelene kadar cinsiyet ipucuyla eski kartın bir an görünmesi engellenir.
+  const isBroadcaster = broadcasterLevel
+    ? broadcasterLevel.isBroadcaster
+    : isFemaleBroadcasterGender(profile?.gender);
   const framesLive = useFramesLiveState(currentUserId);
   const liveFrameStore = framesLive.store ?? frameStore;
   // Kart önizleme göz düğmesinin tek seferlik "Resim/video ekle" balonu:
@@ -478,6 +492,7 @@ export default function ProfileScreen() {
   useFocusEffect(
     useCallback(() => {
       if (!user) return;
+      refreshBroadcasterLevel(user.id);
       void loadVipStatus();
       fetchCoinWallet()
         .then((next) => {
@@ -916,7 +931,8 @@ export default function ProfileScreen() {
   }
 
   const completion = profile ? profileCompletion(profile) : 0;
-  const emailVerified = Boolean(user.email_confirmed_at);
+  const displayEmail = accountDisplayEmail(user);
+  const emailVerified = displayEmail ? Boolean(user.email_confirmed_at) : true;
 
   /**
    * Profil yerleşim haritası: başlık kısayolları ve bölüm yığını TEK haritada.
@@ -1019,11 +1035,17 @@ export default function ProfileScreen() {
       zone: 'sections',
       render: () =>
         profile && levelCardOn ? (
-          <ProfileLevelCard
-            store={liveFrameStore}
-            newFrameCount={framesLive.newFrameIds.length}
-            onPress={() => router.push('/frames')}
-          />
+          isBroadcaster ? (
+            broadcasterLevel?.isBroadcaster ? (
+              <BroadcasterLevelCard info={broadcasterLevel} />
+            ) : null
+          ) : (
+            <ProfileLevelCard
+              store={liveFrameStore}
+              newFrameCount={framesLive.newFrameIds.length}
+              onPress={() => router.push('/frames')}
+            />
+          )
         ) : null,
     },
     'profile.stats_strip': {
@@ -1099,7 +1121,7 @@ export default function ProfileScreen() {
             liveVideo={heroPresence.present}
             showCharacterNotices
             earningsMinor={earningsBalanceMinor}
-            onPressEarnings={() => router.push('/earnings/dashboard')}
+            onPressEarnings={earningsDashboardOn ? () => router.push('/earnings/dashboard') : undefined}
             onDressMe={() => router.push('/profile/avatar-builder')}
             onHideCompanion={hideCoverCompanion}
             header={
@@ -1399,7 +1421,7 @@ export default function ProfileScreen() {
               <TextButton
                 label={t('auth.verify.check')}
                 onPress={() =>
-                  router.push({ pathname: '/verify-email', params: { email: user.email ?? '' } })
+                  router.push({ pathname: '/verify-email', params: { email: displayEmail ?? '' } })
                 }
               />
             </View>
@@ -1441,9 +1463,9 @@ export default function ProfileScreen() {
             ) : null}
           </View>
           <Card style={{ alignItems: 'center', paddingVertical: spacing.xl, gap: spacing.sm }}>
-            <Avatar uri={null} name={user.email} size={64} userId={user.id} />
+            <Avatar uri={null} name={displayEmail ?? t('common.user')} size={64} userId={user.id} />
             <AppText variant="caption" color={colors.textSecondary}>
-              {user.email ?? t('common.user')}
+              {displayEmail ?? t('linkedAccounts.noEmail')}
             </AppText>
             {editOn ? (
               <Button pill label={t('profile.edit')} variant="secondary" onPress={() => router.push('/profile/edit')} />

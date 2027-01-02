@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -69,6 +70,14 @@ function Card({ children }: { children: React.ReactNode }) {
 }
 
 export default function CreatorDashboardScreen() {
+  return (
+    <FeatureGuard feature="earnings.dashboard" fallback="/wallet">
+      <CreatorDashboardScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function CreatorDashboardScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();

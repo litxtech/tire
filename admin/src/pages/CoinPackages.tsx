@@ -21,6 +21,7 @@ interface CoinPackage {
   code: string;
   name: string;
   price_minor: number;
+  android_price_minor?: number | null;
   currency: string;
   base_coins: number;
   bonus_coins: number;
@@ -216,7 +217,9 @@ export function CoinPackages() {
 
       <InfoBanner title="Geçmişe dönük değişiklik yok" tone="info">
         Paket fiyatı veya coin miktarı değişse bile geçmiş ödemeler satın alma anındaki değerlerle
-        saklanır. Kritik değişiklikler gerekçesiyle denetim kaydına yazılır.
+        saklanır. Kritik değişiklikler gerekçesiyle denetim kaydına yazılır. Android'de tahsil
+        edilen fiyat Google Play Console'daki tek seferlik ürün fiyatıdır; buradaki Android fiyatı
+        ödeme kaydıyla uyumlu tutulmalıdır.
       </InfoBanner>
 
       {error && <ErrorBox error={error} onRetry={reload} />}
@@ -246,6 +249,14 @@ export function CoinPackages() {
                 </span>
               </div>
               <dl className="kv compact">
+                <div>
+                  <dt>Android fiyatı</dt>
+                  <dd>
+                    {pkg.android_price_minor != null
+                      ? formatMoneyMinor(pkg.android_price_minor, pkg.currency)
+                      : <span className="muted">taban fiyat kullanılıyor</span>}
+                  </dd>
+                </div>
                 <div>
                   <dt>Sıra</dt>
                   <dd>{pkg.sort_order}</dd>
@@ -328,7 +339,11 @@ export function CoinPackages() {
                   placeholder="Başlangıç Paketi"
                 />
               </Field>
-              <Field label="Fiyat (USD)" required hint="Örn. 4.99">
+              <Field
+                label="Fiyat (USD)"
+                required
+                hint="Web ve iOS taban fiyatı. Örn. 4.99. Android fiyatı Play Console ürün fiyatıyla eşleşmelidir; bu form Android fiyatını değiştirmez."
+              >
                 <input
                   type="number"
                   min="0.01"

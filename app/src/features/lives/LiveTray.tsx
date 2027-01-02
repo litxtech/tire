@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
@@ -120,13 +120,17 @@ export function useLiveFeedWindows(): MasonryInsertion[] {
   const feedWindowsOn = useFeature('live.feed_windows');
   const previewOn = useFeature('live.preview');
   const { items } = useLiveDirectory();
+  // Akış ızgarası sekme değişince ağaçta asılı kalır; canlı dizine abonelik ve
+  // 45 sn'lik dizin yoklaması yalnızca Keşfet sekmesi odaktayken sürer, başka
+  // sekmedeyken yayın sayaç olayları ızgarayı boşuna yeniden çizdirmez.
+  const focused = useIsFocused();
 
   useEffect(() => {
-    if (!directoryOn) return undefined;
+    if (!directoryOn || !focused) return undefined;
     void loadLiveDirectory();
     void loadMyLive();
     return subscribeLiveDirectory();
-  }, [directoryOn]);
+  }, [directoryOn, focused]);
 
   const rooms = useMemo(
     () =>

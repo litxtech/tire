@@ -30,6 +30,7 @@ import {
   pageLabel,
   sourceLabel,
 } from './dossierLabels';
+import { useI18n } from '@/i18n';
 import { useAdmin } from './AdminContext';
 import { useAdminQuery } from './hooks';
 import {
@@ -261,14 +262,20 @@ export function useSupportTranslations(
 export function SupportBubble({
   data,
   tr,
+  onDelete,
+  deleting,
 }: {
   data: SupportBubbleData;
   tr: SupportTranslations;
+  /** Yönetici mesajı silme aksiyonu; verilmezse çöp simgesi çizilmez. */
+  onDelete?: () => void;
+  deleting?: boolean;
 }) {
+  const { t } = useI18n();
   const translation = tr.translations[data.id];
   const translatable = !data.mine && Boolean(data.body) && !data.deletedForAll;
   const showTranslation = translatable && Boolean(translation) && !tr.hidden[data.id];
-  const media = (data.attachments ?? []).slice(0, 4);
+  const media = data.deletedForAll ? [] : (data.attachments ?? []).slice(0, 4);
 
   return (
     <View style={{ alignItems: data.mine ? 'flex-end' : 'flex-start', gap: 3 }}>
@@ -286,7 +293,9 @@ export function SupportBubble({
           </AppText>
         </View>
       ) : null}
-      <View
+      <Pressable
+        onLongPress={!data.deletedForAll && onDelete && !deleting ? onDelete : undefined}
+        delayLongPress={350}
         style={{
           maxWidth: '82%',
           borderRadius: radius.md,
@@ -309,7 +318,7 @@ export function SupportBubble({
         ) : null}
         {data.deletedForAll ? (
           <AppText variant="body" color={data.mine ? colors.accentSoft : colors.muted}>
-            silinmiş mesaj
+            {t('messages.deletedForEveryone')}
           </AppText>
         ) : data.body ? (
           <AppText variant="body" color={data.mine ? colors.onPrimary : colors.text}>
@@ -415,8 +424,29 @@ export function SupportBubble({
               color={data.isRead ? colors.onPrimary : colors.accentSoft}
             />
           ) : null}
+          {!data.deletedForAll && onDelete ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Mesajı sil"
+              hitSlop={10}
+              disabled={deleting}
+              onPress={onDelete}
+              style={{
+                marginLeft: spacing.xs,
+                minHeight: 24,
+                justifyContent: 'center',
+                opacity: deleting ? 0.4 : 0.85,
+              }}
+            >
+              <Ionicons
+                name="trash-outline"
+                size={13}
+                color={data.mine ? colors.onPrimary : colors.danger}
+              />
+            </Pressable>
+          ) : null}
         </View>
-      </View>
+      </Pressable>
       {!tr.auto && translatable && !translation ? (
         <Pressable
           accessibilityRole="button"
@@ -574,6 +604,8 @@ export interface SupportThreadHeaderProps {
   avatarUri?: string | null;
   userId?: string | null;
   fallbackHref?: Href;
+  /** Avatara dokununca kullanıcı profiline gider. */
+  onPressAvatar?: () => void;
   onOpenPeer?: () => void;
   /** Avatar yanındaki sessiz "Hesabına gir" düğmesi; verilmezse düğme görünmez. */
   onImpersonate?: () => void;
@@ -596,6 +628,7 @@ export function SupportThreadHeader({
   avatarUri,
   userId,
   fallbackHref = '/destek',
+  onPressAvatar,
   onOpenPeer,
   onImpersonate,
   onOpenSettings,
@@ -627,7 +660,24 @@ export function SupportThreadHeader({
         <Ionicons name="chevron-back" size={22} color={colors.text} />
       </Pressable>
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        <Avatar uri={avatarUri ?? undefined} name={name.slice(0, 1)} userId={userId ?? undefined} size={38} />
+        {onPressAvatar ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Profili aç"
+            hitSlop={6}
+            onPress={onPressAvatar}
+            style={({ pressed }) => ({ opacity: pressed ? 0.72 : 1 })}
+          >
+            <Avatar
+              uri={avatarUri ?? undefined}
+              name={name.slice(0, 1)}
+              userId={userId ?? undefined}
+              size={38}
+            />
+          </Pressable>
+        ) : (
+          <Avatar uri={avatarUri ?? undefined} name={name.slice(0, 1)} userId={userId ?? undefined} size={38} />
+        )}
         {onImpersonate ? <ImpersonateIconButton onPress={onImpersonate} /> : null}
         <View style={{ flex: 1, gap: 1 }}>
           {channel ? (

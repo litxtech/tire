@@ -43,6 +43,8 @@ import {
 const KINDS = [
   { value: 'identity', label: 'Kimlik' },
   { value: 'bank', label: 'Banka' },
+  { value: 'crypto', label: 'Kripto' },
+  { value: 'whatsapp', label: 'WhatsApp' },
 ];
 
 const FIELD_TYPES = [
@@ -55,7 +57,7 @@ const FIELD_TYPES = [
   { value: 'image', label: 'Görsel' },
 ];
 
-const BUILT_IN_GROUPS = ['identity', 'contact', 'account', 'tax', 'documents', 'custom'];
+const BUILT_IN_GROUPS = ['identity', 'contact', 'account', 'tax', 'documents', 'custom', 'crypto', 'whatsapp'];
 
 type Editor =
   | { view: 'list' }
@@ -86,7 +88,9 @@ function draftFrom(row: InfoFieldRow | null, kind: string): FieldDraft {
     key: field?.key ?? '',
     labelTr: field?.label_tr ?? '',
     labelEn: field?.label_en ?? '',
-    groupKey: field?.group ?? (kind === 'bank' ? 'account' : 'identity'),
+    groupKey:
+      field?.group ??
+      (kind === 'bank' ? 'account' : kind === 'crypto' ? 'crypto' : kind === 'whatsapp' ? 'whatsapp' : 'identity'),
     fieldType: field?.field_type ?? 'text',
     required: Boolean(field?.required),
     uppercase: Boolean(field?.uppercase),

@@ -193,6 +193,64 @@ export function signInWithTwitch(): Promise<boolean> {
 }
 
 /**
+ * Oturum açık kullanıcıya sosyal sağlayıcı bağlar (Google/Apple/X/Twitch).
+ * Supabase manuel kimlik bağlama akışı kullanılır; dönen URL doğrudan
+ * uygulama içi tarayıcıda açılır (linkIdentity uç noktası farklı yoldadır).
+ */
+export async function linkSocialIdentity(provider: 'google' | 'apple' | 'x' | 'twitch'): Promise<boolean> {
+  if (Platform.OS === 'web') {
+    const origin = (globalThis as { location?: { origin?: string } }).location?.origin;
+    const { error } = await supabase.auth.linkIdentity({
+      provider,
+      options: origin ? { redirectTo: `${origin}/auth/callback` } : undefined,
+    });
+    if (error) throw error;
+    return true;
+  }
+
+  const browser = webBrowser();
+  if (!browser) throw new Error(`${provider}_web_browser_missing`);
+  void browser.warmUpAsync().catch(() => undefined);
+
+  const redirectUrl = authRedirectUrl('/auth/callback');
+  const { data, error } = await supabase.auth.linkIdentity({
+    provider,
+    options: { redirectTo: redirectUrl, skipBrowserRedirect: true },
+  });
+  if (error) throw error;
+  if (!data.url) throw new Error(`${provider}_oauth_failed`);
+
+  const result = await browser.openAuthSessionAsync(data.url, redirectUrl, {
+    showInRecents: false,
+  });
+  if (result.type !== 'success' || !result.url) return false;
+
+  const parsed = parseAuthRedirect(result.url);
+  if (parsed.error === 'access_denied') return false;
+  if (parsed.error) {
+    throw new Error(parsed.errorDescription ?? parsed.error);
+  }
+
+  if (parsed.accessToken && parsed.refreshToken) {
+    await createSessionFromTokens(parsed.accessToken, parsed.refreshToken);
+    return true;
+  }
+  if (parsed.code) {
+    const flowId = data.flowId ?? undefined;
+    let exchanged = await supabase.auth.exchangeCodeForSession(
+      parsed.code,
+      flowId ? { flowId } : undefined
+    );
+    if (exchanged.error && flowId) {
+      exchanged = await supabase.auth.exchangeCodeForSession(parsed.code);
+    }
+    if (exchanged.error) throw exchanged.error;
+    return true;
+  }
+  throw new Error(`${provider}_oauth_failed`);
+}
+
+/**
  * Apple OAuth akışının sunucu tarafında hazır olup olmadığı (Android için).
  * Supabase'de Apple sağlayıcısının "OAuth secret" alanı boşsa authorize isteği
  * 400 döner; bu durumda buton gösterilmez. Sonuç uygulama çalıştığı sürece

@@ -55,6 +55,8 @@ export const PERMISSION_LABELS: Record<string, string> = {
   'chats.view': 'Sohbet denetimi (tüm kullanıcı sohbetleri, salt okunur)',
   'coin_packages.view': 'Paket görünümü',
   'coin_packages.manage': 'Paket yönetimi',
+  'campaigns.view': 'Kampanya tıklamaları ve kampanyadan satın alanlar görünümü',
+  'campaigns.manage': 'Kampanya yönetimi',
   'tasks.view': 'Görev görünümü',
   'tasks.manage': 'Görev yönetimi',
   'finance.view': 'Finans görünümü',

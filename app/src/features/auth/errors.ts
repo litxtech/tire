@@ -50,6 +50,12 @@ export function toAuthError(error: unknown): AuthError {
     key = 'errors.sessionRequired';
   } else if (raw.includes('duplicate key') || raw.includes('profiles_username')) {
     key = 'errors.usernameTaken';
+  } else if (raw.includes('manual linking') || code === 'manual_linking_disabled') {
+    key = 'linkedAccounts.error.manualLinkingDisabled';
+  } else if (raw.includes('identity_already_exists') || raw.includes('already linked')) {
+    key = 'linkedAccounts.error.socialAlreadyLinked';
+  } else if (raw.includes('provider is not enabled') || raw.includes('provider_disabled')) {
+    key = 'linkedAccounts.error.providerUnavailable';
   }
 
   return new AuthError(key, e?.status, error);

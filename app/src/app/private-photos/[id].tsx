@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -72,6 +73,16 @@ function newIdempotencyKey(photoId: string): string {
 }
 
 export default function PrivatePhotoDetailScreen() {
+  return (
+    <FeatureGuard feature="profile.private_photos" fallback="/profile">
+    <FeatureGuard feature="private_photos.detail" fallback="/profile">
+      <PrivatePhotoDetailScreenInner />
+    </FeatureGuard>
+    </FeatureGuard>
+  );
+}
+
+function PrivatePhotoDetailScreenInner() {
   const { t, locale, formatNumber } = useI18n();
   const router = useRouter();
   const { mode } = useTheme();

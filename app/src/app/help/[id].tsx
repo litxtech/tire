@@ -32,9 +32,18 @@ import { useTicketTranslations } from '@/features/support/useTicketTranslations'
 import { markSupportRepliesRead } from '@/features/support/unread';
 import { useNotifications } from '@/features/notifications/NotificationsProvider';
 import { useI18n } from '@/i18n';
+import { FeatureGuard } from '@/features/featureControls';
 import { DataError } from '@/services/dataErrors';
 
 export default function TicketDetailScreen() {
+  return (
+    <FeatureGuard feature="support.ticket_detail" fallback="/help">
+      <TicketDetailScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function TicketDetailScreenInner() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, language, formatDateTime } = useI18n();
   const { refresh: refreshNotifications } = useNotifications();
@@ -210,7 +219,8 @@ export default function TicketDetailScreen() {
           >
             {messages.map((message) => {
               const mine = message.authorRole === 'user';
-              const translation = mine ? null : (translations[message.id] ?? null);
+              const deleted = message.deletedForAll;
+              const translation = mine || deleted ? null : (translations[message.id] ?? null);
               return (
                 <View
                   key={message.id}
@@ -240,11 +250,21 @@ export default function TicketDetailScreen() {
                       gap: 4,
                     }}
                   >
-                    <AppText variant="body" color={mine ? colors.onPrimary : colors.text}>
-                      {message.body}
-                    </AppText>
+                    {deleted ? (
+                      <AppText
+                        variant="body"
+                        color={mine ? colors.onPrimary : colors.muted}
+                        style={{ fontStyle: 'italic' }}
+                      >
+                        {t('messages.deletedForEveryone')}
+                      </AppText>
+                    ) : (
+                      <AppText variant="body" color={mine ? colors.onPrimary : colors.text}>
+                        {message.body}
+                      </AppText>
+                    )}
 
-                    {message.attachments.length > 0 ? (
+                    {!deleted && message.attachments.length > 0 ? (
                       <View style={{ gap: 6, marginTop: 2 }}>
                         {message.attachments.map((attachment, index) =>
                           attachment.kind === 'image' ? (

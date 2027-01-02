@@ -30,6 +30,8 @@ import { useAsync } from '../lib/hooks';
 import { friendlyError } from '../lib/rpc';
 import { formatDateTime, initials, relativeTime, shortId } from '../lib/format';
 import {
+  CRYPTO_ASSET_OPTIONS,
+  CRYPTO_NETWORK_OPTIONS,
   GROUP_LABELS,
   INFO_DOC_BUCKET,
   KIND_LABELS,
@@ -39,6 +41,9 @@ import {
   cancelInfoRequest,
   collectDocumentPaths,
   createInfoRequest,
+  cryptoAssetLabel,
+  cryptoNetworkLabel,
+  cryptoPairLabel,
   docFileName,
   fetchCatalog,
   fieldLabel,
@@ -52,6 +57,8 @@ import {
   reopenInfoRequest,
   reviewInfoRequest,
   valueText,
+  type CryptoAssetKey,
+  type CryptoNetworkKey,
   type InfoCatalog,
   type InfoDetail,
   type InfoField,
@@ -114,6 +121,8 @@ function DocThumb({ path, url, caption }: { path: string; url?: string; caption?
 export const QUICK_FIELDS: Record<InfoKind, string[]> = {
   bank: ['account_holder', 'bank_name', 'iban', 'bank_country', 'swift_bic'],
   identity: ['full_name', 'national_id'],
+  crypto: ['crypto_address'],
+  whatsapp: ['whatsapp_number'],
 };
 
 export function CreateInfoRequestModal({
@@ -138,6 +147,8 @@ export function CreateInfoRequestModal({
   const [message, setMessage] = useState('');
   const [dueDays, setDueDays] = useState('7');
   const [requireDocuments, setRequireDocuments] = useState(false);
+  const [cryptoAsset, setCryptoAsset] = useState<CryptoAssetKey>('usdt');
+  const [cryptoNetwork, setCryptoNetwork] = useState<CryptoNetworkKey>('tron');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -164,7 +175,12 @@ export function CreateInfoRequestModal({
     return Array.from(map.entries());
   }, [fields]);
 
-  const requiredMissing = fields.filter((field) => field.required && !selected.includes(field.key));
+  const forcedField =
+    kind === 'crypto' ? 'crypto_address' : kind === 'whatsapp' ? 'whatsapp_number' : null;
+  const effectiveSelected = forcedField ? [forcedField] : selected;
+  const requiredMissing = forcedField
+    ? []
+    : fields.filter((field) => field.required && !selected.includes(field.key));
 
   function toggle(key: string) {
     setSelected((prev) =>
@@ -182,7 +198,7 @@ export function CreateInfoRequestModal({
     ]);
     setSelected(list.filter((field) => wanted.has(field.key)).map((field) => field.key));
     setError(null);
-    if (next === 'bank') setRequireDocuments(false);
+    if (next === 'bank' || next === 'crypto' || next === 'whatsapp') setRequireDocuments(false);
   }
 
   async function submit() {
@@ -192,10 +208,12 @@ export function CreateInfoRequestModal({
       const row = await createInfoRequest({
         userId,
         kind,
-        fields: selected,
+        fields: effectiveSelected,
         message: message.trim() || null,
         dueDays: dueDays ? Number(dueDays) : null,
-        requireDocuments: kind === 'bank' ? false : requireDocuments,
+        requireDocuments: kind === 'bank' || kind === 'crypto' || kind === 'whatsapp' ? false : requireDocuments,
+        cryptoAsset: kind === 'crypto' ? cryptoAsset : null,
+        cryptoNetwork: kind === 'crypto' ? cryptoNetwork : null,
       });
       onCreated(row);
       onClose();
@@ -218,7 +236,7 @@ export function CreateInfoRequestModal({
       footer={
         <div className="row gap end">
           <span className="muted">
-            {selected.length} alan seçili
+            {effectiveSelected.length} alan seçili
             {requiredMissing.length
               ? ` · zorunlu eksik: ${requiredMissing.map((field) => fieldLabel(field)).join(', ')}`
               : ''}
@@ -229,7 +247,12 @@ export function CreateInfoRequestModal({
           <button
             className="btn primary"
             onClick={() => void submit()}
-            disabled={busy || !selected.length || requiredMissing.length > 0 || catalog.loading}
+            disabled={
+              busy ||
+              !effectiveSelected.length ||
+              requiredMissing.length > 0 ||
+              (!forcedField && catalog.loading)
+            }
           >
             {busy ? 'Gönderiliyor…' : 'Talebi gönder'}
           </button>
@@ -249,35 +272,92 @@ export function CreateInfoRequestModal({
             label: KIND_LABELS[option],
           }))}
         />
-        <Chip onClick={() => setSelected(fields.map((field) => field.key))}>Tümünü seç</Chip>
-        <Chip
-          onClick={() =>
-            setSelected(fields.filter((field) => field.required).map((field) => field.key))
-          }
-        >
-          Zorunlular
-        </Chip>
-        <Chip onClick={() => setSelected([])}>Temizle</Chip>
       </div>
 
-      {groups.map(([group, list]) => (
-        <section key={group} style={{ marginBottom: 14 }}>
-          <h4 style={{ margin: '0 0 6px' }}>{GROUP_LABELS[group] ?? group}</h4>
-          <div className="info-field-grid">
-            {list.map((field) => (
-              <label key={field.key} className="check-row">
-                <input type="checkbox" checked={selected.includes(field.key)} onChange={() => toggle(field.key)} />
-                <span>
-                  {fieldLabel(field)}
-                  {field.required && <em className="req"> *</em>}
-                  {SENSITIVE_KEYS.has(field.key) && <Badge tone="slate">hassas</Badge>}
-                  <small className="mono"> {field.key}</small>
-                </span>
-              </label>
-            ))}
+      {kind === 'crypto' ? (
+        <div style={{ marginBottom: 14 }}>
+          <Field label="Kripto varlık" hint="Kullanıcının göndereceği adres bu varlığa ait olmalı.">
+            <div className="row gap wrap">
+              {CRYPTO_ASSET_OPTIONS.map((option) => (
+                <Chip
+                  key={option.key}
+                  active={cryptoAsset === option.key}
+                  onClick={() => setCryptoAsset(option.key)}
+                >
+                  {option.label}
+                </Chip>
+              ))}
+            </div>
+          </Field>
+          <Field
+            label="Ağ"
+            hint="Adres yalnızca seçilen ağa göre doğrulanır; farklı ağdaki adres kullanıcı tarafında reddedilir."
+          >
+            <div className="row gap wrap">
+              {CRYPTO_NETWORK_OPTIONS.map((option) => (
+                <Chip
+                  key={option.key}
+                  active={cryptoNetwork === option.key}
+                  onClick={() => setCryptoNetwork(option.key)}
+                >
+                  {option.label} ({option.standard})
+                </Chip>
+              ))}
+            </div>
+          </Field>
+          <Note tone="info" title="Kullanıcı ne görecek">
+            Talep açılır açılmaz kullanıcının ekranına <strong>{cryptoAssetLabel(cryptoAsset)} ·{' '}
+            {cryptoNetworkLabel(cryptoNetwork)}</strong> ödeme adresi kartı düşer. Kullanıcı “Sonra”
+            derse kart o oturumda gizlenir; bildirime dokunduğunda talep formu kendiliğinden açılır.
+            Yalnızca <code>crypto_address</code> alanı istenir; adres biçimi ve ağ uyumu sunucuda
+            yeniden doğrulanır. Kullanıcı gönderince ödeme adresi yönetici rehberinde birikir.
+          </Note>
+        </div>
+      ) : kind === 'whatsapp' ? (
+        <div style={{ marginBottom: 14 }}>
+          <Note tone="info" title="Kullanıcı ne görecek">
+            Talep açılır açılmaz kullanıcının ekranına <strong>WhatsApp numarası</strong> kartı
+            düşer ve bildirim gider. Kullanıcı “Sonra” derse kart o oturumda gizlenir; bildirime
+            tekrar dokunduğunda talep formu kendiliğinden açılır. Yalnızca{' '}
+            <code>whatsapp_number</code> alanı istenir; numara ülke koduyla, 8–15 rakam olarak
+            sunucuda doğrulanır ve bilgi defterine kaydedilmez. Gönderilen numaralar yönetici
+            rehberinde toplanır; karta tıklayınca WhatsApp açılır, değer kopyalanabilir.
+          </Note>
+        </div>
+      ) : (
+        <>
+          <div className="row gap wrap" style={{ marginBottom: 12 }}>
+            <Chip onClick={() => setSelected(fields.map((field) => field.key))}>Tümünü seç</Chip>
+            <Chip
+              onClick={() =>
+                setSelected(fields.filter((field) => field.required).map((field) => field.key))
+              }
+            >
+              Zorunlular
+            </Chip>
+            <Chip onClick={() => setSelected([])}>Temizle</Chip>
           </div>
-        </section>
-      ))}
+
+          {groups.map(([group, list]) => (
+            <section key={group} style={{ marginBottom: 14 }}>
+              <h4 style={{ margin: '0 0 6px' }}>{GROUP_LABELS[group] ?? group}</h4>
+              <div className="info-field-grid">
+                {list.map((field) => (
+                  <label key={field.key} className="check-row">
+                    <input type="checkbox" checked={selected.includes(field.key)} onChange={() => toggle(field.key)} />
+                    <span>
+                      {fieldLabel(field)}
+                      {field.required && <em className="req"> *</em>}
+                      {SENSITIVE_KEYS.has(field.key) && <Badge tone="slate">hassas</Badge>}
+                      <small className="mono"> {field.key}</small>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </section>
+          ))}
+        </>
+      )}
 
       <Field
         label="Kullanıcıya not"
@@ -287,7 +367,13 @@ export function CreateInfoRequestModal({
           rows={3}
           maxLength={MESSAGE_LIMIT}
           value={message}
-          placeholder="Örn: Ödemenin tamamlanması için banka bilgilerini iletmen gerekiyor."
+          placeholder={
+            kind === 'crypto'
+              ? 'Örn: Ödemeni gönderebilmemiz için USDT TRON adresini iletmen gerekiyor.'
+              : kind === 'whatsapp'
+                ? 'Örn: Seninle WhatsApp üzerinden iletişime geçebilmemiz için numaranı paylaşır mısın?'
+                : 'Örn: Ödemenin tamamlanması için banka bilgilerini iletmen gerekiyor.'
+          }
           onChange={(event) => setMessage(event.target.value)}
         />
       </Field>
@@ -333,7 +419,14 @@ export function CreateInfoRequestModal({
       )}
 
       <Note tone="warning" title="Veri güvenliği">
-        Banka bilgisi talebinde belge istenmez. Gönderilen değerler değiştirilemez kayıt olarak
+        {kind === 'crypto'
+          ? 'Kripto talebinde yalnızca ödeme adresi istenir; adres bilgi defterine kaydedilmez.'
+          : kind === 'whatsapp'
+            ? 'WhatsApp talebinde yalnızca ülke kodlu numara istenir; numara bilgi defterine kaydedilmez.'
+            : kind === 'bank'
+              ? 'Banka bilgisi talebinde belge istenmez.'
+              : 'Kimlik talebinde belge isteği isteğe bağlıdır.'}{' '}
+        Gönderilen değerler değiştirilemez kayıt olarak
         durur; panelde yalnızca <code>users.info_requests.manage</code> yetkisi olan yönetici ham
         değeri görür ve her açılış denetim kaydına yazılır.
       </Note>
@@ -508,6 +601,12 @@ export function InfoRequestDetailModal({
           <KeyValue
             rows={[
               ['Tür', KIND_LABELS[detail.request.kind]],
+              ...(detail.request.kind === 'crypto'
+                ? ([
+                    ['Varlık', cryptoAssetLabel(detail.request.crypto_asset)],
+                    ['Ağ', cryptoNetworkLabel(detail.request.crypto_network)],
+                  ] as [string, string][])
+                : []),
               ['Durum', <InfoStatusBadge row={detail.request} />],
               ['Son tarih', detail.request.due_at
                 ? `${formatDateTime(detail.request.due_at)}${detail.request.overdue ? ' · süre doldu' : ''}`
@@ -1054,6 +1153,12 @@ export function InfoRequestMaskedModal({ row, onClose }: { row: InfoRequestRow; 
       <KeyValue
         rows={[
           ['Tür', KIND_LABELS[row.kind]],
+          ...(row.kind === 'crypto'
+            ? ([
+                ['Varlık', cryptoAssetLabel(row.crypto_asset)],
+                ['Ağ', cryptoNetworkLabel(row.crypto_network)],
+              ] as [string, string][])
+            : []),
           ['Durum', STATUS_LABELS[row.status]?.label ?? row.status],
           ['Son tarih', row.due_at ? `${formatDateTime(row.due_at)}${row.overdue ? ' · süre doldu' : ''}` : 'süre yok'],
           ['Kullanıcıya not', row.message ?? '—'],
@@ -1157,7 +1262,12 @@ export function InfoRequestTable({
                   </div>
                 </td>
               )}
-              <td>{KIND_LABELS[row.kind]}</td>
+              <td>
+                {KIND_LABELS[row.kind]}
+                {row.kind === 'crypto' && (
+                  <span className="cell-sub">{cryptoPairLabel(row.crypto_asset, row.crypto_network)}</span>
+                )}
+              </td>
               <td>
                 <InfoStatusBadge row={row} />
               </td>

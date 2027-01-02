@@ -145,8 +145,11 @@ export function AgencySuggestionPanel({
               accessibilityRole="button"
               accessibilityLabel={agency.name}
               onPress={() => {
-                if (!agency.username) return;
-                onOpenAgency({ username: agency.username, id: agency.userId });
+                // Kimlik hesabı olmayan ajanslarda kullanıcı adı yok; rota adı
+                // için sahipin adı kullanılır, kimlik zaten efektif kullanıcıyı taşır.
+                const handle = agency.username ?? agency.ownerUsername;
+                if (!handle || !agency.userId) return;
+                onOpenAgency({ username: handle, id: agency.userId });
               }}
               style={({ pressed }) => [styles.row, pressed ? { opacity: 0.85 } : null]}
             >

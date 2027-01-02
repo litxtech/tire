@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
+import { useFeature } from '@/features/featureControls';
 import { useI18n, type TranslationKey } from '@/i18n';
 import { respondAgencySuccession, fetchAgencySuccessionMe } from './command';
 import { dateLabel } from './format';
@@ -20,6 +21,7 @@ import { DataError } from '@/services/dataErrors';
 export function SuccessionPanel() {
   const { t, locale } = useI18n();
   const router = useRouter();
+  const successionOn = useFeature('agency.succession');
   const loader = useCallback(() => fetchAgencySuccessionMe(), []);
   const { data, loading, error, reload } = useAgencyResource(loader);
   const [busyCase, setBusyCase] = useState<string | null>(null);
@@ -48,6 +50,7 @@ export function SuccessionPanel() {
     }
   };
 
+  if (!successionOn) return null;
   const openCases = (data ?? []).filter((item) => item.status === 'open');
   if (openCases.length === 0 && !loading) return null;
 

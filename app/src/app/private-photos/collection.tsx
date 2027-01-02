@@ -149,6 +149,10 @@ function PrivateCollectionScreenInner() {
           keyExtractor={(item) => item.photoId}
           numColumns={2}
           columnWrapperStyle={styles.gridRow}
+          initialNumToRender={6}
+          maxToRenderPerBatch={6}
+          windowSize={5}
+          updateCellsBatchingPeriod={40}
           contentContainerStyle={{
             paddingHorizontal: gridPadding,
             paddingBottom: spacing.xxl,

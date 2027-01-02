@@ -7,6 +7,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Badge } from '@/components/ui/Badge';
 import { colors, spacing } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
+import { useAdminTabGate } from '@/features/admin/tabGate';
 import { adminRpc } from '@/features/admin/api';
 import { fmtDateTime, shortId } from '@/features/admin/format';
 import { useAdminQuery, useDebouncedValue } from '@/features/admin/hooks';
@@ -172,7 +173,13 @@ export default function AdminAutoBansScreen() {
   const canManage = has('users.manage');
 
   const linkedCaseId = typeof params.case === 'string' && params.case.trim() ? params.case : null;
-  const [tab, setTab] = useState<AutoBanTab>(params.tab === 'device' ? 'device' : 'call');
+  const [rawTab, setTab] = useState<AutoBanTab>(params.tab === 'device' ? 'device' : 'call');
+  const canTab = useAdminTabGate('auto_bans');
+  const visibleTabs = TABS.filter((item) => canTab(item.key));
+  // Sekme bazlı yasak (Admin Yetkileri > Ekran sekmeleri). Tümü kapatılırsa
+  // ekran tek sekmeyle çalışmaya devam eder; tamamen kapatmak için ana
+  // özellik iznini kaldırın.
+  const tab = (canTab(rawTab) ? rawTab : visibleTabs[0]?.key ?? rawTab) as AutoBanTab;
   // Bildirimden gelen vaka hangi durumda olursa olsun listede görünsün diye
   // bağlantılı vaka varsa "Tümü" ile başlanır.
   const [status, setStatus] = useState(linkedCaseId ? '' : 'active');
@@ -315,7 +322,7 @@ export default function AdminAutoBansScreen() {
         ) : null}
 
         <TabsBar
-          tabs={TABS}
+          tabs={visibleTabs}
           value={tab}
           onChange={(key) => {
             setTab(key === 'device' ? 'device' : 'call');

@@ -1,7 +1,15 @@
 import type { TrackReference } from '@livekit/react-native';
 import { VideoTrack } from '@livekit/react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import {
+  Animated,
+  PanResponder,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { AppText } from '@/components/ui/AppText';
@@ -103,12 +111,15 @@ export function SelfPreview({
 
   const canToggle = expanded || (cameraEnabled && !!localTrack);
 
+  // Android'de video yüzeyi SurfaceView'dır ve ata görünümün transform'ını
+  // güvenilir biçimde izlemez; kart yalnızca transform ile taşınırsa yerel
+  // görüntü eski (0,0) konumunda kalıp kartın içinde görünmez. Konum bu
+  // yüzden layout (left/top) ile verilir.
   return (
     <Animated.View
       style={[
         styles.preview,
-        { width: PREVIEW_WIDTH, height: PREVIEW_HEIGHT },
-        { transform: pan.getTranslateTransform() },
+        { width: PREVIEW_WIDTH, height: PREVIEW_HEIGHT, left: pan.x, top: pan.y },
       ]}
       {...responder.panHandlers}
     >
@@ -154,8 +165,7 @@ export function SelfPreview({
           />
         ) : (
           <View style={styles.previewOff}>
-            <Avatar uri={peerAvatarUrl} name={peerName} userId={peerUserId} size={52} />
-            <Ionicons name="videocam-off" size={18} color="rgba(255,255,255,0.78)" />
+            <Ionicons name="videocam-off" size={20} color="rgba(255,255,255,0.78)" />
             <AppText variant="small" color="rgba(255,255,255,0.78)">
               {t('calls.selfPreviewOff')}
             </AppText>
@@ -177,7 +187,10 @@ const styles = StyleSheet.create({
     position: 'absolute',
     zIndex: 7,
     borderRadius: radius.lg,
-    overflow: 'hidden',
+    // Android SurfaceView ata görünümün overflow: hidden kırpmasını güvenilir
+    // uygulamaz; kırpma açıkken video yüzeyi kaybolabildiği için yalnızca
+    // iOS'ta kırpılır. Köşe yuvarlaklığı arka plan/çerçeveyle korunur.
+    overflow: Platform.OS === 'ios' ? 'hidden' : 'visible',
     backgroundColor: 'rgba(11,13,16,0.72)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.22)',

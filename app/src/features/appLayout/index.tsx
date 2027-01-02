@@ -28,6 +28,7 @@ export { useResetOnLeave } from './useResetOnLeave';
 export {
   getAppLayoutSnapshot,
   getAppLayoutVersion,
+  getLayoutIndex,
   getLayoutNodeSync,
   isLayoutHiddenSync,
   refreshAppLayout,

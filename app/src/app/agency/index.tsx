@@ -79,6 +79,11 @@ function AgencyHubScreenInner() {
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState<string | null>(null);
   const applyOn = useFeature('agency.apply');
+  const statusOn = useFeature('agency.status');
+  const creatorOn = useFeature('agency.creator');
+  const applicationsOn = useFeature('agency.applications');
+  const notificationsOn = useFeature('agency.notifications');
+  const guideOn = useFeature('agency.guide');
 
   const showNotice = (message: string, tone: 'success' | 'error' | 'info' = 'success') => {
     setNotice(message);
@@ -109,10 +114,20 @@ function AgencyHubScreenInner() {
   };
 
   const handleCreatorInvite = async (membershipId: string, accept: boolean) => {
+    const invitation = creatorMemberships.find((item) => item.membership_id === membershipId);
+    const willTransfer = Boolean(
+      accept &&
+        invitation &&
+        activeCreator.some((item) => item.agency_id !== invitation.agency_id)
+    );
     setBusy(membershipId);
     try {
       await respondCreatorInvite(membershipId, accept);
-      showNotice(accept ? t('agency.creator.accepted') : t('agency.creator.declined'));
+      showNotice(
+        accept
+          ? t(willTransfer ? 'agency.creator.transferred' : 'agency.creator.accepted')
+          : t('agency.creator.declined')
+      );
       await reload();
     } catch (err) {
       showNotice(t((err as { messageKey?: TranslationKey }).messageKey ?? 'agency.errors.generic'), 'error');
@@ -309,7 +324,7 @@ function AgencyHubScreenInner() {
             applyOn={applyOn}
             withdrawing={busy === 'withdrawApplication'}
             onWithdraw={() => void handleWithdrawApplication()}
-            onOpenApplication={() => router.push('/agency/status')}
+            onOpenApplication={statusOn ? () => router.push('/agency/status') : undefined}
             onApply={() => router.push('/agency/apply')}
             pendingJoins={joinStatus.data?.pending ?? []}
             cancellingJoinId={busy?.startsWith('join:') ? busy.slice(5) : null}
@@ -340,15 +355,17 @@ function AgencyHubScreenInner() {
               <AppText variant="caption" color={colors.textSecondary}>
                 {t(applicationBodyKey(application.application_status))}
               </AppText>
-              <Button
-                label={
-                  application.application_status === 'draft'
-                    ? t('agency.hub.continueApplication')
-                    : t('agency.hub.openApplication')
-                }
-                variant="secondary"
-                onPress={() => router.push('/agency/status')}
-              />
+              {statusOn ? (
+                <Button
+                  label={
+                    application.application_status === 'draft'
+                      ? t('agency.hub.continueApplication')
+                      : t('agency.hub.openApplication')
+                  }
+                  variant="secondary"
+                  onPress={() => router.push('/agency/status')}
+                />
+              ) : null}
             </Card>
           </View>
         ) : null}
@@ -425,7 +442,10 @@ function AgencyHubScreenInner() {
           </View>
         ) : null}
 
-        {invitedCreators.map((membership) => (
+        {invitedCreators.map((membership) => {
+          const replacesAgency =
+            activeCreator.find((item) => item.agency_id !== membership.agency_id) ?? null;
+          return (
           <Card key={membership.membership_id} style={{ gap: spacing.md }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
               <AppText variant="heading" style={{ flex: 1 }}>
@@ -436,6 +456,14 @@ function AgencyHubScreenInner() {
             <AppText variant="caption" color={colors.textSecondary}>
               {t('agency.hub.creatorInvitedBody', { agency: membership.agency_name })}
             </AppText>
+            {replacesAgency ? (
+              <AppText variant="caption" color={colors.accent} style={{ fontWeight: '600' }}>
+                {t('agency.creator.transferAcceptHint', {
+                  current: replacesAgency.agency_name,
+                  agency: membership.agency_name,
+                })}
+              </AppText>
+            ) : null}
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
               <Button
                 label={t('agency.hub.accept')}
@@ -452,9 +480,10 @@ function AgencyHubScreenInner() {
               />
             </View>
           </Card>
-        ))}
+          );
+        })}
 
-        {activeCreator.length > 0 || creatorMemberships.length > 0 ? (
+        {creatorOn && (activeCreator.length > 0 || creatorMemberships.length > 0) ? (
           <Card
             onPress={() => router.push('/agency/creator')}
             style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}
@@ -580,7 +609,7 @@ function AgencyHubScreenInner() {
         </Card>
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-          {reviewMembership ? (
+          {reviewMembership && applicationsOn ? (
             <QuickLink
               icon="hourglass-outline"
               label={t('agency.command.applicationsTitle')}
@@ -593,19 +622,23 @@ function AgencyHubScreenInner() {
               }
             />
           ) : null}
-          <QuickLink
-            icon="notifications-outline"
-            label={t('agency.hub.notifications')}
-            badge={me?.unread_notifications}
-            onPress={() => router.push('/agency/notifications')}
-          />
+          {notificationsOn ? (
+            <QuickLink
+              icon="notifications-outline"
+              label={t('agency.hub.notifications')}
+              badge={me?.unread_notifications}
+              onPress={() => router.push('/agency/notifications')}
+            />
+          ) : null}
           {/* Kullanım talimatı burada doğrudan yazılmaz; yalnızca küçük bir
               bağlantı kendi sayfasını açar. */}
-          <QuickLink
-            icon="book-outline"
-            label={t('agency.guide.link')}
-            onPress={() => router.push('/agency/guide')}
-          />
+          {guideOn ? (
+            <QuickLink
+              icon="book-outline"
+              label={t('agency.guide.link')}
+              onPress={() => router.push('/agency/guide')}
+            />
+          ) : null}
           <QuickLink
             icon="help-circle-outline"
             label={t('agency.hub.infoTitle')}

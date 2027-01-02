@@ -24,9 +24,12 @@ interface AdminAlertItem {
   createdAt: string;
   avatarUrl: string | null;
   username: string | null;
+  updateStatus: string | null;
 }
 
 const EVENT_LABELS: Record<string, string> = {
+  registered: 'Kayıt',
+  deleted: 'Hesap silindi',
   coin_purchase_paid: 'Satın alma',
   official_inbox_message: 'Sigo mesajı',
   official_inbox_reply: 'Sigo yanıtı',
@@ -42,6 +45,10 @@ const EVENT_LABELS: Record<string, string> = {
   leader_candidate: 'Ajans liderliği adayı',
   device_multi_account_auto_ban: 'Otomatik ban',
   call_pattern_auto_ban: 'Otomatik ban',
+  info_request_identity_submitted: 'Kimlik bilgisi geldi',
+  info_request_bank_submitted: 'Banka bilgisi geldi',
+  info_request_crypto_submitted: 'Ödeme adresi geldi',
+  info_request_whatsapp_submitted: 'WhatsApp numarası geldi',
 };
 
 function dataString(data: Record<string, unknown> | null | undefined, key: string): string | null {
@@ -169,6 +176,7 @@ export function AdminAlertBell() {
             createdAt: item.created_at,
             avatarUrl: item.actor_avatar_url ?? null,
             username: item.actor_username ?? null,
+            updateStatus: dataString(item.data, 'update_status'),
           }));
         setAlerts(items);
       })
@@ -293,43 +301,91 @@ export function AdminAlertBell() {
           {!loading && alerts.length === 0 && (
             <div className="muted" style={{ padding: 12, fontSize: 12 }}>Henüz yönetim bildirimi yok.</div>
           )}
-          {alerts.map((alert) => (
-            <button
-              key={alert.id}
-              onClick={() => void openAlert(alert)}
-              disabled={busyId === alert.id}
-              style={{
-                display: 'flex',
-                gap: 10,
-                width: '100%',
-                textAlign: 'left',
-                padding: '10px 8px',
-                borderRadius: 10,
-                border: 'none',
-                cursor: 'pointer',
-                background: alert.readAt ? 'transparent' : 'rgba(225, 29, 72, 0.07)',
-                alignItems: 'flex-start',
-              }}
-            >
-              {alert.avatarUrl ? (
-                <img src={alert.avatarUrl} alt="" className="avatar small" />
-              ) : (
-                <span className="avatar small placeholder">{(alert.username ?? '?').slice(0, 1).toUpperCase()}</span>
-              )}
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                  <strong style={{ fontSize: 12.5 }}>
-                    {EVENT_LABELS[alert.event] ? `${alert.title} · ${EVENT_LABELS[alert.event]}` : alert.title}
-                  </strong>
-                  <span className="muted" style={{ fontSize: 10.5, whiteSpace: 'nowrap' }}>{relativeTime(alert.createdAt)}</span>
+          {alerts.map((alert) => {
+            const updated = alert.updateStatus === 'updated';
+            const pending = alert.updateStatus === 'pending';
+            return (
+              <button
+                key={alert.id}
+                onClick={() => void openAlert(alert)}
+                disabled={busyId === alert.id}
+                style={{
+                  display: 'flex',
+                  gap: 10,
+                  width: '100%',
+                  textAlign: 'left',
+                  padding: '10px 8px',
+                  borderRadius: 10,
+                  border: updated ? '1px solid rgba(21, 128, 61, 0.35)' : 'none',
+                  cursor: 'pointer',
+                  background: updated
+                    ? 'rgba(21, 128, 61, 0.10)'
+                    : alert.readAt
+                      ? 'transparent'
+                      : 'rgba(225, 29, 72, 0.07)',
+                  alignItems: 'flex-start',
+                }}
+              >
+                {alert.avatarUrl ? (
+                  <img
+                    src={alert.avatarUrl}
+                    alt=""
+                    className="avatar small"
+                    style={updated ? { boxShadow: '0 0 0 2px #15803d' } : undefined}
+                  />
+                ) : (
+                  <span
+                    className="avatar small placeholder"
+                    style={updated ? { background: 'rgba(21, 128, 61, 0.16)', color: '#15803d' } : undefined}
+                  >
+                    {(alert.username ?? '?').slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                    <strong style={{ fontSize: 12.5 }}>
+                      {EVENT_LABELS[alert.event] ? `${alert.title} · ${EVENT_LABELS[alert.event]}` : alert.title}
+                    </strong>
+                    <span className="muted" style={{ fontSize: 10.5, whiteSpace: 'nowrap' }}>{relativeTime(alert.createdAt)}</span>
+                  </span>
+                  {updated && (
+                    <span style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#15803d', marginTop: 2 }}>
+                      ✓ Güncellendi
+                    </span>
+                  )}
+                  {pending && (
+                    <span style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#b45309', marginTop: 2 }}>
+                      ↑ Güncelleme bekliyor
+                    </span>
+                  )}
+                  <span
+                    className="muted"
+                    style={{
+                      display: 'block',
+                      fontSize: 11.5,
+                      marginTop: 2,
+                      wordBreak: 'break-word',
+                      whiteSpace: 'pre-line',
+                      color: updated ? '#15803d' : undefined,
+                    }}
+                  >
+                    {alert.body}
+                  </span>
                 </span>
-                <span className="muted" style={{ display: 'block', fontSize: 11.5, marginTop: 2, wordBreak: 'break-word' }}>
-                  {alert.body}
-                </span>
-              </span>
-              {!alert.readAt && <span style={{ width: 8, height: 8, borderRadius: 999, background: '#e11d48', marginTop: 5 }} />}
-            </button>
-          ))}
+                {!alert.readAt && (
+                  <span
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: 999,
+                      background: updated ? '#15803d' : '#e11d48',
+                      marginTop: 5,
+                    }}
+                  />
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

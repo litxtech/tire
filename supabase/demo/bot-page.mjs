@@ -117,7 +117,9 @@ const canvas = document.getElementById('cv');
 const ctx = canvas.getContext('2d');
 const W = canvas.width, H = canvas.height;
 const bars = ['#C0392B', '#E67E22', '#F1C40F', '#27AE60', '#2980B9', '#8E44AD', '#2C3E50'];
+let drawCount = 0;
 function drawFrame(t) {
+  drawCount += 1;
   const bw = W / bars.length;
   for (let i = 0; i < bars.length; i++) {
     ctx.fillStyle = bars[i];
@@ -146,6 +148,9 @@ function drawFrame(t) {
   ctx.font = 'bold 30px Consolas, monospace';
   ctx.fillText(String(Math.round(t / 100) % 10), bx, by + 11);
   ctx.textAlign = 'start';
+  // Döngüyü sürdür: tek kare çizilirse canvas captureStream yeni kare üretmez
+  // ve karşı tarafa hiç video akmaz (canlı çağrı botunda da aynı kural).
+  requestAnimationFrame(drawFrame);
 }
 requestAnimationFrame(drawFrame);
 const videoStream = canvas.captureStream(24);
@@ -336,22 +341,54 @@ try {
 }
 
 // --- Gönderim istatistiği: bot kendi çıkışını izler (medya akıyor mu?) --------
+// livekit-client 2.x: LocalVideoTrack.getSenderStats() → dizi (video),
+// LocalAudioTrack.getSenderStats() → tek nesne (audio). Eski getStats() yok.
 setInterval(async () => {
   if (!room || !inCall) return;
   try {
-    const localPub = room.localParticipant.getTrackPublication(lk.Track.Source.Camera);
-    if (localPub && localPub.track) {
-      const stats = await localPub.track.getStats();
-      stats.forEach((s) => {
-        if (s.type === 'outbound-rtp' && s.kind === 'video') {
-          log('gonderim: bytesSent=' + s.bytesSent + ' framesSent=' + s.framesSent +
-            ' fps=' + (s.framesPerSecond === undefined ? '?' : s.framesPerSecond) +
-            ' encoder=' + (s.encoderImplementation || '?'));
+    const vPub = room.localParticipant.getTrackPublication(lk.Track.Source.Camera);
+    if (vPub && vPub.track && vPub.track.getSenderStats) {
+      const res = await vPub.track.getSenderStats();
+      const list = Array.isArray(res) ? res : (res ? [res] : []);
+      if (list.length === 0) log('gonderim(video): istatistik bos');
+      for (const s of list) {
+        if (!s) continue;
+        log('gonderim(video): bytesSent=' + s.bytesSent + ' framesSent=' + s.framesSent +
+          ' fps=' + (s.framesPerSecond === undefined ? '?' : s.framesPerSecond) +
+          ' boyut=' + (s.frameWidth || '?') + 'x' + (s.frameHeight || '?') +
+          ' kisit=' + (s.qualityLimitationReason || '?'));
+      }
+      log('cizim=' + drawCount + ' gorunurluk=' + document.visibilityState +
+        ' izDurum=' + videoTrack.readyState + ' izAcik=' + videoTrack.enabled + ' izSessiz=' + videoTrack.muted);
+      // Ham RTCRtpSender raporu: kare kaynaktan mi gelmiyor, kodlayici mi takili?
+      try {
+        const raw = vPub.track.sender && vPub.track.sender.getStats ? await vPub.track.sender.getStats() : null;
+        if (raw) {
+          const codecs = {};
+          raw.forEach((s) => { if (s.type === 'codec') codecs[s.id] = s.mimeType; });
+          raw.forEach((s) => {
+            if (s.type === 'outbound-rtp' && s.kind === 'video') {
+              log('ham video out: bytes=' + s.bytesSent + ' kareGonderilen=' + s.framesSent +
+                ' kareKodlanan=' + (s.framesEncoded ?? '?') + ' aktif=' + s.active +
+                ' kodek=' + (codecs[s.codecId] || '?') + ' kisit=' + (s.qualityLimitationReason || '?'));
+            }
+            if (s.type === 'media-source' && s.kind === 'video') {
+              log('ham video kaynak: ' + s.width + 'x' + s.height + ' fps=' + s.framesPerSecond +
+                ' kare=' + s.frames);
+            }
+          });
+        } else {
+          log('ham video out: sender istatistigi yok');
         }
-      });
+      } catch (e) { log('ham video out hata: ' + (e && e.message ? e.message : e)); }
     }
-  } catch { /* istatistik alınamadı */ }
-}, 5_000);
+    const aPub = room.localParticipant.getTrackPublication(lk.Track.Source.Microphone);
+    if (aPub && aPub.track && aPub.track.getSenderStats) {
+      const a = await aPub.track.getSenderStats();
+      if (a) log('gonderim(ses): bytesSent=' + a.bytesSent + ' packetsSent=' + a.packetsSent);
+    }
+  } catch (e) { log('gonderim istatistik hata: ' + (e && e.message ? e.message : e)); }
+}, 4_000);
 
 const channel = sb
   .channel('bot-calls')
@@ -364,6 +401,7 @@ const channel = sb
   });
 
 window.addEventListener('beforeunload', () => { if (room) room.disconnect(); });
+setTimeout(() => log('sayfa durumu: gorunurluk=' + document.visibilityState + ' cizim=' + drawCount), 2_000);
 log('bot baslatildi, arama bekleniyor...');
 </script>
 </body>

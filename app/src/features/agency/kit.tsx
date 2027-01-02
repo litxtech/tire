@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
+import { useFeature } from '@/features/featureControls';
 import { useI18n, type TranslationKey } from '@/i18n';
 import { AGENCY, colors, radius, spacing } from './palette';
 import { useDirection } from './dir';
@@ -29,6 +30,8 @@ export function AgencyTopBar({
 }) {
   const router = useRouter();
   const { t, isRTL } = useI18n();
+  const notificationsOn = useFeature('agency.notifications');
+  const settingsOn = useFeature('agency.settings');
   const dir = useDirection();
 
   const square = (icon: keyof typeof Ionicons.glyphMap, label: TranslationKey, onPress: () => void, dot?: boolean) => (
@@ -105,8 +108,12 @@ export function AgencyTopBar({
           {subtitle}
         </AppText>
       </View>
-      {square('notifications-outline', 'agency.dashboard.notifications', () => router.push('/agency/notifications'), Boolean(unread))}
-      {square('settings-outline', 'agency.dashboard.settings', () => router.push('/agency/settings'))}
+      {notificationsOn
+        ? square('notifications-outline', 'agency.dashboard.notifications', () => router.push('/agency/notifications'), Boolean(unread))
+        : null}
+      {settingsOn
+        ? square('settings-outline', 'agency.dashboard.settings', () => router.push('/agency/settings'))
+        : null}
     </View>
   );
 }

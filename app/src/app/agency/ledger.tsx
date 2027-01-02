@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
@@ -21,6 +22,16 @@ import {
 const STATUSES = ['all', 'pending', 'approved', 'available', 'on_hold', 'paid', 'reversed', 'rejected'];
 
 export default function AgencyLedgerScreen() {
+  return (
+    <FeatureGuard feature="agency.wallet" fallback="/agency">
+    <FeatureGuard feature="agency.ledger" fallback="/agency">
+      <AgencyLedgerScreenInner />
+    </FeatureGuard>
+    </FeatureGuard>
+  );
+}
+
+function AgencyLedgerScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const params = useLocalSearchParams<{ agencyId?: string }>();

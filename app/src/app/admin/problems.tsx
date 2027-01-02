@@ -16,6 +16,7 @@ import {
 import type { ProblemAccountsPage, SignupRiskCaseRow } from '@/features/admin/command/types';
 import { fmtDate, fmtNumber, fmtRelative } from '@/features/admin/format';
 import { useAdminQuery } from '@/features/admin/hooks';
+import { useAdminTabGate } from '@/features/admin/tabGate';
 import {
   AdminHeader,
   AdminPage,
@@ -101,11 +102,13 @@ function AccountRows({
   busyId,
   onDecide,
   onOpen,
+  onOpenDevices,
 }: {
   rows: ProblemAccountsPage['rows'];
   busyId: string | null;
   onDecide: (userId: string, action: 'clear' | 'watch') => void;
   onOpen: (userId: string) => void;
+  onOpenDevices: (userId: string) => void;
 }) {
   return (
     <View style={{ gap: spacing.sm }}>
@@ -150,6 +153,13 @@ function AccountRows({
 
           <ReasonChips items={row.reasons_tr?.length ? row.reasons_tr : row.reasons} />
 
+          {row.is_official || row.is_admin ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {row.is_official ? <Badge label="Resmi hesabımız" tone="success" /> : null}
+              {row.is_admin ? <Badge label="Yönetici hesabımız" tone="warning" /> : null}
+            </View>
+          ) : null}
+
           {(row.cases ?? []).length > 0 ? (
             <AppText variant="small" color={colors.textSecondary}>
               {(row.cases ?? [])
@@ -173,6 +183,29 @@ function AccountRows({
                 Dosyayı aç
               </AppText>
             </Pressable>
+            {row.stable_hash ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => onOpenDevices(row.user_id)}
+                style={({ pressed }) => [
+                  {
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 4,
+                    borderRadius: radius.full,
+                    backgroundColor: colors.surfaceStrong,
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                  },
+                  pressed ? { opacity: 0.7 } : null,
+                ]}
+              >
+                <Ionicons name="phone-portrait-outline" size={13} color={colors.textSecondary} />
+                <AppText variant="small" color={colors.textSecondary} style={{ fontWeight: '700' }}>
+                  {`Cihazdaki hesaplar${row.device_account_count ? ` (${fmtNumber(row.device_account_count)})` : ''}`}
+                </AppText>
+              </Pressable>
+            ) : null}
             <Pressable
               accessibilityRole="button"
               disabled={busyId === row.user_id}
@@ -210,7 +243,14 @@ export default function AdminProblemsScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ tab?: string }>();
   const initialTab = TABS.some((tab) => tab.key === params.tab) ? (params.tab as string) : 'open';
-  const [tab, setTab] = useState(initialTab);
+  const [rawTab, setTab] = useState(initialTab);
+  const canTab = useAdminTabGate('problems');
+  const visibleTabs = TABS.filter((item) => canTab(item.key));
+  // Sekme bazlı yasak (Admin Yetkileri > Ekran sekmeleri). Tümü kapatılırsa
+  // ekran tek sekmeyle çalışmaya devam eder; tamamen kapatmak için ana
+  // özellik iznini kaldırın.
+  const tab = canTab(rawTab) ? rawTab : visibleTabs[0]?.key ?? rawTab;
+
   const [offset, setOffset] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -281,7 +321,7 @@ export default function AdminProblemsScreen() {
         />
 
         <TabsBar
-          tabs={TABS}
+          tabs={visibleTabs}
           value={tab}
           onChange={(key) => {
             setTab(key);
@@ -317,6 +357,9 @@ export default function AdminProblemsScreen() {
                   busyId={busyId}
                   onDecide={(userId, action) => void decide(userId, action)}
                   onOpen={(userId) => router.push(`/admin/person/${userId}` as Href)}
+                  onOpenDevices={(userId) =>
+                    router.push(`/admin/device-accounts?user=${userId}` as Href)
+                  }
                 />
               ) : null}
             </SectionCard>

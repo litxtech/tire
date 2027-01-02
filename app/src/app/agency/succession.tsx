@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
@@ -27,6 +28,14 @@ import { DataError } from '@/services/dataErrors';
  *    platform yöneticisindedir (admin panelindeki "Devralma" sekmesi).
  */
 export default function AgencySuccessionScreen() {
+  return (
+    <FeatureGuard feature="agency.succession" fallback="/agency">
+      <AgencySuccessionScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencySuccessionScreenInner() {
   const { t, locale } = useI18n();
   const loader = useCallback(() => fetchAgencySuccessionMe(), []);
   const mine = useAgencyResource(loader);

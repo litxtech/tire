@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
@@ -33,6 +34,16 @@ const RANGE_FILTERS: RangeKey[] = ['7', '30', '90', 'all'];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export default function EarningsHistoryScreen() {
+  return (
+    <FeatureGuard feature="earnings.dashboard" fallback="/wallet">
+    <FeatureGuard feature="earnings.history" fallback="/earnings/dashboard">
+      <EarningsHistoryScreenInner />
+    </FeatureGuard>
+    </FeatureGuard>
+  );
+}
+
+function EarningsHistoryScreenInner() {
   const { t, locale, isRTL, formatNumber } = useI18n();
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();

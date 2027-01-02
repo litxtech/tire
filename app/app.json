@@ -10,6 +10,7 @@
     "ios": {
       "bundleIdentifier": "com.sigo.litxtech",
       "supportsTablet": false,
+      "deploymentTarget": "16.4",
       "usesAppleSignIn": true,
       "associatedDomains": [
         "applinks:litxtech.com",
@@ -19,7 +20,7 @@
       ],
       "infoPlist": {
         "NSCameraUsageDescription": "Camera access is required for video calls and for recording stories.",
-        "NSMicrophoneUsageDescription": "Microphone access is required to transmit your voice during video calls and to record video stories.",
+        "NSMicrophoneUsageDescription": "Microphone access is required to transmit your voice during video calls, record video stories and send voice messages.",
         "UIBackgroundModes": [
           "audio"
         ],
@@ -110,7 +111,14 @@
           "microphonePermission": "Microphone access is required for live voice and video calls."
         }
       ],
-      "expo-router",
+      [
+        "expo-router",
+        {
+          "asyncRoutes": {
+            "android": "development"
+          }
+        }
+      ],
       [
         "expo-image-picker",
         {
@@ -145,6 +153,7 @@
       ],
       "@react-native-google-signin/google-signin",
       "react-native-compressor",
+      "expo-maps",
       "expo-video",
       [
         "expo-notifications",

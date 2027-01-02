@@ -20,6 +20,7 @@ import { Notice } from '@/components/ui/Notice';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCall } from '@/features/calls/CallContext';
+import { CallerDeviceBadge } from '@/features/calls/CallerDeviceBadge';
 import { fetchWelcomeCallBonusText } from '@/features/calls/api';
 import { silenceCallTone } from '@/features/calls/callToneEngine';
 import { fetchProfilePresence } from '@/features/discover/api';
@@ -165,12 +166,11 @@ function CallScreenInner() {
 
   useEffect(() => {
     if (!blockingBack) return;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      void hangUp();
-      return true;
-    });
+    // Çağrı ekranında geri kaydırma/tuşu kaydırmayla çıkışı engelle: kullanıcı
+    // yalnızca ekrandaki reddet/iptal/bitir düğmesiyle çıkabilir.
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => subscription.remove();
-  }, [blockingBack, hangUp]);
+  }, [blockingBack]);
 
   const handleClose = useCallback(() => {
     const finished = callRef.current;
@@ -524,6 +524,7 @@ function IncomingStage({
             <Avatar uri={peer?.avatarUrl ?? null} name={peer ? displayName(peer) : null} userId={peer?.id} size={132} />
           </View>
           <PeerIdentity peer={peer} presence={presence} />
+          <CallerDeviceBadge call={call} />
           <WelcomeNote minutes={call.welcomeMinutes} callee />
           <AppText variant="caption" color={colors.muted} style={{ marginTop: spacing.sm }}>
             {t('calls.incomingBody')}
@@ -671,6 +672,7 @@ function ConnectingStage({
             <Avatar uri={peer?.avatarUrl ?? null} name={peer ? displayName(peer) : null} userId={peer?.id} size={132} />
           </View>
           <PeerIdentity peer={peer} presence={presence} />
+          <CallerDeviceBadge call={call} />
           {error ? (
             <View style={{ alignSelf: 'stretch', marginTop: spacing.lg, gap: spacing.md }}>
               <Notice tone="error" message={t(error)} />

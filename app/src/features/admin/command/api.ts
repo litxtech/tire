@@ -2,6 +2,7 @@ import { adminRpc } from '@/features/admin/api';
 import type {
   CommandRails,
   CountryUsers,
+  DeviceSiblings,
   PersonView,
   ProblemAccountsPage,
   SignupRiskCaseRow,
@@ -46,6 +47,17 @@ export function loadProblemAccounts(input: {
     p_min_score: input.minScore ?? 0,
     p_limit: input.limit ?? 60,
     p_offset: input.offset ?? 0,
+  });
+}
+
+/**
+ * Aynı cihaz imzasını paylaşan hesaplar ve her birinin aktivite özeti.
+ * Sunucu tarafı: 20270612000000_admin_device_siblings.sql
+ */
+export function loadDeviceSiblings(userId: string, limit = 60): Promise<DeviceSiblings> {
+  return adminRpc<DeviceSiblings>('admin_list_device_siblings', {
+    p_user_id: userId,
+    p_limit: limit,
   });
 }
 

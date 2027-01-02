@@ -37,7 +37,7 @@ import {
 import type { AgencyPublicProfile, AgencyRosterMember } from '@/features/agencies/types';
 import { useAgencyProfile } from '@/features/agencies/useAgencyProfile';
 import { countryName, flagEmoji, getCountry } from '@/features/countries/helpers';
-import { useFeature } from '@/features/featureControls';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { BottomSheet } from '@/features/messages/components/BottomSheet';
 import { fetchPublicProfileDeduped } from '@/features/profile/publicProfileCache';
 import { profileVisuals, type ProfileVisuals } from '@/features/profile/profileVisuals';
@@ -98,6 +98,14 @@ function useVisual(): ProfileVisuals {
 }
 
 export default function AgencyPublicProfileScreen() {
+  return (
+    <FeatureGuard feature="agency.public_profile" fallback="/">
+      <AgencyPublicProfileScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyPublicProfileScreenInner() {
   const { t, language } = useI18n();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -339,6 +347,14 @@ export default function AgencyPublicProfileScreen() {
           <AppText variant="caption" color={colors.textSecondary} style={{ lineHeight: 19 }}>
             {t('agencyJoin.sheetBody', { name: title })}
           </AppText>
+          {data.viewer.willTransfer ? (
+            <View style={styles.transferNote}>
+              <Ionicons name="swap-horizontal-outline" size={16} color={colors.accent} />
+              <AppText variant="caption" color={colors.textSecondary} style={{ flex: 1, lineHeight: 18 }}>
+                {t('agencyJoin.transferSheetNote', { name: title })}
+              </AppText>
+            </View>
+          ) : null}
           <Input
             label={t('agencyJoin.messageLabel')}
             value={message}
@@ -1416,16 +1432,21 @@ function Cta({
     return (
       <View style={{ gap: 6 }}>
         <GradientPill label={t('agencyJoin.cta')} onPress={onApply} />
-        <AppText variant="small" color={colors.muted} style={{ textAlign: 'center' }}>
-          {t('agencyPage.ctaHint')}
+        <AppText
+          variant="small"
+          color={data.viewer.willTransfer ? colors.accent : colors.muted}
+          style={{ textAlign: 'center' }}
+        >
+          {data.viewer.willTransfer ? t('agencyJoin.transferHint') : t('agencyPage.ctaHint')}
         </AppText>
       </View>
     );
   }
 
-  // Bir ajansta bağlı olan kullanıcı başka ajansa başvuramaz: çağrı düğmesi
-  // kaybolmaz, kilitli halde nedenini söyler. Ajansından çıkınca sunucu
-  // can_apply'ı yeniden açar ve düğme "Ajansa katıl"a döner.
+  // Başka bir ajansın ekibinde/temsilcisi olan kullanıcı başka ajansa
+  // başvuramaz: çağrı düğmesi kaybolmaz, kilitli halde nedenini söyler.
+  // Üretici üyeliği ise kilit değildir; kabul edilince eski ajans ortaklığı
+  // otomatik kapanır (willTransfer bilgisi başvuru öncesinde gösterilir).
   if (data.viewer.inAgency) {
     return (
       <View style={{ gap: 6 }}>
@@ -1470,6 +1491,14 @@ const styles = themedStyles(() =>
       gap: spacing.md,
     },
     noticeWrap: { marginTop: spacing.xs },
+    transferNote: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: spacing.sm,
+      borderRadius: radius.md,
+      backgroundColor: colors.accentSoft,
+      padding: spacing.sm,
+    },
     /* --- iskelet --- */
     skeletonCard: {
       borderRadius: radius.lg,

@@ -24,7 +24,7 @@ import {
   startSellerOrder,
 } from '../api';
 import { linkErrorKey } from '../linkErrors';
-import { paymentLinkFromDetails } from '../paymentLink';
+import { activeCheckoutUrl, paymentLinkFromDetails } from '../paymentLink';
 import type {
   PublicSeller,
   SellerOfferMethod,
@@ -129,16 +129,6 @@ type BusyPhase = 'idle' | 'creating' | 'paying' | 'chat';
 function methodTitle(method: string, t: (key: TranslationKey) => string): string {
   const key = METHOD_KEYS[method as SellerPaymentMethod];
   return key ? t(key) : method;
-}
-
-/** Kart/kripto siparişte ödeme bağlantısı hâlâ açık ve süresi dolmamış mı? */
-function activeCheckoutUrl(payment: SellerOpenOrder['order']['payment']): string | null {
-  if (!payment || payment.status !== 'requires_action' || !payment.checkoutUrl) return null;
-  if (payment.expiresAt) {
-    const expires = new Date(payment.expiresAt).getTime();
-    if (Number.isFinite(expires) && expires <= Date.now() + 5000) return null;
-  }
-  return payment.checkoutUrl;
 }
 
 /** Sipariş özeti sunucudan gelmediyse seçili paket/yöntemle yerel bir özet kur. */
@@ -576,7 +566,9 @@ function FastcoinQuickBuy({
       if (directLink) {
         busyRef.current = true;
         setNotice(null);
-        await presentProviderPage(directLink);
+        if (!(await presentProviderPage(directLink))) {
+          setNotice({ tone: 'error', text: t('wallet.paymentPageUnavailable') });
+        }
         busyRef.current = false;
         setPhase('idle');
         return;
@@ -586,7 +578,7 @@ function FastcoinQuickBuy({
       busyRef.current = true;
       setNotice(null);
 
-      let url: string | null = activeCheckoutUrl(current.payment);
+      let url: string | null = activeCheckoutUrl(current.payment, current.method);
       let paymentId: string | null = url && current.payment ? current.payment.id : null;
 
       if (!url || !paymentId) {
@@ -644,9 +636,13 @@ function FastcoinQuickBuy({
         return;
       }
 
-      await presentProviderPage(url);
+      const opened = await presentProviderPage(url);
       busyRef.current = false;
       setPhase('idle');
+      if (!opened) {
+        setNotice({ tone: 'error', text: t('wallet.paymentPageUnavailable') });
+        return;
+      }
 
       // Ödeme sayfası kapandıktan sonra onay arkada kovalanır; kullanıcı
       // beklemeden kartla etkileşebilir. Yeni bir ödeme başlatılırsa eski
@@ -769,7 +765,7 @@ function FastcoinQuickBuy({
     orderPayload && !isBankOrder
       ? paymentLinkFromDetails(orderPayload.details)
       : null;
-  const checkoutUrl = orderPayload && !isBankOrder && !directLink ? activeCheckoutUrl(orderPayload.payment) : null;
+  const checkoutUrl = orderPayload && !isBankOrder && !directLink ? activeCheckoutUrl(orderPayload.payment, orderPayload.method) : null;
   const hasPaymentRecord = Boolean(orderPayload?.payment);
   const busyLabel =
     phase === 'creating'

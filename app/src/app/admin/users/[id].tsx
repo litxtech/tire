@@ -7,6 +7,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Badge } from '@/components/ui/Badge';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
+import { useAdminTabGate } from '@/features/admin/tabGate';
 import {
   adminAuthAction,
   adminErrorMessage,
@@ -73,6 +74,7 @@ import { InfoRequestsPanel } from '@/features/admin/InfoRequestsPanel';
 import { InfoRequestQuickActions } from '@/features/admin/InfoRequestQuickActions';
 import { PayoutMethodForm, type PayoutMethodDraft } from '@/features/admin/PayoutMethodForm';
 import { useImpersonationStart } from '@/features/impersonation/useImpersonationStart';
+import { isStrongPassword } from '@/features/auth/validation';
 
 const TABS = [
   { key: 'overview', label: 'Genel Bakış' },
@@ -131,7 +133,7 @@ const BAN_PRESETS = [
   { label: '30 gün', hours: 720 },
 ];
 
-type AuthSheetKind = 'email' | 'recovery';
+type AuthSheetKind = 'email' | 'password' | 'recovery';
 
 export default function AdminUserDetailScreen() {
   const params = useLocalSearchParams<{ id?: string }>();
@@ -139,7 +141,8 @@ export default function AdminUserDetailScreen() {
   const router = useRouter();
   const { me, has, isSuper } = useAdmin();
   const { confirmAndEnter: confirmImpersonation } = useImpersonationStart();
-  const [tab, setTab] = useState('overview');
+  const [rawTab, setTab] = useState('overview');
+  const canTab = useAdminTabGate('user_detail');
   const [notice, setNotice] = useState<string | null>(null);
 
   const [statusAction, setStatusAction] = useState<StatusAction | null>(null);
@@ -150,6 +153,8 @@ export default function AdminUserDetailScreen() {
   const [sessionsSheet, setSessionsSheet] = useState(false);
   const [reason, setReason] = useState('');
   const [emailDraft, setEmailDraft] = useState('');
+  const [passwordDraft, setPasswordDraft] = useState('');
+  const [passwordConfirmDraft, setPasswordConfirmDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [coinSheet, setCoinSheet] = useState(false);
@@ -181,6 +186,8 @@ export default function AdminUserDetailScreen() {
     setReason('');
     setActionError(null);
     setEmailDraft('');
+    setPasswordDraft('');
+    setPasswordConfirmDraft('');
     setPurchasedDelta('');
     setBonusDelta('');
   };
@@ -197,6 +204,8 @@ export default function AdminUserDetailScreen() {
     setActionError(null);
     setReason('');
     setEmailDraft(kind === 'email' ? (user?.email ?? '') : '');
+    setPasswordDraft('');
+    setPasswordConfirmDraft('');
     setAuthSheet(kind);
   };
 
@@ -235,17 +244,37 @@ export default function AdminUserDetailScreen() {
   };
 
   const runAuth = async () => {
-    if (!authSheet || !user) return;
+    if (!authSheet || !user || busy) return;
+    if (authSheet === 'password') {
+      if (!isStrongPassword(passwordDraft) || passwordDraft.length > 72) {
+        setActionError('Şifre 8-72 karakter olmalı ve en az bir harf ile bir rakam içermelidir.');
+        return;
+      }
+      if (passwordDraft !== passwordConfirmDraft) {
+        setActionError('Şifreler eşleşmiyor.');
+        return;
+      }
+    }
     setBusy(true);
     setActionError(null);
     try {
-      await adminAuthAction(authSheet, user.user_id, reason.trim(), authSheet === 'email' ? emailDraft.trim() : undefined);
+      await adminAuthAction(
+        authSheet,
+        user.user_id,
+        reason.trim(),
+        authSheet === 'email' ? emailDraft.trim() : undefined,
+        authSheet === 'password' ? passwordDraft : undefined
+      );
       setBusy(false);
       setAuthSheet(null);
+      setPasswordDraft('');
+      setPasswordConfirmDraft('');
       setNotice(
         authSheet === 'email'
           ? 'E-posta adresi güncellendi.'
-          : 'Şifre sıfırlama e-postası gönderildi.'
+          : authSheet === 'password'
+            ? 'Kullanıcının şifresi değiştirildi; yeni şifreyle giriş yapabilir.'
+            : 'Şifre sıfırlama e-postası gönderildi.'
       );
       query.reload();
     } catch (caught) {
@@ -435,9 +464,11 @@ export default function AdminUserDetailScreen() {
   const statusMeta = accountStatus(status);
   const sheetTitle = authSheet ? authTitle(authSheet) : statusAction?.title ?? '';
   const canWalletCoins = has('users.view') && has('finance.view');
-  const detailTabs = has('users.info_requests.view')
+  const detailTabsAll = has('users.info_requests.view')
     ? [...TABS.slice(0, 4), { key: 'info', label: 'Bilgi Talepleri' }, ...TABS.slice(4)]
     : TABS;
+  const detailTabs = detailTabsAll.filter((item) => canTab(item.key));
+  const tab = canTab(rawTab) ? rawTab : detailTabs[0]?.key ?? rawTab;
 
   return (
     <AdminPage>
@@ -631,8 +662,57 @@ export default function AdminUserDetailScreen() {
       </ReasonSheet>
 
       <ReasonSheet
+        visible={authSheet === 'password'}
+        title="Şifre değiştir"
+        description="Kullanıcının hesabına yeni bir şifre doğrudan kaydedilir."
+        reason={reason}
+        onChangeReason={setReason}
+        confirmLabel="Şifreyi güncelle"
+        busy={busy}
+        error={actionError}
+        confirmDisabled={
+          reason.trim().length < 3 ||
+          !isStrongPassword(passwordDraft) ||
+          passwordDraft.length > 72 ||
+          passwordDraft !== passwordConfirmDraft
+        }
+        infoText="Şifre Supabase Auth üzerinde doğrudan güncellenir ve denetim kaydına yazılır; şifrenin kendisi kaydedilmez. Kullanıcının açık oturumları kapanmaz; gerekirse ayrıca Oturumları sonlandır işlemini uygulayın."
+        onCancel={closeActionSheet}
+        onConfirm={runAuth}
+      >
+        <AppText variant="caption" color={colors.textSecondary}>
+          Yeni şifre
+        </AppText>
+        <TextInput
+          value={passwordDraft}
+          onChangeText={setPasswordDraft}
+          placeholder="En az 8 karakter, harf ve rakam"
+          placeholderTextColor={colors.muted}
+          autoCapitalize="none"
+          autoCorrect={false}
+          secureTextEntry
+          textContentType="newPassword"
+          style={styles.input}
+        />
+        <AppText variant="caption" color={colors.textSecondary}>
+          Yeni şifre (tekrar)
+        </AppText>
+        <TextInput
+          value={passwordConfirmDraft}
+          onChangeText={setPasswordConfirmDraft}
+          placeholder="Yeni şifreyi tekrar yazın"
+          placeholderTextColor={colors.muted}
+          autoCapitalize="none"
+          autoCorrect={false}
+          secureTextEntry
+          textContentType="newPassword"
+          style={styles.input}
+        />
+      </ReasonSheet>
+
+      <ReasonSheet
         visible={authSheet === 'recovery'}
-        title="Şifre sıfırlama başlat"
+        title="Şifre sıfırlama bağlantısı gönder"
         description="Kullanıcının kayıtlı e-posta adresine sıfırlama bağlantısı gönderilir."
         reason={reason}
         onChangeReason={setReason}
@@ -795,7 +875,8 @@ const styles = themedStyles(() => ({
 
 function authTitle(kind: AuthSheetKind): string {
   if (kind === 'email') return 'E-posta değiştir';
-  return 'Şifre sıfırlama başlat';
+  if (kind === 'password') return 'Şifre değiştir';
+  return 'Şifre sıfırlama bağlantısı gönder';
 }
 
 function OverviewTab({
@@ -1366,7 +1447,7 @@ function FinanceTab({
               <InfoRequestQuickActions
                 userId={user.user_id}
                 username={user.username}
-                kinds={['bank', 'identity']}
+                kinds={['whatsapp', 'crypto', 'bank', 'identity']}
                 onCreated={onNotice}
               />
             </>
@@ -1732,16 +1813,22 @@ function SecurityTab({
           <SectionTitle>Kimlik ve oturum işlemleri</SectionTitle>
           <View style={{ gap: spacing.sm }}>
             <ActionPill label="E-posta değiştir" icon="mail" onPress={() => onAuth('email')} />
-            <ActionPill label="Şifre sıfırlama başlat" icon="key" onPress={() => onAuth('recovery')} />
+            <ActionPill label="Şifre değiştir" icon="key" onPress={() => onAuth('password')} />
+            <ActionPill
+              label="Şifre sıfırlama bağlantısı gönder"
+              icon="mail-outline"
+              onPress={() => onAuth('recovery')}
+            />
             <ActionPill label="Oturumları sonlandır" icon="log-out" tone="neutral" onPress={onTerminate} />
             {canDelete ? (
               <ActionPill label="Hesabı sil" icon="trash" tone="danger" onPress={onDelete} />
             ) : null}
           </View>
           <InfoBanner tone="warning">
-            E-posta ve şifre sıfırlama Supabase Auth üzerinde çalışır. Hesap silme yalnızca süper
-            yönetici tarafından yapılabilir; geri alınamaz, kurtarma arşivi tutulur ve bekleyen çekim
-            talebi olan hesaplar silinemez.
+            E-posta değiştirme, doğrudan şifre belirleme ve şifre sıfırlama bağlantısı Supabase Auth
+            üzerinde çalışır; her işlem gerekçesiyle denetim kaydına yazılır. Hesap silme yalnızca
+            süper yönetici tarafından yapılabilir; geri alınamaz, kurtarma arşivi tutulur ve bekleyen
+            çekim talebi olan hesaplar silinemez.
           </InfoBanner>
         </>
       ) : null}

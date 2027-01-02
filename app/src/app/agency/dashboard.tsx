@@ -19,7 +19,7 @@ import {
   AgencyTileGrid,
   AgencyTopBar,
 } from '@/features/agency/kit';
-import { useFeatureControls } from '@/features/featureControls';
+import { FeatureGuard, useFeatureControls } from '@/features/featureControls';
 import { AgencyTrendCard, type TrendSeries } from '@/features/agency/trend';
 import { TeamStrip } from '@/features/agency/TeamStrip';
 import { SuccessionPanel } from '@/features/agency/SuccessionPanel';
@@ -64,6 +64,14 @@ function lastSixMonths(): string[] {
 }
 
 export default function AgencyDashboardScreen() {
+  return (
+    <FeatureGuard feature="agency.dashboard" fallback="/agency">
+      <AgencyDashboardScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyDashboardScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const params = useLocalSearchParams<{ agencyId?: string }>();
@@ -99,6 +107,9 @@ export default function AgencyDashboardScreen() {
     codes: isEnabled('agency.codes'),
     campaigns: isEnabled('agency.campaigns'),
     payouts: isEnabled('agency.payouts'),
+    applications: isEnabled('agency.applications'),
+    plan: isEnabled('agency.plan'),
+    guide: isEnabled('agency.guide'),
   };
 
   // Gelir serisi agency_report'un günlük komisyon satırlarından toplanır.
@@ -326,7 +337,7 @@ export default function AgencyDashboardScreen() {
                 onPress={() => open('/agency/team')}
               />
             ) : null}
-            {capabilities.manageCreators ? (
+            {capabilities.manageCreators && screenOn.applications ? (
               <AgencyActionTile
                 icon="person-add-outline"
                 label={t('agency.command.applicationsTitle')}
@@ -388,7 +399,7 @@ export default function AgencyDashboardScreen() {
           </View>
         ) : null}
 
-        {data && showPlan ? (
+        {data && showPlan && screenOn.plan ? (
           <View style={{ gap: spacing.md }}>
             <AgencySectionTitle
               icon="ribbon-outline"
@@ -478,15 +489,19 @@ export default function AgencyDashboardScreen() {
 
         {/* Kullanım talimatı sayfada doğrudan yazılmaz; bu küçük bağlantı
             ayrı talimat ekranını açar. */}
-        <AgencySectionTitle icon="book-outline" title={t('agency.guide.shortTitle')} />
-        <Card style={{ gap: spacing.xs }} onPress={() => open('/agency/guide')}>
-          <AppText variant="caption" color={colors.textSecondary}>
-            {t('agency.guide.shortBody')}
-          </AppText>
-          <AppText variant="caption" color={colors.accent}>
-            {t('agency.guide.link')}
-          </AppText>
-        </Card>
+        {screenOn.guide ? (
+          <>
+            <AgencySectionTitle icon="book-outline" title={t('agency.guide.shortTitle')} />
+            <Card style={{ gap: spacing.xs }} onPress={() => open('/agency/guide')}>
+              <AppText variant="caption" color={colors.textSecondary}>
+                {t('agency.guide.shortBody')}
+              </AppText>
+              <AppText variant="caption" color={colors.accent}>
+                {t('agency.guide.link')}
+              </AppText>
+            </Card>
+          </>
+        ) : null}
       </View>
     </Screen>
   );

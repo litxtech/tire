@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -42,6 +43,14 @@ const SCOPE_LABEL: Record<SellerInboxScope, TranslationKey> = {
  * satıcı hesabına gelen tüm sohbetleri kapsam ve arama ile listeler.
  */
 export default function FastcoinInboxScreen() {
+  return (
+    <FeatureGuard feature="fastcoin.inbox" fallback="/messages">
+      <FastcoinInboxScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function FastcoinInboxScreenInner() {
   const { t } = useI18n();
   const router = useRouter();
   const {
@@ -326,6 +335,10 @@ export default function FastcoinInboxScreen() {
       <FlatList
         data={sellers.length > 0 ? feed.items : []}
         keyExtractor={(item) => `${item.sellerId}:${item.conversationId}`}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={5}
+        updateCellsBatchingPeriod={40}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingHorizontal: spacing.xl,

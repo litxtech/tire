@@ -246,6 +246,7 @@ function NewPostScreenInner() {
   const storyOn = useFeature('stories.enabled');
   const liveDirectoryOn = useFeature('live.directory');
   const liveStartOn = useFeature('live.start');
+  const feedUploadOn = useFeature('feed.upload_screen');
   const liveOn = liveDirectoryOn && liveStartOn;
   const [mode, setMode] = useState<'public' | 'private'>('public');
   const scrollRef = useRef<ScrollViewInstance | null>(null);
@@ -628,7 +629,9 @@ function NewPostScreenInner() {
             {activeJob.phase !== 'publishing' ? (
               <SmallAction label={t('feed.upload.cancel')} onPress={() => cancelUploadJob(activeJob.id)} />
             ) : null}
-            <SmallAction label={t('feed.upload.open')} primary onPress={() => router.push('/feed/upload')} />
+            {feedUploadOn ? (
+              <SmallAction label={t('feed.upload.open')} primary onPress={() => router.push('/feed/upload')} />
+            ) : null}
           </View>
         </View>
       ) : null}

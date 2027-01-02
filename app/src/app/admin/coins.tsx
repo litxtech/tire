@@ -3,6 +3,7 @@ import { ScrollView, TextInput, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
+import { useAdminTabGate } from '@/features/admin/tabGate';
 import {
   adminRpc,
   newIdempotencyKey,
@@ -39,11 +40,18 @@ const TABS = [
 ];
 
 export default function AdminCoinsScreen() {
-  const [tab, setTab] = useState('packages');
+  const [rawTab, setTab] = useState('packages');
+  const canTab = useAdminTabGate('coins');
+  const visibleTabs = TABS.filter((item) => canTab(item.key));
+  // Sekme bazlı yasak (Admin Yetkileri > Ekran sekmeleri). Tümü kapatılırsa
+  // ekran tek sekmeyle çalışmaya devam eder; tamamen kapatmak için ana
+  // özellik iznini kaldırın.
+  const tab = (canTab(rawTab) ? rawTab : visibleTabs[0]?.key ?? rawTab);
+
   return (
     <AdminPage>
       <AdminHeader title="Coin ve Cüzdan" subtitle="Paketler, promosyon coin ve hareketler" />
-      <TabsBar tabs={TABS} value={tab} onChange={setTab} />
+      <TabsBar tabs={visibleTabs} value={tab} onChange={setTab} />
       <View style={{ flex: 1 }}>
         {tab === 'packages' ? <Packages /> : tab === 'promo' ? <Promo /> : <Ledger />}
       </View>

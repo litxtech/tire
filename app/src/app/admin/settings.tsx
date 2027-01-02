@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppText } from '@/components/ui/AppText';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
+import { useAdminTabGate } from '@/features/admin/tabGate';
 import {
   adminRpc,
   type CommissionHistoryRow,
@@ -57,6 +58,12 @@ import {
   StatusBadge,
   TabsBar,
 } from '@/features/admin/ui';
+import {
+  DEFAULT_SUPPORT_WHATSAPP_NUMBER,
+  formatWhatsAppDisplay,
+  normalizeWhatsAppNumber,
+  whatsAppNumberFromUrl,
+} from '@/features/support/whatsapp';
 
 const TABS = [
   { key: 'general', label: 'Platform' },
@@ -232,7 +239,14 @@ type Editor =
 
 export default function AdminSettingsScreen() {
   const { has } = useAdmin();
-  const [tab, setTab] = useState('general');
+  const [rawTab, setTab] = useState('general');
+  const canTab = useAdminTabGate('admin_settings');
+  const visibleTabs = TABS.filter((item) => canTab(item.key));
+  // Sekme bazlı yasak (Admin Yetkileri > Ekran sekmeleri). Tümü kapatılırsa
+  // ekran tek sekmeyle çalışmaya devam eder; tamamen kapatmak için ana
+  // özellik iznini kaldırın.
+  const tab = (canTab(rawTab) ? rawTab : visibleTabs[0]?.key ?? rawTab);
+
   const query = useAdminQuery(useCallback(() => adminRpc<PlatformSettings>('admin_get_platform_settings'), []));
   const data = query.data;
   const orderQuery = useAdminQuery(
@@ -242,6 +256,10 @@ export default function AdminSettingsScreen() {
     useCallback(() => adminRpc<SupportChannelsResponse>('admin_get_support_channels'), [])
   );
   const telegramChannel = supportQuery.data?.channels.find((item) => item.channel === 'telegram');
+  const whatsappChannel = supportQuery.data?.channels.find((item) => item.channel === 'whatsapp');
+  const whatsappNumber =
+    whatsAppNumberFromUrl(whatsappChannel?.url) ?? DEFAULT_SUPPORT_WHATSAPP_NUMBER;
+  const whatsappDisplay = formatWhatsAppDisplay(whatsappNumber);
   /** Öneri bankalar: özet satırları bu sorgudan gelir, editör kendi listesinde yeniden okur. */
   const partnerBanksQuery = usePartnerBanks(has('settings.view'));
   /** Ray canlı DB'de yoksa PGRST202 döner; kart sessizce düşer, hata bağırmaz. */
@@ -281,7 +299,7 @@ export default function AdminSettingsScreen() {
   });
   const [countryOrderForm, setCountryOrderForm] = useState<string[]>([...DEFAULT_COUNTRY_ORDER]);
   const [countrySearch, setCountrySearch] = useState('');
-  const [supportForm, setSupportForm] = useState({ telegramUrl: '' });
+  const [supportForm, setSupportForm] = useState({ telegramUrl: '', whatsappNumber: '' });
   const [launchForm, setLaunchForm] = useState<AppLaunchConfig>(DEFAULT_APP_LAUNCH_CONFIG);
   /** Güncelleme ekranı: hedef işletim sistemi + sürüm + iki dilli canlı not. */
   const [gateForm, setGateForm] = useState<{
@@ -347,7 +365,7 @@ export default function AdminSettingsScreen() {
       return;
     }
     if (next === 'support') {
-      setSupportForm({ telegramUrl: telegramChannel?.url ?? '' });
+      setSupportForm({ telegramUrl: telegramChannel?.url ?? '', whatsappNumber });
       setEditor(next);
       return;
     }
@@ -438,11 +456,32 @@ export default function AdminSettingsScreen() {
     setError(null);
     try {
       if (editor === 'support') {
-        await adminRpc('admin_update_support_channel', {
-          p_channel: 'telegram',
-          p_url: supportForm.telegramUrl.trim(),
-          p_reason: reason.trim(),
-        });
+        const nextTelegram = supportForm.telegramUrl.trim();
+        const nextWhatsApp = normalizeWhatsAppNumber(supportForm.whatsappNumber);
+        const telegramChanged = nextTelegram !== (telegramChannel?.url ?? '');
+        const whatsappChanged = nextWhatsApp !== null && nextWhatsApp !== whatsappNumber;
+        if (!nextWhatsApp) {
+          throw new Error(
+            'WhatsApp numarası ülke koduyla birlikte 8-15 rakam olmalıdır. Örn. +90 532 449 43 74'
+          );
+        }
+        if (!telegramChanged && !whatsappChanged) {
+          throw new Error('Kaydedilecek bir değişiklik yok.');
+        }
+        if (telegramChanged) {
+          await adminRpc('admin_update_support_channel', {
+            p_channel: 'telegram',
+            p_url: nextTelegram,
+            p_reason: reason.trim(),
+          });
+        }
+        if (whatsappChanged) {
+          await adminRpc('admin_update_support_channel', {
+            p_channel: 'whatsapp',
+            p_url: `https://wa.me/${nextWhatsApp}`,
+            p_reason: reason.trim(),
+          });
+        }
       } else if (editor === 'appLaunch') {
         await adminRpc('admin_set_app_launch', {
           p_screen: launchForm.screen,
@@ -591,7 +630,7 @@ export default function AdminSettingsScreen() {
   return (
     <AdminPage>
       <AdminHeader title="Sistem Ayarları" subtitle="Platform, fiyat, komisyon ve çekim" />
-      <TabsBar tabs={TABS} value={tab} onChange={setTab} />
+      <TabsBar tabs={visibleTabs} value={tab} onChange={setTab} />
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl, gap: spacing.md }}>
         {query.loading && !data ? <LoadingBlock /> : null}
         {query.error && !data ? <ErrorBlock message={query.error} onRetry={query.reload} /> : null}
@@ -727,8 +766,8 @@ export default function AdminSettingsScreen() {
               Destek kanalları
             </SectionTitle>
             <SectionCard
-              title="Telegram grubu"
-              subtitle="Yardım merkezi ve ayarlardaki Telegram butonunun bağlantısı. Değiştirilince uygulama yeni adresi otomatik alır."
+              title="Telegram ve WhatsApp"
+              subtitle="Yardım merkezi, ayarlar ve giriş/kayıt ekranlarındaki destek kanalları. Değiştirilince uygulama yeni değeri otomatik alır."
             >
               {supportQuery.loading && !supportQuery.data ? <LoadingBlock /> : null}
               {supportQuery.error && !supportQuery.data ? (
@@ -737,8 +776,10 @@ export default function AdminSettingsScreen() {
               {supportQuery.data ? (
                 <KeyValueList
                   rows={[
+                    { label: 'WhatsApp numarası', value: whatsappDisplay },
+                    { label: 'WhatsApp son güncelleme', value: whatsappChannel?.updated_at ? fmtDateTime(whatsappChannel.updated_at) : '—' },
                     { label: 'Telegram bağlantısı', value: telegramChannel?.url ?? 'Tanımsız' },
-                    { label: 'Son güncelleme', value: telegramChannel?.updated_at ? fmtDateTime(telegramChannel.updated_at) : '—' },
+                    { label: 'Telegram son güncelleme', value: telegramChannel?.updated_at ? fmtDateTime(telegramChannel.updated_at) : '—' },
                   ]}
                 />
               ) : null}
@@ -1636,21 +1677,39 @@ export default function AdminSettingsScreen() {
 
       <ReasonSheet
         visible={editor === 'support'}
-        title="Telegram bağlantısını güncelle"
-        description="Yardım merkezi ve ayarlardaki Telegram butonu bu bağlantıyı açar; değişiklik açık uygulamalara anında yansır."
+        title="Destek kanallarını güncelle"
+        description="WhatsApp hattı ve Telegram bağlantısı yardım merkezi, ayarlar, giriş/kayıt ve keşfet başlığında kullanılır; değişiklik açık uygulamalara anında yansır."
         reason={reason}
         onChangeReason={setReason}
         confirmLabel="Kaydet"
         busy={busy}
         error={error}
-        confirmDisabled={reason.trim().length < 3 || supportForm.telegramUrl.trim().length < 10}
+        confirmDisabled={
+          reason.trim().length < 3 ||
+          supportForm.telegramUrl.trim().length < 10 ||
+          normalizeWhatsAppNumber(supportForm.whatsappNumber) === null
+        }
         onCancel={close}
         onConfirm={save}
       >
+        <AppText variant="caption" color={colors.textSecondary}>WhatsApp destek numarası</AppText>
+        <TextInput
+          value={supportForm.whatsappNumber}
+          onChangeText={(value) => setSupportForm({ ...supportForm, whatsappNumber: value })}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="phone-pad"
+          placeholder="+90 532 449 43 74"
+          placeholderTextColor={colors.muted}
+          style={styles.field}
+        />
+        <AppText variant="caption" color={colors.muted}>
+          Ülke koduyla girin; uygulamada +90 532 449 43 74 biçiminde gösterilir.
+        </AppText>
         <AppText variant="caption" color={colors.textSecondary}>Telegram grup bağlantısı</AppText>
         <TextInput
           value={supportForm.telegramUrl}
-          onChangeText={(value) => setSupportForm({ telegramUrl: value })}
+          onChangeText={(value) => setSupportForm({ ...supportForm, telegramUrl: value })}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"

@@ -2,7 +2,17 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -10,6 +20,7 @@ import { FullscreenImageModal } from '@/components/ui/FullscreenImageModal';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
 import {
+  adminErrorMessage,
   adminGetChatConversation,
   type AdminChatAttachment,
   type AdminChatMessage,
@@ -35,14 +46,17 @@ import {
   LoadingBlock,
   SectionCard,
 } from '@/features/admin/ui';
+import { newClientId } from '@/features/messages/utils';
+import { adminChatSendMessage } from '@/features/publishers/api';
 
 /**
- * Tek sohbetin salt okunur denetim kaydı.
+ * Tek sohbetin denetim ekranı; yönetici buradan sohbete mesaj da yazabilir.
  *
  * Sunucu `admin_get_chat_conversation` RPC'si son 60 mesajı döner; "Daha eski
  * mesajlar" `p_before` imleciyle önceki sayfayı ekler. `focus` parametresi
  * şikâyet ekranından gelindiyse o tarafın mesajlarını sağa yaslar ve
- * "şikâyet tarafı" olarak işaretler. Ekrandan mesaj gönderilemez.
+ * "şikâyet tarafı" olarak işaretler. Gönderilen her metin `admin_chat_send_message`
+ * ile yöneticinin kendi hesabından gider ve denetim kaydına yazılır.
  */
 
 const PAGE_SIZE = 60;
@@ -123,6 +137,12 @@ function ChatThread({
   const [olderLoading, setOlderLoading] = useState(false);
   const [olderError, setOlderError] = useState<string | null>(null);
   const [imageUri, setImageUri] = useState<string | null>(null);
+  // Yönetici mesaj yazma alanı: gönderim sırasında kilitlenir, hata/başarı satırı
+  // giriş kutusunun hemen üstünde görünür.
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const [sentNotice, setSentNotice] = useState<string | null>(null);
 
   const messages = older
     ? [...older.messages, ...(detail?.messages ?? [])]
@@ -160,6 +180,28 @@ function ChatThread({
     query.reload();
   };
 
+  const send = async () => {
+    const body = draft.trim();
+    if (!body || sending) return;
+    if (body.length > 4000) {
+      setSendError('Mesaj en fazla 4000 karakter olabilir.');
+      return;
+    }
+    setSending(true);
+    setSendError(null);
+    setSentNotice(null);
+    try {
+      await adminChatSendMessage(conversationId, newClientId(), body);
+      setDraft('');
+      setSentNotice('Mesaj gönderildi; denetim kaydına yazıldı.');
+      query.reload();
+    } catch (caught) {
+      setSendError(adminErrorMessage(caught));
+    } finally {
+      setSending(false);
+    }
+  };
+
   const conv = detail?.conversation ?? null;
   const participants = detail?.participants ?? [];
   const title = conv
@@ -175,13 +217,21 @@ function ChatThread({
     <AdminPage>
       <AdminHeader
         title={title}
-        subtitle={focusName ? `Şikâyet tarafı: ${focusName}` : 'Salt okunur sohbet kaydı'}
+        subtitle={focusName ? `Şikâyet tarafı: ${focusName}` : 'Sohbet denetimi · yazılabilir'}
         fallbackHref={backHref}
       />
-      <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl, gap: spacing.sm }}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: spacing.lg, gap: spacing.sm }}
+        keyboardShouldPersistTaps="handled"
+      >
         <InfoBanner>
-          Bu ekrandan mesaj gönderilemez, değiştirilemez veya silinemez. Sohbet açılışı denetim
-          kaydına yazılır.
+          Bu ekrandan mesaj yazabilirsiniz; her açılış ve gönderim denetim kaydına yazılır.
+          Gönderilen mesajlar yönetici hesabınızdan gider ve sohbet katılımcılarına iletilir.
         </InfoBanner>
         {query.loading && !detail ? <LoadingBlock label="Sohbet yükleniyor…" /> : null}
         {query.error && !detail ? <ErrorBlock message={query.error} onRetry={retry} /> : null}
@@ -269,6 +319,71 @@ function ChatThread({
           </>
         ) : null}
       </ScrollView>
+      {detail ? (
+        <View
+          style={{
+            paddingTop: spacing.sm,
+            paddingBottom: spacing.md,
+            borderTopWidth: StyleSheet.hairlineWidth,
+            borderTopColor: colors.border,
+            gap: spacing.xs,
+          }}
+        >
+          {sendError ? <InfoBanner tone="warning">{sendError}</InfoBanner> : null}
+          {sentNotice ? (
+            <AppText variant="small" color={colors.success}>
+              {sentNotice}
+            </AppText>
+          ) : null}
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm }}>
+            <TextInput
+              value={draft}
+              onChangeText={setDraft}
+              placeholder="Yönetici olarak mesaj yaz…"
+              placeholderTextColor={colors.muted}
+              editable={!sending}
+              multiline
+              maxLength={4000}
+              style={{
+                flex: 1,
+                minHeight: 42,
+                maxHeight: 110,
+                borderRadius: radius.lg,
+                backgroundColor: colors.surface,
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.sm,
+                color: colors.text,
+                fontSize: 15,
+              }}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Mesajı gönder"
+              disabled={!draft.trim() || sending}
+              onPress={() => void send()}
+              style={{
+                width: 42,
+                height: 42,
+                borderRadius: 21,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: colors.accent,
+                opacity: !draft.trim() || sending ? 0.5 : 1,
+              }}
+            >
+              {sending ? (
+                <ActivityIndicator size="small" color={colors.onPrimary} />
+              ) : (
+                <Ionicons name="send" size={18} color={colors.onPrimary} />
+              )}
+            </Pressable>
+          </View>
+          <AppText variant="small" color={colors.muted}>
+            Mesaj yönetici hesabınızdan gider; gönderim denetim kaydına yazılır.
+          </AppText>
+        </View>
+      ) : null}
+      </KeyboardAvoidingView>
       <FullscreenImageModal
         visible={imageUri !== null}
         uri={imageUri}

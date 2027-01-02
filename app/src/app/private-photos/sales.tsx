@@ -209,6 +209,10 @@ function PrivateSalesScreenInner() {
       <FlatList
         data={visible}
         keyExtractor={(item) => item.id}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={5}
+        updateCellsBatchingPeriod={40}
         contentContainerStyle={{
           paddingHorizontal: spacing.xl,
           paddingBottom: spacing.xl,

@@ -19,6 +19,18 @@ const ERROR_MESSAGES: Record<string, string> = {
   mfa_required: 'Kapı kodu doğrulaması gerekli. Yönetim paneline yeniden giriş yapın.',
   not_authenticated: 'Oturum bulunamadı. Yeniden giriş yapın.',
   reason_required: 'İşlem nedeni en az 3 karakter olmalı.',
+  // Tam ekran açılır duyurular (popup announcements).
+  invalid_announcement_eyebrow: 'Duyuru üst etiketi 1-80 karakter olmalı.',
+  invalid_cards: 'Duyuru en az 1 en fazla 12 kart içermelidir.',
+  invalid_card_accent: 'Kart vurgu rengi geçersiz.',
+  invalid_card_title: 'Kart başlığı 1-120 karakter olmalı.',
+  invalid_card_body: 'Kart metni en fazla 2000 karakter olabilir.',
+  invalid_card_media:
+    'Kart medyası geçersiz; resim/video https bağlantısı olmalı veya YouTube linki tanınmalı.',
+  invalid_card_link:
+    'Bağlantı düğmesi için etiket (1-60) ve geçerli adres (https:// ya da / ile başlayan uygulama yolu) girilmeli.',
+  invalid_priority: 'Öncelik -1000 ile 1000 arasında tam sayı olmalı.',
+  announcement_not_found: 'Duyuru bulunamadı; silinmiş olabilir.',
   // Uygulama güncelleme kapısı (bkz. features/appUpdate/config.ts).
   invalid_min_version: 'Sürüm 1.3 ya da 1.3.0 biçiminde olmalı (rakam, en fazla üç bölüm).',
   invalid_update_platform: 'Geçersiz işletim sistemi seçimi.',
@@ -27,6 +39,12 @@ const ERROR_MESSAGES: Record<string, string> = {
   wealth_coins_invalid: 'Haftalık coin 0 ile 1.000.000.000.000 arasında tam sayı olmalıdır.',
   wealth_entry_not_found: 'Kullanıcı seçilen haftanın sıralamasında bulunamadı.',
   user_not_found: 'Kullanıcı bulunamadı.',
+  invalid_level_code: 'Seviye kodu 3-32 karakter küçük harf, rakam veya alt çizgi olmalı.',
+  invalid_level_name: 'Seviye adı Türkçe ve İngilizce dolu olmalı.',
+  invalid_level_threshold:
+    'Görüşme dakikası ve aktif gün eşikleri 0 veya üzeri tam sayı olmalı; ikisi birden 0 olamaz.',
+  level_threshold_exists: 'Bu dakika ve aktif gün birleşimi başka bir seviyede kullanılıyor.',
+  too_many_ids: 'Tek seferde en fazla 200 kullanıcı sorgulanabilir.',
   post_not_found: 'Gönderi bulunamadı.',
   report_not_found: 'Şikâyet bulunamadı.',
   // Şikayet mahkemesi (rapor sonucu + taraflarla oda).
@@ -36,6 +54,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   court_reported_unavailable: 'Şikayet edilen hesaba ulaşılamadığı için mahkeme açılamadı.',
   room_closed: 'Mahkeme kapatıldı; yeni mesaj yazılamaz.',
   room_banned: 'Bu hesap odadan çıkarıldığı için yazamaz.',
+  room_owner_protected: 'Grup sahibi (Sigo) moderatör olarak atanamaz; zaten grubun sahibidir.',
+  message_too_long: 'Tanıtım mesajı en fazla 4000 karakter olabilir.',
   not_a_member: 'Bu odanın üyesi değilsiniz.',
   photo_not_found: 'Özel fotoğraf ilanı bulunamadı; listeyi yenileyin.',
   private_photo_not_found: 'Özel fotoğraf ilanı bulunamadı; listeyi yenileyin.',
@@ -85,6 +105,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   invalid_ticket_attachment: 'Destek eki geçersiz.',
   too_many_ticket_attachments: 'Bir destek bildirimine en fazla 4 medya eklenebilir.',
   invalid_action: 'Geçersiz işlem.',
+  invalid_seat_count: 'Koltuk sayısı 1 ile 16 arasında olmalıdır.',
   invalid_feature_key: 'Özellik anahtarı geçersiz.',
   invalid_feature_state: 'Geçersiz özellik durumu.',
   invalid_most_loved_mode: 'En Sevilenler sıralama kaynağı geçersiz.',
@@ -112,6 +133,10 @@ const ERROR_MESSAGES: Record<string, string> = {
   insufficient_permission: 'Bu işlem için yetkiniz yok.',
   withdrawal_blocked: 'Bekleyen çekim talepleri nedeniyle işlem engellendi.',
   conversation_not_found: 'Bu sohbet resmî hesabın gelen kutusunda değil.',
+  room_not_found: 'Sesli sohbet odası bulunamadı.',
+  message_not_found: 'Mesaj bulunamadı; sohbeti yenileyin.',
+  seller_not_found: 'Yetkili satıcı hesabı bulunamadı.',
+  invalid_kind: 'Mesaj türü geçersiz.',
   invalid_message: 'Mesaj 1-4000 karakter arasında olmalıdır.',
   account_not_active: 'Hesap etkin değil; bu kullanıcıya mesaj gönderilemez.',
   blocked: 'Kullanıcı engellediği için mesaj gönderilemez.',
@@ -162,6 +187,11 @@ const ERROR_MESSAGES: Record<string, string> = {
   invalid_support_channel: 'Geçersiz destek kanalı.',
   invalid_email: 'Geçerli bir e-posta adresi girin.',
   email_exists: 'Bu e-posta adresi başka bir hesapta kullanılıyor.',
+  invalid_password: 'Şifre 8-72 karakter olmalı ve en az bir harf ile bir rakam içermelidir.',
+  weak_password: 'Şifre en az 8 karakter olmalı ve bir harf ile rakam içermelidir.',
+  password_update_failed: 'Şifre güncellenemedi; tekrar deneyin.',
+  email_update_failed: 'E-posta güncellenemedi; tekrar deneyin.',
+  recovery_send_failed: 'Sıfırlama e-postası gönderilemedi; tekrar deneyin.',
   user_has_no_email: 'Kullanıcının kayıtlı e-posta adresi yok.',
   rate_limited: 'Çok fazla istek gönderildi; birkaç dakika sonra tekrar deneyin.',
   admin_service_not_configured: 'Sunucuda yönetim işlevi yapılandırılmamış.',
@@ -516,7 +546,7 @@ export function newIdempotencyKey(): string {
 
 const ADMIN_API_URL = (process.env.EXPO_PUBLIC_MEDIA_API_URL ?? '').replace(/\/+$/, '');
 
-export type AdminAuthAction = 'email' | 'recovery';
+export type AdminAuthAction = 'email' | 'recovery' | 'password';
 
 /**
  * E-posta değiştirme ve şifre sıfırlama e-postası işlemleri Supabase Auth
@@ -529,7 +559,8 @@ export async function adminAuthAction(
   action: AdminAuthAction,
   userId: string,
   reason: string,
-  email?: string
+  email?: string,
+  password?: string
 ): Promise<{ ok: boolean; audit_logged: boolean }> {
   if (!ADMIN_API_URL) {
     throw new AdminApiError('admin_service_not_configured', 'Sunucuda yönetim işlevi yapılandırılmamış.');
@@ -545,7 +576,7 @@ export async function adminAuthAction(
     res = await fetch(`${ADMIN_API_URL}/admin/user-actions`, {
       method: 'POST',
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ action, user_id: userId, reason, email }),
+      body: JSON.stringify({ action, user_id: userId, reason, email, password }),
     });
   } catch {
     throw new AdminApiError(null, 'Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.');
@@ -626,6 +657,12 @@ export interface AdminMe {
   email: string | null;
   status: string;
   permissions: string[];
+  /**
+   * Yöneticide açıkça geri alınan izin/sekme anahtarları
+   * (`admin_member_permission_denials`). Rol iznine rağmen kapalıdır;
+   * sekme kapıları `useAdminTabGate` bunu okur. Göç öncesi tanım: alan yok.
+   */
+  denied_permissions?: string[];
 }
 
 export interface DashboardData {
@@ -1535,6 +1572,8 @@ export interface AdminAlert {
   userId: string | null;
   avatarUrl: string | null;
   username: string | null;
+  updated?: boolean;
+  pending?: boolean;
 }
 
 export interface CommissionHistoryRow {
@@ -1653,6 +1692,25 @@ export interface AdminLevelRow {
   current_count?: number;
 }
 
+export interface AdminBroadcasterLevelRow {
+  code: string;
+  name: Record<string, string>;
+  min_call_minutes: number;
+  min_active_days: number;
+  sort_order: number;
+  is_active: boolean;
+  reached_count?: number;
+  current_count?: number;
+}
+
+export interface AdminBroadcasterLevelOverview {
+  levels: AdminBroadcasterLevelRow[];
+  broadcaster_count: number;
+  leveled_count: number;
+  total_minutes: number;
+  total_active_days: number;
+}
+
 export interface AdminFrameRow {
   id: string;
   code: string;
@@ -1716,7 +1774,33 @@ export interface AdminMemberLite {
   display_name: string | null;
   created_at: string;
   updated_at: string;
+  /** Rol ∪ kişisel küme (birleşik, eskisi gibi). */
   permissions: string[];
+  /** Yalnız kişisel atanan izinler (rolün verdikleri hariç). */
+  member_permissions?: string[];
+  /** Üyeliğindeki rolün varsayılan izinleri. */
+  role_permissions?: string[];
+  /** Bu kişiden açıkça geri alınan anahtarlar (özellik + sekme). */
+  denied?: string[];
+}
+
+export interface AdminPermissionCatalogRow {
+  permission: string;
+  description: string | null;
+}
+
+/**
+ * İzin kataloğu (RLS: oturum açmış herkes salt okunur). Editörde rol/sekme
+ * dışı katalog izinlerini de gösterebilmek için çekilir; `.tab.` anahtarları
+ * sekme şeritlerinde temsil edildiği için UI'da süzülür.
+ */
+export async function adminPermissionCatalog(): Promise<AdminPermissionCatalogRow[]> {
+  const { data, error } = await supabase
+    .from('admin_permissions_catalog')
+    .select('permission, description')
+    .order('permission');
+  if (error) throw new AdminApiError(error.code ?? 'catalog_failed', error.message);
+  return (data ?? []) as AdminPermissionCatalogRow[];
 }
 
 
@@ -2120,9 +2204,11 @@ export interface SupportTicketDetail {
     author_id: string | null;
     author_role: string;
     author_username: string | null;
-    body: string;
+    body: string | null;
     created_at: string;
     attachments: OfficialThreadAttachment[] | null;
+    deleted_at?: string | null;
+    deleted_for_all?: boolean | null;
   }>;
 }
 
@@ -2182,6 +2268,32 @@ export async function translateSupportMessages(input: {
     return translateSupportFallback(input);
   }
 }
+/** Birleşik destek / Fastcoin sohbetinden tek mesajı yönetici olarak herkes için siler. */
+export type AdminInboxKind = SupportThreadKind | 'fastcoin';
+
+export interface AdminInboxDeleteResult {
+  ok: boolean;
+  kind: AdminInboxKind;
+  message_id: string;
+  ticket_id?: string;
+  conversation_id?: string;
+  already_deleted?: boolean;
+}
+
+export function adminInboxDeleteMessage(input: {
+  kind: AdminInboxKind;
+  targetId: string;
+  messageId: string;
+  reason?: string | null;
+}): Promise<AdminInboxDeleteResult> {
+  return adminRpc<AdminInboxDeleteResult>('admin_inbox_delete_message', {
+    p_kind: input.kind,
+    p_target_id: input.targetId,
+    p_message_id: input.messageId,
+    p_reason: input.reason ?? null,
+  });
+}
+
 
 /** Yayındaki worker eskiyse 404/“not found” döner; yeni rota bunu kaldırıncaya dek yedek yol kullanılır. */
 function isMissingWorkerRoute(error: unknown): boolean {

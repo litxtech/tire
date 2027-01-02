@@ -246,6 +246,7 @@ const ENTRY_EN: Record<string, string> = {
   bonus: 'Bonus',
   call_spend: 'Call charge',
   call_voice_spend: 'Microphone unlock',
+  message_unlock_spend: 'Chat unlock',
   refund: 'Refund',
   admin_adjustment: 'Admin adjustment',
   task_reward: 'Task reward',

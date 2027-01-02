@@ -3,6 +3,7 @@ export type CoinEntryType =
   | 'bonus'
   | 'call_spend'
   | 'call_voice_spend'
+  | 'message_unlock_spend'
   | 'refund'
   | 'admin_adjustment'
   | 'task_reward'

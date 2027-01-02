@@ -985,6 +985,27 @@ export async function fetchPaymentConfig(): Promise<PaymentConfig> {
   return (await res.json()) as PaymentConfig;
 }
 
+function checkoutTimeout(ms: number): AbortSignal {
+  if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms);
+  const controller = new AbortController();
+  window.setTimeout(() => controller.abort(), ms);
+  return controller.signal;
+}
+
+/** Bölge ve paket tutarına göre ön kontrol; ağ hatası kart reddi sayılmaz. */
+export async function checkCardAvailability(amountMinor: number): Promise<boolean | null> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return null;
+  const res = await fetch(`${env.mediaApiUrl}/payments/card-availability?amountMinor=${amountMinor}`, {
+    headers: { authorization: `Bearer ${session.access_token}` },
+    signal: checkoutTimeout(5000),
+    cache: 'no-store',
+  });
+  if (!res.ok) return null;
+  const data = await res.json() as { available?: boolean | null };
+  return typeof data.available === 'boolean' ? data.available : null;
+}
+
 export interface PurchaseStart {
   paymentId: string;
   status: 'pending' | 'requires_action';
@@ -1044,6 +1065,7 @@ export async function startCoinCharge(
   const locale = typeof navigator !== 'undefined' ? navigator.language : undefined;
   const res = await fetch(`${env.mediaApiUrl}/payments/charge`, {
     method: 'POST',
+    signal: checkoutTimeout(45000),
     headers: {
       authorization: `Bearer ${session.access_token}`,
       'content-type': 'application/json',
@@ -1118,7 +1140,11 @@ export async function fetchCoinPaymentState(
   const suffix = refresh ? '&refresh=1' : '';
   const res = await fetch(
     `${env.mediaApiUrl}/payments/order-status?id=${encodeURIComponent(paymentId)}${suffix}`,
-    { headers: { authorization: `Bearer ${session.access_token}` } },
+    {
+      headers: { authorization: `Bearer ${session.access_token}` },
+      cache: 'no-store',
+      signal: checkoutTimeout(20000),
+    },
   );
   if (!res.ok) return null;
   const payload = (await res.json()) as {

@@ -21,9 +21,10 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { useTabBarBottomInset } from '@/constants/tabBar';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
-import { adminRpc, type AdminMe } from '@/features/admin/api';
+import { adminRpc, type AdminMe, type SupportInboxRow } from '@/features/admin/api';
 import { useAdminQuery } from '@/features/admin/hooks';
-import { useDestekWaiting } from '@/features/admin/useDestekInbox';
+import { useSupportInboxList } from '@/features/admin/useDestekInbox';
+import { OfficialChatRow, TicketRow } from '@/features/admin/SupportRows';
 import { AutoMessageNudgeCard } from '@/features/autoMessage/AutoMessageNudgeCard';
 import { useAutoMessageNudge } from '@/features/autoMessage/useAutoMessageNudge';
 import { fetchBulkSendAccess } from '@/features/bulkMessage/api';
@@ -32,14 +33,18 @@ import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 import { BottomSheet } from '@/features/messages/components/BottomSheet';
 import { clearConversationHistory } from '@/features/messages/api';
+import { leaveRoom } from '@/features/messages/rooms';
 import { ConversationRow } from '@/features/messages/components/ConversationRow';
 import { SheetAction } from '@/features/messages/components/SheetAction';
 import type { ConversationSummary } from '@/features/messages/types';
 import { peerName } from '@/features/messages/utils';
 import { useConversations } from '@/features/messages/useConversations';
 import { primeChatConversation } from '@/features/messages/useChat';
+import { useAdminAccount } from '@/features/security/adminCaptureAccess';
 import { useScreenProtection } from '@/features/security/useScreenProtection';
-import { useFastcoinSellers, useFastcoinTotals } from '@/features/sellers/useFastcoinTeam';
+import { FastcoinInboxRow } from '@/features/sellers/components/FastcoinInboxRow';
+import { sellerPeerName, type SellerInboxEntry } from '@/features/sellers/team';
+import { useFastcoinFocusRefresh, useFastcoinInboxFeed, useFastcoinSellers } from '@/features/sellers/useFastcoinTeam';
 import { FriendSuggestionStrip } from '@/features/suggestions/components/FriendSuggestionStrip';
 import { SupportQuickButton } from '@/features/support/components/SupportQuickEntry';
 import { subscribeTabReset } from '@/features/tabs/tabReset';
@@ -52,38 +57,69 @@ const SEGMENTS: { key: Segment; label: TranslationKey; icon: 'chatbubbles-outlin
   { key: 'calls', label: 'messages.segmentCalls', icon: 'videocam-outline' },
 ];
 
-// Sohbet sıralaması: Sigo'nun sistem odası en üstte, sonra sabitlenenler, sonra
-// son mesaj zamanına göre yeniden eskiye. Eşit zamanlı satırlar (ör. henüz mesajı
-// olmayan sohbetler veya aynı ana düşen toplu mesajlar) kimlikle sabitlenir;
-// sunucu eşitliklerde farklı sıra döndürse bile satırlar iki tazeleme arasında
-// yer değiştirip zıplamaz.
+// Sohbet sıralaması: önce sabitlenmiş sohbetler (en üstte), ardından türüne
+// bakılmadan en son mesaj zamanı yeniden eskiye. Eşit zamanlı satırlar (ör.
+// henüz mesajı olmayan sohbetler veya aynı ana düşen toplu mesajlar) sistem
+// odası ve kimlikle sabitlenir; sunucu eşitliklerde farklı sıra döndürse bile
+// satırlar iki tazeleme arasında yer değiştirip zıplamaz.
 function systemRoomRank(item: ConversationSummary): number {
   return item.systemRoom === 'publishers' ? 0 : 1;
 }
 
+function conversationTime(item: ConversationSummary): number {
+  // Mesajı olmayan yeni grup/oda son mesaj zamanı yerine kuruluş zamanıyla
+  // sıralanır; böylece yeni kurulan bireysel grup listenin dibine gömülmez.
+  const stamp = item.lastMessageAt ?? item.room?.createdAt ?? null;
+  return stamp ? new Date(stamp).getTime() || 0 : 0;
+}
+
 function compareConversations(a: ConversationSummary, b: ConversationSummary): number {
+  if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+  const timeDiff = conversationTime(b) - conversationTime(a);
+  if (timeDiff !== 0) return timeDiff;
   const roomRankDiff = systemRoomRank(a) - systemRoomRank(b);
   if (roomRankDiff !== 0) return roomRankDiff;
-  if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-  const timeDiff =
-    new Date(b.lastMessageAt ?? 0).getTime() - new Date(a.lastMessageAt ?? 0).getTime();
-  if (timeDiff !== 0) return timeDiff;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/** Verilen zaman damgalarının en yenisi (ms); hepsi boşsa 0. */
+function latestTime(...stamps: (string | null | undefined)[]): number {
+  let newest = 0;
+  for (const stamp of stamps) {
+    if (!stamp) continue;
+    const value = new Date(stamp).getTime();
+    if (Number.isFinite(value) && value > newest) newest = value;
+  }
+  return newest;
 }
 
 function compareRecent(a: ConversationSummary, b: ConversationSummary): number {
-  const timeDiff =
-    new Date(b.lastMessageAt ?? 0).getTime() - new Date(a.lastMessageAt ?? 0).getTime();
+  const timeDiff = conversationTime(b) - conversationTime(a);
   if (timeDiff !== 0) return timeDiff;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-function conversationKey(item: ConversationSummary): string {
-  return item.id;
+type UnifiedRow =
+  | { key: string; kind: 'conversation'; time: number; pinned: boolean; item: ConversationSummary }
+  | { key: string; kind: 'support'; time: number; pinned: boolean; item: SupportInboxRow }
+  | { key: string; kind: 'fastcoin'; time: number; pinned: boolean; item: SellerInboxEntry };
+
+function supportRowName(row: SupportInboxRow): string {
+  return (
+    [row.first_name, row.last_name].filter(Boolean).join(' ').trim() || row.username || ''
+  );
+}
+
+function compareUnifiedRows(a: UnifiedRow, b: UnifiedRow): number {
+  // Sabitlenmiş sohbetler her zaman listenin en üstünde durur; kendi
+  // aralarında ve kalan satırlarla yine en son mesaj zamanına göre sıralanır.
+  if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+  if (b.time !== a.time) return b.time - a.time;
+  return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
 }
 
 export default function MessagesScreen() {
-  const { t, formatNumber } = useI18n();
+  const { t } = useI18n();
   const tabBarBottom = useTabBarBottomInset(spacing.lg);
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
@@ -103,11 +139,27 @@ export default function MessagesScreen() {
   // Fastcoin (yetkili satıcı) ekibi: satıcı hesabına gelen sohbetler normal
   // sohbet listesinin üstünde tek bir "Fastcoin Mesajları" düğmesiyle açılır.
   // Erişimi olmayan hesaplarda satıcı listesi boş döner ve düğme hiç çizilmez.
-  const fastcoin = useFastcoinSellers();
-  const fastcoinTotals = useFastcoinTotals(fastcoin.sellers, fastcoin.sellers.length > 0);
-  useScreenProtection('messages:inbox', Boolean(user) && !authLoading, {
-    surface: 'messages_inbox',
+  // Fastcoin (yetkili satıcı) ekibi: satıcı hesabına gelen sohbetler de normal
+  // sohbet listesine karışır; erişimi olmayan hesaplarda satıcı listesi boş döner.
+  const fastcoinOn = useFeature('fastcoin.inbox');
+  const fastcoin = useFastcoinSellers(fastcoinOn);
+  const fastcoinFeed = useFastcoinInboxFeed({
+    sellers: fastcoin.sellers,
+    sellersLoading: fastcoin.loading,
+    scope: 'inbox',
+    search: '',
+    pageSize: 100,
   });
+  useFastcoinFocusRefresh(fastcoinFeed.reload, fastcoin.sellers.length > 0, 20_000);
+  // Yönetici hesaplar sohbet listesinden kanıt alabilsin diye bu ekranda kilit yok.
+  const isAdminAccount = useAdminAccount(user?.id ?? null);
+  useScreenProtection(
+    'messages:inbox',
+    Boolean(user) && !authLoading && !isAdminAccount,
+    {
+      surface: 'messages_inbox',
+    }
+  );
 
   const segmentChatsOn = useFeature('messages.segment_chats');
   const segmentCallsOn = useFeature('messages.segment_calls');
@@ -202,13 +254,15 @@ export default function MessagesScreen() {
   // Destek kutusu (destek talepleri + @sigo sohbetleri) yönetim panelinden
   // kaldırılıp Mesajlar sekmesine taşındı. Düğme yalnızca yetkili yönetici
   // hesaplarında görünür; sayaç da yalnızca onlarda sorgulanır.
+  const supportInboxOn = useFeature('support.inbox');
   const destekOn = Boolean(
-    adminBroadcastFlagOn &&
+    supportInboxOn &&
+      adminBroadcastFlagOn &&
       (adminMe.data?.role === 'super_admin' ||
         adminMe.data?.permissions?.includes('support.view') ||
         adminMe.data?.permissions?.includes('official_messages.view'))
   );
-  const destek = useDestekWaiting(destekOn);
+  const supportList = useSupportInboxList(destekOn, 20_000);
 
   useEffect(() => {
     if (tab === 'archived' && !archivedTabOn) {
@@ -252,17 +306,85 @@ export default function MessagesScreen() {
       .sort(compareConversations);
   }, [items, query, tab]);
 
-  // Son konuşulan kişiler: yeni mesaj geldiğinde sohbet listenin başına geçer,
-  // avatar şeridi de aynı sırayı izler. Odalar şeride girmez: avatarı kişi
-  // değildir ve dokununca DM ekranı değil oda açılır.
-  const recentItems = useMemo(
-    () =>
-      items
-        .filter((item) => !item.archived && item.kind === 'direct')
-        .sort(compareRecent)
-        .slice(0, 12),
-    [items]
-  );
+  // Tek tip sohbet listesi: normal sohbetler, gruplar/odalar, destek talepleri,
+  // @sigo sohbetleri ve Fastcoin sohbetleri türüne bakılmadan en son mesaj
+  // zamanına göre sıralanır (en son gelen en üstte). Destek ve Fastcoin satırları
+  // yalnız "Tümü" sekmesinde, seçim modu kapalıyken katılır; her satırın yanında
+  // tür etiketi ("Destek" / "Fastcoin") görünür.
+  const unifiedRows = useMemo<UnifiedRow[]>(() => {
+    const rows: UnifiedRow[] = visibleItems.map((item) => ({
+      key: `c:${item.id}`,
+      kind: 'conversation',
+      time: conversationTime(item),
+      pinned: item.pinned,
+      item,
+    }));
+    if (tab === 'all' && !selectionMode) {
+      const needle = query.trim().toLowerCase();
+      if (destekOn) {
+        for (const row of supportList.rows) {
+          if (needle) {
+            const hay = [
+              supportRowName(row),
+              row.username ?? '',
+              row.subject ?? '',
+              row.last_preview ?? '',
+            ]
+              .join(' ')
+              .toLowerCase();
+            if (!hay.includes(needle)) continue;
+          }
+          rows.push({
+            key: `s:${row.kind}:${row.id}`,
+            kind: 'support',
+            time: latestTime(row.last_inbound_at, row.last_reply_at, row.last_message_at),
+            pinned: false,
+            item: row,
+          });
+        }
+      }
+      for (const entry of fastcoinOn ? fastcoinFeed.items : []) {
+        // Fastcoin sohbeti listede yalnızca kullanıcı yanıt verdiyse görünür.
+        if ((entry.inboundCount ?? 0) <= 0) continue;
+        if (needle) {
+          const hay = [
+            sellerPeerName(entry),
+            entry.username ?? '',
+            entry.sellerName ?? '',
+            entry.lastPreview ?? '',
+          ]
+            .join(' ')
+            .toLowerCase();
+          if (!hay.includes(needle)) continue;
+        }
+        rows.push({
+          key: `f:${entry.sellerId}:${entry.conversationId}`,
+          kind: 'fastcoin',
+          time: latestTime(entry.lastMessageAt, entry.lastInboundAt, entry.lastReplyAt),
+          pinned: false,
+          item: entry,
+        });
+      }
+    }
+    return rows.sort(compareUnifiedRows);
+  }, [visibleItems, tab, selectionMode, query, destekOn, supportList.rows, fastcoinOn, fastcoinFeed.items]);
+
+  // Üstteki kısayol avatarları: son konuşulan kişiler ve gruplar/odalar.
+  // Yeni mesaj geldiğinde satır listenin başına geçer, avatar şeridi de aynı
+  // sırayı izler. Gruplar her zaman şeritte yer alır (en fazla 8 oda + 12 DM);
+  // dokununca DM değil ilgili oda ekranı açılır.
+  const recentItems = useMemo(() => {
+    const active = items.filter((item) => !item.archived);
+    const rooms = active
+      .filter((item) => item.kind !== 'direct')
+      .sort(compareRecent)
+      .slice(0, 8);
+    const directs = active
+      .filter((item) => item.kind === 'direct')
+      .sort(compareRecent)
+      .slice(0, 12);
+    return [...rooms, ...directs].sort(compareRecent);
+  }, [items]);
 
   const toggleSelect = useCallback((id: string) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((entry) => entry !== id) : [...prev, id]));
@@ -271,7 +393,9 @@ export default function MessagesScreen() {
   const handleRowPress = useCallback(
     (conversation: ConversationSummary) => {
       if (selectionMode) {
-        toggleSelect(conversation.id);
+        // Toplu silme yalnız bire bir sohbetlere uygulanır; gruplar bu yolla
+        // silinmez, tek tek uzun basma menüsünden onayla ayrılınır.
+        if (conversation.kind === 'direct') toggleSelect(conversation.id);
         return;
       }
       // Oda satırı kendi ekranında açılır: DM ekranı (fiyat, arama, profil)
@@ -289,7 +413,7 @@ export default function MessagesScreen() {
   const handleRowLongPress = useCallback(
     (conversation: ConversationSummary) => {
       if (selectionMode) {
-        toggleSelect(conversation.id);
+        if (conversation.kind === 'direct') toggleSelect(conversation.id);
         return;
       }
       setActionItem(conversation);
@@ -297,20 +421,81 @@ export default function MessagesScreen() {
     [selectionMode, toggleSelect]
   );
 
+  const handleSupportPress = useCallback(
+    (row: SupportInboxRow) => {
+      const href =
+        row.kind === 'official'
+          ? `/destek/official?conversation=${encodeURIComponent(row.id)}`
+          : `/destek/ticket?ticket=${encodeURIComponent(row.id)}`;
+      router.push(href);
+    },
+    [router]
+  );
+
+  const handleFastcoinPress = useCallback(
+    (entry: SellerInboxEntry) => {
+      router.push({
+        pathname: '/fastcoin/[sellerId]/[conversationId]',
+        params: {
+          sellerId: entry.sellerId,
+          conversationId: entry.conversationId,
+          sellerName: entry.sellerName,
+          peerName: sellerPeerName(entry),
+        },
+      });
+    },
+    [router]
+  );
+
   // Satır çizici referansı sabittir: arama yazmak, seçim durumu gibi listeden
   // bağımsız durum değişimleri satırların (avatar, rozet, önizleme) yeniden
   // çizilmesine yol açmaz.
-  const renderConversation = useCallback(
-    ({ item }: { item: ConversationSummary }) => (
-      <ConversationRow
-        conversation={item}
-        selectable={selectionMode}
-        selected={selectedIds.includes(item.id)}
-        onPress={handleRowPress}
-        onLongPress={handleRowLongPress}
-      />
-    ),
-    [selectionMode, selectedIds, handleRowPress, handleRowLongPress]
+  const renderUnified = useCallback(
+    ({ item }: { item: UnifiedRow }) => {
+      if (item.kind === 'conversation') {
+        return (
+          <ConversationRow
+            conversation={item.item}
+            selectable={selectionMode && item.item.kind === 'direct'}
+            selected={selectedIds.includes(item.item.id)}
+            onPress={handleRowPress}
+            onLongPress={handleRowLongPress}
+          />
+        );
+      }
+      if (item.kind === 'support') {
+        const badgeLabel = t('messages.badgeSupport');
+        return item.item.kind === 'official' ? (
+          <OfficialChatRow
+            row={item.item}
+            badgeLabel={badgeLabel}
+            onOpen={() => handleSupportPress(item.item)}
+          />
+        ) : (
+          <TicketRow
+            row={item.item}
+            badgeLabel={badgeLabel}
+            onOpen={() => handleSupportPress(item.item)}
+          />
+        );
+      }
+      return (
+        <FastcoinInboxRow
+          entry={item.item}
+          badgeLabel={t('messages.badgeFastcoin')}
+          onPress={handleFastcoinPress}
+        />
+      );
+    },
+    [
+      selectionMode,
+      selectedIds,
+      handleRowPress,
+      handleRowLongPress,
+      handleSupportPress,
+      handleFastcoinPress,
+      t,
+    ]
   );
 
   function exitSelection() {
@@ -326,7 +511,11 @@ export default function MessagesScreen() {
   }
 
   function toggleSelectAll() {
-    const ids = visibleItems.map((item) => item.id);
+    // "Tümünü seç" yalnız bire bir sohbetleri kapsar; grup ve ajans odaları
+    // toplu silmede yer almaz.
+    const ids = visibleItems
+      .filter((item) => item.kind === 'direct')
+      .map((item) => item.id);
     setSelectedIds((prev) => (prev.length === ids.length ? [] : ids));
   }
 
@@ -367,12 +556,35 @@ export default function MessagesScreen() {
 
   function confirmDeleteChat(conversation: ConversationSummary) {
     setActionItem(null);
+    if (conversation.kind !== 'direct') {
+      confirmLeaveGroup(conversation);
+      return;
+    }
     Alert.alert(t('messages.deleteChatTitle'), t('messages.deleteChatBody'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('messages.delete'),
         style: 'destructive',
         onPress: () => runDelete([conversation.id]),
+      },
+    ]);
+  }
+
+  /** Grup/ajans odasını silmek üyelikten ayrılmaktır: önce onay kartı açılır. */
+  function confirmLeaveGroup(conversation: ConversationSummary) {
+    setActionItem(null);
+    Alert.alert(t('messages.leaveGroupTitle'), t('messages.leaveGroupBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('messages.leaveGroupConfirm'),
+        style: 'destructive',
+        onPress: () => {
+          setBusy(true);
+          void leaveRoom(conversation.id)
+            .then(() => reload())
+            .catch(() => Alert.alert(t('messages.errorTitle'), t('rooms.leaveFailed')))
+            .finally(() => setBusy(false));
+        },
       },
     ]);
   }
@@ -397,8 +609,12 @@ export default function MessagesScreen() {
   }
 
   function confirmBulkDelete() {
-    if (!selectedIds.length) return;
-    const count = selectedIds.length;
+    // Grup/ajans odaları toplu silmeye asla dahil edilmez.
+    const directIds = selectedIds.filter((id) =>
+      items.some((item) => item.id === id && item.kind === 'direct')
+    );
+    if (!directIds.length) return;
+    const count = directIds.length;
     Alert.alert(
       t('messages.deleteChatsTitle'),
       t('messages.deleteChatsBody', { count }),
@@ -407,7 +623,7 @@ export default function MessagesScreen() {
         {
           text: t('messages.delete'),
           style: 'destructive',
-          onPress: () => runDelete([...selectedIds]),
+          onPress: () => runDelete(directIds),
         },
       ]
     );
@@ -620,7 +836,11 @@ export default function MessagesScreen() {
                 contentContainerStyle={{ gap: spacing.md, paddingVertical: spacing.xs }}
               >
                 {recentItems.map((conversation) => {
-                  const name = peerName(conversation.peer);
+                  const isRoom = conversation.kind !== 'direct';
+                  const room = conversation.room;
+                  const name = isRoom
+                    ? room?.title?.trim() || t('rooms.title')
+                    : peerName(conversation.peer);
                   const unread = conversation.unreadCount > 0;
                   return (
                     <Pressable
@@ -628,6 +848,10 @@ export default function MessagesScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={name}
                       onPress={() => {
+                        if (isRoom) {
+                          router.push({ pathname: '/rooms/[id]', params: { id: conversation.id } });
+                          return;
+                        }
                         primeChatConversation(user?.id ?? null, conversation);
                         router.push({ pathname: '/chat/[id]', params: { id: conversation.id } });
                       }}
@@ -642,11 +866,35 @@ export default function MessagesScreen() {
                         }}
                       >
                         <Avatar
-                          uri={conversation.peer.avatarUrl}
+                          uri={
+                            isRoom
+                              ? room?.avatarUrl ?? room?.agencyLogoUrl ?? null
+                              : conversation.peer.avatarUrl
+                          }
                           name={name}
                           size={54}
-                          userId={conversation.peer.id}
+                          userId={isRoom ? null : conversation.peer.id}
                         />
+                        {isRoom ? (
+                          <View
+                            pointerEvents="none"
+                            style={{
+                              position: 'absolute',
+                              right: -1,
+                              bottom: -1,
+                              width: 20,
+                              height: 20,
+                              borderRadius: 10,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              backgroundColor: colors.accent,
+                              borderWidth: 2,
+                              borderColor: colors.background,
+                            }}
+                          >
+                            <Ionicons name="people" size={10} color={colors.onPrimary} />
+                          </View>
+                        ) : null}
                       </View>
                       <AppText
                         variant="caption"
@@ -864,8 +1112,8 @@ export default function MessagesScreen() {
             </>
           ) : (
             <FlatList
-              data={visibleItems}
-              keyExtractor={conversationKey}
+              data={unifiedRows}
+              keyExtractor={(item) => item.key}
               contentContainerStyle={{
                 paddingHorizontal: spacing.xl,
                 paddingBottom: tabBarBottom,
@@ -877,8 +1125,8 @@ export default function MessagesScreen() {
                   onRefresh={() => {
                     setSuggestionsReload((value) => value + 1);
                     void refresh();
-                    fastcoinTotals.reload();
-                    destek.reload();
+                    void fastcoinFeed.reload();
+                    supportList.reload();
                   }}
                   tintColor={colors.accent}
                 />
@@ -899,150 +1147,6 @@ export default function MessagesScreen() {
               ListHeaderComponent={
                 <>
                   {!selectionMode ? chatsListHeader : null}
-                  {!selectionMode && tab === 'all' && destekOn ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        destek.waiting > 0
-                          ? `Destek, ${formatNumber(destek.waiting)} yanıt bekliyor`
-                          : 'Destek'
-                      }
-                      onPress={() => router.push('/destek')}
-                      style={({ pressed }) => ({
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: spacing.sm,
-                        marginTop: spacing.md,
-                        paddingHorizontal: spacing.md,
-                        paddingVertical: spacing.sm + 2,
-                        borderRadius: radius.lg,
-                        borderWidth: 1,
-                        borderColor: colors.border,
-                        backgroundColor: colors.surface,
-                        opacity: pressed ? 0.75 : 1,
-                      })}
-                    >
-                      <View
-                        style={{
-                          width: 34,
-                          height: 34,
-                          borderRadius: 17,
-                          backgroundColor: colors.accentSoft,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <Ionicons name="help-buoy-outline" size={17} color={colors.accent} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <AppText style={{ fontWeight: '600' }} numberOfLines={1}>
-                          Destek
-                        </AppText>
-                        {destek.waiting > 0 ? (
-                          <AppText variant="caption" color={colors.accent} numberOfLines={1}>
-                            {formatNumber(destek.waiting)} yanıt bekliyor
-                          </AppText>
-                        ) : destek.unread > 0 ? (
-                          <AppText variant="caption" color={colors.accent} numberOfLines={1}>
-                            {formatNumber(destek.unread)} okunmamış mesaj
-                          </AppText>
-                        ) : (
-                          <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
-                            Destek talepleri ve mesajlar
-                          </AppText>
-                        )}
-                      </View>
-                      {destek.waiting > 0 ? (
-                        <View
-                          style={{
-                            minWidth: 22,
-                            height: 22,
-                            borderRadius: 11,
-                            paddingHorizontal: 6,
-                            backgroundColor: colors.accent,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <AppText
-                            style={{ fontSize: 11, fontWeight: '700', color: colors.onPrimary }}
-                          >
-                            {destek.waiting > 99 ? '99+' : formatNumber(destek.waiting)}
-                          </AppText>
-                        </View>
-                      ) : null}
-                      <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-                    </Pressable>
-                  ) : null}
-                  {!selectionMode && tab === 'all' && fastcoin.sellers.length > 0 ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        fastcoinTotals.unread > 0
-                          ? `${t('fastcoin.team.inboxTitle')}, ${t('fastcoin.team.unreadCount', { count: fastcoinTotals.unread })}`
-                          : t('fastcoin.team.inboxTitle')
-                      }
-                      onPress={() => router.push('/fastcoin')}
-                      style={({ pressed }) => ({
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: spacing.sm,
-                        marginTop: spacing.md,
-                        paddingHorizontal: spacing.md,
-                        paddingVertical: spacing.sm + 2,
-                        borderRadius: radius.lg,
-                        borderWidth: 1,
-                        borderColor: colors.border,
-                        backgroundColor: colors.surface,
-                        opacity: pressed ? 0.75 : 1,
-                      })}
-                    >
-                      <View
-                        style={{
-                          width: 34,
-                          height: 34,
-                          borderRadius: 17,
-                          backgroundColor: colors.accentSoft,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <Ionicons name="flash" size={17} color={colors.accent} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <AppText style={{ fontWeight: '600' }} numberOfLines={1}>
-                          {t('fastcoin.team.inboxTitle')}
-                        </AppText>
-                        {fastcoinTotals.unread > 0 ? (
-                          <AppText variant="caption" color={colors.accent} numberOfLines={1}>
-                            {t('fastcoin.team.unreadCount', { count: fastcoinTotals.unread })}
-                          </AppText>
-                        ) : null}
-                      </View>
-                      {fastcoinTotals.unread > 0 ? (
-                        <View
-                          style={{
-                            minWidth: 22,
-                            height: 22,
-                            borderRadius: 11,
-                            paddingHorizontal: 6,
-                            backgroundColor: colors.accent,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <AppText
-                            style={{ fontSize: 11, fontWeight: '700', color: colors.onPrimary }}
-                          >
-                            {fastcoinTotals.unread > 99
-                              ? '99+'
-                              : formatNumber(fastcoinTotals.unread)}
-                          </AppText>
-                        </View>
-                      ) : null}
-                      <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-                    </Pressable>
-                  ) : null}
                   {showAutoNudge ? (
                     <AutoMessageNudgeCard
                       onOpen={() => router.push('/settings/auto-message')}
@@ -1060,8 +1164,17 @@ export default function MessagesScreen() {
                   ) : null}
                 </>
               }
-              renderItem={renderConversation}
+              renderItem={renderUnified}
               ListEmptyComponent={
+                (destekOn && supportList.rows.length === 0 && supportList.loading) ||
+                (fastcoinOn &&
+                  fastcoin.sellers.length > 0 &&
+                  fastcoinFeed.items.length === 0 &&
+                  fastcoinFeed.loading) ? (
+                  <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xxl }}>
+                    <ActivityIndicator color={colors.accent} />
+                  </View>
+                ) : (
                 <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.xxl }}>
                   <View
                     style={{
@@ -1098,6 +1211,7 @@ export default function MessagesScreen() {
                     />
                   ) : null}
                 </View>
+                )
               }
             />
           )}
@@ -1111,8 +1225,8 @@ export default function MessagesScreen() {
       >
         {actionItem ? (
           <>
-            {/* Sistem odası (Sigo Yayıncılar) listenin başına sabittir:
-                kaldırılamaz, silinemez; yalnız susturulabilir. */}
+            {/* Sistem odası (Sigo Yayıncılar) kaldırılamaz, silinemez;
+                yalnız susturulabilir. */}
             {actionItem.systemRoom === 'publishers' ? (
               <View
                 style={{
@@ -1192,12 +1306,21 @@ export default function MessagesScreen() {
               />
             ) : null}
             {deleteOn && actionItem.systemRoom !== 'publishers' ? (
-            <SheetAction
-              icon="trash-outline"
-              label={t('messages.deleteChat')}
-              tone="danger"
-              onPress={() => confirmDeleteChat(actionItem)}
-            />
+              actionItem.kind === 'direct' ? (
+                <SheetAction
+                  icon="trash-outline"
+                  label={t('messages.deleteChat')}
+                  tone="danger"
+                  onPress={() => confirmDeleteChat(actionItem)}
+                />
+              ) : (
+                <SheetAction
+                  icon="exit-outline"
+                  label={t('messages.deleteGroup')}
+                  tone="danger"
+                  onPress={() => confirmLeaveGroup(actionItem)}
+                />
+              )
             ) : null}
             {/* Grup sohbetini temizle: geçmiş yalnız bu kullanıcı için silinir,
                 oda listede kalır. Sistem odasında da (Sigo Yayıncılar) geçerli;

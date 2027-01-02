@@ -223,6 +223,16 @@ export function firstWebLink(body: string | null | undefined): MessageLink | nul
   return null;
 }
 
+/**
+ * Panoya kopyalanacak adres: web bağlantısında tam URL, e-postada `mailto:`
+ * öneki olmadan yalın adres. Kullanıcı kopyaladığı metni başka bir yere
+ * yapıştırırken önek görmez.
+ */
+export function linkCopyValue(link: MessageLink): string {
+  if (link.kind === 'email') return link.raw.replace(/^mailto:/i, '');
+  return link.href;
+}
+
 /** Uzun basma menüsünde gösterilecek bağlantılar (birden fazlaysa menü açılmaz). */
 export function messageLinks(body: string | null | undefined): MessageLink[] {
   const links: MessageLink[] = [];

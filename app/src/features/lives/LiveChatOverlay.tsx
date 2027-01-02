@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
 import { PulseDot } from '@/components/ui/PulseDot';
-import { radius, spacing } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
 import { GIFT_BY_ID, GIFT_IMAGES, GIFT_NAME_KEYS } from '@/features/gifts/catalog';
 import { LinkedText } from '@/features/messages/components/LinkedText';
 import { NEEDS_MANUAL_LIFT, useKeyboardLift } from '@/features/messages/useKeyboardLift';
@@ -87,7 +87,7 @@ export function LiveChatOverlay(props: LiveChatOverlayProps) {
   const insets = useSafeAreaInsets();
   const { height: screen } = useWindowDimensions();
   const { t, language } = useI18n();
-  const { lift, height: keyboard } = useKeyboardLift();
+  const { lift, height: keyboard } = useKeyboardLift({ nativeDriver: true });
   const [composing, setComposing] = useState(false);
   const heightAnim = useRef(new Animated.Value(0)).current;
 
@@ -206,13 +206,27 @@ export function LiveChatOverlay(props: LiveChatOverlayProps) {
         onPress={onCloseDismiss(props.onClose)}
         style={{ flex: 1 }}
       />
+      {/* Klavye kaldırması native transform, panel yüksekliği JS sürücüyle
+          AYRI görünümlerde yürür (görüntülü görüşme sohbetiyle aynı desen):
+          ikisi aynı Animated.View'de karışınca "moved to native" hatası ya da
+          native düğümün JS güncellemesini gölgelemesi oluşabiliyordu. */}
       <Animated.View
         pointerEvents="box-none"
-        style={[chatStyles.overlay, { height: heightAnim, bottom: lift }]}
+        style={[
+          chatStyles.overlay,
+          {
+            bottom: 0,
+            transform: [
+              { translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [0, -1] }) },
+            ],
+          },
+        ]}
       >
-        <View style={styles.card}>
-          <ChatBody {...props} bottomSafe={bottomSafe} onComposingChange={setComposing} />
-        </View>
+        <Animated.View pointerEvents="box-none" style={{ height: heightAnim }}>
+          <View style={styles.card}>
+            <ChatBody {...props} bottomSafe={bottomSafe} onComposingChange={setComposing} />
+          </View>
+        </Animated.View>
       </Animated.View>
     </View>
   );
@@ -568,14 +582,11 @@ function fallbackProfile(message: LiveChatMessage): LiveChatProfile & { id: stri
 // Canlı sohbet kartı görüşmeden daha derli topludur: kendi yuvarlatılmış
 // cam yüzeyi vardır, PK pencerelerini kapatmaz; satır aralıkları sıkıdır.
 const styles = StyleSheet.create({
+  // Baloncuklar videonun üzerinde doğrudan durur; arkalarındaki yarı saydam
+  // kart kaldırıldı, böylece balonlar daha temiz görünür.
   card: {
     flex: 1,
     marginHorizontal: spacing.sm,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
-    backgroundColor: 'rgba(8,10,18,0.68)',
-    overflow: 'hidden',
   },
   listContent: {
     gap: 6,

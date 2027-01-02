@@ -9,6 +9,7 @@ import {
   CHARACTER_LIVE_SUBJECT_TOP,
 } from '@/features/avatarBuilder/catalog';
 import { useReduceMotion } from '@/features/avatarBuilder/useReduceMotion';
+import { useDecorativeMotion } from '@/hooks/useDecorativeMotion';
 import { useI18n, type TranslationKey } from '@/i18n';
 import {
   dismissCharacterNotice,
@@ -91,6 +92,8 @@ interface NoticeBubbleProps {
 function NoticeBubble({ notice, cardLeft, cardTop, cardWidth, delay, onOpen }: NoticeBubbleProps) {
   const { t } = useI18n();
   const reduceMotion = useReduceMotion();
+  // El rozeti nabzı ve kart süzülmesi ekran odakta değilken durur.
+  const decorative = useDecorativeMotion();
   const meta = KIND_META[notice.kind];
   const [appear] = useState(() => new Animated.Value(reduceMotion ? 1 : 0));
   const [pulse] = useState(() => new Animated.Value(0));
@@ -119,7 +122,7 @@ function NoticeBubble({ notice, cardLeft, cardTop, cardWidth, delay, onOpen }: N
 
   // El rozeti nabız atar, kart çok hafif süzülür: "burada bir şey var" hissi.
   useEffect(() => {
-    if (reduceMotion) {
+    if (reduceMotion || !decorative) {
       pulse.stopAnimation();
       pulse.setValue(0);
       float.stopAnimation();
@@ -167,7 +170,7 @@ function NoticeBubble({ notice, cardLeft, cardTop, cardWidth, delay, onOpen }: N
       pulseLoop.stop();
       floatLoop.stop();
     };
-  }, [delay, float, pulse, reduceMotion]);
+  }, [decorative, delay, float, pulse, reduceMotion]);
 
   const cardStyle = {
     opacity: appear.interpolate({ inputRange: [0, 0.22, 1], outputRange: [0, 1, 1] }),

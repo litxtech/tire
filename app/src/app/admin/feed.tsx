@@ -3,6 +3,7 @@ import { Image, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
+import { useAdminTabGate } from '@/features/admin/tabGate';
 import {
   adminRpc,
   type CursorPage,
@@ -44,11 +45,18 @@ const TABS = [
 ];
 
 export default function AdminFeedScreen() {
-  const [tab, setTab] = useState('overview');
+  const [rawTab, setTab] = useState('overview');
+  const canTab = useAdminTabGate('feed');
+  const visibleTabs = TABS.filter((item) => canTab(item.key));
+  // Sekme bazlı yasak (Admin Yetkileri > Ekran sekmeleri). Tümü kapatılırsa
+  // ekran tek sekmeyle çalışmaya devam eder; tamamen kapatmak için ana
+  // özellik iznini kaldırın.
+  const tab = (canTab(rawTab) ? rawTab : visibleTabs[0]?.key ?? rawTab);
+
   return (
     <AdminPage>
       <AdminHeader title="Keşfet ve Gönderiler" subtitle="Akış ayarları, gönderi moderasyonu" />
-      <TabsBar tabs={TABS} value={tab} onChange={setTab} />
+      <TabsBar tabs={visibleTabs} value={tab} onChange={setTab} />
       <View style={{ flex: 1 }}>{tab === 'overview' ? <Overview /> : tab === 'posts' ? <Posts /> : <Reports />}</View>
     </AdminPage>
   );

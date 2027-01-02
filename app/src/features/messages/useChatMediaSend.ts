@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { compressImage, compressVideo, type CompressResult } from '@/features/media/compress';
 import { uploadFileWithProgress, type UploadHandle } from '@/features/media/uploadFile';
 import type { UploadedMedia } from '@/features/media/upload';
+import { createViewOncePreview } from './viewOnce';
 
 export type ChatMediaKind = 'image' | 'video';
 export const MAX_CHAT_MEDIA = 20;
@@ -21,6 +22,8 @@ export interface ChatMediaAsset {
   width?: number;
   height?: number;
   durationMs?: number;
+  /** Tek kullanımlık (view once) fotoğraf/video olarak gönderilecek. */
+  viewOnce?: boolean;
 }
 
 export interface ChatMediaDestination {
@@ -33,6 +36,10 @@ export interface ChatMediaDestination {
   durationMs?: number;
   width?: number;
   height?: number;
+  /** Tek kullanımlık (view once) olarak gönderilecek. */
+  viewOnce?: boolean;
+  /** Tek kullanımlık kartta gösterilecek bulanık önizleme (data URI). */
+  preview?: string;
 }
 
 export interface ChatMediaGroupDestination {
@@ -83,6 +90,7 @@ interface MediaJob {
   phase: ChatMediaPhase;
   progress: number;
   compressed: CompressResult | null;
+  preview: string | null;
   uploaded: UploadedMedia | null;
   errorDetail: string | null;
   cancelled: boolean;
@@ -227,6 +235,8 @@ export function useChatMediaSend(
         durationMs: job.asset.kind === 'video' ? job.asset.durationMs : undefined,
         width: job.asset.width,
         height: job.asset.height,
+        viewOnce: job.asset.viewOnce || undefined,
+        preview: job.preview ?? undefined,
       }));
 
       try {
@@ -313,6 +323,13 @@ export function useChatMediaSend(
           if (job.cancelled) return;
         }
 
+        // Tek kullanımlık kartın bulanık karesi sıkıştırılmış dosyadan üretilir;
+        // URL değildir, yalnızca 24 px JPEG base64'tür ve yüklemeden önce hazırdır.
+        if (job.asset.viewOnce && !job.preview && job.compressed) {
+          job.preview = await createViewOncePreview(job.asset.kind, job.compressed.uri);
+          if (job.cancelled) return;
+        }
+
         if (!job.uploaded) {
           patch(job, { phase: 'uploading', progress: 0 });
           const handle = uploadFileWithProgress(
@@ -355,7 +372,7 @@ export function useChatMediaSend(
   );
 
   const start = useCallback(
-    (assets: ChatMediaAsset[]) => {
+    (assets: ChatMediaAsset[], replyToId: string | null = null) => {
       if (assets.length === 0) return;
       const groupId = `group-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
       const jobs: MediaJob[] = assets.slice(0, MAX_CHAT_MEDIA).map((asset, index) => ({
@@ -365,6 +382,7 @@ export function useChatMediaSend(
         phase: 'compressing',
         progress: 0,
         compressed: null,
+        preview: null,
         uploaded: null,
         errorDetail: null,
         cancelled: false,
@@ -376,7 +394,7 @@ export function useChatMediaSend(
         id: groupId,
         kind: assets.some((asset) => asset.kind === 'image') ? 'image' : 'video',
         body: null,
-        replyToId: null,
+        replyToId,
         jobs,
         sending: false,
       };

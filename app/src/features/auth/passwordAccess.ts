@@ -18,6 +18,8 @@ export interface PasswordAccess {
  * şifre sorulmadan yeni şifre belirleyebilir ve sonrasında aynı e-posta ile
  * şifre girerek oturum açabilir.
  */
+const HIDDEN_EMAIL_RE = /^unlinked\+[a-z0-9]{16,32}@id\.sigochat\.com$/i;
+
 export function resolvePasswordAccess(user: PasswordAccessInput | null | undefined): PasswordAccess {
   const identityProviders = (user?.identities ?? [])
     .map((identity) => identity?.provider)
@@ -26,8 +28,9 @@ export function resolvePasswordAccess(user: PasswordAccessInput | null | undefin
     typeof user?.app_metadata?.provider === 'string' ? user.app_metadata.provider : null;
   const providers =
     identityProviders.length > 0 ? identityProviders : metadataProvider ? [metadataProvider] : [];
-  const hasPasswordIdentity = providers.includes('email');
-  const hasEmailAddress = Boolean(user?.email && user.email.trim().length > 0);
+  const rawEmail = user?.email?.trim() ?? '';
+  const hasEmailAddress = rawEmail.length > 0 && !HIDDEN_EMAIL_RE.test(rawEmail);
+  const hasPasswordIdentity = providers.includes('email') && hasEmailAddress;
   const hasProvider = providers.length > 0;
   return {
     canChangePassword: hasEmailAddress && hasProvider,

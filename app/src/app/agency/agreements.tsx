@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { View } from 'react-native';
@@ -16,6 +17,14 @@ import { EmptyState, ErrorBlock, LoadingBlock } from '@/features/agency/ui';
  * `kind` parametresiyle gelindiğinde yalnızca seçilen sözleşme açılır.
  */
 export default function AgencyAgreementsScreen() {
+  return (
+    <FeatureGuard feature="agency.agreements" fallback="/agency">
+      <AgencyAgreementsScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyAgreementsScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const params = useLocalSearchParams<{ agencyId?: string; kind?: string }>();

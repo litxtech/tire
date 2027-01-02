@@ -2,6 +2,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
 import { Animated, AppState, Easing, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useDecorativeMotion } from '@/hooks/useDecorativeMotion';
 import { AppText } from './AppText';
 import { useI18n } from '@/i18n';
 
@@ -149,11 +150,15 @@ export function RichBadge({ size = 'sm', iconOnly = false, animated = true, styl
   const dims = SIZES[size];
   const label = t('rich.badge');
 
+  // Paylaşılan rozet döngüleri yalnızca ekran odaktayken ve uygulama ön
+  // plandayken döner; arka plana kalan sayfalardaki rozetler durur.
+  const motion = useDecorativeMotion();
+
   useEffect(() => {
-    if (!animated) return undefined;
+    if (!animated || !motion) return undefined;
     retainRichAnimations();
     return () => releaseRichAnimations();
-  }, [animated]);
+  }, [animated, motion]);
 
   // Parlama bandı, yazı uzunluğuna göre tahmini rozet genişliğini aşıp sağdan çıkar.
   const estimatedWidth = Math.round(

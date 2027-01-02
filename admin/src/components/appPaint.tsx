@@ -39,7 +39,12 @@ interface Look {
     | 'category'
     | 'livechip'
     | 'activity'
-    | 'mostsearched';
+    | 'mostsearched'
+    | 'callbtn'
+    | 'callend'
+    | 'callcoin'
+    | 'callchat'
+    | 'callgift';
 }
 
 /** Öğe anahtarı → uygulamadaki görünüm. Yeniden adlandırılabilir öğelerde etiket yerini alabilir. */
@@ -56,6 +61,7 @@ const LOOK: Record<string, Look> = {
   'discover.brand': { label: 'Sigo', tone: 'brand' },
   'discover.star': { label: 'STAR', icon: 'official', tone: 'star' },
   'discover.support': { label: 'Destek', icon: 'support', tone: 'quick' },
+  'discover.whatsapp': { label: 'WhatsApp', icon: 'chat', tone: 'quick' },
   'discover.coin_chip': { label: '1.250', tone: 'coin' },
   'discover.wealth': { label: 'Zenginler', icon: 'trophy', tone: 'quick' },
   'discover.world_clock': { label: 'Dünya saati', icon: 'localization', tone: 'quick' },
@@ -87,6 +93,17 @@ const LOOK: Record<string, Look> = {
   'profile.stats_strip': { label: 'İstatistik', icon: 'activity', tone: 'card' },
   'profile.activity_stats': { label: 'Hareketlerim', icon: 'activity', tone: 'activity' },
   'profile.star_section': { label: 'SIGO STAR', icon: 'official', tone: 'card' },
+
+  // Görüntülü görüşme kontrolleri (canlı call ekranının aynası).
+  'call.coin': { label: '1.250 coin', icon: 'wallet', tone: 'callcoin' },
+  'call.minimize': { label: 'Küçült', icon: 'chevronDown', tone: 'callbtn' },
+  'call.report': { label: 'Bildir', icon: 'reports', tone: 'callbtn' },
+  'call.flip': { label: 'Kamera çevir', icon: 'camera', tone: 'callbtn' },
+  'call.camera': { label: 'Kamera', icon: 'video', tone: 'callbtn' },
+  'call.end': { label: 'Görüşmeyi bitir', icon: 'calls', tone: 'callend' },
+  'call.chat_input': { label: 'Mesaj yaz…', icon: 'chat', tone: 'callchat' },
+  'call.voice': { label: 'Sesli mesaj', icon: 'recording', tone: 'callbtn' },
+  'call.gift': { label: 'Hediye', icon: 'gift', tone: 'callgift' },
 };
 
 export const COUNTRY_CHIPS = ['Tümü', 'Türkiye', 'Almanya', 'Hollanda', 'ABD', 'İngiltere', 'Azerbaycan'];
@@ -152,6 +169,121 @@ export function AppPaint({
   const tap = interactive ? { onClick: () => onPick?.(key) } : { tabIndex: -1 };
   const shape = boxed ? ' boxed' : '';
   const named = labels ? ' has-label' : '';
+
+  if (key.startsWith('call.')) {
+    const factor = resolved.size === 'sm' ? 0.82 : resolved.size === 'lg' ? 1.2 : 1;
+    const callShape =
+      resolved.shape && resolved.shape !== 'default' ? ` as-call-shape-${resolved.shape}` : '';
+    const callSize = ` as-call-size-${resolved.size ?? 'md'}`;
+    const box = (base: number) => {
+      if (boxed) return undefined;
+      const dim = Math.round(base * factor);
+      let borderRadius = Math.round(dim / 2);
+      if (resolved.shape === 'circle' || resolved.shape === 'pill') borderRadius = 999;
+      else if (resolved.shape === 'compact') borderRadius = 12;
+      return { width: dim, height: dim, borderRadius };
+    };
+
+    if (key === 'call.coin') {
+      const padV = Math.round(8 * factor);
+      const padH = Math.round(12 * factor);
+      return (
+        <button
+          type="button"
+          className={`as-call-coin${state}${shape}${callShape}${callSize}`}
+          {...tap}
+          title={title}
+          style={
+            boxed
+              ? undefined
+              : {
+                  padding: `${padV}px ${padH}px`,
+                  gap: Math.round(6 * factor),
+                  fontSize: Math.round(13 * factor),
+                }
+          }
+        >
+          <span className="as-call-coin-dot" />
+          <strong>1.250</strong>
+          <em>coin</em>
+          <span className="as-call-coin-plus">+</span>
+        </button>
+      );
+    }
+
+    if (key === 'call.chat_input') {
+      return (
+        <button
+          type="button"
+          className={`as-call-chat${state}${shape}${callShape}${callSize}`}
+          {...tap}
+          title={title}
+          style={
+            boxed
+              ? undefined
+              : {
+                  height: Math.round(44 * factor),
+                  paddingLeft: Math.round(14 * factor),
+                  paddingRight: Math.round(7 * factor),
+                  gap: Math.round(8 * factor),
+                  fontSize: Math.round(12.5 * factor),
+                }
+          }
+        >
+          <Icon name="chat" size={Math.round(17 * factor)} />
+          <span className="as-call-chat-text">Mesaj yaz…</span>
+          <span className="as-call-chat-send">
+            <Icon name="chevronRight" size={Math.round(13 * factor)} />
+          </span>
+        </button>
+      );
+    }
+
+    const base =
+      key === 'call.end'
+        ? 48
+        : key === 'call.voice' || key === 'call.gift'
+          ? 48
+          : key === 'call.minimize'
+            ? 36
+            : key === 'call.report'
+              ? 32
+              : 44;
+    const iconBase =
+      key === 'call.end'
+        ? 20
+        : key === 'call.voice' || key === 'call.gift'
+          ? 19
+          : key === 'call.minimize'
+            ? 19
+            : key === 'call.report'
+              ? 14
+              : 18;
+    const extras =
+      key === 'call.end'
+        ? ' as-call-end'
+        : key === 'call.gift'
+          ? ' as-call-gift'
+          : key === 'call.report'
+            ? ' as-call-report'
+            : key === 'call.minimize'
+              ? ' as-call-minimize'
+              : key === 'call.voice'
+                ? ' as-call-voice'
+                : '';
+    return (
+      <button
+        type="button"
+        className={`as-call-btn${extras}${state}${shape}${callShape}${callSize}`}
+        {...tap}
+        title={title}
+        style={box(base)}
+      >
+        <Icon name={look?.icon ?? 'calls'} size={Math.round(iconBase * factor)} />
+        {key === 'call.voice' ? <span className="as-call-voice-badge">5</span> : null}
+      </button>
+    );
+  }
 
   if (tone === 'brand') {
     // Uygulamanın marka satırı yalnız logodur (36×29); yaş mührü yanında durur.

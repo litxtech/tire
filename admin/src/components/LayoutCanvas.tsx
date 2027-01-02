@@ -1004,6 +1004,31 @@ export function LayoutCanvas({
           </div>
         ) : null}
 
+        {active === 'call' ? (
+          <div className="as-call">
+            <div className="as-call-topbar">
+              <div className="as-call-left">
+                <div className="as-call-peer">
+                  <span className="as-call-avatar">A</span>
+                  <span className="as-call-peer-text">
+                    <strong>
+                      Ayşe <em>✓</em>
+                    </strong>
+                    <span>
+                      <i /> Görüşmede · 03:24
+                    </span>
+                  </span>
+                </div>
+                <div className="as-call-coin-zone">{renderZone('call', 'header')}</div>
+                <span className="as-call-minute">120 coin/dk · kalan 03:12</span>
+              </div>
+              <div className="as-call-topcontrols">{renderZone('call', 'top')}</div>
+            </div>
+            <div className="as-call-spacer" />
+            <div className="as-call-bottom">{renderZone('call', 'bottom')}</div>
+          </div>
+        ) : null}
+
         {active === 'tabs' ? (
           <div className="as-scroll as-tabs-stage">
             <div className="as-stage-note">
@@ -1019,12 +1044,15 @@ export function LayoutCanvas({
         ) : null}
 
         {active !== 'tabs' ? (
-          <div className="lc-floathost" data-floathost={active}>
+          <div
+            className={`lc-floathost${active === 'call' ? ' is-call' : ''}`}
+            data-floathost={active}
+          >
             {floats.map((resolved) => renderFloatItem(resolved))}
           </div>
         ) : null}
 
-        {active !== 'tabs' ? (
+        {active !== 'tabs' && active !== 'call' ? (
           <div className="as-tabbar lc-tabbar">{renderZone('tabs', 'bar')}</div>
         ) : null}
       </AppDevice>

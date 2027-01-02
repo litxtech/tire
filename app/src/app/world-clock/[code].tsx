@@ -1,3 +1,4 @@
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -36,6 +37,7 @@ const CountryClockHero = memo(function CountryClockHero({
   onUpload: () => void;
 }) {
   const { t, language, locale, timeFormat } = useI18n();
+  const uploadOn = useFeature('world_clock.upload');
   const now = useClockNow();
   const timeZone = COUNTRY_TIMEZONES[country.code] ?? 'UTC';
   const time = formatClockTime(now, timeZone, locale, timeFormat);
@@ -103,17 +105,19 @@ const CountryClockHero = memo(function CountryClockHero({
         {t('countryGallery.prompt')}
       </AppText>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('countryGallery.upload')}
-        onPress={onUpload}
-        style={({ pressed }) => [styles.heroCta, pressed ? { opacity: 0.88 } : null]}
-      >
-        <Ionicons name="cloud-upload-outline" size={18} color="#0C4A6E" />
-        <AppText style={{ color: '#0C4A6E', fontWeight: '800', fontSize: 14.5 }}>
-          {t('countryGallery.upload')}
-        </AppText>
-      </Pressable>
+      {uploadOn ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('countryGallery.upload')}
+          onPress={onUpload}
+          style={({ pressed }) => [styles.heroCta, pressed ? { opacity: 0.88 } : null]}
+        >
+          <Ionicons name="cloud-upload-outline" size={18} color="#0C4A6E" />
+          <AppText style={{ color: '#0C4A6E', fontWeight: '800', fontSize: 14.5 }}>
+            {t('countryGallery.upload')}
+          </AppText>
+        </Pressable>
+      ) : null}
       </LinearGradient>
     </LinearGradient>
   );
@@ -122,6 +126,7 @@ const CountryClockHero = memo(function CountryClockHero({
 function CountryGalleryBody({ country }: { country: CountryOption }) {
   const { t, language } = useI18n();
   const router = useRouter();
+  const uploadOn = useFeature('world_clock.upload');
   const code = country.code;
   const cached = readCountryCache(code);
   const [items, setItems] = useState<FeedPost[]>(cached?.items ?? []);
@@ -307,8 +312,9 @@ function CountryGalleryBody({ country }: { country: CountryOption }) {
   const openPost = useCallback((post: FeedPost) => pushPostViewer(post, false), [pushPostViewer]);
 
   const openUpload = useCallback(() => {
+    if (!uploadOn) return;
     router.push({ pathname: '/feed/new', params: { country: code } });
-  }, [code, router]);
+  }, [code, router, uploadOn]);
 
   const hero = useMemo(
     () => (
@@ -342,24 +348,26 @@ function CountryGalleryBody({ country }: { country: CountryOption }) {
       <AppText variant="caption" color={colors.textSecondary} style={{ textAlign: 'center' }}>
         {t('countryGallery.emptyBody', { country: countryName(country, language) })}
       </AppText>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('countryGallery.upload')}
-        onPress={openUpload}
-        style={({ pressed }) => [styles.emptyCta, pressed ? { opacity: 0.86 } : null]}
-      >
-        <LinearGradient
-          colors={['#0B63F6', '#4F46E5', '#7C3AED']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={styles.emptyCtaGradient}
+      {uploadOn ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('countryGallery.upload')}
+          onPress={openUpload}
+          style={({ pressed }) => [styles.emptyCta, pressed ? { opacity: 0.86 } : null]}
         >
-          <Ionicons name="cloud-upload-outline" size={18} color="#FFFFFF" />
-          <AppText style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14.5 }}>
-            {t('countryGallery.upload')}
-          </AppText>
-        </LinearGradient>
-      </Pressable>
+          <LinearGradient
+            colors={['#0B63F6', '#4F46E5', '#7C3AED']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.emptyCtaGradient}
+          >
+            <Ionicons name="cloud-upload-outline" size={18} color="#FFFFFF" />
+            <AppText style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 14.5 }}>
+              {t('countryGallery.upload')}
+            </AppText>
+          </LinearGradient>
+        </Pressable>
+      ) : null}
     </View>
   );
 
@@ -397,6 +405,16 @@ function CountryGalleryBody({ country }: { country: CountryOption }) {
 }
 
 export default function CountryGalleryScreen() {
+  return (
+    <FeatureGuard feature="world_clock.screen" fallback="/">
+    <FeatureGuard feature="world_clock.country" fallback="/world-clock">
+      <CountryGalleryScreenInner />
+    </FeatureGuard>
+    </FeatureGuard>
+  );
+}
+
+function CountryGalleryScreenInner() {
   const { t, language } = useI18n();
   const params = useLocalSearchParams<{ code?: string }>();
   const code = typeof params.code === 'string' ? params.code.toUpperCase() : '';

@@ -10,6 +10,7 @@ import {
   useRoomContext,
   useTracks,
   VideoTrack,
+  type TrackReference,
 } from '@livekit/react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -17,7 +18,6 @@ import { allowScreenCaptureAsync, isAvailableAsync, preventScreenCaptureAsync } 
 import {
   ConnectionQuality,
   ConnectionState,
-  Room,
   RoomEvent,
   Track,
   TrackEvent,
@@ -54,7 +54,6 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -67,10 +66,11 @@ import { useAdminAccount } from '@/features/security/adminCaptureAccess';
 import { setLiveCallOnIOS } from '@/features/security/captureGate';
 import { setActiveCallCaptureContext } from '@/features/security/captureContext';
 import { useCall } from '@/features/calls/CallContext';
+import { CallerDeviceBadge } from '@/features/calls/CallerDeviceBadge';
 import { CALL_VOICE_UNLOCK_COINS, callErrorMessage, unlockCallVoice, type CallBilling } from '@/features/calls/api';
 import { formatDuration } from '@/features/calls/utils';
 import { useCallPreferences } from '@/features/calls/preferences';
-import type { CallRecord } from '@/features/calls/types';
+import { isPendingCallId, type CallRecord } from '@/features/calls/types';
 import { fetchCoinWallet } from '@/features/coins/api';
 import type { CoinWallet } from '@/features/coins/types';
 import { getCoinWalletSnapshot, publishCoinWallet } from '@/features/coins/walletStore';
@@ -93,6 +93,9 @@ import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 import { CallCoinShop } from './CallCoinShop';
 import { CallChatOverlay } from './CallChatOverlay';
+import { CallChatInputBar } from './CallChatInputBar';
+import { CallControlVariant, CallLayoutZone, callShapeStyle } from './CallLayout';
+import { LayoutFloatLayer, type LayoutNodeMap } from '@/features/appLayout';
 import {
   discardPrewarmedCallMedia,
   prewarmCallMedia,
@@ -102,6 +105,9 @@ import { useCallChat } from './useCallChat';
 import { useCallSpeechToText } from './useCallSpeechToText';
 import { SelfPreview } from './SelfPreview';
 import { isAuditObserver } from './auditObserver';
+import { flipLocalCamera } from './cameraFlip';
+import { CallEffectsLayer } from './CallEffectsLayer';
+import { stopCallTonesAndWait } from './callToneEngine';
 
 const DARK_BACKGROUND = '#0B0D10';
 const MINI_MIN_WIDTH = 132;
@@ -333,16 +339,26 @@ export function CallStageProvider({ children }: PropsWithChildren) {
   // edilmez ikisi birlikte yürür ve canlı katman ikisi de hazır olduğunda
   // açılır. Önceden önce token beklenip sonra ses oturumu açılıyordu (sıralı
   // iki bekleme); paralel başlatma görüşmenin açılmasını hızlandırır.
+  //
+  // Android'de zil/geri arama sesi expo-audio üzerinden çalınırken ses modu
+  // MODE_NORMAL'e çekilir. LiveKit ses oturumu (AudioSwitch) bu ayardan sonra
+  // kurulmazsa görüşme sesi her iki yönde de kesilebilir; bu yüzden önce
+  // çağrı sesleri durdurulup bekleyen ses modu ayarı tamamlanır.
   useEffect(() => {
     if (!callId || call?.status !== 'accepted') return;
     let active = true;
-    AudioSession.startAudioSession()
-      .catch(() => {
+    const startAudio = async () => {
+      await stopCallTonesAndWait();
+      if (!active) return;
+      try {
+        await AudioSession.startAudioSession();
+      } catch {
         // Ses oturumu açılamazsa LiveKit varsayılanlarıyla devam edilir.
-      })
-      .finally(() => {
+      } finally {
         if (active) setAudioReadyCallId(callId);
-      });
+      }
+    };
+    void startAudio();
     return () => {
       active = false;
       void AudioSession.stopAudioSession().catch(() => undefined);
@@ -354,6 +370,10 @@ export function CallStageProvider({ children }: PropsWithChildren) {
   // Aranan tarafın hazırlığı "Yanıtla" dokunuşunda (CallContext.accept) başlar.
   useEffect(() => {
     if (!callId || call?.status !== 'ringing') return;
+    // Sunucu çağrıyı oluşturana kadar kimlik geçicidir; gerçek çağrı kimliği
+    // gelmeden ön-hazırlık başlatılırsa eski kayıt geride kalır, kamera ve
+    // mikrofon ikinci kez açılmaya çalışılır.
+    if (isPendingCallId(callId)) return;
     if (call.callerId !== user?.id || pathname !== `/call/${callId}`) return;
     prewarmCallMedia(callId);
   }, [callId, call?.status, call?.callerId, user?.id, pathname]);
@@ -422,12 +442,16 @@ export function CallStageProvider({ children }: PropsWithChildren) {
       current.callId === callId && current.active ? current : { callId, active: true }
     );
   }, [callId]);
+  // Görüşme içi coin satın alımında artar; faturalama anlık görüntüsünü
+  // 10 sn'lik turu beklemeden tazeler ve başarı bildirimini tetikler.
+  const [purchaseVersion, setPurchaseVersion] = useState(0);
 
   const billing = useCallBilling({
     callId,
     enabled:
       call?.status === 'accepted' && (phase === 'connected' || phase === 'reconnecting'),
     isCaller: call?.callerId === user?.id,
+    refreshKey: purchaseVersion,
     onFatal: handleFatal,
     onExhausted: handleBalanceExhausted,
   });
@@ -487,16 +511,15 @@ export function CallStageProvider({ children }: PropsWithChildren) {
     }
   }, [billing?.balanceTotal, billing?.isCaller]);
 
-  const [purchaseVersion, setPurchaseVersion] = useState(0);
-  const play = useCoinBilling({
-    onCredited: () => {
-      // Sunucu yanıtı bakiyeye anında yazıldı; görüşme içi tutar beklemeden görünür.
-      const credited = getCoinWalletSnapshot(user?.id);
-      if (credited) setWallet(credited);
-      setPurchaseVersion((v) => v + 1);
-      refreshWallet();
-    },
-  });
+  const handlePurchaseComplete = useCallback(() => {
+    // Sunucu yanıtı bakiyeye anında yazıldı; görüşme içi tutar beklemeden
+    // görünür, faturalama uyarısı da taze sunucu görüntüsüyle hemen kalkar.
+    const credited = getCoinWalletSnapshot(user?.id);
+    if (credited) setWallet(credited);
+    setPurchaseVersion((v) => v + 1);
+    refreshWallet();
+  }, [refreshWallet, user?.id]);
+  const play = useCoinBilling({ onCredited: handlePurchaseComplete });
 
   const balanceGraceActive = balanceGrace.callId === callId && balanceGrace.active;
   const clearBalanceGrace = useCallback(() => {
@@ -634,12 +657,11 @@ export function CallStageProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     if (!liveReady || !onCallRoute) return;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      minimize();
-      return true;
-    });
+    // Görüntülü/sesli görüşmede geri tuşu veya kenardan kaydırma çağrı
+    // ekranından çıkarmaz; görüşme yalnızca "Bitir" düğmesiyle sonlandırılır.
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
     return () => subscription.remove();
-  }, [liveReady, minimize, onCallRoute]);
+  }, [liveReady, onCallRoute]);
 
   const mode: 'full' | 'mini' | 'none' = liveReady
     ? onCallRoute
@@ -687,6 +709,7 @@ export function CallStageProvider({ children }: PropsWithChildren) {
                 purchaseVersion={purchaseVersion}
                 balanceGraceActive={balanceGraceActive}
                 onRefreshWallet={refreshWallet}
+                onPurchaseComplete={handlePurchaseComplete}
                 onClearBalanceGrace={clearBalanceGrace}
                 onExpand={expand}
                 onHide={hideMini}
@@ -896,6 +919,7 @@ function StageRenderer({
   purchaseVersion,
   balanceGraceActive,
   onRefreshWallet,
+  onPurchaseComplete,
   onClearBalanceGrace,
   onExpand,
   onHide,
@@ -911,6 +935,7 @@ function StageRenderer({
   purchaseVersion: number;
   balanceGraceActive: boolean;
   onRefreshWallet: () => void;
+  onPurchaseComplete: () => void;
   onClearBalanceGrace: () => void;
   onExpand: () => void;
   onHide: () => void;
@@ -922,7 +947,12 @@ function StageRenderer({
   const router = useRouter();
   const room = useRoomContext();
   const connectionState = useConnectionState();
-  const { localParticipant, isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant();
+  const {
+    localParticipant,
+    isMicrophoneEnabled,
+    isCameraEnabled,
+    cameraTrack: localCameraPublication,
+  } = useLocalParticipant();
   const rawRemotes = useRemoteParticipants();
   // Yönetici denetim gözlemcisi gerçek görüşme tarafı sayılmaz: eş bilgisi,
   // kalite ve bağlantı bekleme mantığı yalnızca karşı tarafı görür. Gözlemci
@@ -945,10 +975,22 @@ function StageRenderer({
 
   const remote = remotes[0];
   const remoteTrack = tracks.find((ref) => ref.participant.identity !== localParticipant.identity);
-  const localTrack = tracks.find((ref) => ref.participant.identity === localParticipant.identity);
+  // Yerel kamera referansı önce useLocalParticipant'ın yayın kaydından üretilir;
+  // useTracks listesi olay yarışında geç kalırsa kendi görüntümüz boş kalmasın.
+  const localTrack = useMemo<TrackReference | undefined>(() => {
+    const publication =
+      localCameraPublication ?? localParticipant.getTrackPublication(Track.Source.Camera);
+    if (publication?.track) {
+      return { participant: localParticipant, publication, source: Track.Source.Camera };
+    }
+    return tracks.find((ref) => ref.participant.identity === localParticipant.identity);
+  }, [localCameraPublication, localParticipant, tracks]);
   const quality = usePeerQuality(remote?.identity);
   const wasConnected = useRef(false);
   const [flipping, setFlipping] = useState(false);
+  // Her kamera çevirme sonrası artar; CallEffectsLayer efekti yeni kamera
+  // hattına yeniden bağlamak için bu sayacı tetikleyici olarak kullanır.
+  const [flipEpoch, setFlipEpoch] = useState(0);
   const [speakerOn, setSpeakerOn] = useState(true);
   const [chatOpen, setChatOpen] = useState(false);
   const [coinOpen, setCoinOpen] = useState(false);
@@ -1143,7 +1185,9 @@ function StageRenderer({
   }, [speechListening, speechBusy, resumeVoiceMic]);
   const startSpeechWithMicHandoff = useCallback(async () => {
     await pauseVoiceMic();
-    const started = await startSpeech();
+    // ensureVoiceUnlockedAndStart içinde prepareSpeech() zaten çalıştı;
+    // ikinci izin kontrolü / gecikme olmadan doğrudan dinlemeyi başlat.
+    const started = await startSpeech(true);
     if (!started) await resumeVoiceMic();
   }, [pauseVoiceMic, resumeVoiceMic, startSpeech]);
   // Mikrofon her görüşmede ilk açılışta 20 coin; aynı görüşmede tekrar açmak
@@ -1762,17 +1806,10 @@ function StageRenderer({
     if (flipping) return;
     setFlipping(true);
     try {
-      const devices = await Room.getLocalDevices('videoinput');
-      if (devices.length > 1) {
-        const currentId = room.getActiveDevice('videoinput');
-        const currentIndex = devices.findIndex((device) => device.deviceId === currentId);
-        const next = devices[(currentIndex + 1) % devices.length];
-        await room.switchActiveDevice('videoinput', next.deviceId);
-      }
-    } catch {
-      // Tek kamera veya desteklenmeyen cihazlarda sessizce yoksay.
+      await flipLocalCamera(room, localParticipant);
     } finally {
       setFlipping(false);
+      setFlipEpoch((epoch) => epoch + 1);
     }
   }
 
@@ -1914,6 +1951,328 @@ function StageRenderer({
 
   if (mode !== 'full') return null;
 
+  // Görüşme kontrollerinin yerleşim haritaları. Bu haritalar yalnızca stil,
+  // sıra ve görünürlük taşır; canlı görüşmenin medya/bağlantı ağacına
+  // (LiveKitRoom, VideoTrack, SelfPreview, CallEffectsLayer) dokunulmaz.
+  // Yerleşim belgesi değişince yalnızca aşağıdaki sarmalayıcılar yeniden çizilir.
+  const callHeaderNodes: LayoutNodeMap = {};
+  if (coinShopOn) {
+    callHeaderNodes['call.coin'] = {
+      zone: 'header',
+      render: () => (
+        <CallControlVariant layoutKey="call.coin">
+          {({ scale, shape }) => {
+            const px = (n: number) => Math.round(n * Math.min(1.3, Math.max(0.7, scale)));
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('calls.coinAdd')}
+                onPress={openCoinShop}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                style={[
+                  styles.coinPill,
+                  { gap: px(6), paddingHorizontal: px(spacing.md), paddingVertical: px(8) },
+                  callShapeStyle(shape),
+                ]}
+              >
+                <Ionicons name="ellipse" size={px(10)} color={colors.coin} />
+                <AppText variant="body" color="#FFFFFF" style={{ fontWeight: '700', fontSize: px(15) }}>
+                  {liveBalance !== null ? formatNumber(liveBalance) : '—'}
+                </AppText>
+                <AppText
+                  variant="small"
+                  color="rgba(255,255,255,0.86)"
+                  style={{ marginLeft: px(2), fontSize: px(12) }}
+                >
+                  {t('wallet.coinUnit')}
+                </AppText>
+                <View
+                  style={[
+                    styles.coinPlus,
+                    { width: px(22), height: px(22), borderRadius: px(11), marginLeft: px(4) },
+                  ]}
+                  pointerEvents="none"
+                >
+                  <Ionicons name="add" size={px(14)} color={colors.background} />
+                </View>
+              </Pressable>
+            );
+          }}
+        </CallControlVariant>
+      ),
+    };
+  }
+
+  const callTopNodes: LayoutNodeMap = {};
+  if (minimizeOn) {
+    callTopNodes['call.minimize'] = {
+      zone: 'top',
+      render: () => (
+        <CallControlVariant layoutKey="call.minimize">
+          {({ scale, shape }) => {
+            const px = (n: number) => Math.round(n * Math.min(1.3, Math.max(0.7, scale)));
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('calls.minimize')}
+                onPress={onMinimize}
+                hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+                style={({ pressed }) => [
+                  styles.minimizeControl,
+                  { width: px(36), height: px(36), borderRadius: px(18) },
+                  callShapeStyle(shape),
+                  pressed ? { opacity: 0.78 } : null,
+                ]}
+              >
+                <Ionicons name="chevron-down" size={px(21)} color="#FFFFFF" />
+              </Pressable>
+            );
+          }}
+        </CallControlVariant>
+      ),
+    };
+  }
+  callTopNodes['call.report'] = {
+    zone: 'top',
+    render: () => (
+      <CallControlVariant layoutKey="call.report">
+        {({ scale, shape }) => {
+          const px = (n: number) => Math.round(n * Math.min(1.3, Math.max(0.7, scale)));
+          return (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('safety.report')}
+              onPress={openSafetyMenu}
+              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+              style={({ pressed }) => [
+                styles.reportControl,
+                { width: px(32), height: px(32), borderRadius: px(16) },
+                callShapeStyle(shape),
+                pressed ? { opacity: 0.78 } : null,
+              ]}
+            >
+              <Ionicons name="flag-outline" size={px(15)} color="rgba(255,255,255,0.92)" />
+            </Pressable>
+          );
+        }}
+      </CallControlVariant>
+    ),
+  };
+  if (flipOn) {
+    callTopNodes['call.flip'] = {
+      zone: 'top',
+      render: () => (
+        <CallControlVariant layoutKey="call.flip">
+          {({ scale, shape }) => {
+            const px = (n: number) => Math.round(n * Math.min(1.3, Math.max(0.7, scale)));
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('calls.flip')}
+                onPress={() => void flipCamera()}
+                disabled={flipping}
+                hitSlop={{ top: 4, bottom: 4 }}
+                style={({ pressed }) => [
+                  styles.topControl,
+                  { width: px(44), height: px(44), borderRadius: px(22) },
+                  callShapeStyle(shape),
+                  pressed ? { opacity: 0.78 } : null,
+                ]}
+              >
+                {flipping ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Ionicons name="camera-reverse-outline" size={px(20)} color="#FFFFFF" />
+                )}
+              </Pressable>
+            );
+          }}
+        </CallControlVariant>
+      ),
+    };
+  }
+  if (cameraOn) {
+    callTopNodes['call.camera'] = {
+      zone: 'top',
+      render: () => (
+        <CallControlVariant layoutKey="call.camera">
+          {({ scale, shape }) => {
+            const px = (n: number) => Math.round(n * Math.min(1.3, Math.max(0.7, scale)));
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={isCameraEnabled ? t('calls.camera') : t('calls.cameraOff')}
+                onPress={() => void toggleCamera()}
+                hitSlop={{ top: 4, bottom: 4 }}
+                style={({ pressed }) => [
+                  styles.topControl,
+                  { width: px(44), height: px(44), borderRadius: px(22) },
+                  callShapeStyle(shape),
+                  !isCameraEnabled ? styles.topControlActive : null,
+                  pressed ? { opacity: 0.78 } : null,
+                ]}
+              >
+                <Ionicons
+                  name={isCameraEnabled ? 'videocam' : 'videocam-off'}
+                  size={px(20)}
+                  color="#FFFFFF"
+                />
+              </Pressable>
+            );
+          }}
+        </CallControlVariant>
+      ),
+    };
+  }
+  callTopNodes['call.end'] = {
+    zone: 'top',
+    render: () => (
+      <CallControlVariant layoutKey="call.end">
+        {({ scale, shape }) => {
+          const px = (n: number) => Math.round(n * Math.min(1.3, Math.max(0.7, scale)));
+          return (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('calls.end')}
+              onPress={onEnd}
+              hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+              style={({ pressed }) => [
+                styles.endButton,
+                { width: px(48), height: px(48), borderRadius: px(24) },
+                callShapeStyle(shape),
+                pressed ? { opacity: 0.82 } : null,
+              ]}
+            >
+              <Ionicons
+                name="call"
+                size={px(22)}
+                color="#FFFFFF"
+                style={{ transform: [{ rotate: '135deg' }] }}
+              />
+            </Pressable>
+          );
+        }}
+      </CallControlVariant>
+    ),
+  };
+
+  const bottomVisible = !chatOpen && (chatOn || micOn || giftOn);
+  const callBottomNodes: LayoutNodeMap = {};
+  if (bottomVisible && chatOn) {
+    callBottomNodes['call.chat_input'] = {
+      zone: 'bottom',
+      grow: true,
+      render: () => (
+        <CallControlVariant layoutKey="call.chat_input">
+          {({ node, scale, shape, floating }) => (
+            <CallChatInputBar
+              onPress={openChat}
+              unread={chatUnread}
+              scale={scale}
+              shape={shape}
+              floating={floating}
+              floatWidth={node?.float?.w}
+            />
+          )}
+        </CallControlVariant>
+      ),
+    };
+  }
+  if (bottomVisible && micOn) {
+    callBottomNodes['call.voice'] = {
+      zone: 'bottom',
+      render: () => (
+        <CallControlVariant layoutKey="call.voice">
+          {({ scale, shape }) => {
+            const px = (n: number) => Math.round(n * Math.min(1.3, Math.max(0.7, scale)));
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  speechListening
+                    ? t('calls.voiceStop')
+                    : voiceUnlocked
+                      ? t('calls.voiceInput')
+                      : t('calls.voiceCostLabel', { coins: CALL_VOICE_UNLOCK_COINS })
+                }
+                accessibilityState={{
+                  selected: speechListening,
+                  busy: speechBusy || voicePaying,
+                  disabled: connectionState !== ConnectionState.Connected || speechBusy || voicePaying,
+                }}
+                onPress={handleVoicePress}
+                disabled={connectionState !== ConnectionState.Connected || speechBusy || voicePaying}
+                style={({ pressed }) => [
+                  styles.voiceButton,
+                  { width: px(48), height: px(48), borderRadius: px(24) },
+                  callShapeStyle(shape),
+                  speechListening ? styles.voiceButtonActive : null,
+                  connectionState !== ConnectionState.Connected ? { opacity: 0.4 } : null,
+                  pressed ? { opacity: 0.78 } : null,
+                ]}
+              >
+                {speechBusy || voicePaying ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Ionicons name="mic-outline" size={px(21)} color="#FFFFFF" />
+                )}
+                {!voiceUnlocked && !speechListening && !speechBusy && !voicePaying ? (
+                  <View style={styles.voiceBadge} pointerEvents="none">
+                    <AppText variant="small" color="#1A1200" style={styles.voiceBadgeText}>
+                      {CALL_VOICE_UNLOCK_COINS}
+                    </AppText>
+                  </View>
+                ) : null}
+              </Pressable>
+            );
+          }}
+        </CallControlVariant>
+      ),
+    };
+  }
+  if (bottomVisible && giftOn) {
+    callBottomNodes['call.gift'] = {
+      zone: 'bottom',
+      render: () => (
+        <CallControlVariant layoutKey="call.gift">
+          {({ scale, shape }) => {
+            const px = (n: number) => Math.round(n * Math.min(1.3, Math.max(0.7, scale)));
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('gifts.open')}
+                onPress={openGiftSheet}
+                style={({ pressed }) => [
+                  styles.giftButton,
+                  { width: px(48), height: px(48), borderRadius: px(24) },
+                  callShapeStyle(shape),
+                  pressed ? { opacity: 0.78 } : null,
+                ]}
+              >
+                <LinearGradient
+                  colors={['#FF3DC8', '#A855F7']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <Ionicons name="gift" size={px(21)} color="#FFFFFF" />
+              </Pressable>
+            );
+          }}
+        </CallControlVariant>
+      ),
+    };
+  }
+
+  // Üç bölge de aynı birleşik haritayı görür: yönetici bir butonu başka
+  // bölgeye taşıdığında (ör. bitir düğmesi alta) uygulamada yeni bölgesinde
+  // çizilir; her bölge yalnızca kendi bölgesine ait kayıtları eler.
+  const callFlowNodes: LayoutNodeMap = {
+    ...callHeaderNodes,
+    ...callTopNodes,
+    ...callBottomNodes,
+  };
+
   return (
     <View style={styles.fullStage}>
       <StatusBar style="light" />
@@ -1923,7 +2282,7 @@ function StageRenderer({
         isCameraEnabled && localTrack ? (
           <VideoTrack
             trackRef={localTrack}
-            key={`local:${localTrack.publication?.trackSid ?? 'local'}:${resumeNonce}:${videoEpoch}`}
+            key={`local:${localTrack.publication?.trackSid ?? 'local'}:${resumeNonce}:${videoEpoch}:${flipEpoch}`}
             style={styles.remoteVideo}
             objectFit="cover"
             mirror
@@ -2001,6 +2360,7 @@ function StageRenderer({
                   color="rgba(255,255,255,0.86)"
                 />
               </View>
+              <CallerDeviceBadge call={call} dark style={{ alignSelf: 'flex-start', marginTop: 4 }} />
             </View>
           </View>
 
@@ -2010,24 +2370,12 @@ function StageRenderer({
               altında kalmaz; eskisi gibi geniş uyarı kartı da kullanılmaz. */}
           <View style={styles.coinStack} pointerEvents="box-none">
             {coinShopOn ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('calls.coinAdd')}
-              onPress={openCoinShop}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-              style={styles.coinPill}
-            >
-              <Ionicons name="ellipse" size={10} color={colors.coin} />
-              <AppText variant="body" color="#FFFFFF" style={{ fontWeight: '700' }}>
-                {liveBalance !== null ? formatNumber(liveBalance) : '—'}
-              </AppText>
-              <AppText variant="small" color="rgba(255,255,255,0.86)" style={{ marginLeft: 2 }}>
-                {t('wallet.coinUnit')}
-              </AppText>
-              <View style={styles.coinPlus} pointerEvents="none">
-                <Ionicons name="add" size={14} color={colors.background} />
-              </View>
-            </Pressable>
+              <CallLayoutZone
+                screen="call"
+                zone="header"
+                nodes={callFlowNodes}
+                style={styles.coinPillZone}
+              />
             ) : null}
 
             {perMinutePrice > 0 ? (
@@ -2052,72 +2400,12 @@ function StageRenderer({
 
         {/* Sağ: küçült + bildir + kamera kontrolleri. */}
         <View style={styles.topControlsColumn}>
-        <View style={styles.topControls}>
-          {minimizeOn ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('calls.minimize')}
-            onPress={onMinimize}
-            hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-            style={({ pressed }) => [styles.minimizeControl, pressed ? { opacity: 0.78 } : null]}
-          >
-            <Ionicons name="chevron-down" size={21} color="#FFFFFF" />
-          </Pressable>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('safety.report')}
-            onPress={openSafetyMenu}
-            hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-            style={({ pressed }) => [styles.reportControl, pressed ? { opacity: 0.78 } : null]}
-          >
-            <Ionicons name="flag-outline" size={15} color="rgba(255,255,255,0.92)" />
-          </Pressable>
-          {flipOn ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('calls.flip')}
-            onPress={() => void flipCamera()}
-            disabled={flipping}
-            hitSlop={{ top: 4, bottom: 4 }}
-            style={({ pressed }) => [styles.topControl, pressed ? { opacity: 0.78 } : null]}
-          >
-            {flipping ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Ionicons name="camera-reverse-outline" size={20} color="#FFFFFF" />
-            )}
-          </Pressable>
-          ) : null}
-          {cameraOn ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={isCameraEnabled ? t('calls.camera') : t('calls.cameraOff')}
-            onPress={() => void toggleCamera()}
-            hitSlop={{ top: 4, bottom: 4 }}
-            style={({ pressed }) => [
-              styles.topControl,
-              !isCameraEnabled ? styles.topControlActive : null,
-              pressed ? { opacity: 0.78 } : null,
-            ]}
-          >
-            <Ionicons
-              name={isCameraEnabled ? 'videocam' : 'videocam-off'}
-              size={20}
-              color="#FFFFFF"
-            />
-          </Pressable>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('calls.end')}
-            onPress={onEnd}
-            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
-            style={({ pressed }) => [styles.endButton, pressed ? { opacity: 0.82 } : null]}
-          >
-            <Ionicons name="call" size={22} color="#FFFFFF" style={{ transform: [{ rotate: '135deg' }] }} />
-          </Pressable>
-        </View>
+          <CallLayoutZone
+            screen="call"
+            zone="top"
+            nodes={callFlowNodes}
+            style={styles.topControls}
+          />
         </View>
       </View>
 
@@ -2160,115 +2448,36 @@ function StageRenderer({
         peerName={peer ? displayName(peer) : null}
         peerUserId={peer?.id ?? null}
         headerHeight={HEADER_RESERVED}
-        videoEpoch={videoEpoch}
+        videoEpoch={videoEpoch + flipEpoch}
+      />
+
+      {/* Görüşme içi renk efektleri: ekranda sağa-sola kaydırarak seçilir
+          (Instagram-story tarzı). Boş alana temiz dokunuş sohbeti açar/kapatır;
+          sohbet, coin ve hediye ekranları açıkken kaydırma devre dışıdır. */}
+      <CallEffectsLayer
+        userId={localParticipant.identity}
+        trackRef={localTrack}
+        cameraEnabled={isCameraEnabled}
+        active={!chatOpen && !coinOpen && !giftOpen}
+        onTap={toggleChat}
+        revision={resumeNonce + videoEpoch + flipEpoch}
       />
 
       {/* ALT KISIM: Sadece Mesaj Inputu (sohbet açıkken gizlenir, overlay kendi composer'ını gösterir) */}
-      {chatOpen || (!chatOn && !micOn && !giftOn) ? null : (
+      {bottomVisible ? (
         <View style={[styles.bottomInputContainer, { paddingBottom: insets.bottom + spacing.md }]}>
-          <View style={styles.bottomRow}>
-            {chatOn ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                chatUnread > 0
-                  ? `${t('calls.chatUnread')} (${chatUnread})`
-                  : t('calls.chatToggle')
-              }
-              onPress={openChat}
-              style={styles.messageInputBox}
-            >
-              <Ionicons name="chatbubble-ellipses-outline" size={20} color="rgba(255,255,255,0.72)" />
-              <TextInput
-                style={styles.messageInput}
-                placeholder={t('calls.messagePlaceholder')}
-                placeholderTextColor="rgba(255,255,255,0.62)"
-                value=""
-                editable={false}
-                pointerEvents="none"
-              />
-              <View style={styles.translateButton} pointerEvents="none">
-                <AppText variant="small" color="rgba(255,255,255,0.7)" style={{ fontWeight: '700' }}>
-                  A
-                </AppText>
-                <AppText variant="small" color="rgba(255,255,255,0.7)" style={{ fontWeight: '700', fontSize: 10 }}>
-                  A
-                </AppText>
-              </View>
-              <View style={styles.sendButton}>
-                <Ionicons name="send" size={18} color="#FFFFFF" />
-              </View>
-              {chatUnread > 0 ? (
-                <View style={styles.chatUnreadBadge} pointerEvents="none">
-                  <AppText variant="small" color="#FFFFFF" style={styles.chatUnreadBadgeText}>
-                    {chatUnread > 9 ? '9+' : chatUnread}
-                  </AppText>
-                </View>
-              ) : null}
-            </Pressable>
-            ) : null}
-
-            {micOn ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                speechListening
-                  ? t('calls.voiceStop')
-                  : voiceUnlocked
-                    ? t('calls.voiceInput')
-                    : t('calls.voiceCostLabel', { coins: CALL_VOICE_UNLOCK_COINS })
-              }
-              accessibilityState={{
-                selected: speechListening,
-                busy: speechBusy || voicePaying,
-                disabled: connectionState !== ConnectionState.Connected || speechBusy || voicePaying,
-              }}
-              onPress={handleVoicePress}
-              disabled={connectionState !== ConnectionState.Connected || speechBusy || voicePaying}
-              style={({ pressed }) => [
-                styles.voiceButton,
-                speechListening ? styles.voiceButtonActive : null,
-                connectionState !== ConnectionState.Connected ? { opacity: 0.4 } : null,
-                pressed ? { opacity: 0.78 } : null,
-              ]}
-            >
-              {speechBusy || voicePaying ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <Ionicons name="mic-outline" size={21} color="#FFFFFF" />
-              )}
-              {!voiceUnlocked && !speechListening && !speechBusy && !voicePaying ? (
-                <View style={styles.voiceBadge} pointerEvents="none">
-                  <AppText variant="small" color="#1A1200" style={styles.voiceBadgeText}>
-                    {CALL_VOICE_UNLOCK_COINS}
-                  </AppText>
-                </View>
-              ) : null}
-            </Pressable>
-            ) : null}
-
-            {giftOn ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('gifts.open')}
-              onPress={openGiftSheet}
-              style={({ pressed }) => [
-                styles.giftButton,
-                pressed ? { opacity: 0.78 } : null,
-              ]}
-            >
-              <LinearGradient
-                colors={['#FF3DC8', '#A855F7']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={StyleSheet.absoluteFill}
-              />
-              <Ionicons name="gift" size={21} color="#FFFFFF" />
-            </Pressable>
-            ) : null}
-          </View>
+          <CallLayoutZone
+            screen="call"
+            zone="bottom"
+            nodes={callFlowNodes}
+            style={styles.bottomRow}
+          />
         </View>
-      )}
+      ) : null}
+
+      {/* Serbest (float) yerleştirilmiş görüşme kontrolleri. Yalnızca konum ve
+          boyut katmanıdır; görüşme bağlantısını etkilemez. */}
+      <LayoutFloatLayer screen="call" nodes={callFlowNodes} style={styles.callFloatLayer} />
 
       {/* Mesaj Overlay - Input'un üstünde. Görüşme sohbeti çağrıya özeldir. */}
       <CallChatOverlay
@@ -2300,6 +2509,7 @@ function StageRenderer({
         play={play}
         wallet={wallet}
         onWalletRefresh={onRefreshWallet}
+        onPurchaseComplete={onPurchaseComplete}
         purchaseVersion={purchaseVersion}
         callId={call.status === 'accepted' ? call.id : null}
         onPurchaseStart={beginPurchasePauseHold}
@@ -2466,8 +2676,16 @@ function MiniWindow({
     <Animated.View
       style={[
         styles.miniWindow,
-        { width: size.w, height: size.h },
-        { transform: [...pan.getTranslateTransform(), { scale: zoom }] },
+        {
+          width: size.w,
+          height: size.h,
+          // Android'de SurfaceView ata transform'ını izlemediği için sürükleme
+          // konumu layout ile verilir; transform yalnızca sıkıştırma anındaki
+          // geçici ölçek içindir.
+          left: pan.x,
+          top: pan.y,
+        },
+        { transform: [{ scale: zoom }] },
       ]}
       {...responder.panHandlers}
     >
@@ -2640,6 +2858,9 @@ const styles = themedStyles(() =>
   },
   callHeader: {
     zIndex: 5,
+    // Android'de dokunma sırası elevation/zIndex uyumlu olmalı; efekt
+    // katmanı (3) başlığın dokunuşlarını gölgelemesin.
+    elevation: 5,
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.md,
@@ -2698,10 +2919,28 @@ const styles = themedStyles(() =>
     alignItems: 'flex-end',
     gap: 6,
   },
+  coinPillZone: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+  },
   topControls: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacing.sm,
+    justifyContent: 'flex-end',
+  },
+  callFloatLayer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 7,
+    elevation: 7,
   },
   topControl: {
     width: 44,
@@ -2951,11 +3190,13 @@ const styles = themedStyles(() =>
   },
   bottomInputContainer: {
     zIndex: 5,
+    elevation: 5,
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
   },
   bottomRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacing.sm,
   },

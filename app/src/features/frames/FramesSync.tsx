@@ -8,10 +8,14 @@ import {
 } from '@/features/coins/walletStore';
 import { bumpFrameLevelTotal, refreshFramesFromServer } from './live';
 
+/** Açılıştaki ilk çerçeve mağazası çekiminin ertelemesi (ms). */
+const STARTUP_REFRESH_DELAY_MS = 700;
+
 /**
  * Coin satın alımı ile seviye/çerçeve ödüllerini birbirine bağlar.
  * - Uygulama açılışında ve öne geldiğinde çerçeve mağazası tazelenir; böylece
- *   başka cihazdan/işlemden gelen seviye çerçeveleri de yakalanır.
+ *   başka cihazdan/işlemden gelen seviye çerçeveleri de yakalanır. Açılışta bu
+ *   çekim kısa bir ertelemeyle yapılır: ilk ekran çizilmeden önce ağ işi olmasın.
  * - Cüzdana satın alınan coin eklenince seviye toplamı anında iyimser artırılır
  *   ve sunucudaki kesin seviye + yeni çerçeve ödülleri hemen çekilir.
  */
@@ -21,7 +25,10 @@ export function FramesSync() {
 
   useEffect(() => {
     if (!userId) return;
-    void refreshFramesFromServer();
+    let cancelled = false;
+    const startupTimer = setTimeout(() => {
+      if (!cancelled) void refreshFramesFromServer();
+    }, STARTUP_REFRESH_DELAY_MS);
 
     let lastWallet = getCoinWalletSnapshot(userId);
     let lastCreditRevision = getCoinWalletCreditRevision();
@@ -51,6 +58,8 @@ export function FramesSync() {
     });
 
     return () => {
+      cancelled = true;
+      clearTimeout(startupTimer);
       unsubscribe();
       appStateSub.remove();
     };

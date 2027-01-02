@@ -9,6 +9,7 @@ import { DataError } from '@/services/dataErrors';
 import type { TranslationKey } from '@/i18n';
 import {
   deleteConversations,
+  fetchLastMessageStatuses,
   hydrateConversationIdentities,
   listConversations,
   markConversationUnread,
@@ -16,6 +17,10 @@ import {
   restoreConversations,
   setConversationFlags,
 } from './api';
+import {
+  conversationsVersion,
+  subscribeConversationsChanged,
+} from './conversationsSignal';
 import {
   hasPendingConversationReads,
   subscribeConversationReads,
@@ -56,6 +61,7 @@ function sameConversation(a: ConversationSummary, b: ConversationSummary): boole
     a.lastMessageAt !== b.lastMessageAt ||
     a.lastMessagePreview !== b.lastMessagePreview ||
     a.lastMessageKind !== b.lastMessageKind ||
+    (a.lastMessageStatus ?? null) !== (b.lastMessageStatus ?? null) ||
     (a.firstUnreadAt ?? null) !== (b.firstUnreadAt ?? null) ||
     (a.muteUntil ?? null) !== (b.muteUntil ?? null) ||
     (a.notifMode ?? null) !== (b.notifMode ?? null) ||
@@ -101,6 +107,8 @@ interface LoadOptions {
 interface ConversationsCacheEntry {
   items: ConversationSummary[];
   loadedAt: number;
+  /** Önbellek yazıldığı andaki değişiklik sinyali sürümü. */
+  version: number;
 }
 
 // Sohbet listesi önbellekten anında çizilir; rozetler ve bayat veri arkada tamamlanır.
@@ -112,7 +120,7 @@ function writeConversationsCache(
   loadedAt: number
 ): void {
   conversationsCache.delete(userId);
-  conversationsCache.set(userId, { items, loadedAt });
+  conversationsCache.set(userId, { items, loadedAt, version: conversationsVersion() });
   while (conversationsCache.size > 4) {
     const oldest = conversationsCache.keys().next().value;
     if (!oldest) break;
@@ -127,6 +135,7 @@ type MessageChangePayload = RealtimePostgresChangesPayload<{
   id: string;
   conversation_id?: string;
   sender_id?: string;
+  message_id?: string;
 }>;
 
 // realtime-js aynı topic'li kanalı YENİDEN KULLANIR ve joined/joining durumdaki
@@ -160,6 +169,13 @@ function subscribeConversationsChanges(
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'messages' },
+        (payload: MessageChangePayload) => {
+          for (const entry of conversationsListeners) entry(payload);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'message_receipts' },
         (payload: MessageChangePayload) => {
           for (const entry of conversationsListeners) entry(payload);
         }
@@ -242,7 +258,19 @@ export function useConversations() {
         // Liste satırları hemen gelir; kimlik rozetleri ayrı istekte sonradan birleşir.
         const base = await listConversations(undefined, { includeBadges: false });
         if (!live()) return;
-        const merged = reconcileConversations(itemsRef.current, base);
+        // Son mesajın tik durumu (gitti/okundu) listeye hemen yansısın.
+        let statuses: Awaited<ReturnType<typeof fetchLastMessageStatuses>> = new Map();
+        try {
+          statuses = await fetchLastMessageStatuses(base, loadUserId);
+        } catch {
+          statuses = new Map();
+        }
+        if (!live()) return;
+        const withStatus = base.map((item) => ({
+          ...item,
+          lastMessageStatus: statuses.get(item.id) ?? null,
+        }));
+        const merged = reconcileConversations(itemsRef.current, withStatus);
         itemsRef.current = merged;
         setItems(merged);
         setLoadedAt(Date.now());
@@ -290,8 +318,13 @@ export function useConversations() {
       if (!user) return;
       const cachedEntry = conversationsCache.get(user.id) ?? null;
       if (cachedEntry) {
-        // Önbellekte liste varsa (boş olsa bile) simge göstermeden yalnızca bayat veri tazelenir.
-        if (Date.now() - cachedEntry.loadedAt > CONVERSATIONS_REVALIDATE_MS) {
+        // Önbellekte liste varsa (boş olsa bile) simge göstermeden yalnızca
+        // bayat veri tazelenir. Grup kurma/katılma/ayrılma sinyali geldiyse
+        // süre dolmasa bile yeniden yüklenir.
+        if (
+          Date.now() - cachedEntry.loadedAt > CONVERSATIONS_REVALIDATE_MS ||
+          cachedEntry.version !== conversationsVersion()
+        ) {
           void load({ silent: true });
         }
         return;
@@ -299,6 +332,16 @@ export function useConversations() {
       void load({ silent: false });
     }, [load, user])
   );
+
+  // Grup kurma/katılma/ayrılma gibi messages tablosuna yazmayan işlemlerden
+  // sonra liste ekranda açıksa hemen tazelenir. Ekran kapalıyken sinyal
+  // sürümü önbellekte saklanır ve bir sonraki odaklanmada tazeleme yapılır.
+  useEffect(() => {
+    if (!user) return undefined;
+    return subscribeConversationsChanged(() => {
+      void load({ silent: true });
+    });
+  }, [load, user]);
 
   // Uygulama arka plandan dönünce kaçırılan Realtime olayları sessizce telafi edilir.
   useEffect(() => {

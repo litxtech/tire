@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { clearAgencyProfileCache, fetchAgencyPublicProfile } from './api';
 import type { AgencyPublicProfile } from './types';
 
@@ -17,24 +18,29 @@ export function useAgencyProfile(
   const [loading, setLoading] = useState(enabled && Boolean(userId));
   const [nonce, setNonce] = useState(0);
 
-  useEffect(() => {
-    if (!enabled || !userId) {
-      setAgency(null);
-      setLoading(false);
-      return;
-    }
-    let alive = true;
-    setLoading(true);
-    fetchAgencyPublicProfile(userId, { force: nonce > 0 }).then((value) => {
-      if (!alive) return;
-      setAgency(value);
-      setLoading(false);
-    });
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, userId, nonce]);
+  // Ekran her odaklandığında veri tazelenir: profil düzenlemede kullanıcı adı
+  // gibi alanlar değiştikten sonra ajans paneli/vitrin eski adı göstermesin.
+  // Proje önbelleğindeki 60 sn'lik TTL korunur; edit ekranı kaydettiğinde ve
+  // refresh() çağrıldığında önbellek temizlendiği için odakta taze istek gider.
+  useFocusEffect(
+    useCallback(() => {
+      if (!enabled || !userId) {
+        setAgency(null);
+        setLoading(false);
+        return;
+      }
+      let alive = true;
+      setLoading(true);
+      fetchAgencyPublicProfile(userId, { force: nonce > 0 }).then((value) => {
+        if (!alive) return;
+        setAgency(value);
+        setLoading(false);
+      });
+      return () => {
+        alive = false;
+      };
+    }, [enabled, userId, nonce])
+  );
 
   return {
     agency,

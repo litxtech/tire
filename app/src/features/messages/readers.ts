@@ -41,6 +41,20 @@ export function readerIds(message: ChatMessage, viewerId: string | null): Messag
 }
 
 /**
+ * Mesajı henüz görmeyenler: makbuzu olup read_at'i boş olan katılımcılar.
+ * Gönderen ve bakan kişi dışarıda bırakılır; sıra üyelik/ekleme sırasıdır.
+ */
+export function unreadIds(message: ChatMessage, viewerId: string | null): string[] {
+  const ids = new Set<string>();
+  for (const receipt of message.receipts) {
+    if (receipt.readAt) continue;
+    if (receipt.userId === message.senderId || receipt.userId === viewerId) continue;
+    ids.add(receipt.userId);
+  }
+  return [...ids];
+}
+
+/**
  * Görenler listesini kim denetleyebilir?
  *
  * Kişisel mesajda yalnız yazan kişi. Ajans damgalı mesajda sunucu `sender_id`'yi

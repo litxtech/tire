@@ -1,6 +1,7 @@
 import type { FeedPost } from '@/features/feed/types';
 import { supabase } from '@/services/supabase';
 import type { CardMediaItem } from './cardMedia';
+import type { Gender } from './types';
 
 /** Önizleme kartında gösterilen tek bir fotoğraf/video slaytı. */
 export interface PreviewSlide {
@@ -33,6 +34,8 @@ export interface UserPreviewTarget {
   countryCode?: string | null;
   identityVerified?: boolean;
   identityGender?: 'male' | 'female' | null;
+  /** Profil cinsiyeti; yalnızca aranabilirlik denetimi için taşınır. */
+  gender?: Gender | null;
   pricePerMinute?: number;
   isVip?: boolean;
   isRich?: boolean;

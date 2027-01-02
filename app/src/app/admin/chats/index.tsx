@@ -7,6 +7,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Badge } from '@/components/ui/Badge';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
+import { useAdminTabGate } from '@/features/admin/tabGate';
 import {
   adminChatConversations,
   type AdminChatListResponse,
@@ -274,7 +275,10 @@ export default function AdminChatsScreen() {
 
   const [search, setSearch] = useState('');
   const debounced = useDebouncedValue(search.trim(), 350);
-  const [tab, setTab] = useState<ChatTab>('all');
+  const [rawTab, setTab] = useState<ChatTab>('all');
+  const canTab = useAdminTabGate('admin_chats');
+  const visibleTabs = TABS.filter((item) => canTab(item.value));
+  const tab = (canTab(rawTab) ? rawTab : visibleTabs[0]?.value ?? rawTab) as ChatTab;
   const [offset, setOffset] = useState(0);
 
   const load = useCallback(
@@ -427,7 +431,7 @@ export default function AdminChatsScreen() {
             />
 
             <SegmentedControl
-              options={TABS}
+              options={visibleTabs}
               value={tab}
               onChange={(value) => {
                 setTab(value as ChatTab);

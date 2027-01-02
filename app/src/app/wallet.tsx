@@ -25,6 +25,10 @@ import { Screen } from '@/components/ui/Screen';
 import { SIGO_BRAND } from '@/constants/brand';
 import { radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import {
+  getCampaignAttributionCode,
+  hydrateCampaignAttribution,
+} from '@/features/campaigns/campaignAttribution';
 import { trackAction } from '@/features/activity/tracker';
 import {
   fetchCoinCallCharges,
@@ -595,6 +599,7 @@ export default function WalletScreen() {
   useFocusEffect(
     useCallback(() => {
       if (authLoading || !user) return;
+      void hydrateCampaignAttribution();
       const cachedNow = walletCache.get(user.id) ?? null;
       const storedNow = getCoinWalletSnapshot(user.id);
       const storeIsNewer =
@@ -644,8 +649,19 @@ export default function WalletScreen() {
   );
 
   const pollPaymentStatus = useCallback(
-    (paymentId: string, meta: { packageCode?: string | null; coins?: number | null } = {}) =>
-      pollCheckoutStatus(paymentId, { surface: 'wallet', ...meta }, checkoutHandlers),
+    (
+      paymentId: string,
+      meta: { packageCode?: string | null; coins?: number | null; campaignCode?: string | null } = {}
+    ) =>
+      pollCheckoutStatus(
+        paymentId,
+        {
+          surface: 'wallet',
+          ...meta,
+          campaignCode: meta.campaignCode ?? getCampaignAttributionCode(),
+        },
+        checkoutHandlers
+      ),
     [checkoutHandlers]
   );
 
@@ -663,9 +679,10 @@ export default function WalletScreen() {
 
   const handleBuy = useCallback(
     async (pkg: CoinPackage) => {
+      const campaignCode = getCampaignAttributionCode();
       if (play.available) {
         setPurchaseNotice(null);
-        play.buy(pkg);
+        play.buy(pkg, campaignCode ? { campaignCode } : undefined);
         return;
       }
       if (!paymentConfig?.configured) {
@@ -689,7 +706,11 @@ export default function WalletScreen() {
       try {
         await startCardCheckout(
           pkg,
-          { surface: 'wallet', provider: paymentConfig.provider ?? null },
+          {
+            surface: 'wallet',
+            provider: paymentConfig.provider ?? null,
+            ...(campaignCode ? { campaignCode } : {}),
+          },
           checkoutHandlers
         );
       } finally {

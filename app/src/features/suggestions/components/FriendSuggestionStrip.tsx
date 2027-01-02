@@ -7,7 +7,9 @@ import { Avatar } from '@/components/ui/Avatar';
 import { resolveBadgeGender, VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useCall } from '@/features/calls/CallContext';
+import { useCallableCallee } from '@/features/calls/calleePolicy';
 import { useCoinPurchaseSheet } from '@/features/coins/components/useCoinPurchaseSheet';
+import { isOfficialSigoAccount } from '@/features/profile/official';
 import { startDirectConversation } from '@/features/messages/api';
 import { primeChatConversation } from '@/features/messages/useChat';
 import { peerName } from '@/features/messages/utils';
@@ -57,8 +59,13 @@ const SuggestionCard = memo(function SuggestionCard({
   const { t } = useI18n();
   const name = peerName(suggestion);
   const passDisabled = disabled;
-  const priceLabel =
-    suggestion.pricePerMinute > 0
+  // Yalnızca kadınlar aranabilir (calls.women_only_callees): kadın olmayan
+  // önerilerde arama düğmesi çizilmez; kural sunucudaki create_call'da da var.
+  const canCallCallee = useCallableCallee();
+  const isOfficialAccount = isOfficialSigoAccount(suggestion.id);
+  const priceLabel = isOfficialAccount
+    ? t('discover.new.call')
+    : suggestion.pricePerMinute > 0
       ? t('discover.priceShort', { price: suggestion.pricePerMinute })
       : t('discover.new.call');
 
@@ -163,6 +170,7 @@ const SuggestionCard = memo(function SuggestionCard({
         </View>
       </Pressable>
 
+      {canCallCallee(suggestion.gender) && !isOfficialAccount ? (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${t('discover.new.call')} · ${name} · ${priceLabel}`}
@@ -199,6 +207,7 @@ const SuggestionCard = memo(function SuggestionCard({
           </>
         )}
       </Pressable>
+      ) : null}
 
       <Pressable
         accessibilityRole="button"

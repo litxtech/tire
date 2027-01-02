@@ -114,6 +114,7 @@ const COIN_ENTRY: Record<string, Meta> = {
   bonus: { label: 'Bonus', tone: 'accent' },
   call_spend: { label: 'Görüşme harcaması', tone: 'accent' },
   call_voice_spend: { label: 'Mikrofon açma', tone: 'accent' },
+  message_unlock_spend: { label: 'Sohbet açma', tone: 'accent' },
   refund: { label: 'İade', tone: 'warning' },
   admin_adjustment: { label: 'Yönetici düzeltmesi', tone: 'danger' },
   welcome_bonus: { label: 'Hoş geldin hediyesi', tone: 'success' },

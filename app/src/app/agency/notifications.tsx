@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -16,6 +17,14 @@ import { EmptyState, ErrorBlock, LoadingBlock } from '@/features/agency/ui';
 import { agencyOwnerCopy, agencyOwnerLink } from '@/features/notifications/agencyOwner';
 
 export default function AgencyNotificationsScreen() {
+  return (
+    <FeatureGuard feature="agency.notifications" fallback="/agency">
+      <AgencyNotificationsScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyNotificationsScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const params = useLocalSearchParams<{ agencyId?: string }>();

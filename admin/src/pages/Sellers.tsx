@@ -1989,6 +1989,8 @@ function PromoTab({
 
   let formIssue: string | null = null;
   if (!seller.active) formIssue = 'Satıcı pasif durumda; kampanya gönderilemez.';
+  else if (!seller.promo_enabled)
+    formIssue = 'Satıcının otomatik tanıtım gönderimi kapalı; kampanya gönderilemez. Yeniden açmak için Ayarlar sekmesinden tanıtımı aç.';
   else if (!audienceAllowed)
     formIssue = 'Toplu gönderim için sellers.manage yetkisi gerekir; seçili hesaplara tek tek gönderebilirsin.';
   else if (!body.trim()) formIssue = 'Mesaj metni boş olamaz.';
@@ -2109,6 +2111,12 @@ function PromoTab({
         mesajı + güncel teklif kartı alır (satıcı aktif ve tanıtım açık olduğu sürece, kişi başı bir kez).
         Metinler İngilizce yazılır, kullanıcı uygulamada kendi dilinde görür.
       </InfoBanner>
+
+      {!seller.promo_enabled && (
+        <InfoBanner tone="warning" title="Otomatik gönderim duraklatıldı">
+          Tanıtım kapalı olduğu için yeni üyelere karşılama mesajı gönderilmiyor ve kampanya kuyruğa alınamaz. Manuel yanıtlar ve sipariş sistemi çalışmaya devam eder. Yeniden açmak için Ayarlar sekmesindeki tanıtım anahtarını aç.
+        </InfoBanner>
+      )}
 
       <div className="stats-grid">
         <Stat
@@ -2427,7 +2435,7 @@ function PromoTab({
               <button
                 className="btn"
                 type="button"
-                disabled={running || busy || stats.queue_pending === 0}
+                disabled={running || busy || !seller.promo_enabled || stats.queue_pending === 0}
                 onClick={() => void runQueue()}
               >
                 {running

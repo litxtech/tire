@@ -26,7 +26,13 @@ export interface NewMember {
   lastName: string | null;
   avatarUrl: string | null;
   countryCode: string | null;
-  gender: NewMemberGender | null;
+  /**
+   * Profildeki ham cinsiyet (profiles.gender). Rozet ve filtre yalnızca
+   * female/male değerlerini çizer; arama düğmesinin aranabilirlik kuralı
+   * (aranabilir cinsiyetler ve aynı cinsiyet yasağı) ham değeri olduğu gibi
+   * görür.
+   */
+  gender: string | null;
   pricePerMinute: number;
   createdAt: string;
   isOnline: boolean;
@@ -103,9 +109,8 @@ export function parseNewMember(raw: unknown): NewMember | null {
   const username = asString(row.username);
   const createdAt = asString(row.created_at);
   if (!id || !username || !createdAt) return null;
-  const genderRaw = asString(row.gender);
-  const gender: NewMemberGender | null =
-    genderRaw === 'female' || genderRaw === 'male' ? genderRaw : null;
+  const genderRaw = asString(row.gender).trim().toLowerCase();
+  const gender: string | null = genderRaw !== '' ? genderRaw : null;
   return {
     id,
     username,

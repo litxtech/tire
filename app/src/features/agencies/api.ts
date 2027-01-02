@@ -285,6 +285,7 @@ interface AgencyProfileRaw {
     has_pending_request?: boolean | null;
     pending_request_id?: string | null;
     in_agency?: boolean | null;
+    will_transfer?: boolean | null;
     can_apply?: boolean | null;
   } | null;
   staff?:
@@ -505,6 +506,7 @@ function mapProfile(raw: AgencyProfileRaw): AgencyPublicProfile {
       hasPendingRequest: Boolean(raw.viewer?.has_pending_request),
       pendingRequestId: raw.viewer?.pending_request_id ?? null,
       inAgency: Boolean(raw.viewer?.in_agency),
+      willTransfer: Boolean(raw.viewer?.will_transfer),
       canApply: Boolean(raw.viewer?.can_apply),
     },
     creators: mapRoster(raw),
@@ -583,6 +585,8 @@ interface SuggestionRaw {
     name: string;
     slug?: string | null;
     username: string | null;
+    owner_user_id?: string | null;
+    owner_username?: string | null;
     logo_url: string | null;
     country_code: string | null;
     active_creators: number | null;
@@ -620,6 +624,7 @@ function mapSuggestions(raw: SuggestionRaw, query: string): SearchSuggestionResu
         name: row.name,
         slug: row.slug ?? '',
         username: row.username ?? null,
+        ownerUsername: row.owner_username ?? null,
         logoUrl: row.logo_url ?? null,
         countryCode: row.country_code ?? null,
         activeCreators: Number(row.active_creators) || 0,

@@ -1,4 +1,4 @@
-import { FeatureGuard } from '@/features/featureControls';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { View } from 'react-native';
@@ -28,6 +28,8 @@ export default function AgencyWalletScreen() {
 
 function AgencyWalletScreenInner() {
   const { t, locale } = useI18n();
+  const ledgerOn = useFeature('agency.ledger');
+  const payoutsOn = useFeature('agency.payouts');
   const router = useRouter();
   const params = useLocalSearchParams<{ agencyId?: string }>();
   const { agencyId, membership, capabilities, loading: meLoading, error: meError, reload: reloadMe } =
@@ -85,19 +87,21 @@ function AgencyWalletScreenInner() {
 
         {data ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-            {capabilities.managePayouts ? (
+            {capabilities.managePayouts && payoutsOn ? (
               <Button
                 label={t('agency.wallet.requestPayout')}
                 onPress={() => router.push({ pathname: '/agency/payouts', params: { agencyId: agencyId ?? '' } })}
                 style={{ flexGrow: 1 }}
               />
             ) : null}
-            <Button
-              label={t('agency.wallet.viewLedger')}
-              variant="secondary"
-              onPress={() => router.push({ pathname: '/agency/ledger', params: { agencyId: agencyId ?? '' } })}
-              style={{ flexGrow: 1 }}
-            />
+            {ledgerOn ? (
+              <Button
+                label={t('agency.wallet.viewLedger')}
+                variant="secondary"
+                onPress={() => router.push({ pathname: '/agency/ledger', params: { agencyId: agencyId ?? '' } })}
+                style={{ flexGrow: 1 }}
+              />
+            ) : null}
           </View>
         ) : null}
 

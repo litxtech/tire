@@ -356,6 +356,8 @@ export interface MostSearchedProfile {
   inCall: boolean;
   identityVerified: boolean;
   identityGender: 'male' | 'female' | null;
+  /** Profil cinsiyeti; arama düğmesi aranabilirlik kuralında kullanılır. */
+  gender: string | null;
   pricePerMinute: number;
   /** Yönetici ayarının seçtiği sıralama ölçütü: arama, coin kazancı veya dakika. */
   metricKind: 'searches' | 'coins' | 'minutes';
@@ -401,6 +403,7 @@ function mostSearchedFromDiscover(user: DiscoverUser): MostSearchedProfile {
     inCall: user.inCall,
     identityVerified: user.identityVerified,
     identityGender: user.identityGender ?? null,
+    gender: user.gender ?? null,
     pricePerMinute: user.pricePerMinute,
     metricKind: 'searches',
     metricValue: 0,
@@ -442,6 +445,7 @@ function mapMostSearchedRows(data: unknown): MostSearchedProfile[] {
       inCall: false,
       identityVerified: false,
       identityGender: null,
+      gender: null,
       pricePerMinute: Number(row.price_per_minute) || 0,
       metricKind: metricKindOf(row.metric_kind),
       metricValue: Number(row.metric_value ?? row.search_count) || 0,
@@ -490,11 +494,103 @@ export async function fetchMostSearchedProfiles(limit = 12): Promise<MostSearche
         countryCode: badge?.countryCode ?? null,
         identityVerified: badge?.verified ?? false,
         identityGender: badge?.gender ?? null,
+        // Ham profil cinsiyeti rozet sorgusundan gelir (ek istek yok); arama
+        // düğmesinin aranabilirlik kuralı bunu kullanır.
+        gender: badge?.declaredGender ?? null,
         inCall: inCallIds.has(row.id),
       };
     });
   } catch {
     return rows;
+  }
+}
+
+export interface VipShowcaseProfile {
+  id: string;
+  username: string;
+  firstName: string | null;
+  lastName: string | null;
+  bio: string | null;
+  avatarUrl: string | null;
+  coverUrl: string | null;
+  countryCode: string | null;
+  isOnline: boolean;
+  inCall: boolean;
+  identityVerified: boolean;
+  identityGender: 'male' | 'female' | null;
+  gender: string | null;
+  pricePerMinute: number;
+  isRich: boolean;
+}
+
+interface VipShowcaseRow {
+  id: string;
+  username: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  bio: string | null;
+  avatar_url: string | null;
+  cover_url: string | null;
+  country_code: string | null;
+  price_per_minute: number | null;
+  is_online: boolean | null;
+  is_vip: boolean | null;
+  is_rich: boolean | null;
+}
+
+/**
+ * VIP vitrini: köşe taşı niteliğindeki, görünürlük yetkisi açık ve son 14
+ * gün içinde aktif olmuş VIP üyeler. Sunucu; yaş doğrulama, engel, gizlilik ve
+ * cinsiyet görünurluğu kurallarını Keşfet ile aynı biçimde uygular.
+ */
+export async function fetchDiscoverVipProfiles(limit = 12): Promise<VipShowcaseProfile[]> {
+  try {
+    const { data, error } = await supabase.rpc('discover_vip_users', {
+      p_limit: Math.min(Math.max(limit, 1), 20),
+    });
+    if (error || !Array.isArray(data)) return [];
+    const rows = (data as VipShowcaseRow[])
+      .filter((row) => row && typeof row.id === 'string' && typeof row.username === 'string')
+      .map((row) => ({
+        id: row.id,
+        username: row.username ?? '',
+        firstName: row.first_name,
+        lastName: row.last_name,
+        bio: row.bio,
+        avatarUrl: row.avatar_url,
+        coverUrl: row.cover_url,
+        countryCode: row.country_code,
+        isOnline: Boolean(row.is_online),
+        inCall: false,
+        identityVerified: false,
+        identityGender: null as 'male' | 'female' | null,
+        gender: null as string | null,
+        pricePerMinute: Number(row.price_per_minute) || 0,
+        isRich: Boolean(row.is_rich),
+      }));
+    if (rows.length === 0) return rows;
+    try {
+      const ids = rows.map((row) => row.id);
+      const [badges, inCallIds] = await Promise.all([
+        fetchIdentityBadges(ids),
+        fetchInCallUserIds(ids),
+      ]);
+      return rows.map((row) => {
+        const badge = badges.get(row.id);
+        return {
+          ...row,
+          countryCode: badge?.countryCode ?? row.countryCode,
+          identityVerified: badge?.verified ?? false,
+          identityGender: badge?.gender ?? null,
+          gender: badge?.declaredGender ?? null,
+          inCall: inCallIds.has(row.id),
+        };
+      });
+    } catch {
+      return rows;
+    }
+  } catch {
+    return [];
   }
 }
 

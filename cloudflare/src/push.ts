@@ -95,6 +95,9 @@ const MESSAGE_REPLY_CATEGORY = "sigo_message_reply";
 /** İstemcide kayıtlı gelen arama kategorisi: "Cevapla" / "Reddet" eylemleri. */
 const INCOMING_CALL_CATEGORY = "sigo_incoming_call";
 
+/** İstemcide kayıtlı "geri döndüm" kategorisi: tek "Ara" eylemi. */
+const CALL_RETURN_CATEGORY = "sigo_call_return";
+
 /**
  * Android'de gelen arama tam ekran bildirimini kuran yerel servisin kanalı
  * (app/android/.../SigoFirebaseMessagingService.kt). Kanal adı tek yerde tutulur ki
@@ -233,12 +236,17 @@ async function sendApns(
     const type = typeof data.type === "string" ? data.type : "";
     // Gelen arama iOS'ta "Cevapla"/"Reddet" aksiyon butonlarıyla gelir; kategori
     // istemcide PushBridge/push.ts içinde kayıtlıdır.
-    const category = type === "incoming_call" ? INCOMING_CALL_CATEGORY : messageReplyCategory(data);
+    const category =
+      type === "incoming_call"
+        ? INCOMING_CALL_CATEGORY
+        : type === "call_return"
+          ? CALL_RETURN_CATEGORY
+          : messageReplyCategory(data);
     const collapseKey = typeof data.collapse_key === "string" ? data.collapse_key : "";
     const expiration =
       type === "incoming_call"
         ? Math.floor(Date.now() / 1000) + 45
-        : type === "missed_call"
+        : type === "missed_call" || type === "call_return"
           ? Math.floor(Date.now() / 1000) + 86_400
           : null;
 
@@ -417,10 +425,18 @@ async function sendFcm(
     }
 
     const type = data.type ?? "";
-    const category = messageReplyCategory(payload.data ?? {});
+    const category =
+      type === "call_return" ? CALL_RETURN_CATEGORY : messageReplyCategory(payload.data ?? {});
     if (category && !data.categoryId) data.categoryId = category;
     const collapseKey = data.collapse_key ?? "";
-    const ttl = type === "incoming_call" ? "45s" : type === "missed_call" ? "3600s" : undefined;
+    const ttl =
+      type === "incoming_call"
+        ? "45s"
+        : type === "missed_call"
+          ? "3600s"
+          : type === "call_return"
+            ? "86400s"
+            : undefined;
     const isIncomingCall = type === "incoming_call";
 
     // Android'de gelen arama bildirimi yalnızca native tam ekran bildirimi

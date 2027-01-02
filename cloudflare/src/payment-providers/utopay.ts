@@ -179,7 +179,7 @@ export async function resolveUtopayCardProvider(
 export function withUtopayCardProvider(url: string, provider: string): string {
   try {
     const parsed = new URL(url);
-    const match = parsed.pathname.match(/^\/pay\/(ord_[A-Za-z0-9_]+)(?:\/go)?$/);
+    const match = parsed.pathname.match(/^\/pay\/(ord_[A-Za-z0-9_-]+)(?:\/go)?$/);
     if (!match) return url;
     parsed.pathname = `/pay/${match[1]}/go`;
     parsed.searchParams.set("provider", provider);
@@ -202,6 +202,9 @@ export async function steerUtopayCardCheckoutUrl(
     buyerCountry?: string | null;
   }
 ): Promise<string | null> {
+  const target = new URL(input.checkoutUrl);
+  if (target.origin !== new URL(apiBase(env)).origin || target.username || target.password ||
+      !/^\/pay\/ord_[A-Za-z0-9_-]+(?:\/go)?$/.test(target.pathname)) return null;
   const provider = await resolveUtopayCardProvider(env, input);
   if (!provider) return null;
   return withUtopayCardProvider(input.checkoutUrl, provider);
@@ -308,15 +311,10 @@ export function createUtopayAdapter(env: ProviderEnv): PaymentAdapter {
             ...(input.email ? { email: input.email } : {}),
             success_url: input.successUrl,
             cancel_url: input.cancelUrl,
-            // "Kart ve cüzdanlar" sekmesi UTOPAY'ın tek on-ramp listesi (cashapp,
-            // paypal, robinhood, transak, banxa …). Ülkeye göre elense de yöntemin
-            // kendi sayfası alıcıyı reddedebiliyor ve orada çıkmaz sokakta kalıyor
-            // (2026-12-26: Cash App kutusu "no payment methods" ile döndü). Alıcı
-            // kripto istediysek sekmenin tamamı kaldırılır, yalnızca doğrudan ağ
-            // transferi kalır. Kart istediysek "both" durur: Coins sayfasının
-            // "kart açık değil, kriptoyla öde" yedeği AYNI siparişin kripto
-            // sekmesine yaslanıyor, daraltmak o yedeği kırardı.
-            payment_methods: input.preferredRail === "crypto" ? "crypto" : "both",
+            // Yöntemi sipariş açılırken bildir. Kart reddinde kullanıcıyı
+            // kripto transferi bekleyen bir ekrana düşürme.
+            payment_methods: input.preferredRail === "crypto" ? "crypto" : "cards",
+            ...(cardProvider ? { provider: cardProvider } : {}),
           }),
         });
       } catch {
@@ -355,11 +353,23 @@ export function createUtopayAdapter(env: ProviderEnv): PaymentAdapter {
         throw new ProviderOrderNotCreatedError("provider_mode_mismatch", false, 409);
       }
 
+      // Sağlayıcı istenen yöntemi reddettiyse /go ekleyip zorlamayız.
+      // Bu durumda oluşan siparişi yine kaydedip müşteriye URL vermeyiz.
+      const target = new URL(checkoutUrl);
+      if (target.origin !== new URL(apiBase(env)).origin || target.username || target.password ||
+          !/^ord_[A-Za-z0-9_-]{3,120}$/.test(orderId) ||
+          (test && target.pathname !== `/sandbox/${orderId}`) ||
+          (!test && !cardProvider && target.pathname !== `/pay/${orderId}`)) {
+        throw new ProviderOrderNotCreatedError("provider_invalid_response", false, 502);
+      }
+      const cardUnavailable = Boolean(cardProvider && !test && (
+        target.pathname !== `/pay/${orderId}/go` ||
+        target.searchParams.getAll("provider").join(",") !== cardProvider
+      ));
       return {
         providerOrderId: orderId,
-        checkoutUrl: cardProvider
-          ? withUtopayCardProvider(checkoutUrl, cardProvider)
-          : checkoutUrl,
+        checkoutUrl,
+        cardUnavailable,
         mode: input.mode,
         test,
         expiresAt: isoFromMs(payload.expires_at),
@@ -369,7 +379,7 @@ export function createUtopayAdapter(env: ProviderEnv): PaymentAdapter {
     async fetchOrder(providerOrderId: string, mode: "test" | "live"): Promise<ProviderOrderStatus> {
       const key = keyForMode(env, mode);
       if (!key) throw new ProviderOrderNotCreatedError("provider_not_configured", true, 503);
-      if (!/^ord_[A-Za-z0-9_]{3,120}$/.test(providerOrderId)) {
+      if (!/^ord_[A-Za-z0-9_-]{3,120}$/.test(providerOrderId)) {
         throw new ProviderOrderNotCreatedError("invalid_order", true, 400);
       }
 
@@ -393,7 +403,7 @@ export function createUtopayAdapter(env: ProviderEnv): PaymentAdapter {
         );
       }
       const payload = (await response.json().catch(() => null)) as Record<string, unknown> | null;
-      if (!payload || typeof payload.id !== "string") {
+      if (!payload || payload.id !== providerOrderId) {
         throw new ProviderOrderNotCreatedError("provider_invalid_response", false, 502);
       }
       const test = isTestOrder(payload.id, payload.is_test);

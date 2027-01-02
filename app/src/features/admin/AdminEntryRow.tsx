@@ -102,3 +102,70 @@ export function AdminEntryRow({
     </Pressable>
   );
 }
+
+/**
+ * Yönetim ekranı seçim düğmesi: dizin grupları ve arama sonuçlarında
+ * ekranlara liste satırı yerine dokunulabilir butonlar hâlinde gidilir.
+ */
+export function AdminEntryButton({
+  icon,
+  title,
+  badge = 0,
+  onPress,
+}: {
+  icon: IconName;
+  title: string;
+  badge?: number;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      onPress={onPress}
+      style={({ pressed }) => [
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.xs,
+          minHeight: 42,
+          maxWidth: '100%',
+          paddingHorizontal: spacing.md,
+          paddingVertical: spacing.xs,
+          borderRadius: radius.full,
+          backgroundColor: colors.background,
+          borderWidth: 1,
+          borderColor: colors.border,
+        },
+        pressed ? { backgroundColor: colors.surfaceStrong } : null,
+      ]}
+    >
+      <Ionicons name={icon} size={16} color={colors.accent} />
+      <AppText
+        variant="caption"
+        color={colors.text}
+        numberOfLines={1}
+        style={{ fontWeight: '700', flexShrink: 1 }}
+      >
+        {title}
+      </AppText>
+      {badge > 0 ? (
+        <View
+          style={{
+            minWidth: 20,
+            height: 18,
+            paddingHorizontal: 5,
+            borderRadius: 9,
+            backgroundColor: colors.danger,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <AppText variant="small" color={colors.onPrimary} style={{ fontSize: 10, fontWeight: '700' }}>
+            {badge > 99 ? '99+' : badge}
+          </AppText>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
@@ -270,12 +270,25 @@ interface PublishersRoom {
  */
 function PublishersRoomCard() {
   const router = useRouter();
+  const { has } = useAdmin();
+  const canManage = has('publishers.manage');
   const load = useCallback(
     () => adminRpc<PublishersRoom>('admin_publishers_room', {}),
     []
   );
   const query = useAdminQuery(load);
   const room = query.data;
+  const reload = query.reload;
+  const skipFirstFocus = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!skipFirstFocus.current) {
+        skipFirstFocus.current = true;
+        return;
+      }
+      reload();
+    }, [reload])
+  );
 
   if (query.loading && !room) return <LoadingBlock />;
   if (!room?.conversation_id) {
@@ -313,6 +326,13 @@ function PublishersRoomCard() {
             router.push({ pathname: '/rooms/[id]', params: { id: room.conversation_id ?? '' } })
           }
         />
+        {canManage ? (
+          <ActionPill
+            label="Yetkili moderatör ekle"
+            icon="person-add-outline"
+            onPress={() => router.push('/admin/publishers/moderator' as Href)}
+          />
+        ) : null}
         <ActionPill
           label="Yenile"
           icon="refresh-outline"

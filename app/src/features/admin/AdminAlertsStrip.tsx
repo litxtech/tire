@@ -15,6 +15,7 @@ import {
   agencyAdminLink,
 } from '@/features/notifications/agencyAdmin';
 import { normalizeAdminDeepLink } from '@/features/notifications/adminLinks';
+import { adminSignupUpdateStatus } from '@/features/notifications/adminSignup';
 
 const EVENT_LABELS: Record<string, string> = {
   ...AGENCY_ADMIN_EVENT_LABELS,
@@ -32,6 +33,10 @@ const EVENT_LABELS: Record<string, string> = {
   publisher_application: 'Yayıncı',
   call_pattern_auto_ban: 'Arama banı',
   device_multi_account_auto_ban: 'Cihaz banı',
+  info_request_identity_submitted: 'Kimlik bilgisi geldi',
+  info_request_bank_submitted: 'Banka bilgisi geldi',
+  info_request_crypto_submitted: 'Ödeme adresi geldi',
+  info_request_whatsapp_submitted: 'WhatsApp numarası geldi',
 };
 
 function dataString(data: Record<string, unknown>, key: string): string | null {
@@ -94,6 +99,12 @@ function fallbackAlertLink(alert: AdminAlert): string {
     case 'official_inbox_message':
     case 'official_inbox_reply':
       return '/destek';
+    case 'info_request_crypto_submitted':
+    case 'info_request_whatsapp_submitted':
+      return '/admin/info-requests?tab=directory';
+    case 'info_request_identity_submitted':
+    case 'info_request_bank_submitted':
+      return '/admin/info-requests';
     case 'application_submitted':
     case 'payout_requested':
     case 'payout_profile_review':
@@ -146,6 +157,8 @@ export function AdminAlertsStrip() {
             userId: item.actor?.id ?? dataString(item.data, 'user_id'),
             avatarUrl: item.actor?.avatarUrl ?? null,
             username: item.actor?.username ?? null,
+            updated: adminSignupUpdateStatus(item.data) === 'updated',
+            pending: adminSignupUpdateStatus(item.data) === 'pending',
           }));
         setAlerts(mapped);
       })
@@ -221,6 +234,7 @@ export function AdminAlertsStrip() {
         <View style={{ flexDirection: 'row', gap: spacing.md, paddingVertical: 2 }}>
           {alerts.map((alert) => {
             const isUnread = !alert.readAt;
+            const isUpdated = alert.updated === true;
             return (
               <Pressable
                 key={alert.id}
@@ -229,7 +243,12 @@ export function AdminAlertsStrip() {
                 hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
                 onPress={() => open(alert)}
                 style={({ pressed }) => [
-                  { width: 70, alignItems: 'center', gap: 4, opacity: isUnread ? 1 : 0.55 },
+                  {
+                    width: 70,
+                    alignItems: 'center',
+                    gap: 4,
+                    opacity: isUnread || isUpdated ? 1 : 0.55,
+                  },
                   pressed ? { opacity: 0.7, transform: [{ scale: 0.94 }] } : null,
                 ]}
               >
@@ -238,7 +257,12 @@ export function AdminAlertsStrip() {
                     padding: 2,
                     borderRadius: radius.full,
                     borderWidth: 2,
-                    borderColor: isUnread ? colors.accent : 'transparent',
+                    borderColor: isUpdated
+                      ? colors.success
+                      : isUnread
+                        ? colors.accent
+                        : 'transparent',
+                    backgroundColor: isUpdated ? colors.successSoft : 'transparent',
                   }}
                 >
                   <Avatar
@@ -250,11 +274,11 @@ export function AdminAlertsStrip() {
                 </View>
                 <AppText
                   variant="small"
-                  color={colors.textSecondary}
+                  color={isUpdated ? colors.success : colors.textSecondary}
                   numberOfLines={1}
-                  style={{ fontSize: 10, textAlign: 'center' }}
+                  style={{ fontSize: 10, textAlign: 'center', fontWeight: isUpdated ? '700' : '400' }}
                 >
-                  {EVENT_LABELS[alert.event] ?? 'Yönetim'}
+                  {isUpdated ? 'Güncellendi' : EVENT_LABELS[alert.event] ?? 'Yönetim'}
                 </AppText>
               </Pressable>
             );

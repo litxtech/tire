@@ -252,6 +252,10 @@ function FiltersSheet({
           <FlatList
             data={countries}
             keyExtractor={(item) => item.code}
+            initialNumToRender={12}
+            maxToRenderPerBatch={10}
+            windowSize={5}
+            updateCellsBatchingPeriod={40}
             keyboardShouldPersistTaps="handled"
             style={{ flex: 1 }}
             contentContainerStyle={{ paddingBottom: spacing.sm }}

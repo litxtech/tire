@@ -25,6 +25,9 @@ interface NotificationsContextValue {
 
 const NotificationsContext = createContext<NotificationsContextValue | null>(null);
 
+/** Açılışta Realtime kanalının bağlanma ertelemesi (ms); ilk sayım beklemiyor. */
+const STARTUP_CHANNEL_DELAY_MS = 800;
+
 /**
  * Okunmamış bildirim sayısını uygulama genelinde tutar; sekme rozeti,
  * Realtime ve uygulama öne gelme telafisi buradan beslenir.
@@ -83,66 +86,83 @@ export function NotificationsProvider({ children }: PropsWithChildren) {
   // Gelen bildirimler anında rozete yansır; RLS yalnızca sahibine satır gönderir.
   // Mesajlar ve okundu işaretlemeleri (conversation_participants.last_read_at)
   // bildirim merkezine satır yazmadığı için onlar da dinlenir.
+  //
+  // Soğuk açılışta ilk sayılar zaten ağdan çekilir; Realtime kanalı ise kısa bir
+  // ertelemeyle bağlanır. Böylece açılış karesinde WebSocket kurulumu ve kanal
+  // abonelikleri ilk ekranın çizilme işini yavaşlatmaz; ilk sayım ile kanal
+  // arasındaki kısa boşluk zaten tekrarlanan sayım telafisiyle kapanır.
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    const channel = supabase
-      .channel(realtimeTopic(`notifications-badge:${userId}`))
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'notifications' },
-        (payload) => {
-          if (!active) return;
-          const row = payload.new as { user_id?: string } | undefined;
-          if (row?.user_id !== userId) return;
-          setUnread((current) => current + 1);
-          setBadge((current) => current + 1);
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'notifications' },
-        (payload) => {
-          if (!active) return;
-          const row = payload.new as { user_id?: string; read_at?: string | null } | undefined;
-          if (row?.user_id !== userId) return;
-          // Okundu işaretlemeleri (tek satır veya toplu) rozeti de küçültmeli;
-          // yalnızca "yeniden okunmamışa dönen" satırlarda değil, her
-          // değişimde sunucu toplamı yeniden çekilir.
-          scheduleRefresh();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: 'DELETE', schema: 'public', table: 'notifications' },
-        () => {
-          if (!active) return;
-          // Silinen okunmamış bildirimler ikon rozetinden de düşmeli.
-          scheduleRefresh();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'messages' },
-        () => {
-          if (!active) return;
-          scheduleRefresh();
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'conversation_participants' },
-        () => {
-          if (!active) return;
-          scheduleRefresh();
-        }
-      )
-      .subscribe();
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    const startChannel = () => {
+      if (!active) return;
+      try {
+        channel = supabase
+          .channel(realtimeTopic(`notifications-badge:${userId}`))
+            .on(
+              'postgres_changes',
+              { event: 'INSERT', schema: 'public', table: 'notifications' },
+              (payload) => {
+                if (!active) return;
+                const row = payload.new as { user_id?: string } | undefined;
+                if (row?.user_id !== userId) return;
+                setUnread((current) => current + 1);
+                setBadge((current) => current + 1);
+              }
+            )
+            .on(
+              'postgres_changes',
+              { event: 'UPDATE', schema: 'public', table: 'notifications' },
+              (payload) => {
+                if (!active) return;
+                const row = payload.new as { user_id?: string; read_at?: string | null } | undefined;
+                if (row?.user_id !== userId) return;
+                // Okundu işaretlemeleri (tek satır veya toplu) rozeti de küçültmeli;
+                // yalnızca "yeniden okunmamışa dönen" satırlarda değil, her
+                // değişimde sunucu toplamı yeniden çekilir.
+                scheduleRefresh();
+              }
+            )
+            .on(
+              'postgres_changes',
+              { event: 'DELETE', schema: 'public', table: 'notifications' },
+              () => {
+                if (!active) return;
+                // Silinen okunmamış bildirimler ikon rozetinden de düşmeli.
+                scheduleRefresh();
+              }
+            )
+            .on(
+              'postgres_changes',
+              { event: '*', schema: 'public', table: 'messages' },
+              () => {
+                if (!active) return;
+                scheduleRefresh();
+              }
+            )
+            .on(
+              'postgres_changes',
+              { event: 'UPDATE', schema: 'public', table: 'conversation_participants' },
+              () => {
+                if (!active) return;
+                scheduleRefresh();
+              }
+            )
+            .subscribe();
+      } catch {
+        channel = null;
+      }
+    };
+
+    const channelTimer = setTimeout(startChannel, STARTUP_CHANNEL_DELAY_MS);
 
     return () => {
       active = false;
+      clearTimeout(channelTimer);
       if (refreshTimer.current) clearTimeout(refreshTimer.current);
-      void supabase.removeChannel(channel);
+      if (channel) void supabase.removeChannel(channel);
     };
   }, [scheduleRefresh, userId]);
 

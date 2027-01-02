@@ -14,7 +14,12 @@ export interface FriendSuggestion {
   lastName: string | null;
   avatarUrl: string | null;
   countryCode: string | null;
-  gender: 'female' | 'male' | 'other' | null;
+  /**
+   * Profildeki ham cinsiyet (profiles.gender). Arama düğmesinin aranabilirlik
+   * kuralı (kadın/trans/gay ve aynı cinsiyet yasağı) bu değeri olduğu gibi
+   * görür; rozet rengi `resolveBadgeGender` ile sıkıştırılır.
+   */
+  gender: string | null;
   identityVerified: boolean;
   /** Dakika başına coin ücreti (profiles.price_per_minute). */
   pricePerMinute: number;
@@ -22,6 +27,8 @@ export interface FriendSuggestion {
   lastSeenAt: string | null;
   /** Karşı taraf da bu kullanıcıyı son 14 günde görüp geçmediyse true. */
   mutual: boolean;
+  /** Yalnız yönetici görünümünde dolar: bu yükleyen avatarı şeritten gizlendi mi? */
+  isHidden: boolean;
 }
 
 interface RawFriendSuggestion {
@@ -37,6 +44,7 @@ interface RawFriendSuggestion {
   is_online: boolean | null;
   last_seen_at: string | null;
   mutual: boolean | null;
+  is_hidden?: boolean | null;
 }
 
 function parsePricePerMinute(value: unknown): number {
@@ -46,8 +54,8 @@ function parsePricePerMinute(value: unknown): number {
 
 function parseSuggestion(raw: RawFriendSuggestion): FriendSuggestion {
   const gender =
-    raw.gender === 'female' || raw.gender === 'male' || raw.gender === 'other'
-      ? raw.gender
+    typeof raw.gender === 'string' && raw.gender.trim() !== ''
+      ? raw.gender.trim().toLowerCase()
       : null;
   return {
     id: raw.id,
@@ -62,6 +70,7 @@ function parseSuggestion(raw: RawFriendSuggestion): FriendSuggestion {
     isOnline: raw.is_online === true,
     lastSeenAt: raw.last_seen_at,
     mutual: raw.mutual === true,
+    isHidden: raw.is_hidden === true,
   };
 }
 
@@ -76,16 +85,44 @@ export async function fetchFriendSuggestions(limit = 5): Promise<FriendSuggestio
 }
 
 /**
- * "Sigo Yayıncılar" grubunun başındaki öneri şeridi: yalnız kadın yayıncılara
- * döner. Sunucu son 30 günde coin yükleyen, gönderi veya story yükleyen
- * erkekleri önce yükleyenlere göre sıralar; uygunluk ve yetki kuralları
- * `publishers_room_suggestions` içindedir. Öneriler burada "sunuldu"
- * işaretlenmez, her açılışta aynı sırayla gelir.
+ * "Sigo Yayıncılar" grubunun başındaki modern avatar şeridi: normalde yalnız
+ * kadın yayıncılara döner. Oda yöneticisi / platform yöneticisi ise tüm erkek
+ * yükleyen adaylarını (gizlenenler `isHidden` ile, listenin başında) görür ve
+ * yönetir. Uygunluk ve yetki kuralları `publishers_room_suggestions` içindedir.
  */
-export async function fetchPublisherRoomSuggestions(limit = 8): Promise<FriendSuggestion[]> {
+export async function fetchPublisherRoomSuggestions(limit = 10): Promise<FriendSuggestion[]> {
   const { data, error } = await supabase.rpc('publishers_room_suggestions', { p_limit: limit });
   if (error) throw toDataError(error, 'errors.loadFailed');
   return ((data ?? []) as RawFriendSuggestion[]).map(parseSuggestion);
+}
+
+/**
+ * Yönetici tek bir erkek yükleyen avatarını şeritten gizler / gizden çıkarır.
+ * Sunucu güncel gizli kimlik listesini döner.
+ */
+export async function setPublisherSuggestionHidden(
+  targetId: string,
+  hidden: boolean
+): Promise<string[]> {
+  const { data, error } = await supabase.rpc('publishers_room_set_suggestion_hidden', {
+    p_user_id: targetId,
+    p_hidden: hidden,
+  });
+  if (error) throw toDataError(error, 'rooms.settingsFailed');
+  const payload = (data ?? {}) as { hidden?: unknown };
+  return Array.isArray(payload.hidden)
+    ? payload.hidden.filter((value): value is string => typeof value === 'string')
+    : [];
+}
+
+/** Yönetici tüm erkek yükleyen şeridini kapatır / yeniden açar. */
+export async function setPublisherRoomSuggestionsEnabled(enabled: boolean): Promise<boolean> {
+  const { data, error } = await supabase.rpc('publishers_room_set_suggestions_enabled', {
+    p_enabled: enabled,
+  });
+  if (error) throw toDataError(error, 'rooms.settingsFailed');
+  const payload = (data ?? {}) as { enabled?: unknown };
+  return payload.enabled !== false;
 }
 
 /** "Geç": kişiyi 30 gün boyunca öneri listesinden çıkarır. */

@@ -12,6 +12,7 @@ export type VipStatus =
 export type VipBillingPeriod = 'month' | 'year';
 export type VipPlatform = 'apple' | 'google' | 'web';
 export type VipTheme = 'gold' | 'midnight' | 'neon' | 'rose';
+export type VipLevel = 'member' | 'silver' | 'gold' | 'elite';
 
 export interface VipPrice {
   countryCode: string;
@@ -61,6 +62,9 @@ export interface VipStatusSnapshot {
   profileTheme: VipTheme | null;
   coverUrl: string | null;
   graceUntil: string | null;
+  memberSince: string | null;
+  memberMonths: number;
+  memberLevel: VipLevel | null;
   subscription: VipSubscription | null;
   entitlements: string[];
   products: VipProduct[];
@@ -72,6 +76,12 @@ export interface VipFlags {
   showBadge: boolean;
   profileTheme: VipTheme | null;
   coverUrl: string | null;
+}
+
+export interface VipTenure {
+  memberSince: string | null;
+  memberMonths: number;
+  memberLevel: VipLevel | null;
 }
 
 export interface VipVerifyResult {

@@ -1,5 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { trackAction } from '@/features/activity/tracker';
+import { setCampaignAttribution } from './campaignAttribution';
 import { openCampaignMedia } from './mediaViewer';
 import { markCampaignImpression, type CampaignBannerRow } from './store';
 import { openCampaignWebSheet } from './webSheet';
@@ -33,6 +34,13 @@ export function openCampaignTarget(row: CampaignBannerRow, slot: CampaignSlot): 
     targetKey: row.target_key,
     slot,
   });
+  // Coin satın alma sayfasına giden kampanyalar satın alma atfı için hatırlanır.
+  if (
+    row.target_key === 'profile.buy_coins' ||
+    (row.target_route ?? '').startsWith('/wallet')
+  ) {
+    setCampaignAttribution(row.code, slot);
+  }
   if (row.target_kind === 'none') {
     const kind = row.media_kind === 'video' && row.video_url ? 'video' : 'image';
     openCampaignMedia({

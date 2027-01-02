@@ -279,7 +279,9 @@ function StatusCard({
 export default function TaskEarnDetailScreen() {
   return (
     <FeatureGuard feature="tasks.earn">
-      <TaskEarnDetailScreenInner />
+      <FeatureGuard feature="tasks.detail_screen" fallback="/tasks">
+        <TaskEarnDetailScreenInner />
+      </FeatureGuard>
     </FeatureGuard>
   );
 }

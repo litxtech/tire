@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import {
   fetchAuthorStories,
   fetchStory,
@@ -122,7 +122,7 @@ export const FALLBACK_SETTINGS: StorySettings = {
   enabled: true,
   maxSegments: 20,
   imageMs: 6000,
-  maxVideoSeconds: 60,
+  maxVideoSeconds: 180,
   maxImageBytes: 8 * 1024 * 1024,
   maxVideoBytes: 40 * 1024 * 1024,
   dailyLimit: 20,
@@ -433,4 +433,27 @@ export function useAuthorStories(userId: string | null): AuthorState {
 export function useStorySettingsValue(): StorySettings {
   useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   return getStorySettingsSync();
+}
+
+/**
+ * Avatar halkası durumu: kullanıcının görünür aktif hikâyesi varsa
+ * `unseen` (kalın degrade çember), hepsi izlendiyse `seen` (söner), yoksa null.
+ */
+export type StoryRingVariant = 'unseen' | 'seen';
+
+export function storyRingVariantFor(userId: string | null | undefined): StoryRingVariant | null {
+  if (!userId || !tray.enabled) return null;
+  const entry = tray.items.find((item) => item.userId === userId);
+  if (!entry || entry.storyCount <= 0) return null;
+  return entry.viewedByMe ? 'seen' : 'unseen';
+}
+
+/**
+ * Her avatarda hikâye halkası için abone olur. Dönüş ilkel (string/null)
+ * olduğundan React yalnızca halka durumu gerçekten değiştiğinde yeniden çizer;
+ * yazar kuyruğundaki beğeni/izlenme güncellemeleri avatarları boşa çizmez.
+ */
+export function useStoryRingVariant(userId: string | null | undefined): StoryRingVariant | null {
+  const snapshot = useCallback(() => storyRingVariantFor(userId), [userId]);
+  return useSyncExternalStore(subscribe, snapshot, snapshot);
 }

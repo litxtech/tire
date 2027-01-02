@@ -31,6 +31,9 @@ let lastFetchAt = 0;
 let fetching: Promise<void> | null = null;
 let started = false;
 
+/** Açılışta Realtime kanalının bağlanma ertelemesi (ms); önbellek + taze senkron beklemiyor. */
+const STARTUP_CHANNEL_DELAY_MS = 900;
+
 const listeners = new Set<() => void>();
 
 function publish(next: LayoutDoc, nextVersion: number) {
@@ -162,34 +165,39 @@ export function startAppLayout(): void {
     await refreshAppLayout(true);
   })();
 
-  try {
-    // Benzersiz konu adı: paylaşılan kanal yeniden kullanımı çakışmasını önler.
-    const topic = `app-layout-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-    supabase
-      .channel(topic)
-      .on(
-        'postgres_changes',
-        // '*' dinlenir: canlı tablo boş doğar ve İLK yayın bir INSERT'tir.
-        // Yalnız UPDATE izleyen istemci ilk yayını kaçırırdı.
-        { event: '*', schema: 'public', table: 'app_layout_live' },
-        (payload) => {
-          if (payload.eventType === 'DELETE') {
-            clearStaleLayout();
-            return;
+  // Realtime kanalı kısa bir ertelemeyle bağlanır: açılışta WebSocket kurulumu
+  // ilk ekranın çizilme işini yavaşlatmasın. Yayın gelmezse yerleşim zaten
+  // önbellek + taze senkron ve uygulama öne geçme telafisiyle güncel kalır.
+  setTimeout(() => {
+    try {
+      // Benzersiz konu adı: paylaşılan kanal yeniden kullanımı çakışmasını önler.
+      const topic = `app-layout-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+      supabase
+        .channel(topic)
+        .on(
+          'postgres_changes',
+          // '*' dinlenir: canlı tablo boş doğar ve İLK yayın bir INSERT'tir.
+          // Yalnız UPDATE izleyen istemci ilk yayını kaçırırdı.
+          { event: '*', schema: 'public', table: 'app_layout_live' },
+          (payload) => {
+            if (payload.eventType === 'DELETE') {
+              clearStaleLayout();
+              return;
+            }
+            const record = payload.new as { doc?: unknown; version?: number } | null;
+            if (!record) return;
+            const next = normalizeLayoutDoc(record.doc);
+            const nextVersion = typeof record.version === 'number' ? record.version : version + 1;
+            if (nextVersion === version) return;
+            publish(next, nextVersion);
+            void persist(next, nextVersion);
           }
-          const record = payload.new as { doc?: unknown; version?: number } | null;
-          if (!record) return;
-          const next = normalizeLayoutDoc(record.doc);
-          const nextVersion = typeof record.version === 'number' ? record.version : version + 1;
-          if (nextVersion === version) return;
-          publish(next, nextVersion);
-          void persist(next, nextVersion);
-        }
-      )
-      .subscribe();
-  } catch {
-    // Realtime yoksa tazeleme, uygulama öne geçince yapılır.
-  }
+        )
+        .subscribe();
+    } catch {
+      // Realtime yoksa tazeleme, uygulama öne geçince yapılır.
+    }
+  }, STARTUP_CHANNEL_DELAY_MS);
 
   AppState.addEventListener('change', (state) => {
     if (state === 'active') void refreshAppLayout();

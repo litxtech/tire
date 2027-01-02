@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Animated, Easing, View } from 'react-native';
-import { useAppForeground } from '@/hooks/useDecorativeMotion';
+import { useDecorativeMotion } from '@/hooks/useDecorativeMotion';
 
 /** Nabız gibi büyüyüp sönen nokta; görüşmede/busy durumu için. */
-export function PulseDot({ size = 6, color }: { size?: number; color: string }) {
+export const PulseDot = memo(function PulseDot({ size = 6, color }: { size?: number; color: string }) {
   const [progress] = useState(() => new Animated.Value(0));
-  // Arka planda nabız döngüsü durur (ısınma/pil).
-  const foreground = useAppForeground();
+  // Nabız döngüsü yalnızca ekran odaktayken ve uygulama ön plandayken döner
+  // (arka planda kalan sekme/sayfalarda ısınma ve pil tüketimi olmaz).
+  const foreground = useDecorativeMotion();
 
   useEffect(() => {
     if (!foreground) {
@@ -49,4 +50,4 @@ export function PulseDot({ size = 6, color }: { size?: number; color: string }) 
       <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />
     </View>
   );
-}
+});

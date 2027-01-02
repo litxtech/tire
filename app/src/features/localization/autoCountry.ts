@@ -1,6 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
-import { Platform } from 'react-native';
 import { detectDeviceCountry, getCountry } from '@/features/countries/helpers';
 import {
   applyAutoDetectedCountryCode,
@@ -9,9 +7,8 @@ import {
   getPreferredCountryMode,
   type CountryPreferenceMode,
 } from './countryPreference';
+import { ensureForegroundLocationPermission } from './locationPermission';
 
-/** Konum izni yalnızca bir kez sorulur; reddedilirse bir daha istenmez. */
-const LOCATION_PROMPTED_KEY = 'six7.countryLocationPrompted';
 const LOCATION_TIMEOUT_MS = 9_000;
 const LAST_KNOWN_MAX_AGE_MS = 15 * 60_000;
 const LAST_KNOWN_MAX_ACCURACY_M = 5_000;
@@ -49,26 +46,8 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   });
 }
 
-async function permissionAllowed(requestPermission: boolean): Promise<boolean> {
-  try {
-    const current = await Location.getForegroundPermissionsAsync();
-    if (current.granted) return true;
-    if (!requestPermission || !current.canAskAgain) return false;
-    const alreadyPrompted = await AsyncStorage.getItem(LOCATION_PROMPTED_KEY);
-    if (alreadyPrompted === '1') return false;
-    // İstek gösterilmeden önce işaretle ki uygulama yeniden açılışta tekrar sormasın.
-    await AsyncStorage.setItem(LOCATION_PROMPTED_KEY, '1');
-    const requested = await Location.requestForegroundPermissionsAsync();
-    return requested.granted;
-  } catch {
-    return false;
-  }
-}
-
 async function detectLocationCountry(requestPermission: boolean): Promise<string | null> {
-  // Web'de tarayıcı konum izni istemiyoruz; cihaz bölgesi yedeği kullanılır.
-  if (Platform.OS === 'web') return null;
-  if (!(await permissionAllowed(requestPermission))) return null;
+  if (!(await ensureForegroundLocationPermission(requestPermission))) return null;
   try {
     let coords: { latitude: number; longitude: number } | null = null;
     try {

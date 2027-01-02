@@ -22,11 +22,20 @@ import { baseEvidenceContext, takeEvidence } from '@/features/safety/reportEvide
 import { fetchPublicProfileById } from '@/features/profile/api';
 import type { PublicProfile, ReportReason } from '@/features/profile/types';
 import { displayName } from '@/features/profile/utils';
+import { FeatureGuard } from '@/features/featureControls';
 import { DataError } from '@/services/dataErrors';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 
 export default function ReportUserScreen() {
+  return (
+    <FeatureGuard feature="safety.report_screen" fallback="/">
+      <ReportUserScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function ReportUserScreenInner() {
   const { t } = useI18n();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();

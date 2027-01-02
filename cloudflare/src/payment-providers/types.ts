@@ -20,6 +20,8 @@ export interface ProviderEnv {
   UTOPAY_API_BASE?: string;
   /** Canlı anahtar kullanımı için ek sunucu emniyeti; "true" değilse live reddedilir. */
   UTOPAY_LIVE_ENABLED?: string;
+  /** SHOPIER webhook subscription token'ı: Shopier-Signature HMAC anahtarı (yalnızca sunucu). */
+  SHOPIER_WEBHOOK_TOKEN?: string;
 }
 
 export interface CreateCheckoutInput {
@@ -47,6 +49,7 @@ export interface CreateCheckoutInput {
 
 export interface CreatedOrder {
   providerOrderId: string;
+  cardUnavailable?: boolean;
   checkoutUrl: string;
   mode: "test" | "live";
   test: boolean;

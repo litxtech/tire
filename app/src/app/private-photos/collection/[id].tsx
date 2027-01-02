@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -40,6 +41,16 @@ import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 
 export default function PrivatePhotoViewerScreen() {
+  return (
+    <FeatureGuard feature="profile.private_photos" fallback="/profile">
+    <FeatureGuard feature="private_photos.viewer" fallback="/profile">
+      <PrivatePhotoViewerScreenInner />
+    </FeatureGuard>
+    </FeatureGuard>
+  );
+}
+
+function PrivatePhotoViewerScreenInner() {
   const { t, locale, formatNumber } = useI18n();
   const router = useRouter();
   const { mode } = useTheme();

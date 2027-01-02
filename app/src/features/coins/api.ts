@@ -19,9 +19,9 @@ import {
 export async function fetchCoinPackages(): Promise<CoinPackage[]> {
   const { data, error } = await supabase
     .from('coin_packages')
-    .select(
-      'id, code, name, price_minor, currency, base_coins, bonus_coins, total_coins, active, sort_order, highlighted, store_product_id'
-    )
+    // Yeni eklenen opsiyonel kolonlar (ör. android_price_minor) eski
+    // şemada hata vermeden okunsun diye katalogun tamamı seçilir.
+    .select('*')
     .eq('active', true)
     .order('sort_order', { ascending: true });
 

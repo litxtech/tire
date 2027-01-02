@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -234,6 +235,14 @@ function GridCard({
  * bakarken benim de ilişkim olan kişiler (ortak arkadaşlar) en üstte durur.
  */
 export default function ProfileRelationsScreen() {
+  return (
+    <FeatureGuard feature="profile.relations" fallback="/profile">
+      <ProfileRelationsScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function ProfileRelationsScreenInner() {
   const { t, isRTL } = useI18n();
   const { mode } = useTheme();
   const isDark = isDarkTheme(mode);

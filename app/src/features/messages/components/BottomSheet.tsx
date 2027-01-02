@@ -25,6 +25,21 @@ interface BottomSheetProps extends PropsWithChildren {
    * kaldırma tek başına ekranı küçük cihazlarda alanı yine görünür kılmıyor.
    */
   scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
+  /**
+   * Panel kapanınca klavyeyi indir (varsayılan true). Bir seçenek paneli
+   * kapanırken giriş alanına odak verilecekse false geçilir; aksi hâlde
+   * kapanış effect'indeki `Keyboard.dismiss()` taze odağı hemen öldürüp
+   * bestecinin açılıp kapanmasına (önce küçülüp sonra büyümesine) yol açar.
+   */
+  dismissKeyboardOnHide?: boolean;
+  /**
+   * Panel klavyeyle birlikte yukarı kaysın mı? İçinde giriş alanı olmayan
+   * seçenek/menü panellerinde kapatılır: mesaj balonuna uzun basınca Modal
+   * açılırken klavye kendiliğinden kapanabiliyor; lift animasyonu ile aynı
+   * anda çalışınca kart açılışta titriyordu. Bu tür panellerde klavye zaten
+   * kapatılır, kart sabit yükseklikte açılır.
+   */
+  keyboardAware?: boolean;
 }
 
 /** Tutamaç, başlık ve dikey boşluklar için ayrılan sabit pay. */
@@ -43,18 +58,24 @@ export function BottomSheet({
   onDismiss,
   scrollable = false,
   scrollRef,
+  dismissKeyboardOnHide = true,
+  keyboardAware = true,
   children,
 }: BottomSheetProps) {
-  const { lift, height: keyboardHeight } = useKeyboardLift();
+  const { lift, height: keyboardHeight } = useKeyboardLift({
+    enabled: keyboardAware,
+    nativeDriver: true,
+  });
   const { height: windowHeight } = useWindowDimensions();
   const { t } = useI18n();
 
   useEffect(() => {
     // Sheet kapanırken klavye de indirilir: keyboardDidHide böylece kesin olarak
     // çalışır, kaldırma sıfıra döner ve alt ekran klavye hâlâ açıkmış gibi boş
-    // bir alt payla açılmaz.
-    if (!visible) Keyboard.dismiss();
-  }, [visible]);
+    // bir alt payla açılmaz. Odak devri yapan panellerde (yanıt seçimi) bu
+    // davranış kapatılır; yoksa yeni odak anında düşürülür.
+    if (!visible && dismissKeyboardOnHide) Keyboard.dismiss();
+  }, [visible, dismissKeyboardOnHide]);
 
   function dismiss() {
     Keyboard.dismiss();
@@ -81,7 +102,13 @@ export function BottomSheet({
             paddingTop: spacing.lg,
             paddingBottom: spacing.xxl,
             gap: spacing.xs,
-            transform: [{ translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [0, -1] }) }],
+            ...(keyboardAware
+              ? {
+                  transform: [
+                    { translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [0, -1] }) },
+                  ],
+                }
+              : null),
           }}
         >
           <View

@@ -11,6 +11,7 @@ import { SupporterBadge } from '@/features/supporter/components/SupporterBadge';
 import { useVipFlags } from '@/features/vip/flagsCache';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
+import { CAPS_PREVIEW_MARKER } from '@/features/stickers/types';
 import type { ConversationSummary } from '../types';
 import { peerName } from '../utils';
 
@@ -30,6 +31,9 @@ function previewFor(
   // eski istemciler için saklanan yedek metin burada kullanılmaz.
   if (conversation.lastMessageKind === 'call') return t('messages.callRecord');
   const rawPreview = conversation.lastMessagePreview?.trim() ?? '';
+  // Caps mesajı: sunucu özet yerine işaret yazar; kullanıcıya kendi dilinde
+  // "sana caps gönderdi" denir.
+  if (rawPreview === CAPS_PREVIEW_MARKER) return t('messages.previewCaps');
   if (rawPreview && rawPreview !== `[${conversation.lastMessageKind ?? ''}]`) return rawPreview;
   switch (conversation.lastMessageKind) {
     case 'image':
@@ -45,7 +49,7 @@ function previewFor(
     case 'gift':
       return t('messages.previewGift');
     default:
-      return '';
+      return conversation.kind === 'direct' ? '' : t('rooms.noMessagesYet');
   }
 }
 
@@ -66,10 +70,11 @@ export const ConversationRow = memo(function ConversationRow({
   const preview = previewFor(conversation, t);
   const unread = conversation.unreadCount > 0;
 
-  const timestamp = conversation.lastMessageAt
-    ? new Date(conversation.lastMessageAt).toDateString() === new Date().toDateString()
-      ? formatTime(conversation.lastMessageAt)
-      : formatShortDate(conversation.lastMessageAt)
+  const stamp = conversation.lastMessageAt ?? room?.createdAt ?? null;
+  const timestamp = stamp
+    ? new Date(stamp).toDateString() === new Date().toDateString()
+      ? formatTime(stamp)
+      : formatShortDate(stamp)
     : '';
 
   return (
@@ -186,6 +191,13 @@ export const ConversationRow = memo(function ConversationRow({
           >
             {preview}
           </AppText>
+          {conversation.lastMessageStatus ? (
+            <Ionicons
+              name={conversation.lastMessageStatus === 'sent' ? 'checkmark' : 'checkmark-done'}
+              size={conversation.lastMessageStatus === 'read' ? 15 : 14}
+              color={conversation.lastMessageStatus === 'read' ? colors.readTick : colors.muted}
+            />
+          ) : null}
           {unread ? (
             <View
               style={{

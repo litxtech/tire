@@ -25,6 +25,7 @@ const MESSAGES: Record<string, string> = {
   invalid_telegram_url:
     'Telegram bağlantısı https://t.me/+davet veya https://t.me/kullanici biçiminde olmalıdır.',
   invalid_support_url: 'Destek bağlantısı https:// ile başlayan geçerli bir adres olmalıdır.',
+  invalid_whatsapp_url: 'WhatsApp numarası ülke koduyla birlikte 8-15 rakam olmalıdır (ör. +90 532 449 43 74).',
   invalid_support_channel: 'Geçersiz destek kanalı.',
   invalid_user_id: 'Geçersiz kullanıcı kimliği.',
   session_not_found: 'Ziyaretçi oturumu bulunamadı.',
@@ -103,6 +104,8 @@ const MESSAGES: Record<string, string> = {
   invalid_ban_duration: 'Ban süresi 1 saat ile 10 yıl arasında olmalı.',
   package_code_exists: 'Bu paket kodu zaten kullanılıyor.',
   package_not_found: 'Paket bulunamadı.',
+  campaign_mismatch: 'Ödeme kaydına farklı bir kampanya kodu zaten bağlı.',
+  payment_not_owned: 'Ödeme kaydı bu kullanıcıya ait değil.',
   provider_not_found: 'Ödeme sağlayıcısı bulunamadı.',
   invalid_provider_code: 'Sağlayıcı kodu 3-32 karakter, küçük harf/rakam/alt çizgi olmalıdır.',
   invalid_provider_name: 'Sağlayıcı adı 1-80 karakter olmalıdır.',
@@ -445,7 +448,7 @@ const MESSAGES: Record<string, string> = {
   cover_required: 'Yayınlamak için kapak görseli zorunludur.',
   // Kimlik / banka bilgi talepleri (20270228561000_admin_info_requests.sql)
   request_not_found: 'Bilgi talebi bulunamadı; silinmiş olabilir.',
-  invalid_request_kind: 'Geçersiz talep türü (identity/bank).',
+  invalid_request_kind: 'Geçersiz talep türü (identity/bank/crypto/whatsapp).',
   invalid_request_fields: 'İstenen alan listesi geçersiz; katalogdaki alan anahtarlarını kullanın.',
   invalid_field_values: 'Gönderilen alan değerlerinden biri biçim/uzunluk kuralına uymuyor.',
   invalid_answers: 'Beyan cevapları geçersiz (nesne biçimi veya tür).',
@@ -581,6 +584,8 @@ const MESSAGES: Record<string, string> = {
   oversight_disabled: 'Denetim modu şu an kapalı.',
   room_banned: 'Bu odaya erişiminiz kısıtlanmış.',
   room_overflow: 'Oda kapasitesi doldu, biraz sonra tekrar deneyin.',
+  room_owner_protected: 'Grup sahibi (Sigo) moderatör olarak atanamaz; zaten grubun sahibidir.',
+  message_too_long: 'Tanıtım mesajı en fazla 4000 karakter olabilir.',
 
   // Yetkili satıcılar — Fastcoin (20270310000000_fastcoin_seller.sql)
   seller_not_found: 'Satıcı bulunamadı veya pasif durumda.',
@@ -610,6 +615,7 @@ const MESSAGES: Record<string, string> = {
   method_not_link: 'Banka havalesi için online ödeme bağlantısı açılmaz; dekont onayı kullanılır.',
   invalid_order: 'Sipariş bilgileri geçersiz.',
   seller_inactive: 'Satıcı pasif durumda; kampanya gönderilemez.',
+  seller_promo_disabled: 'Satıcının otomatik tanıtım gönderimi kapalı; kampanya gönderilemez.',
   invalid_gender: 'Geçersiz cinsiyet seçimi (tümü / kadın / erkek).',
   invalid_offer: 'Kampanya teklif kartı geçersiz; en az bir aktif paket seçin.',
   too_many_recipients: 'Tek seferde en fazla 2000 hesap seçilebilir.',

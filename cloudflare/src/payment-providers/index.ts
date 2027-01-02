@@ -1,4 +1,5 @@
-import { createUtopayAdapter, steerUtopayCardCheckoutUrl } from "./utopay";
+import { createUtopayAdapter, resolveUtopayCardProvider, steerUtopayCardCheckoutUrl } from "./utopay";
+import { normalizeCampaignCode } from "../campaignCode";
 import {
   type PaymentAdapter,
   type ProviderEnv,
@@ -27,6 +28,15 @@ type JsonRecord = Record<string, unknown>;
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const PURCHASE_APP_VERSION_PATTERN = /^[0-9]{1,3}(\.[0-9]{1,4}){0,2}$/;
+
+function normalizePurchaseAppVersion(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const clean = value.trim().replace(/^v/i, "");
+  return clean.length > 0 && clean.length <= 40 && PURCHASE_APP_VERSION_PATTERN.test(clean)
+    ? clean
+    : null;
+}
 const DEFAULT_SITE_URL = "https://sigochat.com";
 const MAX_ATTEMPTS = 3;
 
@@ -142,6 +152,22 @@ function buyerCountryFrom(req: Request): string | null {
   return value;
 }
 
+/** Paket kartının ön kontrolü; sipariş veya ödeme kaydı açmaz. */
+export async function handleCardAvailability(req: Request, env: ProviderEnv, url: URL): Promise<Response> {
+  const amountMinor = Number(url.searchParams.get("amountMinor"));
+  if (!Number.isSafeInteger(amountMinor) || amountMinor < 1 || amountMinor > 100_000_000) {
+    return json({ error: "invalid_amount" }, 400);
+  }
+  const buyerCountry = buyerCountryFrom(req);
+  if (!buyerCountry) return json({ available: null });
+  try {
+    const route = await resolveUtopayCardProvider(env, { amountMinor, currency: "USD", buyerCountry });
+    return json({ available: Boolean(route) });
+  } catch {
+    return json({ error: "card_route_lookup_failed" }, 503);
+  }
+}
+
 interface CoinPackageRow {
   id: string;
   code: string;
@@ -213,6 +239,8 @@ export async function handleProviderCheckout(
   // kurallarıyla ayrıca doğrulanır.
   const callIdRaw = typeof body?.callId === "string" ? body.callId.trim() : "";
   const callId = UUID_PATTERN.test(callIdRaw) ? callIdRaw : "";
+  const appVersion = normalizePurchaseAppVersion(body?.appVersion);
+  const campaignCode = normalizeCampaignCode(body?.campaignCode);
   if (!UUID_PATTERN.test(packageId)) return json({ error: "invalid_package" }, 400);
   if (!/^[a-z0-9_]{2,24}$/.test(method)) return json({ error: "invalid_method" }, 400);
 
@@ -268,6 +296,22 @@ export async function handleProviderCheckout(
     }
     if (!payment?.id) return json({ error: "payment_record_failed" }, 500);
 
+    if (appVersion) {
+      // Sürüm ek bilgidir; kaydedilemese bile ödeme akışı kesilmez.
+      try {
+        await supabaseRpcService(env, "payments_set_app_version", {
+          p_payment_id: payment.id,
+          p_user_id: user.id,
+          p_app_version: appVersion,
+        });
+      } catch (err) {
+        console.warn("provider_checkout_app_version_failed", {
+          paymentId: payment.id,
+          message: err instanceof Error ? err.message.slice(0, 200) : "unknown",
+        });
+      }
+    }
+
     if (callId) {
       // Satış atfı yalnızca ek bilgidir: bağlama başarısız olsa da ödeme akışı
       // kesilmez, kullanıcı ödemeye devam eder.
@@ -279,6 +323,22 @@ export async function handleProviderCheckout(
         });
       } catch (err) {
         console.warn("provider_checkout_call_attach_failed", {
+          paymentId: payment.id,
+          message: err instanceof Error ? err.message.slice(0, 200) : "unknown",
+        });
+      }
+    }
+
+    if (campaignCode) {
+      // Kampanya atfı ek bilgidir: bağlama başarısız olsa da ödeme akışı sürer.
+      try {
+        await supabaseRpcService(env, "payments_attach_campaign", {
+          p_payment_id: payment.id,
+          p_campaign_code: campaignCode,
+          p_user_id: user.id,
+        });
+      } catch (err) {
+        console.warn("provider_checkout_campaign_attach_failed", {
           paymentId: payment.id,
           message: err instanceof Error ? err.message.slice(0, 200) : "unknown",
         });
@@ -316,6 +376,10 @@ export async function handleProviderCheckout(
         p_expires_at: order.expiresAt,
       });
 
+      if (order.cardUnavailable) {
+        await failPayment(env, payment.id, "card_unavailable");
+        return json({ error: "card_unavailable" }, 409);
+      }
       return json({
         paymentId: payment.id,
         status: "requires_action",
@@ -498,7 +562,7 @@ export async function handleSellerOrderCheckout(
     const providerOrderId = pending.provider_payment_id as string;
     let checkoutUrl = pending.checkout_url as string;
     let current = pending;
-    if (pending.provider === "utopay" && preferredRail === "card") {
+    if (pending.provider === "utopay" && pending.environment === "live" && preferredRail === "card") {
       let steered: string | null;
       try {
         steered = await steerUtopayCardCheckoutUrl(env, {
@@ -511,14 +575,8 @@ export async function handleSellerOrderCheckout(
         return json({ error: "card_route_lookup_failed" }, 503);
       }
       if (!steered) {
-        try {
-          await supabaseRpcService(env, "apply_payment_failure", {
-            p_payment_id: pending.id,
-            p_failure_code: "card_unavailable",
-          });
-        } catch {
-          // Kayıt açık kalsa da çıkmaz sokak bağlantı bu istekte dönmez.
-        }
+        // Önceden açılan bağlantıdan tahsilat yolda olabilir. Yeni konumdaki
+        // yöntem yokluğu mevcut bir ödemeyi başarısız kılmaz.
         return json({ error: "card_unavailable" }, 409);
       }
       const nextUrl = withCheckoutLocale(steered, locale);
@@ -642,6 +700,10 @@ export async function handleSellerOrderCheckout(
         }
       );
 
+      if (created.cardUnavailable) {
+        await failPayment(env, payment.id, "card_unavailable");
+        return json({ error: "card_unavailable" }, 409);
+      }
       await attachSellerPaymentLink(env, order.id, payment.id);
       return json(
         sellerOrderCheckoutPayload(

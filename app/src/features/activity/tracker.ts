@@ -34,6 +34,7 @@ let lastActivityAt = 0;
 let lastSyncAt = 0;
 let pendingRoute: string | null = null;
 let queue: TrackerEvent[] = [];
+let syncTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function normalizeRoute(pathname: string | null | undefined): string {
   const raw = (pathname ?? '/').split('?')[0]?.split('#')[0] ?? '/';
@@ -166,7 +167,23 @@ async function postActivity(path: string, body: unknown): Promise<Response | nul
   }
 }
 
+function clearSyncTimer(): void {
+  if (syncTimer) {
+    clearTimeout(syncTimer);
+    syncTimer = null;
+  }
+}
+
+function scheduleTrailingSync(delayMs: number): void {
+  if (syncTimer) return;
+  syncTimer = setTimeout(() => {
+    syncTimer = null;
+    void syncActivity(false);
+  }, Math.max(0, delayMs));
+}
+
 function resetState(): void {
+  clearSyncTimer();
   sessionId = null;
   currentPage = null;
   pageEnteredAt = 0;
@@ -257,10 +274,19 @@ export function recordPageView(pathname: string | null | undefined): void {
 /** Kuyruktaki ekran/aksiyon olaylarını ve son görülme bilgisini Worker'a yazar. */
 export async function syncActivity(force = false): Promise<void> {
   const id = sessionId;
-  if (!id || flushing || ending) return;
+  if (!id || ending) return;
+  if (flushing) {
+    if (!force && queue.length > 0) scheduleTrailingSync(400);
+    return;
+  }
   const now = Date.now();
   if (!force && queue.length === 0) return;
-  if (!force && now - lastSyncAt < SYNC_MIN_INTERVAL_MS) return;
+  if (!force && now - lastSyncAt < SYNC_MIN_INTERVAL_MS) {
+    // Hızlı ardışık sayfa/aksiyon olayları 4 sn'lik pencerenin sonunda
+    // kendiliğinden gönderilsin; aksi halde bir sonraki nabız 45 sn sonra.
+    scheduleTrailingSync(SYNC_MIN_INTERVAL_MS - (now - lastSyncAt));
+    return;
+  }
   if (force && queue.length === 0 && now - lastSyncAt < SYNC_FORCE_INTERVAL_MS) return;
   flushing = true;
   const batch = queue.splice(0, FLUSH_BATCH);

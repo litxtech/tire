@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, PanResponder, Pressable, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Animated, Easing, PanResponder, Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
 import { colors, radius, spacing } from '@/constants/theme';
@@ -25,16 +26,21 @@ import {
   isUnansweredCall,
   kindKey,
   quotedSummary,
+  quoteThumb,
 } from '../messageSummary';
 import { replyTick } from '../haptics';
 import { storyMarkerFromUrl } from '@/features/stories/chat';
 import { StoryReplyBadge } from '@/features/stories/components/StoryReplyBadge';
 import type { CallMessageInfo, ChatMessage, MessageAttachment, MessageKind } from '../types';
 import { formatMediaDuration } from '../utils';
+import { STICKER_MESSAGE_SIZE, stickerCreatorLabel } from '@/features/stickers/types';
+import { AudioMessagePlayer } from './AudioMessagePlayer';
+import { FileMessageCard } from './FileMessageCard';
 import { LinkedText } from './LinkedText';
 import { LinkPreviewCard } from './LinkPreviewCard';
 import { MediaGroupGrid } from './MediaGroupGrid';
 import { VideoFrame } from './VideoFrame';
+import { ViewOnceMediaCard } from './ViewOnceMediaCard';
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -42,12 +48,12 @@ interface MessageBubbleProps {
   viewerId: string | null;
   replyTo: ChatMessage | null;
   /**
-   * Görüntüleyenin diline hazır çeviri. Bekleyen çeviri için ayrı bir
-   * "Çevriliyor…" satırı ÇİZİLMEZ: ters (inverted) sohbet listesinde balon
-   * önce bekleme satırıyla, sonra çeviriyle iki kez büyüdüğü için tüm ekran
-   * oynuyordu. Üstelik kendi mesajımız karşı tarafın diline çevrilirken de
-   * bu satır görünüyor, bize ait bir çeviri hiç gelmediği için balonun
-   * altında asılı kalıp sonra kayboluyordu. Çeviri tek adımda, soluşla gelir.
+   * Görüntüleyenin diline hazır çeviri. Çeviri balonun ALTINA ikinci bir blok
+   * olarak eklenmez: otomatik çeviri asenkron geldiğinde balon sonradan
+   * büyüyüp sohbet listesini oynatıyordu. Bunun yerine çeviri gövde metninin
+   * yerini alır (gelen mesajda varsayılan, giden mesajda alt bilgideki
+   * düğmeyle); orijinal metne alt bilgideki küçük düğmeyle geçilir. Çeviri
+   * orijinalle aynıysa ikinci bir gösterim yapılmaz.
    */
   translation: string | null;
   onLongPress: (message: ChatMessage) => void;
@@ -66,16 +72,50 @@ interface MessageBubbleProps {
   onOpenImage?: (url: string) => void;
   /** Birden fazla fotoğraf/videodan oluşan mesaj grubunu açar. */
   onOpenMedia?: (attachments: MessageAttachment[], index: number) => void;
+  /** Tek kullanımlık (view once) fotoğraf/video açma isteği (yalnızca alıcı). */
+  onOpenViewOnce?: (message: ChatMessage, attachment: MessageAttachment) => void;
   /**
    * Balonun yanında gönderenin kendi avatarını (çerçevesi ve VIP tacıyla)
    * çizer. DM sohbeti ve oda ekranı açık gönderir.
    */
   showAvatar?: boolean;
+  /**
+   * Kendi mesajımızın yanında da avatar gösterilsin mi? WhatsApp grup
+   * düzeninde yalnızca karşı tarafın avatarı görünür; DM varsayılanı açıktır.
+   */
+  showOwnAvatar?: boolean;
   /** Balonun yanındaki gönderen avatarına dokununca tetiklenir (profile git). */
   onPressAvatar?: (message: ChatMessage) => void;
+  /**
+   * Grup sohbetlerinde @kullanici etiketlerini vurgular. Tekli (DM)
+   * sohbetlerde etiketleme gerekmediği için varsayılan olarak kapalıdır.
+   */
+  highlightMentions?: boolean;
+  /**
+   * Grup sohbetlerinde balonun içinde, alıntıdan önce çizilen gönderen başlığı.
+   * Sigo Yayıncılar odasında gönderenin adı + yönetici canlı özeti buradan gelir.
+   * Kendi mesajlarımızda çizilmez.
+   */
+  senderHeader?: ReactNode;
   selectable?: boolean;
   selected?: boolean;
   onToggleSelect?: (message: ChatMessage) => void;
+  /**
+   * Yeni gönderilen mesajda hafif WhatsApp girişi: balon giriş çizgisinden
+   * yukarı kayar ve soluşla yerine oturur. Yalnızca bir kez, native sürücüyle
+   * oynatılır; yerleşimi etkilemediği için liste zıplamaz.
+   */
+  animateIn?: boolean;
+  /** Aynı gönderenden hemen gelen ardışık mesajda üst boşluğu daraltır. */
+  tightTop?: boolean;
+  /**
+   * Yalnızca grup/oda sohbetinde kullanıcının kendi balonuna seçtiği renk
+   * (HEX). null/undefined = yerleşik vurgu rengi. Renkli tonlar koyu olduğu
+   * için balon içi tüm mürekkep beyaz tonlarına geçer.
+   */
+  ownBubbleColor?: string | null;
+  /** Hemen sonraki ardışık sesli mesajın kararlı anahtarı (otomatik geçiş). */
+  audioNextMessageId?: string | null;
 }
 
 function callDurationSeconds(call: CallMessageInfo): number {
@@ -118,11 +158,13 @@ const AVATAR_SHIFT = AVATAR_SIZE + AVATAR_GAP;
 function StatusIcon({
   status,
   frameless,
+  softColor,
 }: {
   status: ChatMessage['status'];
   frameless?: boolean;
+  softColor?: string;
 }) {
-  const soft = frameless ? colors.muted : colors.accentSoft;
+  const soft = softColor ?? (frameless ? colors.muted : colors.accentSoft);
   if (status === 'queued' || status === 'sending') {
     return <Ionicons name="time-outline" size={12} color={soft} />;
   }
@@ -130,13 +172,7 @@ function StatusIcon({
     return <Ionicons name="alert-circle" size={13} color={colors.danger} />;
   }
   if (status === 'read') {
-    return (
-      <Ionicons
-        name="checkmark-done"
-        size={13}
-        color={frameless ? colors.accent : colors.onPrimary}
-      />
-    );
+    return <Ionicons name="checkmark-done" size={14} color={colors.readTick} />;
   }
   if (status === 'delivered') {
     return <Ionicons name="checkmark-done" size={13} color={soft} />;
@@ -217,31 +253,108 @@ function QuoteBlock({
   replyTo,
   viewerId,
   tint,
+  panel,
+  onOwn,
   onOpen,
 }: {
   replyTo: ChatMessage;
   viewerId: string | null;
   tint: { strong: string; body: string };
+  panel: string;
+  onOwn: boolean;
   onOpen?: (message: ChatMessage) => void;
 }) {
   const { t } = useI18n();
+  const senderName =
+    replyTo.senderId === viewerId
+      ? t('messages.you')
+      : replyTo.sender.firstName || replyTo.sender.username || t('common.user');
+  const thumb = quoteThumb(replyTo);
+  const avatar = replyTo.sender.avatarUrl;
+  const initial = senderName.trim().charAt(0).toLocaleUpperCase();
+  const avatarBackground = onOwn ? 'rgba(255,255,255,0.2)' : colors.accentSoft;
+  // Alıntı kartının genişliği içeriğinden ölçülür: metin sütunu `flex: 1`
+  // (flex-basis 0) olmasın; Android'de basis 0 olan sütun balonun içsel
+  // genişliğine 0 katkısı verir ve kart avatarla daralıp yazısı kaybolurdu.
+  // Sütun `flexShrink: 1` ile dar ekranda kısalır, yazılar numberOfLines
+  // ile satır sayısına kesilir.
   const content = (
-    <>
-      <AppText variant="small" color={tint.strong} numberOfLines={1}>
-        {replyTo.senderId === viewerId
-          ? t('messages.you')
-          : replyTo.sender.firstName || replyTo.sender.username}
-      </AppText>
-      <AppText variant="caption" color={tint.body} numberOfLines={2}>
-        {quotedSummary(replyTo, t)}
-      </AppText>
-    </>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1, minWidth: 0 }}>
+      {thumb ? (
+        <Image
+          source={{ uri: thumb }}
+          style={{
+            width: 38,
+            height: 38,
+            borderRadius: radius.sm,
+            backgroundColor: colors.surfaceStrong,
+          }}
+          contentFit="cover"
+          transition={120}
+        />
+      ) : avatar ? (
+        <Image
+          source={{ uri: avatar }}
+          style={{
+            width: 32,
+            height: 32,
+            borderRadius: 16,
+            backgroundColor: avatarBackground,
+          }}
+          contentFit="cover"
+          transition={120}
+        />
+      ) : (
+        <View
+          style={{
+            width: 32,
+            height: 32,
+            borderRadius: 16,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: avatarBackground,
+          }}
+        >
+          <AppText variant="caption" color={tint.strong} style={{ fontWeight: '800', fontSize: 11 }}>
+            {initial || '?'}
+          </AppText>
+        </View>
+      )}
+      <View style={{ flexShrink: 1, minWidth: 0, gap: 1 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1, minWidth: 0 }}>
+          <Ionicons name="return-up-back" size={11} color={tint.strong} />
+          <AppText
+            variant="small"
+            color={tint.strong}
+            numberOfLines={1}
+            style={{ fontWeight: '800', fontSize: 11, lineHeight: 14 }}
+          >
+            {t('messages.replyToName', { name: senderName })}
+          </AppText>
+        </View>
+        <AppText
+          variant="caption"
+          color={tint.body}
+          numberOfLines={2}
+          style={{ fontSize: 12, lineHeight: 16 }}
+        >
+          {quotedSummary(replyTo, t)}
+        </AppText>
+      </View>
+    </View>
   );
   const shell = {
-    borderStartWidth: 2,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    borderWidth: 1,
+    borderColor: onOwn ? 'rgba(255,255,255,0.22)' : colors.border,
+    borderStartWidth: 2.5,
     borderStartColor: tint.strong,
-    paddingStart: spacing.sm,
-    opacity: 0.9,
+    paddingStart: 7,
+    paddingEnd: spacing.sm,
+    paddingVertical: 5,
+    borderRadius: radius.sm,
+    backgroundColor: panel,
   };
 
   if (!onOpen) return <View style={shell}>{content}</View>;
@@ -252,7 +365,7 @@ function QuoteBlock({
       accessibilityLabel={t('messages.goToMessage')}
       hitSlop={4}
       onPress={() => onOpen(replyTo)}
-      style={({ pressed }) => [{ ...shell, opacity: pressed ? 0.65 : 0.9 }]}
+      style={({ pressed }) => [{ ...shell, opacity: pressed ? 0.65 : 0.92 }]}
     >
       {content}
     </Pressable>
@@ -274,20 +387,36 @@ export const MessageBubble = memo(function MessageBubble({
   onOpenVideo,
   onOpenImage,
   onOpenMedia,
+  onOpenViewOnce,
   showAvatar = false,
+  showOwnAvatar = true,
   onPressAvatar,
+  highlightMentions = false,
+  senderHeader,
   selectable = false,
   selected = false,
   onToggleSelect,
+  animateIn = false,
+  tightTop = false,
+  ownBubbleColor = null,
+  audioNextMessageId = null,
 }: MessageBubbleProps) {
   const { t, formatTime, locale } = useI18n();
   const deleted = message.deletedForAll || Boolean(message.deletedAt);
-  const attachment = message.attachments[0];
-  const mediaAttachments = deleted
+  const viewOnceAttachments = deleted
     ? []
     : message.attachments.filter(
-        (entry) => entry.kind === 'image' || entry.kind === 'video'
+        (entry) => Boolean(entry.viewOnce) && (entry.kind === 'image' || entry.kind === 'video')
       );
+  const regularAttachments = deleted
+    ? []
+    : message.attachments.filter((entry) => !entry.viewOnce);
+  const hasViewOnce = viewOnceAttachments.length > 0;
+  // Tek kullanımlık ekler içeriksiz kart olarak çizilir; kalan ekler eski yol.
+  const attachment = regularAttachments[0];
+  const mediaAttachments = regularAttachments.filter(
+    (entry) => entry.kind === 'image' || entry.kind === 'video'
+  );
   const isMediaGroup = mediaAttachments.length > 1;
   const gift = deleted ? null : message.gift;
   const call = deleted ? null : message.call;
@@ -295,39 +424,69 @@ export const MessageBubble = memo(function MessageBubble({
   const giftImage = giftDefinition ? GIFT_IMAGES[giftDefinition.id as GiftId] : null;
   const giftColor = GIFT_RARITY_COLORS[giftDefinition?.rarity ?? gift?.rarity ?? 'mini'];
   const isImage = !isMediaGroup && attachment?.kind === 'image';
+  const sticker = !deleted && isImage ? (attachment?.sticker ?? null) : null;
+  const isSticker = Boolean(sticker);
   const isVideo = !isMediaGroup && attachment?.kind === 'video';
+  const isAudio = !isMediaGroup && attachment?.kind === 'audio';
+  const isFile = !isMediaGroup && attachment?.kind === 'file';
   const location = attachment?.kind === 'location' ? attachment.metadata : null;
   // Fotoğraf/video mesajlarında renkli balon çerçevesi gösterilmez; medya
-  // doğrudan sohbet zemininde, şeffaf arka planla görünür.
-  const frameless = !deleted && (isMediaGroup || isImage || isVideo);
+  // doğrudan sohbet zemininde, şeffaf arka planla görünür. Hediye mesajları da
+  // şeffaf zemin üzerinde kendi nadirlik tasarımıyla çizilir.
+  const frameless =
+    !deleted &&
+    (isMediaGroup || isImage || isVideo || (hasViewOnce && !message.body) || Boolean(gift));
+  // Kendi balonunda özel renk seçiliyse (grup sohbeti) tüm mürekkep beyaz
+  // tonlarına geçer; yerleşik vurgu rengi koyu tonlardan oluştuğu için okunur.
+  const customOwnColor = Boolean(isOwn && !frameless && ownBubbleColor);
+  const ownSoft = customOwnColor ? 'rgba(255,255,255,0.86)' : colors.accentSoft;
+  const ownMeta = customOwnColor ? 'rgba(255,255,255,0.78)' : colors.accentSoft;
   const inkText = frameless ? colors.text : isOwn ? colors.onPrimary : colors.text;
   const inkBody = isOwn ? colors.onPrimary : colors.text;
   const inkAccent = isOwn ? colors.onPrimary : colors.accent;
   const inkLink = !frameless && isOwn ? colors.onPrimary : colors.accent;
-  const inkMeta = frameless ? colors.muted : isOwn ? colors.accentSoft : colors.muted;
-  const inkDim = isOwn ? colors.accentSoft : colors.muted;
-  const inkSoft = isOwn ? colors.accentSoft : colors.textSecondary;
+  /** @etiket vurgusu: kendi dolu balonunda açık ton, diğerlerinde vurgu rengi. */
+  const inkMention = !frameless && isOwn ? (customOwnColor ? '#FFFFFF' : colors.accentSoft) : colors.accent;
+  const inkMeta = frameless ? colors.muted : isOwn ? ownMeta : colors.muted;
+  const inkDim = isOwn ? ownSoft : colors.muted;
   /** Alıntı kartı gövde yazısı: çerçevesiz balonda zemin şeffaf, ton koyu kalır. */
-  const inkQuote = !frameless && isOwn ? colors.accentSoft : colors.textSecondary;
-  const inkChip = isOwn ? colors.accentSoft : colors.surfaceStrong;
-  const inkLine = frameless ? colors.border : isOwn ? colors.accentSoft : colors.border;
+  const inkQuote = !frameless && isOwn ? ownMeta : colors.textSecondary;
+  const inkChip = isOwn ? ownSoft : colors.surfaceStrong;
   /** Çeviri tikinin rengi: dolu renkli kendi balonunda yeşil okunmadığı için açık ton kullanılır. */
   const translationInk = isOwn && !frameless ? colors.onPrimary : colors.success;
-  // Çeviri hazır olduğunda balon yalnızca bir kez büyür; o büyümeyi yumuşak
-  // hissettirmek için satır 0 → 1 soluşla girer. Yerleşimi etkilemez, sadece
-  // ani "belirme"yi ortadan kaldırır.
-  const [translationFade] = useState(() => new Animated.Value(0));
+  // Çeviri gövdenin yerini alır; varsayılan olarak gelen mesajda çeviri,
+  // giden mesajda orijinal gösterilir. Alt bilgideki küçük düğme ikisi arasında
+  // geçiş yapar. Böylece geç gelen çeviri balonu büyütmez.
+  const [showOriginal, setShowOriginal] = useState(isOwn);
+  const translationAvailable =
+    !deleted && Boolean(message.body) && Boolean(translation);
+  const translationDiffers =
+    translationAvailable &&
+    (translation ?? '').trim() !== (message.body ?? '').trim();
+  const showingTranslation = translationDiffers && !showOriginal;
+  const displayedBody = showingTranslation ? (translation ?? message.body) : message.body;
+  // Hafif gönderim animasyonu: kendi yeni balonumuz girişten yukarı süzülür.
+  // Yalnızca opacity + translateY (native sürücü) kullanılır; layout hesabı
+  // değişmediği için mesaj listesi titremez. Giriş animasyonu yalnızca
+  // bileşen ilk kurulduğunda bir kez oynar. Sunucu
+  // onayı gelip `animateIn` false olunca animasyon durdurulup değer 1'e
+  // sıçratılmaz; aksi hâlde iyimser balon önce küçülüp sonra yeniden büyümüş
+  // gibi titriyordu. `useRef` ilk değeri sabitler; effect bağımlılığı yoktur.
+  const [enter] = useState(() => new Animated.Value(animateIn ? 0 : 1));
+  const enterPlayedRef = useRef(!animateIn);
   useEffect(() => {
-    if (!translation) {
-      translationFade.setValue(0);
-      return;
-    }
-    Animated.timing(translationFade, {
+    if (enterPlayedRef.current) return;
+    enterPlayedRef.current = true;
+    // Temizlikte durdurulmaz: StrictMode çift kurulumda ikinci effect erken
+    // döndüğü için animasyon yarıda kalıp balonu görünmez bırakabilirdi.
+    Animated.timing(enter, {
       toValue: 1,
-      duration: 220,
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
-  }, [translation, translationFade]);
+  }, [enter]);
+
   // Hikâye yanıtı: ek adresindeki işaretten anlaşılır (bkz. features/stories/chat.ts).
   const storyBadge = deleted ? null : storyMarkerFromUrl(attachment?.url);
   const imageWidth = 220;
@@ -345,7 +504,8 @@ export const MessageBubble = memo(function MessageBubble({
   // Balonun yanındaki gönderen avatarı. Kendi mesajımızda taze avatar defteri
   // (profil güncellemesi anında yayılır) sunucu satırındaki adresten önce gelir;
   // böylece iyimser mesajda ve eski önbellekte de kişinin kendi resmi görünür.
-  const myAvatar = useMyAvatar(showAvatar && isOwn ? viewerId : null);
+  const hasAvatar = showAvatar && (showOwnAvatar || !isOwn);
+  const myAvatar = useMyAvatar(hasAvatar && isOwn ? viewerId : null);
   const avatarUrl = isOwn
     ? (myAvatar ?? message.sender.avatarUrl ?? null)
     : (message.sender.avatarUrl ?? null);
@@ -353,7 +513,7 @@ export const MessageBubble = memo(function MessageBubble({
     [message.sender.firstName, message.sender.lastName].filter(Boolean).join(' ').trim() ||
     message.sender.username ||
     null;
-  const avatarNode = showAvatar ? (
+  const avatarNode = hasAvatar ? (
     <Pressable
       accessible={Boolean(onPressAvatar)}
       accessibilityRole={onPressAvatar ? 'button' : undefined}
@@ -502,7 +662,9 @@ export const MessageBubble = memo(function MessageBubble({
   function handleBubblePress() {
     // Kaydırma bittikten sonra iletilen artık dokunuş tek dokunuşun işini
     // yapmasın; aksi halde jestin yanında görüntüleyici de açılabilir.
+    // eslint-disable-next-line react-hooks/purity
     if (Date.now() - swipe.current.endedAt < 250) return;
+    // eslint-disable-next-line react-hooks/purity
     const now = Date.now();
     const isDouble = now - lastTapAt.current < DOUBLE_TAP_MS;
     lastTapAt.current = now;
@@ -531,9 +693,12 @@ export const MessageBubble = memo(function MessageBubble({
   let bubbleBackground = frameless
     ? 'transparent'
     : isOwn
-      ? colors.accent
+      ? (ownBubbleColor ?? colors.accent)
       : colors.surface;
   if (highlighted && !frameless && !isOwn) bubbleBackground = colors.accentSoft;
+  /** Alıntı/çeviri iç panelleri: kendi balonunda yarı saydam açık ton. */
+  const panelOnOwn = 'rgba(255,255,255,0.16)';
+  const quotePanel = !frameless && isOwn ? panelOnOwn : colors.surfaceStrong;
 
   // Arama kayıtları da sistem şeridi gibi ortalanmış kart olarak çizilir;
   // balon jestleri (kaydırma, yanıtlama, uzun basma) arama kartına işlemez.
@@ -634,7 +799,21 @@ export const MessageBubble = memo(function MessageBubble({
   }
 
   return (
-    <View style={{ alignItems: isOwn ? 'flex-end' : 'flex-start', marginTop: spacing.sm }}>
+    <Animated.View
+      style={{
+        alignItems: isOwn ? 'flex-end' : 'flex-start',
+        marginTop: tightTop ? 2 : spacing.sm,
+        opacity: enter,
+        transform: [
+          {
+            translateY: enter.interpolate({
+              inputRange: [0, 1],
+              outputRange: [34, 0],
+            }),
+          },
+        ],
+      }}
+    >
       <View
         style={{
           flexDirection: 'row',
@@ -643,7 +822,7 @@ export const MessageBubble = memo(function MessageBubble({
           maxWidth: showAvatar ? '90%' : '82%',
         }}
       >
-        {showAvatar && !isOwn ? avatarNode : null}
+        {hasAvatar && !isOwn ? avatarNode : null}
         <Animated.View
           style={{
             flexShrink: 1,
@@ -689,18 +868,35 @@ export const MessageBubble = memo(function MessageBubble({
         delayLongPress={280}
         style={{
           maxWidth: '100%',
-          borderRadius: radius.md,
-          borderBottomRightRadius: isOwn ? 4 : radius.md,
-          borderBottomLeftRadius: isOwn ? radius.md : 4,
+          borderRadius: radius.lg,
+          borderBottomRightRadius: isOwn ? 6 : radius.lg,
+          borderBottomLeftRadius: isOwn ? radius.lg : 6,
           backgroundColor: bubbleBackground,
-          paddingHorizontal: frameless ? 0 : spacing.md,
-          paddingVertical: frameless ? 0 : spacing.sm,
-          gap: 4,
-          borderWidth: selectable || highlighted ? 2 : 0,
-          borderColor: selected || highlighted ? colors.accent : 'transparent',
+          paddingHorizontal: frameless ? 0 : 13,
+          paddingVertical: frameless ? 0 : 8,
+          gap: 5,
+          borderWidth: selectable || highlighted ? 2 : frameless ? 0 : 1,
+          borderColor:
+            selected || highlighted
+              ? colors.accent
+              : frameless
+                ? 'transparent'
+                : isOwn
+                  ? (ownBubbleColor ?? colors.accent)
+                  : colors.border,
+          ...(frameless
+            ? null
+            : {
+                shadowColor: isOwn ? (ownBubbleColor ?? colors.accent) : colors.text,
+                shadowOpacity: isOwn ? 0.22 : 0.08,
+                shadowRadius: isOwn ? 7 : 6,
+                shadowOffset: { width: 0, height: isOwn ? 3 : 2 },
+                elevation: isOwn ? 2 : 2,
+              }),
           opacity: selectable && !selected ? 0.72 : 1,
         }}
       >
+        {!isOwn && senderHeader ? senderHeader : null}
         {replyTo ? (
           <QuoteBlock
             replyTo={replyTo}
@@ -709,6 +905,8 @@ export const MessageBubble = memo(function MessageBubble({
               strong: inkLink,
               body: inkQuote,
             }}
+            panel={quotePanel}
+            onOwn={!frameless && isOwn}
             onOpen={selectable ? undefined : onOpenReplyTo}
           />
         ) : null}
@@ -719,25 +917,68 @@ export const MessageBubble = memo(function MessageBubble({
           </View>
         ) : null}
 
+        {!deleted && hasViewOnce ? (
+          <View style={{ gap: spacing.xs }}>
+            {viewOnceAttachments.map((entry) => (
+              <ViewOnceMediaCard
+                key={entry.id}
+                attachment={entry}
+                isOwn={isOwn}
+                onOpen={
+                  selectable || !onOpenViewOnce
+                    ? undefined
+                    : (target) => onOpenViewOnce(message, target)
+                }
+              />
+            ))}
+          </View>
+        ) : null}
+
         {!deleted && isMediaGroup ? (
           <MediaGroupGrid
             attachments={mediaAttachments}
-            onOpen={(index) => onOpenMedia?.(mediaAttachments, index)}
+            onOpen={(index) => {
+              if (selectable) {
+                onToggleSelect?.(message);
+                return;
+              }
+              onOpenMedia?.(mediaAttachments, index);
+            }}
+            onLongPress={() => onLongPress(message)}
           />
         ) : null}
 
         {!deleted && isImage && attachment ? (
-          <Image
-            source={{ uri: attachment.url }}
-            style={{
-              width: imageWidth,
-              height: imageHeight,
-              borderRadius: radius.sm,
-            }}
-            contentFit="cover"
-            transition={120}
-            accessibilityLabel={t('messages.previewPhoto')}
-          />
+          isSticker ? (
+            /* Caps (çıkartma): çerçevesiz, saydam zeminde kare kutu içinde
+               oranı bozmadan çizilir. Uzun basınca "kimin cap'i" bilgisi
+               mesaj işlem menüsünden açılır. */
+            <Image
+              source={{ uri: attachment.url }}
+              style={{ width: STICKER_MESSAGE_SIZE, height: STICKER_MESSAGE_SIZE }}
+              contentFit="contain"
+              transition={120}
+              accessibilityLabel={
+                stickerCreatorLabel(sticker ?? { creatorUsername: null, creatorName: null })
+                  ? t('stickers.stickerOf', {
+                      creator: stickerCreatorLabel(sticker ?? { creatorUsername: null, creatorName: null }),
+                    })
+                  : t('stickers.title')
+              }
+            />
+          ) : (
+            <Image
+              source={{ uri: attachment.url }}
+              style={{
+                width: imageWidth,
+                height: imageHeight,
+                borderRadius: radius.sm,
+              }}
+              contentFit="cover"
+              transition={120}
+              accessibilityLabel={t('messages.previewPhoto')}
+            />
+          )
         ) : null}
 
         {!deleted && isVideo && attachment ? (
@@ -798,63 +1039,84 @@ export const MessageBubble = memo(function MessageBubble({
         ) : null}
 
         {!deleted && gift ? (
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: spacing.sm,
-              padding: 8,
-              borderRadius: radius.sm,
-              borderWidth: 1,
-              borderColor: `${giftColor.main}55`,
-              backgroundColor: isOwn ? 'rgba(255,255,255,0.14)' : colors.surfaceStrong,
-            }}
-          >
-            {giftImage ? (
-              <Image
-                source={giftImage}
-                style={{ width: 44, height: 44 }}
-                contentFit="contain"
-                accessibilityLabel={giftDisplayName(gift, t)}
+          // Hediye mesajı: balon zemini şeffaf; yalnızca hediye görseli ve
+          // değeri görünür. Nadirlik rengi halkanın ve değer rozetinin
+          // kimliğidir; kart çerçevesi ve isim yazısı yok.
+          <View style={{ alignItems: 'center', gap: 7, paddingVertical: 2 }}>
+            <View
+              style={{
+                width: 88,
+                height: 88,
+                borderRadius: 44,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: giftColor.soft,
+                borderWidth: 1.5,
+                borderColor: `${giftColor.main}66`,
+                shadowColor: giftColor.main,
+                shadowOffset: { width: 0, height: 0 },
+                shadowOpacity: 0.45,
+                shadowRadius: 12,
+              }}
+            >
+              {giftImage ? (
+                <Image
+                  source={giftImage}
+                  style={{ width: 64, height: 64 }}
+                  contentFit="contain"
+                  accessibilityLabel={giftDisplayName(gift, t)}
+                />
+              ) : (
+                <Ionicons name="gift" size={36} color={giftColor.main} />
+              )}
+            </View>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 5,
+                paddingHorizontal: 10,
+                paddingVertical: 3,
+                borderRadius: 999,
+                backgroundColor: `${giftColor.main}1F`,
+                borderWidth: 1,
+                borderColor: `${giftColor.main}44`,
+              }}
+            >
+              <View
+                style={{
+                  width: 10,
+                  height: 10,
+                  borderRadius: 5,
+                  backgroundColor: '#FFC94A',
+                }}
               />
-            ) : (
-              <Ionicons name="gift" size={30} color={giftColor.main} />
-            )}
-            <View style={{ flexShrink: 1, gap: 3 }}>
               <AppText
-                variant="body"
-                color={inkBody}
-                numberOfLines={1}
+                variant="small"
+                color={giftColor.main}
                 style={{ fontWeight: '700' }}
               >
-                {giftDisplayName(gift, t)}
+                {formatNumberValue(gift.totalCoins, locale)}
               </AppText>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                <View
-                  style={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: 5,
-                    backgroundColor: '#FFC94A',
-                  }}
-                />
-                <AppText
-                  variant="small"
-                  color={inkSoft}
-                >
-                  {formatNumberValue(gift.totalCoins, locale)}
-                </AppText>
-                {gift.quantity > 1 ? (
-                  <AppText variant="small" color={inkDim}>
-                    ×{gift.quantity}
-                  </AppText>
-                ) : null}
-              </View>
             </View>
           </View>
         ) : null}
 
-        {!deleted && !isImage && !isVideo && !location && attachment ? (
+        {!deleted && isAudio && attachment ? (
+          <AudioMessagePlayer
+            url={attachment.url}
+            durationMs={attachment.durationMs}
+            isOwn={isOwn}
+            messageId={message.clientId || message.id}
+            nextMessageId={audioNextMessageId}
+          />
+        ) : null}
+
+        {!deleted && isFile && attachment ? (
+          <FileMessageCard attachment={attachment} isOwn={isOwn} />
+        ) : null}
+
+        {!deleted && !isImage && !isVideo && !isAudio && !isFile && !location && attachment ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
             <Ionicons
               name={KIND_ICONS[attachment.kind] ?? 'document-outline'}
@@ -891,34 +1153,42 @@ export const MessageBubble = memo(function MessageBubble({
               paddingRight: spacing.sm,
               borderRadius: radius.md,
               borderWidth: 1,
-              borderColor: colors.border,
+              borderColor: customOwnColor ? 'rgba(255,255,255,0.24)' : colors.border,
               borderLeftWidth: 3,
-              borderLeftColor: colors.accent,
-              backgroundColor: isOwn ? colors.accentSoft : colors.surface,
+              borderLeftColor: customOwnColor ? colors.onPrimary : colors.accent,
+              backgroundColor: customOwnColor
+                ? 'rgba(255,255,255,0.14)'
+                : isOwn
+                  ? colors.accentSoft
+                  : colors.surface,
             }}
           >
             <Ionicons
               name="return-down-back"
               size={13}
-              color={colors.muted}
+              color={customOwnColor ? 'rgba(255,255,255,0.82)' : colors.muted}
               style={{ marginTop: 3 }}
             />
             <LinkedText
-              body={message.body}
+              body={displayedBody ?? message.body}
               variant="body"
-              color={colors.text}
-              linkColor={colors.accent}
+              color={customOwnColor ? colors.onPrimary : colors.text}
+              linkColor={customOwnColor ? colors.onPrimary : colors.accent}
+              highlightMentions={highlightMentions}
+              mentionColor={customOwnColor ? colors.onPrimary : colors.accent}
               style={{ flexShrink: 1 }}
             />
           </View>
-        ) : message.body ? (
+        ) : displayedBody ? (
           <LinkedText
-            body={message.body}
+            body={displayedBody}
             variant="body"
             color={inkText}
             linkColor={inkLink}
+            highlightMentions={highlightMentions}
+            mentionColor={inkMention}
           />
-        ) : !attachment && !gift ? (
+        ) : !attachment && !gift && !hasViewOnce ? (
           <AppText variant="body" color={inkDim}>
             {t(kindKey(message.kind))}
           </AppText>
@@ -926,39 +1196,6 @@ export const MessageBubble = memo(function MessageBubble({
 
         {!deleted && previewCardOn && inlineLink && !selectable ? (
           <LinkPreviewCard link={inlineLink} />
-        ) : null}
-
-        {!deleted && translation ? (
-          <Animated.View
-            style={{
-              opacity: translationFade,
-              borderTopWidth: 1,
-              borderTopColor: inkLine,
-              paddingTop: 4,
-              gap: 2,
-            }}
-          >
-            <View
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}
-              accessibilityLabel={t('messages.translation')}
-            >
-              <Ionicons
-                name="checkmark-circle"
-                size={11}
-                color={translationInk}
-              />
-              <AppText
-                variant="small"
-                color={translationInk}
-                style={{ fontWeight: '600' }}
-              >
-                {t('messages.translation')}
-              </AppText>
-            </View>
-            <AppText variant="body" color={inkText}>
-              {translation}
-            </AppText>
-          </Animated.View>
         ) : null}
 
         <View
@@ -969,6 +1206,24 @@ export const MessageBubble = memo(function MessageBubble({
             gap: 4,
           }}
         >
+          {translationDiffers ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                showingTranslation
+                  ? t('messages.showOriginal')
+                  : t('messages.showTranslation')
+              }
+              hitSlop={8}
+              onPress={() => setShowOriginal((prev) => !prev)}
+            >
+              <Ionicons
+                name={showingTranslation ? 'checkmark-circle' : 'language-outline'}
+                size={12}
+                color={translationInk}
+              />
+            </Pressable>
+          ) : null}
           {selectable ? (
             <Ionicons
               name={selected ? 'checkmark-circle' : 'ellipse-outline'}
@@ -984,11 +1239,17 @@ export const MessageBubble = memo(function MessageBubble({
           <AppText variant="small" color={inkMeta}>
             {formatTime(message.createdAt)}
           </AppText>
-          {isOwn ? <StatusIcon status={message.status} frameless={frameless} /> : null}
+          {isOwn ? (
+            <StatusIcon
+              status={message.status}
+              frameless={frameless}
+              softColor={customOwnColor ? 'rgba(255,255,255,0.86)' : undefined}
+            />
+          ) : null}
         </View>
       </Pressable>
         </Animated.View>
-        {showAvatar && isOwn ? avatarNode : null}
+        {hasAvatar && isOwn ? avatarNode : null}
       </View>
 
       {Object.keys(reactions).length > 0 ? (
@@ -999,8 +1260,8 @@ export const MessageBubble = memo(function MessageBubble({
             gap: 4,
             marginTop: 3,
             justifyContent: isOwn ? 'flex-end' : 'flex-start',
-            paddingStart: showAvatar && !isOwn ? AVATAR_SHIFT : 0,
-            paddingEnd: showAvatar && isOwn ? AVATAR_SHIFT : 0,
+            paddingStart: hasAvatar && !isOwn ? AVATAR_SHIFT : 0,
+            paddingEnd: hasAvatar && isOwn ? AVATAR_SHIFT : 0,
           }}
         >
           {Object.entries(reactions).map(([emoji, count]) => (
@@ -1010,10 +1271,17 @@ export const MessageBubble = memo(function MessageBubble({
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 2,
-                backgroundColor: colors.surfaceStrong,
+                backgroundColor: colors.surface,
                 borderRadius: radius.full,
+                borderWidth: 1,
+                borderColor: colors.border,
                 paddingHorizontal: spacing.sm,
-                paddingVertical: 1,
+                paddingVertical: 2,
+                shadowColor: colors.text,
+                shadowOpacity: 0.06,
+                shadowRadius: 3,
+                shadowOffset: { width: 0, height: 1 },
+                elevation: 1,
               }}
             >
               <AppText variant="small">{emoji}</AppText>
@@ -1036,7 +1304,7 @@ export const MessageBubble = memo(function MessageBubble({
             alignItems: 'center',
             gap: 4,
             marginTop: 3,
-            marginEnd: showAvatar ? AVATAR_SHIFT : 0,
+            marginEnd: hasAvatar ? AVATAR_SHIFT : 0,
           }}
         >
           <Ionicons name="refresh" size={12} color={colors.danger} />
@@ -1045,6 +1313,6 @@ export const MessageBubble = memo(function MessageBubble({
           </AppText>
         </Pressable>
       ) : null}
-    </View>
+    </Animated.View>
   );
 });

@@ -4,6 +4,7 @@ import { refreshEquippedFrame } from '@/features/frames/equippedCache';
 import { refreshFramesFromServer } from '@/features/frames/live';
 import { fetchVipStatus } from './api';
 import { setVipFlags } from './flagsCache';
+import { EMPTY_VIP_TENURE, setVipTenure } from './tenureCache';
 import type { VipStatusSnapshot } from './types';
 
 /**
@@ -69,6 +70,16 @@ function syncOwnVipFlags(snapshot: VipStatusSnapshot): void {
         profileTheme: hasEntitlement('vip_themes') ? snapshot.profileTheme : null,
         coverUrl: hasEntitlement('vip_themes') ? snapshot.coverUrl : null,
       });
+      setVipTenure(
+        userId,
+        snapshot.isVip && snapshot.memberLevel
+          ? {
+              memberSince: snapshot.memberSince,
+              memberMonths: snapshot.memberMonths,
+              memberLevel: snapshot.memberLevel,
+            }
+          : EMPTY_VIP_TENURE
+      );
       const signature = `${snapshot.isVip ? 1 : 0}:${frameEntitled ? 1 : 0}`;
       const previous = lastFrameEntitlement.get(userId);
       lastFrameEntitlement.set(userId, signature);

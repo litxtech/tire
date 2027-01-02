@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
@@ -172,6 +173,16 @@ function Action({
 }
 
 export default function StoryUploadScreen() {
+  return (
+    <FeatureGuard feature="stories.enabled" fallback="/">
+    <FeatureGuard feature="stories.upload_screen" fallback="/">
+      <StoryUploadScreenInner />
+    </FeatureGuard>
+    </FeatureGuard>
+  );
+}
+
+function StoryUploadScreenInner() {
   const { t } = useI18n();
   const { user } = useAuth();
   const jobs = useStoryUploadJobs();

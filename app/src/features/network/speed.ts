@@ -161,15 +161,31 @@ async function runProbe(): Promise<void> {
  * AppState dinleyicisi çalışır; son abone ayrılınca döngü tamamen durur.
  */
 let timer: ReturnType<typeof setInterval> | null = null;
+let firstProbeTimer: ReturnType<typeof setTimeout> | null = null;
+let primed = false;
 let appStateSub: ReturnType<typeof AppState.addEventListener> | null = null;
+/** Soğuk açılışta ilk ölçüm geciktirilir: açılış ekranı ve ilk ağ istekleriyle yarışmasın. */
+const STARTUP_PROBE_DELAY_MS = 2_500;
 
 function startLoop(): void {
   if (timer) return;
-  void runProbe();
+  if (!primed) {
+    primed = true;
+    firstProbeTimer = setTimeout(() => {
+      firstProbeTimer = null;
+      if (AppState.currentState === 'active') void runProbe();
+    }, STARTUP_PROBE_DELAY_MS);
+  } else {
+    void runProbe();
+  }
   timer = setInterval(() => void runProbe(), PROBE_INTERVAL_MS);
 }
 
 function stopLoop(): void {
+  if (firstProbeTimer) {
+    clearTimeout(firstProbeTimer);
+    firstProbeTimer = null;
+  }
   if (!timer) return;
   clearInterval(timer);
   timer = null;

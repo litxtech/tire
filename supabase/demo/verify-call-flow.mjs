@@ -25,7 +25,7 @@ import { buildBotPage } from './bot-page.mjs';
 const DEMO_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_REF = 'jcgrzizdcnelaitenczl';
 const CALLER_EMAIL = 'sigo.demo.10@litxtech.com';
-const CALL_DURATION_MS = 12_000;
+const CALL_DURATION_MS = 14_000;
 
 function parseEnv(text) {
   const out = {};
@@ -197,6 +197,7 @@ log('arayan giris tamam: ' + CFG.CALLER_EMAIL);
 let call = null;
 let room = null;
 let statsTimer = null;
+let hbTimer = null;
 let done = false;
 
 function finish(ok, reason) {
@@ -207,6 +208,7 @@ function finish(ok, reason) {
 
 function endEverything() {
   if (statsTimer) { clearInterval(statsTimer); statsTimer = null; }
+  if (hbTimer) { clearInterval(hbTimer); hbTimer = null; }
   if (room) { room.disconnect().catch(() => undefined); room = null; }
   if (call) {
     accessToken().then((token) => {
@@ -276,6 +278,21 @@ async function main() {
       await room.connect(tokenBody.url, tokenBody.token);
       log('odaya katilindi; bot videosu bekleniyor...');
 
+      // Uygulamanın yaptığı gibi 10 sn'de bir fatura kalp atışı gönder:
+      // Worker iki gerçek katılımcıyı LiveKit'te doğrular ve ücretlendirmeyi başlatır.
+      hbTimer = setInterval(async () => {
+        try {
+          const r = await fetch(CFG.MEDIA_API_URL + '/billing/heartbeat', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (await accessToken()) },
+            body: JSON.stringify({ callId: call.id }),
+          });
+          const b = await r.json().catch(() => null);
+          if (r.ok) log('fatura kalp: ok ' + JSON.stringify(b).slice(0, 200));
+          else log('fatura kalp HATA: ' + r.status + ' ' + JSON.stringify(b).slice(0, 160));
+        } catch (e) { log('fatura kalp istek hatasi: ' + (e && e.message ? e.message : e)); }
+      }, 10_000);
+
       const deadline = Date.now() + 20_000;
       const waitForVideo = () => new Promise((resolve) => {
         const check = () => {
@@ -313,27 +330,19 @@ async function main() {
       let lastATs = null;
       statsTimer = setInterval(async () => {
         try {
-          const stats = await pub.track.getStats();
-          let bytes = null;
-          let ts = null;
-          let frames = null;
-          stats.forEach((s) => {
-            if (s.type === 'inbound-rtp' && s.kind === 'video') {
-              bytes = s.bytesReceived;
-              ts = s.timestamp;
-              frames = s.framesReceived;
-            }
-          });
+          // livekit-client 2.x: RemoteTrack.getStats() yok; getReceiverStats() kullanılır.
+          const vs = pub.track && pub.track.getReceiverStats ? await pub.track.getReceiverStats() : undefined;
+          let bytes = vs && typeof vs.bytesReceived === 'number' ? vs.bytesReceived : null;
+          let ts = vs && typeof vs.timestamp === 'number' ? vs.timestamp : null;
+          let frames = vs ? (vs.framesDecoded ?? vs.framesReceived ?? null) : null;
           // Ses ayrı izlenir (medya genel akışının ikinci kanıtı).
           let aBytes = null;
           let aTs = null;
           const mp = room.remoteParticipants.get(CFG.BOT_ID);
           const micPub = mp && mp.getTrackPublication(lk.Track.Source.Microphone);
-          if (micPub && micPub.track) {
-            const aStats = await micPub.track.getStats();
-            aStats.forEach((s) => {
-              if (s.type === 'inbound-rtp' && s.kind === 'audio') { aBytes = s.bytesReceived; aTs = s.timestamp; }
-            });
+          if (micPub && micPub.track && micPub.track.getReceiverStats) {
+            const aStats = await micPub.track.getReceiverStats();
+            if (aStats) { aBytes = aStats.bytesReceived ?? null; aTs = aStats.timestamp ?? null; }
           }
           let aKbps = 0;
           if (aBytes !== null && lastABytes !== null && aTs > lastATs) {
@@ -348,6 +357,23 @@ async function main() {
               ' ses=' + aKbps + 'kbps eleman=' + vidEl.videoWidth + 'x' + vidEl.videoHeight +
               (pub.dimensions ? ' yayin=' + pub.dimensions.width + 'x' + pub.dimensions.height : ''));
           }
+          if (bytes === null) {
+            // Teşhis: alıcı istatistik nesnesi neden boş? Ham raporu kısaca dök.
+            try {
+              const raw = await pub.track.getRTCStatsReport();
+              const parts = [];
+              if (raw && raw.forEach) {
+                raw.forEach((s) => {
+                  if (s.type === 'inbound-rtp' || s.type === 'transport' || s.type === 'candidate-pair' || s.type === 'remote-inbound-rtp') {
+                    parts.push(s.type + '/' + (s.kind || s.state || '') + ':' + (s.bytesReceived ?? '-') + '/' +
+                      (s.packetsReceived ?? '-') + '/f=' + (s.framesDecoded ?? '-') + '/rtt=' + (s.currentRoundTripTime ?? '-'));
+                  }
+                });
+              }
+              log('ham istatistik: receiver=' + (pub.track.receiver ? 'var' : 'yok') + ' adet=' + (raw && raw.size !== undefined ? raw.size : '?') +
+                ' [' + parts.join(' | ').slice(0, 400) + ']');
+            } catch (e) { log('ham istatistik hata: ' + (e && e.message ? e.message : e)); }
+          }
           if (bytes !== null) { lastBytes = bytes; lastTs = ts; }
         } catch { /* istatistik alınamadı */ }
       }, 2_000);
@@ -356,8 +382,15 @@ async function main() {
         const ok = maxBitrate > 0 || maxFrames > 0 || vidEl.videoWidth > 0;
         finish(ok, ok ? '' : 'video geldi ama ne bit hizi ne kare var (medya akmadi)');
         try {
-          await sb.rpc('end_call', { p_call_id: call.id, p_reason: 'completed' });
-          log('gorusme kapatildi');
+          if (hbTimer) { clearInterval(hbTimer); hbTimer = null; }
+          const { data: endedRow } = await sb.rpc('end_call', { p_call_id: call.id, p_reason: 'completed' });
+          log('gorusme kapatildi' + (endedRow
+            ? ' | durum=' + endedRow.status +
+              ' sure=' + endedRow.duration_seconds +
+              'sn faturalanan=' + endedRow.billed_seconds +
+              'sn kesilen=' + endedRow.charged_coins +
+              'coin fatura=' + endedRow.billing_status
+            : ''));
         } catch (e) { log('end_call hata: ' + e.message); }
         setTimeout(endEverything, 1500);
       }, CFG.CALL_DURATION_MS);
@@ -405,8 +438,16 @@ const browser = await chromium.launch({
   headless: true,
   args: ['--autoplay-policy=no-user-gesture-required', '--disable-gpu', '--mute-audio'],
 });
+// Bot AYRI tarayıcıda: aynı tarayıcıda ikinci sayfa açılınca arka plan sekmesine
+// düşen bot sayfasının requestAnimationFrame'i kısılır, test deseni kareleri
+// üretilmez ve alıcıya hiç video akmaz.
+const botBrowser = await chromium.launch({
+  channel: 'msedge',
+  headless: true,
+  args: ['--autoplay-policy=no-user-gesture-required', '--disable-gpu', '--mute-audio'],
+});
 
-const botPage = await browser.newPage();
+const botPage = await botBrowser.newPage();
 botPage.on('console', (msg) => console.log('[bot]', msg.text()));
 botPage.on('pageerror', (err) => console.error('[bot] pageerror:', err.message));
 botPage.on('crash', () => console.error('[bot] SAYFA CRASH OLDU'));
@@ -449,6 +490,7 @@ function finish() {
   // Sayfanın end_call + oda kapatma işlemlerini tamamlaması için kısa bekle.
   setTimeout(async () => {
     await browser.close().catch(() => undefined);
+    await botBrowser.close().catch(() => undefined);
     // --- 4) Geçici arayan hesabını silmeyi dene --------------------------------
     try {
       const del = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/users/${callerId}`, {

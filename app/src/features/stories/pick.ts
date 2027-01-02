@@ -154,7 +154,8 @@ export async function pickStoryAssets(
     // oynatıcı bu dosyayı çözemeyince hikâye, küçük resimden sonra boş ekrana
     // düşüyordu. Sıkıştırıcı bir nedenle başarısız olduğunda da yedek yolun
     // Android'de oynayan bir dosya bırakması için videoyu seçim anında H.264
-    // MP4'e (1280 piksel, hikâye sınırıyla aynı) çeviriyoruz.
+    // MP4'e (720p ön dışa aktarım; hikâye optimizasyonu ardından uzun kenarı
+    // 1080 piksele indirir) çeviriyoruz.
     ...(Platform.OS === 'ios' && kind !== 'photo'
       ? { videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720 }
       : null),

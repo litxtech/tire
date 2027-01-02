@@ -188,7 +188,6 @@ export function StartChatBanner({ style }: { style?: StyleProp<ViewStyle> }) {
                 name={contact.firstName ?? contact.username}
                 size={46}
                 userId={contact.id}
-                frame={null}
               />
               {contact.isOnline ? (
                 <View pointerEvents="none" style={styles.onlineDot} />

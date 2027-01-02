@@ -5,6 +5,7 @@ import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
+import { useAdminTabGate } from '@/features/admin/tabGate';
 import {
   adminReportPeople,
   adminRpc,
@@ -119,11 +120,18 @@ export default function AdminModerationScreen() {
   const params = useLocalSearchParams<{ report_id?: string; tab?: string }>();
   const initialReportId =
     typeof params.report_id === 'string' && params.report_id ? params.report_id : null;
-  const [tab, setTab] = useState(params.tab === 'kyc' ? 'kyc' : 'reports');
+  const [rawTab, setTab] = useState(params.tab === 'kyc' ? 'kyc' : 'reports');
+  const canTab = useAdminTabGate('moderation');
+  const visibleTabs = TABS.filter((item) => canTab(item.key));
+  // Sekme bazlı yasak (Admin Yetkileri > Ekran sekmeleri). Tümü kapatılırsa
+  // ekran tek sekmeyle çalışmaya devam eder; tamamen kapatmak için ana
+  // özellik iznini kaldırın.
+  const tab = (canTab(rawTab) ? rawTab : visibleTabs[0]?.key ?? rawTab);
+
   return (
     <AdminPage>
       <AdminHeader title="Moderasyon" subtitle="Şikâyetler ve kimlik doğrulama" />
-      <TabsBar tabs={TABS} value={tab} onChange={setTab} />
+      <TabsBar tabs={visibleTabs} value={tab} onChange={setTab} />
       <View style={{ flex: 1 }}>
         {tab === 'reports' ? <Reports initialReportId={initialReportId} /> : <Kyc />}
       </View>

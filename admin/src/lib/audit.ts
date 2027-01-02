@@ -65,6 +65,7 @@ const ACTION_LABELS: Record<string, string> = {
   publisher_payout_sent: 'Yayıncı ödemesi gönderildi',
   publisher_payout_resolved: 'Yayıncı ödeme itirazı sonuçlandırıldı',
   publisher_settings_updated: 'Yayıncılık program ayarları güncellendi',
+  publisher_room_moderator_add: 'Yayıncı grubuna yetkili moderatör eklendi',
   payout_batch_day_updated: 'Aylık ödeme günü güncellendi',
   payout_weekday_updated: 'Haftalık ödeme günü güncellendi',
   platform_settings_updated: 'Platform ayarları güncellendi',

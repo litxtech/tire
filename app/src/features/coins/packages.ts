@@ -9,6 +9,8 @@ export interface CoinPackage {
   code: string;
   name: string;
   priceMinor: number;
+  /** Google Play (Android) fiyatı; yoksa priceMinor kullanılır. */
+  androidPriceMinor?: number | null;
   currency: 'USD';
   baseCoins: number;
   bonusCoins: number;
@@ -24,6 +26,7 @@ export interface CoinPackageRow {
   code: string;
   name: string;
   price_minor: number;
+  android_price_minor?: number | null;
   currency: 'USD';
   base_coins: number;
   bonus_coins: number;
@@ -40,6 +43,7 @@ export function mapCoinPackage(row: CoinPackageRow): CoinPackage {
     code: row.code,
     name: row.name,
     priceMinor: row.price_minor,
+    androidPriceMinor: row.android_price_minor ?? null,
     currency: row.currency,
     baseCoins: row.base_coins,
     bonusCoins: row.bonus_coins,

@@ -42,7 +42,7 @@ const migrations = [
   '20270228850000_agency_portal.sql',
   '20270228860000_crypto_payout_rail.sql',
   '20270228930000_agency_verification_auto.sql',
-  '20270521000000_agency_power_member_insights.sql',
+  '20270526000000_agency_power_member_insights.sql',
 ];
 
 let checks = 0;

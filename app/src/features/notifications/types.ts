@@ -6,6 +6,9 @@ export type NotificationKind =
   | 'profile_view'
   | 'message'
   | 'missed_call'
+  // Yayıncı uygulamaya dönünce kendisini arayıp ulaşamayanlara "geri döndü"
+  // bildirimi gönderir; bildirimdeki "Ara" eylemi doğrudan arama başlatır.
+  | 'call_return'
   | 'task'
   | 'gift'
   | 'private_photo_sale'

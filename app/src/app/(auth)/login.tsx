@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { signInWithEmail } from '@/features/auth/api';
 import { AuthGlassLink, AuthGlassNotice, AuthSubmitButton, GlassField } from '@/features/auth/components/AuthGlass';
 import { AuthHeroLobby } from '@/features/auth/components/AuthHeroLobby';
+import { AuthWhatsAppSupport } from '@/features/auth/components/AuthWhatsAppSupport';
 import { SavedAccountsLobby } from '@/features/auth/components/SavedAccountsLobby';
 import { SocialAuthButtons } from '@/features/auth/components/SocialAuthButtons';
 import { AuthError } from '@/features/auth/errors';
@@ -219,6 +220,8 @@ export default function LoginScreen() {
           {t('auth.login.agencyLogin')}
         </AppText>
       </Pressable>
+
+      <AuthWhatsAppSupport />
 
       <Pressable
         accessibilityRole="button"

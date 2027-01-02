@@ -282,7 +282,14 @@ export function Designer() {
         (needle ? matches(item, needle) : true) &&
         !groups.some((group) => group.items.includes(item))
     );
-    if (moved.length) groups.push({ screen: 'discover', zone: 'moved', items: moved });
+    if (moved.length) {
+      for (const screen of LAYOUT_SCREENS) {
+        const items = moved.filter((item) => item.screen === screen.id);
+        if (items.length) groups.push({ screen: screen.id, zone: 'moved', items });
+      }
+      const orphan = moved.filter((item) => !LAYOUT_SCREENS.some((screen) => screen.id === item.screen));
+      if (orphan.length) groups.push({ screen: LAYOUT_SCREENS[0].id, zone: 'moved', items: orphan });
+    }
     return groups;
   }, [needle, resolved]);
 

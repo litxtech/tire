@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, View } from 'react-native';
@@ -24,6 +25,14 @@ import {
 } from '@/features/agency/ui';
 
 export default function CreatorDashboardScreen() {
+  return (
+    <FeatureGuard feature="agency.creator" fallback="/agency">
+      <CreatorDashboardScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function CreatorDashboardScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const loader = useCallback(async () => {
@@ -37,12 +46,16 @@ export default function CreatorDashboardScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const respond = async (membershipId: string, accept: boolean) => {
+  const respond = async (membershipId: string, accept: boolean, willTransfer = false) => {
     setBusy(membershipId);
     setNotice(null);
     try {
       await respondCreatorInvite(membershipId, accept);
-      setNotice(accept ? t('agency.creator.accepted') : t('agency.creator.declined'));
+      setNotice(
+        accept
+          ? t(willTransfer ? 'agency.creator.transferred' : 'agency.creator.accepted')
+          : t('agency.creator.declined')
+      );
       await reload();
     } catch (err) {
       setNotice(t((err as { messageKey?: TranslationKey }).messageKey ?? 'agency.errors.generic'));
@@ -247,12 +260,29 @@ export default function CreatorDashboardScreen() {
                     <AppText variant="caption" color={colors.textSecondary}>
                       {t('agency.hub.creatorInvitedBody', { agency: invitation.agency_name })}
                     </AppText>
+                    {dashboard.membership && dashboard.membership.agency_id !== invitation.agency_id ? (
+                      <AppText variant="caption" color={colors.accent} style={{ fontWeight: '600' }}>
+                        {t('agency.creator.transferAcceptHint', {
+                          current: dashboard.membership.agency_name,
+                          agency: invitation.agency_name,
+                        })}
+                      </AppText>
+                    ) : null}
                     <View style={{ flexDirection: 'row', gap: spacing.sm }}>
                       <Button
                         label={t('agency.hub.accept')}
                         style={{ flex: 1 }}
                         loading={busy === invitation.membership_id}
-                        onPress={() => void respond(invitation.membership_id, true)}
+                        onPress={() =>
+                          void respond(
+                            invitation.membership_id,
+                            true,
+                            Boolean(
+                              dashboard.membership &&
+                                dashboard.membership.agency_id !== invitation.agency_id
+                            )
+                          )
+                        }
                       />
                       <Button
                         label={t('agency.hub.decline')}

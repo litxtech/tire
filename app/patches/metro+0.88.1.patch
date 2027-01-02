@@ -1,0 +1,60 @@
+diff --git a/node_modules/metro/src/DeltaBundler/Transformer.js b/node_modules/metro/src/DeltaBundler/Transformer.js
+index b0b73a6..e1b4173 100644
+--- a/node_modules/metro/src/DeltaBundler/Transformer.js
++++ b/node_modules/metro/src/DeltaBundler/Transformer.js
+@@ -79,9 +79,46 @@ class TransformSlots {
+     }
+   }
+ }
++class CacheReadGate {
++  #limit;
++  #active = 0;
++  #queue = [];
++  constructor(limit) {
++    this.#limit = Math.max(1, limit);
++  }
++  run(task) {
++    return new Promise((resolve, reject) => {
++      const start = () => {
++        this.#active++;
++        Promise.resolve()
++          .then(task)
++          .then(
++            (value) => {
++              this.#active--;
++              this.#drain();
++              resolve(value);
++            },
++            (error) => {
++              this.#active--;
++              this.#drain();
++              reject(error);
++            },
++          );
++      };
++      if (this.#active < this.#limit) start();
++      else this.#queue.push(start);
++    });
++  }
++  #drain() {
++    while (this.#active < this.#limit && this.#queue.length > 0) {
++      this.#queue.shift()();
++    }
++  }
++}
+ class Transformer {
+   constructor(config, opts) {
+     this._config = config;
++    this._cacheReadGate = new CacheReadGate(32);
+     this._config.watchFolders.forEach(verifyRootExists);
+     this._cache = new _metroCache.Cache(config.cacheStores);
+     this._getDynamicRoots = opts.getDynamicRoots ?? (() => []);
+@@ -254,7 +291,7 @@ class Transformer {
+   }
+   async _readCache(fullKey) {
+     try {
+-      return await this._cache.get(fullKey);
++      return await this._cacheReadGate.run(() => this._cache.get(fullKey));
+     } catch (error) {
+       this._config.reporter.update({
+         type: "cache_read_error",

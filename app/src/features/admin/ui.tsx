@@ -22,6 +22,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { colors, radius, spacing } from '@/constants/theme';
 import type { Tone } from './labels';
+import { ActiveVisitorsPill } from './liveVisitors/ActiveVisitorsPill';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -77,7 +78,10 @@ export function AdminHeader({ title, subtitle, right, fallbackHref = '/admin' }:
           </AppText>
         ) : null}
       </View>
-      {right}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        {right}
+        <ActiveVisitorsPill />
+      </View>
     </View>
   );
 }
@@ -397,11 +401,16 @@ export function SearchField({
   value,
   onChangeText,
   placeholder,
+  onFocus,
+  onBlur,
 }: {
   value: string;
   onChangeText: (value: string) => void;
   placeholder: string;
+  onFocus?: () => void;
+  onBlur?: () => void;
 }) {
+  const [focused, setFocused] = useState(false);
   return (
     <View
       style={{
@@ -410,11 +419,13 @@ export function SearchField({
         gap: spacing.sm,
         height: 46,
         borderRadius: radius.md,
+        borderWidth: 1,
+        borderColor: focused ? colors.accent : colors.border,
         backgroundColor: colors.surface,
         paddingHorizontal: spacing.md,
       }}
     >
-      <Ionicons name="search" size={18} color={colors.muted} />
+      <Ionicons name="search" size={18} color={focused ? colors.accent : colors.muted} />
       <TextInput
         value={value}
         onChangeText={onChangeText}
@@ -422,6 +433,14 @@ export function SearchField({
         placeholderTextColor={colors.muted}
         autoCorrect={false}
         autoCapitalize="none"
+        onFocus={() => {
+          setFocused(true);
+          onFocus?.();
+        }}
+        onBlur={() => {
+          setFocused(false);
+          onBlur?.();
+        }}
         style={{ flex: 1, fontSize: 15, color: colors.text, paddingVertical: 0 }}
       />
       {value ? (

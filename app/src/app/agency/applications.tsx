@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -61,6 +62,14 @@ function MicroStat({
  * gelir; aday yeni başvurduğunda ajans sahibine zaten bildirim gider.
  */
 export default function AgencyApplicationsScreen() {
+  return (
+    <FeatureGuard feature="agency.applications" fallback="/agency">
+      <AgencyApplicationsScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyApplicationsScreenInner() {
   const { t, locale, language } = useI18n();
   const router = useRouter();
   const params = useLocalSearchParams<{

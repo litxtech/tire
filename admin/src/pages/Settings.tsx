@@ -387,13 +387,42 @@ function PlatformTab({
   );
 }
 
+const WHATSAPP_NUMBER_PATTERN = /^[1-9]\d{7,14}$/;
+
+/** Telefon girdisini wa.me rakamlarına çevirir; geçersizse null. */
+function normalizeWhatsAppNumber(input: string): string | null {
+  let digits = input.replace(/\D/g, '');
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) digits = `90${digits.slice(1)}`;
+  return WHATSAPP_NUMBER_PATTERN.test(digits) ? digits : null;
+}
+
+/** wa.me bağlantısından numarayı çıkarır. */
+function whatsAppNumberFromUrl(url: string | undefined): string | null {
+  if (!url) return null;
+  const match = url.trim().match(/^https:\/\/wa\.me\/(\d{8,15})\/?$/i);
+  return match ? match[1] : null;
+}
+
+function formatWhatsAppDisplay(number: string): string {
+  if (number.startsWith('90') && number.length === 12) {
+    return `+90 ${number.slice(2, 5)} ${number.slice(5, 8)} ${number.slice(8, 10)} ${number.slice(10, 12)}`;
+  }
+  return `+${number}`;
+}
+
+const DEFAULT_WHATSAPP_NUMBER = '905324494374';
+
 function SupportChannelsCard({ canManage }: { canManage: boolean }) {
   const { data, loading, error, reload } = useAsync<SupportChannelsResponse>(
     () => rpc<SupportChannelsResponse>('admin_get_support_channels'),
     []
   );
   const telegram = data?.channels.find((item) => item.channel === 'telegram');
+  const whatsapp = data?.channels.find((item) => item.channel === 'whatsapp');
+  const savedWhatsAppNumber = whatsAppNumberFromUrl(whatsapp?.url) ?? DEFAULT_WHATSAPP_NUMBER;
   const [url, setUrl] = useState('');
+  const [whatsappNumber, setWhatsappNumber] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -403,13 +432,31 @@ function SupportChannelsCard({ canManage }: { canManage: boolean }) {
     if (telegram) setUrl(telegram.url);
   }, [telegram]);
 
+  useEffect(() => {
+    if (data) setWhatsappNumber(whatsAppNumberFromUrl(whatsapp?.url) ?? DEFAULT_WHATSAPP_NUMBER);
+  }, [data, whatsapp?.url]);
+
   async function save() {
     if (!canManage || busy) return;
-    const next = url.trim();
-    if (!TELEGRAM_URL_PATTERN.test(next)) {
+    const nextTelegram = url.trim();
+    const nextWhatsApp = normalizeWhatsAppNumber(whatsappNumber);
+    const telegramChanged = Boolean(telegram) ? nextTelegram !== telegram!.url : nextTelegram.length > 0;
+    const whatsappChanged = nextWhatsApp !== null && nextWhatsApp !== savedWhatsAppNumber;
+
+    if (!TELEGRAM_URL_PATTERN.test(nextTelegram)) {
       setActionError(
         'Bağlantı https://t.me/+davet veya https://t.me/kullanici biçiminde olmalıdır.',
       );
+      return;
+    }
+    if (!nextWhatsApp) {
+      setActionError(
+        'WhatsApp numarası ülke koduyla birlikte 8-15 rakam olmalıdır. Örn. +90 532 449 43 74',
+      );
+      return;
+    }
+    if (!telegramChanged && !whatsappChanged) {
+      setActionError('Kaydedilecek bir değişiklik yok.');
       return;
     }
     if (reason.trim().length < 3) {
@@ -420,13 +467,25 @@ function SupportChannelsCard({ canManage }: { canManage: boolean }) {
     setActionError(null);
     setNotice(null);
     try {
-      await rpc('admin_update_support_channel', {
-        p_channel: 'telegram',
-        p_url: next,
-        p_reason: reason.trim(),
-      });
+      const saved: string[] = [];
+      if (telegramChanged) {
+        await rpc('admin_update_support_channel', {
+          p_channel: 'telegram',
+          p_url: nextTelegram,
+          p_reason: reason.trim(),
+        });
+        saved.push('Telegram bağlantısı');
+      }
+      if (whatsappChanged) {
+        await rpc('admin_update_support_channel', {
+          p_channel: 'whatsapp',
+          p_url: `https://wa.me/${nextWhatsApp}`,
+          p_reason: reason.trim(),
+        });
+        saved.push('WhatsApp numarası');
+      }
       setReason('');
-      setNotice('Telegram bağlantısı güncellendi. Uygulama yeni bağlantıyı otomatik alır.');
+      setNotice(`${saved.join(' ve ')} güncellendi. Uygulama yeni değeri otomatik alır.`);
       reload();
     } catch (caught) {
       setActionError(friendlyError(caught));
@@ -438,18 +497,31 @@ function SupportChannelsCard({ canManage }: { canManage: boolean }) {
   return (
     <Card
       title="Destek kanalları"
-      subtitle="Uygulamadaki yardım merkezi ve ayarlarda görünen harici destek bağlantıları. Değişiklik açık uygulamalara anında yansır."
+      subtitle="Uygulamadaki yardım merkezi, ayarlar ve giriş/kayıt ekranlarında görünen WhatsApp hattı ile Telegram bağlantısı. Değişiklik açık uygulamalara anında yansır."
     >
       {loading && !data && <Loading />}
       {error && !data && <ErrorBox error={friendlyError(error)} onRetry={reload} />}
       {data && (
         <>
           <p className="muted small">
-            WhatsApp destek hattı “Özellik Kontrolü” ekranındaki <code>support.whatsapp</code>{' '}
+            WhatsApp düğmesi “Özellik Kontrolü” ekranındaki <code>support.whatsapp</code>{' '}
             anahtarıyla açılıp kapatılır. Telegram butonu <code>support.telegram</code> anahtarına
             bağlıdır.
-            {telegram?.updated_at ? ` Son güncelleme: ${formatDateTime(telegram.updated_at)}` : ''}
+            {telegram?.updated_at ? ` Telegram son güncelleme: ${formatDateTime(telegram.updated_at)}.` : ''}
+            {whatsapp?.updated_at ? ` WhatsApp son güncelleme: ${formatDateTime(whatsapp.updated_at)}.` : ''}
           </p>
+          <Field
+            label="WhatsApp destek numarası"
+            hint={`Ülke koduyla girin. Örn. +90 532 449 43 74 · Görünen biçim: ${formatWhatsAppDisplay(savedWhatsAppNumber)}`}
+          >
+            <input
+              value={whatsappNumber}
+              disabled={!canManage || busy}
+              onChange={(event) => setWhatsappNumber(event.target.value)}
+              placeholder="+90 5xx xxx xx xx"
+              inputMode="tel"
+            />
+          </Field>
           <Field
             label="Telegram grup bağlantısı"
             hint="Örn. https://t.me/+xYwxJbFptYxkNzc0 veya https://t.me/kullaniciadi"
@@ -473,7 +545,7 @@ function SupportChannelsCard({ canManage }: { canManage: boolean }) {
                 />
               </Field>
               <button type="button" className="btn primary" onClick={save} disabled={busy}>
-                {busy ? 'Kaydediliyor…' : 'Telegram bağlantısını kaydet'}
+                {busy ? 'Kaydediliyor…' : 'Destek kanallarını kaydet'}
               </button>
             </>
           ) : (

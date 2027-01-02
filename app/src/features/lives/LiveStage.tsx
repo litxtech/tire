@@ -12,7 +12,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import {
   ConnectionState,
-  Room,
   RoomEvent,
   Track,
   VideoPresets,
@@ -47,6 +46,7 @@ import { useFeature } from '@/features/featureControls';
 import { formatDuration } from '@/features/calls/utils';
 import { useCall } from '@/features/calls/CallContext';
 import { CallCoinShop } from '@/features/calls/CallCoinShop';
+import { flipLocalCamera } from '@/features/calls/cameraFlip';
 import { useCoinBilling } from '@/features/payments/useCoinBilling';
 import { LiveGiftStage } from './LiveGiftStage';
 import { GiftSheet } from '@/features/gifts/GiftSheet';
@@ -1471,19 +1471,11 @@ function LiveStageInner({
     if (flipping) return;
     setFlipping(true);
     try {
-      const devices = await Room.getLocalDevices('videoinput');
-      if (devices.length > 1) {
-        const currentId = room.getActiveDevice('videoinput');
-        const currentIndex = devices.findIndex((device) => device.deviceId === currentId);
-        const next = devices[(currentIndex + 1) % devices.length];
-        if (next) await room.switchActiveDevice('videoinput', next.deviceId);
-      }
-    } catch {
-      // Cihaz değişimi başarısız olursa mevcut kamera devam eder.
+      await flipLocalCamera(room, localParticipant);
     } finally {
       setFlipping(false);
     }
-  }, [flipping, room]);
+  }, [flipping, localParticipant, room]);
 
   const requestEnd = useCallback(() => {
     if (ending) return;

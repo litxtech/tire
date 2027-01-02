@@ -16,6 +16,7 @@ import type { MessageContact } from '@/features/messages/contacts';
 import { ContactRow } from '@/features/messages/components/ContactRow';
 import { useContactSearch } from '@/features/messages/useContactSearch';
 import { primeChatConversation } from '@/features/messages/useChat';
+import { useAdminAccount } from '@/features/security/adminCaptureAccess';
 import { useScreenProtection } from '@/features/security/useScreenProtection';
 import { useI18n } from '@/i18n';
 
@@ -23,9 +24,15 @@ export default function NewMessageScreen() {
   const { t } = useI18n();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
-  useScreenProtection('messages:compose', Boolean(user) && !authLoading, {
-    surface: 'messages_compose',
-  });
+  // Yönetici hesaplar yeni sohbet ekranından kanıt alabilsin diye kilit yok.
+  const isAdminAccount = useAdminAccount(user?.id ?? null);
+  useScreenProtection(
+    'messages:compose',
+    Boolean(user) && !authLoading && !isAdminAccount,
+    {
+      surface: 'messages_compose',
+    }
+  );
 
   const [query, setQuery] = useState('');
   const [showAllPeople, setShowAllPeople] = useState(false);

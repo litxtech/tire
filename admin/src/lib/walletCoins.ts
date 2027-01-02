@@ -329,6 +329,8 @@ const SOURCE_LABELS: Record<string, string> = {
   star: 'SIGO STAR ödülü',
   call: 'Görüşme harcaması',
   voice_unlock: 'Ses açma harcaması',
+  message_unlock_spend: 'Sohbet açma harcaması',
+  message_unlock: 'Sohbet açma harcaması',
   gift: 'Hediye',
   frame: 'Çerçeve',
   private_photo: 'Özel fotoğraf',

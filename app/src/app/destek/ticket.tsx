@@ -1,4 +1,5 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { FeatureGuard } from '@/features/featureControls';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
@@ -19,7 +20,13 @@ import { AppText } from '@/components/ui/AppText';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
 import { useImpersonationStart } from '@/features/impersonation/useImpersonationStart';
-import { adminRpc, type SupportAssignee, type SupportTicketDetail } from '@/features/admin/api';
+import {
+  adminErrorMessage,
+  adminInboxDeleteMessage,
+  adminRpc,
+  type SupportAssignee,
+  type SupportTicketDetail,
+} from '@/features/admin/api';
 import { sendSupportMessage, uploadSupportImage, type SupportAttachment } from '@/features/admin/command/api';
 import { fmtDateTime, shortId } from '@/features/admin/format';
 import { TICKET_STATUS_OPTIONS, ticketCategory, ticketStatus } from '@/features/admin/labels';
@@ -42,12 +49,23 @@ import {
   SupportTranslationBar,
   useSupportTranslations,
 } from '@/features/admin/SupportChat';
+import { SuggestionBar } from '@/features/support/components/SuggestionBar';
+import { AiReplyAssistant } from '@/features/admin/AiReplyAssistant';
+import { supportSuggestions } from '@/features/support/suggestions';
 
 /** Destek yanıtına en fazla 4 ek; sunucu da aynı sınırı doğrular. */
 const MAX_ATTACH = 4;
 
 /** Yanıttan sonra seçilebilecek durumlar; 'open' hedef değildir, sunucu kabul etmez. */
 const REPLY_STATUS_OPTIONS = TICKET_STATUS_OPTIONS.filter((option) => option.value !== 'open');
+
+/** Sunucu silinen mesajda gövdeyi boşaltır; bayrağa göre "silindi" balonu çizilir. */
+function isDeletedMessage(message: {
+  deleted_for_all?: boolean | null;
+  deleted_at?: string | null;
+}): boolean {
+  return Boolean(message.deleted_for_all || message.deleted_at);
+}
 
 /**
  * Destek talebi sohbeti: balonlar talep geçmişindeki gerçek mesajlardır, yanıt
@@ -58,6 +76,14 @@ const REPLY_STATUS_OPTIONS = TICKET_STATUS_OPTIONS.filter((option) => option.val
  * Yanıt resim/video ekleri de taşıyabilir (`admin_support_send_message`).
  */
 export default function DestekTicketThreadScreen() {
+  return (
+    <FeatureGuard feature="support.inbox" fallback="/destek">
+      <DestekTicketThreadScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function DestekTicketThreadScreenInner() {
   const params = useLocalSearchParams<{ ticket?: string }>();
   const router = useRouter();
   const ticketId = params.ticket ?? '';
@@ -72,6 +98,7 @@ export default function DestekTicketThreadScreen() {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deleteMsgId, setDeleteMsgId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [peerOpen, setPeerOpen] = useState(false);
@@ -103,11 +130,40 @@ export default function DestekTicketThreadScreen() {
   const items = useMemo(
     () =>
       messages
-        .filter((message) => message.author_role !== 'admin' && message.body)
-        .map((message) => ({ id: message.id, text: message.body })),
+        .filter(
+          (message) =>
+            message.author_role !== 'admin' && message.body && !isDeletedMessage(message)
+        )
+        .map((message) => ({ id: message.id, text: message.body ?? '' })),
     [messages]
   );
   const tr = useSupportTranslations('ticket', items);
+
+  const suggestions = useMemo(
+    () =>
+      supportSuggestions({
+        kind: 'ticket',
+        category: ticket?.category ?? null,
+        subject: ticket?.subject ?? null,
+        messages: messages.map((message) => ({
+          body: message.body,
+          fromUser: message.author_role === 'user',
+          deleted: isDeletedMessage(message),
+        })),
+      }),
+    [ticket?.category, ticket?.subject, messages]
+  );
+
+  const replyHistory = useMemo(
+    () =>
+      messages
+        .filter((message) => !isDeletedMessage(message) && (message.body ?? '').trim().length > 0)
+        .map((message) => ({
+          role: message.author_role === 'admin' ? ('admin' as const) : ('user' as const),
+          text: (message.body ?? '').trim(),
+        })),
+    [messages]
+  );
 
   useEffect(() => {
     if (messages.length === 0) return;
@@ -119,8 +175,8 @@ export default function DestekTicketThreadScreen() {
    * Yanıt: metin + en fazla 4 ek. Ekler R2'ye kaldırılır, sunucu yalnızca
    * adresleri kaydeder; kullanıcı tarafındaki destek ekleriyle aynı yol kullanılır.
    */
-  const reply = async () => {
-    const text = body.trim();
+  const reply = async (override?: string) => {
+    const text = (override ?? body).trim();
     if (busy || !ticketId || (text.length === 0 && picks.length === 0)) return;
     setBusy(true);
     setActionError(null);
@@ -194,6 +250,39 @@ export default function DestekTicketThreadScreen() {
     }
   };
 
+  /** Yönetici tek bir destek mesajını herkes için siler (içerik ve ekler gizlenir). */
+  const confirmDeleteMessage = (messageId: string) => {
+    if (!ticketId || deleteMsgId) return;
+    Alert.alert(
+      'Mesajı sil',
+      'Bu mesaj kullanıcı ve yöneticiler için “silindi” olarak görünecek. Bu işlem geri alınamaz.',
+      [
+        { text: 'Vazgeç', style: 'cancel' },
+        {
+          text: 'Sil',
+          style: 'destructive',
+          onPress: () => {
+            setDeleteMsgId(messageId);
+            setActionError(null);
+            setNotice(null);
+            adminInboxDeleteMessage({
+              kind: 'ticket',
+              targetId: ticketId,
+              messageId,
+              reason: reason.trim() || null,
+            })
+              .then((result) => {
+                setNotice(result.already_deleted ? 'Mesaj zaten silinmişti.' : 'Mesaj silindi.');
+                detail.reload();
+              })
+              .catch((error) => setActionError(adminErrorMessage(error)))
+              .finally(() => setDeleteMsgId(null));
+          },
+        },
+      ]
+    );
+  };
+
   const assign = async (userId: string) => {
     if (!userId || busy) return;
     setBusy(true);
@@ -236,7 +325,8 @@ export default function DestekTicketThreadScreen() {
             })
               .then(() => {
                 setSettingsOpen(false);
-                router.replace('/destek');
+                if (router.canGoBack()) router.back();
+                else router.replace('/destek');
               })
               .catch((error) => {
                 setActionError(error instanceof Error ? error.message : 'Talep kaldırılamadı.');
@@ -282,6 +372,11 @@ export default function DestekTicketThreadScreen() {
           }
           badge={status?.label}
           onRefresh={detail.reload}
+          onPressAvatar={
+            ticket?.user_id
+              ? () => router.push(`/admin/person/${ticket.user_id}` as Href)
+              : undefined
+          }
           onOpenPeer={ticket?.user_id ? () => setPeerOpen(true) : undefined}
           onImpersonate={
             ticket?.user_id && ticket.user_id !== me?.user_id && has('users.impersonate')
@@ -325,30 +420,39 @@ export default function DestekTicketThreadScreen() {
               keyboardDismissMode="interactive"
               onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
             >
-              {messages.map((message) => (
-                <SupportBubble
-                  key={message.id}
-                  tr={tr}
-                  data={{
-                    id: message.id,
-                    mine: message.author_role === 'admin',
-                    body: message.body,
-                    kind: 'text',
-                    createdAt: message.created_at,
-                    deletedForAll: false,
-                    replyToBody: null,
-                    attachments: message.attachments,
-                    gift: null,
-                    isRead: true,
-                    authorLabel:
-                      message.author_role === 'admin'
-                        ? message.author_username
-                          ? `Destek · @${message.author_username}`
-                          : 'Destek'
-                        : null,
-                  }}
-                />
-              ))}
+              {messages.map((message) => {
+                const deleted = isDeletedMessage(message);
+                return (
+                  <SupportBubble
+                    key={message.id}
+                    tr={tr}
+                    deleting={deleteMsgId === message.id}
+                    onDelete={
+                      canManage && !deleted
+                        ? () => confirmDeleteMessage(message.id)
+                        : undefined
+                    }
+                    data={{
+                      id: message.id,
+                      mine: message.author_role === 'admin',
+                      body: deleted ? null : message.body,
+                      kind: 'text',
+                      createdAt: message.created_at,
+                      deletedForAll: deleted,
+                      replyToBody: null,
+                      attachments: deleted ? [] : message.attachments ?? [],
+                      gift: null,
+                      isRead: true,
+                      authorLabel:
+                        message.author_role === 'admin'
+                          ? message.author_username
+                            ? `Destek · @${message.author_username}`
+                            : 'Destek'
+                          : null,
+                    }}
+                  />
+                );
+              })}
             </ScrollView>
           </View>
 
@@ -380,6 +484,28 @@ export default function DestekTicketThreadScreen() {
               note={`Yanıttan sonra durum: ${nextStatusLabel}${assignToMe ? ' · bana ata açık' : ''}`}
               extra={
                 <View style={{ gap: 6, paddingBottom: spacing.xs }}>
+                  <AiReplyAssistant
+                    kind="ticket"
+                    enabled={canManage}
+                    busy={busy}
+                    context={[ticket?.subject, ticket?.category].filter(Boolean).join(' · ')}
+                    messages={replyHistory}
+                    onUseText={(text) => {
+                      setBody(text);
+                      setActionError(null);
+                    }}
+                    onSendText={(text) => void reply(text)}
+                  />
+                  <SuggestionBar
+                    suggestions={suggestions}
+                    disabled={busy}
+                    onPick={(suggestion) => {
+                      setBody((prev) =>
+                        prev.trim() ? `${prev.trimEnd()} ${suggestion.text}` : suggestion.text
+                      );
+                      setActionError(null);
+                    }}
+                  />
                   {picks.length > 0 ? (
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                       {picks.map((pick, index) => (

@@ -50,9 +50,10 @@ export function CountryPicker({ visible, selectedCode, onSelect, onClose }: Coun
           data={results}
           keyExtractor={(item) => item.code}
           keyboardShouldPersistTaps="handled"
-          initialNumToRender={20}
-          maxToRenderPerBatch={20}
-          windowSize={7}
+          initialNumToRender={12}
+          maxToRenderPerBatch={10}
+          windowSize={5}
+          updateCellsBatchingPeriod={40}
           renderItem={({ item }) => {
             const selected = item.code === selectedCode;
             return (

@@ -5,6 +5,7 @@ import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
+import { useAdminTabGate } from '@/features/admin/tabGate';
 import { adminRpc, type Paged } from '@/features/admin/api';
 import { fmtCoins, fmtDateTime, fmtMoney, fmtNumber } from '@/features/admin/format';
 import { useAdminQuery, useDebouncedValue } from '@/features/admin/hooks';
@@ -955,7 +956,14 @@ function CampaignEditor({ campaign, onClose, onSaved }: {
 export default function AdminInviteScreen() {
   const { has } = useAdmin();
   const canManage = has('invite.manage');
-  const [tab, setTab] = useState('overview');
+  const [rawTab, setTab] = useState('overview');
+  const canTab = useAdminTabGate('invite');
+  const visibleTabs = TABS.filter((item) => canTab(item.key));
+  // Sekme bazlı yasak (Admin Yetkileri > Ekran sekmeleri). Tümü kapatılırsa
+  // ekran tek sekmeyle çalışmaya devam eder; tamamen kapatmak için ana
+  // özellik iznini kaldırın.
+  const tab = (canTab(rawTab) ? rawTab : visibleTabs[0]?.key ?? rawTab);
+
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [review, setReview] = useState('');
@@ -1037,7 +1045,7 @@ export default function AdminInviteScreen() {
         contentContainerStyle={{ paddingBottom: spacing.xxl, gap: spacing.sm }}
         keyboardShouldPersistTaps="handled"
       >
-        <TabsBar tabs={TABS} value={tab} onChange={setTab} />
+        <TabsBar tabs={visibleTabs} value={tab} onChange={setTab} />
 
         {tab === 'overview' ? (
           summary.loading && !summary.data ? (

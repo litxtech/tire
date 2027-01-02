@@ -1,6 +1,8 @@
 import { trackAction } from '@/features/activity/tracker';
 import { parseLocationMetadata } from '@/features/maps/api';
 import { parseSellerOffer } from '@/features/sellers/parse';
+import { parseStickerSnapshot } from '@/features/stickers/types';
+import { toStickerError } from '@/features/stickers/api';
 import { parseSupporterTier } from '@/features/supporter/types';
 import { fetchIdentityBadges } from '@/features/profile/identityBadges';
 import { mediaApiFetch } from '@/services/apiClient';
@@ -10,23 +12,25 @@ import { supabase } from '@/services/supabase';
 import type { TranslationKey } from '@/i18n';
 import { announceConversationRead } from './readSignal';
 import type { CallEndReason, CallStatus } from '@/features/calls/types';
-import type {
-  AgencyAuthorStamp,
-  ChatMessage,
-  ChatPeer,
-  ChatRoom,
-  ConversationKind,
-  ConversationSummary,
-  MessageAttachment,
-  MessageKind,
-  MessageMentions,
-  MessageReceipt,
-  MessageReaction,
-  MessageStatus,
-  OutgoingAttachment,
-  QueuedMessage,
-  RoomNotifMode,
-  RoomRole,
+import {
+  DIRECT_MESSAGE_FEE_COINS,
+  type AgencyAuthorStamp,
+  type DirectMessageFee,
+  type ChatMessage,
+  type ChatPeer,
+  type ChatRoom,
+  type ConversationKind,
+  type ConversationSummary,
+  type MessageAttachment,
+  type MessageKind,
+  type MessageMentions,
+  type MessageReceipt,
+  type MessageReaction,
+  type MessageStatus,
+  type OutgoingAttachment,
+  type QueuedMessage,
+  type RoomNotifMode,
+  type RoomRole,
 } from './types';
 
 interface RawPeer {
@@ -51,6 +55,7 @@ interface RawMessage {
   edited_at: string | null;
   deleted_at: string | null;
   deleted_for_all: boolean;
+  view_once_consumed?: boolean | null;
   created_at: string;
   sender: RawPeer;
   gift: {
@@ -72,7 +77,8 @@ interface RawMessage {
   attachments: {
     id: string;
     kind: MessageAttachment['kind'];
-    url: string;
+    /** view_once eklerde sunucu bilerek null döner; URL yalnızca açma RPC'siyle gelir. */
+    url: string | null;
     file_name: string | null;
     content_type: string | null;
     size_bytes: number | null;
@@ -80,6 +86,9 @@ interface RawMessage {
     width: number | null;
     height: number | null;
     metadata?: unknown;
+    view_once?: boolean | null;
+    viewed?: boolean | null;
+    preview?: string | null;
   }[];
   reactions: { user_id: string; emoji: string }[];
   receipts: { user_id: string; delivered_at: string | null; read_at: string | null }[];
@@ -93,6 +102,8 @@ interface RawMessage {
   seller_offer?: unknown;
   sent_as_agency?: string | null;
   sent_by_person?: string | null;
+  /** @sigo adına yazan destek personelinin görünen adı (20270711000000). */
+  support_name?: string | null;
   as_agency?: {
     id: string;
     name: string | null;
@@ -203,7 +214,7 @@ function parseAttachment(raw: RawMessage['attachments'][number]): MessageAttachm
   return {
     id: raw.id,
     kind: raw.kind,
-    url: raw.url,
+    url: raw.url ?? '',
     fileName: raw.file_name,
     contentType: raw.content_type,
     sizeBytes: raw.size_bytes,
@@ -211,18 +222,27 @@ function parseAttachment(raw: RawMessage['attachments'][number]): MessageAttachm
     width: raw.width,
     height: raw.height,
     metadata: parseLocationMetadata(raw.metadata),
+    sticker: parseStickerSnapshot(raw.metadata),
+    viewOnce: Boolean(raw.view_once),
+    preview: raw.view_once ? (raw.preview ?? null) : null,
+    viewed: raw.view_once ? Boolean(raw.viewed) : null,
   };
 }
 
-/** Sunucu kaydından görüntüleyenin gördüğü durum: karşı tarafın makbuzu esas alınır. */
+/**
+ * Sunucu kaydından görüntüleyenin gördüğü durum: DM'de karşı tarafın makbuzu,
+ * grupta tüm diğer üyelerin makbuzu esas alınır. Böylece grupta mesaj ancak
+ * herkes okuyunca mavi çift tik olur (WhatsApp davranışı).
+ */
 export function resolveStatus(message: ChatMessage, viewerId: string | null): MessageStatus {
   if (message.status === 'sending' || message.status === 'queued' || message.status === 'failed') {
     return message.status;
   }
   if (!viewerId || message.senderId !== viewerId) return 'sent';
-  const peerReceipt = message.receipts.find((receipt) => receipt.userId !== viewerId);
-  if (peerReceipt?.readAt) return 'read';
-  if (peerReceipt?.deliveredAt) return 'delivered';
+  const others = message.receipts.filter((receipt) => receipt.userId !== viewerId);
+  if (others.length === 0) return 'sent';
+  if (others.every((receipt) => Boolean(receipt.readAt))) return 'read';
+  if (others.every((receipt) => Boolean(receipt.deliveredAt))) return 'delivered';
   return 'sent';
 }
 
@@ -394,6 +414,7 @@ export function parseMessage(raw: RawMessage, viewerId?: string | null): ChatMes
     editedAt: raw.edited_at,
     deletedAt: raw.deleted_at,
     deletedForAll: raw.deleted_for_all,
+    viewOnceConsumed: Boolean(raw.view_once_consumed),
     createdAt: raw.created_at,
     sender: parsePeer(raw.sender),
     gift: parseGift(raw.gift),
@@ -406,6 +427,7 @@ export function parseMessage(raw: RawMessage, viewerId?: string | null): ChatMes
     status: 'sent',
     asAgency: parseAgencyStamp(raw),
     sentByPerson: raw.sent_by_person ? String(raw.sent_by_person) : null,
+    supportName: raw.support_name ? String(raw.support_name).slice(0, 80) : null,
     mentions: parseMentions(raw.mentions),
     readCount: raw.read_count == null ? null : Number(raw.read_count),
     pinnedAt: raw.pinned_at ? String(raw.pinned_at) : null,
@@ -469,6 +491,7 @@ function parseConversation(raw: RawConversation): ConversationSummary {
 }
 
 function errorKeyFor(message: string): TranslationKey | null {
+  if (message.includes('insufficient_balance')) return 'messages.insufficientCoins';
   if (message.includes('blocked')) return 'messages.blocked';
   if (message.includes('restricted')) return 'messages.restricted';
   if (message.includes('message_daily_limit_reached')) return 'messages.dailyLimitReached';
@@ -488,6 +511,7 @@ function errorKeyFor(message: string): TranslationKey | null {
   if (message.includes('mention_all_denied')) return 'rooms.mentionAllDenied';
   if (message.includes('not_a_member')) return 'rooms.notMember';
   if (message.includes('group_limit_reached')) return 'rooms.limitReached';
+  if (message.includes('group_daily_limit')) return 'rooms.dailyLimit';
   // Ajans adına yazma: kota ayrı söylenir, yetki reddi tek dile düşer.
   if (message.includes('agency_daily_limit')) return 'rooms.agencyDailyLimit';
   if (message.includes('agency_identity_banned')) return 'rooms.banned';
@@ -497,6 +521,10 @@ function errorKeyFor(message: string): TranslationKey | null {
   }
   if (message.includes('feature_disabled')) return 'rooms.featureDisabled';
   if (message.includes('invalid_reply')) return 'messages.sendFailed';
+  if (message.includes('already_viewed')) return 'messages.viewOnceAlreadyOpened';
+  if (message.includes('view_once_sender')) return 'messages.viewOnceSenderCannotOpen';
+  if (message.includes('not_view_once')) return 'messages.viewOnceOpenFailed';
+  if (message.includes('message_deleted')) return 'messages.viewOnceOpenFailed';
   if (message.includes('restore_window_expired')) return 'messages.undoExpired';
   if (message.includes('no_edit_history')) return 'messages.noEditHistory';
   return null;
@@ -506,6 +534,24 @@ export function toMessageError(error: unknown, fallback: TranslationKey) {
   const message = (error as { message?: string } | null)?.message ?? '';
   const key = errorKeyFor(message);
   return toDataError(error, key ?? fallback);
+}
+
+export async function fetchDirectMessageFee(conversationId: string): Promise<DirectMessageFee> {
+  const { data, error } = await supabase.rpc('get_direct_message_fee', {
+    p_conversation_id: conversationId,
+  });
+  if (error) throw toMessageError(error, 'errors.loadFailed');
+  const raw = (data ?? {}) as Record<string, unknown>;
+  const price = Number(raw.price_coins);
+  const balance = Number(raw.balance_total);
+  return {
+    enabled: raw.enabled === true,
+    eligible: raw.eligible === true,
+    required: raw.required === true,
+    unlocked: raw.unlocked === true,
+    priceCoins: Number.isFinite(price) && price > 0 ? price : DIRECT_MESSAGE_FEE_COINS,
+    balanceTotal: Number.isFinite(balance) ? balance : 0,
+  };
 }
 
 export async function startDirectConversation(peerId: string): Promise<string> {
@@ -564,6 +610,72 @@ export async function hydrateConversationIdentities(
   });
 }
 
+interface RawLastMessageRow {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  created_at: string;
+  message_receipts: { user_id: string; delivered_at: string | null; read_at: string | null }[] | null;
+}
+
+/**
+ * Sohbet listesindeki son mesajın makbuz durumunu getirir.
+ *
+ * Yalnızca son mesajı görüntüleyenin kendisi gönderdiyse durum döner; böylece
+ * Mesajlar listesinde sohbete girmeden tek/çift tik görünür. Sunucu RPC'si
+ * değiştirilmeden `messages` + `message_receipts` tablolarından (RLS katılımcı
+ * politikası) tek sorguyla okunur.
+ */
+export async function fetchLastMessageStatuses(
+  conversations: ConversationSummary[],
+  viewerId: string
+): Promise<Map<string, MessageStatus>> {
+  const result = new Map<string, MessageStatus>();
+  const expected = new Map<string, string>();
+  for (const item of conversations) {
+    if (!item.lastMessageAt) continue;
+    // Geçmişi temizlenen satırda son mesaj özeti/türü null döner.
+    if (item.lastMessagePreview == null && item.lastMessageKind == null) continue;
+    expected.set(item.id, item.lastMessageAt);
+  }
+  if (expected.size === 0) return result;
+
+  const entries = [...expected.entries()];
+  // Uzun listelerde URL sınırına takılmamak için parçalı sorgulanır.
+  const chunks: [string, string][][] = [];
+  for (let index = 0; index < entries.length; index += 60) {
+    chunks.push(entries.slice(index, index + 60));
+  }
+  const pages = await Promise.all(
+    chunks.map(async (chunk) => {
+      const conversationIds = chunk.map(([id]) => id);
+      const stamps = [...new Set(chunk.map(([, stamp]) => stamp))];
+      const { data, error } = await supabase
+        .from('messages')
+        .select(
+          'id, conversation_id, sender_id, created_at, message_receipts(user_id, delivered_at, read_at)'
+        )
+        .in('conversation_id', conversationIds)
+        .in('created_at', stamps);
+      if (error) throw toDataError(error, 'errors.loadFailed');
+      return (data ?? []) as unknown as RawLastMessageRow[];
+    })
+  );
+
+  for (const raw of pages.flat()) {
+    if (raw.sender_id !== viewerId) continue;
+    if (expected.get(raw.conversation_id) !== raw.created_at) continue;
+    const others = (raw.message_receipts ?? []).filter((receipt) => receipt.user_id !== viewerId);
+    let status: MessageStatus = 'sent';
+    if (others.length > 0) {
+      if (others.every((receipt) => Boolean(receipt.read_at))) status = 'read';
+      else if (others.every((receipt) => Boolean(receipt.delivered_at))) status = 'delivered';
+    }
+    result.set(raw.conversation_id, status);
+  }
+  return result;
+}
+
 export async function fetchConversation(
   conversationId: string,
   options: ListConversationsOptions = {}
@@ -585,7 +697,9 @@ export async function fetchMessages(
   if (error) throw toDataError(error, 'errors.loadFailed');
   const payload = data as { messages?: RawMessage[]; has_more?: boolean } | null;
   return {
-    messages: (payload?.messages ?? []).map((row) => parseMessage(row)),
+    messages: (payload?.messages ?? [])
+      .filter((row) => !row.view_once_consumed)
+      .map((row) => parseMessage(row)),
     hasMore: Boolean(payload?.has_more),
   };
 }
@@ -617,6 +731,9 @@ function attachmentPayload(attachment: OutgoingAttachment) {
     duration_ms: wholeNumber(attachment.durationMs),
     width: wholeNumber(attachment.width),
     height: wholeNumber(attachment.height),
+    // view_once yalnızca fotoğraf/video için anlamlıdır; sunucu diğer türlerde yok sayar.
+    ...(attachment.viewOnce ? { view_once: true } : {}),
+    ...(attachment.viewOnce && attachment.preview ? { preview: attachment.preview } : {}),
     ...(attachment.metadata
       ? {
           latitude: attachment.metadata.latitude,
@@ -659,6 +776,22 @@ export async function sendMessage(item: QueuedMessage): Promise<ChatMessage> {
       : item.attachment
         ? [item.attachment]
         : [];
+
+  // Caps (çıkartma) gönderimi: görsel zaten R2'de tek kez durur, yeniden
+  // yüklenmez. Sunucu `send_sticker_message` mevcut `send_message` yolunu
+  // çağırıp ek metadata'sına üretici anlık görüntüsünü yazar.
+  const stickerId = attachments[0]?.stickerId;
+  if (stickerId) {
+    const { data, error } = await supabase.rpc('send_sticker_message', {
+      p_conversation_id: item.conversationId,
+      p_client_id: item.clientId,
+      p_sticker_id: stickerId,
+      p_reply_to: item.replyToId,
+    });
+    if (error) throw toStickerError(error, 'messages.sendFailed');
+    trackAction('message_sent', { kind: 'image', sticker: true });
+    return parseMessage(data as RawMessage);
+  }
 
   // Birden fazla fotoğraf/video tek mesaj grubu olarak yazılır; tek ek eski
   // RPC'den geçmeye devam eder (eski istemcilerle aynı sözleşme).
@@ -882,6 +1015,73 @@ export async function translateText(
     }
     throw toDataError(error, 'messages.translateFailed');
   }
+}
+
+/**
+ * Tek kullanımlık (view once) ek: sunucu URL'yi yalnızca bu RPC ile, ilk açışta
+ * döndürür ve görüntüleme kaydını yazar. İkinci açışta `already_viewed` hatası
+ * gelir. Gönderen kendi tek kullanımlık ekini bu yoldan açamaz.
+ */
+export async function openViewOnceAttachment(attachmentId: string): Promise<MessageAttachment> {
+  const { data, error } = await supabase.rpc('open_view_once_attachment', {
+    p_attachment_id: attachmentId,
+  });
+  if (error) throw toMessageError(error, 'messages.viewOnceOpenFailed');
+  const raw = data as {
+    id?: string;
+    kind?: MessageAttachment['kind'];
+    url?: string | null;
+    file_name?: string | null;
+    content_type?: string | null;
+    size_bytes?: number | null;
+    duration_ms?: number | null;
+    width?: number | null;
+    height?: number | null;
+  } | null;
+  if (!raw?.url || !raw.id || !raw.kind) {
+    throw new DataError('messages.viewOnceOpenFailed');
+  }
+  return {
+    id: raw.id,
+    kind: raw.kind,
+    url: raw.url,
+    fileName: raw.file_name ?? null,
+    contentType: raw.content_type ?? null,
+    sizeBytes: raw.size_bytes ?? null,
+    durationMs: raw.duration_ms ?? null,
+    width: raw.width ?? null,
+    height: raw.height ?? null,
+    metadata: null,
+    viewOnce: true,
+    viewed: true,
+  };
+}
+
+/**
+ * Alıcı görüntüleyiciyi kapattığında tek kullanımlık eki sunucuda tüketir:
+ * ek satırı ve görüntüleme kaydı silinir, R2 temizliği kuyruğa alınır, mesaj
+ * boş kaldıysa iki taraftan da kaldırılır. Çağrı idempotenttir.
+ */
+export async function consumeViewOnceAttachment(
+  attachmentId: string
+): Promise<{ messageDeleted: boolean }> {
+  // İdempotenttir: kısa ağ kesintisinde sunucudaki silme tamamlanana kadar
+  // birkaç kez denenir; böylece karşı taraftaki kopya da gecikmeden kalkar.
+  const maxAttempts = 3;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const { data, error } = await supabase.rpc('consume_view_once_attachment', {
+      p_attachment_id: attachmentId,
+    });
+    if (!error) {
+      const row = (data ?? {}) as { message_deleted?: boolean };
+      return { messageDeleted: Boolean(row.message_deleted) };
+    }
+    if (attempt === maxAttempts - 1) {
+      throw toMessageError(error, 'messages.viewOnceOpenFailed');
+    }
+    await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
+  }
+  return { messageDeleted: false };
 }
 
 export type { OutgoingAttachment };

@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFeature } from '@/features/featureControls';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { useEvent, useEventListener } from 'expo';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import {
   AppState,
   ActivityIndicator,
@@ -72,6 +72,17 @@ import { useVipFlags } from '@/features/vip/flagsCache';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 import { DataError } from '@/services/dataErrors';
+import { LinkedText } from '@/features/messages/components/LinkedText';
+import { MentionSuggestions } from '@/features/mentions/MentionSuggestions';
+import {
+  applyMention,
+  caretAfterEdit,
+  filterMentionCandidates,
+  findActiveMention,
+  type MentionCandidate,
+} from '@/features/mentions/core';
+import { useMentionUserSearch } from '@/features/mentions/useMentionUserSearch';
+import { formatCommentTime } from '@/features/feed/commentTime';
 
 interface ResumeEntry {
   position: number;
@@ -163,6 +174,14 @@ function firstMediaPreviewUri(post: FeedPost | null): string | null {
 }
 
 export default function PostViewerScreen() {
+  return (
+    <FeatureGuard feature="post.detail_screen" fallback="/">
+      <PostViewerScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function PostViewerScreenInner() {
   const { t } = useI18n();
   const { user } = useAuth();
   const router = useRouter();
@@ -1219,6 +1238,7 @@ export default function PostViewerScreen() {
       {post && commentOn && commentsOpen ? (
         <CommentsSheet
           postId={post.id}
+          postAuthor={{ userId: post.userId, username: post.username, avatarUrl: post.avatarUrl }}
           onClose={() => setCommentsOpen(false)}
           onCountChange={handleCountChange}
         />
@@ -1661,10 +1681,13 @@ function VideoStage({
 
 function CommentsSheet({
   postId,
+  postAuthor,
   onClose,
   onCountChange,
 }: {
   postId: string;
+  /** Yorum girişinde `@` önerilerine ilk sırada giren gönderi sahibi. */
+  postAuthor: { userId: string; username: string; avatarUrl: string | null } | null;
   onClose: () => void;
   onCountChange: (count: number) => void;
 }) {
@@ -1672,16 +1695,22 @@ function CommentsSheet({
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
+  const { user } = useAuth();
+  const viewerId = user?.id ?? null;
   const cachedComments = commentsCache.get(postId);
   const [comments, setComments] = useState<FeedComment[]>(cachedComments ?? []);
   const [loading, setLoading] = useState(!cachedComments);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [body, setBody] = useState('');
+  /** Yorum girişindeki imleç; aktif `@etiket` sorgusunu bulmak için. */
+  const [caret, setCaret] = useState(0);
   const [replyTo, setReplyTo] = useState<FeedComment | null>(null);
   const [sending, setSending] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const clientKey = useRef(newClientKey());
   const listRef = useRef<ScrollViewInstance>(null);
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const caretRef = useRef(0);
   const likeBusy = useRef(new Set<string>());
 
   // Yorum listesi (beğeni/düzenleme/silme farkları dahil) önbelleğe anında yazılır;
@@ -1744,6 +1773,70 @@ function CommentsSheet({
     }));
   }, [comments]);
 
+  /**
+   * Yorum @etiketleme: gönderi sahibi ve yorumcular sorgusuz önerilir; yazılan
+   * adla eşleşen diğer aktif hesaplar `useMentionUserSearch` üzerinden eklenir.
+   * Kendi hesabımız önerilmez.
+   */
+  const localMentionCandidates = useMemo<MentionCandidate[]>(() => {
+    const map = new Map<string, MentionCandidate>();
+    const add = (
+      id: string,
+      username: string,
+      avatarUrl: string | null
+    ) => {
+      if (!id || !username || id === viewerId || map.has(id)) return;
+      map.set(id, { id, username, displayName: null, avatarUrl });
+    };
+    if (postAuthor) add(postAuthor.userId, postAuthor.username, postAuthor.avatarUrl);
+    for (const comment of comments) {
+      add(comment.userId, comment.username, comment.avatarUrl);
+    }
+    return Array.from(map.values());
+  }, [postAuthor, comments, viewerId]);
+  const activeMention = useMemo(() => findActiveMention(body, caret), [body, caret]);
+  const mentionSearch = useMentionUserSearch(
+    activeMention?.query ?? '',
+    Boolean(activeMention),
+    viewerId
+  );
+  const mergedMentionCandidates = useMemo(() => {
+    const map = new Map<string, MentionCandidate>();
+    for (const candidate of localMentionCandidates) map.set(candidate.id, candidate);
+    for (const candidate of mentionSearch.items) {
+      if (!map.has(candidate.id)) map.set(candidate.id, candidate);
+    }
+    return Array.from(map.values());
+  }, [localMentionCandidates, mentionSearch.items]);
+  const mentionMatches = useMemo(
+    () =>
+      activeMention
+        ? filterMentionCandidates(mergedMentionCandidates, activeMention.query, 6)
+        : [],
+    [activeMention, mergedMentionCandidates]
+  );
+
+  /** Yorum metnindeki değişiklikte imleci tahmin edip `@sorgu`yu güncel tutar. */
+  function handleBodyChange(next: string) {
+    const nextCaret = caretAfterEdit(body, next, caretRef.current);
+    setBody(next);
+    caretRef.current = nextCaret;
+    setCaret(nextCaret);
+  }
+
+  /** Öneriden seçilen kullanıcıyı aktif `@sorgu` yerine yazar. */
+  function insertMention(candidate: MentionCandidate) {
+    if (!activeMention) return;
+    const next = applyMention(body, activeMention, candidate.username);
+    setBody(next.text);
+    caretRef.current = next.caret;
+    setCaret(next.caret);
+    requestAnimationFrame(() => {
+      inputRef.current?.focus();
+      inputRef.current?.setSelection(next.caret, next.caret);
+    });
+  }
+
   async function submit() {
     const text = body.trim();
     if (!text || sending) return;
@@ -1753,6 +1846,8 @@ function CommentsSheet({
       const parentId = replyTo ? (replyTo.parentId ?? replyTo.id) : null;
       await addFeedComment(postId, text, parentId, clientKey.current);
       setBody('');
+      caretRef.current = 0;
+      setCaret(0);
       setReplyTo(null);
       clientKey.current = newClientKey();
       await reload();
@@ -1937,6 +2032,16 @@ function CommentsSheet({
               </View>
             ) : null}
 
+            {activeMention && (mentionMatches.length > 0 || mentionSearch.loading) ? (
+              <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm }}>
+                <MentionSuggestions
+                  candidates={mentionMatches}
+                  loading={mentionSearch.loading}
+                  onSelect={insertMention}
+                />
+              </View>
+            ) : null}
+
             <View
               style={{
                 flexDirection: 'row',
@@ -1960,8 +2065,14 @@ function CommentsSheet({
                 }}
               >
                 <TextInput
+                  ref={inputRef}
                   value={body}
-                  onChangeText={setBody}
+                  onChangeText={handleBodyChange}
+                  onSelectionChange={(event) => {
+                    const nextCaret = event.nativeEvent.selection.end;
+                    caretRef.current = nextCaret;
+                    if (nextCaret !== caret) setCaret(nextCaret);
+                  }}
                   placeholder={replyTo ? t('feed.replyPlaceholder', { name: replyTo.username }) : t('feed.commentPlaceholder')}
                   placeholderTextColor={colors.muted}
                   multiline
@@ -2025,8 +2136,12 @@ function CommentRow({
   onOpenProfile: () => void;
   compact?: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, formatDateTime } = useI18n();
   const commentVip = useVipFlags(comment.userId);
+  const timeLabel = formatCommentTime(comment.createdAt, t, formatDateTime);
+  const metaLabel = [timeLabel, comment.editedAt ? t('feed.edited') : null]
+    .filter(Boolean)
+    .join(' · ');
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(comment.body);
   const [saving, setSaving] = useState(false);
@@ -2107,15 +2222,22 @@ function CommentRow({
           </>
         ) : (
           <>
-            <AppText variant="body" style={{ fontSize: 14, lineHeight: 19 }}>
-              {comment.body}
-            </AppText>
-            {comment.editedAt ? (
+            <LinkedText
+              body={comment.body}
+              variant="body"
+              color={colors.text}
+              highlightMentions
+              mentionColor={colors.accent}
+              style={{ fontSize: 14, lineHeight: 19 }}
+            />
+            {metaLabel ? (
               <AppText variant="small" color={colors.muted} style={{ fontSize: 11 }}>
-                {t('feed.edited')}
+                {metaLabel}
               </AppText>
             ) : null}
             <View style={{ flexDirection: 'row', gap: spacing.lg, alignItems: 'center' }}>
+              {/* Uzun basma bilinçli olarak bağlanmaz: beğenenler listesi açılmaz,
+                  yalnızca tek dokunuşla beğeni açılıp kapanır. */}
               <Pressable
                 hitSlop={8}
                 onPress={onLike}

@@ -11,6 +11,7 @@ import {
 import { AppState, Platform } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { trackAction } from '@/features/activity/tracker';
+import { clearCampaignAttribution } from '@/features/campaigns/campaignAttribution';
 import { fetchCoinPackages, fetchCoinWallet } from '@/features/coins/api';
 import type { CoinPackage } from '@/features/coins/packages';
 import {
@@ -100,6 +101,8 @@ interface CoinBillingContextValue extends CoinBillingEvents {
  */
 export interface CoinBuyOptions {
   callId?: string | null;
+  /** Kullanıcının dokunduğu coin kampanyasının kodu (son tıklama atfı). */
+  campaignCode?: string | null;
 }
 
 const CoinBillingContext = createContext<CoinBillingContextValue | null>(null);
@@ -162,6 +165,8 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
   const pendingPackageRef = useRef<CoinPackage | null>(null);
   /** Aktif görüşme içi satın almada satış atfı için görüşme kimliği. */
   const pendingCallIdRef = useRef<string | null>(null);
+  /** Mağaza doğrulamasına taşınacak kampanya kodu. */
+  const pendingCampaignCodeRef = useRef<string | null>(null);
   const connectingRef = useRef<Promise<boolean> | null>(null);
 
   const publishError = useCallback(
@@ -246,6 +251,7 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
       // Sessiz kurtarma (açılışta bekleyen işlem) görüşme bağlamı taşımaz;
       // atıf yalnızca kullanıcının o an başlattığı satın almada iletilir.
       const callId = options.silent ? null : pendingCallIdRef.current;
+      const campaignCode = options.silent ? null : pendingCampaignCodeRef.current;
 
       // Aynı satın alma birkaç kanaldan (anlık olay + kurtarma) gelebilir.
       const tokenKey = `${productId}:${token}`;
@@ -261,6 +267,7 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
         setBuyingCode(null);
         pendingPackageRef.current = null;
         pendingCallIdRef.current = null;
+        pendingCampaignCodeRef.current = null;
         return;
       }
 
@@ -274,9 +281,10 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
             transactionId: purchase.transactionId ?? null,
             environment: purchase.environmentIOS ?? null,
             ...(callId ? { callId } : {}),
+            ...(campaignCode ? { campaignCode } : {}),
           });
         } else {
-          result = await verifyPlayPurchase(productId, token, callId);
+          result = await verifyPlayPurchase(productId, token, callId, campaignCode);
         }
         // Sunucu coinleri ekledi: bakiye anında yansıtılır, mağaza tüketimi
         // başarısız olsa bile kullanıcıya kredisi görünür.
@@ -304,6 +312,7 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
           publishCredit(credit);
           if (!options.silent) {
             trackAction('purchase_completed', { coins, packageCode: code ?? null });
+            if (campaignCode) clearCampaignAttribution(campaignCode);
             // Kredi kesinleştikten sonra değerlendirme anı: kazanılan bakiye
             // ekrana oturdu, sheet kapandı. Ortak 90 gün / 2 istek defterini
             // görüşme akışıyla paylaşır, yalnız Android'de zamanlayıcı kurar.
@@ -339,6 +348,7 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
       } finally {
         pendingPackageRef.current = null;
         pendingCallIdRef.current = null;
+        pendingCampaignCodeRef.current = null;
         if (!options.silent) {
           setVerifying(false);
           setBuyingCode(null);
@@ -362,6 +372,7 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
       setBuyingCode(null);
       pendingPackageRef.current = null;
       pendingCallIdRef.current = null;
+      pendingCampaignCodeRef.current = null;
       if (purchaseError?.code === ErrorCode.UserCancelled) {
         publishError('cancelled');
         return;
@@ -498,6 +509,7 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
 
       pendingPackageRef.current = pkg;
       pendingCallIdRef.current = options?.callId ?? null;
+      pendingCampaignCodeRef.current = options?.campaignCode ?? null;
       setBuyingCode(pkg.code);
       trackAction('purchase_tapped', {
         packageCode: pkg.code,
@@ -527,6 +539,7 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
             setBuyingCode(null);
             pendingPackageRef.current = null;
             pendingCallIdRef.current = null;
+            pendingCampaignCodeRef.current = null;
             return;
           }
 
@@ -557,6 +570,7 @@ export function CoinBillingProvider({ children }: { children: ReactNode }) {
           setBuyingCode(null);
           pendingPackageRef.current = null;
           pendingCallIdRef.current = null;
+          pendingCampaignCodeRef.current = null;
         }
       })();
     },

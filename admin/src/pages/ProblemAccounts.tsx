@@ -111,6 +111,8 @@ function AccountRow({
           {row.username ? <span className="muted">@{row.username}</span> : null}
           <Badge tone={scoreTone(row.score)}>risk {row.score ?? 0}</Badge>
           {row.account_status_label ? <Badge tone="blue">{row.account_status_label}</Badge> : null}
+          {row.is_official ? <Badge tone="green">Resmi hesabımız</Badge> : null}
+          {row.is_admin ? <Badge tone="amber">Yönetici hesabımız</Badge> : null}
         </div>
         <div className="risk-sub">
           <ReasonList reasons={row.reasons_tr ?? row.reasons} />
@@ -138,6 +140,13 @@ function AccountRow({
           <Icon name="eye" size={15} />
           Dosya
         </Link>
+        {row.stable_hash ? (
+          <Link className="btn small ghost" to={`/device-accounts?user=${row.user_id}`}>
+            <Icon name="device" size={15} />
+            Cihazdaki hesaplar
+            {row.device_account_count ? ` (${formatNumber(row.device_account_count)})` : ''}
+          </Link>
+        ) : null}
         <button
           type="button"
           className="btn small"

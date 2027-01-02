@@ -14,11 +14,14 @@ export interface BoardEntry extends WealthEntry {
 
 export type BoardMode = 'wealth' | 'gifts';
 
-/** Madalya halkaları; `glow` kürsüdeki degrade çerçevenin ikinci rengidir. */
-export const MEDALS: Record<number, { ring: string; glow: string }> = {
-  1: { ring: '#E8B923', glow: '#F6DE8A' },
-  2: { ring: '#A7ADBB', glow: '#CDD3DE' },
-  3: { ring: '#C07A4A', glow: '#E0AC86' },
+/**
+ * Madalya renkleri; `glow` degrade ikinci renk, `ink` madalya üzerindeki
+ * yazı/ikon rengidir. Altın zemin açık tonlarda bile okunsun diye koyu kalır.
+ */
+export const MEDALS: Record<number, { ring: string; glow: string; ink: string }> = {
+  1: { ring: '#E8B923', glow: '#F6DE8A', ink: '#3B2B00' },
+  2: { ring: '#A7ADBB', glow: '#CDD3DE', ink: '#1E232E' },
+  3: { ring: '#C07A4A', glow: '#E0AC86', ink: '#2F1808' },
 };
 
 export function levelLabelOf(entry: WealthEntry, locale: string): string | null {
@@ -30,22 +33,21 @@ export function levelLabelOf(entry: WealthEntry, locale: string): string | null 
 interface LeaderboardBoardProps {
   /** Sıralamaya göre dilimlenmiş en fazla 10 satır. */
   entries: BoardEntry[];
-  /** Listeye giremeyen kendi sırası; nullsa kart çizilmez. */
-  me: BoardEntry | null;
   mode: BoardMode;
   onOpen: (entry: BoardEntry) => void;
 }
 
 /**
- * Haftalık sıralama gövdesi: kürsü, 4–10 satırları, "senin sıran" kartı ve
- * dipnot. Tüm dizilim tema tokenlarıyla kurulur; light/dark/pink modda aynı
- * yapı kalır, yalnızca yüzey renkleri değişir.
+ * Haftalık sıralama gövdesi: ışıklı kürsü, 4–10 satırları ve dipnot.
+ * "Senin sıran" kartı ekranın altına sabitlenen MyRankBar bileşenindedir.
+ * Tüm dizilim tema tokenlarıyla kurulur; light/dark/pink modda aynı yapı
+ * kalır, yalnızca yüzey renkleri değişir.
  */
-export function LeaderboardBoard({ entries, me, mode, onOpen }: LeaderboardBoardProps) {
+export function LeaderboardBoard({ entries, mode, onOpen }: LeaderboardBoardProps) {
   const { t, locale, formatNumber } = useI18n();
   const podium = entries.slice(0, 3);
   const rest = entries.slice(3);
-  const myRank = me && me.rank > 10 ? me : null;
+  const valueTone = mode === 'gifts' ? colors.accent : colors.coin;
 
   return (
     <View style={{ gap: spacing.lg }}>
@@ -53,7 +55,7 @@ export function LeaderboardBoard({ entries, me, mode, onOpen }: LeaderboardBoard
         {[podium[1], podium[0], podium[2]].map((entry, index) => {
           // Boş kürsü yuvası sıra numarasıyla anahtarlanırsa, 2. sıradaki
           // kullanıcının `2` anahtarıyla çakışır; ayrı bir anahtar kullanılır.
-          if (!entry) return <View key={`empty-${index}`} style={{ flex: 1 }} />;
+          if (!entry) return <View key={`empty-${index}`} style={styles.podiumEmpty} />;
           const isFirst = entry.rank === 1;
           const medal = MEDALS[entry.rank] ?? MEDALS[3];
           const level = levelLabelOf(entry, locale);
@@ -67,37 +69,50 @@ export function LeaderboardBoard({ entries, me, mode, onOpen }: LeaderboardBoard
               style={({ pressed }) => [
                 styles.podiumSlot,
                 isFirst ? styles.podiumFirst : null,
-                pressed ? { opacity: 0.86 } : null,
+                pressed ? styles.pressed : null,
               ]}
             >
               {isFirst ? (
-                <View style={[styles.crown, { backgroundColor: `${medal.ring}2E` }]}>
-                  <Ionicons name="trophy" size={13} color={medal.ring} />
-                </View>
+                <LinearGradient
+                  colors={[medal.glow, medal.ring]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.crown}
+                >
+                  <Ionicons name="trophy" size={12} color={medal.ink} />
+                </LinearGradient>
               ) : null}
 
-              {isFirst ? (
+              <LinearGradient
+                colors={[medal.ring, medal.glow]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={[
+                  styles.ringOuter,
+                  isFirst ? styles.ringOuterFirst : null,
+                  { shadowColor: medal.ring },
+                ]}
+              >
+                <View style={[styles.ringInner, isFirst ? styles.ringInnerFirst : null]}>
+                  <Avatar name={entry.username} size={isFirst ? 66 : 52} userId={entry.userId} />
+                </View>
+              </LinearGradient>
+
+              <View style={styles.podiumNameRow}>
                 <LinearGradient
                   colors={[medal.ring, medal.glow]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
-                  style={styles.ringOuter}
+                  style={styles.podiumRank}
                 >
-                  <View style={styles.ringInner}>
-                    <Avatar name={entry.username} size={68} userId={entry.userId} />
-                  </View>
+                  <AppText style={[styles.podiumRankText, { color: medal.ink }]}>
+                    {entry.rank}
+                  </AppText>
                 </LinearGradient>
-              ) : (
-                <View style={[styles.ringPlain, { borderColor: medal.ring }]}>
-                  <Avatar name={entry.username} size={54} userId={entry.userId} />
-                </View>
-              )}
-
-              <View style={styles.podiumNameRow}>
-                <View style={[styles.podiumRank, { backgroundColor: medal.ring }]}>
-                  <AppText style={styles.podiumRankText}>{entry.rank}</AppText>
-                </View>
-                <AppText numberOfLines={1} style={styles.podiumName}>
+                <AppText
+                  numberOfLines={1}
+                  style={[styles.podiumName, isFirst ? styles.podiumNameFirst : null]}
+                >
                   {entry.username}
                 </AppText>
               </View>
@@ -108,9 +123,16 @@ export function LeaderboardBoard({ entries, me, mode, onOpen }: LeaderboardBoard
                 </View>
               ) : null}
 
-              <View style={styles.valuePill}>
+              <View
+                style={[
+                  styles.valuePill,
+                  { backgroundColor: `${medal.ring}24`, borderColor: `${medal.ring}66` },
+                ]}
+              >
                 <View style={[styles.valueDot, { backgroundColor: medal.ring }]} />
-                <AppText style={styles.valueText}>{formatNumber(entry.coins)}</AppText>
+                <AppText style={[styles.valueText, isFirst ? styles.valueTextFirst : null]}>
+                  {formatNumber(entry.coins)}
+                </AppText>
               </View>
 
               {mode === 'gifts' ? (
@@ -140,7 +162,7 @@ export function LeaderboardBoard({ entries, me, mode, onOpen }: LeaderboardBoard
                   <View style={styles.rankTile}>
                     <AppText style={styles.rankText}>{entry.rank}</AppText>
                   </View>
-                  <Avatar name={entry.username} size={38} userId={entry.userId} />
+                  <Avatar name={entry.username} size={40} userId={entry.userId} />
                   <View style={styles.rowInfo}>
                     <AppText numberOfLines={1} style={styles.rowName}>
                       {entry.username}
@@ -152,7 +174,10 @@ export function LeaderboardBoard({ entries, me, mode, onOpen }: LeaderboardBoard
                     ) : null}
                   </View>
                   <View style={styles.rowValue}>
-                    <AppText style={styles.rowCoins}>{formatNumber(entry.coins)}</AppText>
+                    <View style={styles.rowPill}>
+                      <View style={[styles.rowDot, { backgroundColor: valueTone }]} />
+                      <AppText style={styles.rowCoins}>{formatNumber(entry.coins)}</AppText>
+                    </View>
                     <AppText style={styles.rowUnit}>
                       {mode === 'gifts'
                         ? t('wealth.giftCount', { count: formatNumber(entry.giftCount ?? 0) })
@@ -163,43 +188,6 @@ export function LeaderboardBoard({ entries, me, mode, onOpen }: LeaderboardBoard
               </View>
             );
           })}
-        </View>
-      ) : null}
-
-      {myRank ? (
-        <View>
-          <View style={styles.myRankLabel}>
-            <Ionicons name="person-circle-outline" size={13} color={colors.accent} />
-            <AppText style={styles.myRankLabelText}>{t('wealth.myRank')}</AppText>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => onOpen(myRank)}
-            style={({ pressed }) => [styles.myRankCard, pressed ? { opacity: 0.9 } : null]}
-          >
-            <View style={[styles.rankTile, styles.myRankTile]}>
-              <AppText style={[styles.rankText, styles.myRankRankText]}>{myRank.rank}</AppText>
-            </View>
-            <Avatar name={myRank.username} size={38} userId={myRank.userId} />
-            <View style={styles.rowInfo}>
-              <AppText numberOfLines={1} style={styles.rowName}>
-                {myRank.username}
-              </AppText>
-              {levelLabelOf(myRank, locale) ? (
-                <AppText numberOfLines={1} style={styles.rowLevel}>
-                  {levelLabelOf(myRank, locale)}
-                </AppText>
-              ) : null}
-            </View>
-            <View style={styles.rowValue}>
-              <AppText style={styles.rowCoins}>{formatNumber(myRank.coins)}</AppText>
-              {mode === 'gifts' ? (
-                <AppText style={styles.rowUnit}>
-                  {t('wealth.giftCount', { count: formatNumber(myRank.giftCount ?? 0) })}
-                </AppText>
-              ) : null}
-            </View>
-          </Pressable>
         </View>
       ) : null}
 
@@ -215,68 +203,95 @@ export function LeaderboardBoard({ entries, me, mode, onOpen }: LeaderboardBoard
 
 const styles = themedStyles(() =>
   StyleSheet.create({
+    pressed: {
+      opacity: 0.86,
+      transform: [{ scale: 0.97 }],
+    },
     podium: {
       flexDirection: 'row',
       alignItems: 'flex-end',
       justifyContent: 'center',
       gap: spacing.sm,
-      marginTop: spacing.md,
+      marginTop: spacing.sm,
     },
     podiumSlot: {
       flex: 1,
       alignItems: 'center',
       gap: 6,
     },
+    podiumEmpty: {
+      flex: 1,
+    },
     podiumFirst: {
-      paddingBottom: 12,
+      paddingBottom: 14,
     },
     crown: {
-      width: 24,
-      height: 24,
+      width: 26,
+      height: 26,
       borderRadius: radius.full,
       alignItems: 'center',
       justifyContent: 'center',
+      shadowColor: '#000000',
+      shadowOpacity: 0.2,
+      shadowRadius: 5,
+      shadowOffset: { width: 0, height: 2 },
+      elevation: 4,
     },
     ringOuter: {
       borderRadius: radius.full,
+      padding: 2.5,
+      shadowOpacity: 0.45,
+      shadowRadius: 9,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 6,
+    },
+    ringOuterFirst: {
       padding: 3,
+      shadowOpacity: 0.6,
+      shadowRadius: 14,
+      shadowOffset: { width: 0, height: 6 },
+      elevation: 10,
     },
     ringInner: {
       borderRadius: radius.full,
       backgroundColor: colors.background,
       padding: 2,
     },
-    ringPlain: {
-      borderRadius: radius.full,
-      borderWidth: 2.5,
-      padding: 2,
+    ringInnerFirst: {
+      padding: 2.5,
     },
     podiumNameRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
+      marginTop: 2,
     },
     podiumRank: {
-      minWidth: 18,
-      height: 18,
-      paddingHorizontal: 4,
-      borderRadius: 9,
+      minWidth: 19,
+      height: 19,
+      paddingHorizontal: 5,
+      borderRadius: 10,
       alignItems: 'center',
       justifyContent: 'center',
     },
     podiumRankText: {
-      color: '#FFFFFF',
       fontSize: 10.5,
       lineHeight: 13,
-      fontWeight: '700',
+      fontWeight: '800',
     },
     podiumName: {
-      fontSize: 14.5,
+      fontSize: 14,
       lineHeight: 18,
       fontWeight: '700',
       color: colors.text,
-      // Sıra rozeti (18) + aralık (4) ile birlikte yuva genişliğini aşmasın.
-      maxWidth: 78,
+      // Sıra rozeti (19) + aralık (4) ile birlikte yuva genişliğini aşmasın.
+      maxWidth: 82,
+    },
+    podiumNameFirst: {
+      fontSize: 15,
+      lineHeight: 19,
+      fontWeight: '800',
+      maxWidth: 96,
     },
     podiumGifts: {
       fontSize: 11,
@@ -285,8 +300,8 @@ const styles = themedStyles(() =>
       marginTop: -2,
     },
     levelChip: {
-      paddingHorizontal: 8,
-      paddingVertical: 2,
+      paddingHorizontal: 9,
+      paddingVertical: 2.5,
       borderRadius: radius.full,
       backgroundColor: colors.surface,
       borderWidth: 1,
@@ -295,19 +310,17 @@ const styles = themedStyles(() =>
     levelChipText: {
       fontSize: 10.5,
       lineHeight: 14,
-      color: colors.muted,
+      color: colors.textSecondary,
       fontWeight: '600',
     },
     valuePill: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 5,
-      paddingHorizontal: 9,
-      paddingVertical: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 4.5,
       borderRadius: radius.full,
-      backgroundColor: colors.surface,
       borderWidth: 1,
-      borderColor: colors.border,
     },
     valueDot: {
       width: 7,
@@ -320,42 +333,54 @@ const styles = themedStyles(() =>
       fontWeight: '700',
       color: colors.text,
     },
+    valueTextFirst: {
+      fontSize: 14.5,
+      lineHeight: 18,
+      fontWeight: '800',
+    },
     listCard: {
       backgroundColor: colors.surface,
-      borderRadius: radius.lg,
+      borderRadius: radius.xl,
       borderWidth: 1,
       borderColor: colors.border,
       overflow: 'hidden',
+      shadowColor: '#000000',
+      shadowOpacity: 0.06,
+      shadowRadius: 12,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 2,
     },
     divider: {
-      height: 1,
+      height: StyleSheet.hairlineWidth,
       backgroundColor: colors.border,
-      // Ayraç sıra kutusu + avatarın bittiği yerden başlar (12 + 24 + 12 + 38 + 12).
-      marginStart: 98,
+      // Ayraç sıra kutusu + avatarın bittiği yerden başlar (14 + 26 + 10 + 40 + 10).
+      marginStart: 100,
     },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.md,
-      paddingHorizontal: spacing.md,
+      gap: 10,
+      paddingHorizontal: 14,
       paddingVertical: 11,
     },
     rowPressed: {
-      backgroundColor: colors.background,
+      backgroundColor: colors.surfaceStrong,
     },
     rankTile: {
-      width: 24,
-      height: 24,
-      borderRadius: radius.full,
+      width: 26,
+      height: 26,
+      borderRadius: 9,
       backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
       alignItems: 'center',
       justifyContent: 'center',
     },
     rankText: {
       fontSize: 11.5,
       lineHeight: 15,
-      fontWeight: '700',
-      color: colors.muted,
+      fontWeight: '800',
+      color: colors.textSecondary,
     },
     rowInfo: {
       flex: 1,
@@ -364,7 +389,7 @@ const styles = themedStyles(() =>
     rowName: {
       fontSize: 14.5,
       lineHeight: 18,
-      fontWeight: '600',
+      fontWeight: '700',
       color: colors.text,
     },
     rowLevel: {
@@ -374,55 +399,41 @@ const styles = themedStyles(() =>
     },
     rowValue: {
       alignItems: 'flex-end',
-      gap: 1,
+      gap: 2,
+    },
+    rowPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 10,
+      paddingVertical: 4.5,
+      borderRadius: radius.full,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    rowDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
     },
     rowCoins: {
-      fontSize: 15,
-      lineHeight: 19,
-      fontWeight: '700',
+      fontSize: 14,
+      lineHeight: 18,
+      fontWeight: '800',
       color: colors.text,
     },
     rowUnit: {
-      fontSize: 11,
-      lineHeight: 14,
+      fontSize: 10.5,
+      lineHeight: 13,
       color: colors.muted,
-    },
-    myRankLabel: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-      marginBottom: 6,
-    },
-    myRankLabelText: {
-      fontSize: 11.5,
-      lineHeight: 15,
-      fontWeight: '700',
-      color: colors.accent,
-      letterSpacing: 0.3,
-    },
-    myRankCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.md,
-      backgroundColor: colors.accentSoft,
-      borderRadius: radius.lg,
-      borderWidth: 1,
-      borderColor: colors.accent,
-      paddingHorizontal: spacing.md,
-      paddingVertical: 11,
-    },
-    myRankTile: {
-      backgroundColor: colors.accent,
-    },
-    myRankRankText: {
-      color: '#FFFFFF',
     },
     footnote: {
       flexDirection: 'row',
       alignItems: 'flex-start',
       justifyContent: 'center',
       gap: 4,
-      marginTop: spacing.sm,
+      marginTop: spacing.xs,
       paddingHorizontal: spacing.sm,
     },
     footnoteText: {

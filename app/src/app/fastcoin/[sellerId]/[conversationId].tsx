@@ -1,9 +1,11 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Animated,
   AppState,
   FlatList,
@@ -19,7 +21,7 @@ import { AppText } from '@/components/ui/AppText';
 import { BackHeader } from '@/components/ui/BackHeader';
 import { Notice } from '@/components/ui/Notice';
 import { colors, radius, spacing } from '@/constants/theme';
-import { adminErrorMessage } from '@/features/admin/api';
+import { adminErrorMessage, adminInboxDeleteMessage } from '@/features/admin/api';
 import { useKeyboardLift } from '@/features/messages/useKeyboardLift';
 import { FastcoinOfferCard } from '@/features/sellers/components/FastcoinOfferCard';
 import { FastcoinOfferEditor } from '@/features/sellers/components/FastcoinOfferEditor';
@@ -38,6 +40,8 @@ import {
   type SellerThreadResult,
 } from '@/features/sellers/team';
 import { useFastcoinSellers } from '@/features/sellers/useFastcoinTeam';
+import { SuggestionBar } from '@/features/support/components/SuggestionBar';
+import { supportSuggestions } from '@/features/support/suggestions';
 import {
   isThreadMessageTranslatable,
   useThreadTranslations,
@@ -81,12 +85,16 @@ function ThreadBubble({
   translating,
   canTranslate,
   onTranslate,
+  onDelete,
+  deleting,
 }: {
   message: SellerThreadMessage;
   translation: string | null;
   translating: boolean;
   canTranslate: boolean;
   onTranslate: () => void;
+  onDelete?: () => void;
+  deleting?: boolean;
 }) {
   const { t } = useI18n();
   const mine = message.isFromSeller;
@@ -111,7 +119,9 @@ function ThreadBubble({
           </AppText>
         </View>
       ) : null}
-      <View
+      <Pressable
+        onLongPress={!message.deletedForAll && onDelete && !deleting ? onDelete : undefined}
+        delayLongPress={350}
         style={{
           maxWidth: '82%',
           borderRadius: radius.md,
@@ -281,8 +291,29 @@ function ThreadBubble({
               color={message.isRead ? colors.onPrimary : colors.accentSoft}
             />
           ) : null}
+          {!message.deletedForAll && onDelete ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('messages.delete')}
+              hitSlop={10}
+              disabled={deleting}
+              onPress={onDelete}
+              style={{
+                marginLeft: spacing.xs,
+                minHeight: 24,
+                justifyContent: 'center',
+                opacity: deleting ? 0.4 : 0.85,
+              }}
+            >
+              <Ionicons
+                name="trash-outline"
+                size={13}
+                color={mine ? colors.onPrimary : colors.danger}
+              />
+            </Pressable>
+          ) : null}
         </View>
-      </View>
+      </Pressable>
     </View>
   );
 }
@@ -293,6 +324,16 @@ function ThreadBubble({
  * `seller_operator_require` ile denetlenir; ekibe eklenmemiş hesaplar giremez.
  */
 export default function FastcoinThreadScreen() {
+  return (
+    <FeatureGuard feature="fastcoin.inbox" fallback="/messages">
+    <FeatureGuard feature="fastcoin.thread" fallback="/fastcoin">
+      <FastcoinThreadScreenInner />
+    </FeatureGuard>
+    </FeatureGuard>
+  );
+}
+
+function FastcoinThreadScreenInner() {
   const { t, language } = useI18n();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -333,6 +374,7 @@ export default function FastcoinThreadScreen() {
   const [offerDraft, setOfferDraft] = useState<OfferDraft | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [sending, setSending] = useState(false);
+  const [deleteMsgId, setDeleteMsgId] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const signatureRef = useRef('');
@@ -420,6 +462,19 @@ export default function FastcoinThreadScreen() {
   });
   const name = sellerPeerName(peer) || paramPeerName || t('fastcoin.team.threadTitle');
 
+  const suggestions = useMemo(
+    () =>
+      supportSuggestions({
+        kind: 'fastcoin',
+        messages: orderedMessages.map((message) => ({
+          body: message.body,
+          fromUser: !message.isFromSeller,
+          deleted: message.deletedForAll,
+        })),
+      }),
+    [orderedMessages]
+  );
+
   const canSend = Boolean(draft.trim() || attachOffer || offerDraft) && !sending;
   const offerSummary = draftSummary(offerDraft);
 
@@ -449,6 +504,38 @@ export default function FastcoinThreadScreen() {
       setSending(false);
     }
   }
+
+  /** Ekip yetkisiyle tek bir Fastcoin mesajını herkes için siler. */
+  const confirmDeleteMessage = (messageId: string) => {
+    if (!sellerId || deleteMsgId) return;
+    Alert.alert(
+      'Mesajı sil',
+      'Bu mesaj kullanıcı ve ekip için “silindi” olarak görünecek. Bu işlem geri alınamaz.',
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('messages.delete'),
+          style: 'destructive',
+          onPress: () => {
+            setDeleteMsgId(messageId);
+            setSendError(null);
+            setNotice(null);
+            adminInboxDeleteMessage({
+              kind: 'fastcoin',
+              targetId: sellerId,
+              messageId,
+            })
+              .then((result) => {
+                setNotice(result.already_deleted ? 'Mesaj zaten silinmişti.' : 'Mesaj silindi.');
+                void load('silent');
+              })
+              .catch((caught) => setSendError(adminErrorMessage(caught)))
+              .finally(() => setDeleteMsgId(null));
+          },
+        },
+      ]
+    );
+  };
 
   const openPeerProfile = () => {
     if (!peer?.username) return;
@@ -615,6 +702,10 @@ export default function FastcoinThreadScreen() {
               data={orderedMessages}
               inverted
               keyExtractor={(item) => item.messageId}
+              initialNumToRender={12}
+              maxToRenderPerBatch={8}
+              windowSize={5}
+              updateCellsBatchingPeriod={40}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={{
                 paddingHorizontal: spacing.lg,
@@ -630,6 +721,12 @@ export default function FastcoinThreadScreen() {
                   translating={translatingIds.has(item.messageId)}
                   canTranslate={isThreadMessageTranslatable(item, language)}
                   onTranslate={() => void translateMessage(item)}
+                  deleting={deleteMsgId === item.messageId}
+                  onDelete={
+                    seller && !item.deletedForAll
+                      ? () => confirmDeleteMessage(item.messageId)
+                      : undefined
+                  }
                 />
               )}
               ListEmptyComponent={
@@ -679,6 +776,22 @@ export default function FastcoinThreadScreen() {
                 <AppText variant="small" color={colors.success}>
                   {notice}
                 </AppText>
+              </View>
+            ) : null}
+
+            {seller ? (
+              <View style={{ marginBottom: spacing.xs }}>
+                <SuggestionBar
+                  suggestions={suggestions}
+                  disabled={sending}
+                  onPick={(suggestion) => {
+                    setDraft((prev) =>
+                      prev.trim() ? `${prev.trimEnd()} ${suggestion.text}` : suggestion.text
+                    );
+                    setSendError(null);
+                    setNotice(null);
+                  }}
+                />
               </View>
             ) : null}
 

@@ -1,3 +1,4 @@
+import { Linking } from 'react-native';
 import { supabase } from '@/services/supabase';
 import { adminRpc } from './api';
 import type { Tone } from './labels';
@@ -27,6 +28,8 @@ export interface InfoFieldDef {
 export interface InfoRequestCatalog {
   identity: InfoFieldDef[];
   bank: InfoFieldDef[];
+  crypto: InfoFieldDef[];
+  whatsapp: InfoFieldDef[];
 }
 
 /** admin_list_info_fields: birleşik (built-in + canlı) katalog satırları. */
@@ -83,6 +86,8 @@ export interface InfoRequestBase {
   review_note: string | null;
   cancelled_at: string | null;
   cancel_reason: string | null;
+  crypto_asset?: string | null;
+  crypto_network?: string | null;
 }
 
 export interface InfoRequestRow extends InfoRequestBase {
@@ -156,6 +161,8 @@ export interface InfoRequestDetailData {
 export const INFO_REQUEST_KIND_LABELS: Record<string, string> = {
   identity: 'Kimlik Bilgileri',
   bank: 'Banka Hesabı',
+  crypto: 'Kripto Ödeme Adresi',
+  whatsapp: 'WhatsApp Numarası',
 };
 
 export const INFO_REQUEST_STATUS_META: Record<string, { label: string; tone: Tone }> = {
@@ -173,7 +180,125 @@ export const INFO_REQUEST_GROUP_LABELS: Record<string, string> = {
   tax: 'Vergi',
   documents: 'Belgeler / Görseller',
   custom: 'Diğer',
+  crypto: 'Ödeme adresi',
+  whatsapp: 'WhatsApp numarası',
 };
+
+/* ------------------------------------------- kripto ödeme adresi + toplu */
+
+export type InfoCryptoAsset = 'usdt' | 'usdc';
+export type InfoCryptoNetwork = 'tron' | 'ethereum' | 'polygon';
+
+export const INFO_CRYPTO_ASSET_OPTIONS: { key: InfoCryptoAsset; label: string }[] = [
+  { key: 'usdt', label: 'USDT' },
+  { key: 'usdc', label: 'USDC' },
+];
+
+export const INFO_CRYPTO_NETWORK_OPTIONS: {
+  key: InfoCryptoNetwork;
+  label: string;
+  standard: string;
+}[] = [
+  { key: 'tron', label: 'TRON', standard: 'TRC-20' },
+  { key: 'ethereum', label: 'Ethereum', standard: 'ERC-20' },
+  { key: 'polygon', label: 'Polygon', standard: 'PoS' },
+];
+
+export function infoCryptoAssetLabel(value?: string | null): string {
+  if (!value) return '—';
+  return (
+    INFO_CRYPTO_ASSET_OPTIONS.find((option) => option.key === value)?.label ??
+    value.toUpperCase()
+  );
+}
+
+export function infoCryptoNetworkLabel(value?: string | null): string {
+  if (!value) return '—';
+  const option = INFO_CRYPTO_NETWORK_OPTIONS.find((entry) => entry.key === value);
+  return option ? `${option.label} (${option.standard})` : value;
+}
+
+export function infoCryptoPairLabel(asset?: string | null, network?: string | null): string {
+  const assetText = infoCryptoAssetLabel(asset);
+  const networkText = infoCryptoNetworkLabel(network);
+  if (assetText === '—' && networkText === '—') return '—';
+  return `${assetText} · ${networkText}`;
+}
+
+/** admin_info_request_audience_counts: uygun hesap sayaçları. */
+export interface InfoAudienceCounts {
+  total: number;
+  female: number;
+  male: number;
+}
+
+export type InfoAudienceChoice = 'all' | 'female' | 'male' | 'selected';
+
+export interface InfoTargetUser {
+  user_id: string;
+  username: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  avatar_url: string | null;
+  country_code: string | null;
+  gender: string | null;
+  gender_group: 'female' | 'male' | null;
+  pending: boolean;
+}
+
+export interface InfoBulkCreateResult {
+  ok: boolean;
+  created: number;
+  skipped_pending: number;
+  skipped_missing: number;
+  eligible: number;
+  total: number;
+}
+
+export async function fetchInfoRequestAudience(): Promise<InfoAudienceCounts> {
+  return adminRpc<InfoAudienceCounts>('admin_info_request_audience_counts', {});
+}
+
+export async function searchInfoRequestTargets(
+  search: string,
+  limit = 10,
+  kind?: string | null
+): Promise<InfoTargetUser[]> {
+  return adminRpc<InfoTargetUser[]>('admin_info_request_target_search', {
+    p_search: search.trim(),
+    p_limit: limit,
+    p_kind: kind || null,
+  });
+}
+
+export async function createInfoRequestBulk(params: {
+  kind: string;
+  fields?: string[];
+  message?: string | null;
+  dueDays?: number | null;
+  requireDocuments?: boolean;
+  cryptoAsset?: InfoCryptoAsset | null;
+  cryptoNetwork?: InfoCryptoNetwork | null;
+  audience: 'all' | 'selected';
+  gender?: 'all' | 'female' | 'male';
+  userIds?: string[];
+}): Promise<InfoBulkCreateResult> {
+  const isCrypto = params.kind === 'crypto';
+  const isWhatsapp = params.kind === 'whatsapp';
+  return adminRpc<InfoBulkCreateResult>('admin_create_info_request_bulk', {
+    p_kind: params.kind,
+    p_fields: isCrypto ? ['crypto_address'] : isWhatsapp ? ['whatsapp_number'] : params.fields ?? [],
+    p_message: params.message?.trim() || null,
+    p_due_days: params.dueDays ?? null,
+    p_require_documents:
+      params.kind === 'identity' ? Boolean(params.requireDocuments) : false,
+    p_crypto_asset: isCrypto ? params.cryptoAsset ?? null : null,
+    p_crypto_network: isCrypto ? params.cryptoNetwork ?? null : null,
+    p_audience: params.audience,
+    p_gender: params.audience === 'selected' ? 'all' : params.gender ?? 'all',
+    p_user_ids: params.audience === 'selected' ? params.userIds ?? [] : null,
+  });
+}
 
 export function infoKindLabel(kind: string | null | undefined): string {
   if (!kind) return '—';
@@ -228,14 +353,20 @@ export async function createInfoRequest(params: {
   message?: string | null;
   dueDays?: number | null;
   requireDocuments: boolean;
+  cryptoAsset?: InfoCryptoAsset | null;
+  cryptoNetwork?: InfoCryptoNetwork | null;
 }): Promise<Record<string, unknown>> {
+  const isCrypto = params.kind === 'crypto';
+  const isWhatsapp = params.kind === 'whatsapp';
   return adminRpc<Record<string, unknown>>('admin_create_info_request', {
     p_user_id: params.userId,
     p_kind: params.kind,
-    p_fields: params.fields,
+    p_fields: isCrypto ? ['crypto_address'] : isWhatsapp ? ['whatsapp_number'] : params.fields,
     p_message: params.message?.trim() || null,
     p_due_days: params.dueDays ?? null,
     p_require_documents: params.kind === 'identity' ? params.requireDocuments : false,
+    p_crypto_asset: isCrypto ? params.cryptoAsset ?? null : null,
+    p_crypto_network: isCrypto ? params.cryptoNetwork ?? null : null,
   });
 }
 
@@ -409,6 +540,97 @@ export async function adminInfoDocUrls(
   const out: Record<string, string> = {};
   for (const [path, url] of entries) if (url) out[path] = url;
   return out;
+}
+
+/* ------------------------------------------- iletişim rehberi (WhatsApp/kripto) */
+
+export type InfoContactKind = 'whatsapp' | 'crypto';
+
+export interface InfoContactRow {
+  request_id: string;
+  user_id: string;
+  username: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  display_name: string | null;
+  avatar_url: string | null;
+  country_code: string | null;
+  gender_group: 'female' | 'male' | null;
+  kind: InfoContactKind;
+  crypto_asset: string | null;
+  crypto_network: string | null;
+  value: string;
+  whatsapp_digits: string | null;
+  revision: number | null;
+  submitted_at: string | null;
+  status: string;
+}
+
+export interface InfoContactDirectoryData {
+  rows: InfoContactRow[];
+  total_count: number;
+  limit: number;
+  offset: number;
+  counts: { all: number; whatsapp: number; crypto: number };
+}
+
+export async function fetchInfoContactDirectory(params: {
+  kind?: string | null;
+  search?: string | null;
+  limit: number;
+  offset: number;
+}): Promise<InfoContactDirectoryData> {
+  return adminRpc<InfoContactDirectoryData>('admin_info_contact_directory', {
+    p_kind: params.kind || null,
+    p_search: params.search?.trim() || null,
+    p_limit: params.limit,
+    p_offset: params.offset,
+  });
+}
+
+export function infoContactFullName(row: {
+  username?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  display_name?: string | null;
+}): string {
+  const full = [row.first_name, row.last_name].filter(Boolean).join(' ').trim();
+  return row.display_name?.trim() || full || row.username || 'Kullanıcı';
+}
+
+/** Ülke koduyla WhatsApp numarasını wa.me için yalnız rakamlara indirger. */
+export function infoWhatsappDigits(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const digits = raw.replace(/[^0-9]/g, '');
+  return digits.length >= 8 ? digits : null;
+}
+
+export function infoWhatsappUrl(raw: string | null | undefined): string | null {
+  const digits = infoWhatsappDigits(raw);
+  return digits ? `https://wa.me/${digits}` : null;
+}
+
+/** WhatsApp uygulamasında sohbet açar; uygulama yoksa web bağlantısına düşülür. */
+export async function openInfoWhatsapp(raw: string | null | undefined): Promise<boolean> {
+  const digits = infoWhatsappDigits(raw);
+  if (!digits) return false;
+  try {
+    const appUrl = `whatsapp://send?phone=${digits}`;
+    const supported = await Linking.canOpenURL(appUrl).catch(() => false);
+    if (supported) {
+      await Linking.openURL(appUrl);
+      return true;
+    }
+    await Linking.openURL(`https://wa.me/${digits}`);
+    return true;
+  } catch {
+    try {
+      await Linking.openURL(`https://wa.me/${digits}`);
+      return true;
+    } catch {
+      return false;
+    }
+  }
 }
 
 export function infoFieldTypeName(type: string | null | undefined): string {

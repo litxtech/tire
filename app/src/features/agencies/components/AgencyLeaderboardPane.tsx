@@ -268,14 +268,19 @@ export function AgencyLeaderboardPane({
 
   const openAgency = useCallback(
     (row: AgencyRankRow) => {
-      if (!row.username) return;
+      // Kimlik hesabı olmayan ajanslarda username/userId null gelir; vitrin
+      // sayfası sahip üyelik üzerinden çözüldüğü için efektif kimlik ve sahip
+      // adı yeterli. İkimiz de yoksa dokunuş boşuna rota açmaz.
+      const targetId = row.userId || row.ownerUserId;
+      const targetName = row.username || row.ownerUsername || row.slug;
+      if (!targetId || !targetName) return;
       // Sıralama ajansı anlatır: kart artık ajansın vitrin sayfasını açar.
       // Kişisel profil oradaki "Kişisel profil" yolundan erişilebilir kalır.
       // Dokunuşta yüklenme başlatılır ki sayfa önbellekten çizilsin.
-      void fetchAgencyPublicProfile(row.userId);
+      void fetchAgencyPublicProfile(targetId);
       router.push({
         pathname: '/agencies/[username]',
-        params: { username: row.username, id: row.userId },
+        params: { username: targetName, id: targetId },
       });
     },
     [router]
@@ -485,8 +490,10 @@ export function AgencyLeaderboardPane({
         onScrollEndDrag={handleScrollEnd}
         onMomentumScrollEnd={handleScrollEnd}
         scrollEventThrottle={16}
-        windowSize={9}
+        windowSize={7}
         initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        updateCellsBatchingPeriod={40}
         refreshControl={
           <RefreshControl
             refreshing={busy === 'refresh'}

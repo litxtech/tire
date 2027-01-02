@@ -13,6 +13,11 @@ pattern = "tire.litxtech.com"
 custom_domain = true
 
 [vars]
+# DEVRALDIŞI (2027-01-01): tire-media kovasının r2.dev genel erişimi kapatıldı
+# (`wrangler r2 bucket dev-url disable tire-media` → pub-…r2.dev artık 401).
+# Kod bu adresi hiçbir yerde üretmiyordu; tek bağlı kullanım sigo-web/public/indir.html
+# içindeki APK bağlantısıydı ve o da https://tire.litxtech.com/media/… adresine çevrildi.
+# Yeni bir yayında bu değişken tamamen kaldırılabilir (hiçbir worker okumuyor).
 PUBLIC_BASE_URL = "https://pub-ab30e13cc8d94cd3a71c6fa64895d808.r2.dev"
 # Worker'ın kendi genel adresi: Platform Sağlığı "Medya API" öz-probu /health'i
 # buradan çağırır (PUBLIC_BASE_URL R2'nin genel URL'sidir, Worker değil).
@@ -22,7 +27,7 @@ WORKER_PUBLIC_URL = "https://tire.litxtech.com"
 PAYMENTS_PRIMARY = "utopay"
 SUPABASE_URL = "https://jcgrzizdcnelaitenczl.supabase.co"
 SUPABASE_ANON_KEY = "sb_publishable_ARcrTds2wWG8iW3xpcXA_g_sTR6DqJx"
-LIVEKIT_URL = "wss://tire-986d04vg.livekit.cloud"
+LIVEKIT_URL = "wss://sigochat-a7er0uem.livekit.cloud"
 AI_BASE_URL = "https://api.deepseek.com/v1"
 AI_MODEL = "deepseek-chat"
 # Çeviri sağlayıcı zinciri: Claude (ANTHROPIC_API_KEY) → panel/sunucu OpenAI
@@ -130,6 +135,11 @@ binding = "AI"
 # HZURA Casino API seamless-wallet callback'i için sandbox USD cüzdanı.
 # HZURA'nın verdiği imza sırrı yalnızca secret olarak tutulur:
 # wrangler secret put HZURA_WALLET_SIGNING_SECRET
+# SHOPIER dijital coin paketleri (sigochat.com mağazası):
+# developer.shopier.com > webhook subscription oluşturulurken dönen tek seferlik
+# token (Shopier-Signature HMAC-SHA256 anahtarı). Yalnızca secret olarak tutulur:
+# wrangler secret put SHOPIER_WEBHOOK_TOKEN
+# Panelde kayıtlı endpoint: https://tire.litxtech.com/payments/shopier/webhook
 # Platform Sağlığı (opsiyonel, ikisi de yoksa ilgili satırlar "ölçülemiyor"):
 # Supabase yönetim API'si (salt-okut personal access token; servis durumları):
 # wrangler secret put SUPABASE_MANAGEMENT_TOKEN

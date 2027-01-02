@@ -43,6 +43,7 @@ export const COIN_ENTRY_LABEL_KEYS: Record<CoinEntryType, TranslationKey> = {
   bonus: 'wallet.entry.bonus',
   call_spend: 'wallet.entry.callSpend',
   call_voice_spend: 'wallet.entry.callVoiceSpend',
+  message_unlock_spend: 'wallet.entry.messageUnlockSpend',
   refund: 'wallet.entry.refund',
   admin_adjustment: 'wallet.entry.adminAdjustment',
   task_reward: 'wallet.entry.taskReward',
@@ -75,6 +76,7 @@ export const COIN_ENTRY_ICONS: Record<CoinEntryType, IconName> = {
   bonus: 'gift-outline',
   call_spend: 'videocam-outline',
   call_voice_spend: 'mic-outline',
+  message_unlock_spend: 'chatbubble-ellipses-outline',
   refund: 'return-down-back-outline',
   admin_adjustment: 'construct-outline',
   task_reward: 'trophy-outline',
@@ -158,6 +160,7 @@ export function coinEntryFilter(entryType: CoinEntryType, delta: number): Histor
       return 'purchase';
     case 'call_spend':
     case 'call_voice_spend':
+    case 'message_unlock_spend':
     case 'frame_purchase':
     case 'gift_spend':
     case 'admin_adjustment':

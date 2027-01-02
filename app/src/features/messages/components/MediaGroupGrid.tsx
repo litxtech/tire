@@ -11,6 +11,8 @@ import { VideoFrame } from './VideoFrame';
 interface MediaGroupGridProps {
   attachments: MessageAttachment[];
   onOpen: (index: number) => void;
+  /** Kareye basılı tutunca mesajın uzun basma işlemi (sil, yanıtla, seç) tetiklenir. */
+  onLongPress?: () => void;
 }
 
 const GRID_WIDTH = 220;
@@ -23,12 +25,14 @@ function MediaTile({
   height,
   remaining,
   onPress,
+  onLongPress,
 }: {
   attachment: MessageAttachment;
   width: number;
   height: number;
   remaining?: number;
   onPress: () => void;
+  onLongPress?: () => void;
 }) {
   const { t } = useI18n();
   return (
@@ -38,6 +42,8 @@ function MediaTile({
         attachment.kind === 'video' ? t('messages.playVideo') : t('messages.previewPhoto')
       }
       onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={280}
       style={{
         width,
         height,
@@ -129,7 +135,7 @@ function MediaTile({
  * Sohbette birden fazla fotoğraf/videonun modern galeri düzeni. 2, 3, 4 ve
  * 9+ öğe için farklı yerleşimler kullanır; fazlası "+N" ile özetlenir.
  */
-export function MediaGroupGrid({ attachments, onOpen }: MediaGroupGridProps) {
+export function MediaGroupGrid({ attachments, onOpen, onLongPress }: MediaGroupGridProps) {
   const media = attachments.filter(
     (attachment) => attachment.kind === 'image' || attachment.kind === 'video'
   );
@@ -147,6 +153,7 @@ export function MediaGroupGrid({ attachments, onOpen }: MediaGroupGridProps) {
           width={GRID_WIDTH}
           height={118}
           onPress={() => onOpen(0)}
+          onLongPress={onLongPress}
         />
         <View style={{ flexDirection: 'row', gap: GAP }}>
           <MediaTile
@@ -154,12 +161,14 @@ export function MediaGroupGrid({ attachments, onOpen }: MediaGroupGridProps) {
             width={rowTile}
             height={72}
             onPress={() => onOpen(1)}
+            onLongPress={onLongPress}
           />
           <MediaTile
             attachment={shown[2]}
             width={rowTile}
             height={72}
             onPress={() => onOpen(2)}
+            onLongPress={onLongPress}
           />
         </View>
       </View>
@@ -180,6 +189,7 @@ export function MediaGroupGrid({ attachments, onOpen }: MediaGroupGridProps) {
           height={tileHeight}
           remaining={index === MAX_TILES - 1 && count > MAX_TILES ? count - MAX_TILES : undefined}
           onPress={() => onOpen(index)}
+          onLongPress={onLongPress}
         />
       ))}
     </View>

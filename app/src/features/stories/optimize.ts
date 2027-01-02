@@ -11,7 +11,7 @@ import {
 /**
  * Hikâye medyası cihazdan çıkmadan tek biçime getirilir:
  * - fotoğraflar 1080×1920 kutusuna sığdırılmış, çift ölçülü JPEG,
- * - videolar uzun kenarı en fazla 1280 px olan, çift ölçülü MP4.
+ * - videolar uzun kenarı en fazla 1080 px olan, çift ölçülü MP4.
  *
  * Oran korunur (kırpma yapılmaz); sınır yalnızca taşan kenarları küçültür.
  * Düzenleyicide önizleme çerçevesi kadar kırpılan fotoğraf için kullanıcının
@@ -28,17 +28,17 @@ import {
 export const STORY_IMAGE_MAX_WIDTH = 1080;
 export const STORY_IMAGE_MAX_HEIGHT = 1920;
 export const STORY_IMAGE_QUALITY = 0.82;
-export const STORY_VIDEO_MAX_DIMENSION = 1280;
+export const STORY_VIDEO_MAX_DIMENSION = 1080;
 /** İki parmaklık büyütme sınırları; düzenleyici ve kırpma aynı aralığı paylaşır. */
 export const STORY_MIN_ZOOM = 1;
 export const STORY_MAX_ZOOM = 4;
 
 export const STORY_VIDEO_TUNING: VideoCompressTuning = {
   maxDimension: STORY_VIDEO_MAX_DIMENSION,
-  targetBitrate: 1_200_000,
-  maxOutputBytes: 24 * 1024 * 1024,
+  targetBitrate: 900_000,
+  maxOutputBytes: 16 * 1024 * 1024,
   // Hızlı yol eşiği artık hikâye sınırıdır: 1080×1920 gibi uzun kenarı
-  // 1280'i aşan klipler optimize edilir, sıfır ölçü/tek sayı da geçmez.
+  // 1080'i aşan klipler optimize edilir, sıfır ölçü/tek sayı da geçmez.
   fastPathMaxDimension: STORY_VIDEO_MAX_DIMENSION,
   requireEvenDimensions: true,
 };

@@ -730,6 +730,28 @@ export default function AdminPersonScreen() {
                   </View>
                 );
               })}
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push(`/admin/device-accounts?user=${person.user_id}` as Href)}
+                style={({ pressed }) => [
+                  {
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    borderRadius: radius.full,
+                    backgroundColor: colors.accentSoft,
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                  },
+                  pressed ? { opacity: 0.7 } : null,
+                ]}
+              >
+                <Ionicons name="people-outline" size={15} color={colors.accent} />
+                <AppText variant="small" color={colors.accent} style={{ fontWeight: '700' }}>
+                  Bu cihazlardaki tüm hesapların aktivitesi
+                </AppText>
+              </Pressable>
             </View>
           </SectionCard>
         ),

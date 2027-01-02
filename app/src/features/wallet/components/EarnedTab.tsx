@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useFeature } from '@/features/featureControls';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
@@ -36,6 +37,7 @@ export function EarnedTab({
 }) {
   const { t, locale, isRTL, currencyDisplay } = useI18n();
   const router = useRouter();
+  const earningsDashboardOn = useFeature('earnings.dashboard');
   const { mode } = useTheme();
   const v = walletVisuals(mode);
   const [exporting, setExporting] = useState(false);
@@ -74,15 +76,17 @@ export function EarnedTab({
       <EarningsSummaryCard
         overview={overview}
         headerAction={
-          <Pressable
-            accessibilityRole="button"
-            hitSlop={8}
-            onPress={() => router.push('/earnings/dashboard')}
-          >
-            <AppText variant="small" color={SIGO_BRAND.primary} style={{ fontWeight: '600' }}>
-              {t('wallet.overview.viewAll')}
-            </AppText>
-          </Pressable>
+          earningsDashboardOn ? (
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => router.push('/earnings/dashboard')}
+            >
+              <AppText variant="small" color={SIGO_BRAND.primary} style={{ fontWeight: '600' }}>
+                {t('wallet.overview.viewAll')}
+              </AppText>
+            </Pressable>
+          ) : undefined
         }
         subline={
           currencyDisplay !== 'usd' && fxQuote && fxQuote !== 'USD' ? (

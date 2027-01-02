@@ -27,6 +27,13 @@ export interface ThemeColors {
   coin: string;
   coinSoft: string;
   brandGoogle: string;
+  /** Okundu bilgisi (WhatsApp tarzı mavi çift tik). */
+  readTick: string;
+  /** Sesli odadaki tahta koltuk malzemesi (açık, orta, koyu, kenar). */
+  woodLight: string;
+  woodMid: string;
+  woodDark: string;
+  woodEdge: string;
   lobbyBackground: string;
   lobbyBackgroundAlt: string;
   lobbyGlow: string;
@@ -66,6 +73,10 @@ const LOBBY = {
   lobbyLive: '#4ADE80',
   lobbyFade: 'rgba(8,10,20,0)',
   lobbyFadeStrong: 'rgba(8,10,20,0.5)',
+  woodLight: '#C08A5A',
+  woodMid: '#A9744F',
+  woodDark: '#8A5B38',
+  woodEdge: '#6B4426',
 } as const;
 
 export const THEME_PALETTES: Record<ThemeMode, ThemeColors> = {
@@ -91,6 +102,7 @@ export const THEME_PALETTES: Record<ThemeMode, ThemeColors> = {
     coin: '#B8860B',
     coinSoft: '#FBF4DC',
     brandGoogle: '#4285F4',
+    readTick: '#38BDF8',
     ...LOBBY,
   },
   dark: {
@@ -115,6 +127,7 @@ export const THEME_PALETTES: Record<ThemeMode, ThemeColors> = {
     coin: '#E7B94B',
     coinSoft: 'rgba(231,185,75,0.16)',
     brandGoogle: '#4285F4',
+    readTick: '#7DD3FC',
     ...LOBBY,
   },
   /**
@@ -146,6 +159,7 @@ export const THEME_PALETTES: Record<ThemeMode, ThemeColors> = {
     coin: '#7A5500',
     coinSoft: '#FBF1D9',
     brandGoogle: '#4285F4',
+    readTick: '#38BDF8',
     ...LOBBY,
   },
 };

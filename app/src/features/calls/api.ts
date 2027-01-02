@@ -234,6 +234,42 @@ export async function fetchCall(callId: string): Promise<CallRecord | null> {
   return data ? mapCall(data as CallRow) : null;
 }
 
+export interface CallCallerDevice {
+  platform: string | null;
+  deviceModel: string | null;
+  osName: string | null;
+  osVersion: string | null;
+  browser: string | null;
+}
+
+function nullableText(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+}
+
+/**
+ * Çağrının arayan tarafının kayıtlı cihaz bilgisini getirir. Sunucu
+ * fonksiyonu yalnızca çağrının taraflarına yanıt verir; bilgi yoksa null döner.
+ */
+export async function fetchCallCallerDevice(callId: string): Promise<CallCallerDevice | null> {
+  const { data, error } = await supabase.rpc('get_call_caller_device', {
+    p_call_id: callId,
+  });
+  if (error) throw toCallError(error);
+  if (!data || typeof data !== 'object') return null;
+  const row = data as Record<string, unknown>;
+  const device: CallCallerDevice = {
+    platform: nullableText(row.platform),
+    deviceModel: nullableText(row.device_model),
+    osName: nullableText(row.os_name),
+    osVersion: nullableText(row.os_version),
+    browser: nullableText(row.browser),
+  };
+  if (!device.platform && !device.deviceModel && !device.osName && !device.browser) return null;
+  return device;
+}
+
 export async function fetchCallHistory(limit = 30, offset = 0): Promise<CallHistoryEntry[]> {
   const userId = await requireUserId();
   const { data, error } = await supabase.rpc('get_call_history', {

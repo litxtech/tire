@@ -15,6 +15,8 @@ interface MediaThumbProps {
   borderRadius?: number;
   durationMs?: number | null;
   showPlay?: boolean;
+  /** Video süre rozetinin konumu; şeritte tek kullanımlık rozetiyle çakışmasın. */
+  durationPosition?: 'left' | 'right';
 }
 
 /** Yerel görsel/video küçük resmi; video kareleri bir kez üretilip önbellekte tutulur. */
@@ -28,6 +30,7 @@ export function MediaThumb({
   borderRadius = radius.sm,
   durationMs,
   showPlay = true,
+  durationPosition = 'left',
 }: MediaThumbProps) {
   const [thumb, setThumb] = useState<{ uri: string; value: string | null }>(() => ({
     uri,
@@ -104,11 +107,11 @@ export function MediaThumb({
         <View
           style={{
             position: 'absolute',
-            left: 4,
-            bottom: 4,
+            ...(durationPosition === 'right' ? { right: 5 } : { left: 4 }),
+            bottom: 5,
             borderRadius: radius.full,
-            paddingHorizontal: 5,
-            paddingVertical: 1,
+            paddingHorizontal: 6,
+            paddingVertical: 2,
             backgroundColor: 'rgba(0,0,0,0.58)',
           }}
         >

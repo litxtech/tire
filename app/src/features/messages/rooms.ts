@@ -1,6 +1,7 @@
 import { supabase } from '@/services/supabase';
 import type { TranslationKey } from '@/i18n';
 import { parseMessage, parseRoom, postAgencyMessage, toMessageError } from './api';
+import { announceConversationsChanged } from './conversationsSignal';
 import type { ChatMessage, ChatRoom, RoomNotifMode, RoomRole } from './types';
 
 /**
@@ -72,6 +73,17 @@ export interface RoomSearchUser {
   inRoom: boolean;
   banned: boolean;
   left: boolean;
+}
+
+/** Yeni bireysel grup kurarken üye seçimi için kişi adayı. */
+export interface GroupMemberSearchCandidate {
+  id: string;
+  username: string;
+  firstName: string | null;
+  lastName: string | null;
+  avatarUrl: string | null;
+  countryCode: string | null;
+  identityVerified: boolean;
 }
 
 export interface RoomPin {
@@ -317,6 +329,35 @@ export async function searchRoomUsers(
   }));
 }
 
+/**
+ * Yeni bireysel grup kurarken üye arama (`group_member_search`).
+ *
+ * Keşfet aramasından farklı olarak cinsiyet, keşfedilebilirlik, fiyat veya
+ * yaş doğrulama kapısı uygulamaz: hesabı aktif ve silinmemiş tüm kullanıcılar
+ * (erkek/kadın fark etmeksizin) sonuçlara girer. Sunucu kendini ve resmi Sigo
+ * hesabını zaten dışarıda bırakır; sorgu en az 2 karakter olmalıdır.
+ */
+export async function searchGroupMemberCandidates(
+  query: string,
+  limit = 20
+): Promise<GroupMemberSearchCandidate[]> {
+  const data = await call(
+    'group_member_search',
+    { p_query: query.trim(), p_limit: limit },
+    'rooms.loadFailed'
+  );
+  const rows = Array.isArray(data?.users) ? (data!.users as Raw[]) : [];
+  return rows.map((row) => ({
+    id: String(row.id),
+    username: String(row.username ?? ''),
+    firstName: str(row.first_name),
+    lastName: str(row.last_name),
+    avatarUrl: str(row.avatar_url),
+    countryCode: str(row.country_code),
+    identityVerified: Boolean(row.identity_verified),
+  }));
+}
+
 /** Ajansın odaları (ana oda + ek gruplar). Yalnız ajans yöneticisi doldurur. */
 export async function fetchAgencyRooms(agencyId: string): Promise<RoomCard[]> {
   const { data, error } = await supabase.rpc('group_rooms', { p_agency_id: agencyId });
@@ -351,7 +392,9 @@ export async function fetchRoomMessages(
   const raw = (data ?? {}) as Raw;
   const rows = Array.isArray(raw.messages) ? (raw.messages as Raw[]) : [];
   return {
-    messages: rows.map((row) => parseMessage(row as never, options.viewerId ?? null)),
+    messages: rows
+      .filter((row) => !row.view_once_consumed)
+      .map((row) => parseMessage(row as never, options.viewerId ?? null)),
     hasMore: Boolean(raw.has_more),
   };
 }
@@ -435,6 +478,7 @@ export async function createRoom(input: CreateRoomInput): Promise<{ room: ChatRo
     'rooms.createFailed'
   );
   const conversationId = String(data?.conversation_id ?? '');
+  if (conversationId) announceConversationsChanged();
   return { room: parseRoom((data?.room ?? null) as Raw, conversationId), conversationId };
 }
 
@@ -453,6 +497,7 @@ export async function ensureAgencyRoom(
     'rooms.createFailed'
   );
   const conversationId = String(data?.conversation_id ?? '');
+  if (conversationId) announceConversationsChanged();
   return {
     conversationId,
     created: Boolean(data?.created),
@@ -463,11 +508,24 @@ export async function ensureAgencyRoom(
 export async function joinRoomByCode(code: string): Promise<{ conversationId: string; room: ChatRoom | null; state: string }> {
   const data = await call('group_join_by_code', { p_code: code.trim() }, 'rooms.joinFailed');
   const conversationId = String(data?.conversation_id ?? '');
+  if (conversationId) announceConversationsChanged();
   return {
     conversationId,
     room: parseRoom((data?.room ?? null) as Raw, conversationId),
     state: String(data?.state ?? ''),
   };
+}
+
+/**
+ * Grubun paylaşılabilir davet bağlantısı.
+ *
+ * Bağlantı `sigochat.com/sigo/chat/<oda>?code=<kod>` biçimindedir: uygulama
+ * kuruluysa evrensel bağlantı doğrudan uygulamayı açar, değilse web açılış
+ * sayfası mağaza rozetlerini gösterir. Kod, mevcut `group_invite_reset`
+ * sözleşmesindeki davet kodudur; bağlantı istemcide kurulur.
+ */
+export function groupInviteLink(conversationId: string, code: string): string {
+  return `https://sigochat.com/sigo/chat/${conversationId}?code=${encodeURIComponent(code.trim())}`;
 }
 
 export async function resetRoomInvite(conversationId: string): Promise<{ code: string; shareUrl: string }> {
@@ -513,7 +571,7 @@ export async function unbanRoomMember(conversationId: string, userId: string): P
 export async function setRoomMemberRole(
   conversationId: string,
   userId: string,
-  next: 'admin' | 'member' | 'guest'
+  next: 'owner' | 'admin' | 'member' | 'guest'
 ): Promise<void> {
   await call('group_set_role', { p_conversation_id: conversationId, p_user_id: userId, p_role: next }, 'rooms.roleFailed');
 }
@@ -537,6 +595,7 @@ export async function muteRoomMember(
 
 export async function leaveRoom(conversationId: string): Promise<string | null> {
   const data = await call('group_leave', { p_conversation_id: conversationId }, 'rooms.leaveFailed');
+  announceConversationsChanged();
   return data?.transferred_to ? String(data.transferred_to) : null;
 }
 

@@ -1,12 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   Pressable,
   RefreshControl,
   StyleSheet,
   View,
   type ListRenderItemInfo,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import type { ReactElement, RefObject } from 'react';
 import { useState } from 'react';
@@ -45,6 +48,8 @@ interface PrivatePhotoGridProps {
   /** Yüzen alt sekme kapsülünün son karoların üstüne binmemesi için alt boşluk. */
   bottomPadding?: number;
   listRef?: RefObject<FlatList<PrivatePhoto> | null>;
+  /** Kaydırma olayı üst bileşene aktarılır (üst bölümün kayarak kapanması için). */
+  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
 }
 
 export function PrivatePhotoGrid({
@@ -68,6 +73,7 @@ export function PrivatePhotoGrid({
   emptyIcon = 'lock-closed-outline',
   bottomPadding = spacing.xl,
   listRef,
+  onScroll,
 }: PrivatePhotoGridProps) {
   const { t } = useI18n();
   const [width, setWidth] = useState(0);
@@ -134,16 +140,22 @@ export function PrivatePhotoGrid({
 
   return (
     <View style={styles.root} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-      <FlatList
-        ref={listRef}
+      <Animated.FlatList
+        ref={listRef as unknown as RefObject<FlatList<PrivatePhoto> | null>}
         data={items}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
         numColumns={COLUMNS}
         columnWrapperStyle={styles.column}
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={5}
+        updateCellsBatchingPeriod={40}
         ListHeaderComponent={header ?? undefined}
         contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
         showsVerticalScrollIndicator={false}
+        onScroll={onScroll}
+        scrollEventThrottle={onScroll ? 16 : undefined}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

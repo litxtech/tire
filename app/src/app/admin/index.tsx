@@ -9,6 +9,7 @@ import { useAdmin } from '@/features/admin/AdminContext';
 import { adminRpc, type Paged } from '@/features/admin/api';
 import { AdminAlertsStrip } from '@/features/admin/AdminAlertsStrip';
 import { AdminDirectory } from '@/features/admin/AdminDirectory';
+import { AdminMapPreview } from '@/features/admin/AdminMapPreview';
 import { InviterAvatarsStrip } from '@/features/admin/InviterAvatarsStrip';
 import { CommandCenter } from '@/features/admin/command/CommandCenter';
 import { useAdminQuery } from '@/features/admin/hooks';
@@ -16,6 +17,7 @@ import { adminRole } from '@/features/admin/labels';
 import { AdminQuickPanel } from '@/features/admin/quick/AdminQuickPanel';
 import { visibleAdminModules } from '@/features/admin/modules';
 import { AdminPage } from '@/features/admin/ui';
+import { ActiveVisitorsPill } from '@/features/admin/liveVisitors/ActiveVisitorsPill';
 import { useFastcoinSellers, useFastcoinTotals } from '@/features/sellers/useFastcoinTeam';
 
 /**
@@ -63,10 +65,12 @@ export default function AdminHomeScreen() {
         contentContainerStyle={{ paddingBottom: spacing.xxl }}
         showsVerticalScrollIndicator={false}
       >
+        <AdminMapPreview />
+
         <PageHeader
           title="Yönetim Merkezi"
           subtitle="Sigo platformunu tek ekrandan yönetin."
-          right={<Badge label={role.label} tone={role.tone} />}
+          right={<ActiveVisitorsPill />}
         />
 
         <AdminQuickPanel />
@@ -92,6 +96,7 @@ export default function AdminHomeScreen() {
               {me?.email ?? me?.display_name ?? me?.user_id}
             </AppText>
           </View>
+          <Badge label={role.label} tone={role.tone} />
         </View>
 
         <View style={{ marginTop: spacing.lg, gap: spacing.md }}>

@@ -1,18 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { useFeature } from '@/features/featureControls';
 import * as Clipboard from 'expo-clipboard';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Animated,
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
-  TextInput,
+  StyleSheet,
   View,
   type ListRenderItem,
 } from 'react-native';
@@ -27,41 +29,70 @@ import { VipBadge } from '@/components/ui/VipBadge';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCall } from '@/features/calls/CallContext';
+import { useCallableCallee, useProfileGender } from '@/features/calls/calleePolicy';
 import { CallPriceChip } from '@/features/calls/components/CallPriceChip';
 import { useCoinPurchaseSheet } from '@/features/coins/components/useCoinPurchaseSheet';
 import { formatLastSeen } from '@/features/discover/utils';
 import { ChatGiftButton } from '@/features/gifts/ChatGiftButton';
+import { StickerPicker } from '@/features/stickers/StickerPicker';
+import {
+  STICKER_ACTION_PREVIEW_SIZE,
+  stickerCreatorLabel,
+  type Sticker,
+  type StickerSnapshot,
+} from '@/features/stickers/types';
+import { stickerOutgoingAttachment } from '@/features/stickers/outgoing';
+import { saveStickerToLibrary } from '@/features/stickers/save';
 import type { GeoPoint } from '@/features/maps/types';
 import { LocationViewModal } from '@/features/maps/components/LocationViewModal';
 import { BottomSheet } from '@/features/messages/components/BottomSheet';
-import { messageLinks } from '@/features/messages/links';
+import { linkCopyValue, messageLinks } from '@/features/messages/links';
 import { openMessageLink, openMessageLinkExternally } from '@/features/messages/openMessageLink';
 import { useKeyboardLift } from '@/features/messages/useKeyboardLift';
 import { UserName } from '@/features/nameBadges/components/UserName';
 import { SupporterBadge } from '@/features/supporter/components/SupporterBadge';
-import { MediaComposerModal } from '@/features/messages/components/MediaComposerModal';
+import { AttachmentSendBar } from '@/features/messages/components/AttachmentSendBar';
+import { ChatCameraModal } from '@/features/messages/components/ChatCameraModal';
+import { ComposerMediaPreviewModal } from '@/features/messages/components/ComposerMediaPreviewModal';
+import { ComposerMediaStrip } from '@/features/messages/components/ComposerMediaStrip';
 import { MediaSendTray } from '@/features/messages/components/MediaSendTray';
 import { MediaViewerModal } from '@/features/messages/components/MediaViewerModal';
 import { MessageBubble } from '@/features/messages/components/MessageBubble';
+import { VoiceRecorderBar } from '@/features/messages/components/VoiceRecorderBar';
+import { buildNextVoiceIdMap } from '@/features/messages/audioChain';
 import { readerIds } from '@/features/messages/readers';
 import { ReplyQuoteBar } from '@/features/messages/components/ReplyQuoteBar';
 import { SheetAction } from '@/features/messages/components/SheetAction';
 import { replyTick } from '@/features/messages/haptics';
 import { VideoPlayerModal } from '@/features/messages/components/VideoPlayerModal';
 import {
+  ViewOnceViewer,
+  type ViewOnceViewerMedia,
+} from '@/features/messages/components/ViewOnceViewer';
+import {
+  consumeViewOnceAttachment,
   listConversations,
   markConversationUnread,
+  openViewOnceAttachment,
   sendMessage,
 } from '@/features/messages/api';
+import type { ChatAttachmentDestination } from '@/features/messages/attachmentDestination';
+import { DIRECT_MESSAGE_FEE_COINS } from '@/features/messages/types';
 import type { ChatMessage, ConversationSummary, MessageAttachment } from '@/features/messages/types';
 import { newClientId, peerName, sameDay } from '@/features/messages/utils';
+import { useDirectMessageFee } from '@/features/messages/useDirectMessageFee';
 import { useAutoTranslate } from '@/features/messages/useAutoTranslate';
 import { useChat } from '@/features/messages/useChat';
 import { useChatPeerClientInfo } from '@/features/messages/useChatPeerClientInfo';
+import { ChatComposerRow, type ChatComposerHandle } from '@/features/messages/components/ChatComposerRow';
+import { usePeerInCall } from '@/features/messages/usePeerInCall';
 import { useChatDeviceStripPref } from '@/features/messages/useChatDeviceStripPref';
 import { prefetchPublicProfile, readPublicProfileCache } from '@/features/profile/publicProfileCache';
 import { useChatMediaComposer } from '@/features/messages/useChatMediaComposer';
 import type { ChatMediaGroupDestination } from '@/features/messages/useChatMediaSend';
+import { usePdfSender } from '@/features/messages/usePdfSender';
+import { useVoiceMessageSender } from '@/features/messages/useVoiceMessageSender';
+import { DataError } from '@/services/dataErrors';
 import { blockUser } from '@/features/safety/api';
 import { SellerOfferMessage } from '@/features/sellers/components/SellerOfferMessage';
 import { useAdminAccount } from '@/features/security/adminCaptureAccess';
@@ -73,6 +104,11 @@ import { useI18n } from '@/i18n';
 type Row =
   | { type: 'message'; message: ChatMessage }
   | { type: 'date'; id: string; date: string };
+
+type ActiveViewOnce = ViewOnceViewerMedia & {
+  messageId: string;
+  attachmentId: string;
+};
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
@@ -91,7 +127,8 @@ export default function ChatScreen() {
   const isAdminAccount = useAdminAccount(user?.id ?? null);
   const router = useRouter();
   const { startCall } = useCall();
-  const coins = useCoinPurchaseSheet();
+  const coins = useCoinPurchaseSheet(user?.id);
+  const openCoinSheet = coins.open;
   const insets = useSafeAreaInsets();
   // Android 15+ zorunlu edge-to-edge: pencere klavye için küçülmediğinden
   // KeyboardAvoidingView tek başına yetmiyor ve giriş klavyenin altında kalıyor.
@@ -101,8 +138,10 @@ export default function ChatScreen() {
   const { lift: keyboardLift, height: keyboardHeight } = useKeyboardLift({
     enabled: androidManualLift,
   });
-  const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
+  const { id, focus, code } = useLocalSearchParams<{ id: string; focus?: string; code?: string }>();
   const conversationId = id ?? '';
+  /** Davet bağlantısındaki grup kodu (`/chat/<oda>?code=<kod>`). */
+  const inviteCode = typeof code === 'string' ? code.trim() : '';
   // Yönetici hesabında sohbetin tüm ekleri tek ZIP olarak indirilebilir;
   // buton yalnızca admin hesabında görünür, yetki sunucuda `chats.view`dır.
   const mediaExport = useChatMediaExport(conversationId || null);
@@ -118,6 +157,9 @@ export default function ChatScreen() {
   const forwardOn = useFeature('chat.forward');
   const deleteMessageOn = useFeature('chat.delete_message');
   const giftOn = useFeature('chat.gift');
+  const stickersOn = useFeature('chat.stickers');
+  const feeOn = useFeature('chat.women_message_fee');
+  const fastcoinOffersOn = useFeature('fastcoin.chat_offers');
 
   const {
     messages,
@@ -131,6 +173,7 @@ export default function ChatScreen() {
     viewerId,
     send,
     retry,
+    discardLocal,
     loadOlder,
     edit,
     remove,
@@ -143,7 +186,76 @@ export default function ChatScreen() {
     updateFlags,
     addTranslation,
     applyServerMessage,
+    markViewOnceOpened,
+    dropViewOnceAttachment,
   } = useChat(conversationId);
+
+  // Sohbet başlığındaki arama düğmesi aranabilirlik kuralına uyar: aynı
+  // cinsiyet yasağı (kadın kadını, erkek erkeği arayamaz) ve
+  // calls.women_only_callees. Karşı tarafın cinsiyeti önbellekten gelir, yoksa
+  // tek seferlik sorguyla alınır; bilinene kadar düğme gizlenmez, kural
+  // sunucudaki create_call içinde de denetlenir.
+  const canCallCallee = useCallableCallee();
+  const peerGender = useProfileGender(peer?.id ?? null);
+  const peerCallable = canCallCallee(peerGender);
+
+  const {
+    fee: messageFee,
+    refresh: refreshMessageFee,
+    markUnlocked: markMessageUnlocked,
+  } = useDirectMessageFee(
+    conversationId,
+    feeOn && !loading && conversation?.kind === 'direct'
+  );
+  const feePrice = messageFee?.priceCoins ?? DIRECT_MESSAGE_FEE_COINS;
+  const feeBalance = coins.wallet?.totalCoins ?? messageFee?.balanceTotal ?? 0;
+  const feeRequired = feeOn && messageFee?.required === true;
+  const feeInsufficient = feeRequired && feeBalance < feePrice;
+  const feeConfirmOpenRef = useRef(false);
+
+  /** Ücretli ilk mesajdan önce tek seferlik 12 coin onayı alır; bakiyeyse
+   *  coin satın alma sayfasını açar. Onaylanınca verilen aksiyonu çalıştırır. */
+  const confirmFeeAction = useCallback(
+    (action: () => void) => {
+      if (!feeOn || !feeRequired) {
+        action();
+        return;
+      }
+      if (feeInsufficient) {
+        openCoinSheet();
+        return;
+      }
+      if (feeConfirmOpenRef.current) return;
+      feeConfirmOpenRef.current = true;
+      Alert.alert(
+        t('chat.messageFee.confirmTitle'),
+        t('chat.messageFee.confirmBody', { coins: feePrice }),
+        [
+          {
+            text: t('common.cancel'),
+            style: 'cancel',
+            onPress: () => {
+              feeConfirmOpenRef.current = false;
+            },
+          },
+          {
+            text: t('chat.messageFee.confirmAction'),
+            onPress: () => {
+              feeConfirmOpenRef.current = false;
+              action();
+            },
+          },
+        ],
+        {
+          cancelable: true,
+          onDismiss: () => {
+            feeConfirmOpenRef.current = false;
+          },
+        }
+      );
+    },
+    [feeInsufficient, feeOn, feePrice, feeRequired, openCoinSheet, t]
+  );
 
   // Yönetici hesapta karşı tarafın kayıtlı cihazı ve uygulama sürümü görünür;
   // şerit gizlenebilir ve tercih hesap başına kalıcıdır. İstek yalnızca şerit
@@ -185,8 +297,9 @@ export default function ChatScreen() {
   const media = useChatMediaComposer(
     useCallback(
       async (group: ChatMediaGroupDestination) => {
-        await send('', {
+        const result = await send('', {
           kind: group.kind,
+          replyToId: group.replyToId,
           attachments: group.attachments.map((item) => ({
             kind: item.kind,
             url: item.url,
@@ -197,23 +310,127 @@ export default function ChatScreen() {
             durationMs: item.durationMs,
             width: item.width,
             height: item.height,
+            viewOnce: item.viewOnce,
+            preview: item.preview,
           })),
         });
+        if (result.errorKey) {
+          if (result.errorKey === 'messages.insufficientCoins') {
+            discardLocal(result.clientId);
+            refreshMessageFee();
+            openCoinSheet();
+          }
+          // useChatMediaSend hata fırlatılınca gruptaki işleri "gönderildi"
+          // değil "hata" olarak işaretler; yetersiz bakiyede medya yeniden
+          // denenebilir kalır.
+          throw new Error(result.errorKey);
+        }
+        markMessageUnlocked();
       },
-      [send]
+      [discardLocal, markMessageUnlocked, openCoinSheet, refreshMessageFee, send]
     )
   );
   const { mediaSend } = media;
+  // Girişin üstündeki önizleme şeridinde bekleyen medya var mı (gönder düğmesi
+  // yazı olmasa da medyayı gönderebilsin).
+  const hasPendingMedia = media.composerAssets.length > 0;
 
-  const [draft, setDraft] = useState('');
+  /** Anlık taslak: son tuş vuruşu henüz render'a yansımadan gönder'e basılsa bile
+      metin kaybolmasın (onPressIn ile gönderimde stale closure önlenir).
+      Taslak metnin kendisi giriş satırı bileşeninin durumundadır; her tuş
+      vuruşunda yalnızca o küçük satır yeniden çizilir. */
+  const draftRef = useRef('');
+  /** Giriş kutusunu dışarıdan yönlendirme (metin verme, temizleme, odak). */
+  const composerRef = useRef<ChatComposerHandle | null>(null);
+  /** Girişte boş olmayan metin var mı (öneri şeridini gizlemek için). */
+  const [hasDraft, setHasDraft] = useState(false);
+  const lastSendPressAtRef = useRef(0);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const pdfSender = usePdfSender(
+    useCallback(
+      async (destination: ChatAttachmentDestination) => {
+        const result = await send('', {
+          kind: 'file',
+          replyToId: replyTo?.id ?? null,
+          attachment: {
+            kind: 'file',
+            url: destination.url,
+            storageKey: destination.storageKey,
+            fileName: destination.fileName,
+            contentType: destination.contentType,
+            sizeBytes: destination.sizeBytes ?? undefined,
+            durationMs: destination.durationMs,
+          },
+        });
+        if (!result.errorKey) {
+          markMessageUnlocked();
+          setReplyTo(null);
+          return;
+        }
+        if (result.errorKey === 'messages.insufficientCoins') {
+          discardLocal(result.clientId);
+          refreshMessageFee();
+          openCoinSheet();
+        }
+      },
+      [discardLocal, markMessageUnlocked, openCoinSheet, refreshMessageFee, replyTo, send]
+    )
+  );
+  const voiceSender = useVoiceMessageSender(
+    useCallback(
+      async (destination: ChatAttachmentDestination) => {
+        const result = await send('', {
+          kind: 'audio',
+          replyToId: replyTo?.id ?? null,
+          attachment: {
+            kind: 'audio',
+            url: destination.url,
+            storageKey: destination.storageKey,
+            fileName: destination.fileName,
+            contentType: destination.contentType,
+            sizeBytes: destination.sizeBytes ?? undefined,
+            durationMs: destination.durationMs,
+          },
+        });
+        if (!result.errorKey) {
+          setReplyTo(null);
+          markMessageUnlocked();
+          return;
+        }
+        if (result.errorKey === 'messages.insufficientCoins') {
+          discardLocal(result.clientId);
+          refreshMessageFee();
+          openCoinSheet();
+          return;
+        }
+        throw new Error(result.errorKey);
+      },
+      [discardLocal, markMessageUnlocked, openCoinSheet, refreshMessageFee, replyTo, send]
+    )
+  );
+  const voiceOn = mediaOn && voiceSender.available;
+  const attachmentBusy = voiceSender.uploading || pdfSender.busy;
   const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
+  const [stickerOpen, setStickerOpen] = useState(false);
+  const [stickerNotice, setStickerNotice] = useState<{
+    tone: 'info' | 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const stickerNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stickerSaveBusyRef = useRef(false);
+  // Uzun basma menüsünden "Yanıtla" seçilince panel kapanışı bitince girişe
+  // odaklanılır; kapanış anındaki klavye indirme ile yarışı önler.
+  const replyFocusOnSheetDismissRef = useRef(false);
   const [readersMessage, setReadersMessage] = useState<ChatMessage | null>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
   // Uzun basma menüsündeki bağlantı eylemleri: mesajdaki adresler burada
   // toplanır (aynı adres tek satır olsun); açılış her zaman uygulama
   // içindeki sayfada olur.
+  const actionSticker = useMemo(() => {
+    if (!actionMessage || actionMessage.deletedForAll) return null;
+    return actionMessage.attachments.find((attachment) => attachment.sticker)?.sticker ?? null;
+  }, [actionMessage]);
   const actionLinks = useMemo(() => {
     if (!actionMessage) return [];
     const seen = new Set<string>();
@@ -246,6 +463,11 @@ export default function ChatScreen() {
   } | null>(null);
   const [viewingVideo, setViewingVideo] = useState<string | null>(null);
   const [viewingImage, setViewingImage] = useState<string | null>(null);
+  /** Tek kullanımlık medya: URL yalnızca bu görüntüleyici açıkken bellekte tutulur. */
+  const [viewOnceMedia, setViewOnceMedia] = useState<ActiveViewOnce | null>(null);
+  const viewOnceMediaRef = useRef<ActiveViewOnce | null>(null);
+  /** Açma RPC'si sürerken çift dokunuşu engeller (ikinci istek already_viewed hatası verir). */
+  const viewOnceOpeningRef = useRef(false);
   const [viewingMedia, setViewingMedia] = useState<{
     attachments: MessageAttachment[];
     index: number;
@@ -255,7 +477,6 @@ export default function ChatScreen() {
   const [flashMessageId, setFlashMessageId] = useState<string | null>(null);
 
   const listRef = useRef<FlatList<Row>>(null);
-  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const previousFirstRef = useRef<string | null>(null);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -264,6 +485,12 @@ export default function ChatScreen() {
     () => () => {
       if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
       if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+      // Görüntüleyici açıkken ekrandan çıkılırsa tek kullanımlık ek yine tüketilsin.
+      const openViewOnce = viewOnceMediaRef.current;
+      viewOnceMediaRef.current = null;
+      if (openViewOnce) {
+        void consumeViewOnceAttachment(openViewOnce.attachmentId).catch(() => undefined);
+      }
     },
     []
   );
@@ -271,7 +498,8 @@ export default function ChatScreen() {
   useFocusEffect(
     useCallback(() => {
       markReadSoon();
-    }, [markReadSoon])
+      refreshMessageFee();
+    }, [markReadSoon, refreshMessageFee])
   );
 
   // Görüşme sonrası "Mesaj gönder" ile gelindiyse giriş kutusu hemen odaklanır;
@@ -280,7 +508,7 @@ export default function ChatScreen() {
   useEffect(() => {
     if (focus !== '1' || loading || initialFocusDoneRef.current) return undefined;
     initialFocusDoneRef.current = true;
-    const timer = setTimeout(() => inputRef.current?.focus(), 250);
+    const timer = setTimeout(() => composerRef.current?.focus(), 250);
     return () => clearTimeout(timer);
   }, [focus, loading]);
 
@@ -301,6 +529,7 @@ export default function ChatScreen() {
   }, [messages, search]);
 
   const byId = useMemo(() => new Map(messages.map((message) => [message.id, message])), [messages]);
+  const nextVoiceById = useMemo(() => buildNextVoiceIdMap(messages), [messages]);
 
   const handleListScroll = useCallback(
     (event: { nativeEvent: { contentOffset: { y: number } } }) => {
@@ -310,9 +539,28 @@ export default function ChatScreen() {
   );
   const handleRetryMessage = useCallback(
     (message: ChatMessage) => {
-      void retry(message);
+      confirmFeeAction(() => {
+        void retry(message).then((result) => {
+          if (!result.errorKey) {
+            markMessageUnlocked();
+            return;
+          }
+          if (result.errorKey === 'messages.insufficientCoins') {
+            discardLocal(result.clientId);
+            refreshMessageFee();
+            openCoinSheet();
+          }
+        });
+      });
     },
-    [retry]
+    [
+      confirmFeeAction,
+      discardLocal,
+      markMessageUnlocked,
+      openCoinSheet,
+      refreshMessageFee,
+      retry,
+    ]
   );
   const handleOpenLocation = useCallback((point: GeoPoint, label: string | null) => {
     setViewingLocation({ point, label });
@@ -326,6 +574,52 @@ export default function ChatScreen() {
   const handleOpenMedia = useCallback((attachments: MessageAttachment[], index: number) => {
     setViewingMedia({ attachments, index });
   }, []);
+  /**
+   * Tek kullanımlık ek: URL yalnızca sunucudan bir kez gelir, hemen ardından
+   * yerel mesaj "görüldü" olarak işaretlenir ve içerik açılır.
+   */
+  const handleOpenViewOnce = useCallback(
+    async (message: ChatMessage, attachment: MessageAttachment) => {
+      if (viewOnceOpeningRef.current) return;
+      viewOnceOpeningRef.current = true;
+      try {
+        const opened = await openViewOnceAttachment(attachment.id);
+        markViewOnceOpened(message.id, attachment.id);
+        const active: ActiveViewOnce = {
+          kind: opened.kind === 'video' ? 'video' : 'image',
+          url: opened.url,
+          messageId: message.id,
+          attachmentId: attachment.id,
+        };
+        viewOnceMediaRef.current = active;
+        setViewOnceMedia(active);
+      } catch (error) {
+        const key =
+          error instanceof DataError ? error.messageKey : 'messages.viewOnceOpenFailed';
+        if (key === 'messages.viewOnceAlreadyOpened') {
+          markViewOnceOpened(message.id, attachment.id);
+        }
+        Alert.alert(t('messages.errorTitle'), t(key));
+      } finally {
+        viewOnceOpeningRef.current = false;
+      }
+    },
+    [markViewOnceOpened, t]
+  );
+
+  /**
+   * Tek kullanımlık görüntüleyici kapanınca ek sunucuda tüketilir ve yerel
+   * balondan hemen düşürülür; sunucu tüm alıcıları silinmiş olarak işaretler,
+   * karşı taraf da realtime UPDATE ile mesajı kaldırır.
+   */
+  const handleCloseViewOnce = useCallback(() => {
+    const current = viewOnceMediaRef.current;
+    viewOnceMediaRef.current = null;
+    setViewOnceMedia(null);
+    if (!current) return;
+    dropViewOnceAttachment(current.messageId, current.attachmentId);
+    void consumeViewOnceAttachment(current.attachmentId).catch(() => undefined);
+  }, [dropViewOnceAttachment]);
 
   // Balondaki gönderen avatarına dokunuş: karşı tarafın profilini açar; kendi
   // mesajımızın avatarı kendi profil sekmesine gider.
@@ -377,16 +671,24 @@ export default function ChatScreen() {
 
   const name = peer ? peerName(peer) : t('common.loading');
   const vip = useVipFlags(peer?.id);
+  // Karşı taraf başkasıyla görüşmedeyse başlıkta "Çevrimiçi" yerine
+  // "Görüşmede" gösterilir; canlı çağrı durumu sunucudan yenilenir.
+  const peerInCall = usePeerInCall(
+    conversation?.kind === 'direct' ? peer?.id ?? null : null,
+    Boolean(conversation)
+  );
   const lastSeen = conversation?.lastSeenAt
     ? formatLastSeen(conversation.lastSeenAt, locale)
     : null;
   const statusText = typing
     ? t('messages.typing')
-    : conversation?.online
-      ? t('messages.online')
-      : lastSeen
-        ? t('discover.lastSeen', { time: lastSeen })
-        : '';
+    : peerInCall
+      ? t('discover.inCall')
+      : conversation?.online
+        ? t('messages.online')
+        : lastSeen
+          ? t('discover.lastSeen', { time: lastSeen })
+          : '';
 
   // Yönetici şeridi: karşı tarafın cihaz modeli, işletim sistemi, tarayıcı ve
   // uygulama sürümü tek satırda. Sunucu yanıtı gelmeden veya yetki yoksa
@@ -434,21 +736,175 @@ export default function ChatScreen() {
     });
   }, [name, peer, readersMessage, t, viewerId]);
 
-  function handleSend() {
+  async function handleSend() {
     if (editing) {
-      const body = draft.trim();
+      const body = draftRef.current.trim();
       if (!body) return;
       void edit(editing.id, body).catch(() => Alert.alert(t('messages.errorTitle'), t('messages.editFailed')));
+      draftRef.current = '';
       setEditing(null);
-      setDraft('');
+      composerRef.current?.clear();
       return;
     }
-    const body = draft.trim();
+    // Girişin üstünde bekleyen medya varsa gönder düğmesi onları yollar.
+    if (hasPendingMedia) {
+      if (feeInsufficient) {
+        openCoinSheet();
+        return;
+      }
+      confirmFeeAction(() => {
+        const mediaReplyId = replyTo?.id ?? null;
+        setReplyTo(null);
+        media.handleComposerSend(media.composerAssets, mediaReplyId);
+      });
+      return;
+    }
+    const body = draftRef.current.trim();
     if (!body) return;
-    setDraft('');
-    void send(body, { replyToId: replyTo?.id ?? null });
-    setReplyTo(null);
+    // İlk mesaj ücreti gerekiyor ve bakiye yetmiyorsa hiç göndermeden coin
+    // satın alma sayfasını alttan aç; yazılan metin ve yanıt korunur.
+    if (feeInsufficient) {
+      openCoinSheet();
+      return;
+    }
+    confirmFeeAction(() => {
+      void (async () => {
+        const replyMessage = replyTo;
+        const replyId = replyMessage?.id ?? null;
+        draftRef.current = '';
+        composerRef.current?.clear();
+        setReplyTo(null);
+        const result = await send(body, { replyToId: replyId });
+        if (!result.errorKey) {
+          markMessageUnlocked();
+          return;
+        }
+        if (result.errorKey === 'messages.insufficientCoins') {
+          discardLocal(result.clientId);
+          if (!draftRef.current.trim()) {
+            draftRef.current = body;
+            composerRef.current?.setText(body);
+          }
+          if (replyMessage) setReplyTo((prev) => prev ?? replyMessage);
+          refreshMessageFee();
+          openCoinSheet();
+        }
+      })();
+    });
   }
+
+  /** Önizleme ekranındaki gönder düğmesi: bekleyen medyayı aynı kurallarla yollar. */
+  function handlePreviewMediaSend() {
+    if (media.composerAssets.length === 0) return;
+    if (feeInsufficient) {
+      media.closeComposerPreview();
+      openCoinSheet();
+      return;
+    }
+    confirmFeeAction(() => {
+      const mediaReplyId = replyTo?.id ?? null;
+      setReplyTo(null);
+      media.handleComposerSend(media.composerAssets, mediaReplyId);
+    });
+  }
+
+  /**
+   * Gönder düğmesi parmak kaldırılmadan (onPressIn) tetiklenir: klavye açıkken
+   * ilk dokunuş klavyeyi kapatıp yerleşimi oynattığında onPress (parmak kalkışı)
+   * iptal olabiliyor ve kullanıcı ikinci kez basmak zorunda kalıyordu. Aynı
+   * basışın ardından gelen onPress yine de çalıştırılmaz; erişilebilirlik/klavye
+   * aktivasyonlarında onPressIn gelmediği için onPress yedek yol olarak kalır.
+   */
+  function onSendPressIn() {
+    if (editing ? !draftRef.current.trim() : !draftRef.current.trim() && !hasPendingMedia) return;
+    lastSendPressAtRef.current = Date.now();
+    void handleSend();
+  }
+
+  function onSendPress() {
+    if (Date.now() - lastSendPressAtRef.current < 400) return;
+    void handleSend();
+  }
+
+  const handleSendSticker = useCallback(
+    (sticker: Sticker) => {
+      confirmFeeAction(() => {
+        void (async () => {
+          const replyId = replyTo?.id ?? null;
+          setReplyTo(null);
+          const result = await send('', {
+            kind: 'image',
+            replyToId: replyId,
+            attachment: stickerOutgoingAttachment(sticker),
+          });
+          if (!result.errorKey) {
+            markMessageUnlocked();
+            return;
+          }
+          if (result.errorKey === 'messages.insufficientCoins') {
+            discardLocal(result.clientId);
+            refreshMessageFee();
+            openCoinSheet();
+          }
+        })();
+      });
+    },
+    [
+      confirmFeeAction,
+      discardLocal,
+      markMessageUnlocked,
+      openCoinSheet,
+      refreshMessageFee,
+      replyTo,
+      send,
+    ]
+  );
+
+  const showStickerNotice = useCallback(
+    (tone: 'info' | 'success' | 'error', message: string) => {
+      if (stickerNoticeTimerRef.current) {
+        clearTimeout(stickerNoticeTimerRef.current);
+        stickerNoticeTimerRef.current = null;
+      }
+      setStickerNotice({ tone, message });
+      if (tone !== 'info') {
+        stickerNoticeTimerRef.current = setTimeout(() => {
+          stickerNoticeTimerRef.current = null;
+          setStickerNotice(null);
+        }, 4000);
+      }
+    },
+    []
+  );
+
+  useEffect(
+    () => () => {
+      if (stickerNoticeTimerRef.current) clearTimeout(stickerNoticeTimerRef.current);
+    },
+    []
+  );
+
+  const handleSaveSticker = useCallback(
+    async (sticker: StickerSnapshot) => {
+      if (stickerSaveBusyRef.current) return;
+      stickerSaveBusyRef.current = true;
+      showStickerNotice('info', t('stickers.savingToLibrary'));
+      try {
+        const result = await saveStickerToLibrary(sticker, t('stickers.savedPackTitle'));
+        showStickerNotice(
+          'success',
+          result.alreadySaved ? t('stickers.alreadyInLibrary') : t('stickers.savedToLibrary')
+        );
+      } catch (error) {
+        const message =
+          error instanceof DataError ? t(error.messageKey) : t('stickers.errors.save');
+        showStickerNotice('error', message);
+      } finally {
+        stickerSaveBusyRef.current = false;
+      }
+    },
+    [showStickerNotice, t]
+  );
 
   function handleCall() {
     if (!peer) return;
@@ -465,6 +921,9 @@ export default function ChatScreen() {
         toggleSelect(message.id);
         return;
       }
+      replyFocusOnSheetDismissRef.current = false;
+      // Açılışta klavye kapanır; kart klavye lift animasyonuyla çakışmadan açılır.
+      Keyboard.dismiss();
       setActionMessage(message);
     },
     [selectionMode, toggleSelect]
@@ -554,7 +1013,7 @@ export default function ChatScreen() {
     setEditing(null);
     setReplyTo(message);
     setActionMessage(null);
-    inputRef.current?.focus();
+    composerRef.current?.focus();
   }, []);
 
   // Satır çizici referansı sabit tutulur: taslak yazmak gibi ekran içi durum
@@ -596,7 +1055,7 @@ export default function ChatScreen() {
         : null;
       // Yetkili satıcı teklif/sipariş kartları kendi özel balonuyla çizilir;
       // silinmiş mesajlarda sunucu seller_offer'ı zaten null gönderir.
-      if (item.message.sellerOffer && !item.message.deletedForAll) {
+      if (fastcoinOffersOn && item.message.sellerOffer && !item.message.deletedForAll) {
         return (
           <SellerOfferMessage
             message={item.message}
@@ -620,9 +1079,20 @@ export default function ChatScreen() {
           viewerId={viewerId}
           replyTo={item.message.replyToId ? (byId.get(item.message.replyToId) ?? null) : null}
           translation={translation}
+          senderHeader={
+            !isOwn && item.message.supportName ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 2, marginBottom: 2 }}>
+                <Ionicons name="headset-outline" size={11} color={colors.muted} />
+                <AppText variant="small" color={colors.muted} numberOfLines={1}>
+                  {t('chat.supportByName', { name: item.message.supportName })}
+                </AppText>
+              </View>
+            ) : undefined
+          }
           onLongPress={openMessageActions}
           onReply={replyOn ? startReply : undefined}
           onOpenReplyTo={handleOpenReplyTo}
+          animateIn={isOwn && item.message.id.startsWith('local:')}
           highlighted={flashMessageId === item.message.id}
           onRetry={handleRetryMessage}
           showAvatar
@@ -630,10 +1100,14 @@ export default function ChatScreen() {
           onOpenVideo={handleOpenVideo}
           onOpenImage={handleOpenImage}
           onOpenMedia={handleOpenMedia}
+          onOpenViewOnce={handleOpenViewOnce}
           onPressAvatar={handlePressAvatar}
           selectable={selectionMode}
           selected={selectedIds.includes(item.message.id)}
           onToggleSelect={handleToggleSelect}
+          audioNextMessageId={
+            nextVoiceById.get(item.message.clientId || item.message.id) ?? null
+          }
         />
       );
     },
@@ -660,15 +1134,17 @@ export default function ChatScreen() {
       handleOpenVideo,
       handleOpenImage,
       handleOpenMedia,
+      handleOpenViewOnce,
+      nextVoiceById,
+      fastcoinOffersOn,
     ]
   );
 
   function startEdit(message: ChatMessage) {
     setReplyTo(null);
     setEditing(message);
-    setDraft(message.body ?? '');
+    composerRef.current?.setText(message.body ?? '', true);
     setActionMessage(null);
-    inputRef.current?.focus();
   }
 
   function confirmDelete(message: ChatMessage) {
@@ -761,8 +1237,13 @@ export default function ChatScreen() {
       });
       setForwarding(null);
       Alert.alert(t('messages.forwarded'));
-    } catch {
-      Alert.alert(t('messages.errorTitle'), t('messages.forwardFailed'));
+    } catch (error) {
+      if (error instanceof DataError && error.messageKey === 'messages.insufficientCoins') {
+        setForwarding(null);
+        openCoinSheet();
+      } else {
+        Alert.alert(t('messages.errorTitle'), t('messages.forwardFailed'));
+      }
     } finally {
       setForwardBusyId(null);
     }
@@ -776,6 +1257,16 @@ export default function ChatScreen() {
   const actionSeenCount = actionMessage ? readerIds(actionMessage, viewerId).length : 0;
 
   if (!screenOn) return <Redirect href="/(tabs)/messages" />;
+
+  // Grup davet bağlantısı (`/chat/<oda>?code=<kod>`): kod oda ekranına
+  // taşınır; kişi üye değilse oda ekranı `group_join_by_code` ile katılır.
+  if (inviteCode) {
+    return (
+      <Redirect
+        href={{ pathname: '/rooms/[id]', params: { id: conversationId, code: inviteCode } }}
+      />
+    );
+  }
 
   // Bildirim derin bağlantısı oda mesajı için de `/chat/<id>` verir (sunucu
   // sözleşmesi). Oda satırında `peer` gerçek bir kişi olmadığı için DM akışı
@@ -925,7 +1416,13 @@ export default function ChatScreen() {
               {statusText ? (
                 <AppText
                   variant="small"
-                  color={typing || conversation?.online ? colors.success : colors.muted}
+                  color={
+                    typing || conversation?.online
+                      ? peerInCall
+                        ? colors.danger
+                        : colors.success
+                      : colors.muted
+                  }
                   numberOfLines={1}
                 >
                   {statusText}
@@ -934,7 +1431,7 @@ export default function ChatScreen() {
             </View>
           </Pressable>
 
-          {callOn ? (
+          {callOn && peerCallable && peer ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
             <CallPriceChip price={peerPrice} />
             <Pressable
@@ -1078,6 +1575,12 @@ export default function ChatScreen() {
         {error ? (
           <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm }}>
             <Notice tone="error" message={t(error)} />
+          </View>
+        ) : null}
+
+        {stickerNotice ? (
+          <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm }}>
+            <Notice tone={stickerNotice.tone} message={stickerNotice.message} />
           </View>
         ) : null}
 
@@ -1227,7 +1730,7 @@ export default function ChatScreen() {
             paddingBottom: keyboardHeight > 0 ? 0 : insets.bottom > 0 ? insets.bottom : 0,
           }}
         >
-          {!editing && !replyTo && messages.length === 0 && !draft ? (
+          {!editing && !replyTo && messages.length === 0 && !hasDraft ? (
             <View style={{ paddingTop: spacing.sm, gap: 6 }}>
               <AppText variant="small" color={colors.muted} style={{ fontWeight: '600' }}>
                 {t('messages.suggestionsTitle')}
@@ -1250,8 +1753,7 @@ export default function ChatScreen() {
                     key={key}
                     accessibilityRole="button"
                     onPress={() => {
-                      setDraft(t(key));
-                      inputRef.current?.focus();
+                      composerRef.current?.setText(t(key), true);
                     }}
                     style={{
                       borderRadius: radius.full,
@@ -1278,6 +1780,26 @@ export default function ChatScreen() {
               onDismiss={media.handleDismissMedia}
             />
           ) : null}
+          {hasPendingMedia ? (
+            <ComposerMediaStrip
+              assets={media.composerAssets}
+              onPreview={media.openComposerPreview}
+              onRemove={media.removeComposerAsset}
+              onToggleViewOnce={media.toggleComposerViewOnce}
+              onPickMore={media.openMediaSheet}
+            />
+          ) : null}
+          {pdfSender.busy ? (
+            <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.xs }}>
+              <AttachmentSendBar
+                icon="document-text-outline"
+                label={t('messages.pdfUploading', {
+                  percent: Math.round(pdfSender.progress * 100),
+                })}
+                progress={pdfSender.progress}
+              />
+            </View>
+          ) : null}
           {replyOn && quoteMessage ? (
             <ReplyQuoteBar
               message={quoteMessage}
@@ -1287,95 +1809,107 @@ export default function ChatScreen() {
                 setReplyTo(null);
                 if (editing) {
                   setEditing(null);
-                  setDraft('');
+                  composerRef.current?.clear();
                 }
               }}
             />
           ) : null}
 
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'flex-end',
-              gap: spacing.sm,
-              paddingBottom: spacing.sm,
-              paddingTop: spacing.xs,
-            }}
-          >
-            {mediaOn ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('messages.addMedia')}
-              onPress={media.openMediaSheet}
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: 19,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: colors.surface,
-              }}
-            >
-              <Ionicons name="add" size={22} color={colors.accent} />
-            </Pressable>
-            ) : null}
+          {feeRequired && !editing ? (
+            <View style={styles.feeBanner}>
+              <View style={styles.feeIconWrap}>
+                <Ionicons name="logo-bitcoin" size={15} color={colors.coin} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="caption" style={styles.feeBannerTitle}>
+                  {t('chat.messageFee.banner', { coins: feePrice })}
+                </AppText>
+                <AppText
+                  variant="small"
+                  color={feeInsufficient ? colors.danger : colors.textSecondary}
+                >
+                  {feeInsufficient
+                    ? t('chat.messageFee.insufficient', { coins: feePrice })
+                    : t('chat.messageFee.hint')}
+                </AppText>
+              </View>
+              {feeInsufficient ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('chat.messageFee.buy')}
+                  onPress={openCoinSheet}
+                  style={({ pressed }) => [
+                    styles.feeBuyButton,
+                    pressed ? { opacity: 0.75 } : null,
+                  ]}
+                >
+                  <AppText variant="caption" style={styles.feeBuyLabel}>
+                    {t('chat.messageFee.buy')}
+                  </AppText>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
 
-            {giftOn && peer ? (
-              <ChatGiftButton
-                conversationId={conversationId}
-                selfId={viewerId}
-                onMessage={applyServerMessage}
-              />
-            ) : null}
-
-            <TextInput
-              ref={inputRef}
-              value={draft}
-              onChangeText={(value) => {
-                setDraft(value);
-                if (value.trim()) notifyTyping();
-              }}
-              placeholder={t('messages.messagePlaceholder')}
-              placeholderTextColor={colors.muted}
-              multiline
-              maxLength={4000}
-              style={{
-                flex: 1,
-                minHeight: 40,
-                maxHeight: 110,
-                borderRadius: radius.lg,
-                backgroundColor: colors.surface,
-                paddingHorizontal: spacing.md,
-                paddingTop: 10,
-                paddingBottom: 10,
-                fontSize: 15,
-                color: colors.text,
-                textAlign: isRTL ? 'right' : 'left',
-                writingDirection: isRTL ? 'rtl' : 'ltr',
-              }}
+          {voiceSender.recording || voiceSender.draft ? (
+            <VoiceRecorderBar
+              mode={voiceSender.draft ? 'preview' : 'recording'}
+              durationMs={
+                voiceSender.draft ? voiceSender.previewPositionMs : voiceSender.durationMs
+              }
+              totalMs={voiceSender.draft?.durationMs}
+              preparing={voiceSender.preparing}
+              playing={voiceSender.previewPlaying}
+              uploading={voiceSender.uploading}
+              uploadProgress={voiceSender.uploadProgress}
+              onCancel={() => void voiceSender.cancel()}
+              onStop={() => void voiceSender.stopRecording()}
+              onTogglePlay={() => void voiceSender.togglePreview()}
+              onSend={() => confirmFeeAction(() => void voiceSender.sendDraft())}
             />
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={editing ? t('messages.saveEdit') : t('messages.send')}
-              onPress={handleSend}
-              disabled={!draft.trim()}
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 20,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: draft.trim() ? colors.accent : colors.surfaceStrong,
+          ) : (
+            <ChatComposerRow
+              handleRef={composerRef}
+              draftRef={draftRef}
+              editing={Boolean(editing)}
+              hasPendingMedia={hasPendingMedia}
+              voiceOn={voiceOn}
+              voicePreparing={voiceSender.preparing}
+              attachmentBusy={attachmentBusy}
+              stickersOn={stickersOn}
+              mediaOn={mediaOn}
+              cameraOn={cameraPhotoOn || cameraVideoOn}
+              onTyping={notifyTyping}
+              onHasTextChange={setHasDraft}
+              onSendPressIn={onSendPressIn}
+              onSendPress={onSendPress}
+              onVoicePress={() => {
+                // Gönder düğmesinden aynı basışta mikrofon düğmesine geçen
+                // parmak kalkışı ses kaydını istemsiz başlatmasın.
+                if (Date.now() - lastSendPressAtRef.current < 700) return;
+                if (feeInsufficient) {
+                  openCoinSheet();
+                  return;
+                }
+                void voiceSender.start();
               }}
-            >
-              <Ionicons
-                name={editing ? 'checkmark' : 'send'}
-                size={19}
-                color={draft.trim() ? colors.onPrimary : colors.muted}
-              />
-            </Pressable>
-          </View>
+              onStickerPress={() => {
+                Keyboard.dismiss();
+                setStickerOpen(true);
+              }}
+              onAttachPress={media.openMediaSheet}
+              onCameraPress={() => void media.openCamera(cameraPhotoOn ? 'image' : 'video')}
+              gift={
+                giftOn && peer && !editing ? (
+                  <ChatGiftButton
+                    conversationId={conversationId}
+                    selfId={viewerId}
+                    onMessage={applyServerMessage}
+                  />
+                ) : undefined
+              }
+            />
+          )}
         </View>
 
         {/* Android 15+: klavye + nefes payı kadar boşluk, böylece mesaj girişi
@@ -1408,12 +1942,34 @@ export default function ChatScreen() {
           onPress={() => media.runMediaAction(() => media.openCamera('video'))}
         />
         ) : null}
+        <SheetAction
+          icon="document-text-outline"
+          label={t('messages.attachPdf')}
+          onPress={() => {
+            if (feeInsufficient) {
+              media.setMediaOpen(false);
+              openCoinSheet();
+              return;
+            }
+            confirmFeeAction(() => {
+              media.setMediaOpen(false);
+              media.runMediaAction(pdfSender.pickAndSend);
+            });
+          }}
+        />
       </BottomSheet>
 
       <BottomSheet
         visible={Boolean(actionMessage)}
         title={actionMessage?.senderId === viewerId ? t('messages.you') : name}
         onClose={() => setActionMessage(null)}
+        dismissKeyboardOnHide={false}
+        keyboardAware={false}
+        onDismiss={() => {
+          if (!replyFocusOnSheetDismissRef.current) return;
+          replyFocusOnSheetDismissRef.current = false;
+          composerRef.current?.focus();
+        }}
       >
         {actionMessage ? (
           <>
@@ -1445,13 +2001,76 @@ export default function ChatScreen() {
               ))}
             </View>
 
+            {actionSticker ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: spacing.md,
+                  padding: spacing.sm,
+                  marginBottom: spacing.xs,
+                  borderRadius: radius.md,
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                }}
+              >
+                <Image
+                  source={{ uri: actionSticker.url }}
+                  style={{
+                    width: STICKER_ACTION_PREVIEW_SIZE,
+                    height: STICKER_ACTION_PREVIEW_SIZE,
+                  }}
+                  contentFit="contain"
+                  transition={100}
+                />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <AppText variant="body" numberOfLines={1} style={{ fontWeight: '700' }}>
+                    {stickerCreatorLabel(actionSticker)
+                      ? t('stickers.stickerOf', {
+                          creator: stickerCreatorLabel(actionSticker),
+                        })
+                      : t('stickers.unknownCreator')}
+                  </AppText>
+                  {actionSticker.creatorUsername && actionSticker.creatorName ? (
+                    <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
+                      @{actionSticker.creatorUsername}
+                    </AppText>
+                  ) : null}
+                  {actionSticker.packTitle ? (
+                    <AppText variant="caption" color={colors.muted} numberOfLines={1}>
+                      {t('stickers.fromPack', { pack: actionSticker.packTitle })}
+                    </AppText>
+                  ) : null}
+                </View>
+              </View>
+            ) : null}
+            {actionSticker ? (
+              <SheetAction
+                icon="download-outline"
+                label={t('stickers.addToLibrary')}
+                onPress={() => {
+                  const target = actionSticker;
+                  setActionMessage(null);
+                  void handleSaveSticker(target);
+                }}
+              />
+            ) : null}
             {replyOn && !actionMessage.deletedForAll ? (
               <SheetAction
                 icon="arrow-undo-outline"
                 label={t('messages.reply')}
                 onPress={() => {
                   replyTick();
+                  replyFocusOnSheetDismissRef.current = true;
                   startReply(actionMessage);
+                  if (Platform.OS === 'android') {
+                    setTimeout(() => {
+                      if (!replyFocusOnSheetDismissRef.current) return;
+                      replyFocusOnSheetDismissRef.current = false;
+                      composerRef.current?.focus();
+                    }, 240);
+                  }
                 }}
               />
             ) : null}
@@ -1487,7 +2106,7 @@ export default function ChatScreen() {
                   icon="link-outline"
                   label={t('messages.copyLink')}
                   onPress={() => {
-                    void Clipboard.setStringAsync(actionLinks[0].href);
+                    void Clipboard.setStringAsync(linkCopyValue(actionLinks[0]));
                     setActionMessage(null);
                   }}
                 />
@@ -1614,7 +2233,7 @@ export default function ChatScreen() {
                   uri={row.avatarUrl}
                   name={row.name}
                   size={34}
-                  frame={null}
+                  userId={row.id}
                   onPress={
                     peer && row.id === peer.id
                       ? () => {
@@ -1837,18 +2456,77 @@ export default function ChatScreen() {
         />
       ) : null}
 
+      <StickerPicker
+        visible={stickerOpen && stickersOn}
+        onClose={() => setStickerOpen(false)}
+        onSend={(sticker) => {
+          void handleSendSticker(sticker);
+        }}
+        onOpenManage={() => router.push('/settings/stickers')}
+        onOpenDiscover={() => router.push({ pathname: '/settings/stickers', params: { tab: 'discover' } })}
+      />
+
       </SafeAreaView>
 
-      <MediaComposerModal
-        visible={media.composerOpen}
+      <ChatCameraModal
+        visible={media.cameraOpen}
+        session={media.cameraSession}
+        initialMode={media.cameraInitialMode}
+        photoEnabled={cameraPhotoOn}
+        videoEnabled={cameraVideoOn}
+        onClose={media.closeCamera}
+        onDismiss={media.handleCameraDismiss}
+        onCaptured={media.handleCameraCaptured}
+        onFallback={media.handleCameraFallback}
+      />
+      <ComposerMediaPreviewModal
+        visible={media.composerPreviewIndex !== null}
         assets={media.composerAssets}
-        onClose={media.closeComposer}
-        onSend={media.handleComposerSend}
-        onPickMore={() => void media.openMediaLibrary()}
-        onRemove={media.removeComposerAsset}
-        onMove={media.moveComposerAsset}
+        initialIndex={media.composerPreviewIndex ?? 0}
+        onClose={media.closeComposerPreview}
+        onToggleViewOnce={media.toggleComposerViewOnce}
+        onSend={handlePreviewMediaSend}
       />
       {coins.sheet}
+      <ViewOnceViewer media={viewOnceMedia} onClose={handleCloseViewOnce} />
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  feeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginHorizontal: spacing.sm,
+    marginBottom: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.lg,
+    backgroundColor: colors.coinSoft,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  feeIconWrap: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+  },
+  feeBannerTitle: {
+    fontWeight: '700',
+    color: colors.text,
+  },
+  feeBuyButton: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 7,
+    borderRadius: radius.full,
+    backgroundColor: colors.accent,
+  },
+  feeBuyLabel: {
+    fontWeight: '700',
+    color: colors.onPrimary,
+  },
+});

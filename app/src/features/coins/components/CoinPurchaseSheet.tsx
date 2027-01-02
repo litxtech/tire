@@ -16,6 +16,10 @@ import { AppText } from '@/components/ui/AppText';
 import { Notice } from '@/components/ui/Notice';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { trackAction } from '@/features/activity/tracker';
+import {
+  getCampaignAttributionCode,
+  hydrateCampaignAttribution,
+} from '@/features/campaigns/campaignAttribution';
 import { fetchCoinPackages, fetchCoinWallet } from '@/features/coins/api';
 import { CoinHeroPackage } from '@/features/coins/components/CoinHeroPackage';
 import {
@@ -122,6 +126,7 @@ function SheetContent({
     inkSecondary: colors.textSecondary,
     muted: colors.muted,
     accent: colors.accent,
+    accentDeep: mode === 'pink' ? '#C40067' : mode === 'dark' ? '#0063AE' : '#3832B4',
     onAccent: colors.onPrimary,
     coin: colors.coin,
     coinSoft: colors.coinSoft,
@@ -189,6 +194,7 @@ function SheetContent({
 
   useEffect(() => {
     if (!visible) return;
+    void hydrateCampaignAttribution();
     // Önceki oturumdan kalan bildirim yeni açılışta gösterilmez.
     const clear = setTimeout(() => setNotice(null), 0);
     void refreshWallet();
@@ -228,7 +234,10 @@ function SheetContent({
   // Vitrin düzeni: öne çıkan paket tam genişlikte hero, kalanlar ızgara.
   // Hero seçimi DB'deki `highlighted` bayrağından geldiği için hangi paketin
   // öne çıkacağı build gerektirmeden değiştirilebilir.
-  const valueByCode = useMemo(() => coinValuePercentByCode(packages), [packages]);
+  const valueByCode = useMemo(
+    () => coinValuePercentByCode(packages, { android: Platform.OS === 'android' }),
+    [packages]
+  );
   // Vitrin, mağazada gerçekten satılabilen paketlerden seçilir; fiyatı olmayan
   // SKU hero olurca ekranın en görünür yeri kilitli kalır.
   const hero =
@@ -270,6 +279,7 @@ function SheetContent({
   const handleBuy = useCallback(
     async (pkg: CoinPackage) => {
       setNotice(null);
+      const campaignCode = getCampaignAttributionCode();
       if (play.available) {
         // Mağaza yolu da huniye yazılır: hangi paketin tıklandığı, satın alma
         // tamamlanmadığında nerede düşüldüğünü görmek için tek kaynak.
@@ -280,7 +290,7 @@ function SheetContent({
           provider: Platform.OS === 'ios' ? 'apple' : 'google',
           surface: 'discover_sheet',
         });
-        play.buy(pkg);
+        play.buy(pkg, campaignCode ? { campaignCode } : undefined);
         return;
       }
       if (!paymentConfig?.configured) {
@@ -299,7 +309,11 @@ function SheetContent({
       try {
         await startCardCheckout(
           pkg,
-          { surface: 'discover_sheet', provider: paymentConfig.provider ?? null },
+          {
+            surface: 'discover_sheet',
+            provider: paymentConfig.provider ?? null,
+            ...(campaignCode ? { campaignCode } : {}),
+          },
           { onNotice: setNotice, onPaid: () => void refreshWallet() }
         );
       } finally {
@@ -432,6 +446,7 @@ function SheetContent({
                   palette={palette}
                   valuePercent={valueByCode[hero.code] ?? null}
                   mode={mode}
+                  active={visible}
                 />
               ) : null}
 
@@ -441,10 +456,12 @@ function SheetContent({
                     {t('wallet.otherPackages')}
                   </AppText>
                   <View style={styles.grid}>
-                    {gridPackages.map((pkg) => (
+                    {gridPackages.map((pkg, index) => (
                       <CoinPackageCard
                         key={pkg.id}
                         pkg={pkg}
+                        index={index + 1}
+                        active={visible}
                         configured={configured}
                         unavailable={!isOnSale(pkg)}
                         buying={buyingId === pkg.id || play.buyingCode === pkg.code}

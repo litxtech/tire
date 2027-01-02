@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Input } from '@/components/ui/Input';
 import { colors, spacing } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
+import { useAdminTabGate } from '@/features/admin/tabGate';
 import { adminErrorMessage } from '@/features/admin/api';
 import { fmtCoins, fmtDateTime, fmtDuration, fmtMoney, fmtNumber } from '@/features/admin/format';
 import { useAdminQuery, useDebouncedValue } from '@/features/admin/hooks';
@@ -51,7 +52,14 @@ export default function AdminWalletCoinsDetailScreen() {
   const params = useLocalSearchParams<{ user_id?: string | string[] }>();
   const userId = typeof params.user_id === 'string' ? params.user_id : params.user_id?.[0] ?? '';
   const canView = has('users.view') && has('finance.view');
-  const [tab, setTab] = useState<string>('ozet');
+  const [rawTab, setTab] = useState<string>('ozet');
+  const canTab = useAdminTabGate('wallet_coins');
+  const visibleTabs = TABS.filter((item) => canTab(item.key));
+  // Sekme bazlı yasak (Admin Yetkileri > Ekran sekmeleri). Tümü kapatılırsa
+  // ekran tek sekmeyle çalışmaya devam eder; tamamen kapatmak için ana
+  // özellik iznini kaldırın.
+  const tab = canTab(rawTab) ? rawTab : visibleTabs[0]?.key ?? rawTab;
+
   const [fromText, setFromText] = useState('');
   const [toText, setToText] = useState('');
   const [limit, setLimit] = useState('300');
@@ -212,7 +220,7 @@ export default function AdminWalletCoinsDetailScreen() {
               </View>
             </SectionCard>
 
-            <TabsBar tabs={TABS.map((entry) => ({ key: entry.key, label: entry.label }))} value={tab} onChange={setTab} />
+            <TabsBar tabs={visibleTabs.map((entry) => ({ key: entry.key, label: entry.label }))} value={tab} onChange={setTab} />
 
             {tab === 'ozet' ? (
               <View style={{ gap: spacing.md }}>

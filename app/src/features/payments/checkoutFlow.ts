@@ -10,6 +10,7 @@
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { trackAction } from '@/features/activity/tracker';
+import { clearCampaignAttribution } from '@/features/campaigns/campaignAttribution';
 import type { CoinPackage } from '@/features/coins/packages';
 import type { TranslationKey } from '@/i18n';
 import { DataError } from '@/services/dataErrors';
@@ -21,7 +22,7 @@ import {
 } from './api';
 
 /** Huni olaylarının yüzey etiketi: her ekran kendi adını taşır. */
-export type CheckoutSurface = 'wallet' | 'discover_sheet' | 'call_shop';
+export type CheckoutSurface = 'wallet' | 'discover_sheet' | 'call_shop' | 'seller_chat';
 
 export interface CheckoutNotice {
   tone: 'info' | 'success' | 'error';
@@ -46,27 +47,26 @@ function sleep(ms: number): Promise<void> {
 }
 
 /**
- * Sağlayıcı sayfasını açar ve pencere kapanınca çözülür (uygulamada sistem
- * tarayıcısı). Web'de tam geçiş yapılır. Hata fırlatmaz.
+ * Android'de sekme açıldığında, iOS'ta kapandığında çözülür. Sonuç yalnızca
+ * sayfanın açılabildiğini bildirir; ödeme onayı değildir.
  */
-export async function presentProviderPage(url: string): Promise<void> {
+export async function presentProviderPage(url: string): Promise<boolean> {
   try {
+    const target = new URL(url);
+    if (target.protocol !== 'https:' || target.username || target.password ||
+        /(^|\.)nftheaven\.io\.?$/i.test(target.hostname)) return false;
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       window.location.assign(url);
-      return;
+      return true;
     }
-    await WebBrowser.openBrowserAsync(url, {
+    const result = await WebBrowser.openBrowserAsync(url, {
       dismissButtonStyle: 'close',
       enableBarCollapsing: true,
     });
+    return result.type !== WebBrowser.WebBrowserResultType.LOCKED;
   } catch {
-    // Tarayıcı açılamasa bile sunucu onayı kuyruğu sonucu doğru yazar.
+    return false;
   }
-}
-
-/** Sağlayıcı sayfasını açar. Web'de tam geçiş, uygulamada sistem tarayıcısı. */
-function openProviderPage(url: string): void {
-  void presentProviderPage(url);
 }
 
 /**
@@ -76,7 +76,12 @@ function openProviderPage(url: string): void {
  */
 export async function pollCheckoutStatus(
   paymentId: string,
-  target: { surface: CheckoutSurface; packageCode?: string | null; coins?: number | null },
+  target: {
+    surface: CheckoutSurface;
+    packageCode?: string | null;
+    coins?: number | null;
+    campaignCode?: string | null;
+  },
   handlers: CheckoutHandlers
 ): Promise<void> {
   const funnel = (name: string, extra: Record<string, string | number | boolean | null> = {}) =>
@@ -89,18 +94,25 @@ export async function pollCheckoutStatus(
       ...extra,
     });
 
-  for (let attempt = 0; attempt < POLL_ATTEMPTS; attempt += 1) {
+  // Sohbet kartında uzun süre düğmeyi kilitleme; sonraki onay realtime gelir.
+  const attempts = target.surface === 'seller_chat' ? 5 : POLL_ATTEMPTS;
+  const deadline = Date.now() + (target.surface === 'seller_chat' ? 25_000 : 300_000);
+  for (let attempt = 0; attempt < attempts && Date.now() < deadline; attempt += 1) {
     await sleep(POLL_INTERVAL_MS);
     try {
       // Sağlayıcı API'sini her turda değil, yaklaşık 10 saniyede bir sorgula.
       const status = await fetchPaymentOrderStatus(paymentId, attempt % 4 === 0);
+      if (status.paymentId !== paymentId) continue;
       if (status.status === 'paid') {
         handlers.onNotice({
           tone: 'success',
           message: status.test ? 'wallet.testPaymentSimulated' : 'wallet.purchaseSuccess',
         });
         funnel('checkout_succeeded', { test: Boolean(status.test) });
-        if (!status.test) handlers.onPaid?.({ paymentId, test: false });
+        if (!status.test) {
+          if (target.campaignCode) clearCampaignAttribution(target.campaignCode);
+          handlers.onPaid?.({ paymentId, test: false });
+        }
         return;
       }
       if (status.status === 'cancelled') {
@@ -118,9 +130,9 @@ export async function pollCheckoutStatus(
     }
   }
 
-  // Beş dakika boyunca onay gelmedi: ödeme yarıda kaldı, kullanıcı döndü mü
-  // bilinmiyor — bu yüzden "iptal" değil "onaysız" olarak kaydedilir.
-  funnel('checkout_unconfirmed', { reason: 'timeout_5min' });
+  // Sürenin dolması iptal veya tahsilat kanıtı değildir.
+  handlers.onNotice({ tone: 'info', message: 'wallet.paymentUnconfirmed' });
+  funnel('checkout_unconfirmed', { reason: target.surface === 'seller_chat' ? 'timeout_chat' : 'timeout_5min' });
 }
 
 /**
@@ -130,7 +142,12 @@ export async function pollCheckoutStatus(
  */
 export async function startCardCheckout(
   pkg: CoinPackage,
-  options: { surface: CheckoutSurface; provider?: string | null; callId?: string | null },
+  options: {
+    surface: CheckoutSurface;
+    provider?: string | null;
+    callId?: string | null;
+    campaignCode?: string | null;
+  },
   handlers: CheckoutHandlers
 ): Promise<void> {
   const base = {
@@ -146,36 +163,42 @@ export async function startCardCheckout(
     // Görüşme sırasıysa aktif görüşme kimliği satış atfı için sunucuya iletilir.
     const result =
       options.provider === 'utopay'
-        ? await startCoinCharge(pkg.id, options.callId ?? null)
-        : await startCoinPurchase(pkg.id, options.callId ?? null);
+        ? await startCoinCharge(pkg.id, options.callId ?? null, options.campaignCode ?? null)
+        : await startCoinPurchase(pkg.id, options.callId ?? null, options.campaignCode ?? null);
+    if (!result.redirectUrl || !(await presentProviderPage(result.redirectUrl))) {
+      handlers.onNotice({ tone: 'error', message: 'wallet.paymentPageUnavailable' });
+      trackAction('checkout_failed', { ...base, reason: 'checkout_not_opened' });
+      return;
+    }
     handlers.onNotice({ tone: 'info', message: 'wallet.paymentStartedBody' });
-    trackAction('checkout_started', { ...base, redirect: Boolean(result.redirectUrl) });
-    if (result.redirectUrl) openProviderPage(result.redirectUrl);
+    trackAction('checkout_started', { ...base, redirect: true });
     void pollCheckoutStatus(
       result.paymentId,
-      { surface: options.surface, packageCode: pkg.code, coins: pkg.totalCoins },
+      {
+        surface: options.surface,
+        packageCode: pkg.code,
+        coins: pkg.totalCoins,
+        campaignCode: options.campaignCode ?? null,
+      },
       handlers
     );
   } catch (error) {
     // Sunucu bu ülke/tutar için doğrulanmış kart sağlayıcısı bulamadı: genel
     // "ödeme başlatılamadı" yerine ülkeye özel, yönlendirici mesaj gösterilir.
-    const cardRegionUnavailable =
-      error instanceof ApiError && error.message === 'card_unavailable';
-    handlers.onNotice({
-      tone: 'error',
-      message: cardRegionUnavailable
-        ? 'wallet.cardRegionUnavailable'
-        : error instanceof DataError
-          ? error.messageKey
-          : 'wallet.paymentFailed',
-    });
+    const code = error instanceof ApiError ? error.message : '';
+    if (code === 'payment_ambiguous' || code === 'timeout') {
+      handlers.onNotice({ tone: 'info', message: 'wallet.paymentUnconfirmed' });
+      trackAction('checkout_unconfirmed', { ...base, reason: code });
+      return;
+    }
+    const message = code === 'card_unavailable' ? 'wallet.cardRegionUnavailable'
+      : code === 'card_route_lookup_failed' ? 'wallet.paymentPageUnavailable'
+      : error instanceof DataError ? error.messageKey : 'wallet.paymentFailed';
+    handlers.onNotice({ tone: 'error', message });
     trackAction('checkout_failed', {
       ...base,
-      reason: cardRegionUnavailable
-        ? 'card_unavailable'
-        : error instanceof DataError
-          ? error.messageKey
-          : 'request_failed',
+      reason: code === 'card_unavailable' || code === 'card_route_lookup_failed' ? code
+        : error instanceof DataError ? error.messageKey : 'request_failed',
     });
   }
 }

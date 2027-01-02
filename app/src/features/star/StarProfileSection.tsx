@@ -187,6 +187,10 @@ export function StarProfileSection({ userId }: { userId: string }) {
             data={bestPosts}
             keyExtractor={(entry) => entry.post.id}
             showsHorizontalScrollIndicator={false}
+            initialNumToRender={4}
+            maxToRenderPerBatch={4}
+            windowSize={3}
+            updateCellsBatchingPeriod={40}
             contentContainerStyle={{ gap: spacing.sm }}
             renderItem={({ item, index }) => {
               const media = item.post.media[0];

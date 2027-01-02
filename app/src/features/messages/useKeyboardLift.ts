@@ -29,6 +29,7 @@ export function useKeyboardLift({
   enabled = NEEDS_MANUAL_LIFT,
   gap = KEYBOARD_GAP,
   animate = true,
+  nativeDriver = false,
 }: {
   enabled?: boolean;
   gap?: number;
@@ -38,6 +39,13 @@ export function useKeyboardLift({
    * sürdüğünde (bkz. CallChatOverlay) gereksiz JS sürücülü animasyon olmasın.
    */
   animate?: boolean;
+  /**
+   * `lift` yalnızca `transform` içinde kullanılacaksa (height/bottom gibi
+   * düzen özelliklerine bağlanmıyorsa) true verilir; animasyon UI thread'inde
+   * çalışır. Bir değer bir kez native sürücüyle kullanıldıktan sonra JS
+   * sürücüsüyle karıştırılmamalıdır.
+   */
+  nativeDriver?: boolean;
 } = {}) {
   const [lift] = useState(() => new Animated.Value(0));
   const [height, setHeight] = useState(0);
@@ -58,7 +66,7 @@ export function useKeyboardLift({
             toValue: raised,
             duration: ms,
             easing: Easing.out(Easing.quad),
-            useNativeDriver: false,
+            useNativeDriver: nativeDriver,
           }).start();
         }
       }
@@ -74,7 +82,7 @@ export function useKeyboardLift({
             toValue: 0,
             duration: ms,
             easing: Easing.out(Easing.quad),
-            useNativeDriver: false,
+            useNativeDriver: nativeDriver,
           }).start();
         }
       }
@@ -83,7 +91,7 @@ export function useKeyboardLift({
       shown.remove();
       hidden.remove();
     };
-  }, [enabled, gap, lift, animate]);
+  }, [enabled, gap, lift, animate, nativeDriver]);
 
   return { lift, height, duration };
 }

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { colors, radius, spacing } from '@/constants/theme';
-import { AdminEntryCard, AdminEntryRow } from './AdminEntryRow';
+import { AdminEntryButton, AdminEntryCard } from './AdminEntryRow';
 import { groupAdminModules, type AdminModule } from './modules';
 
 /**
@@ -146,19 +146,30 @@ export function AdminDirectory({
                 </View>
               </Pressable>
 
-              {expanded
-                ? group.modules.map((module) => (
-                    <AdminEntryRow
+              {expanded ? (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    gap: spacing.sm,
+                    paddingHorizontal: spacing.md,
+                    paddingTop: spacing.xs,
+                    paddingBottom: spacing.md,
+                    borderTopWidth: 1,
+                    borderTopColor: colors.border,
+                  }}
+                >
+                  {group.modules.map((module) => (
+                    <AdminEntryButton
                       key={module.key}
                       icon={module.icon}
                       title={module.title}
-                      description={module.description}
                       badge={badges?.[module.key] ?? 0}
-                      showDivider
                       onPress={() => router.push(module.href as Href)}
                     />
-                  ))
-                : null}
+                  ))}
+                </View>
+              ) : null}
             </AdminEntryCard>
           );
         })}

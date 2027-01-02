@@ -17,10 +17,8 @@ import { useI18n, type TranslationKey } from '@/i18n';
 import {
   fetchAgencyCreators,
   fetchAgencyTeam,
-  inviteAgencyMember,
   updateAgencyMember,
 } from '@/features/agency/api';
-import { InviteUserSearch } from '@/features/agency/InviteUserSearch';
 import { dateLabel, dateTimeLabel, money } from '@/features/agency/format';
 import { startDirectConversation } from '@/features/messages/api';
 import { useAgencyContext, useAgencyResource } from '@/features/agency/hooks';
@@ -42,10 +40,11 @@ const ASSIGNABLE_ROLES: AgencyRole[] = ['admin', 'manager', 'representative', 'f
 /**
  * Ekip ekranı.
  *
- * Sıra bilinçli: önce ekibin nabzı (metrik şeridi), sonra tek bir davet kartı,
- * en sonra üyelerin listesi. Burada yalnızca ekip üyesi (rol ataması) davet
- * edilir; içerik üreticisi daveti Üreticiler ekranındadır. Bekleyen davetler
- * "Daveti iptal et" ile geri alınabilir (sunucuda üye removed olur).
+ * Sıra bilinçli: önce ekibin nabzı (metrik şeridi), sonra üyelerin listesi.
+ * Davet formu buradan kaldırıldı; yeni davetler tek yerden, "Davet Et"
+ * ekranından gönderilir. Burada yalnızca yönetim vardır: rol değiştirme,
+ * askıya alma, yeniden etkinleştirme, çıkarma ve bekleyen daveti iptal etme
+ * (sunucuda üye removed olur).
  */
 export default function AgencyTeamScreen() {
   return (
@@ -62,7 +61,6 @@ function AgencyTeamScreenInner() {
   const { agencyId, membership, me, capabilities, loading: meLoading, error: meError, reload: reloadMe } =
     useAgencyContext(params.agencyId ?? null);
 
-  const canInviteStaff = capabilities.manageTeam;
   const canInviteCreator = capabilities.manageCreators;
 
   const loader = useCallback(async () => {
@@ -77,11 +75,6 @@ function AgencyTeamScreenInner() {
 
   const members = useMemo(() => data?.members ?? [], [data]);
   const creators = useMemo(() => data?.creators ?? [], [data]);
-
-  const [username, setUsername] = useState('');
-  const [inviteRole, setInviteRole] = useState<AgencyRole>('representative');
-  const [inviteBusy, setInviteBusy] = useState(false);
-  const [inviteError, setInviteError] = useState<string | null>(null);
 
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -143,23 +136,6 @@ function AgencyTeamScreenInner() {
         onPress: () => void runMemberAction(memberId, 'remove', undefined, 'agency.team.inviteCancelled'),
       },
     ]);
-  };
-
-  const sendInvite = async () => {
-    if (!agencyId || !username.trim()) return;
-    setInviteBusy(true);
-    setInviteError(null);
-    setNotice(null);
-    try {
-      await inviteAgencyMember(agencyId, username.trim().replace(/^@/, ''), inviteRole);
-      setUsername('');
-      setNotice(t('agency.team.inviteSent'));
-      await reload();
-    } catch (err) {
-      setInviteError(t((err as { messageKey?: TranslationKey }).messageKey ?? 'agency.errors.generic'));
-    } finally {
-      setInviteBusy(false);
-    }
   };
 
   if (meLoading && !membership) {
@@ -228,45 +204,6 @@ function AgencyTeamScreenInner() {
             onPress={() => router.push('/agency/creators')}
           />
         </AgencyTileGrid>
-
-        {canInviteStaff ? (
-          <Card style={{ gap: spacing.md }}>
-            <AgencySectionTitle icon="person-add-outline" title={t('agency.team.inviteTitle')} />
-            {agencyId ? (
-              <InviteUserSearch
-                agencyId={agencyId}
-                label={t('agency.team.username')}
-                value={username}
-                onChangeText={(value) => {
-                  setUsername(value);
-                  setInviteError(null);
-                }}
-                error={inviteError ?? undefined}
-              />
-            ) : null}
-            <View style={{ gap: spacing.xs }}>
-              <AppText variant="caption" color={colors.textSecondary}>
-                {t('agency.team.role')}
-              </AppText>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-                {ASSIGNABLE_ROLES.map((role) => (
-                  <ChoiceChip
-                    key={role}
-                    label={t(AGENCY_ROLE_KEYS[role])}
-                    active={inviteRole === role}
-                    onPress={() => setInviteRole(role)}
-                  />
-                ))}
-              </View>
-            </View>
-            <Button
-              label={t('agency.team.send')}
-              onPress={() => void sendInvite()}
-              loading={inviteBusy}
-              disabled={!username.trim()}
-            />
-          </Card>
-        ) : null}
 
         <AgencySectionTitle
           icon="people-outline"

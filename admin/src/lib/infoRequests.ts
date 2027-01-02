@@ -14,7 +14,7 @@ import type { FinanceReportDoc, PdfGalleryItem, PdfTableCell, PdfTable } from '.
 
 /* ------------------------------------------------------------------ tipler */
 
-export type InfoKind = 'identity' | 'bank';
+export type InfoKind = 'identity' | 'bank' | 'crypto' | 'whatsapp';
 export type InfoStatus = 'pending' | 'submitted' | 'accepted' | 'rejected' | 'cancelled';
 
 /**
@@ -71,6 +71,9 @@ export interface InfoRequestRow {
   field_catalog: InfoField[];
   message: string | null;
   require_documents: boolean;
+  /** Yalnız crypto taleplerinde dolu: istenen varlık ve ağ. */
+  crypto_asset?: string | null;
+  crypto_network?: string | null;
   requested_by: string | null;
   due_at: string | null;
   overdue: boolean;
@@ -184,15 +187,212 @@ export function createInfoRequest(input: {
   message?: string | null;
   dueDays?: number | null;
   requireDocuments?: boolean;
+  cryptoAsset?: CryptoAssetKey | null;
+  cryptoNetwork?: CryptoNetworkKey | null;
 }): Promise<InfoRequestRow> {
+  const isCrypto = input.kind === 'crypto';
+  const isWhatsapp = input.kind === 'whatsapp';
   return rpc<InfoRequestRow>('admin_create_info_request', {
     p_user_id: input.userId,
     p_kind: input.kind,
-    p_fields: input.fields,
+    p_fields: isCrypto ? ['crypto_address'] : isWhatsapp ? ['whatsapp_number'] : input.fields,
     p_message: input.message?.trim() ? input.message.trim() : null,
     p_due_days: input.dueDays ?? null,
-    p_require_documents: input.kind === 'bank' ? false : (input.requireDocuments ?? false),
+    p_require_documents:
+      input.kind === 'bank' || isCrypto || isWhatsapp ? false : (input.requireDocuments ?? false),
+    p_crypto_asset: isCrypto ? input.cryptoAsset ?? null : null,
+    p_crypto_network: isCrypto ? input.cryptoNetwork ?? null : null,
   });
+}
+
+/* ------------------------------------------- kripto ödeme adresi + toplu */
+
+export type CryptoAssetKey = 'usdt' | 'usdc';
+export type CryptoNetworkKey = 'tron' | 'ethereum' | 'polygon';
+
+export const CRYPTO_ASSET_OPTIONS: { key: CryptoAssetKey; label: string }[] = [
+  { key: 'usdt', label: 'USDT' },
+  { key: 'usdc', label: 'USDC' },
+];
+
+export const CRYPTO_NETWORK_OPTIONS: {
+  key: CryptoNetworkKey;
+  label: string;
+  standard: string;
+}[] = [
+  { key: 'tron', label: 'TRON', standard: 'TRC-20' },
+  { key: 'ethereum', label: 'Ethereum', standard: 'ERC-20' },
+  { key: 'polygon', label: 'Polygon', standard: 'PoS' },
+];
+
+export function cryptoAssetLabel(value?: string | null): string {
+  if (!value) return '—';
+  return CRYPTO_ASSET_OPTIONS.find((option) => option.key === value)?.label ?? value.toUpperCase();
+}
+
+export function cryptoNetworkLabel(value?: string | null): string {
+  if (!value) return '—';
+  const option = CRYPTO_NETWORK_OPTIONS.find((entry) => entry.key === value);
+  return option ? `${option.label} (${option.standard})` : value;
+}
+
+export function cryptoPairLabel(asset?: string | null, network?: string | null): string {
+  const assetText = cryptoAssetLabel(asset);
+  const networkText = cryptoNetworkLabel(network);
+  if (assetText === '—' && networkText === '—') return '—';
+  return `${assetText} · ${networkText}`;
+}
+
+export type InfoAudience = 'all' | 'female' | 'male' | 'selected';
+export type InfoGenderGroup = 'all' | 'female' | 'male';
+
+export interface InfoAudienceCounts {
+  total: number;
+  female: number;
+  male: number;
+}
+
+export interface InfoTargetRow {
+  user_id: string;
+  username: string;
+  first_name: string | null;
+  last_name: string | null;
+  avatar_url: string | null;
+  country_code: string | null;
+  gender: string | null;
+  gender_group: 'female' | 'male' | null;
+  pending: boolean;
+}
+
+export interface InfoBulkCreateResult {
+  ok: boolean;
+  created: number;
+  skipped_pending: number;
+  skipped_missing: number;
+  eligible: number;
+  total: number;
+}
+
+/** Kadın / erkek / tüm uygun hesap sayaçları. */
+export function fetchInfoRequestAudience(): Promise<InfoAudienceCounts> {
+  return rpc<InfoAudienceCounts>('admin_info_request_audience_counts', {});
+}
+
+/** Tek tek hedef arama (en az 2 karakter). `kind` verilirse `pending` yalnız o tür için hesaplanır. */
+export function searchInfoRequestTargets(
+  search: string,
+  limit = 10,
+  kind?: InfoKind | null,
+): Promise<InfoTargetRow[]> {
+  return rpc<InfoTargetRow[]>('admin_info_request_target_search', {
+    p_search: search.trim(),
+    p_limit: limit,
+    p_kind: kind ?? null,
+  });
+}
+
+export interface CreateInfoRequestBulkInput {
+  kind: InfoKind;
+  fields?: string[];
+  message?: string | null;
+  dueDays?: number | null;
+  requireDocuments?: boolean;
+  cryptoAsset?: CryptoAssetKey | null;
+  cryptoNetwork?: CryptoNetworkKey | null;
+  audience: InfoAudience;
+  /** Yalnız audience='all' iken uygulanır; female/male kısayolu da kabul edilir. */
+  gender?: InfoGenderGroup;
+  userIds?: string[];
+}
+
+export function createInfoRequestBulk(
+  input: CreateInfoRequestBulkInput,
+): Promise<InfoBulkCreateResult> {
+  const isCrypto = input.kind === 'crypto';
+  const isWhatsapp = input.kind === 'whatsapp';
+  const gender =
+    input.audience === 'female' || input.audience === 'male'
+      ? input.audience
+      : input.audience === 'all'
+        ? input.gender ?? 'all'
+        : 'all';
+  return rpc<InfoBulkCreateResult>('admin_create_info_request_bulk', {
+    p_kind: input.kind,
+    p_fields: isCrypto ? ['crypto_address'] : isWhatsapp ? ['whatsapp_number'] : input.fields ?? [],
+    p_message: input.message?.trim() ? input.message.trim() : null,
+    p_due_days: input.dueDays ?? null,
+    p_require_documents:
+      input.kind === 'identity' ? Boolean(input.requireDocuments) : false,
+    p_crypto_asset: isCrypto ? input.cryptoAsset ?? null : null,
+    p_crypto_network: isCrypto ? input.cryptoNetwork ?? null : null,
+    p_audience: input.audience === 'selected' ? 'selected' : 'all',
+    p_gender: gender,
+    p_user_ids: input.audience === 'selected' ? input.userIds ?? [] : null,
+  });
+}
+
+/* --------------------------------------------- yönetici iletişim rehberi */
+
+/**
+ * Rehber satırı: kullanıcının en güncel kabul edilmiş/gönderilmiş kripto adresi
+ * veya WhatsApp numarası. Ham değer yalnız `users.info_requests.manage`
+ * yetkisiyle döner ve sunucu her çağrıyı denetim kaydına yazar.
+ */
+export interface InfoContactRow {
+  request_id: string;
+  user_id: string;
+  username: string;
+  first_name: string | null;
+  last_name: string | null;
+  display_name: string | null;
+  avatar_url: string | null;
+  country_code: string | null;
+  gender_group: 'female' | 'male' | null;
+  kind: InfoContactKind;
+  crypto_asset: string | null;
+  crypto_network: string | null;
+  value: string;
+  whatsapp_digits: string | null;
+  revision: number;
+  submitted_at: string;
+  status: 'submitted' | 'accepted';
+}
+
+export interface InfoContactDirectoryResult {
+  rows: InfoContactRow[];
+  total_count: number;
+  limit: number;
+  offset: number;
+  counts: { all: number; whatsapp: number; crypto: number };
+}
+
+export interface InfoContactDirectoryFilters {
+  kind?: InfoContactKind | null;
+  search?: string | null;
+  limit?: number;
+  offset?: number;
+}
+
+export function fetchInfoContactDirectory(
+  filters: InfoContactDirectoryFilters = {},
+): Promise<InfoContactDirectoryResult> {
+  return rpc<InfoContactDirectoryResult>('admin_info_contact_directory', {
+    p_kind: filters.kind ?? null,
+    p_search: filters.search?.trim() ? filters.search.trim() : null,
+    p_limit: filters.limit ?? 60,
+    p_offset: filters.offset ?? 0,
+  });
+}
+
+/** WhatsApp wa.me bağlantısı: yalnız rakamlar kalır. */
+export function whatsappWaLink(digits?: string | null): string | null {
+  const clean = (digits ?? '').replace(/\D/g, '');
+  return clean ? `https://wa.me/${clean}` : null;
+}
+
+export function contactFullName(row: Pick<InfoContactRow, 'first_name' | 'last_name' | 'display_name' | 'username'>): string {
+  const full = [row.first_name, row.last_name].filter(Boolean).join(' ').trim();
+  return full || row.display_name || row.username;
 }
 
 export function reviewInfoRequest(
@@ -367,7 +567,15 @@ export async function infoDocUrls(
 export const KIND_LABELS: Record<InfoKind, string> = {
   identity: 'Kimlik bilgisi',
   bank: 'Banka bilgisi',
+  crypto: 'Kripto ödeme adresi',
+  whatsapp: 'WhatsApp numarası',
 };
+
+/** Talep türü sırası: formlarda ve filtrelerde ortak. */
+export const INFO_KIND_ORDER: InfoKind[] = ['identity', 'bank', 'crypto', 'whatsapp'];
+
+/** Yönetici rehberindeki iletişim türleri. */
+export type InfoContactKind = 'whatsapp' | 'crypto';
 
 export const STATUS_LABELS: Record<InfoStatus, { label: string; tone: BadgeTone }> = {
   pending: { label: 'Bekliyor', tone: 'amber' },
@@ -384,6 +592,8 @@ export const GROUP_LABELS: Record<string, string> = {
   tax: 'Vergi',
   documents: 'Belgeler / Görseller',
   custom: 'Diğer',
+  crypto: 'Ödeme adresi',
+  whatsapp: 'WhatsApp numarası',
 };
 
 /** Bölüm adı: yöneticinin canlı etiketi varsa o, yoksa yerleşik Türkçe ad. */
@@ -462,6 +672,8 @@ export const SENSITIVE_KEYS = new Set([
   'tax_id',
   'swift_bic',
   'credit_card_number',
+  'crypto_address',
+  'whatsapp_number',
 ]);
 
 /* --------------------------------------------------------------------- PDF */
@@ -507,7 +719,7 @@ export function infoRequestListPdfDoc(
 
   return {
     kind: 'bilgi-talepleri-listesi',
-    title: 'Kimlik / Banka Bilgisi Talepleri',
+    title: 'Kimlik / Banka / Kripto / WhatsApp Talepleri',
     subtitle: 'Maskeli liste; ham beyan değerleri belgeye yazılmaz.',
     fromDate: created[0] ?? new Date().toISOString(),
     toDate: created[created.length - 1] ?? new Date().toISOString(),
@@ -536,7 +748,9 @@ export function infoRequestListPdfDoc(
         ],
         rows.map((row) => [
           personCell(row.username ? `@${row.username}` : shortId(row.user_id), row.avatar_url),
-          KIND_LABELS[row.kind] ?? row.kind,
+          row.kind === 'crypto'
+            ? `${KIND_LABELS[row.kind]} · ${cryptoPairLabel(row.crypto_asset, row.crypto_network)}`
+            : KIND_LABELS[row.kind] ?? row.kind,
           STATUS_LABELS[row.status]?.label ?? row.status,
           row.requested_fields
             .map((key) => labelForField(row.field_catalog, key))
@@ -579,6 +793,12 @@ export function infoRequestPdfDoc(
 
   const summary = [
     { label: 'Tür', value: KIND_LABELS[req.kind] ?? req.kind },
+    ...(req.kind === 'crypto'
+      ? [
+          { label: 'Varlık', value: cryptoAssetLabel(req.crypto_asset) },
+          { label: 'Ağ', value: cryptoNetworkLabel(req.crypto_network) },
+        ]
+      : []),
     { label: 'Durum', value: STATUS_LABELS[req.status]?.label ?? req.status },
     { label: 'İstenen alan', value: String(fields.length) },
     { label: 'Beyan edilen', value: String(Object.keys(values).length) },

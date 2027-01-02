@@ -15,7 +15,7 @@
  *    normalize edilmiş olarak saklanır.
  */
 
-export type LayoutScreen = 'tabs' | 'discover' | 'profile';
+export type LayoutScreen = 'tabs' | 'discover' | 'profile' | 'call';
 
 /** flow = akış içinde (bölge + sıra), float = ekranın üzerinde serbest konum. */
 export type LayoutPlace = 'flow' | 'float';
@@ -62,7 +62,7 @@ export interface LayoutDoc {
   nodes: LayoutNode[];
 }
 
-export const LAYOUT_SCREENS: LayoutScreen[] = ['tabs', 'discover', 'profile'];
+export const LAYOUT_SCREENS: LayoutScreen[] = ['tabs', 'discover', 'profile', 'call'];
 
 const SCREEN_SET = new Set<string>(LAYOUT_SCREENS);
 const SIZE_SET = new Set<string>(['sm', 'md', 'lg']);
@@ -128,7 +128,9 @@ export function normalizeLayoutDoc(raw: unknown): LayoutDoc {
       screen: screen as LayoutScreen,
       zone,
       order: Number.isFinite(orderRaw) ? Math.min(9999, Math.max(0, Math.floor(orderRaw))) : 0,
-      visible: node.visible !== false,
+      // Görüşmeyi bitirme düğmesi hiçbir yerleşim belgesiyle gizlenemez:
+      // kullanıcı her zaman çağrıyı kapatabilmelidir.
+      visible: key === 'call.end' ? true : node.visible !== false,
       place,
     };
 

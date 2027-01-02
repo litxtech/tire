@@ -15,6 +15,11 @@ import { adminRpc, type AdminMe } from '@/features/admin/api';
 import { useAdminQuery } from '@/features/admin/hooks';
 import { useCallPreferences } from '@/features/calls/preferences';
 import {
+  fetchCallReturnCardSettings,
+  setCallReturnCardHidden,
+  type CallReturnCardSettings,
+} from '@/features/calls/returnCard';
+import {
   fetchNotificationSettings,
   updateNotificationSettings,
 } from '@/features/notifications/api';
@@ -146,6 +151,8 @@ function NotificationSettingsScreenInner() {
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState<SettingKey | null>(null);
   const [health, setHealth] = useState<NotificationHealth | null>(null);
+  const [returnCardSettings, setReturnCardSettings] = useState<CallReturnCardSettings | null>(null);
+  const [returnCardPending, setReturnCardPending] = useState(false);
 
   // Hesap değişince önceki hesabın tercihleri gösterilmez.
   const [cacheUserId, setCacheUserId] = useState<string | null>(userId);
@@ -202,6 +209,46 @@ function NotificationSettingsScreenInner() {
     };
   }, [authLoading, updateCallPrefs, userId]);
 
+  // "Seni arayanlar" dönüş kartı yalnızca uygun kadın yayıncılara ve özellik
+  // açıkken gösterilir; tercih sunucuda hesaba bağlı saklanır. Hesap
+  // değişince önceki hesabın kart tercihi gösterilmez.
+  const [returnCardUserId, setReturnCardUserId] = useState<string | null>(userId);
+  if (returnCardUserId !== userId) {
+    setReturnCardUserId(userId);
+    setReturnCardSettings(null);
+    setReturnCardPending(false);
+  }
+
+  useEffect(() => {
+    if (authLoading || !userId) return;
+    let active = true;
+    fetchCallReturnCardSettings()
+      .then((value) => {
+        if (active) setReturnCardSettings(value);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [authLoading, userId]);
+
+  const toggleReturnCard = async (show: boolean) => {
+    if (!returnCardSettings || returnCardPending) return;
+    const previous = returnCardSettings;
+    const hidden = !show;
+    setReturnCardSettings({ ...returnCardSettings, hidden });
+    setReturnCardPending(true);
+    try {
+      const server = await setCallReturnCardHidden(hidden);
+      setReturnCardSettings(server);
+    } catch {
+      setReturnCardSettings(previous);
+      Alert.alert(t('errors.saveFailed'));
+    } finally {
+      setReturnCardPending(false);
+    }
+  };
+
   const toggle = async (key: SettingKey) => {
     if (!settings || pending) return;
     const previous = settings;
@@ -246,7 +293,19 @@ function NotificationSettingsScreenInner() {
     value: boolean;
     onChange?: (value: boolean) => void;
     disabled?: boolean;
+    busy?: boolean;
   }[] = [];
+  if (returnCardSettings?.available) {
+    callRows.push({
+      key: 'returnCard',
+      icon: 'call-outline',
+      label: 'calls.returnCard.settingsTitle',
+      hint: 'calls.returnCard.settingsHint',
+      value: !returnCardSettings.hidden,
+      onChange: (value) => void toggleReturnCard(value),
+      busy: returnCardPending,
+    });
+  }
   if (callVibOn) {
     callRows.push({
       key: 'vibration',
@@ -496,14 +555,18 @@ function NotificationSettingsScreenInner() {
                   {row.disabled ? (
                     <Badge label={t('common.soon')} tone="neutral" />
                   ) : null}
-                  <Switch
-                    value={row.value}
-                    onValueChange={row.onChange}
-                    disabled={row.disabled}
-                    trackColor={{ false: colors.surfaceStrong, true: colors.accent }}
-                    thumbColor={colors.background}
-                    ios_backgroundColor={colors.surfaceStrong}
-                  />
+                  {row.busy ? (
+                    <ActivityIndicator size="small" color={colors.accent} />
+                  ) : (
+                    <Switch
+                      value={row.value}
+                      onValueChange={row.onChange}
+                      disabled={row.disabled || Boolean(row.busy)}
+                      trackColor={{ false: colors.surfaceStrong, true: colors.accent }}
+                      thumbColor={colors.background}
+                      ios_backgroundColor={colors.surfaceStrong}
+                    />
+                  )}
                 </View>
               ))}
             </View>

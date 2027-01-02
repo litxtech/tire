@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef } from 'react';
-import { Pressable, View } from 'react-native';
+import { useEffect, useMemo, useRef } from 'react';
+import { Platform, Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Notice } from '@/components/ui/Notice';
 import { SIGO_BRAND } from '@/constants/brand';
@@ -11,6 +11,7 @@ import {
   CoinPackageCard,
   type CoinPackageCardPalette,
 } from '@/features/coins/components/CoinPackageCard';
+import { coinValuePercentByCode } from '@/features/coins/packageValue';
 import type { CoinPackage } from '@/features/coins/packages';
 import type { CoinWallet } from '@/features/coins/types';
 import type { CoinPackagePricing } from '@/features/coins/useCoinPackagePricing';
@@ -63,6 +64,10 @@ export function CoinPackagesTab({
   function isOnSale(pkg: CoinPackage): boolean {
     return !storeCatalogReady || hasStorePrice(priceByCode, pkg.code);
   }
+  const valueByCode = useMemo(
+    () => coinValuePercentByCode(packages, { android: Platform.OS === 'android' }),
+    [packages]
+  );
   const sellablePackages = storeCatalogReady
     ? packages.filter((pkg) => isOnSale(pkg))
     : packages;
@@ -100,6 +105,7 @@ export function CoinPackagesTab({
     inkSecondary: v.inkSecondary,
     muted: v.muted,
     accent: SIGO_BRAND.primary,
+    accentDeep: '#C40067',
     onAccent: SIGO_BRAND.white,
     coin: SIGO_BRAND.gold,
     coinSoft: v.goldSoft,
@@ -167,10 +173,11 @@ export function CoinPackagesTab({
 
       {packages.length > 0 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
-          {packages.map((pkg) => (
+          {packages.map((pkg, index) => (
             <CoinPackageCard
               key={pkg.id}
               pkg={pkg}
+              index={index}
               configured={configured}
               unavailable={!isOnSale(pkg)}
               buying={buyingId === pkg.id || buyingCode === pkg.code}
@@ -179,6 +186,7 @@ export function CoinPackagesTab({
               }
               onBuy={() => onBuy(pkg)}
               palette={palette}
+              valuePercent={valueByCode[pkg.code] ?? null}
             />
           ))}
         </View>

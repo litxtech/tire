@@ -107,10 +107,13 @@ export function OfficialChatRow({
   row,
   onOpen,
   onImpersonate,
+  badgeLabel,
 }: {
   row: SupportInboxRow;
   onOpen: () => void;
   onImpersonate?: () => void;
+  /** Satırın türünü belirten kısa etiket (örn. "Destek"). */
+  badgeLabel?: string;
 }) {
   const name = rowName(row);
   const unread = row.unread_count > 0;
@@ -118,7 +121,7 @@ export function OfficialChatRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${name} Sigo sohbeti`}
+      accessibilityLabel={`${name} ${badgeLabel ?? 'Sigo sohbeti'}`}
       onPress={onOpen}
       style={rowPressStyle}
     >
@@ -133,6 +136,7 @@ export function OfficialChatRow({
           >
             {name}
           </AppText>
+          {badgeLabel ? <StatusBadge label={badgeLabel} tone="accent" /> : null}
           {row.is_vip ? <StatusBadge label="VIP" tone="accent" /> : null}
           <View style={{ flex: 1 }} />
           <AppText variant="small" color={unread ? colors.accent : colors.muted}>
@@ -180,10 +184,13 @@ export function TicketRow({
   row,
   onOpen,
   onImpersonate,
+  badgeLabel,
 }: {
   row: SupportInboxRow;
   onOpen: () => void;
   onImpersonate?: () => void;
+  /** Satırın türünü belirten kısa etiket (örn. "Destek"). */
+  badgeLabel?: string;
 }) {
   const name = rowName(row);
   const status = ticketStatus(row.ticket_status);
@@ -192,7 +199,7 @@ export function TicketRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${name} destek talebi`}
+      accessibilityLabel={`${name} ${badgeLabel ?? 'destek talebi'}`}
       onPress={onOpen}
       style={rowPressStyle}
     >
@@ -200,6 +207,7 @@ export function TicketRow({
       {onImpersonate ? <ImpersonateIconButton onPress={onImpersonate} /> : null}
       <View style={{ flex: 1, gap: 3 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          {badgeLabel ? <StatusBadge label={badgeLabel} tone="accent" /> : null}
           <AppText
             variant="body"
             numberOfLines={1}

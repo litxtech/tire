@@ -284,6 +284,10 @@ export function MediaViewerModal({
           showsHorizontalScrollIndicator={false}
           keyExtractor={(item) => item.id}
           initialScrollIndex={startIndex}
+          initialNumToRender={3}
+          maxToRenderPerBatch={3}
+          windowSize={5}
+          updateCellsBatchingPeriod={40}
           getItemLayout={(_, itemIndex) => ({
             length: width,
             offset: width * itemIndex,

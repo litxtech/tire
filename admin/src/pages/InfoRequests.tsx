@@ -22,6 +22,7 @@ import {
   Pager,
   Segmented,
   Stat,
+  Tabs,
 } from '../components/ui';
 import {
   CreateInfoRequestModal,
@@ -30,6 +31,8 @@ import {
   InfoRequestTable,
 } from '../components/InfoRequests';
 import { InfoFieldCatalogModal } from '../components/InfoFieldCatalog';
+import { InfoRequestCampaignModal } from '../components/InfoRequestCampaignModal';
+import { InfoContactsDirectory } from '../components/InfoContactsDirectory';
 import { useAuth } from '../auth/AuthProvider';
 import { useAsync, useDebouncedValue } from '../lib/hooks';
 import { friendlyError, rpc } from '../lib/rpc';
@@ -88,7 +91,7 @@ function UserPickerModal({
   );
 
   return (
-    <Modal open title="Kullanıcı seç" subtitle="Kime kimlik veya banka bilgisi talebi göndereceksin?" onClose={onClose}>
+    <Modal open title="Kullanıcı seç" subtitle="Kime bilgi talebi (kimlik, banka, kripto, WhatsApp) göndereceksin?" onClose={onClose}>
       <Field label="Arama" hint="Kullanıcı adı, ad soyad veya e-posta.">
         <input
           className="input"
@@ -143,7 +146,16 @@ export function InfoRequests() {
   const [picking, setPicking] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [creatingFor, setCreatingFor] = useState<PickRow | null>(null);
+  const [campaignOpen, setCampaignOpen] = useState(false);
   const debouncedSearch = useDebouncedValue(search);
+  /**
+   * `tab=directory`: gönderilen WhatsApp numaraları ve kripto adreslerinin
+   * rehber görünümü (yalnız manage yetkisiyle). Bildirim bağlantısı
+   * `/admin/info-requests?tab=directory&request=<id>` bu sekmeyi açar ve ilgili
+   * kartı vurgular; `request` varsa talep detayı da açılır.
+   */
+  const tab: 'requests' | 'directory' =
+    canManage && params.get('tab') === 'directory' ? 'directory' : 'requests';
 
   const query = useAsync<InfoListResult>(
     () =>
@@ -184,6 +196,21 @@ export function InfoRequests() {
     updateParam('request', null);
   }
 
+  function switchTab(next: 'requests' | 'directory') {
+    if (next === tab) return;
+    setOpenId(null);
+    setParams(
+      (prev) => {
+        const updated = new URLSearchParams(prev);
+        if (next === 'directory') updated.set('tab', 'directory');
+        else updated.delete('tab');
+        updated.delete('request');
+        return updated;
+      },
+      { replace: true },
+    );
+  }
+
   function exportListPdf() {
     if (!query.data) return;
     const doc = infoRequestListPdfDoc(query.data, me?.username ?? '—', {
@@ -208,8 +235,8 @@ export function InfoRequests() {
   return (
     <>
       <PageHeader
-        title="Kimlik / Banka Talepleri"
-        subtitle="Yöneticinin kullanıcıdan talep ettiği kimlik ve banka bilgilerinin kuyruğu. Liste maskelidir; ham değer tekil pencerede açılır."
+        title="Kimlik / Banka / Kripto / WhatsApp Talepleri"
+        subtitle="Yöneticinin kullanıcıdan talep ettiği kimlik, banka, kripto ödeme adresi ve WhatsApp numarası bilgilerinin kuyruğu. Talepler listesi maskelidir; gönderilen iletişim bilgileri Rehber sekmesinde toplanır."
         actions={
           <div className="row gap wrap">
             {canFields && (
@@ -217,21 +244,56 @@ export function InfoRequests() {
                 <Icon name="list" size={15} /> Alan kataloğu
               </button>
             )}
-            <button className="btn subtle" onClick={exportListPdf} disabled={!query.data?.rows.length}>
-              <Icon name="print" size={15} /> Liste PDF
-            </button>
+            {tab === 'requests' && (
+              <button className="btn subtle" onClick={exportListPdf} disabled={!query.data?.rows.length}>
+                <Icon name="print" size={15} /> Liste PDF
+              </button>
+            )}
             <button className="btn subtle" onClick={query.reload} disabled={query.loading}>
               Yenile
             </button>
+            {canManage && (
+              <button className="btn primary" onClick={() => setCampaignOpen(true)}>
+                <Icon name="users" size={15} /> Toplu talep
+              </button>
+            )}
             {canManage && canPick && (
-              <button className="btn primary" onClick={() => setPicking(true)}>
-                <Icon name="plus" size={15} /> Yeni talep
+              <button className="btn subtle" onClick={() => setPicking(true)}>
+                <Icon name="plus" size={15} /> Tek kişiye talep
               </button>
             )}
           </div>
         }
       />
 
+      {canManage && (
+        <div className="info-page-tabs">
+          <Tabs<'requests' | 'directory'>
+            tabs={[
+              { id: 'requests', label: 'Talepler' },
+              { id: 'directory', label: 'Rehber' },
+            ]}
+            active={tab}
+            onChange={switchTab}
+          />
+          <p className="muted small">
+            {tab === 'directory'
+              ? 'Kullanıcıların gönderdiği WhatsApp numaraları ve kripto adresleri; karta tıklayınca WhatsApp açılır, değer kopyalanır.'
+              : 'Açılan talepler ve gelen beyanların kuyruğu; yeni talebi “Toplu talep” veya “Tek kişiye talep” ile başlat.'}
+          </p>
+        </div>
+      )}
+
+      {tab === 'directory' ? (
+        <InfoContactsDirectory
+          focusRequestId={params.get('request')}
+          onOpenRequest={(requestId) => {
+            setOpenId(requestId);
+            updateParam('request', requestId);
+          }}
+        />
+      ) : (
+        <>
       <div className="stats-grid">
         <Stat label="Bekleyen talep" value={pendingCount} tone={pendingCount ? 'warning' : 'default'} hint="Kullanıcıdan yanıt beklenen" />
         <Stat label="Toplam (filtre)" value={query.data?.total_count ?? 0} hint="Sayfalanan kayıt" />
@@ -265,6 +327,8 @@ export function InfoRequests() {
                 { id: '', label: 'Tümü' },
                 { id: 'identity', label: KIND_LABELS.identity },
                 { id: 'bank', label: KIND_LABELS.bank },
+                { id: 'crypto', label: KIND_LABELS.crypto },
+                { id: 'whatsapp', label: KIND_LABELS.whatsapp },
               ]}
             />
             <select
@@ -354,7 +418,7 @@ export function InfoRequests() {
             }}
             emptyHint={
               canManage
-                ? 'Yeni bir talep açmak için “Yeni talep” düğmesini kullan.'
+                ? 'Yeni bir talep açmak için “Toplu talep” veya “Tek kişiye talep” düğmesini kullan.'
                 : 'Bu filtrelerle eşleşen talep yok.'
             }
           />
@@ -378,8 +442,26 @@ export function InfoRequests() {
         <div className="card-body">
           <p className="muted">
             Talep açmanın en kısa yolu kullanıcı detayı:{' '}
-            <Link to="/users">Kullanıcılar</Link> → kullanıcı → “Kimlik / Banka Talepleri” kartı.
-            Kullanıcıya bildirim ve uygulama içi form oradan düşer.
+            <Link to="/users">Kullanıcılar</Link> → kullanıcı → “Kimlik / Banka / İletişim Talepleri”
+            kartı. Kullanıcıya bildirim ve uygulama içi form oradan düşer.
+          </p>
+          <p className="muted">
+            Kripto ödeme adresi talebinde varlık (USDT / USDC) ve ağ (TRON, Ethereum, Polygon)
+            seçilir; yalnızca ödeme adresi istenir. Talep açılır açılmaz hedef kullanıcıların
+            ekranına kart düşer ve bildirim gider. Kullanıcı karta “Sonra” derse bildirim silinmez;
+            bildirime tekrar dokunduğunda talep formu kendiliğinden açılır. Toplu talep ekranından
+            kadınlara, erkeklere, tüm uygun hesaplara veya tek tek seçilen kullanıcılara
+            gönderilebilir.
+          </p>
+          <p className="muted">
+            WhatsApp numarası talebi için açıklama (ör. görüşme randevusu veya doğrulama notu)
+            yazılabilir; kullanıcı formunda numara ülke koduyla doğrulanır ve bilgi defterine
+            kaydedilmez. Kripto adresi ya da WhatsApp numarası gönderildiğinde yöneticilere bildirim
+            gider; gönderilen değerler <strong>Rehber</strong> sekmesinde en güncel haliyle listelenir.
+            Rehber kartında WhatsApp numarasına tıklamak WhatsApp'ı açar, kopyala düğmesi değeri
+            panoya kopyalar. Rehber ham değerleri yalnızca{' '}
+            <code>users.info_requests.manage</code> yetkisiyle gösterir ve her görüntüleme denetim
+            kaydına yazılır.
           </p>
           <p className="muted">
             Banka bilgisi talep edilen kullanıcılardan belge istenmez; kimlik talebinde KYC
@@ -396,6 +478,8 @@ export function InfoRequests() {
           </p>
         </div>
       </div>
+        </>
+      )}
 
       {picking && (
         <UserPickerModal
@@ -414,7 +498,14 @@ export function InfoRequests() {
           onCreated={(row) => {
             query.reload();
             setOpenId(row.id);
+            updateParam('request', row.id);
           }}
+        />
+      )}
+      {campaignOpen && (
+        <InfoRequestCampaignModal
+          onClose={() => setCampaignOpen(false)}
+          onCreated={() => query.reload()}
         />
       )}
       {openId && (

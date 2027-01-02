@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
@@ -32,6 +33,14 @@ function statusBodyKey(status: string): TranslationKey {
 }
 
 export default function AgencyStatusScreen() {
+  return (
+    <FeatureGuard feature="agency.status" fallback="/agency">
+      <AgencyStatusScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyStatusScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const { credentials } = useLocalSearchParams<{ credentials?: string }>();

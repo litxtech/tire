@@ -146,7 +146,9 @@ function StoryViewerByAuthor({
 export default function StoryViewerScreen() {
   return (
     <FeatureGuard feature="stories.enabled">
-      <StoryViewerRoute />
+      <FeatureGuard feature="stories.viewer_screen" fallback="/">
+        <StoryViewerRoute />
+      </FeatureGuard>
     </FeatureGuard>
   );
 }

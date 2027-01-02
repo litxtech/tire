@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, type Href } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
 import { Badge } from '@/components/ui/Badge';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
+import { useAdminTabGate } from '@/features/admin/tabGate';
 import {
   adminPlatformInvites,
   type AdminPlatformInviteRow,
@@ -189,7 +190,10 @@ export default function AdminPlatformInvitesScreen() {
 
   const [search, setSearch] = useState('');
   const debounced = useDebouncedValue(search.trim(), 350);
-  const [tab, setTab] = useState<SourceTab>('all');
+  const [rawTab, setTab] = useState<SourceTab>('all');
+  const canTab = useAdminTabGate('platform_invites');
+  const visibleTabs = useMemo(() => TABS.filter((item) => canTab(item.value)), [canTab]);
+  const tab = (canTab(rawTab) ? rawTab : visibleTabs[0]?.value ?? rawTab) as SourceTab;
   const [offset, setOffset] = useState(0);
 
   const load = useCallback(
@@ -210,7 +214,7 @@ export default function AdminPlatformInvitesScreen() {
   const searchTerm = debounced.length >= 2 ? debounced : '';
   const singleCharHint = search.trim().length === 1;
 
-  const tabsWithCounts = TABS.map((item) => ({
+  const tabsWithCounts = visibleTabs.map((item) => ({
     ...item,
     label:
       item.value === 'all'

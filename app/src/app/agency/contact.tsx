@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
@@ -40,6 +41,14 @@ type RequestScope = 'mine' | 'agency';
  * bildirimleriyle iletilir. Banka bilgileri bu formda istenmez.
  */
 export default function AgencyContactScreen() {
+  return (
+    <FeatureGuard feature="agency.contact" fallback="/agency">
+      <AgencyContactScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyContactScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const params = useLocalSearchParams<{ agencyId?: string }>();

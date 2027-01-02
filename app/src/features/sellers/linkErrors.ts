@@ -12,6 +12,8 @@ export function linkErrorKey(error: unknown): TranslationKey {
   if (code === 'order_cancelled') return 'fastcoin.order.cancelledHint';
   if (code === 'method_not_link') return 'fastcoin.orderMethodMissing';
   if (code === 'card_unavailable') return 'fastcoin.offer.cardUnavailable';
+  if (code === 'payment_ambiguous' || code === 'timeout') return 'wallet.paymentUnconfirmed';
+  if (code === 'card_route_lookup_failed') return 'wallet.paymentPageUnavailable';
   if (
     code === 'payment_not_configured' ||
     code === 'routing_unavailable' ||

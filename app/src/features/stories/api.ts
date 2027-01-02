@@ -365,7 +365,7 @@ async function requestSettings(): Promise<StorySettings> {
     enabled: raw.enabled !== false,
     maxSegments: Math.max(1, asInt(raw.max_segments, 20)),
     imageMs: Math.max(1000, asInt(raw.image_ms, STORY_SHARD_LIFETIME_MS)),
-    maxVideoSeconds: Math.max(1, asInt(raw.max_video_seconds, 60)),
+    maxVideoSeconds: Math.max(1, asInt(raw.max_video_seconds, 180)),
     maxImageBytes: Math.max(1, asInt(raw.max_image_bytes, 8 * 1024 * 1024)),
     maxVideoBytes: Math.max(1, asInt(raw.max_video_bytes, 40 * 1024 * 1024)),
     dailyLimit: Math.max(0, asInt(raw.daily_limit, 20)),

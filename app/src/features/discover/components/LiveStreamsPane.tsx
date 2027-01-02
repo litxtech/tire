@@ -268,6 +268,10 @@ export function LiveStreamsPane({
         keyExtractor={liveKey}
         renderItem={renderItem}
         numColumns={columns}
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={5}
+        updateCellsBatchingPeriod={40}
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         columnWrapperStyle={styles.column}

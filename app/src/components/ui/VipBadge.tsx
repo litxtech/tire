@@ -2,6 +2,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
 import { Animated, AppState, Easing, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useDecorativeMotion } from '@/hooks/useDecorativeMotion';
 import { AppText } from './AppText';
 import { VIP_COLORS, VIP_GOLD_GRADIENT } from '@/features/vip/vipTheme';
 
@@ -120,11 +121,15 @@ function releaseVipAnimations(): void {
 export function VipBadge({ size = 'sm', iconOnly = false, animated = false, style }: VipBadgeProps) {
   const dims = SIZES[size];
 
+  // Paylaşılan VIP rozet döngüleri yalnızca ekran odaktayken ve uygulama ön
+  // plandayken döner; arka plana kalan sayfalardaki rozetler durur.
+  const motion = useDecorativeMotion();
+
   useEffect(() => {
-    if (!animated) return undefined;
+    if (!animated || !motion) return undefined;
     retainVipAnimations();
     return () => releaseVipAnimations();
-  }, [animated]);
+  }, [animated, motion]);
 
   const badge = (
     <LinearGradient

@@ -4,13 +4,16 @@ import {
   DefaultTheme,
   Stack,
   ThemeProvider as NavigationThemeProvider,
+  type ErrorBoundaryProps,
 } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo } from 'react';
 import { Dimensions, LogBox, Platform, View } from 'react-native';
 import { LaunchSplashHost } from '@/components/ui/LaunchSplash';
+import { RootErrorBoundary } from '@/components/ui/RootErrorBoundary';
 import { colors, isDarkTheme, type ThemeMode } from '@/constants/theme';
 import { ActivityTracker } from '@/features/activity/ActivityTracker';
+import { AutoLocationTracker } from '@/features/maps/AutoLocationTracker';
 import { AppLaunchProvider } from '@/features/appLaunch';
 import { AppLayoutProvider } from '@/features/appLayout';
 import { LaunchUpdateGate } from '@/features/appUpdate/LaunchUpdateGate';
@@ -21,14 +24,20 @@ import { SessionGuard } from '@/features/auth/SessionGuard';
 import { CampaignMediaHost, CampaignWebHost } from '@/features/campaigns';
 import { CallProvider } from '@/features/calls/CallContext';
 import { CallStageProvider } from '@/features/calls/CallStage';
+import { RoomVoiceSessionProvider } from '@/features/roomVoice/RoomVoiceSession';
+import { RoomMusicHost } from '@/features/roomVoice/RoomMusicHost';
 import { CallTones } from '@/features/calls/CallTones';
 import { OfflineCallCard } from '@/features/calls/components/OfflineCallCard';
+import { MissedCallReturnCard } from '@/features/calls/components/MissedCallReturnCard';
 import { CallPreferencesProvider } from '@/features/calls/preferences';
 import { WelcomeBonusCelebration } from '@/features/coins/components/WelcomeBonusCelebration';
 import { FeatureControlsProvider } from '@/features/featureControls';
 import { UploadBanner } from '@/features/feed/UploadBanner';
 import { FramesSync } from '@/features/frames/FramesSync';
 import { GiftBroadcastHost } from '@/features/gifts/GiftBroadcastHost';
+import { AnnouncementGate } from '@/features/announcements/AnnouncementGate';
+import { InfoRequestCardHost } from '@/features/infoRequests/InfoRequestCardHost';
+import { CommissionIntroGate } from '@/features/guide/CommissionIntroGate';
 import { AgencyShellGate } from '@/features/identitySwitch/AgencyShellGate';
 import { ImpersonationBanner } from '@/features/impersonation/ImpersonationBanner';
 import { PolicyConsentGate } from '@/features/legal/PolicyConsentGate';
@@ -43,6 +52,7 @@ import { PresenceHeartbeat } from '@/features/presence/PresenceHeartbeat';
 import { UserPreviewProvider } from '@/features/profile/UserPreviewProvider';
 import { ScreenshotAttemptMonitor } from '@/features/security/ScreenshotAttemptMonitor';
 import { StoryUploadBanner } from '@/features/stories/components/StoryUploadBanner';
+import { StoryRingSync } from '@/features/stories/StoryRingSync';
 import { SupportChannelsProvider } from '@/features/support/SupportChannelsProvider';
 import { AttributionGate } from '@/features/referrals/AttributionGate';
 import { ThemeProvider, useTheme } from '@/features/theme/ThemeProvider';
@@ -130,6 +140,7 @@ function AppShell() {
             <SessionGuard />
             <PushBridge />
             <ActivityTracker />
+            <AutoLocationTracker />
             <AttributionGate />
             <PolicyConsentGate />
             <AppLaunchGate />
@@ -139,10 +150,12 @@ function AppShell() {
                 <PresenceHeartbeat />
                 <FramesSync />
                 <VipSync />
+                <StoryRingSync />
                 <StatusBar style={isDarkTheme(mode) ? 'light' : 'dark'} />
                 <NavigationThemeProvider value={navTheme}>
                   <BadgeInfoProvider>
                   <UserPreviewProvider>
+                    <RoomVoiceSessionProvider>
                     <Stack
                       key={mode}
                       screenOptions={{
@@ -192,6 +205,23 @@ function AppShell() {
                           contentStyle: { backgroundColor: '#080A0D' },
                         }}
                       />
+                      {/*
+                        Grup sesli sohbet salonu: görünüm kök katmandaki sesli
+                        oturum portalında çizilir, bu rota yalnızca yığın
+                        çapasıdır. Animasyonsuz açılıp kapanır: girişte salon
+                        anında gelir, çıkışta rota geri alınırken boş rota
+                        zemini (beyaz ekran) hiç görünmez; salon katmanı kendi
+                        kısa solmasıyla çekilir. Kaydırarak yarıda kapanmasın
+                        diye jest kapalı; çıkış "Ayrıl" / kapat düğmesiyle olur.
+                      */}
+                      <Stack.Screen
+                        name="rooms/voice/[id]"
+                        options={{
+                          animation: 'none',
+                          gestureEnabled: false,
+                          contentStyle: { backgroundColor: colors.background },
+                        }}
+                      />
                       {/* Akıştaki video/foto'ya dokununca tam ekran izleyici
                           yumuşak kaydırma yerine hızlı bir geçişle açılır. */}
                       <Stack.Screen
@@ -227,6 +257,7 @@ function AppShell() {
                         options={{ animation: 'default', gestureEnabled: true }}
                       />
                     </Stack>
+                    </RoomVoiceSessionProvider>
                   </UserPreviewProvider>
                   </BadgeInfoProvider>
                   <AgencyShellGate />
@@ -239,7 +270,18 @@ function AppShell() {
                   <StoryUploadBanner />
                   <GiftBroadcastHost />
                   <OfflineCallCard />
+                  <MissedCallReturnCard />
                   <WelcomeBonusCelebration />
+                  {/* Platform komisyon tanıtım kartları: okunana kadar bir kez
+                      otomatik gösterilir; Ayarlar'dan istenirse tekrar açılır. */}
+                  <CommissionIntroGate />
+                  {/* Yöneticinin yayınladığı tam ekran açılır duyurular: kapatılınca
+                      aynı sürüm bir daha gösterilmez. Tanıtım kartları açıkken bekler. */}
+                  <AnnouncementGate />
+                  {/* Yöneticinin istediği kripto ödeme adresi için ekran üstü
+                      talep kartı: "Sonra" denirse sessizleşir, bildirimden
+                      dokununca talep formu kendiliğinden açılır. */}
+                  <InfoRequestCardHost />
                   {/* Kampanya bannerının web hedefi uygulama içinde açılır; bağlantısız
                       pencerenin görseli/videosu tam ekran açılır. */}
                   <CampaignWebHost />
@@ -257,6 +299,9 @@ function AppShell() {
       </SupportChannelsProvider>
       </AppLayoutProvider>
       </FeatureControlsProvider>
+      {/* Grup müziği tek kök oynatıcıdan çalar: uygulama açılışında hazırlanır,
+          sohbet/salon/video penceresi arasında değişmeden devam eder. */}
+      <RoomMusicHost />
       <LaunchSplashHost />
     </View>
   );
@@ -270,4 +315,12 @@ export default function RootLayout() {
       </ThemeProvider>
     </I18nProvider>
   );
+}
+
+/**
+ * Kök hata sınırı: herhangi bir ekran veya sağlayıcı çizim sırasında hata
+ * fırlatırsa uygulama kapanmak yerine güvenli "Tekrar dene" ekranını gösterir.
+ */
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  return <RootErrorBoundary {...props} />;
 }

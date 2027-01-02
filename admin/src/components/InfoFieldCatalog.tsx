@@ -48,7 +48,7 @@ import {
 
 type View = 'list' | 'field' | 'group' | 'confirm';
 
-const GROUP_KEYS = ['identity', 'contact', 'account', 'tax', 'documents', 'custom'];
+const GROUP_KEYS = ['identity', 'contact', 'account', 'tax', 'documents', 'custom', 'crypto', 'whatsapp'];
 const FIELD_TYPES = Object.keys(FIELD_TYPE_LABELS);
 
 /** Alan tipinin kullanıcı tarafında ne anlama geldiği. */
@@ -85,7 +85,14 @@ function emptyDraft(kind: InfoKind): Draft {
     key: '',
     labelTr: '',
     labelEn: '',
-    groupKey: kind === 'bank' ? 'account' : 'identity',
+    groupKey:
+      kind === 'bank'
+        ? 'account'
+        : kind === 'crypto'
+          ? 'crypto'
+          : kind === 'whatsapp'
+            ? 'whatsapp'
+            : 'identity',
     fieldType: 'text',
     required: false,
     maxLength: '',

@@ -469,7 +469,7 @@ export function JsonBlock({ value }: { value: unknown }) {
   return <pre className="json">{text}</pre>;
 }
 
-function copyToClipboard(value: string): Promise<boolean> {
+export function copyToClipboard(value: string): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
     return navigator.clipboard
       .writeText(value)

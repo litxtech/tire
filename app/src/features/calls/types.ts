@@ -1,5 +1,11 @@
 import type { PublicProfile } from '@/features/profile/types';
 
+export const PENDING_CALL_PREFIX = 'pending-';
+
+export function isPendingCallId(id: string): boolean {
+  return id.startsWith(PENDING_CALL_PREFIX);
+}
+
 export type CallStatus =
   | 'ringing'
   | 'accepted'

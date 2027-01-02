@@ -46,10 +46,16 @@ import type { AgencyRow, PersonView } from '@/features/admin/command/types';
 import { fmtDateTime, fmtNumber } from '@/features/admin/format';
 import { useAdminQuery } from '@/features/admin/hooks';
 import {
+  INFO_CRYPTO_ASSET_OPTIONS,
+  INFO_CRYPTO_NETWORK_OPTIONS,
   createInfoRequest,
   fetchInfoRequestCatalog,
+  infoCryptoAssetLabel,
+  infoCryptoNetworkLabel,
   infoFieldLabel,
   infoGroupLabel,
+  type InfoCryptoAsset,
+  type InfoCryptoNetwork,
   type InfoFieldDef,
 } from '@/features/admin/infoRequests';
 import { accountStatus, adminRole, kycStatus } from '@/features/admin/labels';
@@ -70,6 +76,7 @@ import {
 } from '@/features/admin/ui';
 import { UserRestrictionsSheet } from '@/features/admin/UserRestrictionsSheet';
 import { useImpersonationStart } from '@/features/impersonation/useImpersonationStart';
+import { isStrongPassword } from '@/features/auth/validation';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -102,13 +109,26 @@ const KYC_OPTIONS = [
 
 const AUTH_OPTIONS = [
   { value: 'email', label: 'E-posta değiştir' },
-  { value: 'recovery', label: 'Şifre sıfırlama' },
+  { value: 'password', label: 'Şifre değiştir' },
+  { value: 'recovery', label: 'Sıfırlama gönder' },
 ];
 
 const INFO_KIND_OPTIONS = [
   { value: 'bank', label: 'Banka hesabı' },
   { value: 'identity', label: 'Kimlik bilgileri' },
+  { value: 'crypto', label: 'Kripto adresi' },
+  { value: 'whatsapp', label: 'WhatsApp numarası' },
 ];
+
+const INFO_CRYPTO_ASSET_OPTIONS_FLAT = INFO_CRYPTO_ASSET_OPTIONS.map((option) => ({
+  value: option.key,
+  label: option.label,
+}));
+
+const INFO_CRYPTO_NETWORK_OPTIONS_FLAT = INFO_CRYPTO_NETWORK_OPTIONS.map((option) => ({
+  value: option.key,
+  label: `${option.label} (${option.standard})`,
+}));
 
 const DUE_OPTIONS = [
   { value: '7', label: '7 gün' },
@@ -117,13 +137,15 @@ const DUE_OPTIONS = [
   { value: '', label: 'Süre yok' },
 ];
 
+type InfoKind = 'bank' | 'identity' | 'crypto' | 'whatsapp';
+
 /** Hızlı talep ön ayarları — InfoRequestQuickActions ile aynı standart alanlar. */
-const QUICK_INFO_FIELDS: Record<'bank' | 'identity', string[]> = {
+const QUICK_INFO_FIELDS: Record<InfoKind, string[]> = {
   bank: ['account_holder', 'bank_name', 'iban', 'bank_country', 'swift_bic'],
   identity: ['full_name', 'national_id'],
+  crypto: ['crypto_address'],
+  whatsapp: ['whatsapp_number'],
 };
-
-type InfoKind = 'bank' | 'identity';
 type AgencyVerifyTarget = 'verified' | 'rejected' | 'pending' | 'unverified';
 
 interface AgencyVerifyActionMeta {
@@ -370,6 +392,8 @@ function AdminProfilePanelInner({
   const [kycNext, setKycNext] = useState<'verified' | 'rejected' | 'resubmission_required'>('verified');
   const [authAction, setAuthAction] = useState<AdminAuthAction>('email');
   const [emailDraft, setEmailDraft] = useState('');
+  const [passwordDraft, setPasswordDraft] = useState('');
+  const [passwordConfirmDraft, setPasswordConfirmDraft] = useState('');
   const [selectedCall, setSelectedCall] = useState<CallRow | null>(null);
   const [infoKind, setInfoKind] = useState<InfoKind>('bank');
   const [infoDropped, setInfoDropped] = useState<string[]>([]);
@@ -377,6 +401,8 @@ function AdminProfilePanelInner({
   const [infoMessage, setInfoMessage] = useState('');
   const [infoDueDays, setInfoDueDays] = useState('7');
   const [infoRequireDocs, setInfoRequireDocs] = useState(false);
+  const [infoCryptoAsset, setInfoCryptoAsset] = useState<InfoCryptoAsset>('usdt');
+  const [infoCryptoNetwork, setInfoCryptoNetwork] = useState<InfoCryptoNetwork>('tron');
   const [agencyAction, setAgencyAction] = useState<{
     agencyId: string;
     agencyName: string;
@@ -473,10 +499,15 @@ function AdminProfilePanelInner({
   const reloadCatalog = catalogQuery.reload;
 
   const infoFields = useMemo<InfoFieldDef[]>(
-    () => catalogQuery.data?.[infoKind] ?? [],
+    () =>
+      infoKind === 'crypto' || infoKind === 'whatsapp'
+        ? []
+        : catalogQuery.data?.[infoKind] ?? [],
     [catalogQuery.data, infoKind]
   );
   const infoSelectedKeys = useMemo(() => {
+    if (infoKind === 'crypto') return ['crypto_address'];
+    if (infoKind === 'whatsapp') return ['whatsapp_number'];
     const wanted = new Set<string>([
       ...QUICK_INFO_FIELDS[infoKind],
       ...infoFields.filter((field) => field.required).map((field) => field.key),
@@ -487,9 +518,10 @@ function AdminProfilePanelInner({
     }
     return infoFields.filter((field) => wanted.has(field.key)).map((field) => field.key);
   }, [infoKind, infoFields, infoExtra, infoDropped]);
-  const infoMissingRequired = infoFields.filter(
-    (field) => field.required && !infoSelectedKeys.includes(field.key)
-  );
+  const infoMissingRequired =
+    infoKind === 'crypto' || infoKind === 'whatsapp'
+      ? []
+      : infoFields.filter((field) => field.required && !infoSelectedKeys.includes(field.key));
 
   const detailName = detail
     ? [detail.first_name, detail.last_name].filter(Boolean).join(' ').trim()
@@ -520,6 +552,8 @@ function AdminProfilePanelInner({
     setError(null);
     setReason('');
     setEmailDraft('');
+    setPasswordDraft('');
+    setPasswordConfirmDraft('');
     setAgencyAction(null);
   }, [busy]);
 
@@ -764,18 +798,38 @@ function AdminProfilePanelInner({
       setError('Geçerli bir e-posta adresi girin.');
       return;
     }
+    if (authAction === 'password') {
+      if (!isStrongPassword(passwordDraft) || passwordDraft.length > 72) {
+        setError('Şifre 8-72 karakter olmalı ve en az bir harf ile bir rakam içermelidir.');
+        return;
+      }
+      if (passwordDraft !== passwordConfirmDraft) {
+        setError('Şifreler eşleşmiyor.');
+        return;
+      }
+    }
     setBusy(true);
     setError(null);
     try {
-      await adminAuthAction(authAction, target.id, trimmed, authAction === 'email' ? email : undefined);
+      await adminAuthAction(
+        authAction,
+        target.id,
+        trimmed,
+        authAction === 'email' ? email : undefined,
+        authAction === 'password' ? passwordDraft : undefined
+      );
       setBusy(false);
       setView('main');
       setReason('');
       setEmailDraft('');
+      setPasswordDraft('');
+      setPasswordConfirmDraft('');
       setNotice(
         authAction === 'email'
           ? 'E-posta adresi güncellendi.'
-          : 'Şifre sıfırlama e-postası gönderildi.'
+          : authAction === 'password'
+            ? 'Kullanıcının şifresi değiştirildi; yeni şifreyle giriş yapabilir.'
+            : 'Şifre sıfırlama e-postası gönderildi.'
       );
       notifyChanged();
     } catch (caught) {
@@ -806,7 +860,8 @@ function AdminProfilePanelInner({
   };
 
   const submitInfo = async () => {
-    if (busy || !catalogQuery.data) return;
+    const infoForced = infoKind === 'crypto' || infoKind === 'whatsapp';
+    if (busy || (!infoForced && !catalogQuery.data)) return;
     if (infoSelectedKeys.length === 0) {
       setError('En az bir alan seçmelisin.');
       return;
@@ -821,17 +876,28 @@ function AdminProfilePanelInner({
       await createInfoRequest({
         userId: target.id,
         kind: infoKind,
-        fields: infoSelectedKeys,
+        fields:
+          infoKind === 'crypto'
+            ? ['crypto_address']
+            : infoKind === 'whatsapp'
+              ? ['whatsapp_number']
+              : infoSelectedKeys,
         message: infoMessage.trim() || null,
         dueDays: infoDueDays ? Number(infoDueDays) : null,
         requireDocuments: infoKind === 'identity' ? infoRequireDocs : false,
+        cryptoAsset: infoKind === 'crypto' ? infoCryptoAsset : null,
+        cryptoNetwork: infoKind === 'crypto' ? infoCryptoNetwork : null,
       });
       setBusy(false);
       setView('main');
       setNotice(
         infoKind === 'bank'
           ? 'Banka bilgisi talebi gönderildi; kullanıcıya bildirim iletildi.'
-          : 'Kimlik bilgisi talebi gönderildi; kullanıcıya bildirim iletildi.'
+          : infoKind === 'crypto'
+            ? 'Kripto ödeme adresi talebi gönderildi; kullanıcının ekranına kart düştü ve bildirim iletildi.'
+            : infoKind === 'whatsapp'
+              ? 'WhatsApp numarası talebi gönderildi; kullanıcının ekranına kart düştü ve bildirim iletildi.'
+              : 'Kimlik bilgisi talebi gönderildi; kullanıcıya bildirim iletildi.'
       );
       notifyChanged();
     } catch (caught) {
@@ -1249,11 +1315,13 @@ function AdminProfilePanelInner({
                 <AdminActionRow
                   icon="mail"
                   tone="neutral"
-                  label="E-posta değiştir / şifre sıfırla"
-                  hint="Kullanıcının giriş e-postasını güncelleyin veya sıfırlama gönderin."
+                  label="E-posta / şifre değiştir"
+                  hint="Giriş e-postasını veya şifreyi doğrudan güncelleyin ya da sıfırlama gönderin."
                   onPress={() => {
                     setAuthAction('email');
                     setEmailDraft(detail?.email ?? '');
+                    setPasswordDraft('');
+                    setPasswordConfirmDraft('');
                     setReason('');
                     openView('auth');
                   }}
@@ -1562,13 +1630,15 @@ function AdminProfilePanelInner({
   const renderAuth = () => (
     <>
       <InfoBanner>
-        E-posta değişikliği kullanıcı hesabını doğrudan günceller; şifre sıfırlama kullanıcıya
-        e-posta gönderir.
+        E-posta ve doğrudan şifre değişikliği kullanıcı hesabını anında günceller; sıfırlama
+        seçeneği kullanıcıya e-posta gönderir.
       </InfoBanner>
       <SegmentedControl
         options={AUTH_OPTIONS}
         value={authAction}
-        onChange={(value) => setAuthAction(value === 'recovery' ? 'recovery' : 'email')}
+        onChange={(value) =>
+          setAuthAction(value === 'recovery' ? 'recovery' : value === 'password' ? 'password' : 'email')
+        }
       />
       {authAction === 'email' ? (
         <View style={{ gap: spacing.xs }}>
@@ -1585,6 +1655,42 @@ function AdminProfilePanelInner({
             keyboardType="email-address"
             style={styles.textInput}
           />
+        </View>
+      ) : null}
+      {authAction === 'password' ? (
+        <View style={{ gap: spacing.xs }}>
+          <AppText variant="caption" color={colors.textSecondary}>
+            Yeni şifre
+          </AppText>
+          <TextInput
+            value={passwordDraft}
+            onChangeText={setPasswordDraft}
+            placeholder="En az 8 karakter, harf ve rakam"
+            placeholderTextColor={colors.muted}
+            autoCapitalize="none"
+            autoCorrect={false}
+            secureTextEntry
+            textContentType="newPassword"
+            style={styles.textInput}
+          />
+          <AppText variant="caption" color={colors.textSecondary}>
+            Yeni şifre (tekrar)
+          </AppText>
+          <TextInput
+            value={passwordConfirmDraft}
+            onChangeText={setPasswordConfirmDraft}
+            placeholder="Yeni şifreyi tekrar yazın"
+            placeholderTextColor={colors.muted}
+            autoCapitalize="none"
+            autoCorrect={false}
+            secureTextEntry
+            textContentType="newPassword"
+            style={styles.textInput}
+          />
+          <AppText variant="small" color={colors.muted}>
+            Şifre doğrudan kaydedilir; açık oturumlar kapanmaz. Gerekirse Oturumları sonlandır
+            işlemini ayrıca uygulayın.
+          </AppText>
         </View>
       ) : null}
       {reasonField('İşlem nedeni (zorunlu, en az 3 karakter)', 'Örn. kullanıcı talebiyle…', true)}
@@ -1615,26 +1721,80 @@ function AdminProfilePanelInner({
     const intro =
       infoKind === 'bank'
         ? 'Seçtiğin alanlar kullanıcının uygulamasındaki "Bilgi Talepleri" ekranında tek forma düşer ve bildirim gider. Kullanıcı IBAN gibi alanları kendi doldurur; sen banka kartında ham değeri görürsün.'
-        : 'Kimlik alanları kullanıcıdan beyan olarak istenir. İstersen KYC belge yüklemesini de zorunlu tut; kullanıcı doğrudan kimlik doğrulama akışına yönlendirilir.';
+        : infoKind === 'crypto'
+          ? 'Seçtiğin varlık ve ağ için kullanıcıdan ödeme adresi istenir. Talep açılır açılmaz kullanıcının ekranına kart düşer ve bildirim gider; kullanıcı “Sonra” derse bildirime tekrar dokunduğunda form kendiliğinden açılır.'
+          : infoKind === 'whatsapp'
+            ? 'Kullanıcıdan ülke koduyla WhatsApp numarası istenir. Talep açılır açılmaz ekranına bilgi kartı düşer ve bildirim gider; kullanıcı “Sonra” derse bildirime tekrar dokunduğunda form kendiliğinden açılır.'
+            : 'Kimlik alanları kullanıcıdan beyan olarak istenir. İstersen KYC belge yüklemesini de zorunlu tut; kullanıcı doğrudan kimlik doğrulama akışına yönlendirilir.';
     return (
       <>
         <SegmentedControl
           options={INFO_KIND_OPTIONS}
           value={infoKind}
           onChange={(value) => {
-            setInfoKind(value === 'identity' ? 'identity' : 'bank');
+            setInfoKind(
+              value === 'identity'
+                ? 'identity'
+                : value === 'crypto'
+                  ? 'crypto'
+                  : value === 'whatsapp'
+                    ? 'whatsapp'
+                    : 'bank'
+            );
             setInfoDropped([]);
             setInfoExtra([]);
           }}
         />
         <InfoBanner>{intro}</InfoBanner>
-        {!catalogQuery.data && !catalogQuery.error ? (
+        {infoKind === 'crypto' ? (
+          <>
+            <View style={{ gap: spacing.xs }}>
+              <AppText variant="caption" color={colors.textSecondary}>
+                Kripto varlık
+              </AppText>
+              <ChipBar
+                options={INFO_CRYPTO_ASSET_OPTIONS_FLAT}
+                value={infoCryptoAsset}
+                onChange={(value) => setInfoCryptoAsset(value === 'usdc' ? 'usdc' : 'usdt')}
+                scroll={false}
+              />
+            </View>
+            <View style={{ gap: spacing.xs }}>
+              <AppText variant="caption" color={colors.textSecondary}>
+                Ağ
+              </AppText>
+              <ChipBar
+                options={INFO_CRYPTO_NETWORK_OPTIONS_FLAT}
+                value={infoCryptoNetwork}
+                onChange={(value) =>
+                  setInfoCryptoNetwork(
+                    value === 'ethereum' ? 'ethereum' : value === 'polygon' ? 'polygon' : 'tron'
+                  )
+                }
+                scroll={false}
+              />
+            </View>
+            <InfoBanner>
+              Kullanıcıya {infoCryptoAssetLabel(infoCryptoAsset)} ·{' '}
+              {infoCryptoNetworkLabel(infoCryptoNetwork)} ödeme adresi sorulur. Yalnızca ödeme
+              adresi istenir; farklı ağdaki adres reddedilir.
+            </InfoBanner>
+          </>
+        ) : null}
+        {infoKind === 'whatsapp' ? (
+          <InfoBanner>
+            Kullanıcıdan ülke koduyla geçerli bir WhatsApp numarası istenir (8–15 rakam). Numara bu
+            talebin beyanında saklanır, bilgi defterine kaydedilmez; gönderildiğinde yöneticilere
+            bildirim gider ve Rehber sekmesinde toplanır.
+          </InfoBanner>
+        ) : null}
+        {infoKind !== 'crypto' && infoKind !== 'whatsapp' && !catalogQuery.data && !catalogQuery.error ? (
           <LoadingBlock label="Alan kataloğu yükleniyor…" />
         ) : null}
-        {catalogQuery.error && !catalogQuery.data ? (
+        {infoKind !== 'crypto' && infoKind !== 'whatsapp' && catalogQuery.error && !catalogQuery.data ? (
           <ErrorBlock message={catalogQuery.error} onRetry={reloadCatalog} />
         ) : null}
-        {catalogQuery.data ? (
+        {infoKind !== 'crypto' && infoKind !== 'whatsapp' && catalogQuery.data ? (
           <>
             <View style={{ gap: spacing.xs }}>
               <AppText variant="caption" color={colors.textSecondary}>
@@ -1722,6 +1882,39 @@ function AdminProfilePanelInner({
               {infoSelectedKeys.length} alan seçildi · aynı türde bekleyen bir talep varsa sunucu yeni
               talep açmaz.
             </AppText>
+          </>
+        ) : null}
+        {infoKind === 'crypto' || infoKind === 'whatsapp' ? (
+          <>
+            <View style={{ gap: spacing.xs }}>
+              <AppText variant="caption" color={colors.textSecondary}>
+                Kullanıcıya not (opsiyonel, en fazla {MAX_INFO_MESSAGE} karakter)
+              </AppText>
+              <TextInput
+                value={infoMessage}
+                onChangeText={setInfoMessage}
+                multiline
+                maxLength={MAX_INFO_MESSAGE}
+                placeholder={
+                  infoKind === 'crypto'
+                    ? 'Örn: Ödemeni gönderebilmemiz için adresini iletmen gerekiyor.'
+                    : 'Örn: Görüşme planlaması için WhatsApp numaranı iletmen gerekiyor.'
+                }
+                placeholderTextColor={colors.muted}
+                style={styles.infoMessageInput}
+              />
+            </View>
+            <View style={{ gap: spacing.xs }}>
+              <AppText variant="caption" color={colors.textSecondary}>
+                Yanıt için süre
+              </AppText>
+              <ChipBar
+                options={DUE_OPTIONS}
+                value={infoDueDays}
+                onChange={setInfoDueDays}
+                scroll={false}
+              />
+            </View>
           </>
         ) : null}
       </>
@@ -2005,10 +2198,18 @@ function AdminProfilePanelInner({
       break;
     case 'auth':
       sheetFooter = formFooter(
-        authAction === 'email' ? 'E-postayı güncelle' : 'Sıfırlama e-postası gönder',
+        authAction === 'email'
+          ? 'E-postayı güncelle'
+          : authAction === 'password'
+            ? 'Şifreyi güncelle'
+            : 'Sıfırlama e-postası gönder',
         () => void submitAuth(),
         reasonTrimmed.length >= 3 &&
-          (authAction !== 'email' || emailDraft.trim().length >= 5)
+          (authAction !== 'email' || emailDraft.trim().length >= 5) &&
+          (authAction !== 'password' ||
+            (isStrongPassword(passwordDraft) &&
+              passwordDraft.length <= 72 &&
+              passwordDraft === passwordConfirmDraft))
       );
       break;
     case 'delete':
@@ -2023,7 +2224,7 @@ function AdminProfilePanelInner({
       sheetFooter = formFooter(
         'Talebi gönder',
         () => void submitInfo(),
-        Boolean(catalogQuery.data) &&
+        (infoKind === 'crypto' || infoKind === 'whatsapp' || Boolean(catalogQuery.data)) &&
           infoSelectedKeys.length > 0 &&
           infoMissingRequired.length === 0
       );

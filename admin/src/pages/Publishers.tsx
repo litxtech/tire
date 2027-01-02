@@ -258,10 +258,14 @@ interface PublishersRoom {
  * panel yalnız özeti gösterir, yazmak için sohbet inceleme ekranına bağlanır.
  */
 function PublishersRoomPanel() {
+  const { hasPermission } = useAuth();
+  const canManage = hasPermission('publishers.manage');
   const { data, loading, error, reload } = useAsync<PublishersRoom>(
     () => rpc('admin_publishers_room'),
     [],
   );
+  const [notice, setNotice] = useState<string | null>(null);
+  const [addModerator, setAddModerator] = useState(false);
 
   if (loading && !data) return <Loading label="Yayıncı grubu yükleniyor…" />;
   if (error && !data) return <ErrorBox error={error} onRetry={reload} />;
@@ -280,6 +284,17 @@ function PublishersRoomPanel() {
       subtitle="Onaylı ve elle atanan her yayıncı otomatik eklenir. Oda kullanıcının mesaj listesinde üstte sabit durur; bildirimleri sessiz kanaldan ve kısa bir çalmayla gelir."
       actions={
         <>
+          {canManage && (
+            <button
+              className="btn small primary"
+              onClick={() => {
+                setNotice(null);
+                setAddModerator(true);
+              }}
+            >
+              Yetkili moderatör ekle
+            </button>
+          )}
           <Link className="btn small" to={`/chats?conversation=${data.conversation_id}`}>
             Sohbeti incele
           </Link>
@@ -289,6 +304,7 @@ function PublishersRoomPanel() {
         </>
       }
     >
+      {notice && <div className="alert success">{notice}</div>}
       <KeyValue
         rows={[
           ['Üye', `${data.member_count ?? 0} kişi`],
@@ -304,7 +320,230 @@ function PublishersRoomPanel() {
           ['Oda kimliği', <CopyText value={data.conversation_id} />],
         ]}
       />
+      {addModerator && (
+        <PublishersModeratorModal
+          onClose={() => setAddModerator(false)}
+          onDone={(message) => {
+            setAddModerator(false);
+            setNotice(message);
+            reload();
+          }}
+        />
+      )}
     </Card>
+  );
+}
+
+/**
+ * Dışarıdan yetkili (moderatör) ekleme: yayıncı olmayan bir hesap aranır,
+ * oda rolü 'admin' yapılır ve gruba tanıtım mesajı yazılır. Sunucu tarafı
+ * `admin_publishers_room_add_moderator` hem üyeliği hem mesajı tek çağrıda
+ * atomik olarak kaydeder; dışarıdan seçilen erkek hesap da oda içinde etkin
+ * moderatör olduğu için grup kurallarından muaftır.
+ */
+function PublishersModeratorModal({
+  onClose,
+  onDone,
+}: {
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
+  const [search, setSearch] = useState('');
+  const debounced = useDebouncedValue(search);
+  const term = debounced.trim();
+  const { data, loading } = useAsync<{ rows: SuggestRow[] }>(
+    () => (term.length < 2 ? Promise.resolve({ rows: [] }) : suggestUsers(term, 15)),
+    [term],
+  );
+  const [selected, setSelected] = useState<SuggestRow | null>(null);
+  const [intro, setIntro] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  function pick(user: SuggestRow) {
+    setSelected(user);
+    setActionError(null);
+    setIntro((prev) => {
+      if (prev.trim()) return prev;
+      const handle = user.username ? `@${user.username}` : `@${shortId(user.user_id)}`;
+      return `${handle} — Sigo Yayıncılar grubunun yeni yetkili moderatörü. Soru, öneri ve taleplerinizi kendisine iletebilirsiniz.`;
+    });
+  }
+
+  async function submit() {
+    if (!selected) {
+      setActionError('Önce moderatör yapılacak hesabı seçin.');
+      return;
+    }
+    if (reason.trim().length < 3) {
+      setActionError('Gerekçe en az 3 karakter olmalı.');
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    try {
+      const result = await rpc<{
+        state?: string;
+        intro_sent?: boolean;
+        username?: string | null;
+      }>('admin_publishers_room_add_moderator', {
+        p_user_id: selected.user_id,
+        p_reason: reason.trim(),
+        p_intro: intro.trim() || null,
+      });
+      const handle = result?.username
+        ? `@${result.username}`
+        : `@${selected.username ?? shortId(selected.user_id)}`;
+      const introSent = result?.intro_sent === true;
+      onDone(
+        result?.state === 'existing'
+          ? `${handle} zaten “Sigo Yayıncılar” grubunun moderatörüydü${
+              introSent ? '; tanıtım mesajı gruba gönderildi.' : '.'
+            }`
+          : `${handle} “Sigo Yayıncılar” grubuna yetkili moderatör olarak eklendi${
+              introSent ? ' ve tanıtım mesajı gruba gönderildi.' : '.'
+            }`,
+      );
+    } catch (caught) {
+      setActionError(friendlyError(caught));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open
+      title="Yetkili moderatör ekle"
+      subtitle="Dışarıdan bir hesabı “Sigo Yayıncılar” grubuna moderatör (yetkili) olarak ekle ve gruba tanıt."
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+      footer={
+        <div className="row gap end">
+          <button className="btn subtle" onClick={onClose} disabled={busy}>
+            Vazgeç
+          </button>
+          <button
+            className="btn primary"
+            disabled={busy || !selected || reason.trim().length < 3}
+            onClick={() => void submit()}
+          >
+            {busy ? 'Ekleniyor…' : 'Moderatör yap ve tanıt'}
+          </button>
+        </div>
+      }
+    >
+      {actionError && <div className="alert error">{actionError}</div>}
+      {selected ? (
+        <div className="row gap">
+          <div style={{ flex: 1 }}>
+            <strong>{selected.name ?? selected.username ?? 'Adsız hesap'}</strong>
+            <div className="muted">
+              @{selected.username ?? shortId(selected.user_id)}
+              {selected.country ? ` · ${selected.country}` : ''}
+            </div>
+          </div>
+          <button
+            className="btn small subtle"
+            disabled={busy}
+            onClick={() => {
+              setSelected(null);
+              setSearch('');
+              setActionError(null);
+            }}
+          >
+            Değiştir
+          </button>
+        </div>
+      ) : (
+        <>
+          <Field label="Hesap ara" hint="Yayıncı olmayan bir hesabı da arayabilirsin; en az 2 karakter.">
+            <input
+              className="input"
+              placeholder="Kullanıcı adı, ad veya hesap numarası"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setActionError(null);
+              }}
+            />
+          </Field>
+          {term.length >= 2 && (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Kullanıcı</th>
+                    <th>Hesap</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading && (data?.rows ?? []).length === 0 && (
+                    <tr>
+                      <td colSpan={3} className="muted">
+                        Kullanıcılar aranıyor…
+                      </td>
+                    </tr>
+                  )}
+                  {!loading && (data?.rows ?? []).length === 0 && (
+                    <tr>
+                      <td colSpan={3} className="muted">
+                        Eşleşen kullanıcı bulunamadı.
+                      </td>
+                    </tr>
+                  )}
+                  {(data?.rows ?? []).map((user) => (
+                    <tr key={user.user_id}>
+                      <td>
+                        <strong>{user.name ?? '—'}</strong>
+                        <small className="block muted">
+                          @{user.username ?? shortId(user.user_id)}
+                        </small>
+                      </td>
+                      <td>
+                        <Badge tone={user.account_status === 'active' ? 'green' : 'amber'}>
+                          {user.status_label ?? user.account_status ?? '—'}
+                        </Badge>
+                      </td>
+                      <td>
+                        <button className="btn small primary" onClick={() => pick(user)}>
+                          Seç
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+      <Field label="Gruba tanıtım mesajı" hint="Boş bırakırsan mesaj gönderilmez.">
+        <textarea
+          rows={4}
+          maxLength={4000}
+          placeholder="Ör. @kullanici — Sigo Yayıncılar grubunun yeni yetkili moderatörü."
+          value={intro}
+          onChange={(event) => setIntro(event.target.value)}
+        />
+      </Field>
+      <Field label="Gerekçe" required hint="En az 3 karakter; yönetici işlem geçmişine yazılır.">
+        <input
+          className="input"
+          maxLength={500}
+          placeholder="Ör. Grup düzeni ve yayıncı soruları için yetkili atandı"
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+        />
+      </Field>
+      <InfoBanner tone="info">
+        Kişi gruba “Moderatör” rolüyle eklenir; mesajları silebilir, üye susturabilir ve gerektiğinde
+        çıkarabilir. Dışarıdan seçilen hesap oda içinde etkin moderatör olduğu için grup kuralları ona
+        açılır.
+      </InfoBanner>
+    </Modal>
   );
 }
 

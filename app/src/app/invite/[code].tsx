@@ -25,6 +25,7 @@ import type {
 } from '@/features/referrals/types';
 import type { TranslationKey, TranslationParams } from '@/i18n';
 import { useI18n } from '@/i18n';
+import { FeatureGuard } from '@/features/featureControls';
 import { DataError } from '@/services/dataErrors';
 
 function statusKey(status: string): TranslationKey {
@@ -38,6 +39,14 @@ function statusKey(status: string): TranslationKey {
  * cihazda saklanır.
  */
 export default function InviteLandingScreen() {
+  return (
+    <FeatureGuard feature="invite.landing" fallback="/">
+      <InviteLandingScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function InviteLandingScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();

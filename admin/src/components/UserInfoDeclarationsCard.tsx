@@ -113,7 +113,7 @@ export function UserInfoDeclarationsCard({ userId }: { userId: string }) {
     async () => {
       const [state, catalog] = await Promise.all([
         rpc<DeclarationsData>('admin_user_info_declarations', { p_user_id: userId }),
-        fetchCatalog().catch(() => ({ identity: [], bank: [] }) as InfoCatalog),
+        fetchCatalog().catch(() => ({ identity: [], bank: [], crypto: [], whatsapp: [] }) as InfoCatalog),
       ]);
       return { state, catalog };
     },
@@ -124,7 +124,7 @@ export function UserInfoDeclarationsCard({ userId }: { userId: string }) {
   const labels = useMemo(() => {
     const map: Record<string, string> = { ...NOTEBOOK_LABELS };
     if (!data) return map;
-    for (const kind of ['identity', 'bank'] as InfoKind[]) {
+    for (const kind of ['identity', 'bank', 'crypto', 'whatsapp'] as InfoKind[]) {
       for (const field of (data.catalog[kind] ?? []) as InfoField[]) {
         map[field.key] = field.label_tr || field.label_en || field.key;
       }

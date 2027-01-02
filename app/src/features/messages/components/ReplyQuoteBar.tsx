@@ -8,14 +8,10 @@ import { quotedSummary, quoteThumb } from '../messageSummary';
 import type { ChatMessage, MessageKind } from '../types';
 
 /**
- * Bestecinin üstündeki yanıt şeridi. WhatsApp'ın alıntı çubuğu örnek alındı:
- * ön kenarda ince renkli çubuk, üstte alıntılanan kişinin adı, altta tek
- * satıra kesilen içerik; fotoğraf varsa adın solunda küçük kare önizleme,
- * yoksa türün simgesi. Sağdaki çarpı yanıtı iptal eder, yazılan metne dokunmaz.
- *
- * Şerit iki durumda kullanılır: yanıt verirken ve mesaj düzenlerken. İkinci
- * durumda ad satırı yerine "Mesajı düzenle" yazar, çünkü alıntılanan mesaj
- * kişinin kendisinindir.
+ * Bestecinin üstündeki yanıt/düzenleme şeridi. Modern kart görünümü:
+ * solda kompakt vurgu çubuğu, medya önizlemesi veya gönderen avatarı; üstte
+ * "Yanıtlanan: {isim}" satırı ile kime yanıt verildiği açıkça yazar, altta
+ * iki satıra kadar alıntı özeti görünür. Sağdaki yuvarlak çarpı iptal eder.
  *
  * stiller bileşenin içinde kurulur: palet `colors` nesnesinin üstüne yazılarak
  * değiştiği için modül seviyesine kaçırılan renk, tema değişince bayat kalır.
@@ -45,46 +41,77 @@ export function ReplyQuoteBar({ message, viewerId, mode = 'reply', onCancel }: R
   const { t } = useI18n();
   const thumb = quoteThumb(message);
   const icon = QUOTE_ICON[message.kind] ?? 'chatbubble-ellipses-outline';
-  const topText =
-    mode === 'edit'
-      ? t('messages.edit')
-      : message.senderId === viewerId
-        ? t('messages.you')
-        : message.sender.firstName || message.sender.username;
+  const senderName =
+    message.senderId === viewerId
+      ? t('messages.you')
+      : message.sender.firstName || message.sender.username || t('common.user');
+  const avatar = message.sender.avatarUrl;
+  const initial = senderName.trim().charAt(0).toLocaleUpperCase();
+  const title =
+    mode === 'edit' ? t('messages.edit') : t('messages.replyToName', { name: senderName });
 
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: spacing.sm,
-        paddingTop: spacing.sm,
-        paddingBottom: spacing.xs,
-      }}
-    >
+    <View style={{ paddingTop: spacing.xs + 2, paddingBottom: 2 }}>
       <View
         style={{
-          flex: 1,
           flexDirection: 'row',
           alignItems: 'center',
           gap: spacing.sm,
-          borderStartWidth: 3,
-          borderStartColor: colors.accent,
           backgroundColor: colors.surface,
           borderRadius: radius.md,
-          paddingVertical: 7,
+          borderWidth: 1,
+          borderColor: colors.border,
+          paddingVertical: 6,
           paddingStart: spacing.sm,
-          paddingEnd: spacing.md,
-          overflow: 'hidden',
+          paddingEnd: spacing.sm,
+          shadowColor: colors.text,
+          shadowOpacity: 0.08,
+          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 2 },
+          elevation: 2,
         }}
       >
+        <View
+          style={{
+            width: 3,
+            alignSelf: 'stretch',
+            borderRadius: radius.full,
+            backgroundColor: colors.accent,
+          }}
+        />
+
         {thumb ? (
           <Image
             source={{ uri: thumb }}
             style={{
-              width: 30,
-              height: 30,
-              borderRadius: 8,
+              width: 42,
+              height: 42,
+              borderRadius: radius.sm,
+              backgroundColor: colors.surfaceStrong,
+            }}
+            contentFit="cover"
+            transition={120}
+          />
+        ) : mode === 'edit' ? (
+          <View
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 19,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: colors.accentSoft,
+            }}
+          >
+            <Ionicons name="pencil" size={17} color={colors.accent} />
+          </View>
+        ) : avatar ? (
+          <Image
+            source={{ uri: avatar }}
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 19,
               backgroundColor: colors.surfaceStrong,
             }}
             contentFit="cover"
@@ -93,42 +120,68 @@ export function ReplyQuoteBar({ message, viewerId, mode = 'reply', onCancel }: R
         ) : (
           <View
             style={{
-              width: 30,
-              height: 30,
-              borderRadius: 8,
+              width: 38,
+              height: 38,
+              borderRadius: 19,
               alignItems: 'center',
               justifyContent: 'center',
               backgroundColor: colors.accentSoft,
             }}
           >
-            <Ionicons name={mode === 'edit' ? 'pencil' : icon} size={14} color={colors.accent} />
+            {initial ? (
+              <AppText variant="body" color={colors.accent} style={{ fontWeight: '800' }}>
+                {initial}
+              </AppText>
+            ) : (
+              <Ionicons name={icon} size={17} color={colors.accent} />
+            )}
           </View>
         )}
-        <View style={{ flex: 1, gap: 1 }}>
-          <AppText variant="small" color={colors.accent} style={{ fontWeight: '700' }} numberOfLines={1}>
-            {topText}
-          </AppText>
-          <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
+
+        <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Ionicons
+              name={mode === 'edit' ? 'pencil-outline' : 'return-up-back'}
+              size={12}
+              color={colors.accent}
+            />
+            <AppText
+              variant="small"
+              color={colors.accent}
+              style={{ fontWeight: '800', fontSize: 11, lineHeight: 14, flexShrink: 1 }}
+              numberOfLines={1}
+            >
+              {title}
+            </AppText>
+          </View>
+          <AppText
+            variant="body"
+            color={colors.text}
+            style={{ fontSize: 13, lineHeight: 17 }}
+            numberOfLines={2}
+          >
             {quotedSummary(message, t)}
           </AppText>
         </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('common.close')}
+          hitSlop={10}
+          onPress={onCancel}
+          style={({ pressed }) => ({
+            width: 28,
+            height: 28,
+            borderRadius: 14,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: colors.surfaceStrong,
+            opacity: pressed ? 0.65 : 1,
+          })}
+        >
+          <Ionicons name="close" size={16} color={colors.textSecondary} />
+        </Pressable>
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('common.close')}
-        hitSlop={10}
-        onPress={onCancel}
-        style={({ pressed }) => ({
-          width: 30,
-          height: 30,
-          borderRadius: 15,
-          alignItems: 'center',
-          justifyContent: 'center',
-          opacity: pressed ? 0.6 : 1,
-        })}
-      >
-        <Ionicons name="close" size={18} color={colors.muted} />
-      </Pressable>
     </View>
   );
 }

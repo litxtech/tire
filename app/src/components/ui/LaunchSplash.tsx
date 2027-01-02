@@ -1,11 +1,15 @@
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Animated, Dimensions, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Dimensions, Easing, Platform, StyleSheet, View } from 'react-native';
 import { colors, isDarkTheme } from '@/constants/theme';
 import { useTheme } from '@/features/theme/ThemeProvider';
 
 // Native splash'ı JS overlay hazır olana kadar açık tut (beyaz zemin, logo flash'ı yok).
 void SplashScreen.preventAutoHideAsync();
+
+// Android geliştirme modunda her yeniden yüklemede ~0,9 sn'lik açılış
+// animasyonu test döngüsünü uzatmasın; üretim ve iOS görünümü aynı kalır.
+const FAST_DEV_LAUNCH = __DEV__ && Platform.OS === 'android';
 
 const RING = require('../../../assets/launch-ring.png');
 const WORDMARK = require('../../../assets/launch-wordmark.png');
@@ -22,7 +26,7 @@ export function LaunchSplash({ onFinish }: LaunchSplashProps) {
   const [wordScale] = useState(() => new Animated.Value(0.84));
   const [ringOpacity] = useState(() => new Animated.Value(0));
   const [ringScale] = useState(() => new Animated.Value(0.9));
-  const [overlayOpacity] = useState(() => new Animated.Value(1));
+  const [overlayOpacity] = useState(() => new Animated.Value(FAST_DEV_LAUNCH ? 0 : 1));
 
   const size = useMemo(() => {
     const { width, height } = Dimensions.get('window');
@@ -30,6 +34,7 @@ export function LaunchSplash({ onFinish }: LaunchSplashProps) {
   }, []);
 
   useEffect(() => {
+    if (FAST_DEV_LAUNCH) return undefined;
     // Oturaklı giriş: kelime markası hafif taşarak yerine oturur, halka arkadan tamamlar.
     // Süre kısa tutulur; uygulama hazırken açılış gereksiz beklemesin.
     const intro = Animated.sequence([
@@ -84,7 +89,8 @@ export function LaunchSplash({ onFinish }: LaunchSplashProps) {
 
   const handleLayout = useCallback(() => {
     SplashScreen.hide();
-  }, []);
+    if (FAST_DEV_LAUNCH) onFinish();
+  }, [onFinish]);
 
   return (
     <Animated.View

@@ -62,6 +62,7 @@ import {
 } from '@/features/profile/api';
 import { patchMyProfileCache } from '@/features/profile/myProfileCache';
 import { patchPublicProfileCache } from '@/features/profile/publicProfileCache';
+import { clearAgencyProfileCache } from '@/features/agencies/api';
 import type { AccountStatus, AgeVerificationStatus, Gender, MyProfile } from '@/features/profile/types';
 import { formatDate, profileCompletion } from '@/features/profile/utils';
 import { markProfileDirty } from '@/features/profile/refreshFlag';
@@ -386,6 +387,7 @@ function EditProfileScreenInner() {
       }
       const genderChanged = gender !== profile.gender;
       const birthChanged = birthDate !== profile.birthDate;
+      const usernameChanged = normalized !== profile.username;
       if (birthChanged) await updateMyBirthDate(birthDate);
       await updateMyProfile(user.id, {
         username: normalized,
@@ -398,21 +400,47 @@ function EditProfileScreenInner() {
         discoverable,
       });
       await updatePrivacy(user.id, showLastSeen);
+      const nextFirstName = firstName.trim() || null;
+      const nextLastName = lastName.trim() || null;
+      const nextBio = bio.trim() || null;
+      const nextCountryCode = countryCode.toUpperCase();
       setProfile({
         ...profile,
         username: normalized,
-        firstName: firstName.trim() || null,
-        lastName: lastName.trim() || null,
-        bio: bio.trim() || null,
-        countryCode: countryCode.toUpperCase(),
+        firstName: nextFirstName,
+        lastName: nextLastName,
+        bio: nextBio,
+        countryCode: nextCountryCode,
         gender,
         birthDate,
         pricePerMinute: price,
         discoverable,
         showLastSeen,
       });
+      // Profil anlık görüntüleri yeni adı hemen taşısın; ajans vitrini/paneli
+      // 60 sn'lik modül önbelleğini bırakmasın diye ajans önbelleği temizlenir.
+      patchMyProfileCache(user.id, {
+        username: normalized,
+        firstName: nextFirstName,
+        lastName: nextLastName,
+        bio: nextBio,
+        countryCode: nextCountryCode,
+        gender,
+        pricePerMinute: price,
+        discoverable,
+      });
+      patchPublicProfileCache(user.id, {
+        username: normalized,
+        firstName: nextFirstName,
+        lastName: nextLastName,
+        bio: nextBio,
+        countryCode: nextCountryCode,
+        gender,
+        pricePerMinute: price,
+      });
+      clearAgencyProfileCache();
       markProfileDirty();
-      if (genderChanged || birthChanged) {
+      if (usernameChanged || genderChanged || birthChanged) {
         clearDiscoverCache();
         markDiscoverDirty();
         clearFeedPaneCache();

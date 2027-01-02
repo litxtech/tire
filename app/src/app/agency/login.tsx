@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -28,6 +29,14 @@ const AGENCY_HERO = require('../../../assets/images/auth-hero.jpg');
  * sunucuda doğrular; bu ekran yalnızca oturum açar.
  */
 export default function AgencyLoginScreen() {
+  return (
+    <FeatureGuard feature="agency.login" fallback="/agency">
+      <AgencyLoginScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyLoginScreenInner() {
   const { t } = useI18n();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();

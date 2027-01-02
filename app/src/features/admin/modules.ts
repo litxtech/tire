@@ -62,6 +62,16 @@ export const ADMIN_MODULES: readonly AdminModule[] = [
     keywords: 'dashboard panel ana sayfa istatistik özet kpi rapor',
   },
   {
+    key: 'ai-assistant',
+    title: 'DeepSeek Asistan',
+    description: 'Yönetim yapay zekâ yardımcısı: kişiler, sohbetler, çağrılar, işlemler ve eğitim',
+    icon: 'sparkles-outline',
+    href: '/admin/ai',
+    permissions: ['dashboard.view'],
+    keywords:
+      'deepseek ai yapay zeka asistan chatgpt sohbet analiz eğitim hafıza kim kiminle konuştu kullanıcı hareketleri özet soru cevap öneri yanıt önerisi',
+  },
+  {
     key: 'platform-health',
     title: 'Platform Sağlığı',
     description: 'Supabase / LiveKit / Cloudflare kalan limitler, API bağlantıları, saldırı riski',
@@ -88,6 +98,26 @@ export const ADMIN_MODULES: readonly AdminModule[] = [
     href: '/admin/users',
     permissions: ['users.view'],
     keywords: 'users kullanıcı üye hesap profil arama kullanıcı detayı raporu coin raporu',
+  },
+  {
+    key: 'info-requests',
+    title: 'Kripto / WhatsApp Talepleri',
+    description:
+      'Kullanıcılardan kripto adresi, WhatsApp numarası, kimlik veya banka bilgisi iste; gelenleri rehberde topla',
+    icon: 'book-outline',
+    href: '/admin/info-requests',
+    permissions: ['users.info_requests.manage'],
+    keywords:
+      'kripto ödeme adresi talep usdt usdc tron ethereum polygon whatsapp numara telefon rehber kişiler directory iletişim kadın erkek toplu tek tek bilgi talebi payout adres cüzdan',
+  },
+  {
+    key: 'user-map',
+    title: 'Kullanıcı Haritası',
+    description: 'Tüm hesaplar ülkelerine göre haritada, karakter avatarlarıyla',
+    icon: 'map-outline',
+    href: '/admin/user-map',
+    permissions: ['users.view'],
+    keywords: 'harita map konum lokasyon ülke nerede koordinat coğrafya kullanıcılar nerede',
   },
   {
     key: 'character-notices',
@@ -420,6 +450,16 @@ export const ADMIN_MODULES: readonly AdminModule[] = [
     keywords: 'sigo toplu mesaj broadcast kampanya kitlenine resmi hesap duyuru gönderim',
   },
   {
+    key: 'announcements',
+    title: 'Açılır Duyurular',
+    description: 'Tam ekran duyuru kartları: metin, resim, video, bağlantı ve canlı önizleme',
+    icon: 'megaphone-outline',
+    href: '/admin/announcements',
+    permissions: ['announcements.view'],
+    keywords:
+      'duyuru duyurular açılır duyuru popup announcement haber uyarı güncelleme duyuru ekranı modal tam ekran',
+  },
+  {
     key: 'notifications',
     title: 'Bildirim Yönetimi',
     description: 'Push cihazları ve gönderim kuyruğu',
@@ -474,6 +514,16 @@ export const ADMIN_MODULES: readonly AdminModule[] = [
     keywords: 'platform sahibi denetim denetimde oversight banner sahip soru oda endişe şikayet',
   },
   {
+    key: 'call-effects',
+    title: 'Görüşme Efektleri',
+    description: 'Canlı kamera efektleri kataloğu; yeni efekt ekle, gizle, anında yayınla',
+    icon: 'color-wand-outline',
+    href: '/admin/call-effects',
+    permissions: ['settings.manage'],
+    keywords:
+      'efekt efektler görüşme kamera filtre canlı katalog call effects camera filter live publish yayınla',
+  },
+  {
     key: 'settings',
     title: 'Sistem Ayarları',
     description: 'Platform, finans ve limitler',
@@ -499,7 +549,7 @@ export const ADMIN_MODULE_SECTIONS: readonly {
     key: 'daily',
     title: 'Günlük Özet',
     icon: 'today-outline',
-    keys: ['today', 'dashboard', 'platform-health', 'reports'],
+    keys: ['user-map', 'today', 'dashboard', 'platform-health', 'reports'],
   },
   {
     key: 'people',
@@ -508,6 +558,7 @@ export const ADMIN_MODULE_SECTIONS: readonly {
     keys: [
       'users',
       'kyc',
+      'info-requests',
       'character-notices',
       'problems',
       'auto-bans',
@@ -564,6 +615,7 @@ export const ADMIN_MODULE_SECTIONS: readonly {
       'levels',
       'banners',
       'official-broadcast',
+      'announcements',
       'notifications',
     ],
   },
@@ -571,7 +623,7 @@ export const ADMIN_MODULE_SECTIONS: readonly {
     key: 'system',
     title: 'Sistem',
     icon: 'settings-outline',
-    keys: ['features', 'settings', 'permissions', 'audit', 'oversight'],
+    keys: ['features', 'call-effects', 'settings', 'permissions', 'audit', 'oversight'],
   },
 ];
 
@@ -631,7 +683,8 @@ export function visibleAdminModules(
 /** Arama kutusuna giren hedefler: kullanıcının görebildiği modüller + Finans Merkezi sekmeleri. */
 export function adminSearchEntries(
   has: (permission: string) => boolean,
-  role: string | undefined
+  role: string | undefined,
+  deniedPermissions: readonly string[] = []
 ): AdminCatalogEntry[] {
   const visible = visibleAdminModules(has, role);
   const entries: AdminCatalogEntry[] = visible.map((module) => ({
@@ -645,6 +698,8 @@ export function adminSearchEntries(
   }));
   if (has('finance.center.view')) {
     for (const section of ADMIN_FINANCE_SECTIONS) {
+      // Sekme tek tek kapatılabilir: yasaklı bölüm arama sonuçlarına da girmez.
+      if (deniedPermissions.includes(`finance_center.tab.${section.key}`)) continue;
       entries.push({
         id: `tab-finance-center-${section.key}`,
         kind: 'tab' as const,

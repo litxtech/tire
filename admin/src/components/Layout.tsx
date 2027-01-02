@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { Icon } from './icons';
 import { AdminAlertBell } from './AdminAlertBell';
+import { ActiveUsersWidget } from './ActiveUsersWidget';
 import { GlobalSearch } from './GlobalSearch';
 import { ROLE_LABELS } from '../lib/types';
 import { initials } from '../lib/format';
@@ -218,7 +219,7 @@ export function Layout() {
     },
     {
       to: '/info-requests',
-      label: 'Kimlik / Banka Talepleri',
+      label: 'Kimlik / Banka / İletişim Talepleri',
       icon: 'kyc',
       visible: hasPermission('users.info_requests.view'),
     },
@@ -279,6 +280,12 @@ export function Layout() {
       label: 'Coin Paketleri',
       icon: 'package',
       visible: hasPermission('coin_packages.view'),
+    },
+    {
+      to: '/campaigns',
+      label: 'Kampanyalar',
+      icon: 'gift',
+      visible: hasPermission('campaigns.view'),
     },
     {
       to: '/payment-providers',
@@ -573,6 +580,7 @@ export function Layout() {
           </div>
           <GlobalSearch />
           <div className="topbar-right">
+            <ActiveUsersWidget />
             <AdminAlertBell />
             <span className="role-pill">{ROLE_LABELS[me.role]}</span>
             <div className="avatar small">{initials(me.username)}</div>

@@ -7,6 +7,7 @@ import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, View } fro
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
 import { VipBadge } from '@/components/ui/VipBadge';
+import { VipMemberChip } from '@/components/ui/VipMemberChip';
 import { radius, spacing } from '@/constants/theme';
 import { refreshVipStatus, useVipStatusState } from '@/features/vip/statusStore';
 import {
@@ -284,6 +285,9 @@ function VipManageScreenInner() {
                 <AppText variant="title" color={VIP_COLORS.text}>
                   {subscription.productName}
                 </AppText>
+                {active && snapshot?.memberLevel ? (
+                  <VipMemberChip level={snapshot.memberLevel} months={snapshot.memberMonths} />
+                ) : null}
                 <Row
                   label={t('vip.manage.currentPlan')}
                   value={`${platformLabel ?? ''} · ${

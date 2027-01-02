@@ -139,6 +139,10 @@ export interface ProblemAccountRow {
   country_name: string | null;
   city: string | null;
   device_model: string | null;
+  stable_hash?: string | null;
+  device_account_count?: number | null;
+  is_official?: boolean;
+  is_admin?: boolean;
   signup_ip: string | null;
   score: number | null;
   reasons: string[] | null;
@@ -420,4 +424,73 @@ export interface PersonView {
   risk: RiskBlock | null;
   agency: AgencyRow[];
   actions: AdminActionRow[];
+}
+
+/** Aynı cihazı paylaşan tek hesap ve aktivite özeti (`admin_list_device_siblings`). */
+export interface DeviceSiblingAccount {
+  user_id: string;
+  username: string | null;
+  display_name: string | null;
+  avatar_url: string | null;
+  email_domain: string | null;
+  device_country: string | null;
+  country_name: string | null;
+  profile_country: string | null;
+  city: string | null;
+  device_model: string | null;
+  is_emulator: boolean | null;
+  signup_ip: string | null;
+  registered_at: string | null;
+  device_first_seen_at: string | null;
+  device_last_seen_at: string | null;
+  account_status: string | null;
+  account_status_label: string | null;
+  banned_until: string | null;
+  suspended_until: string | null;
+  is_self: boolean;
+  is_official: boolean;
+  official_kind: string | null;
+  is_admin: boolean;
+  admin_active?: boolean;
+  out_calls: number | null;
+  out_seconds: number | null;
+  out_coins: number | null;
+  in_calls: number | null;
+  in_seconds: number | null;
+  in_coins: number | null;
+  messages: number | null;
+  coins_balance: number | null;
+  coins_purchased: number | null;
+  coins_spent: number | null;
+  task_coins: number | null;
+  earnings_usd_minor: number | null;
+  screenshots: number | null;
+  posts: number | null;
+  risk_score: number | null;
+  risk_status: string | null;
+}
+
+/** Bir cihaz imzası grubu (kalıcı imza ya da kurulum cihazı). */
+export interface DeviceSiblingGroup {
+  kind: 'stable' | 'install';
+  kind_label: string | null;
+  hash: string;
+  hash_short: string | null;
+  device_model: string | null;
+  os_name: string | null;
+  os_version: string | null;
+  platform: string | null;
+  is_emulator: boolean | null;
+  first_seen_at: string | null;
+  last_seen_at: string | null;
+  account_count: number | null;
+  distinct_countries: number | null;
+  accounts: DeviceSiblingAccount[];
+}
+
+export interface DeviceSiblings {
+  user_id: string;
+  account: { username: string | null; display_name: string | null } | null;
+  groups: DeviceSiblingGroup[];
+  summary: { stable_groups: number; install_groups: number; total_accounts: number } | null;
 }

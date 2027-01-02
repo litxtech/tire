@@ -7,6 +7,7 @@ import { colors, radius, spacing } from '@/constants/theme';
 import { formatNumberValue } from '@/i18n/formatting';
 import { useI18n } from '@/i18n';
 import { useTheme } from '@/features/theme/ThemeProvider';
+import { useDecorativeMotion } from '@/hooks/useDecorativeMotion';
 import { profileVisuals } from '@/features/profile/profileVisuals';
 import type { AvatarFrameStore, LocalizedText, ProfileLevelRef } from '../types';
 
@@ -111,8 +112,20 @@ export function ProfileLevelBar({
   const [shine] = useState(() => new Animated.Value(0));
   const [twinkle] = useState(() => new Animated.Value(0));
   const [glow] = useState(() => new Animated.Value(0));
+  // Üç döngü (parlama, pırıltı, hale) yalnızca ekran odaktayken ve uygulama ön
+  // plandayken döner; odak dışındayken durur ve süs sıfır konumda bekler.
+  const motion = useDecorativeMotion();
 
   useEffect(() => {
+    if (!motion) {
+      shine.stopAnimation();
+      twinkle.stopAnimation();
+      glow.stopAnimation();
+      shine.setValue(0);
+      twinkle.setValue(0);
+      glow.setValue(0);
+      return undefined;
+    }
     const shineLoop = Animated.loop(
       Animated.sequence([
         Animated.delay(1800),
@@ -169,7 +182,7 @@ export function ProfileLevelBar({
       twinkleLoop.stop();
       glowLoop.stop();
     };
-  }, [glow, shine, twinkle]);
+  }, [glow, motion, shine, twinkle]);
 
   const shineTranslate = shine.interpolate({
     inputRange: [0, 1],

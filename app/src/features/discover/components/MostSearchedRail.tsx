@@ -19,14 +19,25 @@ import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
 import { PulseDot } from '@/components/ui/PulseDot';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
+import { VipBadge } from '@/components/ui/VipBadge';
+import { useVipFlags } from '@/features/vip/flagsCache';
+import { useVipTenure } from '@/features/vip/tenureCache';
+import { VipWindowFrame } from '@/features/vip/components/VipWindowFrame';
+import {
+  isFemaleBroadcasterGender,
+  useBroadcasterLevel,
+} from '@/features/broadcasterLevels/cache';
+import { BroadcasterWindowFrame } from '@/features/broadcasterLevels/BroadcasterWindowFrame';
 import { colors, radius, spacing, themedStyles } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { useIsAgencyAccount } from '@/features/agencies/accountKind';
 import { useLayoutLabel, useLayoutVariant } from '@/features/appLayout';
+import { useCallableCallee } from '@/features/calls/calleePolicy';
 import { countryName, flagEmoji, getCountry } from '@/features/countries/helpers';
 import { useFeature } from '@/features/featureControls';
 import { UserName } from '@/features/nameBadges/components/UserName';
 import { fetchProfileAge } from '@/features/profile/preview';
+import { isOfficialSigoAccount } from '@/features/profile/official';
 import { useUserPreview } from '@/features/profile/UserPreviewProvider';
 import { useI18n } from '@/i18n';
 import { fetchMostSearchedProfiles, type MostSearchedProfile } from '../api';
@@ -254,7 +265,18 @@ const MostSearchedTile = memo(function MostSearchedTile({
   const { user } = useAuth();
   const { openUserPreview } = useUserPreview();
   const callEnabled = useFeature('discover.card_call');
+  // Arama düğmesi aranabilirlik kuralına uyar: aynı cinsiyet yasağı (kadın
+  // kadını, erkek erkeği arayamaz) ve calls.women_only_callees.
+  const canCallCallee = useCallableCallee();
   const agencyBadgeOn = useFeature('discover.agency_badge');
+  const vipFlags = useVipFlags(profile.id);
+  const vipTenure = useVipTenure(profile.id);
+  const broadcasterHint = isFemaleBroadcasterGender(profile.gender);
+  const broadcasterLevel = useBroadcasterLevel(profile.id, broadcasterHint);
+  const broadcasterFrameLevel =
+    broadcasterHint && broadcasterLevel?.isBroadcaster && broadcasterLevel.level
+      ? broadcasterLevel.level.code
+      : null;
   const isAgencyAccount = useIsAgencyAccount(profile.id);
   const isSelf = Boolean(user && user.id === profile.id);
   const [age, setAge] = useState<number | null>(null);
@@ -275,9 +297,11 @@ const MostSearchedTile = memo(function MostSearchedTile({
   const fallbackName = t('common.user');
   const displayName =
     profile.firstName?.trim() || (profile.username ? `@${profile.username}` : fallbackName);
+  const isOfficialAccount = isOfficialSigoAccount(profile.id);
   const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(' ').trim() || displayName;
-  const nameLabel = age === null ? displayName : `${displayName}, ${age}`;
-  const country = getCountry(profile.countryCode);
+  const nameLabel =
+    age === null || isOfficialAccount ? displayName : `${displayName}, ${age}`;
+  const country = isOfficialAccount ? null : getCountry(profile.countryCode);
   const countryLabel = country ? countryName(country, language) : null;
   const rawImage = profile.coverUrl ?? profile.avatarUrl;
   const mainUri = rawImage && failedImageUrl !== rawImage ? rawImage : null;
@@ -285,15 +309,17 @@ const MostSearchedTile = memo(function MostSearchedTile({
   const showAgencyBadge = agencyBadgeOn && isAgencyAccount;
   const gender = profile.identityGender;
   const genderLabel =
-    gender === 'female'
-      ? t('discover.new.genderWomen')
-      : gender === 'male'
-        ? t('discover.new.genderMen')
-        : null;
+    isOfficialAccount
+      ? null
+      : gender === 'female'
+        ? t('discover.new.genderWomen')
+        : gender === 'male'
+          ? t('discover.new.genderMen')
+          : null;
   const genderTint = gender === 'female' ? '#F472B6' : '#60A5FA';
   const genderIcon: IconName = gender === 'female' ? 'female' : 'male';
   const priceLabel =
-    profile.pricePerMinute > 0
+    profile.pricePerMinute > 0 && !isOfficialAccount
       ? t('discover.pricePerMinute', { price: formatNumber(profile.pricePerMinute) })
       : null;
   const metricLabel =
@@ -330,12 +356,12 @@ const MostSearchedTile = memo(function MostSearchedTile({
     });
   };
 
-  return (
+  const card = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={a11yLabel || fullName}
       onPress={open}
-      style={({ pressed }) => [styles.card, { width }, pressed ? { opacity: 0.94 } : null]}
+      style={({ pressed }) => [styles.card, pressed ? { opacity: 0.94 } : null]}
     >
       <View style={styles.media}>
         {mainUri ? (
@@ -460,27 +486,32 @@ const MostSearchedTile = memo(function MostSearchedTile({
                   gap={NAME_ROW_GAP}
                   style={styles.nameText}
                   trailing={
-                    profile.identityVerified ? (
-                      <VerifiedBadge size={13} gender={profile.identityGender} />
-                    ) : null
+                    <>
+                      {profile.identityVerified ? (
+                        <VerifiedBadge size={13} gender={profile.identityGender} />
+                      ) : null}
+                      {vipFlags.showBadge ? <VipBadge size="xs" /> : null}
+                    </>
                   }
                 />
               </View>
-              <View style={styles.metaRow}>
-                {country ? (
-                  <AppText style={styles.flag}>{flagEmoji(country.code)}</AppText>
-                ) : (
-                  <Ionicons name="earth-outline" size={12} color="rgba(255,255,255,0.82)" />
-                )}
-                <AppText
-                  variant="small"
-                  color="rgba(255,255,255,0.92)"
-                  numberOfLines={1}
-                  style={styles.metaText}
-                >
-                  {country ? countryName(country, language) : '—'}
-                </AppText>
-              </View>
+              {!isOfficialAccount ? (
+                <View style={styles.metaRow}>
+                  {country ? (
+                    <AppText style={styles.flag}>{flagEmoji(country.code)}</AppText>
+                  ) : (
+                    <Ionicons name="earth-outline" size={12} color="rgba(255,255,255,0.82)" />
+                  )}
+                  <AppText
+                    variant="small"
+                    color="rgba(255,255,255,0.92)"
+                    numberOfLines={1}
+                    style={styles.metaText}
+                  >
+                    {country ? countryName(country, language) : '—'}
+                  </AppText>
+                </View>
+              ) : null}
               {priceLabel ? (
                 <View style={styles.priceRow}>
                   <Ionicons name="logo-bitcoin" size={11} color="#F6D48B" />
@@ -495,7 +526,7 @@ const MostSearchedTile = memo(function MostSearchedTile({
                 </View>
               ) : null}
             </View>
-            {callEnabled && onCall && !isSelf ? (
+            {callEnabled && onCall && !isSelf && !isOfficialAccount && canCallCallee(profile.gender) ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`${t('discover.call')} · ${nameLabel}`}
@@ -513,6 +544,21 @@ const MostSearchedTile = memo(function MostSearchedTile({
         </View>
       </View>
     </Pressable>
+  );
+
+  return broadcasterFrameLevel ? (
+    <BroadcasterWindowFrame level={broadcasterFrameLevel} radius={radius.lg} style={{ width }}>
+      {card}
+    </BroadcasterWindowFrame>
+  ) : (
+    <VipWindowFrame
+      enabled={!broadcasterHint && vipFlags.isVip}
+      level={vipTenure.memberLevel ?? 'member'}
+      radius={radius.lg}
+      style={{ width }}
+    >
+      {card}
+    </VipWindowFrame>
   );
 });
 
@@ -554,6 +600,7 @@ const styles = themedStyles(() =>
       paddingVertical: spacing.xs,
     },
     card: {
+      width: '100%',
       borderRadius: radius.lg,
       backgroundColor: colors.surface,
       overflow: 'hidden',

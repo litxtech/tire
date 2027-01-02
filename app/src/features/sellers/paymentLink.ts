@@ -1,3 +1,5 @@
+import type { SellerOrderPayment } from './types';
+
 /**
  * Yetkili satıcının yönetim panelinde ödeme yöntemine girdiği sabit ödeme
  * bağlantısı (`seller_payment_methods.details.payment_link`).
@@ -36,14 +38,30 @@ export function isPaymentLinkKey(key: string): boolean {
   return PAYMENT_LINK_ALIASES.has(normalizeKey(key));
 }
 
-/** Yalnızca http(s) adresleri kabul edilir; boş ya da geçersiz değer null döner. */
+/** Eski kart bağlantıları UTOPAY'ın genel yöntem ekranını veya Stix'i açmasın.
+ * Kullanılamayan bağlantılar için sipariş kartı sunucudan güncel adres ister. */
+export function activeCheckoutUrl(payment: SellerOrderPayment | null | undefined, method: string): string | null {
+  if (!payment || payment.status !== 'requires_action' || !payment.checkoutUrl) return null;
+  if (payment.expiresAt && Date.parse(payment.expiresAt) <= Date.now() + 5000) return null;
+  const safe = sanitizePaymentLink(payment.checkoutUrl);
+  if (!safe) return null;
+  if (method === 'card' && payment.provider === 'utopay' && payment.environment !== 'test') {
+    const target = new URL(safe);
+    if (target.origin !== 'https://api.utopay.app' || !/^\/pay\/ord_[\w-]+\/go$/.test(target.pathname) ||
+        !['stripe', 'transak'].includes(target.searchParams.getAll('provider').join(','))) return null;
+  }
+  return safe;
+}
+
+/** Ödeme adresi şifreli olmalı ve bilinen NFT ödeme ekranına gitmemeli. */
 export function sanitizePaymentLink(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   if (!trimmed) return null;
   try {
     const url = new URL(trimmed);
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    if (url.protocol !== 'https:' || url.username || url.password ||
+        /(^|\.)nftheaven\.io\.?$/i.test(url.hostname)) return null;
     return url.toString();
   } catch {
     return null;

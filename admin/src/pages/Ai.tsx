@@ -20,6 +20,8 @@ import {
   aiErrorMessage,
   chatWithAi,
   fetchAiStatus,
+  fetchAiTraining,
+  saveAiTraining,
   loadTranslationDraft,
   saveAiConfig,
   saveTranslationDraft,
@@ -52,21 +54,47 @@ const bundle = localeBundle as LocaleBundle;
 const TARGET_LANGUAGES = bundle.languages.filter((language) => language.code !== 'en');
 const EN_KEYS = Object.keys(bundle.english);
 
-type TabId = 'assistant' | 'translation' | 'match' | 'connection';
+type TabId = 'assistant' | 'training' | 'translation' | 'match' | 'connection';
 
 const AUTO_MATCH_FEATURE_KEY = 'messages.auto_match';
 
 const QUICK_PROMPTS = [
   'Günlük durum özeti çıkar',
   'Bekleyen KYC, çekim ve şikayetleri özetle',
-  'Son yönetici işlemlerinde risk var mı?',
-  'Bugünkü finans görünümünü yorumla',
+  'Bugün kim kiminle en çok konuştu?',
+  'Son 24 saatteki yönetici işlemlerinde risk var mı?',
+  'Fastcoin satıcısının güncel durumu nedir?',
+  'Bir kullanıcının tüm hareketlerini nasıl incelersin?',
 ];
+
+const CHAT_STORAGE_KEY = 'sigo.admin.ai.chat.v2';
+
+function loadStoredChat(): AiChatMessage[] {
+  try {
+    const raw = window.localStorage.getItem(CHAT_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is AiChatMessage =>
+          Boolean(item) &&
+          typeof item === 'object' &&
+          (item as AiChatMessage).role !== undefined &&
+          (item as AiChatMessage).role !== ('system' as string) &&
+          typeof (item as AiChatMessage).content === 'string',
+      )
+      .map((item) => ({ role: item.role, content: item.content.slice(0, 12000) }))
+      .slice(-40);
+  } catch {
+    return [];
+  }
+}
 
 export function Ai() {
   const { hasPermission } = useAuth();
   const [tab, setTab] = useTabParam<TabId>(
-    ['assistant', 'translation', 'match', 'connection'],
+    ['assistant', 'training', 'translation', 'match', 'connection'],
     'assistant'
   );
 
@@ -80,6 +108,7 @@ export function Ai() {
       <Tabs
         tabs={[
           { id: 'assistant', label: 'Asistan' },
+          { id: 'training', label: 'Eğitim / Hafıza' },
           { id: 'translation', label: 'Çeviri' },
           { id: 'match', label: 'Eşleştirme' },
           { id: 'connection', label: 'Bağlantı' },
@@ -89,7 +118,10 @@ export function Ai() {
       />
 
       {tab === 'assistant' && (
-        <AssistantTab canUse={hasPermission('dashboard.view')} />
+        <AssistantTab canUse={hasPermission('dashboard.view')} onOpenTraining={() => setTab('training')} />
+      )}
+      {tab === 'training' && (
+        <TrainingTab canUse={hasPermission('dashboard.view')} canManage={hasPermission('settings.manage')} />
       )}
       {tab === 'translation' && (
         <TranslationTab canManage={hasPermission('localization.manage')} />
@@ -107,8 +139,8 @@ export function Ai() {
 
 /* ------------------------------- Asistan ------------------------------- */
 
-function AssistantTab({ canUse }: { canUse: boolean }) {
-  const [messages, setMessages] = useState<AiChatMessage[]>([]);
+function AssistantTab({ canUse, onOpenTraining }: { canUse: boolean; onOpenTraining: () => void }) {
+  const [messages, setMessages] = useState<AiChatMessage[]>(() => loadStoredChat());
   const [actions, setActions] = useState<AiAction[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -119,6 +151,15 @@ function AssistantTab({ canUse }: { canUse: boolean }) {
   const [modalError, setModalError] = useState<string | null>(null);
   const [executing, setExecuting] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages.slice(-40)));
+    } catch {
+      // Depolama kapalıysa sohbet yalnızca oturum boyunca yaşar.
+    }
+  }, [messages]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -138,10 +179,23 @@ function AssistantTab({ canUse }: { canUse: boolean }) {
       const reply = await chatWithAi(next);
       setMessages([...next, { role: 'assistant', content: reply.reply }]);
       setActions(reply.actions ?? []);
+      window.requestAnimationFrame(() => inputRef.current?.focus());
     } catch (caught) {
       setError(aiErrorMessage(caught));
     } finally {
       setBusy(false);
+    }
+  }
+
+  function clearChat() {
+    setMessages([]);
+    setActions([]);
+    setError(null);
+    setNotice(null);
+    try {
+      window.localStorage.removeItem(CHAT_STORAGE_KEY);
+    } catch {
+      // yoksay
     }
   }
 
@@ -192,25 +246,21 @@ function AssistantTab({ canUse }: { canUse: boolean }) {
 
   return (
     <>
-      <div className="ai-grid">
+      <div className="ai-shell">
         <Card
-          title="Yönetim asistanı"
-          subtitle="Yetkiniz kapsamındaki canlı verileri sunucudan okur; işlemleri sizin onayınızla uygular."
+          title="DeepSeek · Sigo Asistanı"
+          subtitle="Tüm yetkili verilerine erişir; kişi, sohbet, çağrı ve yönetici işlemlerini analiz eder. İşlemleri sizin onayınızla uygular."
           actions={
-            messages.length > 0 ? (
-              <button
-                className="btn tiny subtle"
-                onClick={() => {
-                  setMessages([]);
-                  setActions([]);
-                  setError(null);
-                  setNotice(null);
-                }}
-                disabled={busy}
-              >
-                Temizle
+            <div className="row gap">
+              <button className="btn tiny subtle" onClick={onOpenTraining}>
+                Eğitim
               </button>
-            ) : undefined
+              {messages.length > 0 && (
+                <button className="btn tiny subtle" onClick={clearChat} disabled={busy}>
+                  Yeni sohbet
+                </button>
+              )}
+            </div>
           }
         >
           <div className="ai-quick">
@@ -226,25 +276,29 @@ function AssistantTab({ canUse }: { canUse: boolean }) {
             ))}
           </div>
 
-          <div className="ai-chat">
+          <div className="ai-chat ai-chat--clean">
             {messages.length === 0 && (
               <div className="ai-empty">
-                <strong>Merhaba.</strong>
+                <div className="ai-orb">S</div>
+                <strong>Merhaba, ben Sigo asistanınım.</strong>
                 <p>
-                  Platformun durumunu, bekleyen işleri ve son yönetici hareketlerini sorabilirsiniz.
-                  Asistan işlem önerir; uygulamadan önce onayınızı ister.
+                  Bir kullanıcının tüm hareketlerini, kimin kiminle ne konuştuğunu, canlı görüşme
+                  kayıtlarının analizini, destek yanıtı önerilerini ve platform durumunu sorabilirsin.
+                  Bir değişiklik istediğinde önce öneri sunar, onayın olmadan uygulamam.
                 </p>
               </div>
             )}
             {messages.map((message, index) => (
               <div key={`${message.role}-${index}`} className={`ai-msg ${message.role}`}>
+                {message.role === 'assistant' && <div className="ai-avatar">S</div>}
                 <div className="ai-bubble">{message.content}</div>
               </div>
             ))}
             {busy && (
               <div className="ai-msg assistant">
-                <div className="ai-bubble">
-                  <span className="spinner" /> Düşünüyor…
+                <div className="ai-avatar">S</div>
+                <div className="ai-bubble ai-bubble--typing">
+                  <span className="spinner" /> Verileri inceliyor…
                 </div>
               </div>
             )}
@@ -254,11 +308,12 @@ function AssistantTab({ canUse }: { canUse: boolean }) {
           {error && <div className="alert error">{error}</div>}
           {notice && <div className="alert success">{notice}</div>}
 
-          <div className="ai-compose">
+          <div className="ai-compose ai-compose--clean">
             <textarea
-              rows={3}
+              ref={inputRef}
+              rows={2}
               value={input}
-              placeholder="Örn. Bugünkü şikayetleri ve bekleyen çekimleri özetle…"
+              placeholder="Bir kişi, sohbet, çağrı, işlem veya platform durumu sor…"
               onChange={(event) => setInput(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !event.shiftKey) {
@@ -273,27 +328,32 @@ function AssistantTab({ canUse }: { canUse: boolean }) {
               onClick={() => void send(input)}
               disabled={busy || !input.trim()}
             >
-              {busy ? 'Yanıtlıyor…' : 'Gönder'}
+              {busy ? 'Düşünüyor…' : 'Gönder'}
             </button>
           </div>
+          <p className="muted small ai-footnote">
+            Yanıtlar canlı Supabase verileri ve kayıtlı eğitim notlarıyla üretilir. Tehlikeli işlemler
+            gerekçe ve onay ister.
+          </p>
         </Card>
 
-        <Card
-          title="Önerilen işlemler"
-          subtitle="Her işlem gerekçesiyle denetim kaydına yazılır. Tehlikeli işlemler kırmızı işaretlidir."
-        >
-          {actions.length === 0 ? (
-            <Empty title="Henüz işlem önerisi yok" hint="Asistana bir görev verin." />
-          ) : (
+        {actions.length > 0 && (
+          <Card
+            title="Önerilen işlemler"
+            subtitle="Onaylamadan önce parametreleri inceleyin. Her işlem gerekçesiyle denetim kaydına yazılır."
+          >
             <div className="ai-actions">
               {actions.map((action, index) => (
-                <div key={`${action.rpc}-${index}`} className={`ai-action ${action.danger ? 'danger' : ''}`}>
+                <div
+                  key={`${action.rpc}-${index}`}
+                  className={`ai-action ai-action--card ${action.danger ? 'danger' : ''}`}
+                >
                   <div className="ai-action-head">
                     <div className="row gap">
                       <Badge tone={action.danger ? 'red' : 'blue'}>{action.label}</Badge>
                       {action.danger && <Badge tone="amber">yüksek risk</Badge>}
                     </div>
-                    <button className="btn tiny" onClick={() => startAction(action)}>
+                    <button className="btn tiny primary" onClick={() => startAction(action)}>
                       İncele
                     </button>
                   </div>
@@ -302,8 +362,8 @@ function AssistantTab({ canUse }: { canUse: boolean }) {
                 </div>
               ))}
             </div>
-          )}
-        </Card>
+          </Card>
+        )}
       </div>
 
       <Modal
@@ -356,6 +416,96 @@ function AssistantTab({ canUse }: { canUse: boolean }) {
         )}
       </Modal>
     </>
+  );
+}
+
+function TrainingTab({ canUse, canManage }: { canUse: boolean; canManage: boolean }) {
+  const training = useAsync(() => (canUse ? fetchAiTraining() : Promise.resolve(null)), [canUse]);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (training.data) setText(training.data.instructions ?? '');
+  }, [training.data]);
+
+  async function save() {
+    if (busy || !canManage) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const saved = await saveAiTraining(text);
+      setText(saved.instructions);
+      setNotice('Eğitim notları kaydedildi. Asistan bundan sonraki tüm yanıtlarında bu notları uygular.');
+      training.reload();
+    } catch (caught) {
+      setError(aiErrorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!canUse) {
+    return <InfoBanner tone="warning">Eğitim notlarını görmek için dashboard yetkisi gerekir.</InfoBanner>;
+  }
+
+  const maxChars = training.data?.max_chars ?? 12000;
+
+  return (
+    <Card
+      title="Asistan eğitimi ve kalıcı hafıza"
+      subtitle="Buraya yazdıklarınız tüm yönetici sohbetlerinde, yanıt önerilerinde ve görüşme analizlerinde sistem talimatı olarak kullanılır."
+    >
+      {training.loading && !training.data && <Loading label="Eğitim notları yükleniyor…" />}
+      {training.error && <ErrorBox error={training.error} onRetry={training.reload} />}
+      {training.data && (
+        <div className="stack">
+          <InfoBanner tone="info" title="Nasıl kullanılır?">
+            Üslup, sık sorulan soruların cevapları, kampanya kuralları, yasaklı ifadeler, ekip
+            tercihleri veya belirli kullanıcı/olay notlarını buraya ekleyin. Asistan güvenlik, izin ve
+            onay kurallarını her zaman bu notların üstünde tutar.
+          </InfoBanner>
+          <Field
+            label="Eğitim talimatları"
+            hint={`${text.length} / ${maxChars} karakter · Son güncelleme: ${
+              training.data.updated_at ? formatDateTime(training.data.updated_at) : '—'
+            }`}
+          >
+            <textarea
+              rows={14}
+              value={text}
+              maxLength={maxChars}
+              onChange={(event) => setText(event.target.value)}
+              disabled={!canManage || busy}
+              placeholder="Örn. Destek yanıtlarında her zaman önce kullanıcının adıyla hitap et; iade taleplerinde 24 saat içinde dönüş sözü ver; kampanya adlarını İngilizce yazma…"
+            />
+          </Field>
+          {error && <div className="alert error">{error}</div>}
+          {notice && <div className="alert success">{notice}</div>}
+          <div className="row gap end">
+            {training.data.updated_at && (
+              <span className="muted small">
+                Son kayıt: {formatDateTime(training.data.updated_at)}
+              </span>
+            )}
+            <button
+              className="btn primary"
+              onClick={() => void save()}
+              disabled={!canManage || busy || text.trim() === (training.data.instructions ?? '').trim()}
+            >
+              {busy ? 'Kaydediliyor…' : 'Eğitimi kaydet'}
+            </button>
+          </div>
+          {!canManage && (
+            <InfoBanner tone="warning">
+              Değişiklik yapmak için settings.manage yetkisi gerekir.
+            </InfoBanner>
+          )}
+        </div>
+      )}
+    </Card>
   );
 }
 

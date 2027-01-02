@@ -26,6 +26,13 @@ export {
   type CampaignTemplateId,
 } from './templates';
 export {
+  clearCampaignAttribution,
+  getCampaignAttributionCode,
+  hydrateCampaignAttribution,
+  normalizeCampaignCode,
+  setCampaignAttribution,
+} from './campaignAttribution';
+export {
   openCampaignTarget,
   trackCampaignShown,
   type CampaignSlot,
@@ -52,3 +59,12 @@ export {
   useCampaignMedia,
   type CampaignMediaState,
 } from './mediaViewer';
+
+export {
+  BUILTIN_COIN_CAMPAIGN_FEED_ID,
+  BUILTIN_COIN_CAMPAIGN_GRID_ID,
+  BUILTIN_COIN_CAMPAIGN_HEADER_ID,
+  builtinCoinCampaignRow,
+  isBuiltinCoinCampaignRow,
+  trackBuiltinCoinCampaignTap,
+} from './builtinCoin';

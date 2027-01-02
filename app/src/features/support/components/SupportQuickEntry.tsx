@@ -7,6 +7,8 @@ import { SIGO_BRAND } from '@/constants/brand';
 import { radius, spacing } from '@/constants/theme';
 import { useFeature } from '@/features/featureControls';
 import { useI18n } from '@/i18n';
+import { useSupportChannels } from '@/features/support/SupportChannelsProvider';
+import { openWhatsAppSupport } from '@/features/support/whatsapp';
 
 /**
  * Mesajlar listesi başlığındaki modern "Destek" düğmesi. Gradyan ve beyaz
@@ -86,6 +88,43 @@ export function SupportQuickIconButton({
         pointerEvents="none"
       >
         <Ionicons name="headset" size={18} color="#FFFFFF" />
+      </LinearGradient>
+    </Pressable>
+  );
+}
+
+
+/**
+ * Keşfet başlığındaki destek simgesinin hemen yanında duran yeşil WhatsApp
+ * düğmesi; bölge sorumlusu hattını hazır mesajla açar.
+ */
+export function SupportWhatsAppIconButton({
+  accessibilityLabel,
+  style,
+}: {
+  accessibilityLabel?: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { t } = useI18n();
+  const { whatsappNumber } = useSupportChannels();
+  const enabled = useFeature('support.whatsapp');
+  if (!enabled) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? t('support.whatsappButton')}
+      hitSlop={8}
+      onPress={() => openWhatsAppSupport(t('support.whatsappPrefill'), whatsappNumber)}
+      style={({ pressed }) => [styles.iconButton, pressed ? { opacity: 0.82 } : null, style]}
+    >
+      <LinearGradient
+        colors={['#25D366', '#128C7E']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.iconFill}
+        pointerEvents="none"
+      >
+        <Ionicons name="logo-whatsapp" size={19} color="#FFFFFF" />
       </LinearGradient>
     </Pressable>
   );

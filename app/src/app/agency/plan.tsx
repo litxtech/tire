@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { View } from 'react-native';
@@ -40,6 +41,14 @@ const PLAN_NOTE_KEYS: Record<string, TranslationKey> = {
  * metni ve kullanım talimatı bağlantısı gösterilir.
  */
 export default function AgencyPlanScreen() {
+  return (
+    <FeatureGuard feature="agency.plan" fallback="/agency">
+      <AgencyPlanScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyPlanScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const params = useLocalSearchParams<{ agencyId?: string }>();

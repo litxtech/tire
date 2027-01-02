@@ -5485,6 +5485,12 @@ ul {
   background: rgba(255, 255, 255, 0.06);
 }
 
+.checkout-banner .modal__actions {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  margin-top: 10px;
+}
+
 .checkout-banner strong {
   display: block;
   font-size: 13.5px;

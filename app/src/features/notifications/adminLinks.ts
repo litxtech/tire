@@ -85,5 +85,15 @@ export function normalizeAdminDeepLink(link: string): string {
     }
     return '/destek?channel=fastcoin';
   }
+  if (pathname === '/admin/info-requests') {
+    // Kripto / WhatsApp gönderim bildirimleri doğrudan rehber sekmesine
+    // (`?tab=directory&request=<id>`) gider; mobil ekran da aynı adı taşır.
+    const tab = queryValue(trimmed, 'tab');
+    const requestId = queryValue(trimmed, 'request');
+    if (tab !== 'directory') return '/admin/info-requests';
+    return requestId
+      ? `/admin/info-requests?tab=directory&request=${encodeURIComponent(requestId)}`
+      : '/admin/info-requests?tab=directory';
+  }
   return trimmed;
 }

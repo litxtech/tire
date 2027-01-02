@@ -47,6 +47,7 @@ interface ActivitySectionsProps {
   onCall: (user: DiscoverUser) => void;
   onReport: (user: DiscoverUser) => void;
   onAdmin?: (user: DiscoverUser) => void;
+  onHide?: (user: DiscoverUser) => void;
   adminEnabled?: boolean;
 }
 
@@ -68,6 +69,7 @@ export const ActivitySections = memo(function ActivitySections({
   onCall,
   onReport,
   onAdmin,
+  onHide,
   adminEnabled = false,
 }: ActivitySectionsProps) {
   const sectionsOn = useFeature('discover.activity_sections');
@@ -192,6 +194,7 @@ export const ActivitySections = memo(function ActivitySections({
               onCall={() => onCall(user)}
               onReport={() => onReport(user)}
               onAdmin={adminEnabled && onAdmin ? () => onAdmin(user) : undefined}
+              onHide={onHide ? () => onHide(user) : undefined}
             />
             {shown[index + 1] ? (
               <DiscoverCard
@@ -200,6 +203,7 @@ export const ActivitySections = memo(function ActivitySections({
                 onCall={() => onCall(shown[index + 1])}
                 onReport={() => onReport(shown[index + 1])}
                 onAdmin={adminEnabled && onAdmin ? () => onAdmin(shown[index + 1]) : undefined}
+                onHide={onHide ? () => onHide(shown[index + 1]) : undefined}
               />
             ) : (
               // Tek kalan kartın yarım genişlikte durmaması için hizalama payı.

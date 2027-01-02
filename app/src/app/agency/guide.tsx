@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
@@ -18,6 +19,14 @@ const TEXT_SECTIONS: { title: TranslationKey; body: TranslationKey }[] = [
  * planı sunucudan okunarak komisyon planı ekranında gösterilir.
  */
 export default function AgencyGuideScreen() {
+  return (
+    <FeatureGuard feature="agency.guide" fallback="/agency">
+      <AgencyGuideScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function AgencyGuideScreenInner() {
   const { t } = useI18n();
   const router = useRouter();
   const params = useLocalSearchParams<{ agencyId?: string }>();

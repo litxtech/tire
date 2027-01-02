@@ -8,7 +8,9 @@ import {
 import { archiveDeletedUserAvatars, drainDeletedUserMedia } from "./deleted-users";
 import { dispatchPushQueue, getCallPushNotified, runScheduledPushJobs } from "./push";
 import { allowRate, clientIp } from "./ratelimit";
+import { normalizeCampaignCode } from "./campaignCode";
 import { isPrivateHostname } from "./url-safety";
+import { TRANSLATION_PROMPT_VERSION, TRANSLATION_STYLE_RULES } from "./translation-style";
 import { handleLinkPreview } from "./link-preview";
 import { handleTelegramNotify, handleTelegramStatus } from "./telegram";
 import {
@@ -19,11 +21,13 @@ import {
 } from "./payments";
 import {
   handlePaymentOrderStatus,
+  handleCardAvailability,
   handleProviderCheckout,
   handleProviderConnectionTest,
   handleSellerOrderCheckout,
   handleUtopayWebhook,
 } from "./payment-providers";
+import { handleShopierWebhook } from "./payment-providers/shopier";
 import {
   drainMediaPurgeQueue,
   finalizeAccountErasures,
@@ -31,6 +35,18 @@ import {
   severBlockedCalls,
 } from "./security";
 import { handleLiveClose, handleLiveToken, handleLiveTokens } from "./live";
+import {
+  handleAdminCallEffectsCatalog,
+  handlePublicCallEffectsCatalog,
+} from "./callEffects";
+import { handleRoomVoiceToken } from "./roomVoice";
+import {
+  handleRoomMusicControl,
+  handleRoomMusicPlayerPage,
+  handleRoomMusicPlaylist,
+  handleRoomMusicSearch,
+  handleRoomMusicState,
+} from "./roomMusic";
 import {
   handleAppleVipVerify,
   handleAppleVipWebhook,
@@ -83,6 +99,10 @@ interface Env {
   LIVEKIT_URL: string;
   LIVEKIT_API_KEY: string;
   LIVEKIT_API_SECRET: string;
+  /** Google Cloud YouTube Data API v3 anahtarı (grup müziği araması). */
+  YOUTUBE_API_KEY?: string;
+  /** Geriye dönük uyumluluk: YOUTUBE_API_KEY yoksa kullanılabilir. */
+  GOOGLE_API_KEY?: string;
   AI_BASE_URL?: string;
   AI_MODEL?: string;
   AI_API_KEY?: string;
@@ -141,6 +161,8 @@ interface Env {
   UTOPAY_WEBHOOK_SECRET?: string;
   UTOPAY_API_BASE?: string;
   UTOPAY_LIVE_ENABLED?: string;
+  /** Shopier webhook imza anahtarı (subscription token); yalnızca sunucuda durur. */
+  SHOPIER_WEBHOOK_TOKEN?: string;
   /** "utopay" seçilirse uygulama merkezi /payments/charge akışını kullanır. */
   PAYMENTS_PRIMARY?: string;
   /** HZURA Casino API seamless-wallet callback'i: imza sırrı + sandbox cüzdan DO. */
@@ -179,7 +201,24 @@ const CORS_HEADERS: Record<string, string> = {
 
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm", "video/x-m4v", "video/3gpp"];
-const ALLOWED_TYPES = [...ALLOWED_IMAGE_TYPES, ...ALLOWED_VIDEO_TYPES];
+// Sohbet PDF belgesi ve sesli mesaj ekleri (expo-audio m4a/AAC, web webm).
+const ALLOWED_DOCUMENT_TYPES = ["application/pdf"];
+const ALLOWED_AUDIO_TYPES = [
+  "audio/mp4",
+  "audio/m4a",
+  "audio/x-m4a",
+  "audio/aac",
+  "audio/mpeg",
+  "audio/webm",
+  "audio/ogg",
+  "audio/3gpp",
+];
+const ALLOWED_TYPES = [
+  ...ALLOWED_IMAGE_TYPES,
+  ...ALLOWED_VIDEO_TYPES,
+  ...ALLOWED_DOCUMENT_TYPES,
+  ...ALLOWED_AUDIO_TYPES,
+];
 
 function json(data: unknown, status = 200, headers?: Record<string, string>): Response {
   return new Response(JSON.stringify(data), {
@@ -280,6 +319,7 @@ function avatarPrefix(user: AuthUser): string {
 
 const PRIVATE_MEDIA_PREFIX = "private/";
 const STORY_MEDIA_PREFIX = "stories/";
+const STICKER_MEDIA_PREFIX = "stickers/";
 
 function isPrivateMediaKey(key: string): boolean {
   return key.startsWith(PRIVATE_MEDIA_PREFIX);
@@ -300,6 +340,7 @@ function isOwnKey(key: string, user: AuthUser): boolean {
   return (
     key.startsWith(`${avatarPrefix(user)}/`) ||
     key.startsWith(`chat/${user.id}/`) ||
+    key.startsWith(`${STICKER_MEDIA_PREFIX}${user.id}/`) ||
     key.startsWith(`${STORY_MEDIA_PREFIX}${user.id}/`) ||
     key.startsWith(`${PRIVATE_MEDIA_PREFIX}${user.id}/`)
   );
@@ -702,6 +743,30 @@ export default {
       return await handleReferralClick(req, env);
     }
 
+    // Grup müziği gömülü YouTube oynatıcı sayfası. Oturum istemez; sayfa
+    // kendi HTTPS adresinden sunulduğu için gömme iframe isteği geçerli bir
+    // Referer taşır (YouTube hata 153'ü önler).
+    if (path === "/rooms/music/player" && (req.method === "GET" || req.method === "HEAD")) {
+      if (!allowRate(`room-music-player:${clientIp(req)}`, 180, 60_000)) {
+        return new Response("<!DOCTYPE html><html><body></body></html>", {
+          status: 429,
+          headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+        });
+      }
+      return handleRoomMusicPlayerPage(req, url);
+    }
+
+    // Canli gorusme efektleri katalogu: herkese acik, oturum gerektirmez.
+    // Yeni efektler R2'ye yazilir; istemciler uygulama guncellemesi olmadan
+    // galeri ve gorusme odalarina alir.
+    if (path === "/call-effects/catalog" && (req.method === "GET" || req.method === "HEAD")) {
+      if (!allowRate(`call-effects-catalog:${clientIp(req)}`, 240, 60_000)) {
+        return json({ error: "rate_limited" }, 429);
+      }
+      const catalog = await handlePublicCallEffectsCatalog(env);
+      return json(catalog, 200, { "cache-control": "no-store" });
+    }
+
     // Stripe imza doğrulamalı webhook; oturum gerekmez.
     if (path === "/payments/webhook" && req.method === "POST") {
       return await handleStripeWebhook(req, env);
@@ -710,6 +775,12 @@ export default {
     // /api/webhooks/utopay adresi ham gövde ve başlıkları buraya iletir.
     if (path === "/payments/utopay/webhook" && req.method === "POST") {
       return await handleUtopayWebhook(req, env);
+    }
+    // Shopier imza doğrulamalı webhook (dijital coin paketleri). İmza,
+    // subscription token ile HMAC-SHA256; coin yükleme shopier_process_paid_order
+    // RPC'sinde idempotent yapılır. Oturum gerekmez.
+    if (path === "/payments/shopier/webhook" && req.method === "POST") {
+      return await handleShopierWebhook(req, env);
     }
     // Mağaza sunucu bildirimleri imza doğrulamasıyla işlenir; oturum gerekmez.
     if (path === "/payments/apple/webhook" && req.method === "POST") {
@@ -829,13 +900,33 @@ export default {
       if (path === "/live/close" && req.method === "POST") {
         return await handleLiveClose(req, env, user);
       }
+      // Grup sesli sohbeti: oda üyeliğini veritabanı doğrular, token basılır.
+      if (path === "/rooms/voice-token" && req.method === "POST") {
+        return await handleRoomVoiceToken(req, env, user);
+      }
+      // Grup müziği: ortak YouTube çalma durumu (R2) ve lider/moderatör kontrolü.
+      if (path === "/rooms/music/state" && req.method === "GET") {
+        return await handleRoomMusicState(req, env, user, url);
+      }
+      if (path === "/rooms/music/playlist" && req.method === "GET") {
+        return await handleRoomMusicPlaylist(req, env, user, url);
+      }
+      if (path === "/rooms/music/search" && req.method === "POST") {
+        return await handleRoomMusicSearch(req, env, user);
+      }
+      if (path === "/rooms/music/control" && req.method === "POST") {
+        return await handleRoomMusicControl(req, env, user);
+      }
       if (path === "/billing/heartbeat" && req.method === "POST") {
         return await handleBillingHeartbeat(req, env, user);
       }
       if (path === "/payments/status" && req.method === "GET") {
         return await handlePaymentStatus(env);
       }
-      // Merkezi sağlayıcı yönlendirmesi (UTOPAY test). Stripe akışı ayrı kalır.
+      if (path === "/payments/card-availability" && req.method === "GET") {
+        return await handleCardAvailability(req, env, url);
+      }
+      // Merkezi sağlayıcı yönlendirmesi. Stripe akışı ayrı kalır.
       if (path === "/payments/charge" && req.method === "POST") {
         return await handleProviderCheckout(req, env, user);
       }
@@ -852,6 +943,21 @@ export default {
           provider: null,
           reason: "payout_provider_not_configured",
         });
+      }
+      if (path === "/admin/call-effects/catalog" && req.method === "GET") {
+        const admin = await requireAiAdmin(env, user, "settings.manage");
+        if (admin instanceof Response) return admin;
+        const result = await handleAdminCallEffectsCatalog(req, env, admin.user_id);
+        return json(result.body, result.status);
+      }
+      if (
+        path === "/admin/call-effects/catalog" &&
+        (req.method === "PUT" || req.method === "POST")
+      ) {
+        const admin = await requireAiAdmin(env, user, "settings.manage");
+        if (admin instanceof Response) return admin;
+        const result = await handleAdminCallEffectsCatalog(req, env, admin.user_id);
+        return json(result.body, result.status);
       }
       if (path === "/fx/rates" && req.method === "GET") {
         return await handleFxRates(env, url);
@@ -870,6 +976,15 @@ export default {
       }
       if (path === "/ai/chat" && req.method === "POST") {
         return await handleAiChat(req, env, user);
+      }
+      if (path === "/ai/suggest-reply" && req.method === "POST") {
+        return await handleAiSuggestReply(req, env, user);
+      }
+      if (path === "/ai/training" && req.method === "GET") {
+        return await handleAiTraining(req, env, user);
+      }
+      if (path === "/ai/training" && req.method === "PUT") {
+        return await handleAiTraining(req, env, user);
       }
       if (path === "/ai/translate" && req.method === "POST") {
         return await handleAiTranslate(req, env, user);
@@ -959,6 +1074,11 @@ export default {
       }
       // Görüşme kaydı tanılama: R2 kayıt listesi, multipart S3 öz-testi ve
       // LiveKit Egress kayıt ayrıntısı. Yalnızca kayıt yönetimi izniyle.
+      if (path === "/admin/call-recordings/transcribe" && req.method === "POST") {
+        const admin = await requireAiAdmin(env, user, "calls.recordings.manage");
+        if (admin instanceof Response) return admin;
+        return await handleRecordingTranscribe(req, env, user, admin);
+      }
       if (path === "/admin/call-recordings/diag" && req.method === "POST") {
         const admin = await requireAiAdmin(env, user, "calls.recordings.manage");
         if (admin instanceof Response) return admin;
@@ -1424,7 +1544,7 @@ async function listRoomIdentities(env: Env, room: string): Promise<Set<string> |
   }
 }
 
-type AdminUserAction = "email" | "recovery" | "delete";
+type AdminUserAction = "email" | "recovery" | "password" | "delete";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -1443,17 +1563,35 @@ async function handleAdminUserAction(
     action?: string;
     user_id?: string;
     email?: string;
+    password?: string;
     reason?: string;
   } | null;
   const action = body?.action;
   const userId = typeof body?.user_id === "string" ? body.user_id.trim() : "";
   const reason = typeof body?.reason === "string" ? body.reason.trim() : "";
-  if (action !== "email" && action !== "recovery" && action !== "delete") {
+  if (
+    action !== "email" &&
+    action !== "recovery" &&
+    action !== "password" &&
+    action !== "delete"
+  ) {
     return json({ error: "invalid_action" }, 400);
   }
   if (!UUID_PATTERN.test(userId)) return json({ error: "invalid_user_id" }, 400);
   if (reason.length < 3) return json({ error: "reason_required" }, 400);
   if (userId === user.id) return json({ error: "cannot_modify_self" }, 400);
+  const nextPassword = typeof body?.password === "string" ? body.password : "";
+  if (action === "password") {
+    // Uygulamadaki kayıt şifresi kuralıyla aynı: 8-72 karakter, harf ve rakam.
+    if (
+      nextPassword.length < 8 ||
+      nextPassword.length > 72 ||
+      !/[a-zA-Z]/.test(nextPassword) ||
+      !/\d/.test(nextPassword)
+    ) {
+      return json({ error: "invalid_password" }, 400);
+    }
+  }
 
   const adminHeaders = {
     apikey: serviceKey,
@@ -1522,6 +1660,17 @@ async function handleAdminUserAction(
       return json({ error: "auth_service_unavailable" }, 502);
     }
     if (!result.ok) return authErrorResponse(result, "recovery_send_failed");
+  } else if (action === "password") {
+    try {
+      result = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/users/${userId}`, {
+        method: "PUT",
+        headers: adminHeaders,
+        body: JSON.stringify({ password: nextPassword }),
+      });
+    } catch {
+      return json({ error: "auth_service_unavailable" }, 502);
+    }
+    if (!result.ok) return authErrorResponse(result, "password_update_failed");
   } else {
     // Hesap silme doğrudan Auth satırını silmek yerine kurtarma arşivli,
     // süper yönetici korumalı ve tüm ilişkili verileri temizleyen RPC üzerinden yürür.
@@ -1559,7 +1708,12 @@ async function handleAdminUserAction(
     return json({ ok: true, action, audit_logged: true });
   }
 
-  const actionName = action === "email" ? "user_email_changed" : "user_recovery_sent";
+  const actionName =
+    action === "email"
+      ? "user_email_changed"
+      : action === "password"
+        ? "user_password_changed"
+        : "user_recovery_sent";
   let auditLogged = true;
   try {
     const auditRes = await fetch(`${env.SUPABASE_URL}/rest/v1/admin_audit_log`, {
@@ -1572,7 +1726,13 @@ async function handleAdminUserAction(
         entity: "auth.users",
         entity_id: userId,
         before_data: beforeEmail ? { email: beforeEmail } : null,
-        after_data: action === "email" ? { email: (body?.email ?? "").trim().toLowerCase() } : null,
+        // Şifrenin kendisi asla denetim kaydına yazılmaz; yalnızca işlem izi tutulur.
+        after_data:
+          action === "email"
+            ? { email: (body?.email ?? "").trim().toLowerCase() }
+            : action === "password"
+              ? { password_changed: true }
+              : null,
         reason,
         user_agent: req.headers.get("user-agent")?.slice(0, 300) ?? null,
       }),
@@ -1773,6 +1933,7 @@ const ACCOUNT_GUARDED_PATHS = new Set([
   "/livekit/token",
   "/live/token",
   "/live/tokens",
+  "/rooms/voice-token",
   "/upload",
   "/upload/init",
   "/upload/part",
@@ -1825,6 +1986,61 @@ async function findPackageByStoreProductId(
   return typeof id === "string" ? { id } : null;
 }
 
+const PURCHASE_APP_VERSION_PATTERN = /^[0-9]{1,3}(\.[0-9]{1,4}){0,2}$/;
+
+function normalizePurchaseAppVersion(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const clean = value.trim().replace(/^v/i, "");
+  return clean.length > 0 && clean.length <= 40 && PURCHASE_APP_VERSION_PATTERN.test(clean)
+    ? clean
+    : null;
+}
+
+async function recordPaymentAppVersion(
+  env: Env,
+  paymentId: string,
+  userId: string,
+  appVersion: string | null
+): Promise<void> {
+  if (!appVersion) return;
+  try {
+    await supabaseRpcAsService(env, "payments_set_app_version", {
+      p_payment_id: paymentId,
+      p_user_id: userId,
+      p_app_version: appVersion,
+    });
+  } catch (err) {
+    // Sürüm ek bilgidir; kaydedilemese bile satın alma tamamlanır.
+    console.warn("payment_app_version_record_failed", {
+      paymentId,
+      message: err instanceof Error ? err.message.slice(0, 200) : "unknown",
+    });
+  }
+}
+
+async function recordPaymentCampaign(
+  env: Env,
+  paymentId: string,
+  userId: string,
+  campaignCode: string | null
+): Promise<void> {
+  if (!campaignCode) return;
+  try {
+    await supabaseRpcAsService(env, "payments_attach_campaign", {
+      p_payment_id: paymentId,
+      p_campaign_code: campaignCode,
+      p_user_id: userId,
+    });
+  } catch (err) {
+    // Kampanya atfı ek bilgidir; migration henüz uygulanmadıysa veya bağlama
+    // başarısız olsa bile satın alma tamamlanır.
+    console.warn("payment_campaign_attach_failed", {
+      paymentId,
+      message: err instanceof Error ? err.message.slice(0, 200) : "unknown",
+    });
+  }
+}
+
 async function handlePlayPurchaseVerify(
   req: Request,
   env: Env,
@@ -1838,7 +2054,13 @@ async function handlePlayPurchaseVerify(
   if (!configured) return json({ error: "payment_not_configured" }, 503);
 
   const body = (await req.json().catch(() => null)) as
-    | { productId?: string; purchaseToken?: string; callId?: string }
+    | {
+        productId?: string;
+        purchaseToken?: string;
+        callId?: string;
+        campaignCode?: string;
+        appVersion?: string;
+      }
     | null;
   const productId = typeof body?.productId === "string" ? body.productId.trim() : "";
   const purchaseToken =
@@ -1850,6 +2072,8 @@ async function handlePlayPurchaseVerify(
   // yapıldıysa satış o görüşmenin karşı tarafına atfedilir (opsiyonel).
   const playCallIdRaw = typeof body?.callId === "string" ? body.callId.trim() : "";
   const playCallId = UUID_PATTERN.test(playCallIdRaw) ? playCallIdRaw : "";
+  const appVersion = normalizePurchaseAppVersion(body?.appVersion);
+  const campaignCode = normalizeCampaignCode(body?.campaignCode);
 
   const accessToken = await googlePlayAccessToken(env);
   if (!accessToken) {
@@ -1938,6 +2162,9 @@ async function handlePlayPurchaseVerify(
     return json({ error: "payment_record_failed" }, 500);
   }
 
+  await recordPaymentAppVersion(env, payment.id, user.id, appVersion);
+  await recordPaymentCampaign(env, payment.id, user.id, campaignCode);
+
   if (playCallId) {
     // Atıf ek bilgidir: bağlama başarısız olsa da satın alma tamamlanır.
     try {
@@ -2009,7 +2236,14 @@ async function handleApplePurchaseVerify(
   }
 
   const body = (await req.json().catch(() => null)) as
-    | { productId?: string; purchaseToken?: string; transactionId?: string | null; callId?: string | null }
+    | {
+        productId?: string;
+        purchaseToken?: string;
+        transactionId?: string | null;
+        callId?: string | null;
+        campaignCode?: string | null;
+        appVersion?: string;
+      }
     | null;
   const productId = typeof body?.productId === "string" ? body.productId.trim() : "";
   const purchaseToken =
@@ -2020,6 +2254,8 @@ async function handleApplePurchaseVerify(
   // Görüşme sırası paket satışı: satın alımın yapıldığı 1:1 görüşme (opsiyonel).
   const appleCallIdRaw = typeof body?.callId === "string" ? body.callId.trim() : "";
   const appleCallId = UUID_PATTERN.test(appleCallIdRaw) ? appleCallIdRaw : "";
+  const appVersion = normalizePurchaseAppVersion(body?.appVersion);
+  const campaignCode = normalizeCampaignCode(body?.campaignCode);
 
   const transaction = await verifyAppleJws<AppleTransactionPayload>(purchaseToken);
   if (!transaction) {
@@ -2098,6 +2334,9 @@ async function handleApplePurchaseVerify(
     console.warn("apple_verify_payment_record_missing", { productId });
     return json({ error: "payment_record_failed" }, 500);
   }
+
+  await recordPaymentAppVersion(env, payment.id, user.id, appVersion);
+  await recordPaymentCampaign(env, payment.id, user.id, campaignCode);
 
   if (appleCallId) {
     // Atıf ek bilgidir: bağlama başarısız olsa da satın alma tamamlanır.
@@ -2188,14 +2427,20 @@ async function deleteLivekitRoom(env: Env, room: string): Promise<boolean> {
 /** Parçalı yükleme: Worker 100 MB istek sınırına takılmadan büyük videolar. */
 const MULTIPART_PART_BYTES = 8 * 1024 * 1024;
 const MAX_IMAGE_UPLOAD_BYTES = 25 * 1024 * 1024;
+const MAX_DOCUMENT_UPLOAD_BYTES = 25 * 1024 * 1024;
+const MAX_AUDIO_UPLOAD_BYTES = 15 * 1024 * 1024;
 const MAX_VIDEO_UPLOAD_BYTES = 120 * 1024 * 1024;
+// Caps (çıkartma) görselleri tek seferde küçük yüklenir: en fazla 512 px ve
+// 400 KB. Trafik/depolama şişmesini Worker tarafında da kesin sınırlarız.
+const MAX_STICKER_UPLOAD_BYTES = 400 * 1024;
 // 120 MB / 8 MiB ~= 15 parça; yuvarlama payıyla 24 parça üst sınırı.
 const MAX_MULTIPART_PARTS = 24;
 
 function maxUploadBytesForType(contentType: string): number {
-  return ALLOWED_IMAGE_TYPES.includes(contentType)
-    ? MAX_IMAGE_UPLOAD_BYTES
-    : MAX_VIDEO_UPLOAD_BYTES;
+  if (ALLOWED_IMAGE_TYPES.includes(contentType)) return MAX_IMAGE_UPLOAD_BYTES;
+  if (ALLOWED_DOCUMENT_TYPES.includes(contentType)) return MAX_DOCUMENT_UPLOAD_BYTES;
+  if (ALLOWED_AUDIO_TYPES.includes(contentType)) return MAX_AUDIO_UPLOAD_BYTES;
+  return MAX_VIDEO_UPLOAD_BYTES;
 }
 
 function resolveUploadFolder(user: AuthUser, folder: string | null): string | null {
@@ -2203,6 +2448,9 @@ function resolveUploadFolder(user: AuthUser, folder: string | null): string | nu
   const ownStoryPrefix = `${STORY_MEDIA_PREFIX}${user.id}`;
   if (!folder) return ownPrefix;
   if (folder === "chat") return `chat/${user.id}`;
+  // Caps (çıkartma) görselleri `stickers/<uid>/...`; yalnızca kullanıcının kendi
+  // klasörüne yazar ve mesaj gönderiminde tekrar yüklenmeden referans edilir.
+  if (folder === "stickers") return `${STICKER_MEDIA_PREFIX}${user.id}`;
   // Hikâyeler herkese açık kovada durur ve /media/stories/<uid>/... olarak
   // servis edilir; süresi dolan nesneler media_purge_queue üzerinden silinir.
   if (folder === "stories") return ownStoryPrefix;
@@ -2230,11 +2478,19 @@ async function handleUploadInit(req: Request, env: Env, user: AuthUser): Promise
   if (!ALLOWED_TYPES.includes(fileType)) {
     return json({ error: `bu dosya tipi yüklenemez: ${fileType}` }, 415);
   }
+  const folder = resolveUploadFolder(user, body?.folder ?? null);
+  if (!folder) return json({ error: "forbidden" }, 403);
+  if (folder.startsWith(STICKER_MEDIA_PREFIX)) {
+    if (!ALLOWED_IMAGE_TYPES.includes(fileType)) {
+      return json({ error: "stickers_only_images" }, 415);
+    }
+    if ((size as number) > MAX_STICKER_UPLOAD_BYTES) {
+      return json({ error: "file_too_large" }, 413);
+    }
+  }
   if ((size as number) > maxUploadBytesForType(fileType)) {
     return json({ error: "file_too_large" }, 413);
   }
-  const folder = resolveUploadFolder(user, body?.folder ?? null);
-  if (!folder) return json({ error: "forbidden" }, 403);
 
   const key = buildKey(name, folder);
   const bucket = bucketForKey(env, key);
@@ -2377,7 +2633,18 @@ async function handleUpload(req: Request, env: Env, user: AuthUser): Promise<Res
   if (!allowRate(`upload-file:${user.id}`, 60, 15 * 60_000)) {
     return json({ error: "rate_limited" }, 429);
   }
-  const maxBytes = maxUploadBytesForType(fileType);
+  const resolvedFolder = resolveUploadFolder(user, folder);
+  if (!resolvedFolder) {
+    return json({ error: "forbidden" }, 403);
+  }
+  folder = resolvedFolder;
+  const stickerUpload = folder.startsWith(STICKER_MEDIA_PREFIX);
+  if (stickerUpload && !ALLOWED_IMAGE_TYPES.includes(fileType)) {
+    return json({ error: "stickers_only_images" }, 415);
+  }
+  const maxBytes = stickerUpload
+    ? MAX_STICKER_UPLOAD_BYTES
+    : maxUploadBytesForType(fileType);
   if (file instanceof File && file.size > maxBytes) {
     return json({ error: "file_too_large" }, 413);
   }
@@ -2390,12 +2657,6 @@ async function handleUpload(req: Request, env: Env, user: AuthUser): Promise<Res
       return json({ error: "file_too_large" }, 413);
     }
   }
-
-  const resolvedFolder = resolveUploadFolder(user, folder);
-  if (!resolvedFolder) {
-    return json({ error: "forbidden" }, 403);
-  }
-  folder = resolvedFolder;
 
   const key = buildKey(fileName, folder);
   const bucket = bucketForKey(env, key);
@@ -2636,6 +2897,18 @@ const AI_ACTIONS: Record<string, AiActionSpec> = {
     permission: "admins.manage",
     danger: true,
     args: ["p_user_id", "p_reason"],
+  },
+  admin_ban_user: {
+    label: "Kullanıcıyı yasakla",
+    permission: "users.manage",
+    danger: true,
+    args: ["p_user_id", "p_duration_hours", "p_reason"],
+  },
+  admin_toggle_call_recording_user: {
+    label: "Görüşme kaydını aç/kapat",
+    permission: "calls.recordings.manage",
+    danger: false,
+    args: ["p_user_id", "p_enabled", "p_reason"],
   },
 };
 
@@ -3117,6 +3390,7 @@ async function buildAdminContext(
     countries,
     languages,
     members,
+    rails,
   ] = await Promise.all([
     supabaseRpcAsUser(env, token, "admin_dashboard", {}),
     supabaseRpcAsUser(env, token, "admin_finance_overview", {}),
@@ -3139,6 +3413,7 @@ async function buildAdminContext(
     hasAdminPermission(admin, "admins.manage")
       ? supabaseRpcAsUser(env, token, "admin_list_members", { p_limit: 10, p_offset: 0 })
       : Promise.resolve(null),
+    supabaseRpcAsUser(env, token, "admin_command_rails", { p_active_minutes: 30 }),
   ]);
 
   return {
@@ -3166,6 +3441,7 @@ async function buildAdminContext(
     countries: extractRows(countries).slice(0, 10),
     languages: extractRows(languages).slice(0, 20),
     admin_members: extractRows(members).slice(0, 10),
+    command_rails: rails,
   };
 }
 
@@ -3202,7 +3478,331 @@ function contextToPrompt(context: Record<string, unknown>): string {
   return JSON.stringify(base);
 }
 
-function buildAssistantPrompt(admin: AdminIdentity, context: Record<string, unknown>): string {
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const AI_TRAINING_OBJECT = "private/_system/ai-training.json";
+const AI_TRANSCRIPT_PREFIX = "private/_system/recording-transcripts/";
+const AI_TRAINING_MAX_CHARS = 12000;
+const AI_TOOL_RESULT_MAX_CHARS = 14000;
+const AI_TOOL_MAX_ROUNDS = 3;
+
+interface AiTraining {
+  instructions: string;
+  updated_at: string;
+  updated_by: string | null;
+}
+
+interface AiToolSpec {
+  description: string;
+  permission: string;
+  rpc: string;
+  args: string[];
+}
+
+const AI_READ_TOOLS: Record<string, AiToolSpec> = {
+  user_search: {
+    description: "Kullanıcı adı, e-posta, isim, ID, telefon veya ülkeye göre kullanıcı arar. args: {query, limit}",
+    permission: "users.view",
+    rpc: "admin_user_suggest",
+    args: ["p_query", "p_limit"],
+  },
+  person_view: {
+    description:
+      "Tek kullanıcının birleşik tam görünümü: kimlik, para, ortaklar, aramalar, içerik, destek, şikayetler, cihazlar, risk, ajans, admin işlemleri. args: {user_id}",
+    permission: "users.view",
+    rpc: "admin_person_view",
+    args: ["p_user_id"],
+  },
+  user_report: {
+    description:
+      "Kullanıcının ayrıntılı raporu: işlem defteri, aramalar, hediyeler, mesajlar, girişler. args: {user_id, from?, to?, limit?}",
+    permission: "users.view",
+    rpc: "admin_user_report",
+    args: ["p_user_id", "p_from", "p_to", "p_limit"],
+  },
+  chat_list: {
+    description:
+      "Sohbetleri listeler/arar. args: {search?, user_id?, kind?, risk_term?, min_severity?, message_kind?, has_media?, from?, to?, sort?, limit?, offset?, media_kind?}",
+    permission: "chats.view",
+    rpc: "admin_chat_conversations",
+    args: [
+      "p_search",
+      "p_user_id",
+      "p_kind",
+      "p_risk_term",
+      "p_min_severity",
+      "p_message_kind",
+      "p_has_media",
+      "p_from",
+      "p_to",
+      "p_sort",
+      "p_limit",
+      "p_offset",
+      "p_media_kind",
+    ],
+  },
+  chat_messages: {
+    description:
+      "Belirli bir sohbetin mesajlarını, katılımcılarını, risk eşleşmelerini ve medya sayılarını getirir. args: {conversation_id, before?, before_id?, limit?}",
+    permission: "chats.view",
+    rpc: "admin_get_chat_conversation",
+    args: ["p_conversation_id", "p_before", "p_limit", "p_before_id"],
+  },
+  audit_search: {
+    description:
+      "Yönetici denetim kayıtlarını arar. args: {actor_id?, action?, entity?, entity_id?, from?, to?, limit?, offset?}",
+    permission: "audit.view",
+    rpc: "admin_list_audit",
+    args: [
+      "p_actor_id",
+      "p_action",
+      "p_entity",
+      "p_entity_id",
+      "p_from",
+      "p_to",
+      "p_limit",
+      "p_offset",
+    ],
+  },
+  command_rails: {
+    description: "Komuta merkezi raylarını (aktif kullanıcı, problem, destek, harcayanlar vb.) getirir. args: {active_minutes?}",
+    permission: "dashboard.view",
+    rpc: "admin_command_rails",
+    args: ["p_active_minutes"],
+  },
+};
+
+const ASSISTANT_APP_KNOWLEDGE = [
+  "Sigo/SIX7 bilgi tabanı:",
+  "- Ürün: 18+ uluslararası mobil uygulama; birebir görüntülü/sesli görüşme dakika başına coin ile ücretlendirilir; canlı yayın, sesli oda, sohbet, feed, hikâye, hediye, VIP, görev-kazan, ajans ağı ve Fastcoin satıcı sistemi vardır.",
+  "- Yüzeyler: app/ Expo mobil uygulama; admin/ web yönetim paneli; agency/ ajans portalı; cloudflare/ Worker (tire.litxtech.com); sigo-web/ sigochat.com SEO ve deep link; Supabase (RLS, security definer RPC, audit log).",
+  "- Görüşme kayıtları: yalnızca admin panelinden seçili kullanıcıların görüşmeleri LiveKit Egress ile kaydedilir; dosyalar özel R2 kovasındadır; erişim calls.recordings.manage ve denetim kaydı ile imzalı kısa ömürlü bağlantıyla olur.",
+  "- Fastcoin otomatik tanıtımı 2027-01-01'de duraklatıldı (promo_enabled=false); manuel yanıtlar ve siparişler çalışır. Admin sohbet denetiminde fastcoin satıcı mesajları sunucu tarafında gizlenir.",
+  "- Ödeme metrikleri payments tablosundan hesaplanır, kurucu test hesapları hariç tutulur; visitor_events metrik kaynağı değildir.",
+  "- Yetki: admin izinleri admin_me.permissions; tehlikeli işlemler (ban, para, çekim, yetki) daima operatör onayı ve gerekçe ister. Gizli anahtar/token asla istenmez ve gösterilmez.",
+].join("\n");
+
+async function loadAiTraining(env: Env): Promise<AiTraining | null> {
+  const archive = aiArchiveBucket(env);
+  let object = await archive.get(AI_TRAINING_OBJECT);
+  if (!object && archive !== env.BUCKET) object = await env.BUCKET.get(AI_TRAINING_OBJECT);
+  if (!object) return null;
+  const data = (await object.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!data || typeof data !== "object") return null;
+  return {
+    instructions: typeof data.instructions === "string" ? data.instructions : "",
+    updated_at: typeof data.updated_at === "string" ? data.updated_at : new Date(0).toISOString(),
+    updated_by: typeof data.updated_by === "string" ? data.updated_by : null,
+  };
+}
+
+async function writeAdminAudit(
+  env: Env,
+  admin: AdminIdentity,
+  action: string,
+  entity: string,
+  entityId: string | null,
+  afterData: Record<string, unknown>
+): Promise<void> {
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) return;
+  try {
+    await fetch(`${env.SUPABASE_URL}/rest/v1/admin_audit_log`, {
+      method: "POST",
+      headers: {
+        apikey: serviceKey,
+        authorization: `Bearer ${serviceKey}`,
+        "content-type": "application/json",
+        prefer: "return=minimal",
+      },
+      body: JSON.stringify({
+        actor_id: admin.user_id,
+        actor_role: admin.role || null,
+        action,
+        entity,
+        entity_id: entityId,
+        after_data: afterData,
+      }),
+    });
+  } catch {
+    // Denetim kaydı yazılamazsa ana işlem yine de çalışır; hata istemciye yansıtılmaz.
+  }
+}
+
+async function handleAiTraining(req: Request, env: Env, user: AuthUser): Promise<Response> {
+  const admin = await requireAiAdmin(env, user, "dashboard.view");
+  if (admin instanceof Response) return admin;
+  const canManage = hasAdminPermission(admin, "settings.manage");
+
+  if (req.method === "GET") {
+    const training = await loadAiTraining(env);
+    return json({
+      instructions: training?.instructions ?? "",
+      updated_at: training?.updated_at ?? null,
+      updated_by: training?.updated_by ?? null,
+      can_manage: canManage,
+      max_chars: AI_TRAINING_MAX_CHARS,
+    });
+  }
+
+  if (!canManage) return json({ error: "forbidden" }, 403);
+  const body = (await req.json().catch(() => null)) as { instructions?: unknown } | null;
+  if (!body || typeof body.instructions !== "string") {
+    return json({ error: "invalid_training" }, 400);
+  }
+  const instructions = body.instructions.trim().slice(0, AI_TRAINING_MAX_CHARS);
+  const training: AiTraining = {
+    instructions,
+    updated_at: new Date().toISOString(),
+    updated_by: admin.user_id,
+  };
+  const bucket = aiArchiveBucket(env);
+  await bucket.put(AI_TRAINING_OBJECT, JSON.stringify(training), {
+    httpMetadata: { contentType: "application/json; charset=utf-8" },
+  });
+  await writeAdminAudit(env, admin, "ai.training.update", "ai_training", "global", {
+    length: instructions.length,
+  });
+  return json({
+    instructions: training.instructions,
+    updated_at: training.updated_at,
+    updated_by: training.updated_by,
+    can_manage: canManage,
+    max_chars: AI_TRAINING_MAX_CHARS,
+  });
+}
+
+function trainingPromptBlock(training: AiTraining | null): string {
+  const lines = ["", ASSISTANT_APP_KNOWLEDGE];
+  if (training?.instructions?.trim()) {
+    lines.push(
+      "",
+      "Yöneticinin kalıcı eğitim talimatları (uygula; ancak güvenlik, izin ve onay kuralları her zaman önce gelir):",
+      training.instructions.trim()
+    );
+  }
+  return lines.join("\n");
+}
+
+function toolSpecsForAdmin(admin: AdminIdentity): string {
+  return Object.entries(AI_READ_TOOLS)
+    .filter(([, spec]) => hasAdminPermission(admin, spec.permission))
+    .map(([name, spec]) => `- ${name}: ${spec.description} (rpc=${spec.rpc}, izin=${spec.permission})`)
+    .join("\n");
+}
+
+function sanitizeToolArgs(name: string, rawArgs: unknown): Record<string, unknown> {
+  const spec = AI_READ_TOOLS[name];
+  const args: Record<string, unknown> = {};
+  if (!spec) return args;
+  const raw =
+    rawArgs && typeof rawArgs === "object" && !Array.isArray(rawArgs)
+      ? (rawArgs as Record<string, unknown>)
+      : {};
+  const map: Record<string, string> = {
+    query: "p_query",
+    limit: "p_limit",
+    offset: "p_offset",
+    user_id: "p_user_id",
+    conversation_id: "p_conversation_id",
+    before: "p_before",
+    before_id: "p_before_id",
+    from: "p_from",
+    to: "p_to",
+    actor_id: "p_actor_id",
+    action: "p_action",
+    entity: "p_entity",
+    entity_id: "p_entity_id",
+    search: "p_search",
+    kind: "p_kind",
+    risk_term: "p_risk_term",
+    min_severity: "p_min_severity",
+    message_kind: "p_message_kind",
+    has_media: "p_has_media",
+    sort: "p_sort",
+    media_kind: "p_media_kind",
+    active_minutes: "p_active_minutes",
+  };
+  for (const [alias, target] of Object.entries(map)) {
+    if (!spec.args.includes(target)) continue;
+    if (alias in raw && raw[alias] !== undefined) args[target] = raw[alias];
+    else if (target in raw && raw[target] !== undefined) args[target] = raw[target];
+  }
+  // Limitleri güvenli aralığa sıkıştır: asistan tek turda veri tabanını boğmasın.
+  if ("p_limit" in args) {
+    const limit = Number(args.p_limit);
+    args.p_limit = Number.isFinite(limit) ? Math.min(Math.max(Math.trunc(limit), 1), 100) : 20;
+  } else if (name === "user_search" || name === "chat_list" || name === "audit_search") {
+    args.p_limit = name === "user_search" ? 12 : 20;
+  }
+  if (name === "chat_messages") {
+    args.p_limit = Math.min(Math.max(Number(args.p_limit) || 60, 10), 100);
+    args.p_before = null;
+    args.p_before_id = null;
+  }
+  if (name === "person_view" || name === "user_report") {
+    if (typeof args.p_user_id !== "string" || !UUID_RE.test(args.p_user_id)) {
+      return {};
+    }
+  }
+  if (name === "chat_messages") {
+    if (typeof args.p_conversation_id !== "string" || !UUID_RE.test(args.p_conversation_id)) {
+      return {};
+    }
+  }
+  if (name === "command_rails") {
+    const minutes = Number(args.p_active_minutes);
+    args.p_active_minutes = Number.isFinite(minutes)
+      ? Math.min(Math.max(Math.trunc(minutes), 15), 180)
+      : 30;
+  }
+  return args;
+}
+
+function redactToolPayload(value: unknown, depth = 0): unknown {
+  if (depth > 8) return null;
+  if (Array.isArray(value)) return value.slice(0, 120).map((item) => redactToolPayload(item, depth + 1));
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+      if (/password|secret|token|api_key|key_cipher|key_iv|authorization/i.test(key)) continue;
+      out[key] = redactToolPayload(item, depth + 1);
+    }
+    return out;
+  }
+  if (typeof value === "string" && value.length > 4000) return `${value.slice(0, 4000)}…`;
+  return value;
+}
+
+async function executeAiTool(
+  env: Env,
+  token: string,
+  admin: AdminIdentity,
+  name: string,
+  rawArgs: unknown
+): Promise<{ ok: boolean; name: string; data?: unknown; error?: string }> {
+  const spec = AI_READ_TOOLS[name];
+  if (!spec) return { ok: false, name, error: "tool_not_allowed" };
+  if (!hasAdminPermission(admin, spec.permission)) {
+    return { ok: false, name, error: "forbidden" };
+  }
+  const args = sanitizeToolArgs(name, rawArgs);
+  if ((name === "person_view" || name === "user_report" || name === "chat_messages") && !Object.keys(args).length) {
+    return { ok: false, name, error: "invalid_args" };
+  }
+  try {
+    const data = await supabaseRpcAsUser(env, token, spec.rpc, args);
+    if (data == null) return { ok: false, name, error: "rpc_failed" };
+    return { ok: true, name, data: redactToolPayload(data) };
+  } catch {
+    return { ok: false, name, error: "rpc_failed" };
+  }
+}
+
+function buildAssistantPrompt(
+  admin: AdminIdentity,
+  context: Record<string, unknown>,
+  training: AiTraining | null
+): string {
   const actions = Object.entries(AI_ACTIONS)
     .filter(([, spec]) => hasAdminPermission(admin, spec.permission))
     .map(
@@ -3213,15 +3813,20 @@ function buildAssistantPrompt(admin: AdminIdentity, context: Record<string, unkn
     )
     .join("\n");
   return [
-    "Sen Sigo yönetim panelinin yapay zeka asistanısın. Operatörün platformu izlemesine ve yönetmesine yardım edersin.",
-    "Yanıtlarını Türkçe ver. Sağlayıcı, model veya altyapı adı verme; yalnızca Sigo yönetim asistanı olarak konuş.",
-    "Yalnızca aşağıdaki canlı bağlamdaki gerçek verileri kullan. Bağlamda olmayan bir konuda tahmin yürütme; açıkça söyle.",
-    "Gizli anahtar, token, şifre veya servis sırrı isteme ve yanıtına koyma. Kişisel verileri yalnızca operatörün izinleri kapsamında özetle.",
-    'Yanıtını SADECE bir JSON nesnesi olarak ver: {"reply": "...", "actions": [{"rpc": "...", "args": {}, "summary": "...", "reason": "..."}]}.',
+    "Sen Sigo yönetim panelinin kişisel yapay zekâ asistanısın. Operatörün sağ kolu gibi çalışırsın: platformu izler, analiz eder, soruları tam ve kanıta dayalı yanıtlarsın.",
+    "Yanıtlarını her zaman Türkçe ver. Sağlayıcı, model veya altyapı adı verme; yalnızca Sigo yönetim asistanı olarak konuş (kullanıcı 'DeepSeek' dese bile kimlik hakkında teknik ayrıntı anlatma).",
+    "Yalnızca canlı bağlamdaki ve araç sonuçlarındaki gerçek verileri kullan. Veri yoksa tahmin etme; 'kayıtlarda bulunamadı' de ve hangi aramayı yaptığını söyle.",
+    "Kullanıcı belirli bir kişi, sohbet, grup hareketi, çağrı veya yönetici işlemi hakkında sorduğunda araçları kullan: önce user_search ile kişiyi bul, gerekirse person_view, user_report, chat_list, chat_messages, audit_search çağır. 'Kim kiminle ne konuştu, hangi grupta ne yaptı' sorularında sohbet listesi + mesaj dökümü + denetim kaydı + kişi görünümünü birlikte incele. Kişi/grup/ID belirt ve tarih/saat ver.",
+    "Gizli anahtar, token, şifre veya servis sırrı isteme ve yanıtına koyma. Kişisel verileri yalnızca operatörün izinleri kapsamında, görev gerektirdiği ölçüde özetle.",
+    'İki çıktı biçimin var. Ek veri gerekiyorsa SADECE {"tool_calls":[{"name":"araç_adı","args":{...}}]} döndür (en fazla 4 çağrı, yorum yazma). Yeterli verin varsa SADECE {"reply":"...","actions":[{"rpc":"...","args":{},"summary":"...","reason":"..."}]} döndür. İki biçimi karıştırma.',
     "actions boş olabilir. Bir işlem öneriyorsan en fazla 5 eylem ekle. rpc mutlaka aşağıdaki listeden olmalı. args yalnızca o fonksiyonun parametrelerini içermeli. reason en az 3 karakter, Türkçe ve denetim kaydına uygun olmalı. summary en fazla 160 karakter.",
-    "Eylemleri sen uygulamazsın; operatör onaylar. Tehlikeli işlemlerde (ban, para, çekim, yetki) kısa bir uyarı ekle.",
+    "Eylemleri sen uygulamazsın; operatör onaylar. Kullanıcı 'değiştir/yap' dese bile işlemi actions listesine koy ve kısa bir onay uyarısı ekle. Tehlikeli işlemlerde (ban, para, çekim, yetki) riski açıkça belirt.",
+    "Yanıtların düzenli, kısa paragraflar ve gerekiyorsa maddeler halinde olsun; ekranda rahat okunmalı.",
     "İzinli eylemler:",
     actions,
+    "Kullanılabilir okuma araçları (tool_calls):",
+    toolSpecsForAdmin(admin) || "(yetkiniz kapsamında araç yok)",
+    trainingPromptBlock(training),
     "Canlı yönetim bağlamı (JSON):",
     contextToPrompt(context),
   ].join("\n");
@@ -3282,10 +3887,24 @@ async function handleAiContext(env: Env, user: AuthUser): Promise<Response> {
   return json(await buildAdminContext(env, user, admin));
 }
 
+function validateToolCalls(raw: unknown): Array<{ name: string; args: unknown }> {
+  if (!Array.isArray(raw)) return [];
+  const calls: Array<{ name: string; args: unknown }> = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const row = item as Record<string, unknown>;
+    const name = typeof row.name === "string" ? row.name.trim() : "";
+    if (!name || !AI_READ_TOOLS[name]) continue;
+    calls.push({ name, args: row.args });
+    if (calls.length >= 4) break;
+  }
+  return calls;
+}
+
 async function handleAiChat(req: Request, env: Env, user: AuthUser): Promise<Response> {
   const admin = await requireAiAdmin(env, user, "dashboard.view");
   if (admin instanceof Response) return admin;
-  const config = await resolveAiConfig(env);
+  const config = await resolveAiConfigCached(env);
   if (!config) return json({ error: "ai_not_configured" }, 503);
 
   const body = (await req.json().catch(() => null)) as { messages?: unknown } | null;
@@ -3294,23 +3913,324 @@ async function handleAiChat(req: Request, env: Env, user: AuthUser): Promise<Res
     return json({ error: "invalid_messages" }, 400);
   }
 
-  const context = await buildAdminContext(env, user, admin);
-  let raw: string;
+  const [context, training] = await Promise.all([
+    buildAdminContext(env, user, admin),
+    loadAiTraining(env),
+  ]);
+  const working: AiMessage[] = [
+    { role: "system", content: buildAssistantPrompt(admin, context, training) },
+    ...messages,
+  ];
+
+  let finalParsed: Record<string, unknown> | null = null;
   try {
-    raw = await callAiJson(
-      config,
-      [{ role: "system", content: buildAssistantPrompt(admin, context) }, ...messages],
-      { maxTokens: 1600, temperature: 0.2, signalMs: 90000 }
-    );
+    for (let round = 0; round <= AI_TOOL_MAX_ROUNDS; round += 1) {
+      const raw = await callAiJson(config, working, {
+        maxTokens: round === AI_TOOL_MAX_ROUNDS ? 2200 : 1800,
+        temperature: 0.25,
+        signalMs: 90000,
+      });
+      const parsed = parseAiObject(raw);
+      if (!parsed) return json({ error: "ai_invalid_response" }, 502);
+      const calls = validateToolCalls(parsed.tool_calls);
+      const wantsTools =
+        round < AI_TOOL_MAX_ROUNDS &&
+        calls.length > 0 &&
+        typeof parsed.reply !== "string";
+      if (wantsTools) {
+        const results: Array<Record<string, unknown>> = [];
+        let budget = AI_TOOL_RESULT_MAX_CHARS;
+        for (const call of calls) {
+          const result = await executeAiTool(env, user.accessToken, admin, call.name, call.args);
+          let serialized = JSON.stringify(result);
+          if (serialized.length > budget) {
+            serialized = JSON.stringify({
+              ...result,
+              data: "(sonuç boyut sınırı nedeniyle kısaltıldı; daha dar bir sorgu deneyin)",
+            });
+          }
+          budget = Math.max(1000, budget - serialized.length);
+          results.push({
+            name: call.name,
+            ok: result.ok,
+            ...(result.error ? { error: result.error } : {}),
+            ...(result.data !== undefined
+              ? { data: result.data }
+              : {}),
+          });
+        }
+        working.push({
+          role: "assistant",
+          content: JSON.stringify({ tool_calls: calls }),
+        });
+        working.push({
+          role: "user",
+          content: `Araç sonuçları (JSON):\n${JSON.stringify(results).slice(0, AI_TOOL_RESULT_MAX_CHARS)}\n\nBu sonuçlara ve canlı bağlama dayanarak yanıtı ver. Gerekirse başka araç çağır.`,
+        });
+        continue;
+      }
+      finalParsed = parsed;
+      break;
+    }
   } catch {
     return json({ error: "ai_unavailable" }, 502);
   }
 
+  if (!finalParsed) return json({ error: "ai_invalid_response" }, 502);
+  const reply = typeof finalParsed.reply === "string" ? finalParsed.reply.trim().slice(0, 12000) : "";
+  if (!reply) return json({ error: "ai_invalid_response" }, 502);
+  return json({ reply, actions: validateAiActions(finalParsed.actions, admin) });
+}
+
+function sanitizeReplyMessages(raw: unknown): Array<{ role: "user" | "admin"; text: string }> {
+  if (!Array.isArray(raw)) return [];
+  const out: Array<{ role: "user" | "admin"; text: string }> = [];
+  for (const item of raw.slice(-30)) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const text = typeof row.text === "string" ? row.text.trim() : "";
+    if (!text) continue;
+    out.push({
+      role: row.role === "admin" ? "admin" : "user",
+      text: text.slice(0, 2500),
+    });
+  }
+  let total = 0;
+  const clipped: Array<{ role: "user" | "admin"; text: string }> = [];
+  for (let i = out.length - 1; i >= 0; i -= 1) {
+    total += out[i].text.length;
+    if (total > 18000) break;
+    clipped.unshift(out[i]);
+  }
+  return clipped;
+}
+
+function sanitizeSuggestText(raw: unknown, max = 4000): string {
+  return typeof raw === "string" ? raw.trim().slice(0, max) : "";
+}
+
+async function handleAiSuggestReply(req: Request, env: Env, user: AuthUser): Promise<Response> {
+  const admin = await requireAiAdmin(env, user, "dashboard.view");
+  if (admin instanceof Response) return admin;
+  const config = await resolveAiConfigCached(env);
+  if (!config) return json({ error: "ai_not_configured" }, 503);
+
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const messages = sanitizeReplyMessages(body?.messages);
+  if (!messages.length) return json({ error: "invalid_messages" }, 400);
+  const kindRaw = typeof body?.kind === "string" ? body.kind.trim() : "ticket";
+  const kind = ["ticket", "official", "fastcoin", "chat"].includes(kindRaw) ? kindRaw : "chat";
+  const context = sanitizeSuggestText(body?.context, 1200);
+  const training = await loadAiTraining(env);
+
+  const transcript = messages
+    .map((m) => `${m.role === "admin" ? "Yönetici/Destek" : "Kullanıcı"}: ${m.text}`)
+    .join("\n");
+  const prompt = [
+    "Sen Sigo yönetim panelinin yanıt asistanısın. Bir destek/@sigo/fastcoin sohbetindeki son kullanıcı mesajına gönderilecek en iyi yanıtı taslak olarak hazırlarsın. Mesajı sen GÖNDERMEZSİN; operatör onayıyla gönderilir.",
+    "Kullanıcının yazdığı dilde doğal, kısa, nazik ve çözüm odaklı bir yanıt yaz. Yanıtın Türkçe karşılığını da ayrıca ver. Bilmediğin hesap/ödeme ayrıntılarını uydurma; gerekiyorsa kibarca ek bilgi isteyin veya ilgili ekibe yönlendirin.",
+    "Yanıtı SADECE şu JSON nesnesi olarak döndür:",
+    '{"reply":"kullanıcının dilindeki gönderilecek yanıt","reply_tr":"yanıtın Türkçesi","reasoning_tr":"bu yanıtın neden uygun olduğu ve dikkat edilecekler (Türkçe, en fazla 3 cümle)","risks":["varsa risk/uyarı maddeleri, Türkçe"],"alternatives":[{"label":"kısa etiket","text":"alternatif yanıt (kullanıcının dilinde)"}]}',
+    "alternatives en fazla 2 olsun; reply 800 karakteri geçmesin. Sarıcı/açıklama yazma.",
+    trainingPromptBlock(training),
+    `Sohbet türü: ${kind}${context ? `\nBağlam: ${context}` : ""}`,
+    "Sohbet geçmişi:",
+    transcript,
+  ].join("\n\n");
+
+  let raw: string;
+  try {
+    raw = await callAiJson(config, [{ role: "system", content: prompt }], {
+      maxTokens: 1400,
+      temperature: 0.35,
+      signalMs: 60000,
+    });
+  } catch {
+    return json({ error: "ai_unavailable" }, 502);
+  }
   const parsed = parseAiObject(raw);
   if (!parsed) return json({ error: "ai_invalid_response" }, 502);
-  const reply = typeof parsed.reply === "string" ? parsed.reply.trim().slice(0, 8000) : "";
+  const reply = sanitizeSuggestText(parsed.reply, 2000);
   if (!reply) return json({ error: "ai_invalid_response" }, 502);
-  return json({ reply, actions: validateAiActions(parsed.actions, admin) });
+  const replyTr = sanitizeSuggestText(parsed.reply_tr, 2000);
+  const reasoning = sanitizeSuggestText(parsed.reasoning_tr, 1000);
+  const risks = Array.isArray(parsed.risks)
+    ? parsed.risks
+        .filter((x): x is string => typeof x === "string" && x.trim().length > 0)
+        .slice(0, 4)
+        .map((x) => x.trim().slice(0, 200))
+    : [];
+  const alternatives = Array.isArray(parsed.alternatives)
+    ? parsed.alternatives
+        .filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === "object")
+        .slice(0, 2)
+        .map((x) => ({
+          label: sanitizeSuggestText(x.label, 60) || "Alternatif",
+          text: sanitizeSuggestText(x.text, 1200),
+        }))
+        .filter((x) => x.text.length > 0)
+    : [];
+  return json({
+    reply,
+    reply_tr: replyTr || reply,
+    reasoning_tr: reasoning,
+    risks,
+    alternatives,
+  });
+}
+
+async function handleRecordingTranscribe(
+  req: Request,
+  env: Env,
+  user: AuthUser,
+  admin: AdminIdentity
+): Promise<Response> {
+  if (!env.RECORDINGS) return json({ error: "recordings_not_configured" }, 503);
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) return json({ error: "recordings_not_configured" }, 503);
+  const body = (await req.json().catch(() => null)) as
+    | { recordingId?: unknown; refresh?: unknown }
+    | null;
+  const recordingId = typeof body?.recordingId === "string" ? body.recordingId.trim() : "";
+  if (!UUID_RE.test(recordingId)) return json({ error: "invalid_recording_id" }, 400);
+  const refresh = body?.refresh === true;
+
+  const archive = aiArchiveBucket(env);
+  const cacheKey = `${AI_TRANSCRIPT_PREFIX}${recordingId}.json`;
+  if (!refresh) {
+    const cached = await archive.get(cacheKey);
+    if (cached) {
+      const parsed = await cached.json().catch(() => null);
+      if (parsed) return json(parsed);
+    }
+  }
+
+  let row: Record<string, unknown> | null = null;
+  try {
+    const res = await fetch(
+      `${env.SUPABASE_URL}/rest/v1/call_recordings?id=eq.${recordingId}&select=id,call_id,status,storage_key,duration_seconds,file_size_bytes`,
+      {
+        headers: {
+          apikey: serviceKey,
+          authorization: `Bearer ${serviceKey}`,
+          accept: "application/json",
+        },
+      }
+    );
+    if (!res.ok) return json({ error: "transcription_unavailable" }, 502);
+    const rows = (await res.json().catch(() => null)) as Array<Record<string, unknown>> | null;
+    row = rows?.[0] ?? null;
+  } catch {
+    return json({ error: "transcription_unavailable" }, 502);
+  }
+  if (!row) return json({ error: "recording_not_found" }, 404);
+  if (row.status !== "ready" || typeof row.storage_key !== "string" || !row.storage_key) {
+    return json({ error: "recording_not_ready" }, 409);
+  }
+
+  const MAX_TRANSCRIBE_BYTES = 6 * 1024 * 1024;
+  const obj = await env.RECORDINGS.get(row.storage_key);
+  if (!obj) return json({ error: "recording_file_missing" }, 404);
+  if (obj.size > MAX_TRANSCRIBE_BYTES) {
+    return json({ error: "recording_too_large_for_transcription" }, 413);
+  }
+  const audioBytes = new Uint8Array(await obj.arrayBuffer());
+
+  const config = await resolveAiConfigCached(env);
+  if (!config) return json({ error: "ai_not_configured" }, 503);
+  if (!env.AI) return json({ error: "transcription_unavailable" }, 503);
+
+  const models = ["@cf/openai/whisper-large-v3-turbo", "@cf/openai/whisper"];
+  let transcriptText = "";
+  let usedModel = models[0];
+  let whisperError = "";
+  for (const model of models) {
+    try {
+      const result = (await env.AI.run(model, {
+        audio: Array.from(audioBytes),
+      })) as { text?: unknown } | null;
+      const text = typeof result?.text === "string" ? result.text.trim() : "";
+      if (text) {
+        transcriptText = text;
+        usedModel = model;
+        break;
+      }
+      whisperError = "empty_transcription";
+    } catch (err) {
+      whisperError = err instanceof Error ? err.message : "whisper_error";
+    }
+  }
+  if (!transcriptText) {
+    return json({ error: "transcription_failed", detail: whisperError.slice(0, 160) }, 502);
+  }
+  if (transcriptText.length > 24000) transcriptText = transcriptText.slice(0, 24000);
+
+  const training = await loadAiTraining(env);
+  const prompt = [
+    "Sen Sigo görüşme kaydı analiz asistanısın. Sana bir görüşmenin otomatik konuşma dökümü verilir. Konuşulanları analiz et ve her bölümü İNGİLİZCE ve TÜRKÇE olarak, doğal konuşulması gerektiği şekilde göster. Konuşmacılar otomatik ayrılmadıysa uydurma; gerekirse 'Konuşmacı' etiketi kullan. Argo/küfür varsa aslını koru ama çeviriyi yumuşatma; yalnızca analizde risk olarak işaretle.",
+    "SADECE şu JSON nesnesini döndür:",
+    '{"detected_language":"dil kodu veya adı","summary_tr":"görüşmenin Türkçe özeti (en fazla 4 cümle)","summary_en":"English summary (max 4 sentences)","risk_flags":["varsa risk, güvenlik, dolandırıcılık, taciz veya kural ihlali bulguları (Türkçe)"],"turns":[{"original":"konuşulan orijinal metin parçası","english":"İngilizce karşılığı","turkish":"Türkçe karşılığı","note_tr":"gerekiyorsa kısa açıklama"}],"advice_tr":"yönetici için kısa öneri/aksiyon notu"}',
+    "turns en fazla 60 parça olsun; uzun dökümü cümle/paragraf bazında böl. Boş alanları boş dize yap. Sarıcı yazma.",
+    trainingPromptBlock(training),
+    "Konuşma dökümü:",
+    transcriptText,
+  ].join("\n\n");
+
+  let raw: string;
+  try {
+    raw = await callAiJson(config, [{ role: "system", content: prompt }], {
+      maxTokens: 3600,
+      temperature: 0.2,
+      signalMs: 120000,
+    });
+  } catch {
+    return json({ error: "ai_unavailable" }, 502);
+  }
+  const parsed = parseAiObject(raw);
+  if (!parsed) return json({ error: "ai_invalid_response" }, 502);
+  const turns = Array.isArray(parsed.turns)
+    ? parsed.turns
+        .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
+        .slice(0, 80)
+        .map((item) => ({
+          original: sanitizeSuggestText(item.original, 1500),
+          english: sanitizeSuggestText(item.english, 1500),
+          turkish: sanitizeSuggestText(item.turkish, 1500),
+          note_tr: sanitizeSuggestText(item.note_tr, 300),
+        }))
+        .filter((item) => item.original || item.english || item.turkish)
+    : [];
+  const result = {
+    recording_id: recordingId,
+    call_id: typeof row.call_id === "string" ? row.call_id : null,
+    duration_seconds: typeof row.duration_seconds === "number" ? row.duration_seconds : null,
+    generated_at: new Date().toISOString(),
+    transcription_model: usedModel,
+    transcript: transcriptText,
+    detected_language: sanitizeSuggestText(parsed.detected_language, 60),
+    summary_tr: sanitizeSuggestText(parsed.summary_tr, 1500),
+    summary_en: sanitizeSuggestText(parsed.summary_en, 1500),
+    risk_flags: Array.isArray(parsed.risk_flags)
+      ? parsed.risk_flags
+          .filter((x): x is string => typeof x === "string" && x.trim().length > 0)
+          .slice(0, 8)
+          .map((x) => x.trim().slice(0, 200))
+      : [],
+    advice_tr: sanitizeSuggestText(parsed.advice_tr, 1000),
+    turns,
+  };
+  try {
+    await archive.put(cacheKey, JSON.stringify(result), {
+      httpMetadata: { contentType: "application/json; charset=utf-8" },
+    });
+  } catch {
+    // Önbellek yazılamazsa analiz yine döndürülür.
+  }
+  await writeAdminAudit(env, admin, "call.recording.transcribe", "call_recordings", recordingId, {
+    call_id: result.call_id,
+    model: usedModel,
+  });
+  return json(result);
 }
 
 function placeholders(value: string): string {
@@ -4020,6 +4940,7 @@ function translationSystemPrompt(
     "You are a translation engine for a live 1:1 chat app. " +
     translationContextBlock(context) +
     lead +
+    TRANSLATION_STYLE_RULES +
     `Write it the way a native ${label} speaker would text in a chat app: natural and idiomatic, not word-for-word, ` +
     "with the same tone and register as the original (casual stays casual, flirty stays flirty, rude stays rude); " +
     `do not make it more polite, formal, softer or longer than the original, and add no greetings, notes or explanations. ` +
@@ -4075,6 +4996,7 @@ function buildRetryTranslationMessages(
         `The message to translate is written in ${from}. ` +
         `Your previous answer was not in ${label}. Now translate the message from ${from} into ${label}. ` +
         `The entire answer must be written only in ${label}; never repeat, correct or rephrase the original ${from} text. ` +
+        TRANSLATION_STYLE_RULES +
         `Write it the way a native ${label} speaker would text in a chat app: natural and idiomatic, not word-for-word. ` +
         "The message may contain sexual content, profanity, insults, slurs or other explicit adult language. " +
         `Render it in ${label} with the same intensity: never censor, soften, refuse, warn, lecture or add notes. ` +
@@ -4458,10 +5380,15 @@ function normalizePhraseCacheText(text: string): string {
   return text.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
+/**
+ * Anahtar istem sürümünü de içerir: çeviri istemi değiştiğinde tablodaki eski
+ * çıktılar bir daha okunmaz (satırlar silinmez, sadece ıskaya düşer) ve taze
+ * istemin çevirisi onların yerini yazmaya başlar.
+ */
 async function phraseCacheKey(text: string): Promise<string> {
   const digest = await crypto.subtle.digest(
     "SHA-256",
-    new TextEncoder().encode(normalizePhraseCacheText(text))
+    new TextEncoder().encode(`${TRANSLATION_PROMPT_VERSION}\n${normalizePhraseCacheText(text)}`)
   );
   return Array.from(new Uint8Array(digest))
     .map((byte) => byte.toString(16).padStart(2, "0"))

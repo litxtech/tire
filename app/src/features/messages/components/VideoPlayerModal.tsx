@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView as RNWebView, type WebViewProps } from 'react-native-webview';
 import { AppText } from '@/components/ui/AppText';
@@ -14,6 +14,15 @@ interface VideoPlayerModalProps {
   visible: boolean;
   url: string | null;
   onClose: () => void;
+  /**
+   * Native Modal yerine aynı pencere içinde kaplama olarak çizer. Korunan
+   * ekranlarda (FLAG_SECURE / iOS güvenli canvas) Modal ayrı pencere açtığı
+   * için korumayı aşabiliyordu; tek kullanımlık video görüntüleyicisi bunu
+   * kullanır.
+   */
+  inline?: boolean;
+  /** Başlık; inline görüntüleyicide boş bırakılırsa yalnız kapat düğmesi olur. */
+  title?: string;
 }
 
 function escapeHtmlAttr(value: string): string {
@@ -167,7 +176,13 @@ function buildHtml(url: string): string {
 </html>`;
 }
 
-export function VideoPlayerModal({ visible, url, onClose }: VideoPlayerModalProps) {
+export function VideoPlayerModal({
+  visible,
+  url,
+  onClose,
+  inline = false,
+  title,
+}: VideoPlayerModalProps) {
   const { t } = useI18n();
   const [reloadKey, setReloadKey] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -175,9 +190,9 @@ export function VideoPlayerModal({ visible, url, onClose }: VideoPlayerModalProp
 
   if (!visible || !url) return null;
 
-  return (
-    <Modal visible animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#000' }} edges={['top', 'bottom']}>
+  const headerTitle = title ?? (inline ? null : t('messages.previewVideo'));
+  const content = (
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#000' }} edges={['top', 'bottom']}>
         <View
           style={{
             flexDirection: 'row',
@@ -187,9 +202,13 @@ export function VideoPlayerModal({ visible, url, onClose }: VideoPlayerModalProp
             gap: spacing.md,
           }}
         >
-          <AppText variant="body" color="#fff" style={{ flex: 1 }} numberOfLines={1}>
-            {t('messages.previewVideo')}
-          </AppText>
+          {headerTitle ? (
+            <AppText variant="body" color="#fff" style={{ flex: 1 }} numberOfLines={1}>
+              {headerTitle}
+            </AppText>
+          ) : (
+            <View style={{ flex: 1 }} />
+          )}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('common.close')}
@@ -251,6 +270,27 @@ export function VideoPlayerModal({ visible, url, onClose }: VideoPlayerModalProp
           />
         )}
       </SafeAreaView>
+  );
+
+  if (inline) {
+    return (
+      <View style={[StyleSheet.absoluteFill, styles.inlineOverlay]} pointerEvents="auto">
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <Modal visible animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose}>
+      {content}
     </Modal>
   );
 }
+
+const styles = StyleSheet.create({
+  inlineOverlay: {
+    backgroundColor: '#000',
+    zIndex: 3000,
+    elevation: 3000,
+  },
+});

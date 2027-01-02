@@ -15,6 +15,12 @@ import {
 import { AppText } from '@/components/ui/AppText';
 import { useDecorativeMotion } from '@/hooks/useDecorativeMotion';
 import { useI18n } from '@/i18n';
+import {
+  BUILTIN_COIN_CAMPAIGN_HEADER_ID,
+  builtinCoinCampaignRow,
+  isBuiltinCoinCampaignRow,
+  trackBuiltinCoinCampaignTap,
+} from './builtinCoin';
 import { campaignContentOf, type CampaignBannerContent } from './content';
 import { openCampaignTarget, trackCampaignShown } from './targets';
 import { campaignTemplate } from './templates';
@@ -152,7 +158,10 @@ export function CampaignBannerPill({
       onPress={onPress}
       onPressIn={() => press(0.97)}
       onPressOut={() => press(1)}
-      style={[styles.pill, { height: PILL_HEIGHT, shadowColor: template.glow }]}
+      style={[
+        styles.pill,
+        { height: PILL_HEIGHT, shadowColor: template.glow, backgroundColor: template.colors[0] },
+      ]}
     >
       <LinearGradient
         colors={template.colors as unknown as [string, string, string]}
@@ -248,10 +257,28 @@ export function CampaignBannerPill({
  * Keşfet başlığındaki kampanya panosu. Yayındaki bannerları 10 saniyede bir
  * sıradakine geçer; dokununca yöneticinin seçtiği sekme/özellik açılır.
  */
-export function CampaignBannerBoard({ style }: { style?: StyleProp<ViewStyle> }) {
-  const banners = useCampaignBanners();
+export function CampaignBannerBoard({
+  style,
+  onOpenCoinCampaign,
+}: {
+  style?: StyleProp<ViewStyle>;
+  /** Verilirse yerleşik "en ucuz coinler" kampanyası ilk sırada döner ve satın alma sayfasını açar. */
+  onOpenCoinCampaign?: () => void;
+}) {
+  const serverBanners = useCampaignBanners();
   const reducedMotion = useReducedMotion();
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
+  // Sunucudaki yayın bannerlarının önünde yerleşik coin kampanyası durur;
+  // böylece yayında kampanya olmasa da başlıkta her zaman erişilebilir kalır.
+  const banners = useMemo(() => {
+    if (!onOpenCoinCampaign) return serverBanners;
+    const coinRow = builtinCoinCampaignRow(
+      BUILTIN_COIN_CAMPAIGN_HEADER_ID,
+      'discover_header',
+      t
+    );
+    return [coinRow, ...serverBanners];
+  }, [onOpenCoinCampaign, serverBanners, t]);
   const turkish = useMemo(() => (locale ?? 'tr').toLowerCase().startsWith('tr'), [locale]);
   const [index, setIndex] = useState(0);
   const [hostWidth, setHostWidth] = useState(0);
@@ -315,9 +342,17 @@ export function CampaignBannerBoard({ style }: { style?: StyleProp<ViewStyle> })
     trackCampaignShown(current, 'discover_header');
   }, [current]);
 
-  const open = useCallback((row: CampaignBannerRow) => {
-    openCampaignTarget(row, 'discover_header');
-  }, []);
+  const open = useCallback(
+    (row: CampaignBannerRow) => {
+      if (isBuiltinCoinCampaignRow(row) && onOpenCoinCampaign) {
+        trackBuiltinCoinCampaignTap(row, 'discover_header');
+        onOpenCoinCampaign();
+        return;
+      }
+      openCampaignTarget(row, 'discover_header');
+    },
+    [onOpenCoinCampaign]
+  );
 
   if (!current) {
     return <View style={[styles.host, style]} />;

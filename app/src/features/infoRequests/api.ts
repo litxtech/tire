@@ -42,6 +42,9 @@ export interface MyInfoRequest {
   status: string;
   message: string | null;
   require_documents: boolean;
+  /** Yalnız crypto taleplerinde dolu: istenen varlık (usdt/usdc) ve ağ (tron/ethereum/polygon). */
+  crypto_asset?: string | null;
+  crypto_network?: string | null;
   due_at: string | null;
   overdue: boolean;
   revision?: number | null;
@@ -141,7 +144,14 @@ export function isValidDateOnly(value: string): boolean {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-export type FieldIssue = 'missing' | 'invalidDate' | 'invalidFormat' | 'invalidOption' | null;
+export type FieldIssue =
+  | 'missing'
+  | 'invalidDate'
+  | 'invalidFormat'
+  | 'invalidOption'
+  | 'invalidCrypto'
+  | 'invalidWhatsapp'
+  | null;
 
 /** Tek alan denetimi; normalizlenmiş değer üzerinde çalışır. */
 export function validateAnswer(field: InfoRequestField, raw: string): FieldIssue {
@@ -210,6 +220,8 @@ export const GROUP_TRANSLATION_KEYS: Record<string, TranslationKey> = {
   tax: 'infoRequests.group.tax',
   documents: 'infoRequests.group.documents',
   custom: 'infoRequests.group.custom',
+  crypto: 'infoRequests.group.crypto',
+  whatsapp: 'infoRequests.group.whatsapp',
 };
 
 /** Beyan değerini tek satırlık metne çevirir; görseller sayaç olarak görünür. */
@@ -251,7 +263,14 @@ export function buildPrefill(request: MyInfoRequest): {
       continue;
     }
     const fromSubmission = typeof declared === 'string' ? declared : '';
-    const fromDefaults = typeof defaults[field.key] === 'string' ? defaults[field.key] : '';
+    // Ödeme adresi ve WhatsApp numarası gibi hassas alanlar bilgi defterinde
+    // tutulmaz; yalnız son beyandan gelir (değer değişmiş olabilir).
+    const fromDefaults =
+      field.key !== 'crypto_address' &&
+      field.key !== 'whatsapp_number' &&
+      typeof defaults[field.key] === 'string'
+        ? defaults[field.key]
+        : '';
     const value = fromSubmission || fromDefaults;
     if (value) answers[field.key] = value;
   }

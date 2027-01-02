@@ -19,7 +19,10 @@ export interface AgencyRankRow {
   /** 1den başlayan sıra; sunucuda hesaplanır, istemci yeniden sıralamaz. */
   rank: number;
   agencyId: string;
-  /** Ajansın kimlik hesabı (profili açmak için). */
+  /**
+   * Vitrin sayfasını açan kullanıcı kimliği: ajansın kimlik hesabı; kimlik
+   * hesabı provision edilmemiş ajanslarda sunucu aktif sahip kimliğini döner.
+   */
   userId: string;
   name: string;
   slug: string;
@@ -238,8 +241,17 @@ export interface AgencyPublicProfile {
     hasPendingRequest: boolean;
     /** Geri çekme düğmesi bu id ile çalışır; bekleyen başvuru yoksa null. */
     pendingRequestId: string | null;
-    /** İzleyici herhangi bir ajansta aktif üye/üretici/temsilci olarak bağlı mı? */
+    /**
+     * İzleyici başka bir ajansın ekibinde veya aktif temsilcisi olarak bağlı mı?
+     * Üretici üyeliği artık kilit değildir: kabul edilince eski ajans üyeliği
+     * otomatik sonlandırılıp yeni ajansa geçilir.
+     */
     inAgency: boolean;
+    /**
+     * İzleyici üretici olarak başka bir ajansa bağlı mı? Başvuru onaylanıp
+     * kabul edilince mevcut ajans ortaklığı kapanır (aktarım bilgisi).
+     */
+    willTransfer: boolean;
     canApply: boolean;
   };
   /** show_team kapalıysa null; diğer izleyicide boş dizi de olabilir. */
@@ -325,10 +337,16 @@ export interface AgencyJoinStatus {
 export interface AgencySuggestionRow {
   rank: number;
   agencyId: string;
+  /**
+   * Vitrin sayfasını açan kullanıcı kimliği: ajansın kimlik hesabı; kimlik
+   * hesabı yoksa aktif sahip (sunucu `agency_rank_source` efektif kimliği döner).
+   */
   userId: string;
   name: string;
   slug: string;
   username: string | null;
+  /** Kimlik hesabı yoksa rota adı için sahip kullanıcı adı. */
+  ownerUsername: string | null;
   logoUrl: string | null;
   countryCode: string | null;
   activeCreators: number;

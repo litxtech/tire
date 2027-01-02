@@ -13,6 +13,8 @@ export interface FeedAuthorSignal {
   pricePerMinute: number;
   /** Keşif cinsiyeti kadın mı (kadın/trans kadın). */
   isFemale: boolean;
+  /** Yazarın profil cinsiyeti; arama düğmesi aranabilirlik kuralında kullanılır. */
+  gender: string | null;
   /** Son günlerde profile yapılan ziyaret sayısı; sunucu işlevi yoksa 0. */
   profileViews: number;
 }
@@ -82,6 +84,7 @@ async function hydrate(ids: string[]): Promise<void> {
         countryCode: profile.countryCode,
         pricePerMinute: profile.pricePerMinute,
         isFemale: isFemaleGender(profile.gender),
+        gender: profile.gender ?? null,
         profileViews: views.get(id) ?? 0,
       });
       changed = true;

@@ -41,6 +41,7 @@ import {
 } from '@/features/admin/AdminProfilePanel';
 import { callErrorMessage } from '@/features/calls/api';
 import { useCall } from '@/features/calls/CallContext';
+import { useCallableCallee } from '@/features/calls/calleePolicy';
 import { fetchCoinWallet } from '@/features/coins/api';
 import type { CoinWallet } from '@/features/coins/types';
 import { countryName, flagEmoji, getCountry } from '@/features/countries/helpers';
@@ -66,6 +67,11 @@ import { ReputationBadgeRow } from '@/features/reputation/components/ReputationB
 import type { UserReputation } from '@/features/reputation/types';
 import { isBlocked } from '@/features/safety/api';
 import { useVipFlags } from '@/features/vip/flagsCache';
+import { useVipTenure } from '@/features/vip/tenureCache';
+import { isFemaleBroadcasterGender, useBroadcasterLevel } from '@/features/broadcasterLevels/cache';
+import { isOfficialSigoAccount } from '@/features/profile/official';
+import { BroadcasterLevelBadge } from '@/features/broadcasterLevels/BroadcasterLevelCard';
+import { VipMemberChip } from '@/components/ui/VipMemberChip';
 import { useI18n } from '@/i18n';
 import type { TranslationKey } from '@/i18n';
 import { DataError } from '@/services/dataErrors';
@@ -92,7 +98,7 @@ import {
   prefetchPublicProfile,
   readPublicProfileCache,
 } from '../publicProfileCache';
-import type { PublicProfile } from '../types';
+import type { Gender, PublicProfile } from '../types';
 import { displayName } from '../utils';
 import { ProfileCardMediaEditor } from './ProfileCardMediaEditor';
 
@@ -136,6 +142,8 @@ interface PreviewInfo {
   countryCode: string | null;
   identityVerified: boolean;
   identityGender: 'male' | 'female' | null;
+  /** Profil cinsiyeti; `undefined` ise henüz bilinmiyor (gönderi yazarı hedefi). */
+  gender?: Gender | null;
   pricePerMinute: number;
   isRich: boolean;
   isPublisher: boolean;
@@ -152,6 +160,7 @@ function infoFromPublic(profile: PublicProfile): PreviewInfo {
     countryCode: profile.countryCode,
     identityVerified: profile.identityVerified,
     identityGender: profile.identityGender ?? null,
+    gender: profile.gender,
     pricePerMinute: profile.pricePerMinute,
     isRich: profile.isRich === true,
     isPublisher: profile.isPublisher === true,
@@ -170,6 +179,7 @@ function infoFromTarget(target: UserPreviewTarget): PreviewInfo | null {
     countryCode: target.countryCode ?? null,
     identityVerified: Boolean(target.identityVerified),
     identityGender: target.identityGender ?? null,
+    gender: target.gender,
     pricePerMinute: target.pricePerMinute,
     isRich: Boolean(target.isRich),
     isPublisher: Boolean(target.isPublisher),
@@ -272,6 +282,7 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
   const adminMe = useAdminProfileMe(user?.id ?? null);
   const { startCall } = useCall();
   const callEnabled = useFeature('discover.card_call');
+  const canCallCallee = useCallableCallee();
   const coverPickerOn = useFeature('discover.cover_picker');
   const mediaEditOn = useFeature('card.media_edit');
   const messageOn = useFeature('card.message');
@@ -279,6 +290,7 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
   const visitOn = useFeature('card.visit_profile');
   const networkSpeedOn = useFeature('app.network_speed');
   const vipFlags = useVipFlags(target.id);
+  const vipTenure = useVipTenure(target.id);
 
   const cachedSnapshot = readPublicProfileCache(target.id) ?? readPublicProfileCache(target.username.toLowerCase());
   const freshCachedSnapshot = isPublicProfileFresh(cachedSnapshot) ? cachedSnapshot : null;
@@ -295,6 +307,9 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
     : null;
 
   const [info, setInfo] = useState<PreviewInfo | null>(seededInfo);
+  const broadcasterHint = isFemaleBroadcasterGender(info?.gender ?? target.gender);
+  const broadcasterLevel = useBroadcasterLevel(target.id, broadcasterHint);
+  const showBroadcasterLevel = broadcasterHint && broadcasterLevel?.isBroadcaster === true;
   const [slides, setSlides] = useState<PreviewSlide[]>(() =>
     initialMedia ??
     initialSnapshotSlides ??
@@ -769,7 +784,10 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
   const isRich = info ? info.isRich : Boolean(target.isRich);
   const price =
     info?.pricePerMinute ?? (typeof target.pricePerMinute === 'number' ? target.pricePerMinute : null);
-  const country = getCountry(info?.countryCode ?? target.countryCode ?? null);
+  const isOfficialAccount = isOfficialSigoAccount(info?.id ?? target.id);
+  const country = isOfficialAccount
+    ? null
+    : getCountry(info?.countryCode ?? target.countryCode ?? null);
   const display = info ? displayName(info) : target.username;
   const username = info?.username ?? target.username;
   const targetId = info?.id ?? target.id;
@@ -1279,7 +1297,7 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
             ) : (
               <>
                 <View style={styles.metaRow}>
-                  {age !== null ? (
+                  {age !== null && !isOfficialAccount ? (
                     <LinearGradient
                       colors={[colors.accent, colors.primary]}
                       start={{ x: 0, y: 0 }}
@@ -1327,6 +1345,21 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
                     </View>
                   ) : null}
                 </View>
+
+                {/* Yayıncı seviyesi: kadın yayıncıların arama dakikası ve aktif
+                    günlerine göre ulaştığı kademe ve toplam istatistikleri. */}
+                {showBroadcasterLevel && broadcasterLevel ? (
+                  <View style={{ marginTop: spacing.xs, alignItems: 'flex-start' }}>
+                    <BroadcasterLevelBadge info={broadcasterLevel} tone="dark" showStats />
+                  </View>
+                ) : null}
+
+                {/* VIP seviyesi ve kidemi: itibarı profil kartında görünür kılar. */}
+                {vipTenure.memberLevel ? (
+                  <View style={{ marginTop: spacing.xs }}>
+                    <VipMemberChip level={vipTenure.memberLevel} months={vipTenure.memberMonths} />
+                  </View>
+                ) : null}
 
                 {/* Kaç kişi görüntülediği: mor camsı rozet, göz simgesi ve
                     sıkıştırılmış sayı. Sayı yoksa (0 veya RPC yok) satır gizli. */}
@@ -1427,7 +1460,7 @@ export function UserPreviewCard({ target, visible, onClose }: UserPreviewCardPro
                               <Ionicons name="gift" size={21} color="#FFFFFF" />
                             </Pressable>
                           ) : null}
-                          {callEnabled && price !== null ? (
+                          {callEnabled && !isOfficialAccount && price !== null && canCallCallee(info ? info.gender : target.gender) ? (
                             <View style={styles.callWrap}>
                               <Pressable
                                 accessibilityRole="button"

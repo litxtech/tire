@@ -3,12 +3,18 @@ import { DataError } from '@/services/dataErrors';
 import { acquisitionSignupMetadata } from '@/features/attribution/capture';
 import { markPresenceOffline } from '@/features/presence/api';
 import { loginLinkedPersonalSession } from '@/features/identitySwitch/personalAccount';
+import {
+  completeLinkedPasswordReset,
+  LinkedAccountsError,
+  loginWithLinkedEmail,
+  requestLinkedPasswordReset,
+  verifyLinkedResetCode,
+} from '@/features/account/linkedAccounts';
 import { notifyImpersonationEnd } from '@/features/impersonation/api';
 import { clearImpersonationMark, readImpersonationMark } from '@/features/impersonation/store';
 import type { AppLanguage } from '@/i18n/languages';
 import type { Gender } from '@/features/profile/types';
 import { AuthError, toAuthError } from './errors';
-import { authRedirectUrl } from './redirect';
 import { rememberAccount } from './savedAccounts';
 
 export interface SignUpInput {
@@ -63,17 +69,25 @@ export async function signUpWithEmail(input: SignUpInput): Promise<SignUpResult>
   return { needsEmailVerification: !data.session, userId: data.user?.id ?? null };
 }
 
+function toLinkedAuthError(error: unknown): AuthError {
+  if (error instanceof AuthError) return error;
+  if (error instanceof LinkedAccountsError) {
+    return new AuthError(error.messageKey, error.status, error);
+  }
+  return toAuthError(error);
+}
+
 export async function signInWithEmail(email: string, password: string): Promise<void> {
   const cleanEmail = email.trim().toLowerCase();
-  const { error } = await supabase.auth.signInWithPassword({
-    email: cleanEmail,
-    password,
-  });
-  if (error) {
-    const authError = toAuthError(error);
+  try {
+    const tokens = await loginWithLinkedEmail(cleanEmail, password);
+    await createSessionFromTokens(tokens.accessToken, tokens.refreshToken);
+    return;
+  } catch (linkedError) {
+    const authError = toLinkedAuthError(linkedError);
     // Ajans hesabına bağlı bireysel hesap, ajans e-postası + bireysel şifreyle
     // giriş yapar; auth e-postası sentetik olduğu için ilk deneme reddedilir.
-    if (authError.messageKey === 'errors.invalidCredentials') {
+    if (linkedError instanceof LinkedAccountsError && linkedError.code === 'invalid_credentials') {
       try {
         const linked = await loginLinkedPersonalSession(cleanEmail, password);
         const { error: sessionError } = await supabase.auth.setSession({
@@ -124,11 +138,13 @@ export async function signOutLocal(): Promise<void> {
   if (error) throw toAuthError(error);
 }
 
-export async function sendPasswordReset(email: string): Promise<void> {
-  const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-    redirectTo: authRedirectUrl('/reset-password'),
-  });
-  if (error) throw toAuthError(error);
+export async function sendPasswordReset(email: string, language = 'tr'): Promise<void> {
+  // Bağlı e-posta adreslerinin tümü için 6 haneli sıfırlama kodu gönderilir.
+  try {
+    await requestLinkedPasswordReset(email, language);
+  } catch (error) {
+    throw toLinkedAuthError(error);
+  }
 }
 
 export async function updatePassword(newPassword: string): Promise<void> {
@@ -163,6 +179,33 @@ export async function verifyRecoveryCode(email: string, token: string): Promise<
     token: token.trim(),
   });
   if (error) throw toAuthError(error);
+}
+
+/** Bağlı e-posta adresine gönderilen 6 haneli sıfırlama kodunu doğrular. */
+export async function verifyLinkedRecoveryCode(email: string, token: string): Promise<void> {
+  try {
+    await verifyLinkedResetCode(email, token);
+  } catch (error) {
+    throw toLinkedAuthError(error);
+  }
+}
+
+/** Kod doğrulamasından sonra yeni şifreyi belirler ve oturumu açar. */
+export async function completePasswordResetWithCode(
+  email: string,
+  token: string,
+  newPassword: string
+): Promise<void> {
+  try {
+    const result = await completeLinkedPasswordReset(email, token, newPassword);
+    if (result.accessToken && result.refreshToken) {
+      await createSessionFromTokens(result.accessToken, result.refreshToken);
+      return;
+    }
+    await signInWithEmail(email, newPassword);
+  } catch (error) {
+    throw toLinkedAuthError(error);
+  }
 }
 
 /** E-posta bağlantısından gelen token'larla oturum kurar. */

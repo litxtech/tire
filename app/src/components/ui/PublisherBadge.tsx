@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { memo } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { AppText } from './AppText';
 import { useFeature } from '@/features/featureControls';
@@ -32,7 +33,7 @@ const PUBLISHER_BORDER = 'rgba(255,255,255,0.38)';
  * doğrulamalı `profiles.is_publisher` / `profile.isPublisher` bayrağına göre
  * gösterilmelidir; bileşen kendi başına yetki kontrolü yapmaz.
  */
-export function PublisherBadge({
+export const PublisherBadge = memo(function PublisherBadge({
   size = 'sm',
   iconOnly = false,
   style,
@@ -81,4 +82,4 @@ export function PublisherBadge({
       )}
     </LinearGradient>
   );
-}
+});

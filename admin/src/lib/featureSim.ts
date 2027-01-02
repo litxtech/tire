@@ -23,6 +23,10 @@ import {
 const ELEMENT_FEATURE_ALIAS: Record<string, string> = {
   'discover.agency_tab': 'agency.screen',
   'discover.support': 'support.quick',
+  'discover.whatsapp': 'support.whatsapp',
+  'call.coin': 'call.coin_shop',
+  'call.chat_input': 'call.chat',
+  'call.voice': 'call.mic',
 };
 
 const FEATURE_KEYS = new Set(ALL_FEATURES.map((feature) => feature.key));

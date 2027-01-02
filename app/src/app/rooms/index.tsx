@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useMemo, useRef, useState, memo, type ComponentRef } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
@@ -16,7 +16,9 @@ import { useFeature } from '@/features/featureControls';
 import { listConversations } from '@/features/messages/api';
 import { BottomSheet } from '@/features/messages/components/BottomSheet';
 import { createRoom, joinRoomByCode } from '@/features/messages/rooms';
+import { useCreateMemberSearch, type GroupMemberCandidate } from '@/features/messages/useCreateMemberSearch';
 import type { ConversationSummary } from '@/features/messages/types';
+import { CAPS_PREVIEW_MARKER } from '@/features/stickers/types';
 import { uploadMedia } from '@/features/media/upload';
 import { AvatarPickError, pickAvatar } from '@/features/profile/avatar';
 import type { TranslationKey } from '@/i18n';
@@ -40,7 +42,7 @@ function stampOf(value: string | null, formatTime: (iso: string) => string, form
     : formatShortDate(value);
 }
 
-function RoomRow({
+const RoomRow = memo(function RoomRow({
   item,
   onPress,
 }: {
@@ -138,13 +140,15 @@ function RoomRow({
             color={unread ? colors.textSecondary : colors.muted}
             numberOfLines={1}
           >
-            {item.lastMessagePreview}
+            {item.lastMessagePreview === CAPS_PREVIEW_MARKER
+              ? t('messages.previewCaps')
+              : item.lastMessagePreview}
           </AppText>
         ) : null}
       </View>
     </Pressable>
   );
-}
+});
 
 export default function RoomsScreen() {
   const { t } = useI18n();
@@ -161,11 +165,16 @@ export default function RoomsScreen() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [firstMessage, setFirstMessage] = useState('');
+  const [memberQuery, setMemberQuery] = useState('');
+  const [selectedMembers, setSelectedMembers] = useState<GroupMemberCandidate[]>([]);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<TranslationKey | null>(null);
   /** Oda oluşturma sheet'inin kaydırıcısı; alt alana odaklanınca kullanılır. */
   const createSheetScroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  // Yeni bireysel grup kurarken üye seçimi: mevcut oda olmadığı için kişi
+  // araması `group_member_search` üzerinden tüm aktif hesaplardan gelir.
+  const memberSearch = useCreateMemberSearch(memberQuery, sheet === 'create', user?.id ?? null);
 
   const load = useCallback(
     async (options: { silent?: boolean } = {}) => {
@@ -201,10 +210,31 @@ export default function RoomsScreen() {
 
   const rooms = useMemo(() => items, [items]);
 
+  function openCreateSheet() {
+    setMemberQuery('');
+    setSelectedMembers([]);
+    setFormError(null);
+    setSheet('create');
+  }
+
   function closeSheet() {
     setSheet('none');
     setFormError(null);
     setBusy(false);
+  }
+
+  function toggleSelectedMember(candidate: GroupMemberCandidate) {
+    setSelectedMembers((current) =>
+      current.some((member) => member.id === candidate.id)
+        ? current.filter((member) => member.id !== candidate.id)
+        : [...current, candidate]
+    );
+  }
+
+  function candidateName(candidate: Pick<GroupMemberCandidate, 'displayName' | 'username'>): string {
+    const name = (candidate.displayName ?? '').trim();
+    if (name) return name;
+    return candidate.username ? `@${candidate.username}` : '—';
   }
 
   async function handlePickRoomPhoto() {
@@ -244,11 +274,14 @@ export default function RoomsScreen() {
       const result = await createRoom({
         title: trimmed,
         avatarUrl: avatarUrl ?? undefined,
+        memberIds: selectedMembers.map((member) => member.id),
         firstMessage: firstMessage.trim() ? firstMessage.trim() : null,
       });
       setTitle('');
       setAvatarUrl(null);
       setFirstMessage('');
+      setMemberQuery('');
+      setSelectedMembers([]);
       closeSheet();
       if (result.conversationId) {
         router.push({ pathname: '/rooms/[id]', params: { id: result.conversationId } });
@@ -308,7 +341,7 @@ export default function RoomsScreen() {
               accessibilityRole="button"
               accessibilityLabel={t('rooms.createRoom')}
               hitSlop={8}
-              onPress={() => setSheet('create')}
+              onPress={openCreateSheet}
               style={{
                 width: 40,
                 height: 40,
@@ -347,6 +380,10 @@ export default function RoomsScreen() {
         <FlatList
           data={rooms}
           keyExtractor={(item) => item.id}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          updateCellsBatchingPeriod={40}
           contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl, flexGrow: 1 }}
           refreshControl={
             <RefreshControl
@@ -388,7 +425,7 @@ export default function RoomsScreen() {
                 {t('rooms.emptyBody')}
               </AppText>
               <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm }}>
-                <Button label={t('rooms.createRoom')} variant="secondary" onPress={() => setSheet('create')} />
+                <Button label={t('rooms.createRoom')} variant="secondary" onPress={openCreateSheet} />
                 <Button label={t('rooms.joinRoom')} onPress={() => setSheet('join')} />
               </View>
             </View>
@@ -460,6 +497,109 @@ export default function RoomsScreen() {
           maxLength={60}
           autoCorrect={false}
         />
+        <View style={{ marginBottom: spacing.md }}>
+          <AppText variant="caption" color={colors.textSecondary} style={{ marginBottom: spacing.xs }}>
+            {t('rooms.membersTitle')}
+          </AppText>
+          {selectedMembers.length > 0 ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.sm }}>
+              {selectedMembers.map((member) => (
+                <Pressable
+                  key={member.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t('common.remove')} ${candidateName(member)}`}
+                  onPress={() => toggleSelectedMember(member)}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    paddingLeft: 4,
+                    paddingRight: 8,
+                    paddingVertical: 4,
+                    borderRadius: radius.full,
+                    backgroundColor: colors.surface,
+                  }}
+                >
+                  <Avatar uri={member.avatarUrl} name={candidateName(member)} size={22} userId={member.id} />
+                  <AppText variant="small" numberOfLines={1} style={{ maxWidth: 140 }}>
+                    {candidateName(member)}
+                  </AppText>
+                  <Ionicons name="close" size={13} color={colors.muted} />
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          <Input
+            value={memberQuery}
+            onChangeText={setMemberQuery}
+            placeholder={t('rooms.searchMembersPlaceholder')}
+            autoCorrect={false}
+            autoCapitalize="none"
+            style={{ height: 42 }}
+          />
+          {memberQuery.trim().length >= 2 ? (
+            memberSearch.loading ? (
+              <View style={{ paddingVertical: spacing.md, alignItems: 'center' }}>
+                <ActivityIndicator color={colors.accent} />
+              </View>
+            ) : memberSearch.error ? (
+              <View style={{ marginTop: spacing.sm }}>
+                <Notice tone="error" message={t(memberSearch.error)} />
+              </View>
+            ) : memberSearch.items.length === 0 ? (
+              <AppText variant="caption" color={colors.textSecondary} style={{ paddingVertical: spacing.sm }}>
+                {t('rooms.noUserFound')}
+              </AppText>
+            ) : (
+              <View style={{ marginTop: spacing.xs }}>
+                {memberSearch.items.slice(0, 8).map((candidate) => {
+                  const selected = selectedMembers.some((member) => member.id === candidate.id);
+                  return (
+                    <Pressable
+                      key={candidate.id}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      onPress={() => toggleSelectedMember(candidate)}
+                      style={({ pressed }) => ({
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: spacing.sm,
+                        paddingVertical: 7,
+                        opacity: pressed ? 0.7 : 1,
+                      })}
+                    >
+                      <Avatar
+                        uri={candidate.avatarUrl}
+                        name={candidateName(candidate)}
+                        size={34}
+                        userId={candidate.id}
+                      />
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <AppText variant="body" numberOfLines={1} style={{ fontWeight: '600' }}>
+                          {candidateName(candidate)}
+                        </AppText>
+                        {candidate.username ? (
+                          <AppText variant="small" color={colors.muted} numberOfLines={1}>
+                            @{candidate.username}
+                          </AppText>
+                        ) : null}
+                      </View>
+                      <Ionicons
+                        name={selected ? 'checkmark-circle' : 'add-circle-outline'}
+                        size={22}
+                        color={selected ? colors.accent : colors.muted}
+                      />
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )
+          ) : (
+            <AppText variant="small" color={colors.muted} style={{ marginTop: spacing.xs }}>
+              {t('rooms.searchUsersHint')}
+            </AppText>
+          )}
+        </View>
         <Input
           label={t('rooms.firstMessageLabel')}
           value={firstMessage}

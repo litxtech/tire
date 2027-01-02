@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { radius, spacing, type ThemeMode } from '@/constants/theme';
 import type { CoinPackageCardPalette } from '@/features/coins/components/CoinPackageCard';
@@ -8,6 +8,7 @@ import type { CoinPackage } from '@/features/coins/packages';
 import { PACKAGE_NAME_KEYS } from '@/features/wallet/ui';
 import { useI18n } from '@/i18n';
 import { formatNumberValue } from '@/i18n/formatting';
+import { useCoinCardMotion } from './useCoinCardMotion';
 
 /**
  * Vurgu gradyanı tema kimliğinden gelir: pembe temada canlı gül, koyu temada
@@ -32,12 +33,15 @@ interface CoinHeroPackageProps {
   /** En verimsiz pakete göre avantaj yüzdesi; gerçek bir fark varsa gösterilir. */
   valuePercent?: number | null;
   mode: ThemeMode;
+  /** Vitrin görünür durumda mı? Modal her açılışta giriş animasyonu oynar. */
+  active?: boolean;
 }
 
 /**
  * Satın alma sayfasının birinci vitrini: öne çıkan paket tam genişlikte,
  * gradyan zeminde, tek dokunuşla alınır. Büyük coin tutarı ve beyaz satın alma
- * çubuğu gözün ilk gittiği yerdir; avantaj rozeti fiyatı değil değeri öne çıkarır.
+ * çubuğu gözün ilk gittiği yerdir; ışık süzülmesi, nabız atan arka plan ve
+ * yüzen coin filigranı vitrini canlı tutar.
  */
 export function CoinHeroPackage({
   pkg,
@@ -49,134 +53,209 @@ export function CoinHeroPackage({
   palette,
   valuePercent,
   mode,
+  active = true,
 }: CoinHeroPackageProps) {
   const { t, locale, isRTL } = useI18n();
+  const isAndroid = Platform.OS === 'android';
   const title = PACKAGE_NAME_KEYS[pkg.code] ? t(PACKAGE_NAME_KEYS[pkg.code]) : pkg.name;
   const gradient = HERO_GRADIENTS[mode] ?? HERO_GRADIENTS.pink;
+  const { enter, shine, glow, float, scale, onPressIn, onPressOut } = useCoinCardMotion({
+    active,
+    highlighted: true,
+    index: 0,
+  });
+  const opacity = unavailable ? Animated.multiply(enter, 0.62) : enter;
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${title} · ${formatNumberValue(pkg.totalCoins, locale)} ${t(
-        'wallet.coinUnit'
-      )} · ${displayPrice} · ${t('wallet.buy')}`}
-      accessibilityState={{ disabled: !configured || buying || unavailable }}
-      disabled={!configured || buying || unavailable}
-      onPress={onBuy}
-      style={({ pressed }) => [
+    <Animated.View
+      style={[
         styles.wrap,
-        { shadowColor: palette.shadow, opacity: unavailable ? 0.62 : 1 },
-        pressed ? styles.pressed : null,
+        {
+          shadowColor: palette.shadow,
+          backgroundColor: gradient[1],
+          opacity,
+          transform: [
+            {
+              translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }),
+            },
+            { scale },
+          ],
+        },
       ]}
     >
-      <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.body}>
-        <View pointerEvents="none" style={styles.glowTop} />
-        <View pointerEvents="none" style={styles.glowBottom} />
-        <View pointerEvents="none" style={styles.glowCoin}>
-          <Ionicons name="disc" size={92} color="rgba(255,255,255,0.10)" />
-        </View>
-
-        <View style={styles.topRow}>
-          <View style={styles.ribbon}>
-            <Ionicons name="star" size={11} color="#FFFFFF" />
-            <AppText variant="small" color="#FFFFFF" numberOfLines={1} style={styles.ribbonText}>
-              {t('wallet.popular')}
-            </AppText>
-          </View>
-          {valuePercent ? (
-            <View style={styles.valueBadge}>
-              <Ionicons name="trending-up" size={11} color="#3B2A00" />
-              <AppText variant="small" color="#3B2A00" numberOfLines={1} style={styles.valueText}>
-                {t('wallet.bestValue', { percent: valuePercent })}
-              </AppText>
-            </View>
-          ) : null}
-        </View>
-
-        <View style={styles.amountRow}>
-          <View style={styles.coinBadge}>
-            <Ionicons name="disc" size={18} color="#FFFFFF" />
-          </View>
-          <AppText
-            color="#FFFFFF"
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.7}
-            style={styles.amount}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${title} · ${formatNumberValue(pkg.totalCoins, locale)} ${t(
+          'wallet.coinUnit'
+        )} · ${displayPrice} · ${t('wallet.buy')}`}
+        accessibilityState={{ disabled: !configured || buying || unavailable }}
+        disabled={!configured || buying || unavailable}
+        onPress={onBuy}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
+        style={styles.pressable}
+      >
+        <LinearGradient
+          colors={gradient}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.body}
+        >
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.glowTop,
+              {
+                opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] }),
+                transform: [
+                  { scale: glow.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.12] }) },
+                ],
+              },
+            ]}
+          />
+          <View pointerEvents="none" style={styles.glowBottom} />
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.glowCoin,
+              {
+                transform: [
+                  {
+                    translateY: float.interpolate({ inputRange: [0, 1], outputRange: [-6, 6] }),
+                  },
+                  {
+                    rotate: float.interpolate({ inputRange: [0, 1], outputRange: ['-6deg', '6deg'] }),
+                  },
+                ],
+              },
+            ]}
           >
-            {formatNumberValue(pkg.totalCoins, locale)}
-          </AppText>
-          <AppText variant="small" color="rgba(255,255,255,0.86)" style={styles.unit}>
-            {t('wallet.coinUnit')}
-          </AppText>
-        </View>
+            <Ionicons name="disc" size={98} color="rgba(255,255,255,0.12)" />
+          </Animated.View>
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.shine,
+              {
+                opacity: shine.interpolate({
+                  inputRange: [0, 0.12, 0.88, 1],
+                  outputRange: [0, 0.55, 0.55, 0],
+                }),
+                transform: [
+                  {
+                    translateX: shine.interpolate({ inputRange: [0, 1], outputRange: [-220, 460] }),
+                  },
+                  { rotate: '16deg' },
+                ],
+              },
+            ]}
+          />
 
-        <View style={styles.metaRow}>
-          {pkg.bonusCoins > 0 ? (
-            <View style={styles.chip}>
-              <Ionicons name="sparkles" size={11} color="#FFFFFF" />
-              <AppText variant="small" color="#FFFFFF" numberOfLines={1} style={styles.chipText}>
-                {t('wallet.plusBonus', { count: formatNumberValue(pkg.bonusCoins, locale) })}
+          <View style={styles.topRow}>
+            <View style={styles.ribbon}>
+              <Ionicons name="star" size={11} color="#FFFFFF" />
+              <AppText variant="small" color="#FFFFFF" numberOfLines={1} style={styles.ribbonText}>
+                {t('wallet.popular')}
               </AppText>
             </View>
-          ) : null}
-          <AppText variant="small" color="rgba(255,255,255,0.82)" numberOfLines={1} style={styles.title}>
-            {title}
-          </AppText>
-        </View>
-
-        {configured && !unavailable ? (
-          <View style={[styles.cta, { backgroundColor: '#FFFFFF' }]}>
-            {buying ? (
-              <ActivityIndicator size="small" color={palette.accent} />
-            ) : (
-              <>
-                <AppText
-                  color={palette.accent}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.7}
-                  style={styles.ctaPrice}
-                >
-                  {displayPrice}
+            {valuePercent ? (
+              <View style={styles.valueBadge}>
+                <Ionicons name="trending-up" size={11} color="#3B2A00" />
+                <AppText variant="small" color="#3B2A00" numberOfLines={1} style={styles.valueText}>
+                  {t(isAndroid ? 'wallet.bestValueCheaper' : 'wallet.bestValue', {
+                    percent: valuePercent,
+                  })}
                 </AppText>
-                <View style={styles.ctaDivider} />
-                <AppText color={palette.accent} numberOfLines={1} style={styles.ctaLabel}>
-                  {t('wallet.buy')}
-                </AppText>
-                <Ionicons
-                  name={isRTL ? 'arrow-back' : 'arrow-forward'}
-                  size={16}
-                  color={palette.accent}
-                />
-              </>
-            )}
+              </View>
+            ) : null}
           </View>
-        ) : (
-          <View style={styles.lockRow}>
-            <Ionicons name="lock-closed" size={11} color="rgba(255,255,255,0.86)" />
-            <AppText variant="small" color="rgba(255,255,255,0.86)" numberOfLines={1}>
-              {unavailable ? t('wallet.packageNotOnSale') : t('wallet.paymentPending')}
+
+          <View style={styles.amountRow}>
+            <View style={styles.coinBadge}>
+              <Ionicons name="disc" size={19} color="#FFFFFF" />
+            </View>
+            <AppText
+              color="#FFFFFF"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+              style={styles.amount}
+            >
+              {formatNumberValue(pkg.totalCoins, locale)}
+            </AppText>
+            <AppText variant="small" color="rgba(255,255,255,0.86)" style={styles.unit}>
+              {t('wallet.coinUnit')}
             </AppText>
           </View>
-        )}
-      </LinearGradient>
-    </Pressable>
+
+          <View style={styles.metaRow}>
+            {pkg.bonusCoins > 0 ? (
+              <View style={styles.chip}>
+                <Ionicons name="sparkles" size={11} color="#FFFFFF" />
+                <AppText variant="small" color="#FFFFFF" numberOfLines={1} style={styles.chipText}>
+                  {t(isAndroid ? 'wallet.plusExtraCoins' : 'wallet.plusBonus', {
+                    count: formatNumberValue(pkg.bonusCoins, locale),
+                  })}
+                </AppText>
+              </View>
+            ) : null}
+            <AppText variant="small" color="rgba(255,255,255,0.82)" numberOfLines={1} style={styles.title}>
+              {title}
+            </AppText>
+          </View>
+
+          {configured && !unavailable ? (
+            <View style={[styles.cta, { backgroundColor: '#FFFFFF' }]}>
+              {buying ? (
+                <ActivityIndicator size="small" color={palette.accent} />
+              ) : (
+                <>
+                  <AppText
+                    color={palette.accent}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.7}
+                    style={styles.ctaPrice}
+                  >
+                    {displayPrice}
+                  </AppText>
+                  <View style={styles.ctaDivider} />
+                  <AppText color={palette.accent} numberOfLines={1} style={styles.ctaLabel}>
+                    {t('wallet.buy')}
+                  </AppText>
+                  <Ionicons
+                    name={isRTL ? 'arrow-back' : 'arrow-forward'}
+                    size={16}
+                    color={palette.accent}
+                  />
+                </>
+              )}
+            </View>
+          ) : (
+            <View style={styles.lockRow}>
+              <Ionicons name="lock-closed" size={11} color="rgba(255,255,255,0.86)" />
+              <AppText variant="small" color="rgba(255,255,255,0.86)" numberOfLines={1}>
+                {unavailable ? t('wallet.packageNotOnSale') : t('wallet.paymentPending')}
+              </AppText>
+            </View>
+          )}
+        </LinearGradient>
+      </Pressable>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: {
     borderRadius: radius.xl,
-    overflow: 'hidden',
     shadowOpacity: 0.22,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },
     elevation: 5,
   },
-  pressed: {
-    opacity: 0.94,
-    transform: [{ scale: 0.985 }],
+  pressable: {
+    borderRadius: radius.xl,
+    overflow: 'hidden',
   },
   body: {
     gap: 10,
@@ -202,9 +281,15 @@ const styles = StyleSheet.create({
   },
   glowCoin: {
     position: 'absolute',
-    end: 14,
-    top: 34,
-    opacity: 0.5,
+    end: 10,
+    top: 30,
+  },
+  shine: {
+    position: 'absolute',
+    top: -40,
+    bottom: -40,
+    width: 74,
+    backgroundColor: 'rgba(255,255,255,0.28)',
   },
   topRow: {
     flexDirection: 'row',
@@ -245,19 +330,21 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   coinBadge: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.22)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
   },
   amount: {
     flexShrink: 1,
-    fontSize: 32,
-    lineHeight: 36,
+    fontSize: 34,
+    lineHeight: 38,
     fontWeight: '900',
-    letterSpacing: -0.8,
+    letterSpacing: -0.9,
   },
   unit: {
     fontWeight: '700',
@@ -289,9 +376,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    height: 46,
+    height: 48,
     borderRadius: radius.full,
     paddingHorizontal: spacing.md,
+    shadowColor: '#000000',
+    shadowOpacity: 0.14,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
   },
   ctaPrice: {
     fontSize: 16,

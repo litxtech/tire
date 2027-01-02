@@ -2,7 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useState } from 'react';
+import { useIsFocused } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { useI18n } from '@/i18n';
@@ -66,9 +67,15 @@ export function CampaignGridTile({
     instance.bufferOptions = { preferredForwardBufferDuration: 4, minBufferForPlayback: 1 };
   });
   const [previewing, setPreviewing] = useState(false);
+  // Izgara başka sekmedeyken de ağaçta kalabilir; önizleme yalnızca ekran
+  // odaktayken bir kez başlar. Sekme değişimi sırasında oynatıcı boşuna
+  // çalışmaz, geri dönünce kaldığı yerden değil baştan bir kez oynar.
+  const focused = useIsFocused();
+  const previewedRef = useRef(false);
 
   useEffect(() => {
-    if (!previewUrl) return;
+    if (!previewUrl || !focused || previewedRef.current) return;
+    previewedRef.current = true;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const sub = player.addListener('playingChange', ({ isPlaying }) => {
@@ -111,7 +118,7 @@ export function CampaignGridTile({
       }
       setPreviewing(false);
     };
-  }, [player, previewUrl]);
+  }, [player, previewUrl, focused]);
   /** Küçük karolarda yazı ölçeği düşer, tam genişlik bantta yükselir. */
   const scale = clamp(width / (isStrip ? 340 : 150), 0.78, 1.2);
   const titleSize = Math.round(13.5 * scale * 2) / 2;

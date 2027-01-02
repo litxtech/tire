@@ -309,6 +309,8 @@ export const WALLET_SOURCE_LABELS: Record<string, string> = {
   star: 'Yıldız ödülü',
   call: 'Görüşme',
   voice_unlock: 'Ses açma',
+  message_unlock_spend: 'Sohbet açma',
+  message_unlock: 'Sohbet açma',
   gift: 'Hediye',
   frame: 'Çerçeve',
   private_photo: 'Özel fotoğraf',
@@ -353,6 +355,10 @@ export function walletMovementDetail(row: WalletMovementRow): string {
       break;
     case 'voice_unlock':
       if (row.voice_unlock_coins != null) parts.push(`${fmtNumber(row.voice_unlock_coins)} coin ses açma`);
+      break;
+    case 'message_unlock_spend':
+    case 'message_unlock':
+      parts.push('İlk mesaj açılışı');
       break;
     case 'private_photo':
       if (row.photo_price_coins != null) parts.push(`${fmtNumber(row.photo_price_coins)} coin fotoğraf`);

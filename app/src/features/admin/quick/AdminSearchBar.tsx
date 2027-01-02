@@ -8,7 +8,7 @@ import { useAdmin } from '@/features/admin/AdminContext';
 import { rankAdminSearch } from '@/features/admin/search';
 import { adminSearchEntries } from '@/features/admin/modules';
 import { LoadingBlock } from '@/features/admin/ui';
-import { AdminEntryCard, AdminEntryRow } from '../AdminEntryRow';
+import { AdminEntryButton } from '../AdminEntryRow';
 import { openCoinSend } from './coinSend';
 import { PersonRow } from './PersonRow';
 import { usePersonSearch } from './usePersonSearch';
@@ -80,7 +80,7 @@ export function AdminSearchResults({ query }: { query: string }) {
   const term = query.trim();
 
   const people = usePersonSearch(term, { limit: MAX_PEOPLE, enabled: has('users.view') });
-  const entries = adminSearchEntries(has, me?.role);
+  const entries = adminSearchEntries(has, me?.role, me?.denied_permissions ?? []);
   const ranked = rankAdminSearch(entries, term);
   const pageResults = ranked.filter((entry) => entry.kind === 'page');
   const tabResults = ranked.filter((entry) => entry.kind === 'tab');
@@ -201,36 +201,32 @@ export function AdminSearchResults({ query }: { query: string }) {
       {pageResults.length > 0 ? (
         <View style={{ gap: spacing.sm }}>
           <SectionLabel icon="grid-outline" title="Sayfalar" count={pageResults.length} />
-          <AdminEntryCard>
-            {pageResults.map((entry, index) => (
-              <AdminEntryRow
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+            {pageResults.map((entry) => (
+              <AdminEntryButton
                 key={entry.id}
                 icon={entry.icon}
                 title={entry.title}
-                description={entry.description}
-                showDivider={index > 0}
                 onPress={() => router.push(entry.href as Href)}
               />
             ))}
-          </AdminEntryCard>
+          </View>
         </View>
       ) : null}
 
       {tabResults.length > 0 ? (
         <View style={{ gap: spacing.sm }}>
           <SectionLabel icon="albums-outline" title="Sekmeler" count={tabResults.length} />
-          <AdminEntryCard>
-            {tabResults.map((entry, index) => (
-              <AdminEntryRow
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+            {tabResults.map((entry) => (
+              <AdminEntryButton
                 key={entry.id}
                 icon={entry.icon}
                 title={entry.title}
-                description={entry.description}
-                showDivider={index > 0}
                 onPress={() => router.push(entry.href as Href)}
               />
             ))}
-          </AdminEntryCard>
+          </View>
         </View>
       ) : null}
     </View>

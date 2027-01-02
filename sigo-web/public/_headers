@@ -4,7 +4,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(), camera=(self), microphone=(self)
   Strict-Transport-Security: max-age=31536000
-  Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https://tire.litxtech.com https://jcgrzizdcnelaitenczl.supabase.co; style-src 'self' 'unsafe-inline'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://jcgrzizdcnelaitenczl.supabase.co wss://jcgrzizdcnelaitenczl.supabase.co https://tire.litxtech.com https://tire-986d04vg.livekit.cloud wss://tire-986d04vg.livekit.cloud https://api.utopay.app https://cloudflareinsights.com; font-src 'self'; media-src 'self' blob: https://tire.litxtech.com; manifest-src 'self'; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https://tire.litxtech.com https://jcgrzizdcnelaitenczl.supabase.co; style-src 'self' 'unsafe-inline'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://jcgrzizdcnelaitenczl.supabase.co wss://jcgrzizdcnelaitenczl.supabase.co https://tire.litxtech.com https://tire-986d04vg.livekit.cloud wss://tire-986d04vg.livekit.cloud https://sigochat-a7er0uem.livekit.cloud wss://sigochat-a7er0uem.livekit.cloud https://api.utopay.app https://cloudflareinsights.com; font-src 'self'; media-src 'self' blob: https://tire.litxtech.com; manifest-src 'self'; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 
 /*.html
   Cache-Control: public, max-age=0, must-revalidate

@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { useReduceMotion } from '@/features/avatarBuilder/useReduceMotion';
+import { useDecorativeMotion } from '@/hooks/useDecorativeMotion';
 import { flagImageUrl } from './flagImage';
 
 /**
@@ -38,6 +39,8 @@ export function FlagBackdrop({
 }) {
   const uri = useMemo(() => flagImageUrl(code), [code]);
   const reduceMotion = useReduceMotion();
+  // Bayrak dalgası yalnızca ekran odaktayken akar; arka plandaki sekmede durur.
+  const decorative = useDecorativeMotion();
   const [drift] = useState(() => new Animated.Value(0));
   // Yüklenemeyen bayrak kodu hatırlanır; ülke değişince karşılaştırma
   // kendiliğinden boşa düşer ve yeni bayrak yeniden denenir.
@@ -45,7 +48,7 @@ export function FlagBackdrop({
   const failed = failedFor !== null && failedFor === uri;
 
   useEffect(() => {
-    if (!uri || failed || reduceMotion) {
+    if (!uri || failed || reduceMotion || !decorative) {
       drift.stopAnimation();
       drift.setValue(0);
       return undefined;
@@ -68,7 +71,7 @@ export function FlagBackdrop({
     );
     loop.start();
     return () => loop.stop();
-  }, [uri, failed, reduceMotion, drift]);
+  }, [uri, failed, reduceMotion, decorative, drift]);
 
   if (!uri || failed) return null;
 

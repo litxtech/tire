@@ -2,9 +2,10 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AppText } from '@/components/ui/AppText';
 import {
+  completePasswordResetWithCode,
   createSessionFromTokens,
   updatePassword,
-  verifyRecoveryCode,
+  verifyLinkedRecoveryCode,
 } from '@/features/auth/api';
 import {
   AuthGlassLink,
@@ -36,6 +37,7 @@ export default function ResetPasswordScreen() {
   const [confirm, setConfirm] = useState('');
 
   const [verified, setVerified] = useState(false);
+  const [verifiedByCode, setVerifiedByCode] = useState(false);
   const [linkState, setLinkState] = useState<LinkState>('ready');
   const [error, setError] = useState<TranslationKey | null>(null);
   const [fieldError, setFieldError] = useState<TranslationKey | null>(null);
@@ -81,7 +83,8 @@ export default function ResetPasswordScreen() {
     setFieldError(null);
     setSubmitting(true);
     try {
-      await verifyRecoveryCode(email, code);
+      await verifyLinkedRecoveryCode(email, code);
+      setVerifiedByCode(true);
       setVerified(true);
     } catch (err) {
       setError(err instanceof AuthError ? err.messageKey : 'auth.verify.invalidCode');
@@ -103,7 +106,11 @@ export default function ResetPasswordScreen() {
     setFieldError(null);
     setSubmitting(true);
     try {
-      await updatePassword(password);
+      if (verifiedByCode) {
+        await completePasswordResetWithCode(email, code, password);
+      } else {
+        await updatePassword(password);
+      }
       setSuccess(true);
     } catch (err) {
       setError(err instanceof AuthError ? err.messageKey : 'errors.unknown');

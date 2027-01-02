@@ -13,7 +13,7 @@ import {
 import { AppText } from '@/components/ui/AppText';
 import { colors } from '@/constants/theme';
 import { useReducedMotion } from '@/features/nameBadges/useReducedMotion';
-import { useAppForeground } from '@/hooks/useDecorativeMotion';
+import { useDecorativeMotion } from '@/hooks/useDecorativeMotion';
 import { useI18n } from '@/i18n';
 import { useBadgeInfoOptional } from '../badgeInfoContext';
 import type { NameBadgeDef } from '../types';
@@ -220,8 +220,9 @@ let shineSubscribers = 0;
 
 function useShineClock(enabled: boolean): Animated.Value | null {
   const reduceMotion = useReducedMotion();
-  // Arka planda ışık döngüsü durur; öne dönünce kaldığı yerden sürer.
-  const foreground = useAppForeground();
+  // Işık döngüsü yalnızca ekran odaktayken ve uygulama ön plandayken döner;
+  // odak dışına çıkınca durur, geri dönünce kaldığı yerden sürer.
+  const foreground = useDecorativeMotion();
   const active = enabled && !reduceMotion && foreground;
 
   useEffect(() => {

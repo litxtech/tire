@@ -7,6 +7,7 @@ import { Animated, Easing, Modal, Pressable, View, type ViewInstance, type ViewS
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
+import { AvatarFrame } from '@/components/ui/AvatarFrame';
 import { FullscreenImageModal } from '@/components/ui/FullscreenImageModal';
 import { resolveBadgeGender, VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { VipBadge } from '@/components/ui/VipBadge';
@@ -23,17 +24,21 @@ import {
   CHARACTER_LIVE_SUBJECT_TOP,
   isCharacterPortraitKey,
   isColdCharacter,
-  resolveFigureConfig,
   resolveKissPose,
+  usesPhotoArt,
 } from '@/features/avatarBuilder/catalog';
 import { useReduceMotion } from '@/features/avatarBuilder/useReduceMotion';
+import { useDecorativeMotion } from '@/hooks/useDecorativeMotion';
 import { FlagBackdrop } from '@/features/countries/FlagBackdrop';
 import { hasFlagCode } from '@/features/countries/flagImage';
+import { isOfficialSigoAccount } from '@/features/profile/official';
 import { CharacterNoticeLayer } from '@/features/characterNotices/CharacterNoticeLayer';
 import { formatUsd } from '@/features/earnings/format';
 import { useFeature } from '@/features/featureControls';
 import { useProfileRelations } from '@/features/friends/relationsCache';
 import { useVipFlags } from '@/features/vip/flagsCache';
+import { useVipTenure } from '@/features/vip/tenureCache';
+import { VipMemberChip } from '@/components/ui/VipMemberChip';
 import { useAvatarFrame } from '@/features/frames/equippedCache';
 import { UserName } from '@/features/nameBadges/components/UserName';
 import { STORY_RING_GRADIENT } from '@/features/stories/components/StoryRing';
@@ -41,6 +46,7 @@ import { registerHeroAnchor } from '@/features/stories/heroAnchors';
 import { openStory } from '@/features/stories/routes';
 import { loadAuthorStories, useAuthorStories } from '@/features/stories/store';
 import { VIP_PROFILE_PALETTES } from '@/features/vip/vipTheme';
+import { VipWindowFrame } from '@/features/vip/components/VipWindowFrame';
 import { useTheme } from '@/features/theme/ThemeProvider';
 import { useI18n, type TranslationKey } from '@/i18n';
 import { coverPairHug, coverPairLayout, pickCoverCompanion } from '../coverPair';
@@ -246,20 +252,19 @@ export function ProfileHero({
   const profileGenderMeta = genderOption(profile.gender);
   const visual = profileVisuals(mode);
   const flags = useVipFlags(profile.id);
+  const vipTenure = useVipTenure(profile.id);
   const equippedFrame = useAvatarFrame(profile.id);
   const vipPalette =
     flags.isVip && flags.profileTheme ? VIP_PROFILE_PALETTES[flags.profileTheme] : null;
+  const vipFrameLevel = vipTenure.memberLevel ?? 'member';
   const [copied, setCopied] = useState(false);
   const statIconBg = mode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.78)';
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Profildeki karakter her zaman tek parça gerçekçi figürle çizilir; özel
-  // kombin de üst giysisine göre en yakın figüre eşlenir (bkz. resolveFigureConfig).
-  // Katmanlı manken yalnız kombin düzenleme / "Beni giydir" ekranında kalır.
-  const rawCharacter = profile.avatarCharacter ?? null;
-  const character = useMemo(
-    () => resolveFigureConfig(rawCharacter) ?? rawCharacter,
-    [rawCharacter]
-  );
+  // Profildeki karakter, "Beni giydir" ekranında seçilenin birebir aynısıdır:
+  // cinsiyet, saç, sakal, yüz ve ten seçimleri katmanlardan çizilir. Yalnızca
+  // hiç özelleştirilmemiş hazır kombin (esmer ten + özgün yüz) tek parça
+  // gerçekçi figürle ve canlı klibiyle çizilir (bkz. usesPhotoArt).
+  const character = profile.avatarCharacter ?? null;
   const coldCharacter = Boolean(character && isColdCharacter(character));
   // Sevgili veya dost olunan kişinin karakteri kapakta sahibin yanında durur
   // (bkz. coverPair.ts). İlişkiler ortak önbellekten gelir: "Dostlar" kartıyla
@@ -271,10 +276,7 @@ export function ProfileHero({
       ? pickCoverCompanion(profileRelations, profile.id)
       : null;
   const partnerCharacter = useMemo(
-    () =>
-      coverPartner
-        ? resolveFigureConfig(coverPartner.avatarCharacter) ?? coverPartner.avatarCharacter ?? null
-        : null,
+    () => coverPartner?.avatarCharacter ?? null,
     [coverPartner]
   );
   // Kapak ölçüleri karakterin varlığına göre değişir; karakter bildirimleri
@@ -283,7 +285,11 @@ export function ProfileHero({
   const geometry = coverGeometry(Boolean(character));
   const { coverHeight } = geometry;
   // Ülke seçilmişse kapağı o ülkenin bayrağı doldurur; yoksa tema gradyanı kalır.
-  const flagCountry = hasFlagCode(profile.countryCode) ? profile.countryCode : null;
+  // Resmî Sigo hesabında kişisel ülke/bayrak gösterilmez.
+  const flagCountry =
+    !isOfficialSigoAccount(profile.id) && hasFlagCode(profile.countryCode)
+      ? profile.countryCode
+      : null;
   // Kapak kartının ölçülmüş genişliği: çift yerleşimi buna dayanır.
   const [stageWidth, setStageWidth] = useState(0);
   // --- Kapak çifti: sevgili/dost olunan kişinin karakteri kapağın İÇİNDE durur.
@@ -301,8 +307,16 @@ export function ProfileHero({
   const pairMode = Boolean(pairLayout);
   // Karşı cinsteki sevgilide kapak hazır sarılma pozuyla çizilir; diğer
   // ilişkilerde iki kullanıcının kendi karakterleri birbirine sokulur.
+  // Hazır sarılma pozu tek parça bir görseldir: iki kişi de hiç özelleştirilmemiş
+  // hazır kombindegiyse kullanılır. Taraflardan biri saç/sakal/kıyafet/ten/yüzünü
+  // değiştirdiyse o poz seçimleri tamamen siler, bu yüzden iki gerçek karakter
+  // yan yana çizilir (bkz. CoverCompanion).
   const hugFlip =
-    character && partnerCharacter && coverPartner
+    character &&
+    partnerCharacter &&
+    coverPartner &&
+    usesPhotoArt(character) &&
+    usesPhotoArt(partnerCharacter)
       ? coverPairHug(coverPartner.kind, character.gender, partnerCharacter.gender)
       : null;
   const hugMode = hugFlip !== null;
@@ -313,6 +327,9 @@ export function ProfileHero({
   // her durumda profil resmini tam ekran açar; hikâye varsa basılı tutunca
   // hikâye izlenir.
   const reduceMotion = useReduceMotion();
+  // Profil sekmesi ağaçta mounted kaldığı için süs döngüleri (hikâye nabzı,
+  // karakter nefesi, bayrak dalgası, not balonu) yalnızca ekran odaktayken döner.
+  const decorative = useDecorativeMotion();
   const storiesOn = useFeature('stories.enabled');
   const authorStories = useAuthorStories(storiesOn ? profile.id : null);
   const activeStories = useMemo(
@@ -388,7 +405,7 @@ export function ProfileHero({
 
   // Okunmamış hikâyede hafif nabız: avatara dokunulabileceğini fısıldar.
   useEffect(() => {
-    if (!hasStory || storySeen || !storyMotion) {
+    if (!hasStory || storySeen || !storyMotion || !decorative) {
       storyPulse.stopAnimation();
       storyPulse.setValue(0);
       return undefined;
@@ -412,7 +429,7 @@ export function ProfileHero({
     );
     pulse.start();
     return () => pulse.stop();
-  }, [hasStory, storySeen, storyMotion, storyPulse]);
+  }, [decorative, hasStory, storySeen, storyMotion, storyPulse]);
 
   // Ziyaret karşılaması: karakter kısa bir öpücük atar, ardından kahkahaya
   // boğulur. Ekran her odağa gelişte baştan oynar; çift düzeninde ve "hareketi
@@ -497,7 +514,7 @@ export function ProfileHero({
 
   const ringColors: [string, string, ...string[]] = hasStory
     ? storySeen
-      ? [colors.border, colors.border]
+      ? [colors.muted, colors.muted]
       : [...STORY_RING_GRADIENT]
     : vipPalette
       ? [...vipPalette.ringGradient]
@@ -574,27 +591,38 @@ export function ProfileHero({
   })();
   // --- Kazanç sayacı: karakterin başının sağına oturur ----------------------
   // Baş hattı, bildirim katmanıyla aynı canlı sahne kutusundan türetilir
-  // (liveTop + liveHeight * SUBJECT_TOP = karakterin görünen tepesi). Çift
-  // düzeninde sahibin kendi karakteri esas alınır; hafif içe eğimde baş
-  // sağa kaydığı için ölçüye küçük bir eğim payı eklenir.
+  // (liveTop + liveHeight * SUBJECT_TOP = karakterin görünen tepesi).
+  // Çift düzeninde iki baş da kartın ortasına doğru eğilir (sahip sağa, yan
+  // karakter sola); sahibin başının sağı yan karakterin başına denk geldiği
+  // için sayaç, iki başın da üstünde boş kalan sol üst köşeye taşınır. Tek
+  // karakterde ve sarılma pozunda başın sağı boş kalır.
+  const pairPill = Boolean(pairLayout) && !hugMode;
   const subjectTop = liveTop + liveHeight * CHARACTER_LIVE_SUBJECT_TOP;
-  const headTiltShift = pairLayout && !hugMode ? Math.round(characterHeight * 0.06) : 0;
   const earningsHeadHalf = Math.max(14, characterHeight * 0.078);
-  const earningsLeft = Math.round(
-    Math.max(
-      8,
-      Math.min(
-        Math.max(8, stageWidth - 8),
-        characterCenterX + earningsHeadHalf + 4 + headTiltShift
-      )
-    )
-  );
-  const earningsTop = Math.round(
-    Math.max(
-      8,
-      Math.min(coverHeight - 40, subjectTop + Math.max(4, characterHeight * 0.035))
-    )
-  );
+  const earningsLeft = pairPill
+    ? 10
+    : Math.round(
+        Math.max(
+          8,
+          Math.min(
+            Math.max(8, stageWidth - 8),
+            characterCenterX + earningsHeadHalf + 4
+          )
+        )
+      );
+  const earningsTop = pairPill
+    ? 10
+    : Math.round(
+        Math.max(
+          8,
+          Math.min(coverHeight - 40, subjectTop + Math.max(4, characterHeight * 0.035))
+        )
+      );
+  // Sol üst köşedeki sayaç uzun bakiyede sağ üstteki "Kaldır" düğmesine
+  // binmesin diye kartın yarısından geniş olamaz.
+  const earningsMaxWidth = pairPill
+    ? Math.max(56, Math.min(Math.round(stageWidth * 0.5), stageWidth - earningsLeft - 8))
+    : Math.max(56, stageWidth - earningsLeft - 8);
   const kissHeartsOn = visitActive && visitPhase === 'kiss';
   const avatarRevealStyle = {
     opacity: storyReveal.interpolate({ inputRange: [0, 0.25, 1], outputRange: [0, 1, 1] }),
@@ -628,8 +656,10 @@ export function ProfileHero({
   // avatarda eski katmanlı çizim yerine figürün baş-omuz kırpması çizilir.
   const avatarShowsCharacter = Boolean(character && isCharacterPortraitKey(profile.avatarKey));
   // Daire avatar tek biçim çizilir: dışta hikâye/VIP/tema halkası, içte ya
-  // kullanıcının kendi fotoğrafı ya da karakterin baş-omuz kırpması. Karakteri
-  // olmayan hesapta çerçeve varsa halka yerine equippedFrame geçer.
+  // kullanıcının kendi fotoğrafı ya da karakterin baş-omuz kırpması. Takılı
+  // çerçeve karakteri veya hikâye halkası olan hesaplarda da görünür: halka
+  // dışarıda kalır, çerçeve fotoğraf/karakterin çevresine çizilir (bkz.
+  // Avatar: liste/sohbet yüzlerinde de çerçeve hikâye halkasının içindedir).
   const avatarFace = (
     <>
       {!character && equippedFrame && !hasStory ? (
@@ -646,7 +676,7 @@ export function ProfileHero({
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={[
-            { flex: 1, borderRadius: STAGE_AVATAR_SIZE / 2, padding: 3 },
+            { flex: 1, borderRadius: STAGE_AVATAR_SIZE / 2, padding: storySeen ? 2 : 3 },
             storyGlow,
           ]}
         >
@@ -660,18 +690,22 @@ export function ProfileHero({
               justifyContent: 'center',
             }}
           >
-            {profile.avatarUrl && !avatarShowsCharacter ? (
-              <Avatar
-                uri={profile.avatarUrl}
-                name={displayName(profile)}
-                size={STAGE_AVATAR_PORTRAIT}
-                frame={null}
-              />
-            ) : character ? (
-              <CharacterPortrait config={character} size={STAGE_AVATAR_PORTRAIT} breathe />
-            ) : (
-              <Avatar name={displayName(profile)} size={STAGE_AVATAR_PORTRAIT} frame={null} />
-            )}
+            <AvatarFrame frame={equippedFrame} size={STAGE_AVATAR_PORTRAIT}>
+              {(innerSize) =>
+                profile.avatarUrl && !avatarShowsCharacter ? (
+                  <Avatar
+                    uri={profile.avatarUrl}
+                    name={displayName(profile)}
+                    size={innerSize}
+                    frame={null}
+                  />
+                ) : character ? (
+                  <CharacterPortrait config={character} size={innerSize} breathe={decorative} />
+                ) : (
+                  <Avatar name={displayName(profile)} size={innerSize} frame={null} />
+                )
+              }
+            </AvatarFrame>
           </View>
         </LinearGradient>
       )}
@@ -750,6 +784,12 @@ export function ProfileHero({
           üstünde dikdörtgen bir leke bırakırdı. PNG sahne zaten nefes alır,
           hafifçe sallanır; dokunmak görsel tepki oynatmaz. */}
       <View style={{ marginHorizontal: spacing.lg }}>
+        <VipWindowFrame
+          enabled={flags.isVip}
+          level={vipFrameLevel}
+          radius={radius.xl}
+          thickness={5}
+        >
         <View
           onLayout={(event) => {
             const next = Math.round(event.nativeEvent.layout.width);
@@ -760,13 +800,13 @@ export function ProfileHero({
             overflow: 'hidden',
             borderRadius: radius.xl,
             backgroundColor: mode === 'dark' ? colors.surface : CHARACTER_LIVE_BACKDROP[0],
-            borderWidth: 1,
+            borderWidth: flags.isVip ? 0 : 1,
             borderColor: mode === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.85)',
             shadowColor: flagCountry ? '#1C0F24' : SIGO_BRAND.primary,
-            shadowOpacity: mode === 'dark' ? 0.46 : 0.16,
+            shadowOpacity: flags.isVip ? 0 : mode === 'dark' ? 0.46 : 0.16,
             shadowRadius: 18,
             shadowOffset: { width: 0, height: 8 },
-            elevation: 6,
+            elevation: flags.isVip ? 0 : 6,
           }}
         >
           {flagCountry ? (
@@ -785,6 +825,18 @@ export function ProfileHero({
             />
           )}
 
+          {/* VIP profil teması kapağa renk katar: seçilen tema paletinin
+              gradyanı bayrağın/temanın üstünde, karakterin arkasında durur. */}
+          {vipPalette ? (
+            <LinearGradient
+              colors={vipPalette.coverOverlay}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              pointerEvents="none"
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
+            />
+          ) : null}
+
           {/* Karakter, öpücük pozu ve kalpler tek sahnede durur; profilde
               parmakla döndürme kapalıdır, karaktere dokunmak animasyon
               oynatmaz. Ziyaretçi görünümünde karakter öpücük atar ve kalpler
@@ -802,7 +854,7 @@ export function ProfileHero({
                   layout={pairLayout}
                   headRoom={HEAD_ROOM}
                   feetPad={FEET_PAD}
-                  animate={liveVideo && !photoOpen}
+                  animate={liveVideo && !photoOpen && decorative}
                   hugFlip={hugFlip}
                 />
               ) : null}
@@ -831,7 +883,7 @@ export function ProfileHero({
                       kissPose={stageKissPose}
                       laughToken={laughTick}
                       height={characterHeight}
-                      animate={liveVideo && !photoOpen}
+                      animate={liveVideo && !photoOpen && decorative}
                       accessibilityLabel={t('character.preview')}
                       style={ownerShiftStyle}
                     />
@@ -863,7 +915,7 @@ export function ProfileHero({
                 zIndex: 6,
               }}
             >
-              <DressMeBubble onPress={onDressMe} />
+              <DressMeBubble onPress={onDressMe} animate={decorative} />
             </View>
           ) : null}
 
@@ -891,7 +943,7 @@ export function ProfileHero({
                       position: 'absolute',
                       left: earningsLeft,
                       top: earningsTop,
-                      maxWidth: Math.max(56, stageWidth - earningsLeft - 8),
+                      maxWidth: earningsMaxWidth,
                       zIndex: 6,
                     }
                   : { position: 'absolute', right: 10, top: 10, maxWidth: stageWidth - 20, zIndex: 6 }
@@ -980,6 +1032,7 @@ export function ProfileHero({
             </Pressable>
           ) : null}
         </View>
+        </VipWindowFrame>
 
         {/* Daire avatar kartın alt kenarına yaslanır ama karakterin ayaklarını
             kapatmaz: kartın içine yalnız AVATAR_OVERLAP kadar girer. Hikâyesi
@@ -1188,6 +1241,9 @@ export function ProfileHero({
             marginTop: spacing.md,
           }}
         >
+          {vipTenure.memberLevel ? (
+            <VipMemberChip level={vipTenure.memberLevel} months={vipTenure.memberMonths} />
+          ) : null}
           {vipPalette && flags.profileTheme ? (
             <View
               style={{

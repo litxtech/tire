@@ -5,6 +5,7 @@ import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
+import { useAdminTabGate } from '@/features/admin/tabGate';
 import {
   adminErrorMessage,
   adminRpc,
@@ -117,11 +118,18 @@ export default function AdminFinanceScreen() {
     typeof params.tab === 'string' && TABS.some((item) => item.key === params.tab)
       ? params.tab
       : 'withdrawals';
-  const [tab, setTab] = useState(initialTab);
+  const [rawTab, setTab] = useState(initialTab);
+  const canTab = useAdminTabGate('finance');
+  const visibleTabs = TABS.filter((item) => canTab(item.key));
+  // Sekme bazlı yasak (Admin Yetkileri > Ekran sekmeleri). Tümü kapatılırsa
+  // ekran tek sekmeyle çalışmaya devam eder; tamamen kapatmak için ana
+  // özellik iznini kaldırın.
+  const tab = (canTab(rawTab) ? rawTab : visibleTabs[0]?.key ?? rawTab);
+
   return (
     <AdminPage>
       <AdminHeader title="Finans ve Kazançlar" subtitle="Ödemeler, çekimler, komisyon" />
-      <TabsBar tabs={TABS} value={tab} onChange={setTab} />
+      <TabsBar tabs={visibleTabs} value={tab} onChange={setTab} />
       <View style={{ flex: 1 }}>
         {tab === 'withdrawals' ? (
           <Withdrawals />

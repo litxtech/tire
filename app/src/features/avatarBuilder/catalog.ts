@@ -700,50 +700,6 @@ export function resolveCharacterAsset(config: AvatarCharacterConfig | null | und
 }
 
 /**
- * Özel kombinin tek parça figürde hangi hazır kombine karşılık geldiği:
- * üst giysinin türüne göre kapüşonlu / ceket / günlük figür seçilir. Özel
- * kombinde üst katman yoksa (temel manken) yine günlük figüre düşülür, ama
- * üşüyen temel manken `resolveFigureConfig` içinde ayrıca ele alınır.
- */
-function customFigureOutfit(config: AvatarCharacterConfig): CharacterOutfit {
-  const top = characterLook(config).top ?? '';
-  if (top.includes('-hoodie-')) return 'hoodie';
-  if (/-jacket-|-denim-|-bomber-|-puffer-|-cardigan-/.test(top)) return 'jacket';
-  return 'casual';
-}
-
-/**
- * Profildeki figür yapılandırması: hazır kombinler tek parça gerçekçi figürle
- * (ve hazır poz görselleriyle) çizilir. Ten veya yüz değiştirilmiş hazır
- * kombinler de aynı figüre döner, çünkü o kombinin giysileri figürün kendisinde
- * gömülüdür; yalnız yüz/ten görünmez kalır.
- *
- * ÖZEL (katmanlı) kombin de profilde gerçekçi figüre eşlenir: üst giysi
- * kapüşonluysa kapüşonlu, ceket/mont türündeyse ceketli, diğerlerinde günlük
- * figür seçilir. Böylece kullanıcı hangi kombini giymiş olursa olsun profilde
- * gerçekçi fotoğraf figürü, gerçekçi hareketleri ve dokunuş tepkisini görür;
- * katmanlı manken yalnız "Beni giydir" / kombin düzenleme ekranında kalır.
- * Üşüyen temel manken (atlet/şort) figüre eşlenmez, null döner.
- */
-export function resolveFigureConfig(
-  config: AvatarCharacterConfig | null | undefined
-): PhotoArtConfig | null {
-  if (!config) return null;
-  if (usesPhotoArt(config)) return config;
-  if (isColdCharacter(config)) return null;
-  const outfit = config.preset === 'custom' ? customFigureOutfit(config) : config.preset;
-  const base = presetCharacter(config.gender, outfit);
-  const figure: PhotoArtConfig = {
-    ...base,
-    preset: outfit,
-    outfit,
-    ...(config.keepPhoto === true ? { keepPhoto: true as const } : {}),
-    ...(config.characterPortrait === true ? { characterPortrait: true as const } : {}),
-  };
-  return figure;
-}
-
-/**
  * Pankartı havaya kaldırmış poz görselleri (bkz. RaisedBannerAsset). Görseller
  * `assets/characters/raised/` altındadır; 1024 px yüksekliğe normalize edilmiş
  * şeffaf PNG'lerdir. Ölçüler görselden otomatik ölçülmüştür: çubuk merkezi ve

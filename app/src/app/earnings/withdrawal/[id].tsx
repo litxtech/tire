@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
@@ -40,6 +41,16 @@ function eventLabelKey(event: WithdrawalEvent): TranslationKey | null {
 }
 
 export default function WithdrawalDetailScreen() {
+  return (
+    <FeatureGuard feature="wallet.withdrawals_all" fallback="/wallet">
+    <FeatureGuard feature="earnings.withdrawal_detail" fallback="/earnings/dashboard">
+      <WithdrawalDetailScreenInner />
+    </FeatureGuard>
+    </FeatureGuard>
+  );
+}
+
+function WithdrawalDetailScreenInner() {
   const { t, locale } = useI18n();
   const { user, loading: authLoading } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();

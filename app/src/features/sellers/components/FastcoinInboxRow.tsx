@@ -15,6 +15,8 @@ interface FastcoinInboxRowProps {
   showSeller?: boolean;
   /** Listenin son satırıysa alt ayırıcı çizilmez. */
   last?: boolean;
+  /** Satıcı adı yerine gösterilecek tür etiketi (örn. "Fastcoin"). */
+  badgeLabel?: string;
 }
 
 function previewFor(
@@ -34,6 +36,7 @@ export const FastcoinInboxRow = memo(function FastcoinInboxRow({
   onPress,
   showSeller = false,
   last = false,
+  badgeLabel,
 }: FastcoinInboxRowProps) {
   const { t, formatTime, formatShortDate } = useI18n();
   const name = sellerPeerName(entry) || (entry.username ? `@${entry.username}` : '—');
@@ -49,7 +52,7 @@ export const FastcoinInboxRow = memo(function FastcoinInboxRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${name}${entry.sellerName ? ` · ${entry.sellerName}` : ''}${unread ? ` · ${t('fastcoin.team.unreadCount', { count: entry.unreadCount })}` : ''}`}
+      accessibilityLabel={`${name}${badgeLabel || entry.sellerName ? ` · ${badgeLabel || entry.sellerName}` : ''}${unread ? ` · ${t('fastcoin.team.unreadCount', { count: entry.unreadCount })}` : ''}`}
       onPress={() => onPress(entry)}
       style={({ pressed }) => ({
         flexDirection: 'row',
@@ -98,7 +101,7 @@ export const FastcoinInboxRow = memo(function FastcoinInboxRow({
           >
             {name}
           </AppText>
-          {showSeller ? (
+          {badgeLabel || showSeller ? (
             <View
               style={{
                 flexDirection: 'row',
@@ -112,7 +115,7 @@ export const FastcoinInboxRow = memo(function FastcoinInboxRow({
             >
               <Ionicons name="flash" size={10} color={colors.accent} />
               <AppText style={{ fontSize: 10.5, fontWeight: '700', color: colors.accent }}>
-                {entry.sellerName}
+                {badgeLabel ?? entry.sellerName}
               </AppText>
             </View>
           ) : null}

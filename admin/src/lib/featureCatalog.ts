@@ -79,6 +79,13 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
         description:
           'Kişiler listesinin üstünde en sevilen profillerin küçük pencere rayını gösterir; kapatınca ray çizilmez, başlık ve görünürlük Yerleşim Stüdyosundan da yönetilir',
       },
+{
+        key: 'discover.vip_showcase',
+        label: 'VIP Vitrini rayı',
+        kind: 'button',
+        description:
+          'Kişiler listesinin üstünde VIP üyeleri öne çıkaran altın temalı yatay vitrin rayını gösterir; üye olmayanlara VIP satın alma daveti gösterilir',
+      },
       { key: 'discover.create_post', label: 'Gönderi oluştur', kind: 'button', route: '/feed/new' },
       { key: 'discover.wealth', label: 'Zenginler kısayolu', kind: 'button', route: '/wealth' },
       { key: 'discover.gifts', label: 'Hediyeler kısayolu', kind: 'button', route: '/wealth?tab=gifts' },
@@ -445,6 +452,13 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
         description:
           'Yeni üyeye arayüzde hoş geldin dakikası rozeti, bandı ve görüşme içi bilgi satırı gösterilir; ücretlendirme muafiyeti sunucudaki welcome_call_settings ayarından yürür',
       },
+      {
+        key: 'calls.return_card',
+        label: 'Kadın yayıncılara "Seni arayanlar" kartı',
+        kind: 'button',
+        description:
+          'Kadın yayıncı uygulamaya döndüğünde kendisini arayıp ulaşamayanları (kaç kez ve ne zaman aradığıyla) gösteren dönüş kartı açılır; seçilen kişilere bildirimde "Ara" düğmesiyle geri dönüş bildirimi gönderilir. Kapatınca kart hiç gösterilmez ve bildirim gönderilemez',
+      },
     ],
   },
   {
@@ -496,11 +510,38 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
     features: [
       { key: 'chat.screen', label: 'Sohbet ekranı', kind: 'screen', route: '/chat/[id]' },
       { key: 'chat.groups', label: 'Grup sohbetleri', kind: 'segment', route: '/rooms' },
+      {
+        key: 'chat.room_voice',
+        label: 'Grup sesli sohbeti',
+        kind: 'button',
+        description:
+          'Grup sohbetinin üstünde sesli sohbetteki katılımcıların modern avatarlarını gösterir; isteyen her üye tek dokunuşla katılır ve ayrılır',
+      },
+      {
+        key: 'chat.room_voice_home',
+        label: 'Ana sayfa sesli sohbeti (Genel Sesli Sohbet)',
+        kind: 'button',
+        description:
+          'Ana sayfadaki Genel Sesli Sohbet rayını ve genel sesli sohbet odasını açar/kapatır; kapatılınca giriş tamamen kapanır ve aktif katılımcılar odadan çıkarılır',
+      },
+      {
+        key: 'chat.room_voice_groups',
+        label: 'Mesajlar / grup sesli sohbeti',
+        kind: 'button',
+        description:
+          'Mesajlar ve grup sohbeti ekranındaki sesli sohbet şeridini ve grup sesli sohbet odalarını açar/kapatır; kapatılınca giriş tamamen kapanır ve aktif katılımcılar odalardan çıkarılır',
+      },
       { key: 'chat.call', label: 'Arama butonu', kind: 'button' },
       { key: 'chat.actions_menu', label: 'Sohbet menüsü', kind: 'button' },
       { key: 'chat.search', label: 'Mesaj arama', kind: 'button' },
       { key: 'chat.media', label: 'Medya ekle', kind: 'button' },
       { key: 'chat.gift', label: 'Sohbete hediye gönder', kind: 'button' },
+      {
+        key: 'chat.stickers',
+        label: 'Caps / çıkartmalar',
+        kind: 'button',
+        description: 'Sohbet girişindeki caps düğmesi, WhatsApp tarzı seçici, keşfet ve son kullanılanlar',
+      },
       { key: 'chat.camera_photo', label: 'Kamera fotoğraf', kind: 'button' },
       { key: 'chat.camera_video', label: 'Kamera video', kind: 'button' },
       { key: 'chat.reply', label: 'Yanıtla', kind: 'button' },
@@ -513,6 +554,13 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
         description: 'Sohbet balonunun altında görselli bağlantı kartı; bağlantı zaten tıklanabilir kalır',
       },
       { key: 'chat.delete_message', label: 'Mesajı sil', kind: 'button' },
+      {
+        key: 'chat.women_message_fee',
+        label: 'Kadınlara ilk mesaj ücreti',
+        kind: 'button',
+        description:
+          'Erkek hesabından kadın hesabına ilk mesaj 12 coin ile açılır; sonraki mesajlar ücretsizdir. Bakiye yetersizse coin satın alma sayfası alttan açılır',
+      },
     ],
   },
   {
@@ -775,6 +823,13 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
           'Ayarlar > Dil/Bölge altındaki "Yayıncı olmak istiyorum" girişi; şartlar, 5 fotoğraf ve kripto ödeme bilgileri toplanır',
       },
       { key: 'settings.auto_message', label: 'Otomatik mesaj', kind: 'button', route: '/settings/auto-message' },
+      {
+        key: 'settings.caps',
+        label: 'Caps (çıkartmalar)',
+        kind: 'button',
+        route: '/settings/stickers',
+        description: 'Ayarlar > Caps ekranı: Kitaplığım ve Keşfet sekmeleri; paket oluştur/düzenle/sil, cap ekle/düzenle/sil, paylaş',
+      },
       { key: 'settings.appearance', label: 'Görünüm', kind: 'button', route: '/settings/appearance' },
       { key: 'settings.sessions', label: 'Oturumlar', kind: 'button', route: '/settings/sessions' },
       {

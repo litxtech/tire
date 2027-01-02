@@ -13,7 +13,8 @@ import { RELATION_COLOR, RELATION_ICON } from '@/features/friends/relationMeta';
 import { useProfileRelations } from '@/features/friends/relationsCache';
 import type { RelationKind } from '@/features/friends/types';
 import { useTheme } from '@/features/theme/ThemeProvider';
-import { useAppForeground } from '@/hooks/useDecorativeMotion';
+import { useDecorativeMotion } from '@/hooks/useDecorativeMotion';
+import { useFeature } from '@/features/featureControls';
 import { useI18n, type TranslationKey } from '@/i18n';
 import { profileVisuals } from '../profileVisuals';
 
@@ -30,8 +31,8 @@ interface ProfileRelationsProps {
 export function PulsingHeart({ size = 15 }: { size?: number }) {
   const reduceMotion = useReduceMotion();
   const [pulse] = useState(() => new Animated.Value(0));
-  // Arka planda kalp nabzı durur (ısınma/pil).
-  const foreground = useAppForeground();
+  // Kalp nabzı yalnızca ekran odaktayken ve uygulama ön plandayken atar (ısınma/pil).
+  const foreground = useDecorativeMotion();
 
   useEffect(() => {
     if (reduceMotion) return;
@@ -162,10 +163,11 @@ export function ProfileRelations({
   const router = useRouter();
   const { mode } = useTheme();
   const visual = profileVisuals(mode);
+  const relationsOn = useFeature('profile.relations');
   // Liste ortak önbellekten gelir: kapağın içindeki çift düzeniyle aynı tur.
   const items = useProfileRelations(userId);
 
-  if (items.length === 0) return null;
+  if (!relationsOn || items.length === 0) return null;
 
   const openRelations = () => {
     router.push({

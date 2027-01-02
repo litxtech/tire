@@ -16,7 +16,7 @@ import { useI18n } from '@/i18n';
 const FORGOT_HERO = require('../../../assets/images/auth-forgot-hero.jpg');
 
 export default function ForgotPasswordScreen() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const router = useRouter();
 
   const [email, setEmail] = useState('');
@@ -38,7 +38,7 @@ export default function ForgotPasswordScreen() {
     setFieldError(null);
     setSubmitting(true);
     try {
-      await sendPasswordReset(email);
+      await sendPasswordReset(email, language);
       setSent(true);
     } catch (err) {
       setError(err instanceof AuthError ? err.messageKey : 'errors.unknown');

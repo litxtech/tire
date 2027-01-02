@@ -1,6 +1,8 @@
-import { useLocalSearchParams } from 'expo-router';
+import { FeatureGuard } from '@/features/featureControls';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -12,6 +14,8 @@ import { colors, spacing } from '@/constants/theme';
 import { useAdmin } from '@/features/admin/AdminContext';
 import { useImpersonationStart } from '@/features/impersonation/useImpersonationStart';
 import {
+  adminErrorMessage,
+  adminInboxDeleteMessage,
   adminRpc,
   type OfficialReplyResult,
   type OfficialThreadMessage,
@@ -27,6 +31,9 @@ import {
   SupportTranslationBar,
   useSupportTranslations,
 } from '@/features/admin/SupportChat';
+import { SuggestionBar } from '@/features/support/components/SuggestionBar';
+import { AiReplyAssistant } from '@/features/admin/AiReplyAssistant';
+import { supportSuggestions } from '@/features/support/suggestions';
 
 /**
  * @sigo sohbeti: uygulama sohbetinin kendi düzeni (başlık, balonlar, sabit yazma
@@ -35,6 +42,14 @@ import {
  * Gelen balonlar yöneticinin diline çevrilir (20270228710000).
  */
 export default function DestekOfficialThreadScreen() {
+  return (
+    <FeatureGuard feature="support.inbox" fallback="/destek">
+      <DestekOfficialThreadScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function DestekOfficialThreadScreenInner() {
   const params = useLocalSearchParams<{ conversation?: string }>();
   const conversationId = params.conversation ?? '';
   const { has, me } = useAdmin();
@@ -46,6 +61,7 @@ export default function DestekOfficialThreadScreen() {
   const [sendError, setSendError] = useState<string | null>(null);
   const [sentAt, setSentAt] = useState<string | null>(null);
   const [peerOpen, setPeerOpen] = useState(false);
+  const [deleteMsgId, setDeleteMsgId] = useState<string | null>(null);
 
   const thread = useAdminQuery(
     useCallback(
@@ -74,6 +90,30 @@ export default function DestekOfficialThreadScreen() {
   );
   const tr = useSupportTranslations('official', items);
 
+  const suggestions = useMemo(
+    () =>
+      supportSuggestions({
+        kind: 'official',
+        messages: rows.map((row) => ({
+          body: row.body,
+          fromUser: !row.is_from_official,
+          deleted: row.deleted_for_all,
+        })),
+      }),
+    [rows]
+  );
+
+  const replyHistory = useMemo(
+    () =>
+      rows
+        .filter((row) => !row.deleted_for_all && (row.body ?? '').trim().length > 0)
+        .map((row) => ({
+          role: row.is_from_official ? ('admin' as const) : ('user' as const),
+          text: (row.body ?? '').trim(),
+        })),
+    [rows]
+  );
+
   // Sohbet açıldığında resmî hesabın okunmamış balonları okundu sayılır.
   useEffect(() => {
     if (!conversationId) return;
@@ -91,8 +131,8 @@ export default function DestekOfficialThreadScreen() {
     return () => cancelAnimationFrame(handle);
   }, [rows.length, tr.translations]);
 
-  const send = async () => {
-    const text = body.trim();
+  const send = async (override?: string) => {
+    const text = (override ?? body).trim();
     if (!text || sending || !conversationId) return;
     setSending(true);
     setSendError(null);
@@ -110,6 +150,36 @@ export default function DestekOfficialThreadScreen() {
     } finally {
       setSending(false);
     }
+  };
+
+  const confirmDeleteMessage = (messageId: string) => {
+    if (!conversationId || deleteMsgId) return;
+    Alert.alert(
+      'Mesajı sil',
+      'Bu mesaj kullanıcı ve yöneticiler için “silindi” olarak görünecek. Bu işlem geri alınamaz.',
+      [
+        { text: 'Vazgeç', style: 'cancel' },
+        {
+          text: 'Sil',
+          style: 'destructive',
+          onPress: () => {
+            setDeleteMsgId(messageId);
+            setSendError(null);
+            setSentAt(null);
+            adminInboxDeleteMessage({
+              kind: 'official',
+              targetId: conversationId,
+              messageId,
+            })
+              .then(() => {
+                thread.reload();
+              })
+              .catch((error) => setSendError(adminErrorMessage(error)))
+              .finally(() => setDeleteMsgId(null));
+          },
+        },
+      ]
+    );
   };
 
   if (!conversationId) {
@@ -148,6 +218,11 @@ export default function DestekOfficialThreadScreen() {
           avatarUri={peer?.peer_avatar_url}
           userId={peerUserId ?? undefined}
           onRefresh={thread.reload}
+          onPressAvatar={
+            peerUserId
+              ? () => router.push(`/admin/person/${peerUserId}` as Href)
+              : undefined
+          }
           onOpenPeer={peerUserId ? () => setPeerOpen(true) : undefined}
           onImpersonate={
             peerUserId && peerUserId !== me?.user_id && has('users.impersonate')
@@ -194,15 +269,21 @@ export default function DestekOfficialThreadScreen() {
                 <SupportBubble
                   key={row.message_id}
                   tr={tr}
+                  deleting={deleteMsgId === row.message_id}
+                  onDelete={
+                    canSend && !row.deleted_for_all
+                      ? () => confirmDeleteMessage(row.message_id)
+                      : undefined
+                  }
                   data={{
                     id: row.message_id,
                     mine: row.is_from_official,
-                    body: row.body,
+                    body: row.deleted_for_all ? null : row.body,
                     kind: row.kind,
                     createdAt: row.created_at,
                     deletedForAll: row.deleted_for_all,
                     replyToBody: row.reply_to_body,
-                    attachments: row.attachments,
+                    attachments: row.deleted_for_all ? [] : row.attachments,
                     gift: row.gift,
                     isRead: row.is_read,
                   }}
@@ -223,6 +304,32 @@ export default function DestekOfficialThreadScreen() {
             disabled={!canSend}
             error={sendError}
             success={sentAt ? 'Yanıt @sigo hesabından gönderildi.' : null}
+            extra={
+              <View style={{ gap: 6 }}>
+                <AiReplyAssistant
+                  kind="official"
+                  enabled={canSend}
+                  busy={sending}
+                  context={peerUsername ? `@${peerUsername}` : undefined}
+                  messages={replyHistory}
+                  onUseText={(text) => {
+                    setBody(text);
+                    setSendError(null);
+                  }}
+                  onSendText={(text) => void send(text)}
+                />
+                <SuggestionBar
+                  suggestions={suggestions}
+                  disabled={!canSend || sending}
+                  onPick={(suggestion) => {
+                    setBody((prev) =>
+                      prev.trim() ? `${prev.trimEnd()} ${suggestion.text}` : suggestion.text
+                    );
+                    setSendError(null);
+                  }}
+                />
+              </View>
+            }
             note={
               canSend
                 ? body.length > 3500

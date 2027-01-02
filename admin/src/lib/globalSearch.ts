@@ -321,6 +321,16 @@ const SEARCH_PAGES: readonly SearchPageDef[] = [
     visible: anyOf('coin_packages.view'),
   },
   {
+    id: 'page-campaigns',
+    label: 'Kampanyalar',
+    description: 'Kampanya tıklamaları ve kampanyadan coin satın alanlar.',
+    group: 'Finans',
+    path: '/campaigns',
+    icon: 'gift',
+    keywords: 'kampanya kampanyalar campaign tıklama click satın alma coin banner',
+    visible: anyOf('campaigns.view'),
+  },
+  {
     id: 'page-frames',
     label: 'Avatar Çerçeveleri',
     description: 'Seviye eşikleri, çerçeve kataloğu, coin fiyatları ve koleksiyonlar.',

@@ -39,7 +39,7 @@ interface AgencyDiscoveryProps {
   applyOn: boolean;
   withdrawing: boolean;
   onWithdraw: () => void;
-  onOpenApplication: () => void;
+  onOpenApplication?: () => void;
   onApply: () => void;
   pendingJoins: AgencyJoinPendingRow[];
   cancellingJoinId: string | null;
@@ -169,7 +169,9 @@ export function AgencyDiscovery({
           <AppText variant="caption" color={colors.textSecondary}>
             {t('agencyDiscovery.draftBody')}
           </AppText>
-          <Button label={t('agency.hub.continueApplication')} onPress={onOpenApplication} />
+          {onOpenApplication ? (
+            <Button label={t('agency.hub.continueApplication')} onPress={onOpenApplication} />
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ disabled: withdrawing, busy: withdrawing }}
@@ -193,7 +195,7 @@ export function AgencyDiscovery({
       ) : null}
 
       {lastDecided ? (
-        <Card onPress={onOpenApplication} style={{ gap: spacing.xs }}>
+        <Card onPress={onOpenApplication ?? (() => undefined)} style={{ gap: spacing.xs }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
             <Ionicons name="document-text-outline" size={18} color={colors.accent} />
             <AppText variant="body" style={{ flex: 1, fontWeight: '700' }} numberOfLines={1}>
@@ -357,7 +359,7 @@ function PendingApplicationCard({
   application: AgencyApplication;
   dueLabel: string;
   withdrawing: boolean;
-  onOpen: () => void;
+  onOpen?: () => void;
   onWithdraw: () => void;
 }) {
   const { t } = useI18n();
@@ -469,7 +471,9 @@ function PendingApplicationCard({
           })}
         </View>
 
-        <Button label={t('agency.hub.openApplication')} variant="secondary" onPress={onOpen} />
+        {onOpen ? (
+          <Button label={t('agency.hub.openApplication')} variant="secondary" onPress={onOpen} />
+        ) : null}
 
         <Pressable
           accessibilityRole="button"

@@ -45,6 +45,11 @@ interface UseCallChatOptions {
   language: string;
   /** Sohbet paneli açık mı? Kapalıyken gelen mesajlar rozet sayacını artırır. */
   open: boolean;
+  /**
+   * Mesajlar çağrı denetim kaydına (`log_call_chat_message`) yazılsın mı?
+   * Görüşmelerde açık; çağrı kimliği olmayan sesli odalarda kapatılır.
+   */
+  audit?: boolean;
 }
 
 interface UseCallChatResult {
@@ -99,6 +104,7 @@ export function useCallChat({
   viewerId,
   language,
   open,
+  audit = true,
 }: UseCallChatOptions): UseCallChatResult {
   const [messages, setMessages] = useState<CallChatMessage[]>([]);
   const [unread, setUnread] = useState(0);
@@ -110,6 +116,7 @@ export function useCallChat({
   const attemptedRef = useRef<Set<string>>(new Set());
   const callIdRef = useRef(callId);
   const openRef = useRef(open);
+  const auditRef = useRef(audit);
   const peekTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const messagesRef = useRef<CallChatMessage[]>([]);
 
@@ -120,6 +127,10 @@ export function useCallChat({
   useEffect(() => {
     openRef.current = open;
   }, [open]);
+
+  useEffect(() => {
+    auditRef.current = audit;
+  }, [audit]);
 
   const markRead = useCallback(() => {
     setUnread(0);
@@ -226,7 +237,9 @@ export function useCallChat({
       translateMessage(message, language);
       // Karşı taraf eski sürümdeyse bile metin denetim kaydına düşsün diye
       // alınan mesaj da bildirilir; sunucu aynı kimliği ikinci kez yazmaz.
-      logCallChatMessage(callId, message.id, message.senderId, message.body);
+      if (auditRef.current) {
+        logCallChatMessage(callId, message.id, message.senderId, message.body);
+      }
       if (!openRef.current) {
         setUnread((value) => value + 1);
         // Sohbet kartı kapalıyken gelen mesaj videoda kısa süreli bir baloncuk
@@ -287,7 +300,9 @@ export function useCallChat({
       append(message);
       // Platform dışı davet denetimi: sunucuya arka planda bildirilir, görüşme
       // akışını beklemez ve hata olsa bile gönderimi etkilemez.
-      logCallChatMessage(callId, id, viewerId, body);
+      if (auditRef.current) {
+        logCallChatMessage(callId, id, viewerId, body);
+      }
       const target = peerLanguage && peerLanguage !== language ? peerLanguage : null;
       translateMessage(message, target);
       void publish(id, body, createdAt).catch(() => {

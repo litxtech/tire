@@ -19,6 +19,11 @@ import { supabase } from '../lib/supabase';
 import { formatDateTime, formatNumber, shortId } from '../lib/format';
 import { accountStatus, callStatus } from '../lib/labels';
 import type { Paged } from '../lib/types';
+import {
+  aiErrorMessage,
+  transcribeRecording,
+  type RecordingTranscript,
+} from '../lib/ai';
 
 const MEDIA_API_URL = (
   import.meta.env.VITE_MEDIA_API_URL?.trim() || 'https://tire.litxtech.com'
@@ -575,6 +580,10 @@ function UserCallsModal({
   onDownload: (row: UserCallRow) => void;
 }) {
   const [offset, setOffset] = useState(0);
+  const [analysisRow, setAnalysisRow] = useState<UserCallRow | null>(null);
+  const [transcript, setTranscript] = useState<RecordingTranscript | null>(null);
+  const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
   const { data, loading, error, reload } = useAsync<UserCallsResponse>(
     () =>
       rpc('admin_list_user_call_recordings', {
@@ -585,6 +594,22 @@ function UserCallsModal({
     [userId, offset, refreshToken],
   );
   const user = data?.user;
+
+  async function analyze(row: UserCallRow, refresh = false) {
+    if (!row.recording_id) return;
+    setAnalysisRow(row);
+    setTranscript(null);
+    setAnalysisError(null);
+    setAnalysisLoading(true);
+    try {
+      const result = await transcribeRecording(row.recording_id, refresh);
+      setTranscript(result);
+    } catch (caught) {
+      setAnalysisError(aiErrorMessage(caught));
+    } finally {
+      setAnalysisLoading(false);
+    }
+  }
 
   // Kullanıcının görüşmeleri açıldığında "görüldü" işaretlenir; listedeki
   // yeni kayıt uyarısı ve rozeti böylece temizlenir.
@@ -726,6 +751,14 @@ function UserCallsModal({
                               >
                                 {busyKey === downloadKey ? 'Hazırlanıyor…' : 'İndir'}
                               </button>
+                              {row.recording_status === 'ready' && (
+                                <button
+                                  className="btn tiny subtle"
+                                  onClick={() => void analyze(row)}
+                                >
+                                  AI Analiz
+                                </button>
+                              )}
                             </div>
                           ) : (
                             <span className="muted small">—</span>
@@ -755,6 +788,128 @@ function UserCallsModal({
           )}
         </div>
       )}
+
+      <Modal
+        open={Boolean(analysisRow)}
+        wide
+        title="AI görüşme kaydı analizi"
+        subtitle={
+          analysisRow
+            ? `${shortId(analysisRow.call_id)} · ${formatDateTime(analysisRow.created_at)} · ${formatDuration(
+                analysisRow.recording_duration_seconds ?? analysisRow.duration_seconds,
+              )}`
+            : undefined
+        }
+        onClose={() => {
+          if (analysisLoading) return;
+          setAnalysisRow(null);
+          setTranscript(null);
+          setAnalysisError(null);
+        }}
+        footer={
+          <div className="row gap end">
+            <button
+              className="btn subtle"
+              onClick={() => {
+                if (analysisRow) void analyze(analysisRow, true);
+              }}
+              disabled={analysisLoading || !analysisRow}
+            >
+              {analysisLoading ? 'Analiz ediliyor…' : 'Yeniden analiz et'}
+            </button>
+            <button
+              className="btn"
+              onClick={() => {
+                setAnalysisRow(null);
+                setTranscript(null);
+                setAnalysisError(null);
+              }}
+              disabled={analysisLoading}
+            >
+              Kapat
+            </button>
+          </div>
+        }
+      >
+        {analysisLoading && (
+          <div className="stack">
+            <Loading label="Kayıt deşifre ediliyor ve çift dilli analiz hazırlanıyor…" />
+            <p className="muted small">
+              Bu işlem kaydın uzunluğuna göre birkaç dakika sürebilir. Sonuç önbelleğe alınır.
+            </p>
+          </div>
+        )}
+        {analysisError && (
+          <InfoBanner tone="danger" title="Analiz tamamlanamadı">
+            {analysisError}
+          </InfoBanner>
+        )}
+        {transcript && !analysisLoading && (
+          <div className="stack">
+            <KeyValue
+              rows={[
+                ['Algılanan dil', transcript.detected_language || '—'],
+                [
+                  'Model',
+                  [transcript.transcription_model, formatDateTime(transcript.generated_at)]
+                    .filter(Boolean)
+                    .join(' · ') || '—',
+                ],
+              ]}
+            />
+            {transcript.risk_flags.length > 0 && (
+              <InfoBanner tone="warning" title="Risk işaretleri">
+                {transcript.risk_flags.join(' · ')}
+              </InfoBanner>
+            )}
+            <Card title="Türkçe özet">
+              <p className="pre-wrap">{transcript.summary_tr || '—'}</p>
+            </Card>
+            <Card title="English summary">
+              <p className="pre-wrap">{transcript.summary_en || '—'}</p>
+            </Card>
+            {transcript.advice_tr && (
+              <InfoBanner tone="info" title="Yönetici notu / öneri">
+                {transcript.advice_tr}
+              </InfoBanner>
+            )}
+            {transcript.turns.length > 0 && (
+              <Card title="Konuşma (orijinal · English · Türkçe)">
+                <div className="ai-chat">
+                  {transcript.turns.map((turn, index) => (
+                    <div key={index} className="ai-bubble">
+                      <div className="stack">
+                        <p>
+                          <strong>Orijinal:</strong> {turn.original}
+                        </p>
+                        <p>
+                          <strong>English:</strong> {turn.english}
+                        </p>
+                        <p>
+                          <strong>Türkçe:</strong> {turn.turkish}
+                        </p>
+                        {turn.note_tr && (
+                          <p className="muted small">Not: {turn.note_tr}</p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
+            {transcript.transcript && (
+              <details className="ai-advanced">
+                <summary>Ham deşifre metni</summary>
+                <p className="pre-wrap">{transcript.transcript}</p>
+              </details>
+            )}
+            <p className="muted small">
+              Konuşmacı ayrımı otomatik yapılmaz; model konuşmacı uydurmaz. Analiz, kayıt erişimi
+              denetlenerek önbelleğe alınmıştır.
+            </p>
+          </div>
+        )}
+      </Modal>
     </Modal>
   );
 }

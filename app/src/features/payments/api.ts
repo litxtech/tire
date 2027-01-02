@@ -8,6 +8,7 @@ import { detectDeviceLanguage } from '@/i18n/languages';
 import { mediaApiFetch } from '@/services/apiClient';
 import { DataError, toDataError } from '@/services/dataErrors';
 import { supabase } from '@/services/supabase';
+import { purchaseAppVersion } from './purchaseAppVersion';
 
 export interface PaymentConfig {
   configured: boolean;
@@ -42,7 +43,8 @@ export function fetchPaymentConfig(): Promise<PaymentConfig> {
  */
 export function startCoinPurchase(
   packageId: string,
-  callId?: string | null
+  callId?: string | null,
+  campaignCode?: string | null
 ): Promise<PurchaseStart> {
   return mediaApiFetch<PurchaseStart>('/payments/checkout', {
     method: 'POST',
@@ -51,6 +53,7 @@ export function startCoinPurchase(
       packageId,
       platform: currentPaymentPlatform(),
       ...(callId ? { callId } : {}),
+      ...(campaignCode ? { campaignCode } : {}),
     }),
   });
 }
@@ -78,17 +81,22 @@ async function currentCheckoutLocale(): Promise<string | undefined> {
  */
 export function startCoinCharge(
   packageId: string,
-  callId?: string | null
+  callId?: string | null,
+  campaignCode?: string | null
 ): Promise<PurchaseStart> {
+  const appVersion = purchaseAppVersion();
   return currentCheckoutLocale().then((locale) =>
     mediaApiFetch<PurchaseStart>('/payments/charge', {
       method: 'POST',
+      timeoutMs: 45_000,
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         packageId,
         method: 'card',
         ...(locale ? { locale } : {}),
         ...(callId ? { callId } : {}),
+        ...(campaignCode ? { campaignCode } : {}),
+        ...(appVersion ? { appVersion } : {}),
       }),
     })
   );
@@ -114,6 +122,7 @@ export function startSellerOrderPayment(orderId: string): Promise<SellerOrderPay
   return currentCheckoutLocale().then((locale) =>
     mediaApiFetch<SellerOrderPaymentStart>('/payments/seller-order', {
       method: 'POST',
+      timeoutMs: 45_000,
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ orderId, ...(locale ? { locale } : {}) }),
     })
@@ -147,6 +156,7 @@ export function fetchPaymentOrderStatus(
   const suffix = refresh ? '&refresh=1' : '';
   return mediaApiFetch<PaymentOrderStatus>(
     `/payments/order-status?id=${encodeURIComponent(paymentId)}${suffix}`,
+    { timeoutMs: refresh ? 20_000 : 8_000 },
   );
 }
 
@@ -168,11 +178,16 @@ export function verifyAppleCoinPurchase(input: {
   transactionId?: string | null;
   environment?: string | null;
   callId?: string | null;
+  campaignCode?: string | null;
 }): Promise<CoinPurchaseVerification> {
+  const appVersion = purchaseAppVersion();
   return mediaApiFetch<CoinPurchaseVerification>('/payments/apple/verify', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(input),
+    body: JSON.stringify({
+      ...input,
+      ...(appVersion ? { appVersion } : {}),
+    }),
   });
 }
 

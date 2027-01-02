@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
@@ -13,6 +13,8 @@ import { VipBadge } from '@/components/ui/VipBadge';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { gateLink } from '@/features/appUpdate/config';
+import { callErrorMessage } from '@/features/calls/api';
+import { useCall } from '@/features/calls/CallContext';
 import { FeatureGuard } from '@/features/featureControls';
 import {
   listNotifications,
@@ -33,13 +35,16 @@ import {
 import { useNotifications } from '@/features/notifications/NotificationsProvider';
 import type { NotificationEntry } from '@/features/notifications/types';
 import { actorName, dataString, groupNotifications } from '@/features/notifications/utils';
+import { useAdminAccount } from '@/features/security/adminCaptureAccess';
 import { useScreenProtection } from '@/features/security/useScreenProtection';
 import { useI18n } from '@/i18n';
 
 export default function NotificationDetailScreen() {
   return (
     <FeatureGuard feature="tab.notifications">
-      <NotificationDetailInner />
+      <FeatureGuard feature="notifications.detail_screen" fallback="/notifications">
+        <NotificationDetailInner />
+      </FeatureGuard>
     </FeatureGuard>
   );
 }
@@ -51,15 +56,23 @@ function NotificationDetailInner() {
   const { t, locale, formatNumber, formatDateTime } = useI18n();
   const { user, loading: authLoading } = useAuth();
   const { setUnread } = useNotifications();
+  const { startCall } = useCall();
   const [entry, setEntry] = useState<NotificationEntry | null>(() =>
     notificationId ? recallNotificationEntry(notificationId) : null
   );
   const [loading, setLoading] = useState(!entry && Boolean(notificationId));
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [startingCall, setStartingCall] = useState(false);
 
-  useScreenProtection(`notification:${notificationId ?? 'unknown'}`, Boolean(user) && !authLoading, {
-    surface: 'notifications',
-  });
+  // Yönetici hesaplar bildirim kanıtı alabilsin diye bu ekranda kilit yok.
+  const isAdminAccount = useAdminAccount(user?.id ?? null);
+  useScreenProtection(
+    `notification:${notificationId ?? 'unknown'}`,
+    Boolean(user) && !authLoading && !isAdminAccount,
+    {
+      surface: 'notifications',
+    }
+  );
 
   // Derin bağlantı ya da soğuk açılışta bellekte kayıt yoksa bildirim listeden bulunur.
   useEffect(() => {
@@ -113,6 +126,21 @@ function NotificationDetailInner() {
   // Toplu bildirimde https:// bağlantı verildiyse uygulama içi tarayıcıda açılır.
   const externalLink = entry ? systemExternalLink(entry) : null;
   const imageUrl = entry ? entry.previewUrl ?? dataString(entry.data, 'image_url') : null;
+  // "Geri döndüm" bildirimi: bildirimi gönderen yayıncıyı doğrudan ara.
+  const returnCallTarget =
+    entry?.kind === 'call_return'
+      ? dataString(entry.data, 'callee_id') ?? entry.actor?.id ?? null
+      : null;
+
+  const callReturnCaller = () => {
+    if (!returnCallTarget || startingCall) return;
+    setStartingCall(true);
+    void startCall(returnCallTarget)
+      .catch((error) => {
+        Alert.alert(t('calls.errorTitle'), t(callErrorMessage(error)));
+      })
+      .finally(() => setStartingCall(false));
+  };
 
   const badge = entry ? NOTIFICATION_BADGES[entry.kind] ?? NOTIFICATION_BADGES.system : NOTIFICATION_BADGES.system;
   const actor = entry?.actor ?? null;
@@ -277,14 +305,23 @@ function NotificationDetailInner() {
             ) : null}
           </View>
 
+          {returnCallTarget ? (
+            <Button
+              label={t('calls.returnCard.actionCall')}
+              onPress={callReturnCaller}
+              loading={startingCall}
+            />
+          ) : null}
           {action ? (
             <Button
               label={t('notifications.detailOpen')}
+              variant={returnCallTarget ? 'secondary' : 'primary'}
               onPress={() => router.push(action)}
             />
           ) : externalLink ? (
             <Button
               label={t('notifications.detailOpen')}
+              variant={returnCallTarget ? 'secondary' : 'primary'}
               onPress={() => void WebBrowser.openBrowserAsync(externalLink)}
             />
           ) : null}

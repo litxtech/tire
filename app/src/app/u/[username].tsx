@@ -17,6 +17,7 @@ import {
   useAdminProfileMe,
 } from '@/features/admin/AdminProfilePanel';
 import { useCall } from '@/features/calls/CallContext';
+import { useCallableCallee } from '@/features/calls/calleePolicy';
 import { fetchCoinWallet } from '@/features/coins/api';
 import { useCoinPurchaseSheet } from '@/features/coins/components/useCoinPurchaseSheet';
 import type { CoinWallet } from '@/features/coins/types';
@@ -24,10 +25,11 @@ import { AgencyProfileTag } from '@/features/agencies/components/AgencyProfileTa
 import { AgencyProfileSection } from '@/features/agencies/components/AgencyProfileSection';
 import { useAgencyProfile } from '@/features/agencies/useAgencyProfile';
 import { CountryField } from '@/features/countries/CountryField';
+import { isOfficialSigoAccount } from '@/features/profile/official';
 import { fetchProfilePresence } from '@/features/discover/api';
 import type { ProfilePresence } from '@/features/discover/types';
 import { formatLastSeen } from '@/features/discover/utils';
-import { useFeature } from '@/features/featureControls';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { GiftOverlay } from '@/features/gifts/GiftOverlay';
 import { GiftSheet } from '@/features/gifts/GiftSheet';
 import { sendProfileGiftWithRetry } from '@/features/gifts/api';
@@ -43,6 +45,7 @@ import {
   writePublicProfileCache,
   type PublicProfileSnapshot,
 } from '@/features/profile/publicProfileCache';
+import { OfficialSupportProfile } from '@/features/profile/components/OfficialSupportProfile';
 import { ProfileHero } from '@/features/profile/components/ProfileHero';
 import { ProfileRelations } from '@/features/profile/components/ProfileRelations';
 import { fetchFeedPage, fetchFeedSettings, fetchFeedUserSummary } from '@/features/feed/api';
@@ -52,6 +55,11 @@ import { fetchProfileLevel } from '@/features/frames/api';
 import { ProfileLevelBar } from '@/features/frames/components/LevelBadge';
 import { LevelDetailSheet } from '@/features/frames/components/LevelDetailSheet';
 import type { ProfileLevelInfo } from '@/features/frames/types';
+import {
+  isFemaleBroadcasterGender,
+  useBroadcasterLevel,
+} from '@/features/broadcasterLevels/cache';
+import { BroadcasterLevelBar } from '@/features/broadcasterLevels/BroadcasterLevelCard';
 import { FriendButton } from '@/features/friends/FriendButton';
 import type { FriendState } from '@/features/friends/types';
 import { BottomSheet } from '@/features/messages/components/BottomSheet';
@@ -69,19 +77,43 @@ import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 import { runWithRetry } from '@/services/retry';
 
+/**
+ * Rota parametresini her zaman tek metne indirger. Aynı sorgu anahtarı birden
+ * çok kez gelirse (`?id=a&id=b`) expo-router dizi döndürür; dizi üzerinde
+ * `.trim()` çağırmak çizim sırasında TypeError fırlatır.
+ */
+function firstRouteParam(value: string | string[] | undefined): string {
+  const first = Array.isArray(value) ? value[0] : value;
+  return typeof first === 'string' ? first : '';
+}
+
 export default function PublicProfileScreen() {
+  return (
+    <FeatureGuard feature="profile.public_screen" fallback="/">
+      <PublicProfileScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function PublicProfileScreenInner() {
   const { t, locale } = useI18n();
   const router = useRouter();
   const { user } = useAuth();
   const adminMe = useAdminProfileMe(user?.id ?? null);
   const { startCall } = useCall();
+  const canCallCallee = useCallableCallee();
   const coins = useCoinPurchaseSheet(user?.id);
   const giftOn = useFeature('profile.gift');
   const framesOn = useFeature('frames.screen');
   const networkSpeedOn = useFeature('app.network_speed');
-  const { username, id } = useLocalSearchParams<{ username: string; id?: string }>();
+  const params = useLocalSearchParams<{
+    username?: string | string[];
+    id?: string | string[];
+  }>();
+  const username = firstRouteParam(params.username).trim();
+  const id = firstRouteParam(params.id).trim();
 
-  const cacheKey = id?.trim() ? id.trim() : username ?? '';
+  const cacheKey = id || username;
   const cached = readPublicProfileCache(cacheKey);
 
   const [profile, setProfile] = useState<PublicProfile | null>(cached?.profile ?? null);
@@ -103,6 +135,15 @@ export default function PublicProfileScreen() {
     affordance: CallAffordance | null;
   } | null>(null);
   const profileId = profile?.id ?? null;
+  // Sigo resmî destek hesabı (@sigo): kişisel profil alanları (bayrak, karakter,
+  // dakika ücreti, arama vb.) gösterilmez; modern destek profili çizilir.
+  const isOfficialAccount = isOfficialSigoAccount(profileId);
+  const broadcasterLevel = useBroadcasterLevel(profileId);
+  // Kadın yayıncılarda eski coin seviyesi tamamen kapatılır; sunucu bayrağı
+  // gelene kadar cinsiyet ipucuyla eski seviyenin bir an görünmesi engellenir.
+  const isBroadcaster = broadcasterLevel
+    ? broadcasterLevel.isBroadcaster
+    : isFemaleBroadcasterGender(profile?.gender);
   const friendState =
     friendRelation && friendRelation.userId === (profileId ?? '') ? friendRelation.state : null;
   const handleFriendState = useCallback(
@@ -186,7 +227,7 @@ export default function PublicProfileScreen() {
         setError(null);
       }
 
-      const targetId = id?.trim() || null;
+      const targetId = id || null;
       // Dokunuşta başlayan ön yükleme varsa aynı isteğe katılınır (tek ağ turu).
       const target = fetchPublicProfileDeduped({ id: targetId, username });
       let metricsProfileId: string | null = null;
@@ -445,8 +486,12 @@ export default function PublicProfileScreen() {
     }, 160);
   }
 
+  // Yalnızca kadınlar aranabilir (calls.women_only_callees); kural sunucuda
+  // create_call içinde de denetlenir, burada yalnızca düğme gizlenir.
+  const calleeCallable = profile ? canCallCallee(profile.gender) : true;
+
   function handleCall() {
-    if (!profile) return;
+    if (!profile || !calleeCallable) return;
     startCall(profile.id).catch(coins.alertCallError);
   }
 
@@ -465,6 +510,15 @@ export default function PublicProfileScreen() {
     } finally {
       setMessaging(false);
     }
+  }
+
+  /** Resmî profildeki "Coin Satın Al" eylemi: aynı uygulama içi paket sayfası. */
+  function handleBuyCoins() {
+    if (!user) {
+      router.push('/login');
+      return;
+    }
+    coins.open();
   }
 
   async function handleBlockToggle() {
@@ -552,22 +606,24 @@ export default function PublicProfileScreen() {
                     }}
                   />
                 ) : null}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t('public.profileActions')}
-                  hitSlop={10}
-                  onPress={() => setActionsOpen(true)}
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 18,
-                    backgroundColor: colors.surface,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Ionicons name="ellipsis-horizontal" size={19} color={colors.text} />
-                </Pressable>
+                {!isOfficialAccount ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('public.profileActions')}
+                    hitSlop={10}
+                    onPress={() => setActionsOpen(true)}
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 18,
+                      backgroundColor: colors.surface,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Ionicons name="ellipsis-horizontal" size={19} color={colors.text} />
+                  </Pressable>
+                ) : null}
               </View>
             ) : undefined
           }
@@ -601,6 +657,15 @@ export default function PublicProfileScreen() {
             ) : null}
 
             <View style={{ marginTop: spacing.sm }}>
+              {isOfficialAccount ? (
+                <OfficialSupportProfile
+                  profile={profile}
+                  onMessage={() => void handleMessage()}
+                  onBuyCoins={handleBuyCoins}
+                  onHelp={() => router.push('/help')}
+                  messaging={messaging}
+                />
+              ) : (
               <ProfileHero
                 profile={profile}
                 stats={stats}
@@ -612,7 +677,11 @@ export default function PublicProfileScreen() {
                 online={presence ? presence.isOnline : false}
                 verified={profile.identityVerified}
                 badges={
-                  levelInfo && (levelInfo.level || levelInfo.nextLevel) ? (
+                  isBroadcaster ? (
+                    broadcasterLevel?.isBroadcaster ? (
+                      <BroadcasterLevelBar info={broadcasterLevel} />
+                    ) : null
+                  ) : levelInfo && (levelInfo.level || levelInfo.nextLevel) ? (
                     <ProfileLevelBar
                       level={levelInfo.level}
                       nextLevel={levelInfo.nextLevel}
@@ -690,21 +759,23 @@ export default function PublicProfileScreen() {
                         </AppText>
                       </View>
                     ) : null}
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 4,
-                        paddingHorizontal: 10,
-                        paddingVertical: 5,
-                        borderRadius: radius.full,
-                        backgroundColor: colors.surface,
-                        borderWidth: 1,
-                        borderColor: colors.border,
-                      }}
-                    >
-                      <CountryField code={profile.countryCode} />
-                    </View>
+                    {!isOfficialSigoAccount(profile.id) ? (
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
+                          paddingHorizontal: 10,
+                          paddingVertical: 5,
+                          borderRadius: radius.full,
+                          backgroundColor: colors.surface,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                        }}
+                      >
+                        <CountryField code={profile.countryCode} />
+                      </View>
+                    ) : null}
                   </>
                 }
               >
@@ -717,7 +788,9 @@ export default function PublicProfileScreen() {
                         durumu (istek gönderildi/gelen istek/arkadaş) uzun
                         etiketleriyle yarım genişliğe sığmadığı için o
                         durumlarda arkadaş kontrolleri tam satıra geçer. */}
-                    <Button pill label={t('discover.call')} onPress={handleCall} />
+                    {calleeCallable ? (
+                      <Button pill label={t('discover.call')} onPress={handleCall} />
+                    ) : null}
                     {friendState && friendState !== 'none' ? (
                       <>
                         <FriendButton
@@ -792,11 +865,12 @@ export default function PublicProfileScreen() {
                   />
                 ) : null}
               </ProfileHero>
+              )}
             </View>
           </>
         )}
 
-        {!loading && profile && user && !blocked ? (
+        {!loading && profile && user && !blocked && !isOfficialAccount ? (
           <>
             {/* Ajans kimliği için panel; kapılardan geçmezse hiç çizilmez. */}
             {agencyIsIdentityProfile && agencyData ? (
@@ -811,7 +885,7 @@ export default function PublicProfileScreen() {
         ) : null}
       </View>
 
-      {!loading && profile && user && !blocked ? (
+      {!loading && profile && user && !blocked && !isOfficialAccount ? (
         <>
           <View
             style={{
@@ -908,7 +982,7 @@ export default function PublicProfileScreen() {
       </BottomSheet>
 
       {/* Seviye rozeti bakılan kullanıcının seviyesini açar; vitrin yalnızca kendi profilinde. */}
-      {profile && levelInfo ? (
+      {profile && levelInfo && !isBroadcaster ? (
         <LevelDetailSheet
           visible={levelOpen}
           username={profile.username}

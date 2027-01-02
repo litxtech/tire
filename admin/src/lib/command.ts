@@ -129,6 +129,10 @@ export interface ProblemAccountRow {
   country_name: string | null;
   city: string | null;
   device_model: string | null;
+  stable_hash?: string | null;
+  device_account_count?: number | null;
+  is_official?: boolean;
+  is_admin?: boolean;
   signup_ip: string | null;
   score: number | null;
   reasons: string[] | null;

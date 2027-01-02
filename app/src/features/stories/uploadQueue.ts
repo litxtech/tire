@@ -103,9 +103,10 @@ const PHOTO_UPLOAD_CONCURRENCY = 3;
 
 /**
  * Hikâye 1080×1920 basılır. Fotoğraflar bu tuvalin içine sığdırılmış çift
- * ölçülü JPEG'e (kalite 0.82, tipik 250–500 KB), videolar uzun kenarı 1280
- * px'i aşmayan çift ölçülü MP4'e indirgenir; 1.2 Mbps ve 24 MB bütçe, 60
- * saniyelik klipti sunucu sınırı (40 MB) içinde rahat tutar. Seçilen dosyanın
+ * ölçülü JPEG'e (kalite 0.82, tipik 250–500 KB), videolar uzun kenarı 1080
+ * px'i aşmayan çift ölçülü MP4'e indirgenir; 0.9 Mbps ve 16 MB bütçe, 180
+ * saniyelik klipti hem sunucu sınırı (40 MB) hem de tek istekli doğrudan
+ * yükleme eşiği (20 MB) içinde tutar; böylece yükleme bölünmeden hızlı biter. Seçilen dosyanın
  * orijinal ölçüsü ne olursa olsun yayına çıkan medya temiz ölçülerdedir ve
  * sunucuya yüklenen dosyanın gerçek ölçüsü yazılır.
  */
@@ -525,6 +526,17 @@ async function runVideoShards(
     const span = 1 / total;
     let asset = runner.assets[index];
 
+    // Süreyi sıkıştırmadan önce kaynağın kendisinden oku: seçici bazı Android
+    // kliplerinde 0 verebiliyor ve sıkıştırıcı bit hızı bütçesini süreye göre
+    // seçiyor. Doğru süreyle 3 dakikalık klip 16 MB bütçesine sığar ve tek
+    // istekli doğrudan yükleme eşiğinin (20 MB) altında kalır; ayrıca yükleme
+    // öncesi ikinci bir ölçüm yapmaya gerek kalmaz.
+    if (Platform.OS !== 'web') {
+      const probed = await probeVideoDurationMs(asset.uri);
+      if (cancelled()) return null;
+      if (probed) asset = { ...asset, durationMs: probed };
+    }
+
     if (Platform.OS !== 'web') {
       patchJob(id, { phase: 'compressing', progress: base });
       try {
@@ -564,13 +576,9 @@ async function runVideoShards(
 
     if (cancelled()) return null;
 
-    // Süreyi yüklenecek dosyanın kendisinden oku. İki nedeni var: seçici
-    // süreyi veremeyebiliyor (bazı Android kliplerinde 0 gelir) ve kamera
-    // kaydı duvar saatinden ölçüldüğü için limitli kliplerde bir iki saniye
-    // taşabiliyor; sunucu o değeri "video çok uzun" diye reddediyor. Dosya
-    // okunamazsa elimizdeki tahmin kalır, en azından kullanıcı anlaşılır bir
-    // mesaj görür.
-    if (Platform.OS !== 'web') {
+    // Kaynak ölçümü alınamadıysa sıkıştırılmış dosyadan süreyi yeniden oku;
+    // sunucu süreyi reddetmesin. Elimizdeki tahmin yoksa da bu değer kalır.
+    if (Platform.OS !== 'web' && !(asset.durationMs && asset.durationMs > 0)) {
       const probed = await probeVideoDurationMs(asset.uri);
       if (cancelled()) return null;
       if (probed) asset = { ...asset, durationMs: probed };

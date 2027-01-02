@@ -183,6 +183,7 @@ export function useTicketTranslations({
     const pending = messages.filter(
       (message) =>
         message.authorRole === 'admin' &&
+        !message.deletedForAll &&
         message.body.trim().length > 0 &&
         !translations[message.id]
     );

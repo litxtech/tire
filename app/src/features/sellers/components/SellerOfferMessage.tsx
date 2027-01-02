@@ -9,8 +9,8 @@ import { colors, radius, spacing } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import type { ChatMessage } from '@/features/messages/types';
 import type { TranslationResult } from '@/features/messages/useAutoTranslate';
-import { fetchPaymentOrderStatus, startSellerOrderPayment } from '@/features/payments/api';
-import { presentProviderPage } from '@/features/payments/checkoutFlow';
+import { startSellerOrderPayment } from '@/features/payments/api';
+import { pollCheckoutStatus, presentProviderPage } from '@/features/payments/checkoutFlow';
 import type { TranslationKey } from '@/i18n';
 import { useI18n } from '@/i18n';
 import { formatNumberValue } from '@/i18n/formatting';
@@ -19,12 +19,11 @@ import { fetchMySigoId, startSellerOrder } from '../api';
 import { detailLabelKey, orderDetailRows, type BankDetailKey } from '../bankDetails';
 import { linkErrorKey } from '../linkErrors';
 import { isSellerMessageLocalizedFor } from '../localized';
-import { paymentLinkFromDetails } from '../paymentLink';
+import { activeCheckoutUrl, paymentLinkFromDetails } from '../paymentLink';
 import { useSellerMoney } from '../useSellerMoney';
 import type {
   SellerOfferMethod,
   SellerOfferPayload,
-  SellerOrderPayment,
   SellerOrderPayload,
   SellerOrderStatus,
   SellerPaymentMethod,
@@ -127,16 +126,6 @@ const LINK_ORDER_STEPS: { labelKey: TranslationKey; icon: IoniconName }[] = [
   { labelKey: 'fastcoin.steps.pay', icon: 'card-outline' },
   { labelKey: 'fastcoin.steps.coins', icon: 'wallet-outline' },
 ];
-
-/** Kart/kripto siparişte ödeme bağlantısı hâlâ açık ve süresi dolmamış mı? */
-function activeCheckoutUrl(payment: SellerOrderPayment | null): string | null {
-  if (!payment || payment.status !== 'requires_action' || !payment.checkoutUrl) return null;
-  if (payment.expiresAt) {
-    const expires = new Date(payment.expiresAt).getTime();
-    if (Number.isFinite(expires) && expires <= Date.now() + 5000) return null;
-  }
-  return payment.checkoutUrl;
-}
 
 interface SellerOfferMessageProps {
   message: ChatMessage;
@@ -299,7 +288,9 @@ function OfferBody({
           tone,
           text: t('fastcoin.offer.directLinkReady', { orderNo: result.orderNo }),
         });
-        void presentProviderPage(directLink);
+        if (!(await presentProviderPage(directLink))) {
+          setNotice({ tone: 'error', text: t('wallet.paymentPageUnavailable') });
+        }
         return;
       }
       // Kart/kripto: sipariş açılır açılmaz ödeme bağlantısı sunucuda
@@ -312,7 +303,9 @@ function OfferBody({
             tone,
             text: t('fastcoin.offer.linkReady', { orderNo: result.orderNo }),
           });
-          void presentProviderPage(start.redirectUrl);
+          if (!(await presentProviderPage(start.redirectUrl))) {
+            setNotice({ tone: 'error', text: t('wallet.paymentPageUnavailable') });
+          }
         } else {
           setNotice({ tone: 'error', text: t('fastcoin.offer.linkFailed') });
         }
@@ -587,7 +580,7 @@ function OrderBody({ order, disabled }: { order: SellerOrderPayload; disabled?: 
   // Panelde sabit ödeme bağlantısı girilmişse sipariş bu adresi kullanır;
   // sağlayıcı bağlantısı yoktur ve onay satıcı ekibinden gelir.
   const directLink = isLinkOrder ? paymentLinkFromDetails(order.details) : null;
-  const checkoutUrl = isLinkOrder && isOpen && !directLink ? activeCheckoutUrl(payment) : null;
+  const checkoutUrl = isLinkOrder && isOpen && !directLink ? activeCheckoutUrl(payment, order.method) : null;
   const paymentPaid = paidLocal || payment?.status === 'paid';
 
   const statusMeta = STATUS_META[order.status] ?? STATUS_META.awaiting_payment;
@@ -642,7 +635,7 @@ function OrderBody({ order, disabled }: { order: SellerOrderPayload; disabled?: 
       (payment.status === 'failed' ||
         payment.status === 'cancelled' ||
         payment.status === 'refunded' ||
-        payment.status === 'requires_action')
+        (payment.status === 'requires_action' && !checkoutUrl))
     ) {
       // Geçerli bağlantı yok (süresi dolmuş ya da ödeme başarısız): düğme
       // "yeni bağlantı al" olur.
@@ -685,19 +678,20 @@ function OrderBody({ order, disabled }: { order: SellerOrderPayload; disabled?: 
     setNotice(null);
     setChecking(true);
     try {
-      await presentProviderPage(url);
-      const status = await fetchPaymentOrderStatus(paymentId, true);
-      if (status.status === 'paid') {
-        setPaidLocal(true);
-      } else if (
-        status.status === 'failed' ||
-        status.status === 'cancelled' ||
-        status.status === 'refunded'
-      ) {
-        setNotice({ tone: 'error', text: t('fastcoin.order.payLinkExpired') });
+      if (!(await presentProviderPage(url))) {
+        setNotice({ tone: 'error', text: t('wallet.paymentPageUnavailable') });
+        return;
       }
+      await pollCheckoutStatus(paymentId, { surface: 'seller_chat' }, {
+        onNotice: (result) => {
+          if (result.message !== 'wallet.purchaseSuccess') {
+            setNotice({ tone: result.tone, text: t(result.message) });
+          }
+        },
+        onPaid: () => setPaidLocal(true),
+      });
     } catch {
-      // Ağ hatasında kart sunucudan gelen güncellemeyle tazelenir.
+      setNotice({ tone: 'info', text: t('wallet.paymentUnconfirmed') });
     } finally {
       setChecking(false);
     }
@@ -709,7 +703,9 @@ function OrderBody({ order, disabled }: { order: SellerOrderPayload; disabled?: 
     setNotice(null);
     setChecking(true);
     try {
-      await presentProviderPage(url);
+      if (!(await presentProviderPage(url))) {
+        setNotice({ tone: 'error', text: t('wallet.paymentPageUnavailable') });
+      }
     } finally {
       setChecking(false);
     }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import type { AppLanguage } from '@/i18n';
 import { languageLocale, useI18n } from '@/i18n';
 
@@ -11,6 +11,9 @@ const MAX_TRANSCRIPT_LENGTH = 600;
 const STOP_FALLBACK_MS = 1_200;
 // Hiç metin gelmeden 'end' olayı da düşerse oturum takılı kalmasın.
 const STOP_END_FALLBACK_MS = 2_500;
+// Konuşma kesildiğinde nihai sonuç için servis bekleme süresi: 1,5 saniye
+// sessizlikten sonra cümle gönderilir ve dinleme devam eder.
+const SPEECH_SILENCE_MS = 1_500;
 
 const SPEECH_LOCALES: Partial<Record<AppLanguage, string>> = {
   zh: 'zh-CN',
@@ -41,8 +44,9 @@ export interface CallSpeechToText {
    * Hazır değilse kullanıcıya nedeni gösterilir ve false döner.
    */
   prepare: () => Promise<boolean>;
-  /** Tanımayı başlatır; servis gerçekten başladıysa true döner. */
-  start: () => Promise<boolean>;
+  /** Tanımayı başlatır; servis gerçekten başladıysa true döner. `prepared`
+   *  true ise prepare() yeniden çağrılmaz (izin modülü zaten hazır). */
+  start: (prepared?: boolean) => Promise<boolean>;
   stop: () => void;
   toggle: () => void;
   cancel: () => void;
@@ -55,9 +59,10 @@ interface UseCallSpeechToTextOptions {
 }
 
 /**
- * Görüşme içi sohbette sesle yazma: kullanıcı mikrofon düğmesine dokunur,
- * konuşur; tanınan metin otomatik olarak sohbete gönderilir (mevcut çeviri
- * akışından geçer). Mesajlar yine yalnızca LiveKit data kanalına gider.
+ * Görüşme içi sohbette sesle yazma: kullanıcı mikrofon düğmesine bir kez
+ * dokunur; konuşma kesildiğinde (~1,5 sn sessizlik) cümle otomatik gönderilir
+ * ve dinleme kesintisiz devam eder. Durdurmak için düğmeye tekrar basılır.
+ * Tanınan metin mevcut sohbet gönderim/çeviri akışından geçer.
  */
 export function useCallSpeechToText({
   callId,
@@ -79,7 +84,6 @@ export function useCallSpeechToText({
   const activeRef = useRef(false);
   const busyRef = useRef(false);
   const mountedRef = useRef(true);
-  const sentRef = useRef(false);
   const errorRef = useRef(false);
   const finalTextRef = useRef('');
   const partialTextRef = useRef('');
@@ -125,10 +129,13 @@ export function useCallSpeechToText({
     subsRef.current = [];
   }, []);
 
+  // Kesintisiz modda her nihai sonuç ayrı bir cümledir: gönder, parçayı
+  // temizle, dinleme devam etsin. Aynı cümle tekrar edilirse yoksayılır.
   const sendText = useCallback((raw: string) => {
     const text = raw.replace(/\s+/g, ' ').trim().slice(0, MAX_TRANSCRIPT_LENGTH);
-    if (!text || sentRef.current) return;
-    sentRef.current = true;
+    if (!text) return;
+    finalTextRef.current = '';
+    partialTextRef.current = '';
     setTranscript('');
     if (enabledRef.current) onSendRef.current(text);
   }, []);
@@ -198,7 +205,7 @@ export function useCallSpeechToText({
     }
   }, [showError]);
 
-  const start = useCallback((): Promise<boolean> => {
+  const start = useCallback((prepared = false): Promise<boolean> => {
     if (busyRef.current || activeRef.current || !enabledRef.current) {
       return Promise.resolve(false);
     }
@@ -206,7 +213,7 @@ export function useCallSpeechToText({
     setBusy(true);
 
     return (async () => {
-      const ready = await prepare();
+      const ready = prepared ? true : await prepare();
       const module = moduleRef.current;
       if (!mountedRef.current || !ready || !module) {
         busyRef.current = false;
@@ -221,7 +228,6 @@ export function useCallSpeechToText({
         clearFallback();
         finalTextRef.current = '';
         partialTextRef.current = '';
-        sentRef.current = false;
         errorRef.current = false;
         activeRef.current = true;
         setTranscript('');
@@ -233,49 +239,51 @@ export function useCallSpeechToText({
             if (!text) return;
             if (event.isFinal) {
               finalTextRef.current = text;
+              // Cümle bitti: metni gönder. Kesintisiz modda servis kapanmaz,
+              // kullanıcı dinlemeye devam eder; eski sürümlerde oturumu kapat.
+              sendText(text);
+              if (!continuous) {
+                try {
+                  module.stop();
+                } catch {
+                  // Oturum zaten kapanıyorsa yoksay.
+                }
+              }
             } else {
               partialTextRef.current = text;
-            }
-            setTranscript(text);
-            // Cümle bitti: metni hemen gönder; servis kapanmayı bekliyorsa durdur.
-            if (event.isFinal && !sentRef.current) {
-              sendText(text);
-              try {
-                module.stop();
-              } catch {
-                // Oturum zaten kapanıyorsa yoksay.
-              }
-              // 'end' olayı gecikirse oturum takılı kalmasın.
-              clearFallback();
-              fallbackTimerRef.current = setTimeout(() => {
-                fallbackTimerRef.current = null;
-                if (!isCurrent() || !activeRef.current) return;
-                try {
-                  module.abort();
-                } catch {
-                  // Yoksay.
-                }
-                finishSession();
-                setTranscript('');
-              }, 900);
+              setTranscript(text);
             }
           }),
           module.addListener('error', (event) => {
             if (!isCurrent()) return;
+            // Sessiz kalınca / durdurunca gelen 'no-speech' ve 'speech-timeout'
+            // hata değildir; kullanıcıya geç gelen "çevrilemedi" uyarısı gösterme.
+            // Elde kısmi metin varsa yine de gönder.
+            if (
+              event.error === 'aborted' ||
+              event.error === 'no-speech' ||
+              event.error === 'speech-timeout'
+            ) {
+              clearFallback();
+              finishSession();
+              setTranscript('');
+              if (event.error !== 'aborted') {
+                const text = (finalTextRef.current || partialTextRef.current).trim();
+                if (text) sendText(text);
+              }
+              return;
+            }
             errorRef.current = true;
             clearFallback();
             finishSession();
             setTranscript('');
-            if (event.error === 'aborted') return;
-            // 'no-speech' / 'speech-timeout' dâhil her hata kullanıcıya görünür;
-            // sessizce yutulursa düğme "çalışmıyor" gibi algılanır.
             showError(event.error);
           }),
           module.addListener('end', () => {
             if (!isCurrent()) return;
             clearFallback();
             finishSession();
-            if (!sentRef.current && !errorRef.current) {
+            if (!errorRef.current) {
               const text = (finalTextRef.current || partialTextRef.current).trim();
               if (text) sendText(text);
             }
@@ -287,12 +295,23 @@ export function useCallSpeechToText({
         const base = languageRef.current;
         const locale =
           SPEECH_LOCALES[base as AppLanguage] ?? languageLocale(base as AppLanguage);
+        // Kesintisiz tanıma Android 13+ çalışır; daha eski sürümler eski
+        // (cümle sonunda kapanan) davranışa döner.
+        const continuous = Platform.OS !== 'android' || Number(Platform.Version) >= 33;
         module.start({
           lang: locale,
           interimResults: true,
-          continuous: false,
+          continuous,
           maxAlternatives: 1,
           addsPunctuation: true,
+          // Android'de cümle sonu sessizliği 1,5 sn: konuşma bitince nihai
+          // sonuç hemen gelir, mesaj hızlıca gönderilir ve dinleme sürer.
+          androidIntentOptions: continuous
+            ? {
+                EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS: SPEECH_SILENCE_MS,
+                EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS: 500,
+              }
+            : undefined,
           // Çağrı sesi ön planda kalır; tanıma çağrının ses yönlendirmesini bozmaz.
           androidAudioFocus: false,
           // iOS: kategori/mod/opsiyonlar LiveKit'in görüşme ses oturumuyla
@@ -332,8 +351,8 @@ export function useCallSpeechToText({
     if (!activeRef.current) return;
     const module = moduleRef.current;
     const session = sessionRef.current;
-    // Nihai sonuç gönderildiyse yeni oturum başlamadan önce kalan oturumu kapat.
-    if (sentRef.current) {
+    // Gönderilmiş parça yoksa doğrudan kapat; varsa nihai sonuç için kısa bekle.
+    if (!finalTextRef.current && !partialTextRef.current) {
       clearFallback();
       try {
         module?.abort();
@@ -360,7 +379,6 @@ export function useCallSpeechToText({
       if (
         !mountedRef.current ||
         sessionRef.current !== session ||
-        sentRef.current ||
         errorRef.current
       ) {
         return;
@@ -400,7 +418,6 @@ export function useCallSpeechToText({
     sessionRef.current += 1;
     finalTextRef.current = '';
     partialTextRef.current = '';
-    sentRef.current = false;
     errorRef.current = false;
   }, [callId]);
 

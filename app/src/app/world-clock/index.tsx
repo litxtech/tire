@@ -1,3 +1,4 @@
+import { FeatureGuard } from '@/features/featureControls';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -439,6 +440,14 @@ const WorldClockTile = memo(function WorldClockTile({
 });
 
 export default function WorldClockScreen() {
+  return (
+    <FeatureGuard feature="world_clock.screen" fallback="/">
+      <WorldClockScreenInner />
+    </FeatureGuard>
+  );
+}
+
+function WorldClockScreenInner() {
   const {
     t,
     language,

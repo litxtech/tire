@@ -1,17 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
-import { FeatureGuard } from '@/features/featureControls';
+import { FeatureGuard, useFeature } from '@/features/featureControls';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, View } from 'react-native';
-import { AppText, BackHeader, Button, Card, Checkbox, Notice, Screen } from '@/features/agency/shell';
+import { AppText, BackHeader, Button, Card, Notice, Screen } from '@/features/agency/shell';
 import { colors, spacing } from '@/features/agency/palette';
 import { useI18n, type TranslationKey } from '@/i18n';
 import {
   fetchAgencyCreators,
-  inviteCreator,
   updateCreatorMembership,
 } from '@/features/agency/api';
-import { InviteUserSearch } from '@/features/agency/InviteUserSearch';
 import { dateLabel, dateTimeLabel, money, numberLabel, numericIsolate } from '@/features/agency/format';
 import { startDirectConversation } from '@/features/messages/api';
 import { useAgencyContext, useAgencyResource } from '@/features/agency/hooks';
@@ -35,6 +33,7 @@ export default function AgencyCreatorsScreen() {
 function AgencyCreatorsScreenInner() {
   const { t, locale, isRTL } = useI18n();
   const router = useRouter();
+  const agreementsOn = useFeature('agency.agreements');
   const params = useLocalSearchParams<{ agencyId?: string }>();
   const { agencyId, membership, capabilities, loading: meLoading, error: meError, reload: reloadMe } =
     useAgencyContext(params.agencyId ?? null);
@@ -45,10 +44,6 @@ function AgencyCreatorsScreenInner() {
   }, [agencyId]);
   const { data, loading, error, reload } = useAgencyResource(loader);
 
-  const [username, setUsername] = useState('');
-  const [exclusive, setExclusive] = useState(false);
-  const [inviteBusy, setInviteBusy] = useState(false);
-  const [inviteError, setInviteError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [chatBusy, setChatBusy] = useState<string | null>(null);
@@ -65,29 +60,6 @@ function AgencyCreatorsScreenInner() {
       setNotice(t((err as { messageKey?: TranslationKey }).messageKey ?? 'agency.errors.generic'));
     } finally {
       setChatBusy(null);
-    }
-  };
-
-  const sendInvite = async () => {
-    if (!agencyId || !username.trim()) return;
-    setInviteBusy(true);
-    setInviteError(null);
-    setNotice(null);
-    try {
-      // Komisyon planı seçimi kaldırıldı: davet plandan bağımsız gider
-      // (sunucu p_data.commission_plan_id alanını isteğe bağlı kabul eder).
-      await inviteCreator(agencyId, {
-        username: username.trim().replace(/^@/, ''),
-        exclusive,
-      });
-      setUsername('');
-      setExclusive(false);
-      setNotice(t('agency.creators.inviteSent'));
-      await reload();
-    } catch (err) {
-      setInviteError(t((err as { messageKey?: TranslationKey }).messageKey ?? 'agency.errors.generic'));
-    } finally {
-      setInviteBusy(false);
     }
   };
 
@@ -139,6 +111,7 @@ function AgencyCreatorsScreenInner() {
     );
 
   const openAgreement = (kind: 'agency' | 'creator') => {
+    if (!agreementsOn) return;
     router.push(
       agencyId
         ? { pathname: '/agency/agreements', params: { agencyId, kind } }
@@ -194,39 +167,6 @@ function AgencyCreatorsScreenInner() {
         </AppText>
         {notice ? <Notice tone="success" message={notice} /> : null}
         {error ? <ErrorBlock message={t(error)} onRetry={() => void reload()} /> : null}
-
-        {canManage ? (
-          <Card style={{ gap: spacing.md }}>
-            <AppText variant="body" style={{ fontWeight: '700' }}>
-              {t('agency.creators.inviteTitle')}
-            </AppText>
-            {agencyId ? (
-              <InviteUserSearch
-                agencyId={agencyId}
-                label={t('agency.creators.username')}
-                value={username}
-                onChangeText={(value) => {
-                  setUsername(value);
-                  setInviteError(null);
-                }}
-                error={inviteError ?? undefined}
-              />
-            ) : null}
-            <Checkbox
-              checked={exclusive}
-              onToggle={() => setExclusive((value) => !value)}
-              label={`${t('agency.creators.exclusive')} — ${t('agency.creators.exclusiveHint')}`}
-            />
-            <Button
-              label={t('agency.creators.invite')}
-              onPress={() => void sendInvite()}
-              loading={inviteBusy}
-              disabled={!username.trim()}
-            />
-          </Card>
-        ) : (
-          <Notice tone="info" message={t('agency.creators.onlyManagers')} />
-        )}
 
         <SectionHeader icon='star-outline' title={t('agency.creators.title')} />
         {hasUnplannedCreator ? <Notice tone="info" message={t('agency.creators.noPlan')} /> : null}
@@ -379,13 +319,15 @@ function AgencyCreatorsScreenInner() {
         {/* Sözleşmeler: davet formunun içinde buton değil; listenin altında
             tek tek dizilir. Satıra dokununca sözleşme doğrudan açılır,
             onay istenmez. */}
-        <SectionHeader icon="document-text-outline" title={t('agency.agreements.title')} />
-        {(
-          [
-            { kind: 'agency' as const, label: t('agency.agreements.agency') },
-            { kind: 'creator' as const, label: t('agency.agreements.creator') },
-          ]
-        ).map(({ kind, label }) => (
+        {agreementsOn ? (
+          <>
+            <SectionHeader icon="document-text-outline" title={t('agency.agreements.title')} />
+            {(
+              [
+                { kind: 'agency' as const, label: t('agency.agreements.agency') },
+                { kind: 'creator' as const, label: t('agency.agreements.creator') },
+              ]
+            ).map(({ kind, label }) => (
           <Card key={kind} onPress={() => openAgreement(kind)}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
               <View
@@ -408,9 +350,11 @@ function AgencyCreatorsScreenInner() {
                 size={18}
                 color={colors.muted}
               />
-            </View>
-          </Card>
-        ))}
+                </View>
+              </Card>
+            ))}
+          </>
+        ) : null}
       </View>
     </Screen>
   );
