@@ -60,7 +60,11 @@ import {
 import { CoinPurchaseSheet } from '@/features/coins/components/CoinPurchaseSheet';
 import { alertCallFailure } from '@/features/coins/components/useCoinPurchaseSheet';
 import type { CoinWallet } from '@/features/coins/types';
-import { publishCoinWallet, subscribeCoinWallet } from '@/features/coins/walletStore';
+import {
+  getCoinWalletSnapshot,
+  publishCoinWallet,
+  subscribeCoinWallet,
+} from '@/features/coins/walletStore';
 import { countryName, flagEmoji, getCountry } from '@/features/countries/helpers';
 import {
   fetchCountryUserCounts,
@@ -152,6 +156,7 @@ import { StarEntryButton } from '@/features/star/StarEntryButton';
 import { useTheme } from '@/features/theme/ThemeProvider';
 import { prewarmWorldClockItems } from '@/features/worldClock/items';
 import { useCountryNewPosts } from '@/features/worldClock/useCountryNewPosts';
+import { useLeaderboardNewData } from '@/features/wealth/useLeaderboardNewData';
 import { loadVipStatus, useVipStatusState } from '@/features/vip/statusStore';
 import { VIP_COLORS } from '@/features/vip/vipTheme';
 import type { TranslationKey } from '@/i18n';
@@ -663,7 +668,6 @@ export default function ExploreScreen() {
   const storiesTrayPeopleOn = useFeature('discover.stories_tray_people');
   const coinChipOn = useFeature('discover.coin_chip');
   const starOn = useFeature('discover.star');
-  const wealthOn = useFeature('discover.wealth');
   const giftsOn = useFeature('discover.gifts');
   const notificationsOn = useFeature('tab.notifications');
   const { unread: notificationsUnread } = useNotifications();
@@ -672,6 +676,16 @@ export default function ExploreScreen() {
     refresh: refreshCountryNewPosts,
     markSeen: markCountryNewSeen,
   } = useCountryNewPosts(user?.id ?? null);
+  // Zenginler / hediye gönderenler sıralaması değiştiğinde Hediyeler
+  // kısayolunda uyarı rozeti çıkar; sıralama sayfası açılınca söner.
+  const wealthTabOn = useFeature('wealth.tab_wealth');
+  const giftsTabOn = useFeature('wealth.tab_gifts');
+  const { changes: leaderboardChanges, refresh: refreshLeaderboardNewData } =
+    useLeaderboardNewData(discoverUserId);
+  // Yalnızca açık sekmelerin değişimi sayılır; kapalı sekmenin verisi rozeti
+  // hiç temizlenmeyecek şekilde açık tutmasın.
+  const leaderboardNewTotal =
+    (wealthTabOn ? leaderboardChanges.wealth : 0) + (giftsTabOn ? leaderboardChanges.gifts : 0);
   const searchOn = useFeature('discover.search');
   const countryChipsOn = useFeature('discover.country_chips');
   const priceFilterOn = useFeature('discover.price_filter');
@@ -698,7 +712,9 @@ export default function ExploreScreen() {
   const searchRef = useRef(search);
   const [filters, setFilters] = useState<DiscoverFilters>(DEFAULT_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [coinWallet, setCoinWallet] = useState<CoinWallet | null>(null);
+  const [coinWallet, setCoinWallet] = useState<CoinWallet | null>(() =>
+    getCoinWalletSnapshot(user?.id)
+  );
   const [coinSheetOpen, setCoinSheetOpen] = useState(false);
   const closeCoinSheet = useCallback(() => setCoinSheetOpen(false), []);
   const openCoinSheet = useCallback(() => setCoinSheetOpen(true), []);
@@ -1161,7 +1177,8 @@ export default function ExploreScreen() {
     searchRef.current = search;
   }, [search]);
 
-  // Son kullanılan temel filtreleri hatırla; arama ve VIP alanları oturuma özel kalır.
+  // Son kullanılan temel filtreler, ilk sayfa ve ülke rayı tek AsyncStorage
+  // turunda okunur; filtreler hazır olmadan liste/çipler bekletilmez.
   useEffect(() => {
     let active = true;
     // AsyncStorage askıda kalırsa bile 3 saniye sonra filtreler hazır kabul edilir.
@@ -1169,11 +1186,18 @@ export default function ExploreScreen() {
       if (active) setFiltersReady(true);
     }, 3_000);
     let restoredFilters = DEFAULT_FILTERS;
-    AsyncStorage.multiGet([DISCOVER_FILTERS_KEY, DISCOVER_FILTERS_LEGACY_KEY])
+    AsyncStorage.multiGet([
+      DISCOVER_FILTERS_KEY,
+      DISCOVER_FILTERS_LEGACY_KEY,
+      DISCOVER_SNAPSHOT_KEY,
+      COUNTRY_RAIL_KEY,
+    ])
       .then((entries) => {
-        if (!active) return undefined;
+        if (!active) return;
+        const readRaw = (key: string): string | null =>
+          entries.find(([entryKey]) => entryKey === key)?.[1] ?? null;
         const readEntry = (key: string): Partial<DiscoverFilters> | null => {
-          const raw = entries.find(([entryKey]) => entryKey === key)?.[1] ?? null;
+          const raw = readRaw(key);
           if (!raw) return null;
           try {
             return JSON.parse(raw) as Partial<DiscoverFilters>;
@@ -1204,20 +1228,58 @@ export default function ExploreScreen() {
         // Son oturumun ilk sayfası bellekteki önbelleğe alınır: kartlar iskelet
         // göstermeden ilk karede çizilir, bayat kabul edilip arkadan sessizce
         // tazelenir. Böylece açılışta ekran baştan yenilenmiş gibi olmaz.
-        return AsyncStorage.getItem(DISCOVER_SNAPSHOT_KEY).then((snapshotRaw) => {
-          if (!active || !snapshotRaw) return;
+        const snapshotRaw = readRaw(DISCOVER_SNAPSHOT_KEY);
+        if (snapshotRaw) {
           const snapshot = parseDiscoverSnapshot(snapshotRaw);
           const key = discoverCacheKey(restoredFilters, '');
-          if (!snapshot || snapshot.key !== key) return;
-          if (readDiscoverCache(key)) return;
-          writeDiscoverCache(key, {
-            users: snapshot.users,
-            cursor: snapshot.cursor,
-            mode: snapshot.mode,
-            hasMore: snapshot.hasMore,
-            loadedAt: 0,
-          });
-        });
+          if (snapshot && snapshot.key === key && !readDiscoverCache(key)) {
+            writeDiscoverCache(key, {
+              users: snapshot.users,
+              cursor: snapshot.cursor,
+              mode: snapshot.mode,
+              hasMore: snapshot.hasMore,
+              loadedAt: 0,
+            });
+          }
+        }
+        // Ülke rayı son oturumdan diskten anında boyanır; sunucu tazelemesi
+        // odaklanınca arkadan gelir. Böylece çipler açılışta varsayılan sırayla
+        // durup sonradan değişmez.
+        if (!countryCountsCache || !countryOrderCache) {
+          const railRaw = readRaw(COUNTRY_RAIL_KEY);
+          if (railRaw) {
+            try {
+              const parsedRail = JSON.parse(railRaw) as { counts?: unknown; order?: unknown };
+              if (!countryCountsCache && Array.isArray(parsedRail.counts)) {
+                const rows = parsedRail.counts
+                  .filter(
+                    (row): row is { code: string; count: number } =>
+                      typeof row === 'object' &&
+                      row !== null &&
+                      typeof (row as { code?: unknown }).code === 'string' &&
+                      typeof (row as { count?: unknown }).count === 'number'
+                  )
+                  .map((row) => ({ code: row.code.toUpperCase(), count: row.count }));
+                if (rows.length > 0) {
+                  // `at: 0` bayat sayılır: odaklanmadaki tazeleme yeniden çeker.
+                  countryCountsCache = { at: 0, rows };
+                  setCountryCounts((prev) => (prev.length > 0 ? prev : rows));
+                }
+              }
+              if (!countryOrderCache && Array.isArray(parsedRail.order)) {
+                const order = parsedRail.order.filter(
+                  (code): code is string => typeof code === 'string'
+                );
+                if (order.length > 0) {
+                  countryOrderCache = { at: 0, order };
+                  setCountryOrder((prev) => (prev === DEFAULT_COUNTRY_ORDER ? order : prev));
+                }
+              }
+            } catch {
+              // Bozuk ray kaydı açılışı etkilemez; sunucu tazelemesi doldurur.
+            }
+          }
+        }
       })
       .catch(() => undefined)
       .finally(() => {
@@ -1269,46 +1331,6 @@ export default function ExploreScreen() {
     }
   }, []);
 
-  // Ülke rayı son oturumdan diskten anında boyanır; sunucu tazelemesi
-  // odaklanınca arkadan gelir. Böylece çipler açılışta varsayılan sırayla
-  // durup sonradan değişmez.
-  useEffect(() => {
-    if (countryCountsCache && countryOrderCache) return;
-    let active = true;
-    AsyncStorage.getItem(COUNTRY_RAIL_KEY)
-      .then((raw) => {
-        if (!active || !raw) return;
-        const parsed = JSON.parse(raw) as { counts?: unknown; order?: unknown };
-        if (!countryCountsCache && Array.isArray(parsed.counts)) {
-          const rows = parsed.counts
-            .filter(
-              (row): row is { code: string; count: number } =>
-                typeof row === 'object' &&
-                row !== null &&
-                typeof (row as { code?: unknown }).code === 'string' &&
-                typeof (row as { count?: unknown }).count === 'number'
-            )
-            .map((row) => ({ code: row.code.toUpperCase(), count: row.count }));
-          if (rows.length > 0) {
-            // `at: 0` bayat sayılır: odaklanmadaki tazeleme yeniden çeker.
-            countryCountsCache = { at: 0, rows };
-            setCountryCounts((prev) => (prev.length > 0 ? prev : rows));
-          }
-        }
-        if (!countryOrderCache && Array.isArray(parsed.order)) {
-          const order = parsed.order.filter((code): code is string => typeof code === 'string');
-          if (order.length > 0) {
-            countryOrderCache = { at: 0, order };
-            setCountryOrder((prev) => (prev === DEFAULT_COUNTRY_ORDER ? order : prev));
-          }
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, []);
-
   const refreshCoinWallet = useCallback(async () => {
     try {
       const next = await fetchCoinWallet();
@@ -1322,6 +1344,12 @@ export default function ExploreScreen() {
   // Satın alma veya harcama sonrası bakiye paylaşılan anlık görüntüden gelir.
   useEffect(() => {
     if (!user) return;
+    const current = getCoinWalletSnapshot(user.id);
+    if (current) {
+      void Promise.resolve().then(() =>
+        setCoinWallet((prev) => (prev?.userId === current.userId ? prev : current))
+      );
+    }
     return subscribeCoinWallet((next) => {
       if (next.userId === user.id) setCoinWallet(next);
     });
@@ -1757,6 +1785,7 @@ export default function ExploreScreen() {
         void loadCountryCounts();
       }, 700);
       void refreshCountryNewPosts();
+      if (giftsOn && (wealthTabOn || giftsTabOn)) void refreshLeaderboardNewData();
       void loadVipStatus();
       void refreshCoinWallet();
       const dirty = consumeDiscoverDirty();
@@ -1771,7 +1800,7 @@ export default function ExploreScreen() {
         void silentRefreshRef.current();
       }
       return () => clearTimeout(countryTimer);
-    }, [user, loadCountryCounts, refreshCoinWallet, refreshCountryNewPosts])
+    }, [user, loadCountryCounts, refreshCoinWallet, refreshCountryNewPosts, giftsOn, wealthTabOn, giftsTabOn, refreshLeaderboardNewData])
   );
 
   const handleOpenProfile = useCallback(
@@ -2169,34 +2198,13 @@ export default function ExploreScreen() {
   // Başlık kısayolları tek boyutta (36×36) durur; coin çipiyle aynı çizgide kalır.
   // Her kısayol ayrı çizim işlevi döndürür: Yerleşim Stüdyosu böylece tek bir
   // düğmeyi başka bölgeye taşıyabiliyor, tüm grubu değil.
-  // Ray kısayolları (Zenginler, Dünya saati, Hediyeler) 32×32 tatlı gradyan
-  // haplar olarak kişi/ajans/yeni rayının sağında durur; başlıkta yalnızca
-  // bildirim düğmesi kalır, böylece kampanya banner'ı yana doğru uzar.
+  // Ray kısayolları (Dünya saati, Hediyeler) 32×32 tatlı gradyan haplar
+  // olarak kişi/ajans/yeni rayının sağında durur; En Zenginler ayrı bir düğme
+  // değildir, Hediyeler sayfasının içindeki sekmedir.
   const RAIL_SHORTCUT_GRADIENTS = {
-    wealth: ['#FFE08A', '#FFA726'],
     clock: ['#9FE6FF', '#38BDF8'],
     gifts: ['#FFC2DF', '#FF6FAE'],
   } as const;
-
-  const renderWealthAction = () =>
-    wealthOn ? (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={resolveLayoutLabel('discover.wealth', t('wealth.title'), language)}
-        hitSlop={8}
-        onPress={() => router.push('/wealth')}
-        style={[styles.railShortcut, { backgroundColor: RAIL_SHORTCUT_GRADIENTS.wealth[0] }]}
-      >
-        <LinearGradient
-          colors={[...RAIL_SHORTCUT_GRADIENTS.wealth]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.railShortcutFill}
-          pointerEvents="none"
-        />
-        <Ionicons name="trophy-outline" size={16} color="#4A2500" />
-      </Pressable>
-    ) : null;
 
   const renderWorldClockAction = () =>
     worldClockOn ? (
@@ -2237,7 +2245,11 @@ export default function ExploreScreen() {
     giftsOn ? (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={resolveLayoutLabel('discover.gifts', t('wealth.tab.gifts'), language)}
+        accessibilityLabel={
+          leaderboardNewTotal > 0
+            ? `${resolveLayoutLabel('discover.gifts', t('wealth.tab.gifts'), language)} · ${t('wealth.newDataAlert')}`
+            : resolveLayoutLabel('discover.gifts', t('wealth.tab.gifts'), language)
+        }
         hitSlop={8}
         onPress={() => router.push({ pathname: '/wealth', params: { tab: 'gifts' } })}
         style={[styles.railShortcut, { backgroundColor: RAIL_SHORTCUT_GRADIENTS.gifts[0] }]}
@@ -2250,6 +2262,13 @@ export default function ExploreScreen() {
           pointerEvents="none"
         />
         <Ionicons name="gift-outline" size={16} color="#4A0F2E" />
+        {leaderboardNewTotal > 0 ? (
+          <View style={styles.leaderboardNewBadge}>
+            <AppText color="#FFFFFF" style={styles.countryNewBadgeText} numberOfLines={1}>
+              {leaderboardNewTotal > 99 ? '99+' : leaderboardNewTotal}
+            </AppText>
+          </View>
+        ) : null}
       </Pressable>
     ) : null;
 
@@ -2672,9 +2691,9 @@ export default function ExploreScreen() {
     'discover.coin_chip': { zone: 'top_actions', render: renderCoinChip },
 
     'discover.campaign_banner': { zone: 'hero', render: renderCampaignHero, grow: true },
-    // Üç kısayol kişi/ajans/yeni rayının sağına taşındı; başlıkta yalnızca
+    // İki kısayol kişi/ajans/yeni rayının sağına taşındı; başlıkta yalnızca
     // bildirim düğmesi kalır ve banner bu boşlukta yana doğru uzar.
-    'discover.wealth': { zone: 'rail', render: renderWealthAction },
+    // En Zenginler ayrı düğme değildir: Hediyeler sayfasının içindeki sekmedir.
     'discover.world_clock': { zone: 'rail', render: renderWorldClockAction },
     'discover.gifts': { zone: 'rail', render: renderGiftsAction },
     'tab.notifications': { zone: 'quick', render: renderNotificationsAction },
@@ -3317,6 +3336,22 @@ const styles = themedStyles(() => ({
     borderRadius: 10,
     paddingHorizontal: 5,
     backgroundColor: '#16A34A',
+    borderWidth: 1.5,
+    borderColor: colors.background,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    zIndex: 2,
+    elevation: 4,
+  },
+  leaderboardNewBadge: {
+    position: 'absolute' as const,
+    top: -7,
+    end: -7,
+    minWidth: 19,
+    height: 19,
+    borderRadius: 10,
+    paddingHorizontal: 5,
+    backgroundColor: colors.danger,
     borderWidth: 1.5,
     borderColor: colors.background,
     alignItems: 'center' as const,

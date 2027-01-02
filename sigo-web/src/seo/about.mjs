@@ -104,7 +104,7 @@ const EN = {
       "Sigo is a chat-first social app: discovery is a list of real profiles, and the conversation is the product.",
       "There is no public follower wall to perform for. Posts go to Discover, and chats stay between the two people in them.",
       "Downloading Sigo, creating a profile and messaging are free; coin packs and a VIP subscription are optional.",
-      "Video and voice calls are one-to-one, started from a profile or a chat, and are never recorded by Sigo.",
+      "Video and voice calls are one-to-one, started from a profile or a chat, and may only be recorded when both participants explicitly agree.",
       "The publisher is LITXTECH LTD, registered in England and Wales under company number 16745093.",
       "Everyone on Sigo must be 18 or older, and every profile, chat and post has block and report controls.",
     ],
@@ -172,7 +172,7 @@ const EN = {
       h: "Safety, moderation and the 18+ rule",
       p: [
         "Sigo is for adults. The birth date at sign-up is limited to people who are at least 18 years old, the app carries an 18+ rating, and the community rules prohibit nudity and sexually explicit material in public posts, harassment, hate speech, violence, non-consensual content, impersonation and illegal activity. Every profile, chat and post carries block and report controls, reports are read by the team rather than closed by a bot, and confirmed violations lead to a warning, a restriction, a suspension or permanent removal.",
-        "Calls happen live and are not recorded by Sigo. Your precise location is never shown to other people; discovery works on approximate distance. You decide who can find you and who can contact you, and you can export or delete your personal data — the process, the timeline and the legal basis are described in the privacy policy and on the account deletion page.",
+        "Calls happen live and stay private: nothing is recorded unless both people in the call explicitly agree. Your precise location is never shown to other people; discovery works on approximate distance. You decide who can find you and who can contact you, and you can export or delete your personal data — the process, the timeline and the legal basis are described in the privacy policy and on the account deletion page.",
       ],
     },
     {
@@ -278,7 +278,7 @@ const TR = {
       "Sigo önce sohbet olan bir uygulamadır: keşif gerçek profillerden oluşan bir listedir, ürünün kendisi ise sohbettir.",
       "Peşinden koşulacak kamuya açık bir duvar ya da takipçi yarışı yoktur. Paylaşımlar Keşfet’e gider, sohbetler iki kişi arasında kalır.",
       "Uygulamayı indirmek, profil oluşturmak ve mesajlaşmak ücretsizdir; coin paketleri ve VIP abonelik isteğe bağlıdır.",
-      "Görüntülü ve sesli aramalar bire birdir, profilden ya da sohbette başlatılır ve Sigo tarafından kaydedilmez.",
+      "Görüntülü ve sesli aramalar bire birdir, profilden ya da sohbette başlatılır; yalnızca iki taraf da açıkça onay verirse kaydedilebilir.",
       "Yayıncı şirket, İngiltere ve Galler’de 16745093 numarasıyla kayıtlı LITXTECH LTD’dir.",
       "Sigo’da herkes 18 yaş ve üzeri olmak zorundadır; her profil, sohbet ve gönderde engelleme ve şikâyet kontrolü vardır.",
     ],
@@ -346,7 +346,7 @@ const TR = {
       h: "Güvenlik, moderasyon ve 18+ kuralı",
       p: [
         "Sigo yetişkinler içindir. Kayıt sırasında doğum tarihi en az 18 yaşını doldurmuş olacak şekilde sınırlandırılır, uygulama 18+ yaş derecelendirmesine sahiptir ve topluluk kuralları kamuya açık gönderilerde çıplaklık ile cinsel içerik, taciz, nefret söylemi, şiddet, rıza dışı içerik, taklit ve yasa dışı faaliyetleri yasaklar. Her profil, sohbet ve gönderde engelle ve şikâyet kontrolü vardır; bildirimler bot tarafından kapatılmaz, ekip tarafından okunur; doğrulanan ihlaller uyarı, kısıtlama, askıya alma ya da kalıcı kaldırma ile sonuçlanır.",
-        "Aramalar canlı yapılır ve Sigo tarafından kaydedilmez. Konumun diğer kullanıcılara asla tam olarak gösterilmez; keşif yaklaşık mesafe üzerinden çalışır. Seni kimin bulabileceğine ve kimin yazabileceğine sen karar verirsin; kişisel verilerini dışa aktarabilir ya da silebilirsin. Bu sürecin usulü, süresi ve yasal dayanağı gizlilik politikasında ve hesap silme sayfasında anlatılır.",
+        "Aramalar canlı yapılır ve gizli kalır: iki taraf da açıkça kabul etmedikçe hiçbir arama kaydedilmez. Konumun diğer kullanıcılara asla tam olarak gösterilmez; keşif yaklaşık mesafe üzerinden çalışır. Seni kimin bulabileceğine ve kimin yazabileceğine sen karar verirsin; kişisel verilerini dışa aktarabilir ya da silebilirsin. Bu sürecin usulü, süresi ve yasal dayanağı gizlilik politikasında ve hesap silme sayfasında anlatılır.",
       ],
     },
     {
@@ -452,7 +452,7 @@ const ES = {
       "Sigo es una app donde el chat manda: el descubrimiento es una lista de perfiles reales y la conversación es el producto.",
       "No hay un muro público ni un concurso de seguidores. Las publicaciones van a Discover y los chats se quedan entre dos personas.",
       "Descargar Sigo, crear un perfil y escribir mensajes es gratis; los paquetes de monedas y la suscripción VIP son opcionales.",
-      "Las llamadas son de uno a uno, se inician desde un perfil o un chat y Sigo nunca las graba.",
+      "Las llamadas son de uno a uno, se inician desde un perfil o un chat y solo pueden grabarse si ambos participantes lo aprueban de forma explícita.",
       "El editor es LITXTECH LTD, registrada en Inglaterra y Gales con el número de empresa 16745093.",
       "Todo el mundo en Sigo debe tener 18 años o más, y cada perfil, chat y publicación tiene controles de bloqueo y reporte.",
     ],
@@ -520,7 +520,7 @@ const ES = {
       h: "Seguridad, moderación y la regla de 18+",
       p: [
         "Sigo es para adultos. La fecha de nacimiento en el registro se limita a personas que han cumplido al menos 18 años, la aplicación tiene clasificación 18+ y las normas de la comunidad prohíben la desnudez y el contenido sexual en publicaciones públicas, el acoso, el discurso de odio, la violencia, el contenido no consensuado, la suplantación y cualquier actividad ilegal. Cada perfil, chat y publicación tiene controles de bloqueo y reporte, los reportes los lee el equipo en lugar de cerrarlos un bot, y las infracciones confirmadas terminan en aviso, restricción, suspensión o eliminación permanente.",
-        "Las llamadas ocurren en directo y Sigo no las graba. Tu ubicación exacta nunca se muestra a otras personas; el descubrimiento funciona con distancia aproximada. Tú decides quién puede encontrarte y quién puede escribirte, y puedes exportar o borrar tus datos personales: el procedimiento, los plazos y la base legal están descritos en la política de privacidad y en la página de eliminación de cuenta.",
+        "Las llamadas ocurren en directo y quedan en privado: nada se graba salvo que ambas personas de la llamada lo acepten de forma explícita. Tu ubicación exacta nunca se muestra a otras personas; el descubrimiento funciona con distancia aproximada. Tú decides quién puede encontrarte y quién puede escribirte, y puedes exportar o borrar tus datos personales: el procedimiento, los plazos y la base legal están descritos en la política de privacidad y en la página de eliminación de cuenta.",
       ],
     },
     {

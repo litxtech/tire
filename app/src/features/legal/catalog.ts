@@ -68,10 +68,22 @@ export const LEGAL_DOCS: LegalDocMeta[] = [
     fallbackSections: ['legal.antiTraffickingSummary', 'legal.childSafetyContact'],
   },
   {
+    slug: 'safe-usage',
+    titleKey: 'legal.safeUsageTitle',
+    summaryKey: 'legal.safeUsageSummary',
+    fallbackSections: ['legal.safeUsageSummary', 'legal.termsContact'],
+  },
+  {
     slug: 'moderation-enforcement',
     titleKey: 'legal.moderationEnforcementTitle',
     summaryKey: 'legal.moderationEnforcementSummary',
     fallbackSections: ['legal.moderationEnforcementSummary', 'legal.childSafetyContact'],
+  },
+  {
+    slug: 'platform-infrastructure',
+    titleKey: 'legal.infrastructureTitle',
+    summaryKey: 'legal.infrastructureSummary',
+    fallbackSections: ['legal.infrastructureSummary', 'legal.termsContact'],
   },
   {
     slug: 'complaints-appeals',
@@ -107,6 +119,36 @@ export const LEGAL_DOCS: LegalDocMeta[] = [
       'legal.childSafetyLaw',
       'legal.childSafetyContact',
     ],
+  },
+  {
+    slug: 'agency-terms',
+    titleKey: 'legal.agencyTermsTitle',
+    summaryKey: 'legal.agencyTermsSummary',
+    fallbackSections: ['legal.agencyTermsSummary', 'legal.termsContact'],
+  },
+  {
+    slug: 'cashback',
+    titleKey: 'legal.cashbackTitle',
+    summaryKey: 'legal.cashbackSummary',
+    fallbackSections: ['legal.cashbackSummary', 'legal.termsContact'],
+  },
+  {
+    slug: 'delete-account',
+    titleKey: 'legal.deleteAccountTitle',
+    summaryKey: 'legal.deleteAccountSummary',
+    fallbackSections: ['legal.deleteAccountSummary', 'legal.termsContact'],
+  },
+  {
+    slug: 'support',
+    titleKey: 'legal.supportTitle',
+    summaryKey: 'legal.supportSummary',
+    fallbackSections: ['legal.supportSummary', 'legal.termsContact'],
+  },
+  {
+    slug: 'our-story',
+    titleKey: 'legal.storyTitle',
+    summaryKey: 'legal.storySummary',
+    fallbackSections: ['legal.storySummary', 'legal.termsContact'],
   },
 ];
 

@@ -39,6 +39,8 @@ export interface AdminAiReplySuggestion {
   reply: string;
   reply_tr: string;
   reasoning_tr: string;
+  /** Sohbetin kısa analizi ve yöneticiye ne yazması gerektiği (Türkçe). */
+  analysis_tr?: string;
   risks: string[];
   alternatives: { label: string; text: string }[];
 }
@@ -162,9 +164,20 @@ export function saveAdminAiTraining(instructions: string): Promise<AdminAiTraini
 export function suggestAdminReply(input: {
   kind: 'ticket' | 'official' | 'fastcoin' | 'chat';
   context?: string;
-  messages: { role: 'user' | 'admin'; text: string }[];
+  /** Yöneticinin kendi dilinde yazdığı taslak; hedef dile çevrilip öneriye dönüşür. */
+  draft?: string;
+  /** Grup sohbetinde yanıt verilecek kişinin görünen adı ("Ali (@ali)"). */
+  targetName?: string;
+  messages: { role: 'user' | 'admin'; text: string; author?: string }[];
 }): Promise<AdminAiReplySuggestion> {
-  return mediaApiFetch<AdminAiReplySuggestion>('/ai/suggest-reply', jsonInit(input, 90000));
+  const payload = {
+    kind: input.kind,
+    context: input.context,
+    draft: input.draft?.trim() ? input.draft.trim().slice(0, 2000) : undefined,
+    target_name: input.targetName?.trim() ? input.targetName.trim().slice(0, 120) : undefined,
+    messages: input.messages,
+  };
+  return mediaApiFetch<AdminAiReplySuggestion>('/ai/suggest-reply', jsonInit(payload, 90000));
 }
 
 export function analyzeCallRecording(

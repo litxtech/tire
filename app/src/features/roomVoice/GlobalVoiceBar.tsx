@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -20,41 +19,8 @@ interface GlobalVoiceBarProps {
 const AVATAR_SIZE = 54;
 const RAIL_LABEL_HEIGHT = 14;
 const RAIL_HEIGHT = AVATAR_SIZE + 12 + 4 + RAIL_LABEL_HEIGHT + spacing.xs;
-/** Önizleme rayında her zaman görünen avatar sayısı. */
+/** Yüklenirken iskelette ayrılan avatar yuvası sayısı. */
 const PREVIEW_COUNT = 5;
-
-/**
- * Önizleme rayı boş kalmasın diye gösterilen yerel örnek avatarlar.
- * Sunucudaki gerçek katılımcı (veya örnek satırı) azsa raya bu avatarlar
- * eklenir; hiçbiri ağ isteği ya da çerçeve/VIP sorgusu başlatmaz.
- */
-const PREVIEW_DEMO_AVATARS = [
-  {
-    id: 'preview-demo-emre',
-    name: 'Emre',
-    source: require('../../../assets/images/auth-face-emre.jpg'),
-  },
-  {
-    id: 'preview-demo-mina',
-    name: 'Mina',
-    source: require('../../../assets/images/auth-face-mina.jpg'),
-  },
-  {
-    id: 'preview-demo-zeynep',
-    name: 'Zeynep',
-    source: require('../../../assets/images/auth-face-zeynep.jpg'),
-  },
-  {
-    id: 'preview-demo-elif',
-    name: 'Elif',
-    source: require('../../../assets/characters/portraits/female-hoodie.png'),
-  },
-  {
-    id: 'preview-demo-mert',
-    name: 'Mert',
-    source: require('../../../assets/characters/portraits/male-jacket.png'),
-  },
-];
 
 /**
  * Ana sayfa / keşfet üzerindeki "Genel Sesli Sohbet" önizleme rayı.
@@ -62,9 +28,8 @@ const PREVIEW_DEMO_AVATARS = [
  * Başlığa veya raydaki herhangi bir avatara dokunmak genel sesli sohbet
  * salonunu açar. Mikrofon düğmesi kaldırıldı; ray yalnızca sohbetin önizlemesi
  * ve giriş kapısıdır. Gerçek katılımcılar en son konuşana göre sıralanır,
- * katılan kullanıcının kendi avatarı rayın başında sabit kalır. Gerçek
- * katılımcı beşten azsa eksik slotlar yerel örnek avatarlarla tamamlanır;
- * böylece ray her zaman dolu ve canlı görünür.
+ * katılan kullanıcının kendi avatarı rayın başında sabit kalır. Örnek/demo
+ * avatar gösterilmez; sohbette kimse yoksa ray başlıkta kalır.
  */
 export function GlobalVoiceBar({ onOpen }: GlobalVoiceBarProps) {
   const { t } = useI18n();
@@ -112,10 +77,6 @@ export function GlobalVoiceBar({ onOpen }: GlobalVoiceBarProps) {
           ...recentParticipants.filter((_, index) => index !== selfIndex),
         ]
       : recentParticipants;
-  const demoAvatars = PREVIEW_DEMO_AVATARS.slice(
-    0,
-    Math.max(0, PREVIEW_COUNT - orderedParticipants.length)
-  );
   const count = participants.filter((participant) => !participant.is_sample).length;
   const subtitle =
     count > 0 ? t('roomVoice.listening', { count }) : t('roomVoice.emptyHint');
@@ -153,75 +114,49 @@ export function GlobalVoiceBar({ onOpen }: GlobalVoiceBarProps) {
         </AppText>
       </Pressable>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        alwaysBounceVertical={false}
-        contentInsetAdjustmentBehavior="never"
-        style={styles.rail}
-        contentContainerStyle={styles.railContent}
-      >
-        {orderedParticipants.map((participant) => (
-          <Pressable
-            key={participant.user_id}
-            accessibilityRole="button"
-            accessibilityLabel={`${roomVoiceDisplayName(participant)} · ${t('roomVoice.globalOpen')}`}
-            onPress={openRoom}
-            style={({ pressed }) => [styles.item, pressed ? styles.itemPressed : null]}
-          >
-            <RoomVoiceAvatar
-              participant={participant}
-              size={AVATAR_SIZE}
-              speaking={participant.speaking || participant.on_floor}
-              motion={motion}
-              gapColor={colors.background}
-              showMuteBadge={false}
-              showSampleBadge={false}
-              showQueueBadge={false}
-              showSpeakingBadge={false}
-              plain
-            />
-            <AppText
-              variant="small"
-              color={colors.textSecondary}
-              numberOfLines={1}
-              style={styles.itemLabel}
+      {orderedParticipants.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          alwaysBounceVertical={false}
+          contentInsetAdjustmentBehavior="never"
+          style={styles.rail}
+          contentContainerStyle={styles.railContent}
+        >
+          {orderedParticipants.map((participant) => (
+            <Pressable
+              key={participant.user_id}
+              accessibilityRole="button"
+              accessibilityLabel={`${roomVoiceDisplayName(participant)} · ${t('roomVoice.globalOpen')}`}
+              onPress={openRoom}
+              style={({ pressed }) => [styles.item, pressed ? styles.itemPressed : null]}
             >
-              {participant.is_me
-                ? `${roomVoiceDisplayName(participant)} (${t('roomVoice.you')})`
-                : roomVoiceDisplayName(participant)}
-            </AppText>
-          </Pressable>
-        ))}
-
-        {demoAvatars.map((demo) => (
-          <Pressable
-            key={demo.id}
-            accessibilityRole="button"
-            accessibilityLabel={`${demo.name} · ${t('roomVoice.globalOpen')}`}
-            onPress={openRoom}
-            style={({ pressed }) => [styles.item, pressed ? styles.itemPressed : null]}
-          >
-            <View style={styles.demoAvatar}>
-              <Image
-                source={demo.source}
-                style={styles.demoAvatarImage}
-                contentFit="cover"
-                cachePolicy="memory-disk"
-                transition={0}
+              <RoomVoiceAvatar
+                participant={participant}
+                size={AVATAR_SIZE}
+                speaking={participant.speaking || participant.on_floor}
+                motion={motion}
+                gapColor={colors.background}
+                showMuteBadge={false}
+                showSampleBadge={false}
+                showQueueBadge={false}
+                showSpeakingBadge={false}
+                plain
               />
-            </View>
-            <AppText
-              variant="small"
-              color={colors.textSecondary}
-              numberOfLines={1}
-              style={styles.itemLabel}
-            >
-              {demo.name}
-            </AppText>
-          </Pressable>
-        ))}
-      </ScrollView>
+              <AppText
+                variant="small"
+                color={colors.textSecondary}
+                numberOfLines={1}
+                style={styles.itemLabel}
+              >
+                {participant.is_me
+                  ? `${roomVoiceDisplayName(participant)} (${t('roomVoice.you')})`
+                  : roomVoiceDisplayName(participant)}
+              </AppText>
+            </Pressable>
+          ))}
+        </ScrollView>
+      ) : null}
     </View>
   );
 }
@@ -315,24 +250,6 @@ const styles = themedStyles(() =>
       lineHeight: RAIL_LABEL_HEIGHT,
       textAlign: 'center',
       fontSize: 11,
-    },
-    demoAvatar: {
-      width: AVATAR_SIZE,
-      height: AVATAR_SIZE,
-      margin: 6,
-      borderRadius: AVATAR_SIZE / 2,
-      borderWidth: 2,
-      borderColor: colors.border,
-      backgroundColor: colors.surfaceStrong,
-      alignItems: 'center',
-      justifyContent: 'center',
-      overflow: 'hidden',
-    },
-    demoAvatarImage: {
-      width: AVATAR_SIZE - 4,
-      height: AVATAR_SIZE - 4,
-      borderRadius: (AVATAR_SIZE - 4) / 2,
-      backgroundColor: colors.surfaceStrong,
     },
   })
 );

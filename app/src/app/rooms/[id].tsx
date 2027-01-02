@@ -150,6 +150,7 @@ import {
   useAdminProfileMe,
   type AdminProfileTarget,
 } from '@/features/admin/AdminProfilePanel';
+import { AiReplyAssistant } from '@/features/admin/AiReplyAssistant';
 import { PublisherProfileSheet, type PublisherProfileTarget } from '@/features/publishers/PublisherProfileSheet';
 import { PublisherWallpaper } from '@/features/publishers/PublisherWallpaper';
 import { PublishersLiveStrip } from '@/features/publishers/PublishersLiveStrip';
@@ -1067,6 +1068,20 @@ function RoomChatScreenInner() {
     roomPolicy && (roomPolicy.banned || roomPolicy.left || roomPolicy.archived || !roomPolicy.canSend)
   );
 
+  /** DeepSeek grup asistanının sohbet bağlamı: oda bilgisi + yönetici notu. */
+  const aiReplyContext = useMemo(() => {
+    if (!roomPolicy) return undefined;
+    return [
+      `Grup adı: ${roomPolicy.title}`,
+      `Sohbet kimliği: ${roomPolicy.conversationId}`,
+      `Üye sayısı: ${roomPolicy.memberCount}`,
+      roomPolicy.agencyName ? `Bağlı ajans: ${roomPolicy.agencyName}` : null,
+      'Yönetici sorularını ve yanıtlarını bu grup sohbetinin içinden yazıyor.',
+    ]
+      .filter((part): part is string => Boolean(part))
+      .join(' · ');
+  }, [roomPolicy]);
+
   const banner: { tone: 'info' | 'error'; message: string } | null = useMemo(() => {
     if (!roomPolicy) return null;
     if (roomPolicy.banned) return { tone: 'error', message: t('rooms.bannedBanner') };
@@ -1351,6 +1366,41 @@ function RoomChatScreenInner() {
     });
   }
 
+  /**
+   * Metni girişten bağımsız yollar: liderin yazısı varsayılan olarak ajans
+   * adına gider (`agency_room_post_gate` izin veriyorsa); `asSelf` kaçış yolu
+   * aynı akışı kişisel kimliğe çevirir. AI asistanının onaylı mesajı da buradan
+   * gider; kuyruğa bayrakla girer, böylece çevrimdışı yeniden denemede kimlik
+   * kaybolmaz.
+   */
+  function sendTextBody(bodyRaw: string, options: { asSelf?: boolean } = {}) {
+    const body = bodyRaw.trim();
+    if (!body || !viewerId || closed) return;
+    const clientId = newClientId();
+    const asAgency = !options.asSelf && Boolean(agencyStamp);
+    // Ağ beklemeden iyimser balon anında düşer; ardışık mesajlar birbirini kilitlemez.
+    void deliverText(body, clientId, asAgency);
+  }
+
+  /** Asistan önerisini giriş kutusuna koyar; yönetici düzenleyip kendisi yollar. */
+  function applyAiReplyText(value: string) {
+    setText(value);
+    caretRef.current = value.length;
+    setCaret(value.length);
+    requestAnimationFrame(() => {
+      inputRef.current?.focus();
+      inputRef.current?.setSelection(value.length, value.length);
+    });
+  }
+
+  /** Asistan önerisi onaylandıktan sonra girişi temizleyip doğrudan yollar. */
+  function sendAiReplyText(value: string) {
+    setText('');
+    caretRef.current = 0;
+    setCaret(0);
+    sendTextBody(value);
+  }
+
   async function submit(options: { asSelf?: boolean } = {}) {
     // Girişin üstündeki önizleme şeridinde bekleyen medya varsa gönder düğmesi
     // onları yollar (oda medyası her zaman kişinin kendi hesabından gider).
@@ -1363,15 +1413,10 @@ function RoomChatScreenInner() {
     }
     const body = text.trim();
     if (!body || !viewerId || closed) return;
-    const clientId = newClientId();
     setText('');
     caretRef.current = 0;
     setCaret(0);
-    // Liderin varsayılanı ajans kimliğidir; uzun basma “kendi hesabımla” derse
-    // aynı metin kişisel yoldan gider. Üyelere anahtar zaten kapalıdır.
-    const asAgency = !options.asSelf && Boolean(agencyStamp);
-    // Ağ beklemeden iyimser balon anında düşer; ardışık mesajlar birbirini kilitlemez.
-    void deliverText(body, clientId, asAgency);
+    sendTextBody(body, options);
   }
 
   /** Önizleme ekranındaki gönder düğmesi: bekleyen medyayı doğrudan yollar. */
@@ -2079,6 +2124,40 @@ function RoomChatScreenInner() {
     () => new Map(people.map((person) => [person.userId, person])),
     [people]
   );
+
+  /**
+   * DeepSeek grup sohbeti asistanı için kronolojik son metinler. Silinmiş,
+   * tek kullanımlık tüketilmiş ve başarısız mesajlar dışarıda kalır; kendi
+   * mesajlarımız "Yönetici", diğerleri adlarıyla konuşur.
+   */
+  const aiReplyHistory = useMemo(() => {
+    const peerLabel = (message: ChatMessage): string => {
+      const person = peopleById.get(message.senderId);
+      const username = person?.username || message.sender.username;
+      const firstName = person?.firstName ?? message.sender.firstName;
+      const lastName = person?.lastName ?? message.sender.lastName;
+      const fullName = [firstName, lastName].filter(Boolean).join(' ').trim();
+      if (fullName && username) return `${fullName} (@${username})`;
+      if (fullName) return fullName;
+      return username ? `@${username}` : 'Üye';
+    };
+    return [...messages]
+      .reverse()
+      .filter(
+        (message) =>
+          !message.deletedForAll &&
+          !message.viewOnceConsumed &&
+          message.status !== 'failed' &&
+          (message.body ?? '').trim().length > 0
+      )
+      .slice(-20)
+      .map((message) => {
+        const body = (message.body ?? '').trim();
+        return message.senderId === viewerId
+          ? { role: 'admin' as const, text: body }
+          : { role: 'user' as const, text: body, author: peerLabel(message) };
+      });
+  }, [messages, peopleById, viewerId]);
 
   /**
    * "Görenler" listesinin yerel verisi. Makbuzlar mesajla birlikte geldiği için
@@ -2979,6 +3058,20 @@ function RoomChatScreenInner() {
                   percent: Math.round(pdfSender.progress * 100),
                 })}
                 progress={pdfSender.progress}
+              />
+            </View>
+          ) : null}
+
+          {isAdminAccount && !closed && aiReplyHistory.length > 0 ? (
+            <View style={{ paddingTop: spacing.xs }}>
+              <AiReplyAssistant
+                kind="chat"
+                enabled={isAdminAccount && !closed}
+                context={aiReplyContext}
+                messages={aiReplyHistory}
+                triggerLabel="DeepSeek"
+                onUseText={applyAiReplyText}
+                onSendText={sendAiReplyText}
               />
             </View>
           ) : null}

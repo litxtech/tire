@@ -895,3 +895,59 @@ export function languageMenu(page) {
 }
 
 export { landingsForLanguage, countriesForLanguage, postsForLanguage, getBlogIndex };
+
+// Legal hub and policy pages. These are static HTML (tools/build-legal-pages.mjs
+// renders them from the same markdown the in-app legal CMS serves), living outside
+// the /<lang>/ prefix scheme, so they are registered for the sitemap only.
+export const LEGAL_DOC_NAMES = [
+  'terms',
+  'privacy',
+  'child-safety',
+  'adult-content',
+  'age-verification',
+  'image-consent',
+  'anti-trafficking',
+  'moderation-enforcement',
+  'complaints-appeals',
+  'virtual-coins',
+  'earnings-payout',
+  'agency',
+  'marketing',
+  'cashback',
+  'delete-account',
+  'support',
+  'safe-usage',
+  'platform-infrastructure',
+  'our-story',
+];
+
+export function legalPages() {
+  const en = getLanguage('en');
+  const tr = getLanguage('tr');
+  const lastmod = '2027-01-01';
+  const pairs = [
+    ['/legal', '/legal/tr', '0.6'],
+    ...LEGAL_DOC_NAMES.map((name) => [`/legal/${name}`, `/legal/tr/${name}`, '0.4']),
+  ];
+  const pages = [];
+  for (const [enPath, trPath, priority] of pairs) {
+    const alternates = [
+      { hreflang: en.hreflang, path: enPath },
+      { hreflang: tr.hreflang, path: trPath },
+    ];
+    for (const [lang, path] of [[en, enPath], [tr, trPath]]) {
+      pages.push({
+        ...common(lang),
+        type: 'legal',
+        path,
+        canonical: absolute(path),
+        alternates,
+        xDefault: enPath,
+        lastmod,
+        priority,
+        changefreq: 'monthly',
+      });
+    }
+  }
+  return pages;
+}

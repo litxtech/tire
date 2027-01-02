@@ -21,7 +21,7 @@ public class SigoVideoEffectsModule: Module {
       return true
     }
 
-    Function("syncEffects") { payload: String in
+    Function("syncEffects") { (payload: String) -> Bool in
       return SigoEffectRegistry.sync(payload)
     }
   }
@@ -46,7 +46,9 @@ enum SigoEffectRegistry {
     lock.lock()
     defer { lock.unlock() }
     for name in names where !registered.contains(name) {
-      LKRNProcessorProvider.addProcessor(SigoCIProcessor(effect: name), forName: name)
+      let processor: NSObject = SigoCIProcessor(effect: name)
+      let selector = NSSelectorFromString("addProcessor:forName:")
+      _ = (LKRNProcessorProvider.self as AnyObject).perform(selector, with: processor, with: name)
       registered.insert(name)
     }
   }

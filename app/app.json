@@ -3,7 +3,7 @@
     "name": "Sigo",
     "slug": "six7",
     "owner": "tiresix7",
-    "version": "1.3.4",
+    "version": "1.3.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -45,7 +45,7 @@
           "fa"
         ]
       },
-      "buildNumber": "16"
+      "buildNumber": "18"
     },
     "android": {
       "package": "com.sigo.litxtech",
@@ -97,7 +97,7 @@
       },
       "softwareKeyboardLayoutMode": "resize",
       "predictiveBackGestureEnabled": false,
-      "versionCode": 20
+      "versionCode": 21
     },
     "web": {
       "favicon": "./assets/favicon.png"

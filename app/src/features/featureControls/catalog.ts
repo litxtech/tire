@@ -94,7 +94,6 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
           'Kişiler listesinin üstünde VIP üyeleri öne çıkaran altın temalı yatay vitrin rayını gösterir; üye olmayanlara VIP satın alma daveti gösterilir',
       },
       { key: 'discover.create_post', label: 'Gönderi oluştur', kind: 'button', route: '/feed/new' },
-      { key: 'discover.wealth', label: 'Zenginler kısayolu', kind: 'button', route: '/wealth' },
       { key: 'discover.gifts', label: 'Hediyeler kısayolu', kind: 'button', route: '/wealth?tab=gifts' },
       { key: 'discover.star', label: 'SIGO STAR kısayolu', kind: 'button', route: '/star' },
       { key: 'discover.coin_chip', label: 'Coin bakiyesi', kind: 'button', route: '/wallet' },

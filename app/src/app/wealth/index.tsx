@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
 import { BackHeader } from '@/components/ui/BackHeader';
@@ -30,10 +30,18 @@ import type {
   WealthLeaderboard,
   WealthWeek,
 } from '@/features/wealth/types';
+import {
+  buildLeaderboardFingerprint,
+  fingerprintKey,
+  useLeaderboardNewData,
+} from '@/features/wealth/useLeaderboardNewData';
 import { useI18n } from '@/i18n';
 import { getDateFormatter } from '@/i18n/formatting';
 
 type LeaderboardTab = 'wealth' | 'gifts';
+
+/** Açık ekranda yeni veri gelip gelmediğini sessizce yoklama aralığı. */
+const LEADERBOARD_LIVE_REFRESH_MS = 30_000;
 
 interface LeaderboardView {
   weekStart: string;
@@ -115,9 +123,24 @@ function WealthScreenInner() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  // Sessiz yoklama, ekranda duran listeden farklı veri görürse Yenile
+  // düğmesinde ve ilgili sekmede uyarı belirir; kullanıcı yenileyince söner.
+  const [hasNewData, setHasNewData] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  const {
+    changes: newDataChanges,
+    markSeen: markLeaderboardSeen,
+  } = useLeaderboardNewData(user?.id ?? null);
 
   // Sekme değişince eski sekmenin listesi anında gizlenir.
   const board = loaded && loaded.tab === activeTab ? loaded.view : null;
+  // Ekranda çizilen listenin parmak izi: sessiz yoklama yeni veriyi bununla
+  // karşılaştırır.
+  const displayedFpRef = useRef('');
+  useEffect(() => {
+    displayedFpRef.current = board ? fingerprintKey(buildLeaderboardFingerprint(board)) : '';
+  }, [board]);
 
   useFocusEffect(
     useCallback(() => {
@@ -142,6 +165,12 @@ function WealthScreenInner() {
           if (!active) return;
           setWeeks(nextWeeks);
           setLoaded({ tab: activeTab, view: nextBoard });
+          setHasNewData(false);
+          // Görüntülenen güncel hafta listesi görülmüş sayılır; Keşfet'teki
+          // Hediyeler uyarı rozeti bu sekmeyi temizler.
+          if (nextBoard.isCurrent) {
+            markLeaderboardSeen(activeTab, buildLeaderboardFingerprint(nextBoard));
+          }
         } catch {
           if (active) setError(true);
         } finally {
@@ -153,11 +182,52 @@ function WealthScreenInner() {
       };
       // refreshKey yalnızca elle yenilemeyi tetiklemek için bağımlılıkta tutulur.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [activeTab, selectedWeek, refreshKey])
+    }, [activeTab, selectedWeek, refreshKey, markLeaderboardSeen])
   );
+
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => {
+        setFocused(false);
+      };
+    }, [])
+  );
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => setAppActive(state === 'active'));
+    return () => sub.remove();
+  }, []);
+
+  // Ekran açıkken ve güncel haftadayken liste 30 saniyede bir sessizce
+  // yoklanır; çizilen tablodan farklı veri gelirse yenileme uyarısı yanar.
+  const liveEnabled = Boolean(user) && focused && appActive && selectedWeek === null;
+  useEffect(() => {
+    if (!liveEnabled) return;
+    const poll = () => {
+      void (async () => {
+        const currentFp = displayedFpRef.current;
+        if (!currentFp) return;
+        try {
+          const next =
+            activeTab === 'gifts'
+              ? normalizeGift(await fetchGiftLeaderboard(null))
+              : normalizeWealth(await fetchWealthLeaderboard(null));
+          if (fingerprintKey(buildLeaderboardFingerprint(next)) !== currentFp) {
+            setHasNewData(true);
+          }
+        } catch {
+          // Sessiz yoklama hatası; kullanıcı elle yenileyebilir.
+        }
+      })();
+    };
+    const timer = setInterval(poll, LEADERBOARD_LIVE_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [liveEnabled, activeTab]);
 
   function selectTab(next: LeaderboardTab) {
     if (next === activeTab) return;
+    setHasNewData(false);
     setTabChoice({ param: paramTab, value: next });
   }
 
@@ -198,12 +268,32 @@ function WealthScreenInner() {
             user ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={t('wealth.refresh')}
+                accessibilityLabel={
+                  hasNewData
+                    ? `${t('wealth.refresh')} · ${t('wealth.newDataAlert')}`
+                    : t('wealth.refresh')
+                }
                 hitSlop={8}
-                onPress={() => setRefreshKey((key) => key + 1)}
-                style={({ pressed }) => [styles.refreshBtn, pressed ? styles.pressed : null]}
+                onPress={() => {
+                  setHasNewData(false);
+                  setRefreshKey((key) => key + 1);
+                }}
+                style={({ pressed }) => [
+                  styles.refreshBtn,
+                  hasNewData ? styles.refreshBtnAlert : null,
+                  pressed ? styles.pressed : null,
+                ]}
               >
-                <Ionicons name="refresh" size={17} color={colors.textSecondary} />
+                <Ionicons
+                  name="refresh"
+                  size={17}
+                  color={hasNewData ? colors.danger : colors.textSecondary}
+                />
+                {hasNewData ? (
+                  <View style={styles.refreshAlertBadge}>
+                    <Ionicons name="alert" size={9} color={colors.onPrimary} />
+                  </View>
+                ) : null}
               </Pressable>
             ) : null
           }
@@ -213,10 +303,16 @@ function WealthScreenInner() {
           <View style={styles.segment}>
             {tabs.map((item) => {
               const active = activeTab === item.key;
+              const alert = newDataChanges[item.key] > 0 || (active && hasNewData);
               return (
                 <Pressable
                   key={item.key}
                   accessibilityRole="tab"
+                  accessibilityLabel={
+                    alert
+                      ? `${item.label} · ${t('wealth.newDataAlert')}`
+                      : item.label
+                  }
                   accessibilityState={{ selected: active }}
                   onPress={() => selectTab(item.key)}
                   style={({ pressed }) => [
@@ -238,6 +334,14 @@ function WealthScreenInner() {
                   >
                     {item.label}
                   </AppText>
+                  {alert ? (
+                    <View
+                      style={[
+                        styles.segmentAlertDot,
+                        active ? styles.segmentAlertDotActive : null,
+                      ]}
+                    />
+                  ) : null}
                 </Pressable>
               );
             })}
@@ -331,7 +435,10 @@ function WealthScreenInner() {
                   key={week.weekStart}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
-                  onPress={() => setSelectedWeek(week.isCurrent ? null : week.weekStart)}
+                  onPress={() => {
+                    setHasNewData(false);
+                    setSelectedWeek(week.isCurrent ? null : week.weekStart);
+                  }}
                   style={({ pressed }) => [
                     styles.weekChip,
                     active ? { backgroundColor: tone, borderColor: tone } : null,
@@ -446,6 +553,20 @@ const styles = themedStyles(() =>
       alignItems: 'center',
       justifyContent: 'center',
     },
+    refreshBtnAlert: {
+      borderColor: colors.danger,
+    },
+    refreshAlertBadge: {
+      position: 'absolute',
+      top: -3,
+      end: -3,
+      width: 15,
+      height: 15,
+      borderRadius: 8,
+      backgroundColor: colors.danger,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     segment: {
       flexDirection: 'row',
       backgroundColor: colors.surface,
@@ -478,6 +599,17 @@ const styles = themedStyles(() =>
     segmentTextActive: {
       color: colors.onPrimary,
       fontWeight: '700',
+    },
+    segmentAlertDot: {
+      width: 7,
+      height: 7,
+      borderRadius: 4,
+      backgroundColor: colors.danger,
+      borderWidth: 1,
+      borderColor: colors.surface,
+    },
+    segmentAlertDotActive: {
+      borderColor: colors.primary,
     },
     hero: {
       borderRadius: radius.xl,

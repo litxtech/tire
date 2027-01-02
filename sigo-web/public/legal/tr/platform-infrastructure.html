@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Platform Teknolojisi ve Altyapı — Sigo</title>
+  <meta name="description" content="Sigo’nun arkasındaki teknoloji: LiveKit gerçek zamanlı aramalar, Cloudflare kenar ağı ve R2 depolama, Supabase kimlik ve Postgres veri katmanı, ödeme rayları, şifreleme.">
+  <link rel="canonical" href="https://sigochat.com/legal/tr/platform-infrastructure">
+  <link rel="alternate" hreflang="en" href="https://sigochat.com/legal/platform-infrastructure">
+  <link rel="alternate" hreflang="tr" href="https://sigochat.com/legal/tr/platform-infrastructure">
+  <meta name="theme-color" content="#0a0510">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sigo">
+  <meta property="og:title" content="Platform Teknolojisi ve Altyapı — Sigo">
+  <meta property="og:description" content="Sigo’nun arkasındaki teknoloji: LiveKit gerçek zamanlı aramalar, Cloudflare kenar ağı ve R2 depolama, Supabase kimlik ve Postgres veri katmanı, ödeme rayları, şifreleme.">
+  <meta property="og:url" content="https://sigochat.com/legal/tr/platform-infrastructure">
+  <meta property="og:image" content="https://sigochat.com/assets/og-sigo.jpg">
+  <link rel="stylesheet" href="/styles.min.css?v=20261216a">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap">
+      <nav class="nav" aria-label="Main navigation">
+        <a class="brand" href="/tr/" aria-label="Sigo 18+ home">
+          <img class="brand-logo" src="/assets/sigo-logo-round.png" alt="" width="38" height="38">
+          Sigo
+          <span class="badge-18">18+</span>
+        </a>
+        <div class="nav-links" id="nav-links">
+          <a href="/#features">Features</a>
+          <a href="/#coins">Coins</a>
+          <a href="/#safety">Safety</a>
+          <a href="/#faq">FAQ</a>
+          <a class="nav-download" href="/#download">Get Sigo</a>
+        </div>
+        <a class="btn btn--primary" href="/#download">Get Sigo</a>
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Open menu">
+          <span></span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="doc-hero">
+      <div class="wrap">
+        <p class="kicker">Hukuki</p>
+        <h1>Platform Teknolojisi ve Altyapı</h1>
+        <p>Sigo’nun motorundaki teknoloji ve neden güvenilir olduğu.</p>
+      </div>
+    </section>
+
+    <div class="wrap">
+      <article class="doc">
+        <p>Bu Platform Teknolojisi ve Altyapı Politikası, Sigo'nun üzerinde çalıştığı sistemi açıklar: aramalarınızı, medya depolamayı, hesapları ve para kanallarını kim sızlıyor, sınırlar nerede. Metin <a href="/legal/tr/terms">Hizmet Şartları</a> belgemizin parçasıdır ve <a href="/legal/tr/privacy">Gizlilik Politikası</a> kapsamındaki işlemeyi anlatır.</p>
+        <p><strong>Sorumlu şirket.</strong> Sigo'dan sorumlu şirket ve veri sorumlusu LITXTECH LTD'dir: İngiltere ve Galler'de kayıtlı, <strong>16745093</strong> numaralı özel bir limited şirket; adresi <strong>71-75 Shelton Street, Covent Garden, London WC2H 9JQ, United Kingdom</strong>. Çekimler Wyoming'de kayıtlı <strong>LitxTech LLC</strong> dahil bağlı şirketler üzerinden de yürütülebilir (15442 Ventura Blvd., Ste 201-1834, Sherman Oaks, CA 91403, United States).</p>
+        <div class="callout">
+          <strong>Kısa özet</strong>
+        </div>
+        <ul>
+          <li>Aramalar LiveKit üzerinde koşar; fotoğraf ve videolar Cloudflare ağının arkasındaki R2 deposunda, hesaplar, sohbetler, cüzdanlar ve defterler Supabase (Postgres) içinde durur.</li>
+          <li>Bu isimler "onları kullanıyoruz" demektir, "bizi öneriyorlar" değil: LiveKit, Cloudflare, Supabase, Apple, Google, iyzico ve PayTR sahiplerinin ticari markasıdır.</li>
+          <li>Trafik TLS, arama sesi ve görüntüsü DTLS-SRTP ile şifrelenir; sohbet aktarımda şifrelidir ama uçtan uca değil, çünkü moderasyonun çalışması gerekir.</li>
+          <li>Para düzenlenmiş kanallardan geçer: uygulamalarda App Store ve Google Play Billing, web'de lisanslı kuruluşlar iyzico ve PayTR, çekimlerde banka transferi veya USDT/USDC TRC-20; asgari çekim USD 20, hesap yaşı kuralı 7 gün.</li>
+          <li>Kontrolleriniz bu altyapının üstünde çalışır. Destek: <strong>Ayarlar → Destek</strong> veya <a href="mailto:support@litxtech.com">support@litxtech.com</a>.</li>
+        </ul>
+        <h2>1. Parçalar nasıl birleşiyor</h2>
+        <p>Bu sayfa tek bir isteği uç uca izlemenizi sağlar: cihazınız Supabase ile kimlik doğrular, Sigo API'sinden oda anahtarı ister, şifrelenmiş medyayı LiveKit'e gönderir ve deftere bir ücret satırı yazar. Sigo <strong>18+</strong> bir platformdur; metin her iki uygulamayı, sigochat.com'u ve bu yığının çalıştırdığı her özelliği kapsar.</p>
+        <p>Üç katman, her biri ayrı bir iş için:</p>
+        <ol>
+          <li><strong>Kenar katmanı.</strong> Cloudflare web ve uygulama dosyalarını dağıtır, trafik sıçramalarını ve zararlı botları emer, dosyaların durduğu R2 nesne deposunu barındırır.</li>
+          <li><strong>Veri katmanı.</strong> Supabase kimlik doğrulamayı ve ana Postgres veritabanını tutar: hesaplar, profiller, mesajlar, arama kayıtları, coin bakiyeleri, kazanç cüzdanları ve moderasyon kararları.</li>
+          <li><strong>Para kanalları.</strong> Uygulamalarda App Store ve Google Play Billing, web'de iyzico ve PayTR ile kart, banka transferi/EFT ve e-cüzdan ödemeleri, çekimlerde bankalar veya herkese açık blokzincirleri.</li>
+        </ol>
+        <p>Arada Sigo'nun kendi mantığı vardır: ne yapabileceğinize karar veren API, olanı yazan defter ve kötüye kullanımı inceleyen güvenlik araçları.</p>
+        <h2>2. LiveKit: aramalar, odalar ve canlı yayınlar</h2>
+        <p>LiveKit, Sigo'nun bire bir görüntülü ve sesli aramalarına, grup odalarına ve canlı yayınlarına güç veren gerçek zamanlı altyapıdır: WebRTC için kurulmuş amaca özel, açık bir platform.</p>
+        <h3>Medya nasıl akar</h3>
+        <p>Şifrelenmiş mikrofon ve kamera kareleri LiveKit sunucusuna ulaşır, sunucu bunları diğer katılımcılara iletir; akışlar yönlendirilir, saklanmaz. LiveKit seçici yönlendirme (SFU) ile çalışır: her akış yalnızca ona ihtiyaç duyanlara gider, herkes tek bir karıştırılmış görüntü almaz; uyumsal katmanlar her tarafa kendi bağlantısının taşıdığı çözünürlüğü verir. Arama başına ölçüler (gecikme, paket kaybı, jitter, bağlantı durumu) "aramam donuyor" bildirimini tahminle değil veriyle incelememizi sağlar.</p>
+        <h3>Anahtar neden bizim sunucumuzdan çıkar</h3>
+        <p>Odaya giriş imzalı bir erişim anahtarı ister; anahtarı yalnızca Sigo'nun kendi sunucusu üretir ve sadece gerçekten var olan, içinde bulunmaya hakkınız olan arama için verir. İmzalama sırları sunucudan çıkmadığı için oda numarası tahmin etmek işe yaramaz: Sigo'da medya erişimi izinle belirlenir, bilgiyle değil.</p>
+        <h3>LiveKit'in almadıkları</h3>
+        <p>LiveKit yalnızca istenen oturumun medyasını iletir — sohbetleriniz, kişileriniz, bakiyeniz, kazançlarınız, şifreniz veya kimlik belgeleriniz değil. Kayıt ayrı bir işlemdir: varsayılan olarak kapalıdır ve ancak o arama için açıldığında, her katılımcı arama içinde bilgilendirilip onay verdiğinde çalışır.</p>
+        <h2>3. Cloudflare: kenar dağıtım ve R2 depolama</h2>
+        <h3>Nesne deposu ve kenar ağ</h3>
+        <p>Fotoğraf, video, sesli mesaj, hikâye ve akış medyası, gizli fotoğraf asılları, bulanık önizlemeler ve onaylı kayıtlar R2 kovalarında nesne olarak durur. Depolama kalıcı ve yedeklidir; tek bir bozuk disk yüklemenizi kaybettirmez. Medya istekleri Cloudflare'in küresel ağından sunulur, görsel uzak tek bir kaynak sunucudan değil, bakan kişiye en yakın noktadan yüklenir.</p>
+        <h3>Özel ve süreli bağlantılar</h3>
+        <p>Medya öğresini açmak önce izinlerinizi denetler, dosyayı kısa ömürlü imzalı bağlantıyla sunar; kalıcı açık adres kullanılmaz. Dürüst sınır: süresi dolan bağlantı görülmüş bir görüntüyü silemez, ekran görüntüsünü engelleyemez. Bu yasak <a href="/legal/tr/image-consent">Onay, Görüntü ve Video Hakları Politikası</a> kapsamında sürer.</p>
+        <h2>4. Supabase: kimlik doğrulama ve Postgres veri katmanı</h2>
+        <p>Supabase, Sigo'nun hesapları, sohbetleri, cüzdanları ve defterleri altındaki platformdur. İçinde onlarca yıllık üretim deneyimine sahip ilişkisel veritabanı PostgreSQL bulunur; üstüne yönetilen kimlik doğrulama, depo erişimi ve API'lar eklenmiştir. Giriş burada e-posta adresi veya tek kullanımlık kodla doğrulanan telefon numarasıyla yapılır; parola oturumları ve hesap JWT'si de buradadır. Parolalar yalnızca tuzlanmış özet olarak saklanır, asla düz metin olarak değil; hesap silme çalıştığında tüm oturumlar kapatılır.</p>
+        <h3>Satır düzeyinde güvenlik, sade anlatımla</h3>
+        <p>Postgres kuralları tabloların kendisine yazmamıza izin verir: her sorgu çağıranın kimliğine göre değerlendirilir, hakkı olmayan satırlar hiç görünmez. Kritik nokta şudur: <strong>kendi sorgularımız da aynı kurallardan geçer</strong>; bir ekrandaki hata veya dikkatsiz bir uç nokta veritabanına yazılmış politikayı atlayamaz.</p>
+        <h3>Paranın gerçeğinin durduğu yer</h3>
+        <p>Her coin hareketi bir defter satırı bırakır — alınan, bonus verilen ve harcanan bakiyeler, sipariş numaraları, sağlayıcı, iadeler, ters işlemler ve geri alınan kazançlar — kazançlar ise beklemede, kullanılabilir ve çekilmiş tutarları, serbest kalma tarihi ve durum geçmişiyle çekim taleplerini tutan ayrı bir USD cüzdanındadır. Bütün bunlar kısıtları ve işlem bütünlüğü olan ilişkisel veridir: defter sessizce sapamaz, Cüzdan ve Kazanç ekranlarınız bu defterin görünümleridir; ayrıntılar <a href="/legal/tr/virtual-coins">Ödeme ve Sanal Coin Politikası</a> belgesinde.</p>
+        <h2>5. Para kanalları: mağazalar, lisanslı kuruluşlar, çekimler</h2>
+        <ul>
+          <li><strong>Android'de Google Play Billing, iOS'ta App Store</strong> uygulama içi alımları tahsil eder, vergilendirir ve fişlendirir. İadeler mağaza üzerinden yapılır (<a href="/tr/iptal-iade-politikasi/">İptal ve İade Politikası</a>).</li>
+          <li><strong>sigochat.com üzerinde iyzico ve PayTR.</strong> Web coin alımları bu lisanslı kuruluşlar üzerinden, ülkenize göre kart, banka transferi/EFT veya e-cüzdanla tahsil edilir; fiyatlar ABD dolarıdır. Kuruluşlar sipariş ve risk verisi alır, tam kart numarası, CVV kodu veya bankacılık bilgisi bize hiç ulaşmaz; iadeler aynı kurumdan orijinal karta veya hesaba döner.</li>
+          <li><strong>Çekimler.</strong> Yöntemler arasında IBAN ile banka transferi, yerel banka hesabına transfer, kripto adresi ve serbest biçimli bilgiler vardır; çekimler LitxTech LLC dahil ortaklar ve bağlı şirketler üzerinden yönlendirilir. Uygunluk her çekimden önce sunucuda denetlenir: kimlik doğrulama (bkz. <a href="/legal/tr/age-verification">Yaş Doğrulama Politikası</a>), en az <strong>7 günlük</strong> hesap yaşı, <strong>USD 20</strong> asgari tutarın eşit veya üzeri bakiye ve aynı anda tek açık talep (<a href="/legal/tr/earnings-payout">Kazanç ve Çekim Politikası</a>).</li>
+          <li><strong>TRON üzerinde USDT ve USDC (TRC-20).</strong> Stablecoin çekimleri TRON (TRC-20), Ethereum (ERC-20) veya Polygon üzerinden yapılır; önerilen ve masrafı en düşük yol TRON/TRC-20'dir. Ağ masrafını zincir belirler, Sigo değil; Sigo bugün kendi çekim ücretini almıyor.</li>
+        </ul>
+        <p>Bu kanallarla iki kural daha geçerlidir: harcanmamış coin alımı <strong>24 saat</strong> içinde iade edilebilir kalır, oda hediyeleri alan yaratıcıya tam değeriyle değil <strong>60/40</strong> paylaşımıyla yazılır.</p>
+        <h2>6. Aktarımda ve saklamada şifreleme</h2>
+        <p>Uygulama, API ve depo arasındaki trafik TLS ile çalışır; arama sesi ve görüntüsü WebRTC'nin medya şifreleme profili DTLS-SRTP'tir: cihazınız, medya sunucusu ve diğer katılımcılar arasındaki her adım şifrelidir, açık bir Wi-Fi ağını dinleyen biri hiçbir şey göremez. Saklamada veritabanları, nesne deposu ve yedekler platformların kendi mekanizmalarıyla şifrelenir; KYC belgeleri yalnızca yetkili personelin okuyabildiği kısıtlı depoda durur.</p>
+        <p><strong>Söylemediğimiz şey.</strong> Sohbet ve saklanan medya <strong>uçtan uca şifreli değildir</strong>. Bu bilinçli tercih: mesajlar güvenle varmalı, yeni telefonda yeniden görünmeli; içeriği okuyamayan bir güvenlik fonksiyonu rıza dışı görüntü, şüpheli reşit olmayan, tehdit, dolandırıcılık veya insan ticareti bildirimine müdahale edemez — <a href="/legal/tr/child-safety">Çocuk Güvenliği Politikası</a> altındaki kontroller buna dayanır. Sohbete banka hesap numarası, kimlik numarası veya sağlık kaydı yazmayın; sizi koruyan alışkanlıklar <a href="/legal/tr/safe-usage">Güvenli Kullanım Rehberi</a> belgesindedir.</p>
+        <h2>7. Veri minimalizasyonu, barındırma bölgeleri ve yardımcı sağlayıcılar</h2>
+        <h3>Neleri tutmuyoruz</h3>
+        <p>Depolama <strong>amacına bağlıdır</strong>: "bir gün işe yarar" diye arşiv tutulmaz. Günlük kayıtları <strong>eylem türlerini</strong> (paylaştı, mesaj attı, aradı, hediye verdi, coin aldı, belge yükledi) ve zaman damgasını yazar, mesaj metninizi değil. Uygulamayı silmek hiçbir şeyi silmez; <strong>Ayarlar → Hesabımı sil</strong> şu anda <strong>30 gün</strong> olan bekleme süresini başlatır, ardından silme yapılır ve geriye yalnızca dar kapsamda mali, güvenlik ve yasal kayıtlar kalır (<a href="/legal/tr/delete-account">Hesap Silme Politikası</a>).</p>
+        <h3>Veri nerede barındırılır, kimler yardımcı olur</h3>
+        <p>LITXTECH LTD Birleşik Krallık'ta kayıtlıdır; Sigo'nun altyapısı ve sağlayıcılarının çoğu ise öncelikle Birleşik Devletler'de bulunur, Cloudflare'in ken ağı dünyanın dört bir yanından servis verir. GDPR, UK GDPR veya KVKK güvence gerektirdiğinde biz de güvence kullanırız: sözleşmesel veri koruma şartları, Standart Sözleşme Maddeleri ve UK eşdeğerleri; Türkiye'den yapılıp açık rızanın gerektiği aktarımlarda ekranlarımızdan verdiğiniz rıza. Her sağlayıcı yalnızca rolü için gerekeni alır; hiçbiri verinizi satın almaz, hesabınız hakkında karar vermez.</p>
+        <ul>
+          <li><strong>Supabase</strong> — kimlik doğrulama ile hesapları, profilleri, mesajları, arama kayıtlarını, cüzdanları, kazançları, defterleri ve moderasyon kayıtlarını tutan ana Postgres veritabanı; satır düzeyinde güvenlikle korunur.</li>
+          <li><strong>Cloudflare</strong> — medya için R2 nesne deposu, Workers API ve kenar katman, içerik dağıtımı, hız sınırları, bot savunması, çerezsiz trafik istatistikleri.</li>
+          <li><strong>LiveKit</strong> — aramalar, grup odaları ve yayınlar için gerçek zamanlı ses ve görüntü aktarımı; yalnızca Sigo sunucusunun anahtarıyla girilir.</li>
+          <li><strong>Apple ve Google</strong> — mağaza dağıtımı ve faturalandırma, fişler, iade işlemleri, APNs ve Firebase Cloud Messaging ile bildirim iletimi; bildirim gövdeleri olay bilgisi taşır, mesaj içeriği değil.</li>
+          <li><strong>iyzico ve PayTR</strong> — web ödemelerini tahsil eden lisanslı ödeme kuruluşları; sipariş ve risk verisi, asla tam kart bilgisi değil.</li>
+          <li><strong>Çekim ortakları, bağlı şirketler ve bankalar</strong> — LitxTech LLC dahil; bankalar, kart ağları ve USDT/USDC çekimlerinde kullanılan herkese açık blokzincirleri.</li>
+          <li><strong>Danışmanlar ve resmi makamlar</strong> — gizlilik altında denetçiler ve avukatlar; polis, düzenleyici kurumlar, mahkemeler ve çocuk güvenliği kuruluşları yalnızca kanunun zorunlu kıldığı ya da bir ölümü veya ağır zararı önlemek için gerektiğinde.</li>
+        </ul>
+        <h2>8. Çalışma süresi, bakım pencereleri ve olay bildirimi</h2>
+        <p>Sigo "olduğu gibi" ve "erişilebildiği ölçüde" sunulur. Yüksek erişilebilirlik için inşa ederiz — yedekli veritabanı örnekleri, kopyalanmış depolama, küresel dağıtılmış bir kenar ağı, yük artınca zarifçe yumuşayan bir medya katmanı — ama %100 çalışma süresi vaat etmeyiz, dürüst hiç kimse etmez. Bunların yerine şunu bekleyebilirsiniz:</p>
+        <ol>
+          <li><strong>Planlı bakım önceden duyurulur.</strong> Aramaları, yüklemeleri veya çekimleri bölebilecek işler mümkünse düşük trafikli saatlere alınır ve öncesinde bir uygulama bildirimi olarak görünür.</li>
+          <li><strong>Planlı olmayan olaylar sırasında ve sonrasında anlatılır.</strong> Uygulama sessizce bozulmak yerine neyin aksadığını gösterir; biz de kapsam, sebep ve çözüm üzerine düz bir açıklama paylaşırız.</li>
+          <li><strong>Düşüş kısım kısım olacak biçimde tasarlanmıştır.</strong> Gerçek zamanlı katmana ulaşılamazsa sohbet ve cüzdan çalışmaya devam eder; bir ödeme kanalı kapalıysa diğeri hizmet verebilir.</li>
+        </ol>
+        <p><strong>Güvenlik olayları</strong> yazılı bir müdahale planıyla yürür: sorun kontrol altına alınır, kimlik bilgileri, oturumlar ve anahtarlar iptal edilip yenilenir, hangi hesap ve verilerin etkilendiği belirlenir, kanıtlar saklanır. Olay kişisel verilerinizi etkiliyorsa ve kanun bildirimi zorunlu kılıyorsa, uygulanan süre içinde sizi ve yetkili denetim makamını bilgilendiririz. Bir güvenlik sorunu bulduğunuzu düşünüyorsanız, bunu herkese açık yerde yayımlamak yerine konu satırına "güvenlik" yazarak <strong>support@litxtech.com</strong> adresine yazın: sorumlu açıklama yasak değil, insan cevabı alır.</p>
+        <h2>9. Bu altyapının üstündeki kontrolleriniz</h2>
+        <p>Platform izinleri uygular, neye izin vereceğinize siz karar verirsiniz. Hepsi kendiniz tarafından yapılır ve ekranda değil sunucuda etkili olur.</p>
+        <ul>
+          <li><strong>Hesabınızı silmek.</strong> Ayarlar → Hesap → Hesabımı sil, talep kabul edildiğinde kişisel verileri siler ve her cihazdaki oturumu kapatır.</li>
+          <li><strong>Gizli fotoğraflar.</strong> Yalnızca bulanık önizleme görünür; asıl dosya özel depoda kalır ve kilit açıldığında izniniz denetlenip kısa ömürlü bir bağlantıyla sunulur, böylece bir satın alma kaydı oluşur (<a href="/legal/tr/adult-content">Yetişkin İçerik ve Kabul Edilebilir Kullanım Politikası</a>).</li>
+          <li><strong>Engellenen kullanıcılar.</strong> Ayarlar → Engellenen kullanıcılar sunucuda uygulanır: engellediğiniz hesap sizinle sohbet başlatamaz ya da sizi arayamaz; altyapı bu etkileşimi gizlemekle kalmaz, reddeder.</li>
+          <li><strong>Oturumlar ve kimlik bilgileri.</strong> Ayarlar → Oturumlar açık oturumları listeler, tanımadıklarınızı sonlandırabilirsiniz; şifrenizi değiştirmek eski bilgileri geçersiz kılar.</li>
+          <li><strong>Veri kopyası, düzeltme ve itiraz.</strong> Dışa aktarma veya düzeltme talepleri için <strong>Ayarlar → Destek</strong>; itirazlar için <a href="/legal/tr/complaints-appeals">Şikâyet, Kaldırma ve İtiraz</a>.</li>
+        </ul>
+        <h2>10. Dürüst sınırlar</h2>
+        <ul>
+          <li><strong>Mutlak garanti yoktur.</strong> Önlemler sektör standardı ve orantılıdır: riski azaltırlar, ortadan kaldırmazlar. Ele geçirilmiş bir cihaz, paylaştığınız bir şifre veya size yönelik sosyal mühendislik altyapının savunabileceği alanın dışındadır.</li>
+          <li><strong>Çalışma süresi koşulludur.</strong> Sözleşmesel şart olarak hiçbir çalışma süresi yüzdesi vaat edilmez; mücbir sebep, kendi ağınız, mağaza kesintileri ve sağlayıcı olayları kontrolümüz dışındadır.</li>
+          <li><strong>Yedekler silmeyi geriden takip eder, ekran görüntüsü süre sonunu yener.</strong> Silinen veri dönen bir yedekte kısa süre daha kalabilir ve süresi dolan bağlantı, kişinin meşru şekilde gördüğünü kaydetmesini engelleyemez.</li>
+          <li><strong>Bu sayfa bayatlayabilir.</strong> "Şu anda" diye anlatılan değerler — 30 gün bekleme, USD 20 asgari, 7 gün hesap yaşı, 24 saat iade, 60/40 paylaşım — sunucuda yapılandırılır ve uygulama içi bildirimle değişebilir.</li>
+        </ul>
+        <h2>11. Bir şey ters göründüğünde ne yapmalısınız</h2>
+        <ol>
+          <li><strong>Aramalar düşüyor, donuyor veya ses tek taraflı geliyor.</strong> Saati ve karşı tarafın kullanıcı adını not edin, kendi bağlantınızı kontrol edin, sonra <strong>Ayarlar → Destek</strong> üzerinden <strong>teknik</strong> kategorisinde kayıt açın; kalite ölçüleriyle bildiriminizi doğrulayabiliriz.</li>
+          <li><strong>Ödediniz ama karşılığını almadınız.</strong> Mağaza fişi veya transfer referansıyla <strong>ödeme</strong> kategorisinde kayıt açın; mükerrer işlemler defter üzerinde uzlaştırılır.</li>
+          <li><strong>Verilerinizle ilgili işlememize itiraz ediyorsunuz.</strong> <strong>hesap</strong> kategorisinde kayıt açın ya da konu satırına "Sigo Gizlilik Talebi" yazarak <strong>support@litxtech.com</strong> adresine yazın. Yollar ve kategoriler <a href="/legal/tr/support">Sigo'yu Kullanma ve Destek Alma</a> belgesindedir.</li>
+        </ol>
+        <h2>12. Bu politikanın değişmesi ve bize ulaşma</h2>
+        <p>Yığın değiştiğinde — yeni bir sağlayıcı, değiştirilen bir hizmet, yeni bir ödeme kanalı veya belirgin biçimde farklı bir güvenlik duruşu — ve kanun istediğinde bu belgeyi güncelleriz. Önemli değişiklikler bu sayfada, uygulama içi bildirim veya duyuru merkeziyle, e-posta verdiyseniz e-posta ile duyurulur. <a href="https://sigochat.com/legal/tr/platform-infrastructure" target="_blank" rel="noopener">sigochat.com/legal/tr/platform-infrastructure</a> adresindeki İngilizce metin esastır; diğer diller okumanıza yardım eder.</p>
+        <hr>
+        <p><strong>LITXTECH LTD</strong> — 71-75 Shelton Street, Covent Garden, London WC2H 9JQ, United Kingdom, Company No. 16745093; ödemeler ve çekimler LitxTech LLC (Wyoming, United States) dahil bağlı şirketler üzerinden yürüyebilir. Uygulama içi: <strong>Ayarlar → Destek</strong>; altyapı soruları için <strong>teknik</strong>, fatura ve ödeme kanalları için <strong>ödeme</strong> kategorisi. E-posta: <a href="mailto:support@litxtech.com">support@litxtech.com</a>.</p>
+        <p class="meta">Son güncelleme: 2 Ocak 2027. Sigo yalnızca 18 yaş ve üzeri içindir. Diğer politikalar için <a href="/legal/tr">Hukuki</a> sayfasına bakın.</p>
+              <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Platform Teknolojisi ve Altyapı","description":"Sigo’nun arkasındaki teknoloji: LiveKit gerçek zamanlı aramalar, Cloudflare kenar ağı ve R2 depolama, Supabase kimlik ve Postgres veri katmanı, ödeme rayları, şifreleme.","inLanguage":"tr","dateModified":"2027-01-02","url":"https://sigochat.com/legal/tr/platform-infrastructure","publisher":{"@type":"Organization","name":"LITXTECH LTD","url":"https://www.litxtech.com","address":{"@type":"PostalAddress","streetAddress":"71-75 Shelton Street, Covent Garden","addressLocality":"London","postalCode":"WC2H 9JQ","addressCountry":"GB"}}}</script>
+</article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="/tr/" aria-label="Sigo 18+ home">
+            <img class="brand-logo" src="/assets/sigo-logo-round.png" alt="" width="38" height="38">
+            Sigo
+            <span class="badge-18">18+</span>
+          </a>
+          <p>An 18+ social discovery app for real conversations. Built by LITXTECH LTD.</p>
+        </div>
+        <div class="footer-col">
+          <h3>Product</h3>
+          <ul>
+            <li><a href="/#features">Features</a></li>
+            <li><a href="/#coins">Coins</a></li>
+            <li><a href="/#download">Download</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h3>Legal</h3>
+          <ul>
+            <li><a href="/legal">Legal &amp; policies</a></li>
+            <li><a href="/legal/terms">Terms of Service</a></li>
+            <li><a href="/legal/privacy">Privacy Policy</a></li>
+            <li><a href="/legal/adult-content">Adult Content &amp; Acceptable Use</a></li>
+            <li><a href="/legal/age-verification">Age Verification &amp; Child Safety</a></li>
+            <li><a href="/legal/image-consent">Consent, Image &amp; Video Rights</a></li>
+            <li><a href="/legal/anti-trafficking">Anti-Trafficking</a></li>
+            <li><a href="/legal/moderation-enforcement">Moderation &amp; Enforcement</a></li>
+            <li><a href="/legal/complaints-appeals">Complaints, Takedown &amp; Appeals</a></li>
+            <li><a href="/legal/virtual-coins">Payment Card &amp; Virtual Coins</a></li>
+            <li><a href="/legal/earnings-payout">Earnings, Payout &amp; KYC</a></li>
+            <li><a href="/legal/marketing">Marketing &amp; Advertising</a></li>
+            <li><a href="/report-content">Report content / takedown</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h3>Company</h3>
+          <ul>
+            <li><a href="/contact">Contact &amp; support</a></li>
+            <li><a href="mailto:support@litxtech.com">support@litxtech.com</a></li>
+            <li><a href="https://www.litxtech.com" target="_blank" rel="noopener">LITXTECH LTD</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-addresses">
+        <address class="footer-address">
+          <strong>LITXTECH LTD <span>United Kingdom</span></strong>
+          71-75 Shelton Street<br>
+          Covent Garden<br>
+          London WC2H 9JQ<br>
+          United Kingdom<br>
+          Company No. 16745093
+        </address>
+      </div>
+      <p class="footer-bottom">© 2026 LITXTECH LTD. Sigo is for adults 18 and over. LITXTECH LTD, company no. 16745093, 71-75 Shelton Street, Covent Garden, London WC2H 9JQ, United Kingdom.</p>
+    </div>
+  </footer>
+</body>
+</html>

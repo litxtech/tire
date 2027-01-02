@@ -51,6 +51,12 @@ import {
 } from '@/features/profile/avatarStore';
 import { ensureMyCharacterProfile } from '@/features/avatarBuilder/autoCharacter';
 import { hydrateMyProfileCache, patchMyProfileCache } from '@/features/profile/myProfileCache';
+import {
+  hydrateConversationsCache,
+  prefetchConversations,
+} from '@/features/messages/useConversations';
+import { hydrateCoinWalletCache } from '@/features/coins/walletStore';
+import { hydrateEarningsSummary } from '@/features/earnings/summaryStore';
 import { requestTabReset, type TabResetTarget } from '@/features/tabs/tabReset';
 import { profileVisuals } from '@/features/profile/profileVisuals';
 import { useTheme } from '@/features/theme/ThemeProvider';
@@ -691,12 +697,33 @@ export default function TabsLayout() {
     };
   }, [userId]);
 
-  // Profil sekmesi ilk açılışta iskelet göstermesin: son profil anlık görüntüsü
-  // oturum açılır açılmaz belleğe alınır, sekme açıldığında hazırdır.
+  // Profil, cüzdan ve kazanç özeti oturum açılır açılmaz diskten belleğe
+  // alınır; sekmeler ilk açıldıklarında iskelet/bekleme olmadan çizilsin.
   useEffect(() => {
     if (!userId) return;
     void hydrateMyProfileCache(userId);
-  }, [userId]);
+    void hydrateCoinWalletCache(userId);
+    void hydrateEarningsSummary(userId);
+    if (showMessages) void hydrateConversationsCache(userId);
+  }, [showMessages, userId]);
+
+  // Mesajlar sekmesi açılmadan önce sohbet listesi arka planda ısıtılır.
+  // Kullanıcı zaten Mesajlar'daysa normal odak yüklemesi çalışır; ön ısıtma
+  // tek uçuşludur, uygulama arka plandaysa çalışmaz ve başarısız olsa bile
+  // sekme açılışını engellemez.
+  useEffect(() => {
+    if (!userId || !showMessages) return;
+    if (pathname === '/messages' || pathname.startsWith('/messages/')) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      if (!active || AppState.currentState !== 'active') return;
+      void prefetchConversations(userId);
+    }, 1_100);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [pathname, showMessages, userId]);
 
   useEffect(() => {
     const routeFlag =

@@ -15,6 +15,7 @@ import {
   applyPages,
   refundPolicyPages,
   aboutPages,
+  legalPages,
   identityPages,
   announcementSitemapPages,
   agencyLocalPages,
@@ -28,7 +29,7 @@ const MAX_URLS = 45000;
 
 export const SITEMAP_FILES = [
   { name: 'languages.xml', pages: () => homePages() },
-  { name: 'pages.xml', pages: () => [...featuresPages(), ...faqPages(), ...downloadPages(), ...refundPolicyPages(), ...aboutPages()] },
+  { name: 'pages.xml', pages: () => [...featuresPages(), ...faqPages(), ...downloadPages(), ...refundPolicyPages(), ...aboutPages(), ...legalPages()] },
   { name: 'countries.xml', pages: () => countryPages() },
   { name: 'cities.xml', pages: () => cityPages() },
   { name: 'country-topics.xml', pages: () => countryTopicPages() },

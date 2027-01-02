@@ -86,18 +86,6 @@ export const PORTABLE_ELEMENTS: Record<string, PortableSpec> = {
     labelTr: 'Destek',
     labelEn: 'Support',
   },
-  'discover.wealth': {
-    home: 'discover',
-    homeZone: 'rail',
-    targetZone: 'header',
-    into: ['profile'],
-    icon: 'trophy-outline',
-    href: '/wealth',
-    featureKey: 'discover.wealth',
-    as: 'icon',
-    labelTr: 'Zenginler',
-    labelEn: 'Wealth',
-  },
   'discover.gifts': {
     home: 'discover',
     homeZone: 'rail',

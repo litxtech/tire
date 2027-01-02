@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import nodemailer from 'https://esm.sh/nodemailer@6.9.8';
-import { renderEmailBody, renderSigoAccountDeletedEmail, renderSigoEmail, renderSigoMissedCallEmail, renderSigoWelcomeEmail } from '../_shared/email-theme.ts';
+import { escapeHtml, renderEmailBody, renderSigoAccountDeletedEmail, renderSigoEmail, renderSigoMissedCallEmail, renderSigoWelcomeEmail } from '../_shared/email-theme.ts';
 
 const PARTNER_DISPATCH_SECRET = Deno.env.get('PARTNER_EMAIL_DISPATCH_SECRET');
 const USER_DISPATCH_SECRET = Deno.env.get('USER_EMAIL_DISPATCH_SECRET');
@@ -24,6 +24,22 @@ function jsonResponse(body: unknown, status = 200) {
     status,
     headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
   });
+}
+
+// Replaces {{first_name}} with the recipient's first name (escaped for HTML)
+// or a friendly fallback so templates stay grammatical when no name exists.
+function personalizeEmailText(
+  template: string | null | undefined,
+  recipientName: string | null | undefined,
+  html: boolean,
+): string {
+  const raw = String(template ?? '');
+  if (!raw.includes('{{')) return raw;
+  const firstToken = String(recipientName ?? '').trim().split(/\s+/)[0] || '';
+  const cleaned = firstToken.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40);
+  const safeName = /^\p{L}[\p{L}\p{M}'’\-]*$/u.test(cleaned) ? cleaned : '';
+  const value = safeName || 'there';
+  return raw.replace(/\{\{\s*first_name\s*\}\}/gi, html ? escapeHtml(value) : value);
 }
 
 Deno.serve(async (req) => {
@@ -103,6 +119,15 @@ Deno.serve(async (req) => {
           const isWelcome = email.kind === 'welcome';
           const isAccountDeleted = email.kind === 'account_deleted';
           const isMissedCall = email.kind === 'missed_call';
+          const sendSubject = isAgencyPortal
+            ? email.subject
+            : personalizeEmailText(email.subject, email.recipient_name, false);
+          const plainTextBase = unsubscribeUrl
+            ? `${email.body_text}\n\n--\nIf you don't want to receive emails from Sigo, unsubscribe here: ${unsubscribeUrl}`
+            : email.body_text;
+          const sendText = isAgencyPortal
+            ? email.body_text
+            : personalizeEmailText(plainTextBase, email.recipient_name, false);
           const html = isAgencyPortal
             ? (email.body_html || renderSigoEmail({
                 preheader: `${email.subject} — Sigo`,
@@ -128,10 +153,13 @@ Deno.serve(async (req) => {
                 unsubscribeUrl,
               })
             : renderSigoEmail({
-                preheader: `${email.subject} — Sigo`,
+                preheader: `${sendSubject} — Sigo`,
                 badge: 'MESSAGE FROM SIGO',
-                title: email.subject,
-                bodyHtml: renderEmailBody(email.body_text, email.body_html),
+                title: sendSubject,
+                bodyHtml: renderEmailBody(
+                  personalizeEmailText(email.body_text, email.recipient_name, false),
+                  email.body_html ? personalizeEmailText(email.body_html, email.recipient_name, true) : null,
+                ),
                 footerNote: 'This email was sent by Sigo Management.',
                 unsubscribeUrl,
               });
@@ -141,8 +169,8 @@ Deno.serve(async (req) => {
             to: email.recipient_name
               ? { name: email.recipient_name, address: email.recipient }
               : email.recipient,
-            subject: email.subject,
-            text: email.body_text,
+            subject: sendSubject,
+            text: sendText,
             html,
             headers: oneClickUrl
               ? {

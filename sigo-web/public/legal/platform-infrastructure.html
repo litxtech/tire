@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Platform Technology and Infrastructure — Sigo</title>
+  <meta name="description" content="The technology behind Sigo: LiveKit realtime calls, Cloudflare edge and R2 storage, Supabase auth and Postgres data layer, payment rails, encryption and subprocessors.">
+  <link rel="canonical" href="https://sigochat.com/legal/platform-infrastructure">
+  <link rel="alternate" hreflang="en" href="https://sigochat.com/legal/platform-infrastructure">
+  <link rel="alternate" hreflang="tr" href="https://sigochat.com/legal/tr/platform-infrastructure">
+  <meta name="theme-color" content="#0a0510">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sigo">
+  <meta property="og:title" content="Platform Technology and Infrastructure — Sigo">
+  <meta property="og:description" content="The technology behind Sigo: LiveKit realtime calls, Cloudflare edge and R2 storage, Supabase auth and Postgres data layer, payment rails, encryption and subprocessors.">
+  <meta property="og:url" content="https://sigochat.com/legal/platform-infrastructure">
+  <meta property="og:image" content="https://sigochat.com/assets/og-sigo.jpg">
+  <link rel="stylesheet" href="/styles.min.css?v=20261216a">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap">
+      <nav class="nav" aria-label="Main navigation">
+        <a class="brand" href="/en/" aria-label="Sigo Chat 18+ home">
+          <img class="brand-logo" src="/assets/sigo-logo-round.png" alt="Sigo Chat" width="38" height="38">
+          Sigo Chat
+          <span class="badge-18">18+</span>
+        </a>
+        <div class="nav-links" id="nav-links">
+          <a href="/#features">Features</a>
+          <a href="/#coins">Coins</a>
+          <a href="/#safety">Safety</a>
+          <a href="/#faq">FAQ</a>
+          <a class="nav-download" href="/#download">Get Sigo</a>
+        </div>
+        <a class="btn btn--primary" href="/#download">Get Sigo</a>
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Open menu">
+          <span></span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="doc-hero">
+      <div class="wrap">
+        <p class="kicker">Legal</p>
+        <h1>Platform Technology and Infrastructure</h1>
+        <p>What runs Sigo under the hood — and why it is dependable.</p>
+      </div>
+    </section>
+
+    <div class="wrap">
+      <article class="doc">
+        <p>This Platform Technology and Infrastructure Policy explains what Sigo runs on: who provides our calls, media storage, accounts and money rails, and where the honest limits are. It forms part of our <a href="/legal/terms">Terms of Service</a> and describes the processing our <a href="/legal/privacy">Privacy Policy</a> governs.</p>
+        <div class="callout">
+          <strong>Responsible company.</strong> LITXTECH LTD is the company responsible for Sigo and the data controller here — a private limited company registered in England and Wales, company number <strong>16745093</strong>, registered office <strong>71-75 Shelton Street, Covent Garden, London WC2H 9JQ, United Kingdom</strong>. Payouts may run through affiliates including <strong>LitxTech LLC</strong>, a Wyoming limited liability company at 15442 Ventura Blvd., Ste 201-1834, Sherman Oaks, CA 91403, United States.
+        </div>
+        <div class="callout">
+          <strong>The short version</strong>
+        </div>
+        <ul>
+          <li>Calls run on LiveKit, photos and videos sit on Cloudflare R2 behind Cloudflare's edge, and accounts, chats, wallets and ledgers live in Supabase (Postgres).</li>
+          <li>These names mean "we use them", not "they endorse us": LiveKit, Cloudflare, Supabase, Apple, Google, iyzico and PayTR are trademarks of their respective owners.</li>
+          <li>Traffic uses TLS and call media uses DTLS-SRTP; chat is encrypted in transit but not end-to-end encrypted, because moderation has to work.</li>
+          <li>Money moves on regulated rails: App Store and Google Play Billing in the apps, licensed institutions iyzico and PayTR on the web, bank transfer or USDT/USDC TRC-20 for payouts, with a USD 20 minimum and a 7-day account-age rule.</li>
+          <li>Your controls work on top of all this. Support: <strong>Settings → Support</strong> or <a href="mailto:support@litxtech.com">support@litxtech.com</a>.</li>
+        </ul>
+        <h2>1. How the pieces fit together</h2>
+        <p>This page lets you follow one request end to end: your device authenticates against Supabase, asks Sigo's API for a room token, sends encrypted media through LiveKit, and writes a billing line into the Postgres ledger. Sigo is an 18+ platform, and this covers both apps, sigochat.com and every feature that depends on this stack.</p>
+        <p>Three layers, each with a different job:</p>
+        <ol>
+          <li><strong>The edge.</strong> Cloudflare delivers the website and app assets, absorbs traffic spikes and abusive bots, and holds the R2 object storage where files sit.</li>
+          <li><strong>The state layer.</strong> Supabase holds authentication and the main Postgres database: accounts, profiles, messages, call records, coin balances, earnings wallets and moderation decisions.</li>
+          <li><strong>The money rails.</strong> App Store and Google Play Billing inside the apps, iyzico and PayTR for card, bank transfer/EFT and e-wallet payments on the web, banks or public blockchains for payouts.</li>
+        </ol>
+        <p>Between them sits Sigo's own logic: the API deciding whether you may do a thing, the ledger recording it, the safety tooling reviewing abuse.</p>
+        <h2>2. LiveKit: calls, rooms and live streams</h2>
+        <p>LiveKit is the realtime infrastructure powering Sigo's one-to-one video and voice calls, group rooms and live streams: an open, purpose-built platform for realtime media on WebRTC.</p>
+        <h3>How media flows</h3>
+        <p>Encrypted microphone and camera frames reach the LiveKit server, which relays them to the other participants; streams are forwarded, not stored. LiveKit works as a selective-forwarding unit: each stream is routed to the people who need it instead of everyone receiving one mixed video, and adaptive layers let every side take the resolution its own connection can carry. Media travels over UDP where possible, with fallback transports when a network blocks it, so a mobile-data call does not collapse because another side is on Wi-Fi. Per-call quality metrics — latency, packet loss, jitter, connection state — let support investigate a "my calls freeze" report instead of guessing.</p>
+        <h3>Why tokens come from our server</h3>
+        <p>Joining a room needs a signed access token, minted exclusively by Sigo's own server and issued only for a call that genuinely exists and that you are entitled to be in. An unanswered or rejected call produces no usable token, which is also why unanswered calls are not billed. Signing secrets never leave the server, so guessing a room identifier gets you nowhere: media access on Sigo is permission-bound, never knowledge-bound.</p>
+        <h3>What LiveKit does not get</h3>
+        <p>It relays media for the session it was asked to relay — no chat, contacts, balance, earnings, password or identity documents. Recording is separate: off by default, and it runs only when enabled for that call and every participant is told inside the call and agrees.</p>
+        <h2>3. Cloudflare: edge delivery and R2 storage</h2>
+        <h3>Object storage and the edge</h3>
+        <p>Photos, videos, voice messages, story and feed media, private photo originals and blurred previews and consented recordings are stored as objects in R2 buckets. Storage is durable and replicated, so one failing disk does not lose your upload. Media requests are served through Cloudflare's global network, so an image loads from near the viewer instead of one distant origin.</p>
+        <h3>Private, time-limited links</h3>
+        <p>Opening a media item checks your permissions and serves the file through a short-lived signed link, not a permanent public address. The honest limit: an expiring link cannot un-show an image somebody saw, and cannot stop a screenshot. Screenshots and re-uploads stay prohibited under the <a href="/legal/image-consent">Consent, Image &amp; Video Rights Policy</a>.</p>
+        <h2>4. Supabase: authentication and the Postgres data layer</h2>
+        <p>Supabase is the platform behind Sigo's accounts, chats, wallets and ledgers. Underneath is PostgreSQL — a relational database with decades of production use — wrapped in managed authentication, storage access and APIs. Sign-in runs here on an email address or phone number confirmed by a one-time code, alongside password sessions and the account JWT; passwords exist only as salted hashes, never plain text, and every session closes when an account deletion runs.</p>
+        <h3>Row-level security, in plain words</h3>
+        <p>Postgres lets us write rules into the tables themselves: every query is judged against the caller's identity, and rows that caller is not entitled to simply do not appear. A logged-in client reads its own wallet, its own conversations and the intended public rows — nothing else. Crucially, <strong>even our own queries pass the same rules</strong>: a bug in a screen or a careless endpoint does not bypass a policy written in the database.</p>
+        <h3>Where the money truth lives</h3>
+        <p>Every coin event leaves a ledger line — purchased, bonus and spent balances, order identifiers, provider, refunds, reversals and clawbacks — and earnings sit in a USD wallet with pending, available and withdrawn amounts, hold release dates and payout requests with status history. All of it is relational data with constraints and transactional integrity, so the ledger cannot quietly drift and your Wallet and Earnings screens are views onto it, as described in the <a href="/legal/virtual-coins">Payment &amp; Virtual Coins Policy</a>.</p>
+        <h2>5. Payment rails: stores, licensed institutions, payouts</h2>
+        <ul>
+          <li><strong>Google Play Billing (Android) and the App Store (iOS)</strong> charge, tax and receipt purchases inside the apps. In-app refunds go through the store, which owns that process (<a href="/en/cancellation-refund-policy/">Cancellation &amp; Refund Policy</a>).</li>
+          <li><strong>iyzico and PayTR on sigochat.com.</strong> Web coin purchases are collected through these licensed payment institutions by card, bank transfer/EFT or e-wallet, depending on your country. Prices are quoted and collected in USD. They receive order and risk data; we never receive full card numbers, CVV codes or banking credentials, and refunds return through the same institution to the original card or account.</li>
+          <li><strong>Payouts.</strong> Withdrawal methods include IBAN bank transfer, local bank account transfer, a crypto address, or custom free-form details, routed through payout partners and affiliates including LitxTech LLC. Eligibility is checked server-side before any payout: identity verification (see <a href="/legal/age-verification">Age Verification Policy</a>), an account at least <strong>7 days</strong> old, a withdrawable balance at or above the <strong>USD 20</strong> minimum, and one open request at a time (<a href="/legal/earnings-payout">Earnings &amp; Payout Policy</a>).</li>
+          <li><strong>USDT and USDC on TRON (TRC-20).</strong> Stablecoin payouts run on TRON (TRC-20), Ethereum (ERC-20) or Polygon, with TRON/TRC-20 the recommended lowest-fee route. Network fees are set by the chain, not by Sigo, and Sigo charges no withdrawal fee of its own today.</li>
+        </ul>
+        <p>Two rules travel with these rails: an unspent coin purchase stays refundable inside the <strong>24-hour</strong> window, and live-room gifts are credited to the receiving creator on the <strong>60/40</strong> split rather than at full face value.</p>
+        <h2>6. Encryption in transit and at rest</h2>
+        <p>Traffic between app, API and storage runs over TLS, and call audio and video use DTLS-SRTP, the encryption profile WebRTC uses for media: each hop between your device, the media server and the other participants is encrypted, so public Wi-Fi exposes nothing to anyone sniffing the network. At rest, databases, object storage and backups are encrypted under the platforms' mechanisms, and KYC documents sit in restricted storage readable only by authorised staff.</p>
+        <p><strong>What we do not claim.</strong> Chat and stored media are <strong>not end-to-end encrypted</strong>. That is deliberate: messages must arrive reliably and reappear on a new phone, and a safety function that cannot read content cannot act on a report about non-consensual imagery, suspected minors, threats, fraud or trafficking — the checks behind our <a href="/legal/child-safety">Child Safety Policy</a>. Do not send bank account numbers, identity numbers or medical records in chat; the habits that protect you are in the <a href="/legal/safe-usage">Safe Usage Guide</a>.</p>
+        <h2>7. Data minimisation, hosting regions and subprocessors</h2>
+        <h3>What we do not keep</h3>
+        <p>Storage is <strong>purpose-bound</strong>: there is no general archive kept "in case it is useful". Logs record <strong>action types</strong> (posted, messaged, called, gifted, bought coins, uploaded a document) with timestamps, not your message text. Uninstalling deletes nothing, so <strong>Settings → Delete account</strong> starts a cooling-off period currently set at <strong>30 days</strong>, then erasure, with only narrowly defined financial, safety and legal records surviving (<a href="/legal/delete-account">Account Deletion Policy</a>).</p>
+        <h3>Where data is hosted, and who helps us</h3>
+        <p>LITXTECH LTD is established in the United Kingdom while Sigo's infrastructure and most providers sit mainly in the United States, and Cloudflare's edge serves from locations worldwide, so your data may be stored in, or accessed from, a country whose rules differ from yours. Where GDPR, UK GDPR or KVKK requires a safeguard we use one: contractual data protection terms, Standard Contractual Clauses and UK equivalents, and, for transfers out of Turkey where explicit consent is the required ground, your consent through our policy screens. Each subprocessor below gets only what its role needs; none is sold your data, and none decides anything about your account.</p>
+        <ul>
+          <li><strong>Supabase</strong> — authentication and the primary Postgres database holding accounts, profiles, messages, call records, wallets, earnings, ledgers and moderation records, protected by row-level security.</li>
+          <li><strong>Cloudflare</strong> — R2 object storage for media, the Workers API and edge layer, content delivery, rate limiting, bot defence and cookieless traffic statistics.</li>
+          <li><strong>LiveKit</strong> — realtime audio and video relay for calls, group rooms and streams, entered only through a token issued by Sigo's server.</li>
+          <li><strong>Apple and Google</strong> — store distribution and billing, receipts, refund handling, and push delivery via APNs and Firebase Cloud Messaging; push payloads carry event metadata, not message content.</li>
+          <li><strong>iyzico and PayTR</strong> — licensed payment institutions collecting web payments; order and risk data, never full card credentials.</li>
+          <li><strong>Payout partners, affiliates and banks</strong> — including LitxTech LLC, plus banks, card networks and the public blockchains used for USDT/USDC payouts.</li>
+          <li><strong>Advisers and authorities</strong> — auditors and lawyers under confidentiality; police, regulators, courts and child-safety organisations only where the law requires it or to prevent death or serious harm.</li>
+        </ul>
+        <h2>8. Uptime, maintenance windows and incident communication</h2>
+        <p>Sigo is provided on an "as is" and "as available" basis. We build for high availability — redundant database instances, replicated storage, a globally distributed edge, and a media layer that sheds load gracefully — but we will not claim 100% uptime, because nobody honest does. Networks fail, cloud regions have incidents, app stores delay updates, and a payment institution can suspend a rail at short notice. What you can expect instead:</p>
+        <ol>
+          <li><strong>Planned maintenance is announced in advance.</strong> Work that could interrupt calls, uploads or payouts is scheduled for low-traffic hours where possible and appears as an app notice beforehand.</li>
+          <li><strong>Unplanned incidents are communicated during and after.</strong> The app shows what is degraded rather than failing silently, and we follow up with a plain explanation of scope, cause and fix.</li>
+          <li><strong>Degradation is partial by design.</strong> If the realtime layer is unreachable, chat and the wallet keep working; if one payment rail is down, another may still serve.</li>
+        </ol>
+        <p><strong>Security incidents</strong> follow a documented response plan: contain the issue, revoke and rotate credentials, sessions and tokens, determine which accounts and data were affected, and preserve evidence. Where an incident affects your personal data and the law requires notification, we notify you and the competent supervisory authority within the applicable deadline. If you believe you found a security problem, write to <strong>support@litxtech.com</strong> with "security" in the subject line: responsible disclosure gets a human reply, not a ban.</p>
+        <h2>9. Controls you have on top of this infrastructure</h2>
+        <p>The platform enforces permissions; you decide what they allow. All of this is self-service and takes effect server-side, not cosmetically on your screen.</p>
+        <ul>
+          <li><strong>Deleting your account.</strong> Settings → Account → Delete my account erases personal data when the request is accepted and closes sessions on every device.</li>
+          <li><strong>Private photos.</strong> Only a blurred preview is exposed; the original stays in private storage and is served through a permission-checked, short-lived link on unlock, creating a purchase record (<a href="/legal/adult-content">Adult Content &amp; Acceptable Use Policy</a>).</li>
+          <li><strong>Blocked users.</strong> Settings → Blocked users is enforced server-side: the blocked account cannot open a chat with you or call you, so the infrastructure refuses the interaction rather than merely hiding it.</li>
+          <li><strong>Sessions and credentials.</strong> Settings → Sessions lists active sessions so you can end unfamiliar ones; changing your password invalidates old credentials.</li>
+          <li><strong>Data copy, corrections and appeals.</strong> Export or correction requests via <strong>Settings → Support</strong>; challenges via <a href="/legal/complaints-appeals">Complaints, Removal &amp; Appeals</a>.</li>
+        </ul>
+        <h2>10. Honest limitations</h2>
+        <ul>
+          <li><strong>No absolute guarantees.</strong> Measures are industry-standard and proportionate: they reduce risk, they do not eliminate it. A compromised device, a password you shared, or social engineering against you sits outside what infrastructure can defend.</li>
+          <li><strong>Availability is conditional.</strong> No uptime percentage is promised as a contractual term; force majeure, your own network, app-store outages and provider incidents are outside our control.</li>
+          <li><strong>Backups lag deletion, and screenshots defeat expiry.</strong> Deleted data may persist briefly in a rolling backup, and an expiring link cannot prevent someone from capturing what they legitimately saw.</li>
+          <li><strong>This page can go stale.</strong> Values described as "currently" — the 30-day cooling-off period, the USD 20 minimum, the 7-day membership rule, the 24-hour refund window, the 60/40 gift split — are configured server-side and may change with in-app notice.</li>
+        </ul>
+        <h2>11. What to do if something seems wrong</h2>
+        <ol>
+          <li><strong>Calls drop, freeze or have one-way audio.</strong> Note the time and the other participant's username, check your own connection, then <strong>Settings → Support</strong>, category <strong>technical</strong>; per-call quality metrics let us verify the report.</li>
+          <li><strong>You paid and received nothing.</strong> Category <strong>payment</strong>, with the store receipt or transfer reference; duplicates and failed deliveries are reconciled against the ledger.</li>
+          <li><strong>You dispute how we handle your data.</strong> Ticket under <strong>account</strong>, or write to <strong>support@litxtech.com</strong> with the subject "Sigo Privacy Request". Routes and categories are in <a href="/legal/support">Using Sigo &amp; Getting Support</a>.</li>
+        </ol>
+        <h2>12. Changes to this policy and how to reach us</h2>
+        <p>We update this document when the stack changes — a new provider, a replaced service, a new payment rail, a materially different security posture — and whenever the law asks us to. Material changes are announced on this page, in the app through a notice or the announcement centre, and by email where you gave us that channel. The English text at <a href="https://sigochat.com/legal/platform-infrastructure" target="_blank" rel="noopener">sigochat.com/legal/platform-infrastructure</a> is the authoritative version; other languages exist to help you read it.</p>
+        <hr>
+        <p><strong>LITXTECH LTD</strong> — 71-75 Shelton Street, Covent Garden, London WC2H 9JQ, United Kingdom, Company No. 16745093; payments and payouts may be handled by affiliates including LitxTech LLC (Wyoming, United States). In-app: <strong>Settings → Support</strong>, category <strong>technical</strong> for infrastructure questions and <strong>payment</strong> for billing rails. Email: <a href="mailto:support@litxtech.com">support@litxtech.com</a>.</p>
+        <p class="meta">Last updated: 2 January 2027. Sigo is for adults 18 and over. See also our <a href="/legal">Legal &amp; policies</a> page.</p>
+              <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Platform Technology and Infrastructure","description":"The technology behind Sigo: LiveKit realtime calls, Cloudflare edge and R2 storage, Supabase auth and Postgres data layer, payment rails, encryption and subprocessors.","inLanguage":"en","dateModified":"2027-01-02","url":"https://sigochat.com/legal/platform-infrastructure","publisher":{"@type":"Organization","name":"LITXTECH LTD","url":"https://www.litxtech.com","address":{"@type":"PostalAddress","streetAddress":"71-75 Shelton Street, Covent Garden","addressLocality":"London","postalCode":"WC2H 9JQ","addressCountry":"GB"}}}</script>
+</article>
+    </div>
+  </main>
+
+  <section class="static-download" aria-label="Download Sigo">
+    <div class="wrap">
+      <div class="cta-band">
+        <div>
+          <p class="eyebrow"><span class="dot" aria-hidden="true"></span>18+ only</p>
+          <h2>Take Sigo with you.</h2>
+          <p>Download Sigo free on the App Store or Google Play — available now. Private chat, in-chat translation and consent-first video calls.</p>
+        </div>
+        <div class="store-row">
+          <a class="store-btn" href="https://apps.apple.com/app/sigo-video-call/id6845802520" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16.6 12.9c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9-.7 0-1.8-.9-3-.8-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.3 3 2.3 1.2 0 1.6-.8 3.1-.8 1.4 0 1.8.8 3.1.8 1.3 0 2.1-1.1 2.9-2.2.9-1.3 1.3-2.6 1.3-2.7-.1 0-2.9-1.1-2.9-3.8ZM14.3 5.9c.6-.8 1.1-1.9 1-3-.9 0-2 .6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3Z"/></svg>
+            <span><small>Download on the</small><strong>App Store</strong></span>
+          </a>
+          <a class="store-btn" href="https://play.google.com/store/apps/details?id=com.sigo.litxtech?referrer=utm_source%3Dweb%26utm_medium%3Dlegal-terms" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none"><path d="M4.2 2.6 14 12l-9.8 9.4c-.5-.3-.8-.9-.8-1.6V4.2c0-.7.3-1.3.8-1.6Z" fill="#41cdf4"/><path d="M14 12 4.2 2.6c.3-.2.7-.3 1.1-.2l11 6.3L14 12Z" fill="#46e6a5"/><path d="M14 12l2.3 3.3-11 6.3c-.4.2-.8.1-1.1-.2L14 12Z" fill="#ff3d9a"/><path d="m16.3 8.7 3.5 2c1 .6 1 1.9 0 2.5l-3.5 2.1L14 12l2.3-3.3Z" fill="#ffd400"/></svg>
+            <span><small>Get it on</small><strong>Google Play</strong></span>
+          </a>
+        </div>
+      </div>
+      <p class="static-store-status">App Store and Google Play: available to download now.</p>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="/en/" aria-label="Sigo Chat 18+ home">
+            <img class="brand-logo" src="/assets/sigo-logo-round.png" alt="Sigo Chat" width="38" height="38">
+            Sigo Chat
+            <span class="badge-18">18+</span>
+          </a>
+          <p>An 18+ social discovery app for real conversations. Built by LITXTECH LTD.</p>
+        </div>
+        <div class="footer-col">
+          <h3>Product</h3>
+          <ul>
+            <li><a href="/#features">Features</a></li>
+            <li><a href="/#how">How it works</a></li>
+            <li><a href="/#coins">Coins</a></li>
+            <li><a href="/#download">Download</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h3>Legal</h3>
+          <ul>
+            <li><a href="/legal">Legal &amp; policies</a></li>
+            <li><a href="/legal/privacy">Privacy Policy</a></li>
+            <li><a href="/legal/terms">Terms of Service</a></li>
+            <li><a href="/en/cancellation-refund-policy/">Cancellation &amp; Refund Policy</a></li>
+            <li><a href="/legal/cashback">Cashback Policy</a></li>
+            <li><a href="/legal/child-safety">Child Safety</a></li>
+            <li><a href="/legal/agency">Agency Program</a></li>
+            <li><a href="/legal/delete-account">Account Deletion</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h3>Company</h3>
+          <ul>
+            <li><a href="/contact">Contact &amp; support</a></li>
+            <li><a href="mailto:support@litxtech.com">support@litxtech.com</a></li>
+            <li><a href="https://www.litxtech.com" target="_blank" rel="noopener">LITXTECH LTD</a></li>
+          </ul>
+          <div class="footer-social footer-social--company">
+            <a href="https://www.instagram.com/sigochatapp/" target="_blank" rel="noopener" aria-label="Instagram">
+              <span class="footer-social-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="3.5" y="3.5" width="17" height="17" rx="4.6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17.1" cy="6.9" r="1.2" fill="currentColor"/></svg></span>
+              Instagram
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-addresses">
+        <address class="footer-address">
+          <strong>LITXTECH LTD <span>United Kingdom</span></strong>
+          71-75 Shelton Street<br>
+          Covent Garden<br>
+          London WC2H 9JQ<br>
+          United Kingdom<br>
+          Company No. 16745093
+        </address>
+
+      </div>
+      <div class="footer-bottom">
+        <p>© <span id="year">2026</span> LITXTECH LTD. All rights reserved. Sigo is for adults 18 and over. Screenshots are illustrative; profiles shown are fictional. Apple, App Store, Google Play and their logos are trademarks of their respective owners.</p>
+        <div class="footer-18"><span class="badge-18">18+</span> Adults only</div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/main.js?v=20261216a" defer></script>
+</body>
+</html>

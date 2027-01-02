@@ -148,11 +148,11 @@ export function renderSigoEmail(options: SigoEmailOptions): string {
     ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:18px auto 0;">
         <tr>
           <td align="center" bgcolor="#FFF7FB" style="border:1px solid ${SIGO_EMAIL.border};border-radius:999px;background-color:#FFF7FB;">
-            <a href="${escapeHtml(unsubscribeUrl)}" target="_blank" style="display:inline-block;padding:10px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.2;font-weight:800;color:${SIGO_EMAIL.body};text-decoration:none;border-radius:999px;">Mute these emails</a>
+            <a href="${escapeHtml(unsubscribeUrl)}" target="_blank" style="display:inline-block;padding:11px 22px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.2;font-weight:800;color:${SIGO_EMAIL.pinkDeep};text-decoration:none;border-radius:999px;">Unsubscribe</a>
           </td>
         </tr>
       </table>
-      <p style="margin:8px 0 0;font-size:11px;line-height:1.6;color:${SIGO_EMAIL.muted};text-align:center;">Stop receiving automatic emails from Sigo at any time.</p>`
+      <p style="margin:8px 0 0;font-size:11px;line-height:1.6;color:${SIGO_EMAIL.muted};text-align:center;">If you don't want to receive emails from Sigo, press the Unsubscribe button above. You can opt out at any time.</p>`
     : '';
 
   const storeBadgesHtml = showStoreBadges

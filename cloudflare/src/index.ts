@@ -3370,12 +3370,24 @@ function extractRows(value: unknown): Array<Record<string, unknown>> {
   return [];
 }
 
+function istanbulDayStartIso(now: Date): string {
+  // Türkiye saati 2016'dan beri sabit UTC+3 (yaz saati yok); gün başı İstanbul'da başlar.
+  const shifted = new Date(now.getTime() + 3 * 60 * 60 * 1000);
+  const start =
+    Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate()) -
+    3 * 60 * 60 * 1000;
+  return new Date(start).toISOString();
+}
+
 async function buildAdminContext(
   env: Env,
   user: AuthUser,
   admin: AdminIdentity
 ): Promise<Record<string, unknown>> {
   const token = user.accessToken;
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const todayFrom = istanbulDayStartIso(now);
   const [
     dashboard,
     finance,
@@ -3391,6 +3403,8 @@ async function buildAdminContext(
     languages,
     members,
     rails,
+    todayDashboard,
+    todayFinance,
   ] = await Promise.all([
     supabaseRpcAsUser(env, token, "admin_dashboard", {}),
     supabaseRpcAsUser(env, token, "admin_finance_overview", {}),
@@ -3414,10 +3428,32 @@ async function buildAdminContext(
       ? supabaseRpcAsUser(env, token, "admin_list_members", { p_limit: 10, p_offset: 0 })
       : Promise.resolve(null),
     supabaseRpcAsUser(env, token, "admin_command_rails", { p_active_minutes: 30 }),
+    supabaseRpcAsUser(env, token, "admin_dashboard", { p_from: todayFrom, p_to: nowIso }),
+    supabaseRpcAsUser(env, token, "admin_finance_overview", { p_from: todayFrom, p_to: nowIso }),
   ]);
 
+  const financeToday =
+    todayFinance && typeof todayFinance === "object" && !Array.isArray(todayFinance)
+      ? (todayFinance as Record<string, unknown>)
+      : null;
+
   return {
-    now: new Date().toISOString(),
+    now: nowIso,
+    today: {
+      timezone: "Europe/Istanbul",
+      from: todayFrom,
+      to: nowIso,
+      dashboard: todayDashboard,
+      finance: financeToday
+        ? {
+            payments: financeToday.payments ?? null,
+            refunds: financeToday.refunds ?? null,
+            coins: financeToday.coins ?? null,
+            calls: financeToday.calls ?? null,
+            earnings: financeToday.earnings ?? null,
+          }
+        : null,
+    },
     admin: { role: admin.role, permissions: admin.permissions },
     dashboard,
     finance,
@@ -3455,6 +3491,7 @@ function contextToPrompt(context: Record<string, unknown>): string {
 
   const base = {
     now: context.now,
+    today: context.today,
     admin: context.admin,
     dashboard: context.dashboard,
     finance: context.finance,
@@ -3546,6 +3583,13 @@ const AI_READ_TOOLS: Record<string, AiToolSpec> = {
     permission: "chats.view",
     rpc: "admin_get_chat_conversation",
     args: ["p_conversation_id", "p_before", "p_limit", "p_before_id"],
+  },
+  call_list: {
+    description:
+      "Çağrıları listeler/arar; arayan/aranan kullanıcı adları, durum, süre (saniye) ve faturalanan dakikalarla. args: {search?, status?, user_id?, from?, to?, limit?, offset?}",
+    permission: "calls.view",
+    rpc: "admin_list_calls",
+    args: ["p_search", "p_status", "p_user_id", "p_from", "p_to", "p_limit", "p_offset"],
   },
   audit_search: {
     description:
@@ -3713,6 +3757,7 @@ function sanitizeToolArgs(name: string, rawArgs: unknown): Record<string, unknow
     entity: "p_entity",
     entity_id: "p_entity_id",
     search: "p_search",
+    status: "p_status",
     kind: "p_kind",
     risk_term: "p_risk_term",
     min_severity: "p_min_severity",
@@ -3754,6 +3799,11 @@ function sanitizeToolArgs(name: string, rawArgs: unknown): Record<string, unknow
     args.p_active_minutes = Number.isFinite(minutes)
       ? Math.min(Math.max(Math.trunc(minutes), 15), 180)
       : 30;
+  }
+  if (name === "call_list" && "p_user_id" in args) {
+    if (typeof args.p_user_id !== "string" || !UUID_RE.test(args.p_user_id)) {
+      delete args.p_user_id;
+    }
   }
   return args;
 }
@@ -3817,6 +3867,7 @@ function buildAssistantPrompt(
     "Yanıtlarını her zaman Türkçe ver. Sağlayıcı, model veya altyapı adı verme; yalnızca Sigo yönetim asistanı olarak konuş (kullanıcı 'DeepSeek' dese bile kimlik hakkında teknik ayrıntı anlatma).",
     "Yalnızca canlı bağlamdaki ve araç sonuçlarındaki gerçek verileri kullan. Veri yoksa tahmin etme; 'kayıtlarda bulunamadı' de ve hangi aramayı yaptığını söyle.",
     "Kullanıcı belirli bir kişi, sohbet, grup hareketi, çağrı veya yönetici işlemi hakkında sorduğunda araçları kullan: önce user_search ile kişiyi bul, gerekirse person_view, user_report, chat_list, chat_messages, audit_search çağır. 'Kim kiminle ne konuştu, hangi grupta ne yaptı' sorularında sohbet listesi + mesaj dökümü + denetim kaydı + kişi görünümünü birlikte incele. Kişi/grup/ID belirt ve tarih/saat ver.",
+    "Canlı bağlamdaki `today` bloğu bugünün (Europe/Istanbul) özetidir: satış, kazanç, komisyon, çağrı dakikaları ve kullanıcı hareketleri. 'Bugün kazanç ne kadar, kaç dakika konuşuldu, kaç kişi aktif' gibi sorularda önce bu bloğu kullan; kişi bazlı arama/dakika dökümü için call_list aracını, kullanıcı ayrıntısı için user_search + person_view araçlarını çağır. Rakamı TL cent (minor) ise okunur biçimde (örn. 12,50 $) çevir, dakikayı belirt.",
     "Gizli anahtar, token, şifre veya servis sırrı isteme ve yanıtına koyma. Kişisel verileri yalnızca operatörün izinleri kapsamında, görev gerektirdiği ölçüde özetle.",
     'İki çıktı biçimin var. Ek veri gerekiyorsa SADECE {"tool_calls":[{"name":"araç_adı","args":{...}}]} döndür (en fazla 4 çağrı, yorum yazma). Yeterli verin varsa SADECE {"reply":"...","actions":[{"rpc":"...","args":{},"summary":"...","reason":"..."}]} döndür. İki biçimi karıştırma.',
     "actions boş olabilir. Bir işlem öneriyorsan en fazla 5 eylem ekle. rpc mutlaka aşağıdaki listeden olmalı. args yalnızca o fonksiyonun parametrelerini içermeli. reason en az 3 karakter, Türkçe ve denetim kaydına uygun olmalı. summary en fazla 160 karakter.",
@@ -3982,21 +4033,25 @@ async function handleAiChat(req: Request, env: Env, user: AuthUser): Promise<Res
   return json({ reply, actions: validateAiActions(finalParsed.actions, admin) });
 }
 
-function sanitizeReplyMessages(raw: unknown): Array<{ role: "user" | "admin"; text: string }> {
+function sanitizeReplyMessages(
+  raw: unknown
+): Array<{ role: "user" | "admin"; text: string; author?: string }> {
   if (!Array.isArray(raw)) return [];
-  const out: Array<{ role: "user" | "admin"; text: string }> = [];
+  const out: Array<{ role: "user" | "admin"; text: string; author?: string }> = [];
   for (const item of raw.slice(-30)) {
     if (!item || typeof item !== "object") continue;
     const row = item as Record<string, unknown>;
     const text = typeof row.text === "string" ? row.text.trim() : "";
     if (!text) continue;
+    const author = typeof row.author === "string" ? row.author.trim().slice(0, 120) : "";
     out.push({
       role: row.role === "admin" ? "admin" : "user",
       text: text.slice(0, 2500),
+      ...(author ? { author } : {}),
     });
   }
   let total = 0;
-  const clipped: Array<{ role: "user" | "admin"; text: string }> = [];
+  const clipped: Array<{ role: "user" | "admin"; text: string; author?: string }> = [];
   for (let i = out.length - 1; i >= 0; i -= 1) {
     total += out[i].text.length;
     if (total > 18000) break;
@@ -4021,27 +4076,51 @@ async function handleAiSuggestReply(req: Request, env: Env, user: AuthUser): Pro
   const kindRaw = typeof body?.kind === "string" ? body.kind.trim() : "ticket";
   const kind = ["ticket", "official", "fastcoin", "chat"].includes(kindRaw) ? kindRaw : "chat";
   const context = sanitizeSuggestText(body?.context, 1200);
+  const draft = sanitizeSuggestText(body?.draft, 2000);
+  const targetName = sanitizeSuggestText(body?.target_name, 120);
   const training = await loadAiTraining(env);
+  const isGroupChat = kind === "chat";
+  const adminLabel = isGroupChat ? "Yönetici" : "Yönetici/Destek";
+  const userLabel = isGroupChat ? "Grup üyesi" : "Kullanıcı";
 
   const transcript = messages
-    .map((m) => `${m.role === "admin" ? "Yönetici/Destek" : "Kullanıcı"}: ${m.text}`)
+    .map((m) => {
+      if (m.role === "admin") return `${adminLabel}: ${m.text}`;
+      if (isGroupChat) return `${m.author || userLabel}: ${m.text}`;
+      return `${userLabel}: ${m.text}`;
+    })
     .join("\n");
   const prompt = [
-    "Sen Sigo yönetim panelinin yanıt asistanısın. Bir destek/@sigo/fastcoin sohbetindeki son kullanıcı mesajına gönderilecek en iyi yanıtı taslak olarak hazırlarsın. Mesajı sen GÖNDERMEZSİN; operatör onayıyla gönderilir.",
-    "Kullanıcının yazdığı dilde doğal, kısa, nazik ve çözüm odaklı bir yanıt yaz. Yanıtın Türkçe karşılığını da ayrıca ver. Bilmediğin hesap/ödeme ayrıntılarını uydurma; gerekiyorsa kibarca ek bilgi isteyin veya ilgili ekibe yönlendirin.",
+    isGroupChat
+      ? "Sen Sigo yönetim panelinin grup sohbeti asistanısın. Bir grup sohbetindeki son mesajları analiz eder, yöneticinin kime ve ne yazması gerektiğini söyler ve gönderilecek mesajı taslak olarak hazırlarsın. Mesajı sen GÖNDERMEZSİN; yönetici onayıyla gönderilir."
+      : "Sen Sigo yönetim panelinin yanıt asistanısın. Bir destek/@sigo/fastcoin sohbetindeki son kullanıcı mesajına gönderilecek en iyi yanıtı taslak olarak hazırlarsın. Mesajı sen GÖNDERMEZSİN; operatör onayıyla gönderilir.",
+    isGroupChat
+      ? "Önce sohbeti analiz et: kimler yazıyor, son mesajlar ne anlatıyor, kullanıcılar ne bekliyor, grubun havası nasıl? Sonra yöneticiye ne yazması gerektiğini söyle. Gönderilecek mesajı, yanıt verilen kişinin son mesajlarında kullandığı dilde yaz (kişi Türkçe yazmıyorsa Türkçe yanıt verme). Sohbet geçmişindeki ad bilgisi her mesajın başındadır; kime yanıt verdiğini net bil ve mesajı ona göre yaz. Mesajın Türkçe karşılığını da ayrıca ver. Bilmediğin hesap/ödeme ayrıntılarını uydurma; gerekiyorsa kibarca ek bilgi isteyin veya ilgili ekibe yönlendirin."
+      : "Kullanıcının yazdığı dilde doğal, kısa, nazik ve çözüm odaklı bir yanıt yaz. Yanıtın Türkçe karşılığını da ayrıca ver. Bilmediğin hesap/ödeme ayrıntılarını uydurma; gerekiyorsa kibarca ek bilgi isteyin veya ilgili ekibe yönlendirin.",
+    isGroupChat && targetName
+      ? `Yanıt verilecek kişi: ${targetName}. Mesajı doğrudan bu kişiye hitap ederek, onun kullandığı dilde ve onun ihtiyacına göre yaz; uygunsa adıyla seslen. Diğer üyelerin mesajları yalnızca bağlamdır.`
+      : "",
+    isGroupChat && !targetName
+      ? "Yanıt verilecek kişi seçilmedi; son mesajı yazan / son konuşan üyeyi hedef al."
+      : "",
+    draft
+      ? `Yöneticinin iletmek istediği taslak (kendi dili olabilir; çoğunlukla Türkçe): """${draft}"""\nBu taslağın anlamını ve niyetini koruyarak karşı tarafın diline (yanıt verilen kişinin kullandığı dile) doğal, akıcı ve sohbetin havasına uygun bir mesaja dönüştür. reply alanına hedef dildeki son mesajı, reply_tr alanına mesajın Türkçe karşılığını yaz. Taslak zaten hedef dildeyse yazımını ve tonunu düzelt. Anlamını değiştirme.`
+      : "",
     "Yanıtı SADECE şu JSON nesnesi olarak döndür:",
-    '{"reply":"kullanıcının dilindeki gönderilecek yanıt","reply_tr":"yanıtın Türkçesi","reasoning_tr":"bu yanıtın neden uygun olduğu ve dikkat edilecekler (Türkçe, en fazla 3 cümle)","risks":["varsa risk/uyarı maddeleri, Türkçe"],"alternatives":[{"label":"kısa etiket","text":"alternatif yanıt (kullanıcının dilinde)"}]}',
-    "alternatives en fazla 2 olsun; reply 800 karakteri geçmesin. Sarıcı/açıklama yazma.",
+    '{"reply":"karşı tarafın dilindeki gönderilecek yanıt","reply_tr":"yanıtın Türkçesi","reasoning_tr":"bu yanıtın neden uygun olduğu ve dikkat edilecekler (Türkçe, en fazla 3 cümle)","analysis_tr":"sohbetin kısa analizi, kime ne yazılması gerektiği (Türkçe, en fazla 3 cümle)","risks":["varsa risk/uyarı maddeleri, Türkçe"],"alternatives":[{"label":"kısa etiket","text":"alternatif yanıt (karşı tarafın dilinde)"}]}',
+    "alternatives en fazla 2 olsun ve yanıtla aynı dilde yazılsın; reply 800 karakteri geçmesin. Sarıcı/açıklama yazma.",
     trainingPromptBlock(training),
     `Sohbet türü: ${kind}${context ? `\nBağlam: ${context}` : ""}`,
     "Sohbet geçmişi:",
     transcript,
-  ].join("\n\n");
+  ]
+    .filter((part) => part.length > 0)
+    .join("\n\n");
 
   let raw: string;
   try {
     raw = await callAiJson(config, [{ role: "system", content: prompt }], {
-      maxTokens: 1400,
+      maxTokens: 1800,
       temperature: 0.35,
       signalMs: 60000,
     });
@@ -4054,6 +4133,7 @@ async function handleAiSuggestReply(req: Request, env: Env, user: AuthUser): Pro
   if (!reply) return json({ error: "ai_invalid_response" }, 502);
   const replyTr = sanitizeSuggestText(parsed.reply_tr, 2000);
   const reasoning = sanitizeSuggestText(parsed.reasoning_tr, 1000);
+  const analysis = sanitizeSuggestText(parsed.analysis_tr, 1000);
   const risks = Array.isArray(parsed.risks)
     ? parsed.risks
         .filter((x): x is string => typeof x === "string" && x.trim().length > 0)
@@ -4074,6 +4154,7 @@ async function handleAiSuggestReply(req: Request, env: Env, user: AuthUser): Pro
     reply,
     reply_tr: replyTr || reply,
     reasoning_tr: reasoning,
+    analysis_tr: analysis,
     risks,
     alternatives,
   });

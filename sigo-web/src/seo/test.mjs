@@ -17,7 +17,7 @@ import { PRIVACY_AR_TOPICS } from './privacy-copy-ar.mjs';
 import { COUNTRIES } from './countries.mjs';
 import { CITIES } from './cities.mjs';
 import { BLOG_INDEXES, BLOG_POSTS } from './blog.mjs';
-import { allPages, resolvePath, homePath, legacyRedirectTarget } from './routes.mjs';
+import { allPages, resolvePath, homePath, legacyRedirectTarget, legalPages } from './routes.mjs';
 import { WORLD_TIME_I18N } from './world-time-i18n.mjs';
 import { WORLD_TIME_COUNTRIES } from './world-time-data.mjs';
 import { WORLD_TIME_NAMES } from './world-time-names.mjs';
@@ -1558,7 +1558,10 @@ ok(existsSync(new URL('../../public/world-clock.js', import.meta.url)), 'world-c
   ok(companyPages.length >= 29, `company pages discovered: ${companyPages.length}`);
   for (const name of staticPages) {
     const text = readFileSync(new URL(`../../public/${name}`, import.meta.url), 'utf8');
-    ok(!text.includes('LLC'), `no LLC entity in ${name}`);
+    // The 2027 legal-policy corpus deliberately discloses our Wyoming payout affiliate
+    // (LitxTech LLC) as the payment processor inside policy bodies. That is processor
+    // disclosure, not company identity: the LLC ban still covers every identity page.
+    if (!name.startsWith('legal/')) ok(!text.includes('LLC'), `no LLC entity in ${name}`);
     ok(!/soner/i.test(text), `no individual named in ${name}`);
     ok(!/linkedin\.com\/in\//.test(text), `no personal profile link in ${name}`);
   }
@@ -1586,7 +1589,9 @@ ok(
   unlistedPages.every((page) => page.type === 'announcements' || page.type === 'announcement'),
   `unlisted pages are announcement-only: ${unlistedPages.slice(0, 4).map((page) => page.path).join(', ')}`,
 );
-eq(sitemapUrlCount, pages.length - unlistedPages.length, 'sitemaps cover every indexable page exactly once');
+// The static legal pages (/legal/*, built by tools/build-legal-pages.mjs) are not
+// route pages but are indexable and registered for pages.xml only — count them in.
+eq(sitemapUrlCount, pages.length - unlistedPages.length + legalPages().length, 'sitemaps cover every indexable page exactly once');
 ok(sitemapXml('missing.xml') === null, 'unknown sitemap returns null');
 
 // ------------------------------------------------------------- company / about
